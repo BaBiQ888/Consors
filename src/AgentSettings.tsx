@@ -17,9 +17,9 @@ import { personality, personalities } from './people'
 import Avatar from './Avatar'
 
 const hints = {
-  build_brief: '按原文摘编要点、行动和风险',
+  build_brief: '摘录原文，或在主管托管中处理分给自己的摘录',
   cite_lines: '选取原文行号并核对出处',
-  plan_team: '向你提交分工建议，等你派工',
+  plan_team: '私聊时只提建议，主管托管时按本次授权派工',
   draft_markdown: '用模型交付私聊稿、项目正文和修改稿',
   meeting: '在选题会上用模型回答提问',
 }

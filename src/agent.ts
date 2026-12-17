@@ -62,6 +62,10 @@ export function toolNames(p: Profile, engine: Engine): Tool[] {
 export function validateAccess(p: Profile, kind: string, engine: Engine) {
   if (!validAgent(p)) throw Error('无效的 AI 设置')
   if (engine === 'model' && p.model === null) throw Error('此员工仅允许本地处理')
+  if (kind === 'delegate') {
+    if (!p.tools.includes('plan_team')) throw Error('该主管未开启「建议分工」，请检查 AI 设置')
+    return
+  }
   if (kind === 'agent') {
     if (toolNames(p, engine).length === 1) throw Error('没有可用工具，请先调整这名员工的 AI 设置')
     return

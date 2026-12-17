@@ -278,9 +278,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       else hooks.pick(s)
     }
   }
-  function visit(kind: Visit) {
+  function visit(kind: Visit, report?: string) {
     if (state.build) return
-    const result = startVisit(state.c, actors, kind, turn, '')
+    const result = startVisit(state.c, actors, kind, turn, '', report)
     if (result.error) {
       hooks.message(result.error)
       return
@@ -289,7 +289,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     nextIdle = elapsed + 16
     const key = visits[kind].room
     view(key)
-    hooks.message(result.names + ' 正在前往 ' + rooms[key].name)
+    if (!report) hooks.message(result.names + ' 正在前往 ' + rooms[key].name)
   }
   function play(id: string) {
     const i = Number(id)
@@ -411,6 +411,23 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         a.root.rotation.y = yaw(seat) + 0.26
       }
     }
+    // A fresh receipt can send the actual supervisor to the CEO. Never replay
+    // old trips on load or move the camera unless the player asks to listen.
+    if (had && !changed && !s.build && !still && had.c !== s.c) {
+      // Fast local work can settle in the same React batch as dispatch.
+      const prior = new Set(
+        had.c.tasks.filter((t) => t.work?.delegation && t.state !== 'doing').map((t) => t.work!.attempt),
+      )
+      for (const t of s.c.tasks) {
+        if (
+          !t.work?.delegation ||
+          !['review', 'blocked', 'failed'].includes(t.state) ||
+          prior.has(t.work.attempt)
+        )
+          continue
+        if (!startVisit(s.c, actors, 'brief', 0, '', t.work.attempt).error) nextIdle = elapsed + 16
+      }
+    }
   }
   function label(key: string, position: T.Vector3, yd: number) {
     const el = overlay.querySelector<HTMLElement>('[data-pin="' + key + '"]')
@@ -512,7 +529,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           : ongoing
             ? '已暂停'
             : a.path.length
-              ? '走动中'
+              ? a.trip?.report
+                ? '前往汇报'
+                : '走动中'
               : waiting
                 ? '等同事'
                 : a.trip

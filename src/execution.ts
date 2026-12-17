@@ -1,8 +1,10 @@
+import { runDelegation } from './runDelegation'
+export { assignmentTool, plannerInput } from './supervision'
 import { validateAccess, type Profile } from './agent'
 export { validAgent, validateAccess, toolNames } from './agent'
 export { permittedTools, numberedDocument } from './decide'
-export { validPlan, validStyle, participants } from './people'
-import type { AssignmentPlan, Style } from './people'
+export { validDelegation, validPlan, validStyle, participants } from './people'
+import type { Delegation, AssignmentPlan, Style } from './people'
 import { runMission } from './runMission'
 import { brief } from './brief'
 export { auditTools, numberedSource } from './audit'
@@ -23,6 +25,7 @@ export type Ticket = {
   engine: Engine
 } & (
   | { kind: 'agent' | 'private' | 'audit' | 'reply' | 'cover'; style?: Style }
+  | { kind: 'delegate'; delegation: Delegation }
   | { kind: 'mission'; plan: AssignmentPlan }
   | { kind: 'revision'; feedback: Feedback }
   | { kind: 'article'; title: string; decision: Decision; style?: Opening; designer: Scope }
@@ -72,6 +75,7 @@ export async function execute(
 ): Promise<Delivery> {
   if (job.kind === 'agent' && !job.profile) throw Error('缺少员工工具权限')
   if (job.profile) validateAccess(job.profile, job.kind, job.engine)
+  if (job.kind === 'delegate') return { output: await runDelegation(job, signal, options.generate) }
   if (job.kind === 'mission') return { output: await runMission(job, signal) }
   const { scope, name, role, source, prompt, engine } = job
   const step = options.step || (() => {})

@@ -4,6 +4,8 @@ import { generate, providerInput, chosenModel } from './gateway.mjs'
 import {
   execute,
   numberedSource,
+  validDelegation,
+  plannerInput,
   validPlan,
   validStyle,
   participants,
@@ -22,7 +24,17 @@ function validate(j, company, settings) {
     j &&
       validId(j.id) &&
       validId(j.target) &&
-      ['agent', 'private', 'mission', 'audit', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
+      [
+        'delegate',
+        'agent',
+        'private',
+        'mission',
+        'audit',
+        'reply',
+        'revision',
+        'article',
+        'cover',
+      ].includes(j.kind),
   )
   const { scope, source } = j
   check(
@@ -32,7 +44,8 @@ function validate(j, company, settings) {
   check(field(j.role, 20) && field(j.name, 128) && field(j.prompt, j.engine === 'model' ? 1200 : 3000))
   check(['model', 'extract'].includes(j.engine))
   try {
-    if (j.profile !== undefined || j.kind === 'agent') validateAccess(j.profile, j.kind, j.engine)
+    if (j.profile !== undefined || j.kind === 'agent' || j.kind === 'delegate')
+      validateAccess(j.profile, j.kind, j.engine)
     if (j.engine === 'model')
       check(
         j.name === chosenModel(settings, j.profile, j.kind) && j.kind !== 'cover',
@@ -41,6 +54,14 @@ function validate(j, company, settings) {
   } catch (e) {
     check(false, e.message)
   }
+  if (j.kind === 'delegate')
+    check(
+      j.target === scope.task &&
+        field(j.prompt, 600) &&
+        validDelegation(j.delegation, scope.owner) &&
+        j.plan === undefined,
+      '请检查主管与协作范围',
+    )
   if (j.kind === 'mission')
     check(
       j.engine === 'extract' && j.target === scope.task && validPlan(j.plan, scope.owner),
@@ -97,7 +118,7 @@ function allocation(prices, j) {
     providerInput({
       role: j.role,
       prompt: j.prompt,
-      source: j.source.text,
+      source: j.kind === 'delegate' ? plannerInput(j.delegation) : j.source.text,
       audit: j.kind === 'audit',
       auto: j.kind === 'agent',
     }),
@@ -253,6 +274,7 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
               {
                 ...data,
                 profile: j.profile,
+                planning: j.kind === 'delegate',
                 auto: j.kind === 'agent',
                 audit: j.kind === 'audit',
                 reply: j.kind === 'reply',
@@ -271,6 +293,8 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
           }
         },
       })
+      if (!signal.aborted && j.kind === 'delegate' && result.output.plan)
+        r.team = participants(result.output.plan).map((m) => m.id)
       if (!signal.aborted)
         finish(
           space,
@@ -319,7 +343,12 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
           kind,
           target,
           owner: scope.owner,
-          team: kind === 'mission' ? participants(ticket.plan).map((m) => m.id) : undefined,
+          team:
+            kind === 'delegate'
+              ? [scope.owner, ...ticket.delegation.pool.map((p) => p.member.id)]
+              : kind === 'mission'
+                ? participants(ticket.plan).map((m) => m.id)
+                : undefined,
           designer: ticket.designer?.owner,
           name,
           engine,

@@ -5,7 +5,8 @@ import type { Room } from './rooms'
 import { AgentEntry, AgentSettings } from './AgentSettings'
 import { employee as findEmployee, validAgent } from './agent'
 import { occupiedBy, involved, personalities, personality, type Persona, type grades } from './people'
-import { MissionEntry, MissionForm } from './Mission'
+import { MissionForm } from './Mission'
+import { MissionEntry, SupervisorInbox } from './SupervisorPanel'
 import { ProfileFields, Career, Teaching } from './Career'
 import { LightPicker } from './LightPicker'
 import { deskSignal, periodAt, lightKey, loadLight, type Mode, type Signal } from './studio'
@@ -120,6 +121,7 @@ type Page =
   | 'company'
 type Dialog =
   | 'agentSettings'
+  | 'delegate'
   | 'mission'
   | 'brief'
   | 'proposal'
@@ -330,6 +332,7 @@ function App() {
             )[p.stage])
   const status = (id: string) =>
     occupation(c, id) ||
+    (['前往汇报', '当面汇报'].includes(acts[id]) && !current(id) && acts[id]) ||
     deskSignal(c, id)?.label ||
     taskStatus(current(id) || c.tasks.find((a) => a.owner === id && a.state === 'review'), acts[id])
   const active =
@@ -544,6 +547,11 @@ function App() {
     }
     setAssignTo(id || c.staff.find((y) => !current(y.id) && !sessionFor(y.id))?.id || c.staff[0].id)
     open('assign')
+  }
+  function delegate(retry = '') {
+    setRetryId(retry)
+    setSuggestion(undefined)
+    open('delegate')
   }
   function mission(retry = '', suggested?: Task) {
     setSuggestion(suggested)
@@ -793,7 +801,10 @@ function App() {
         toast('部门已创建')
       } else if (modal === 'hire' || modal === 'edit') {
         const id = modal === 'edit' ? employee : uid()
-        if (reserved(x, id) || x.tasks.some((t) => t.work?.plan && occupiedBy(t, id)))
+        if (
+          reserved(x, id) ||
+          x.tasks.some((t) => (t.work?.plan || t.work?.delegation) && occupiedBy(t, id))
+        )
           throw Error('请先结束该员工的协作项目')
         if (!val('role')) throw Error('请填写职位')
         if (x.staff.some((y) => y.name === name && y.id !== id)) throw Error('已有同名员工，请换个名字')
@@ -944,6 +955,7 @@ function App() {
   const editing = modal === 'edit' ? e : undefined
   const dialogName = {
     agentSettings: '员工 AI 设置',
+    delegate: '主管托管',
     mission: '目标派工',
     brief: '秘书简报',
     proposal: '新建协作项目',
@@ -1321,7 +1333,10 @@ function App() {
                   </button>
                 </div>
                 {duty && <BriefButton c={c} error={dutyError} open={showBrief} />}
-                {c.staff.length >= 2 && <MissionEntry start={() => mission()} />}
+                <SupervisorInbox c={c} open={taskPage} />
+                {c.staff.length >= 2 && (
+                  <MissionEntry start={() => mission()} delegate={() => delegate()} />
+                )}
                 {c.staff.length >= 4 && (
                   <ProjectEntry p={featured} start={startProject} open={enterProject} />
                 )}
@@ -1500,7 +1515,11 @@ function App() {
                 <div className="pair">
                   <button
                     className="secondary"
-                    disabled={!!sessionFor(e.id) || !!current(e.id)?.work?.plan}
+                    disabled={
+                      !!sessionFor(e.id) ||
+                      !!current(e.id)?.work?.plan ||
+                      !!current(e.id)?.work?.delegation
+                    }
                     onClick={() => {
                       setLook(e.look)
                       open('edit')
@@ -1546,7 +1565,9 @@ function App() {
             )}
             {page === 'projects' && (
               <>
-                {c.staff.length >= 2 && <MissionEntry start={() => mission()} />}
+                {c.staff.length >= 2 && (
+                  <MissionEntry start={() => mission()} delegate={() => delegate()} />
+                )}
                 <ProjectEntry p={live} start={startProject} open={enterProject} />
                 <button className="link shelf-link" onClick={() => go('library')}>
                   <FileText />
@@ -1593,7 +1614,16 @@ function App() {
                 {t.state === 'done' && (
                   <Teaching key={t.id} c={c} t={t} change={mutate} open={staffPage} />
                 )}
-                <Receipt company={c} task={t} employee={taskOwner} openFile={() => open('reader')} />
+                <Receipt
+                  company={c}
+                  task={t}
+                  employee={taskOwner}
+                  openFile={() => open('reader')}
+                  listen={() => {
+                    setTags(true)
+                    world.current?.visit('brief', t.work!.attempt)
+                  }}
+                />
                 {t.work.auto?.decision?.parts && (
                   <button className="secondary wide" onClick={() => mission('', t)}>
                     <UsersRound />
@@ -1810,7 +1840,13 @@ function App() {
                 cancel={() =>
                   mutate((x) => queue.stop(x, x.tasks.find((y) => y.id === task)!), '授权已失效')
                 }
-                retry={() => (t.work?.plan ? mission(t.id) : privateChat(t.owner, t.id))}
+                retry={() =>
+                  t.work?.delegation
+                    ? delegate(t.id)
+                    : t.work?.plan
+                      ? mission(t.id)
+                      : privateChat(t.owner, t.id)
+                }
                 accept={() => action('accept')}
               />
             )}
@@ -1953,8 +1989,9 @@ function App() {
                 </button>
               </div>
             </>
-          ) : modal === 'mission' ? (
+          ) : modal === 'mission' || modal === 'delegate' ? (
             <MissionForm
+              supervised={modal === 'delegate'}
               suggestion={suggestion}
               c={c}
               retry={c.tasks.find((y) => y.id === retryId)}
@@ -1977,6 +2014,7 @@ function App() {
               <div className="guide">
                 <p>
                   <LayoutGrid />
+                  在「主管托管」中指定主管和允许调度的员工，主管会拆解目标、派工和汇报。也可以用「目标派工」逐项指定人选。
                   左上角「楼层导览」可切换房间、邀请两位空闲员工茶歇，或请员工到办公室汇报任务验收情况。日常活动随派工和开会中断，不消耗模型额度。
                 </p>
                 <p>

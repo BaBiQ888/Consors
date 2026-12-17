@@ -1804,3 +1804,145 @@ test('M10 furnished expansion is atomic and hiring at an assigned desk follows i
   await ui.click('布置', 'nav button')
   assert.ok(ui.btn('撤销').disabled)
 })
+
+async function startDelegation(ui) {
+  const grant = ui.d.querySelector('.plan-confirm input')
+  assert.ok(!grant.checked && !grant.disabled)
+  grant.click()
+  await wait()
+  await ui.click('交给主管')
+  await wait()
+}
+test('M11 supervisor assigns selected departments, briefs the CEO in person and keeps manual planning available', async (t) => {
+  const ui = await run(t)
+  await ui.click('主管托管')
+  await ui.click('载入示例')
+  const selected = (name) => ui.btn('允许调度' + name).getAttribute('aria-pressed')
+  assert.equal(selected('阿言'), 'true')
+  assert.equal(selected('小满'), 'false')
+  assert.equal(selected('阿禾'), 'false')
+  assert.equal(ui.d.querySelector('[aria-label="托管主管"]').value, ui.company().staff[1].id)
+  ui.d.querySelector('.plan-confirm input').click()
+  await wait()
+  await ui.click('允许调度阿禾')
+  assert.ok(ui.btn('交给主管').disabled)
+  await ui.click('允许调度小满')
+  await startDelegation(ui)
+  const task = ui.company().tasks[0]
+  assert.equal(task?.state, 'review', task?.work.message ?? ui.d.querySelector('dialog')?.textContent)
+  assert.equal(task.work.plan.parts[0].member.name, '阿言')
+  assert.equal(task.work.plan.parts[1].member.name, '小满')
+  assert.equal(task.work.plan.parts[2].member.name, '阿言')
+  assert.equal(task.work.plan.parts[3].member.name, '阿禾')
+  assert.match(ui.d.querySelector('.supervisor-message').textContent, /林夏.*4\/4.*3 个部门.*2 条风险/)
+  assert.equal(ui.all('.mail-hit').length, 1)
+  ui.render(450)
+  await wait()
+  assert.match(ui.btn('查看林夏').textContent, /前往汇报/)
+  await ui.click('听主管汇报')
+  for (let i = 2; i <= 34; i++) ui.render(200 + i * 250)
+  await wait()
+  assert.match(ui.d.querySelector('.scene-line').textContent, /4 项工作已交齐.*2 条风险/)
+  const back = await run(t, ui.state())
+  await back.click('查看林夏的汇报')
+  await back.click('验收通过')
+  await back.click('办公室', 'nav button')
+  assert.equal(back.all('.supervisor-inbox').length, 0)
+  await back.click('文件中心')
+  assert.match(back.d.querySelector('.shelf-row').textContent, /主管托管/)
+  await back.click('项目', 'nav button')
+  await back.click('目标派工')
+  assert.equal(back.all('.plan-options button').length, 4)
+})
+test('M11 an incomplete handoff returns to the CEO with no live grant, same task and no expanded scope', async (t) => {
+  const ui = await run(t)
+  await ui.click('主管托管')
+  await ui.click('载入示例')
+  typeInto(ui, '[aria-label="派工资料"]', '团队已发布主要产品。')
+  await wait()
+  await startDelegation(ui)
+  const first = ui.company().tasks[0]
+  assert.equal(first.state, 'blocked')
+  assert.ok(first.work.plan.parts.every((p) => p.member.name === '阿言'))
+  assert.equal(first.work.body, undefined)
+  await ui.click('办公室', 'nav button')
+  assert.match(ui.d.querySelector('.supervisor-inbox').textContent, /待补资料/)
+  await ui.click('查看林夏的汇报')
+  await ui.click('补充资料')
+  assert.equal(ui.d.querySelector('[aria-label="派工资料"]').value, '')
+  assert.equal(ui.btn('允许调度阿禾').getAttribute('aria-pressed'), 'false')
+  assert.equal(ui.btn('交给主管').disabled, true)
+  await ui.click('载入示例')
+  await startDelegation(ui)
+  const next = ui.company().tasks[0]
+  assert.equal(next.id, first.id)
+  assert.equal(next.round, 2)
+  assert.equal(next.state, 'review')
+  assert.equal(next.work.delegation.pool.length, 1)
+})
+test('M11 model planning reserves a single call, excludes attachment and identities and works after tab close', async (t) => {
+  const b = dutyBridge(t, true)
+  const ui = await run(t, undefined, b)
+  await ui.click('主管托管')
+  await ui.click('载入示例')
+  typeInto(ui, '[aria-label="团队目标"]', '列出重要决定和两个标题。')
+  await wait()
+  await ui.click('允许调度阿禾')
+  await ui.click('主管模型 · 1 次')
+  await startDelegation(ui)
+  assert.equal(b.calls.length, 0)
+  assert.equal(ui.company().duty.ledger.jobs[0].status, 'budget')
+  await ui.click('等待额度')
+  await ui.click('调整预算')
+  ui.val('calls', '1')
+  await ui.click('保存预算')
+  await ui.click('继续本次授权')
+  await wait()
+  assert.equal(b.calls.length, 1)
+  const request = b.calls[0].body
+  assert.deepEqual(
+    request.tools.map((t) => t.function.name),
+    ['assign_team'],
+  )
+  assert.match(JSON.stringify(request), /重要决定/)
+  assert.doesNotMatch(JSON.stringify(request), /公开引语|采访记录|阿言|阿禾|林夏|小满工作室/)
+  assert.equal(JSON.parse(JSON.parse(request.messages[1].content).source).length, 2)
+  const saved = ui.state()
+  ui.w.close()
+  b.calls[0].resolve(
+    Response.json({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            tool_calls: [
+              {
+                type: 'function',
+                function: {
+                  name: 'assign_team',
+                  arguments: JSON.stringify({
+                    assignments: [
+                      { kind: 'facts', candidate: 1 },
+                      { kind: 'titles', candidate: 2 },
+                    ],
+                  }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+      usage: { prompt_tokens: 60, completion_tokens: 20 },
+    }),
+  )
+  await wait()
+  const back = await run(t, saved, b)
+  await back.advance(2000)
+  const task = back.company().tasks[0]
+  assert.equal(task.state, 'review', task.work.message)
+  assert.equal(task.work.plan.parts[1].member.name, '阿禾')
+  assert.equal(task.work.usage.input, 60)
+  assert.equal(back.company().duty.ledger.totals.used, 1)
+  assert.equal(back.all('.supervisor-inbox').length, 1)
+  assert.equal(b.calls.length, 1)
+})

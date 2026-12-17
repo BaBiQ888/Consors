@@ -1,11 +1,11 @@
 import type { Layout } from './layout'
 import type { Group } from 'three'
-import { occupiedBy } from './people'
+import { occupiedBy, skills } from './people'
 import { reserved } from './project'
 import { petPads, route, type Company, type Item, type Point } from './model'
 import { rooms, visits, type Visit } from './rooms'
 
-export type Trip = { kind: Visit; ids: string[]; until: number }
+export type Trip = { kind: Visit; ids: string[]; until: number; report?: string }
 type Traveler = { root: Group; target: string; trip?: Trip; path: Point[] }
 function available(c: Company, id: string) {
   return !reserved(c, id) && !c.tasks.some((t) => occupiedBy(t, id))
@@ -20,9 +20,13 @@ export function startVisit(
   kind: Visit,
   turn: number,
   skip: string,
+  report?: string,
 ) {
+  const task = report && reportTask(c, report)
+  if (report && (!task || kind !== 'brief')) return { error: '这份汇报已处理' }
   const v = visits[kind]
   const existing = [...actors.values()].find((a) => a.trip && visits[a.trip.kind].room === v.room)?.trip
+  if (task && existing?.report === report) return { names: task.work!.delegation!.lead.name }
   // A lone coffee drinker may host a tea break. Keep their original trip if
   // no colleague can join or the second spot is blocked.
   const host =
@@ -32,7 +36,9 @@ export function startVisit(
   if (existing && !host) return { error: rooms[v.room].name + '有人，稍后再约吧' }
   const people = c.staff.filter((e) => {
     const actor = actors.get(e.id)
-    return e.id !== skip && actor && !actor.target && available(c, e.id)
+    return (
+      (!task || e.id === task.owner) && e.id !== skip && actor && !actor.target && available(c, e.id)
+    )
   })
   if (!c.staff.length) return { error: '没有空闲员工，请先招聘员工' }
   if (people.length + Number(!!host) < v.spots.length)
@@ -50,7 +56,12 @@ export function startVisit(
     const [employee] = queue.splice(index, 1)
     plans.push({ employee, path })
   }
-  const trip: Trip = { kind, ids: plans.map((p) => p.employee.id), until: 0 }
+  const trip: Trip = {
+    kind,
+    ids: plans.map((p) => p.employee.id),
+    until: 0,
+    ...(report ? { report } : {}),
+  }
   for (const { employee, path } of plans) {
     const a = actors.get(employee.id)!
     a.path = path
@@ -60,6 +71,14 @@ export function startVisit(
   return { names: plans.map((p) => p.employee.name).join('、') }
 }
 
+function reportTask(c: Company, attempt: string) {
+  return c.tasks.find(
+    (t) =>
+      t.work?.delegation &&
+      t.work.attempt === attempt &&
+      ['review', 'blocked', 'failed'].includes(t.state),
+  )
+}
 const conversation = ['今天喝什么？', '试试新的咖啡豆吧。', '好香，有点像坚果。', '给大家也留一点！']
 const chatDuration = 13
 export function speech(trip: Trip, c: Company, time: number) {
@@ -70,6 +89,22 @@ export function speech(trip: Trip, c: Company, time: number) {
   }
   if (trip.kind === 'brief') {
     const speaker = trip.ids[0]
+    if (trip.report) {
+      const t = reportTask(c, trip.report)
+      if (!t) return
+      const parts = t.work!.parts ?? []
+      const missing = parts.filter((p) => !p.count).map((p) => skills[p.kind])
+      const risks = parts.find((p) => p.kind === 'risks')?.count
+      const line =
+        t.state === 'failed'
+          ? '这次分工没能完成，请查看执行记录。'
+          : missing.length
+            ? '还缺「' + missing.join('、') + '」的依据。'
+            : parts.length +
+              ' 项工作已交齐，' +
+              (risks ? '有 ' + risks + ' 条风险请你核对。' : '请你验收。')
+      return { speaker, line }
+    }
     const tasks = c.tasks.filter((t) => t.owner === speaker)
     const approved = tasks.filter((t) => t.state === 'done').length
     const review = tasks.filter((t) => t.state === 'review').length
@@ -85,6 +120,7 @@ export function speech(trip: Trip, c: Company, time: number) {
 // On an interruption (including reassignment/removal), dissolve the whole
 // invitation. The shared timer starts only when the last person arrives.
 export function finished(trip: Trip, actors: Map<string, Traveler>, c: Company, time: number) {
+  if (trip.report && !reportTask(c, trip.report)) return true
   if (trip.ids.some((id) => actors.get(id)?.trip !== trip || !available(c, id))) return true
   if (!trip.until && trip.ids.every((id) => !actors.get(id)!.path.length))
     trip.until = time + (trip.kind === 'chat' ? chatDuration : 9)

@@ -1,3 +1,4 @@
+import { SupervisorMessage } from './SupervisorPanel'
 import { actions, profileOf, toolNames, validateAccess } from './agent'
 import { SystemNotice } from './AgentSettings'
 import { Waypoints } from 'lucide-react'
@@ -7,6 +8,7 @@ import {
   styleInstruction,
   personality,
   personalities,
+  type Delegation,
   type AssignmentPlan,
 } from './people'
 import { PlanReceipt } from './Mission'
@@ -48,6 +50,7 @@ import {
 
 const proposalPrompt = '请拆分任务，建议团队分工，整理要点、行动、风险和标题。'
 export type Assignment = {
+  delegation?: Delegation
   auto?: boolean
   plan?: AssignmentPlan
   shareStyle?: boolean
@@ -549,11 +552,13 @@ export function Receipt({
   task,
   employee,
   openFile,
+  listen,
 }: {
   company: Company
   task: Task
   employee: Staff
   openFile: () => void
+  listen: () => void
 }) {
   const w = task.work!
   const duty = task.state === 'doing' ? runStatus(company, w.attempt) : undefined
@@ -574,14 +579,23 @@ export function Receipt({
         <Paperclip size={14} />
         {w.sourceName} · {w.sourceSize.toLocaleString()} 字符
       </p>
-      <div className="chat-in">
-        <strong>{duty?.label || w.step}</strong>
-        <p>
-          {duty?.text ||
-            w.message ||
-            (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
+      {w.delegation && !['doing', 'stopped'].includes(task.state) ? (
+        <SupervisorMessage task={task} listen={listen} />
+      ) : (
+        <div className="chat-in">
+          <strong>{duty?.label || w.step}</strong>
+          <p>
+            {duty?.text ||
+              w.message ||
+              (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
+          </p>
+        </div>
+      )}
+      {w.delegation && task.state === 'doing' && (
+        <p className="description">
+          主管可调度 {w.delegation.pool.map((x) => x.member.name).join('、')}。收到回执后显示实际分工。
         </p>
-      </div>
+      )}
       {w.auto && (
         <div className="agent-choice">
           <b>

@@ -1,0 +1,336 @@
+{
+  "format": "consors-company",
+  "version": 1,
+  "company": {
+    "id": "7x028cl0fxsmxrpbc12",
+    "name": "拾光编辑部",
+    "staff": [
+      {
+        "id": "msg8eiw4vbmxrpbc12",
+        "name": "小满",
+        "role": "CEO 秘书",
+        "dept": "总经办",
+        "boss": "",
+        "look": 0,
+        "seat": "D1"
+      },
+      {
+        "id": "m6u8oy8d1qmxrpbc12",
+        "name": "林夏",
+        "role": "内容主管",
+        "dept": "内容部",
+        "boss": "",
+        "look": 1,
+        "seat": "D2"
+      },
+      {
+        "id": "d3v2euzgwptmxrpbc12",
+        "name": "阿言",
+        "role": "内容编辑",
+        "dept": "内容部",
+        "boss": "m6u8oy8d1qmxrpbc12",
+        "look": 2,
+        "seat": "D3"
+      },
+      {
+        "id": "1scb7kaug8qmxrpbc12",
+        "name": "阿禾",
+        "role": "视觉设计师",
+        "dept": "设计部",
+        "boss": "",
+        "look": 3,
+        "seat": "D4"
+      }
+    ],
+    "depts": [
+      "总经办",
+      "内容部",
+      "设计部"
+    ],
+    "items": [
+      {
+        "id": "D1",
+        "kind": "desk",
+        "x": -2,
+        "z": -0.65
+      },
+      {
+        "id": "D2",
+        "kind": "desk",
+        "x": 1.5,
+        "z": -0.65
+      },
+      {
+        "id": "D3",
+        "kind": "desk",
+        "x": -2,
+        "z": 2.55
+      },
+      {
+        "id": "D4",
+        "kind": "desk",
+        "x": 1.5,
+        "z": 2.55
+      },
+      {
+        "id": "D5",
+        "kind": "desk",
+        "x": -4.5,
+        "z": 8.5
+      },
+      {
+        "id": "a7yrdvdnnv6mxrpbc12",
+        "kind": "sofa",
+        "x": -1.5,
+        "z": 8.25,
+        "rotation": 1
+      },
+      {
+        "id": "t8gpoqwle5omxrpbc12",
+        "kind": "plant",
+        "x": -1.5,
+        "z": 10.25
+      },
+      {
+        "id": "kv7eh1pohhfmxrpbc12",
+        "kind": "shelf",
+        "x": -4.5,
+        "z": 10.25,
+        "rotation": 2
+      },
+      {
+        "id": "D6",
+        "kind": "desk",
+        "x": 4.5,
+        "z": 8.5
+      },
+      {
+        "id": "yxrl6rpmgqlmxrpbc12",
+        "kind": "sofa",
+        "x": 1.5,
+        "z": 8.25,
+        "rotation": 3
+      },
+      {
+        "id": "u8fnmfw4m3mmxrpbc12",
+        "kind": "plant",
+        "x": 1.5,
+        "z": 10.25
+      },
+      {
+        "id": "ve0fyk2xfjmxrpbc12",
+        "kind": "shelf",
+        "x": 4.5,
+        "z": 10.25,
+        "rotation": 2
+      }
+    ],
+    "tasks": [
+      {
+        "id": "m474c9x2lomxrpbc14",
+        "owner": "m6u8oy8d1qmxrpbc12",
+        "title": "整理选题会的关键决定，列出行动分工、待确认风险和两个备选标题。",
+        "state": "review",
+        "created": 1797520533160,
+        "started": 1797520533160,
+        "elapsed": 0,
+        "round": 1,
+        "work": {
+          "delegation": {
+            "lead": {
+              "id": "m6u8oy8d1qmxrpbc12",
+              "name": "林夏",
+              "dept": "内容部",
+              "persona": "careful"
+            },
+            "pool": [
+              {
+                "member": {
+                  "id": "msg8eiw4vbmxrpbc12",
+                  "name": "小满",
+                  "dept": "总经办",
+                  "persona": "driver"
+                },
+                "relation": "partner",
+                "scores": {
+                  "facts": 0,
+                  "actions": 8,
+                  "risks": 0,
+                  "titles": 0
+                }
+              },
+              {
+                "member": {
+                  "id": "d3v2euzgwptmxrpbc12",
+                  "name": "阿言",
+                  "dept": "内容部",
+                  "persona": "analyst"
+                },
+                "relation": "direct",
+                "scores": {
+                  "facts": 8,
+                  "actions": 0,
+                  "risks": 0,
+                  "titles": 0
+                }
+              },
+              {
+                "member": {
+                  "id": "1scb7kaug8qmxrpbc12",
+                  "name": "阿禾",
+                  "dept": "设计部",
+                  "persona": "inventive"
+                },
+                "relation": "partner",
+                "scores": {
+                  "facts": 0,
+                  "actions": 0,
+                  "risks": 0,
+                  "titles": 8
+                }
+              }
+            ]
+          },
+          "plan": {
+            "lead": {
+              "id": "m6u8oy8d1qmxrpbc12",
+              "name": "林夏",
+              "dept": "内容部",
+              "persona": "careful"
+            },
+            "parts": [
+              {
+                "kind": "facts",
+                "member": {
+                  "id": "d3v2euzgwptmxrpbc12",
+                  "name": "阿言",
+                  "dept": "内容部",
+                  "persona": "analyst"
+                }
+              },
+              {
+                "kind": "actions",
+                "member": {
+                  "id": "msg8eiw4vbmxrpbc12",
+                  "name": "小满",
+                  "dept": "总经办",
+                  "persona": "driver"
+                }
+              },
+              {
+                "kind": "risks",
+                "member": {
+                  "id": "d3v2euzgwptmxrpbc12",
+                  "name": "阿言",
+                  "dept": "内容部",
+                  "persona": "analyst"
+                }
+              },
+              {
+                "kind": "titles",
+                "member": {
+                  "id": "1scb7kaug8qmxrpbc12",
+                  "name": "阿禾",
+                  "dept": "设计部",
+                  "persona": "inventive"
+                }
+              }
+            ]
+          },
+          "engine": "extract",
+          "prompt": "整理选题会的关键决定，列出行动分工、待确认风险和两个备选标题。",
+          "name": "本地主管托管",
+          "sourceName": "选题会记录.md",
+          "sourceSize": 245,
+          "attempt": "zus2ill9blmxrpbc14",
+          "step": "等待验收",
+          "trace": [
+            "已授权本次读取",
+            "林夏 接管目标 · 可调度 3 人",
+            "本地规则拆解目标，分配 4 项",
+            "林夏 拆分资料",
+            "内容部 · 阿言 · 要点简报已提交",
+            "总经办 · 小满 · 行动清单已提交",
+            "内容部 · 阿言 · 风险排查已提交",
+            "设计部 · 阿禾 · 标题提案已提交",
+            "林夏 汇总交付",
+            "已提交 Markdown",
+            "已向 CEO 汇报"
+          ],
+          "finished": 1797520533169,
+          "parts": [
+            {
+              "kind": "facts",
+              "count": 5,
+              "body": "- 团队准备在周五发布第一篇产品文章。 〔第 2 行〕\n- 首篇文章采用真实用户故事开场，重点说明一名编辑怎样从采访记录整理出初稿。 〔第 2 行〕\n- 选题会确定了两种备选标题。 〔第 3 行〕\n- 设计组建议封面文字控制在十四字内，正文控制在一千二百字左右。 〔第 3 行〕\n- 发布后由运营组统计阅读量、收藏量与报名人数，下一次选题会复盘。 〔第 7 行〕"
+            },
+            {
+              "kind": "actions",
+              "count": 3,
+              "body": "- [ ] 林夏负责周三前整理采访授权清单。 〔第 4 行〕\n- [ ] 阿言在周四中午前提交初稿，并附上引用来源。 〔第 4 行〕\n- [ ] 阿禾负责制作两版封面，周四下午交给林夏评审。 〔第 5 行〕"
+            },
+            {
+              "kind": "risks",
+              "count": 2,
+              "body": "- 目前仍缺少客户确认的公开引语，未经书面同意不得发布。 〔第 6 行〕\n  - 取得明确授权后再使用。\n- 上线时间待 CEO 最终确认。 〔第 6 行〕\n  - 请核对时间并通知负责人。"
+            },
+            {
+              "kind": "titles",
+              "count": 2,
+              "body": "- 采访记录怎么变成初稿？ 〔选题参考第 2 行〕\n- 从采访记录到初稿 〔选题参考第 2 行〕"
+            }
+          ],
+          "body": "# 整理选题会的关键决定，列出行动分工、待确认风险和两个备选标题。\n\n负责人　林夏　｜　4 项分工\n\n## 风险排查 · 阿言\n\n- 目前仍缺少客户确认的公开引语，未经书面同意不得发布。 〔第 6 行〕\n  - 取得明确授权后再使用。\n- 上线时间待 CEO 最终确认。 〔第 6 行〕\n  - 请核对时间并通知负责人。\n\n## 要点简报 · 阿言\n\n- 团队准备在周五发布第一篇产品文章。 〔第 2 行〕\n- 首篇文章采用真实用户故事开场，重点说明一名编辑怎样从采访记录整理出初稿。 〔第 2 行〕\n- 选题会确定了两种备选标题。 〔第 3 行〕\n- 设计组建议封面文字控制在十四字内，正文控制在一千二百字左右。 〔第 3 行〕\n- 发布后由运营组统计阅读量、收藏量与报名人数，下一次选题会复盘。 〔第 7 行〕\n\n## 行动清单 · 小满\n\n- [ ] 林夏负责周三前整理采访授权清单。 〔第 4 行〕\n- [ ] 阿言在周四中午前提交初稿，并附上引用来源。 〔第 4 行〕\n- [ ] 阿禾负责制作两版封面，周四下午交给林夏评审。 〔第 5 行〕\n\n## 标题提案 · 阿禾\n\n- 采访记录怎么变成初稿？ 〔选题参考第 2 行〕\n- 从采访记录到初稿 〔选题参考第 2 行〕\n\n## 参考资料\n\n- 选题会记录.md（245 字符）\n\n> 本地按关键词摘编。标题和复核建议供审阅，行号对应原始材料。\n",
+          "usage": {
+            "input": 0,
+            "output": 0
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "time": 1797520533169,
+        "text": "林夏 已汇总「整理选题会的关键决定，列出行动分工、待确认风险和两个备选标题。」，请 CEO 验收"
+      },
+      {
+        "time": 1797520533161,
+        "text": "林夏 接收了「整理选题会的关键决定，列出行动分工、待确认风险和两个备选标题。」"
+      },
+      {
+        "time": 1797520533158,
+        "text": "团队已就位，四位成员加入工作室"
+      }
+    ],
+    "layout": {
+      "expanded": true,
+      "areas": [
+        {
+          "id": "v33hiwzze5mxrpbc12",
+          "x": -6.5,
+          "z": 6,
+          "w": 6,
+          "d": 5,
+          "name": "创作室",
+          "dept": "内容部",
+          "tone": "mint",
+          "style": "sage",
+          "door": "n"
+        },
+        {
+          "id": "1q4yhw5t0krmxrpbc12",
+          "x": 0.5,
+          "z": 6,
+          "w": 6,
+          "d": 5,
+          "name": "灵感室",
+          "dept": "设计部",
+          "tone": "honey",
+          "style": "oak",
+          "door": "n"
+        }
+      ],
+      "walls": []
+    }
+  }
+}

@@ -18,6 +18,7 @@ export const phases = {
 export const kinds = {
   agent: '自主处理',
   mission: '目标派工',
+  delegate: '主管托管',
   private: '私聊交付',
   audit: '资料核查',
   reply: '会议发言',
@@ -111,7 +112,13 @@ export function runStatus(c: Company, id?: string) {
   }
 }
 export function activeRef(c: Company, ref: Ref) {
-  if (ref.kind === 'agent' || ref.kind === 'mission' || ref.kind === 'private' || ref.kind === 'audit')
+  if (
+    ref.kind === 'delegate' ||
+    ref.kind === 'agent' ||
+    ref.kind === 'mission' ||
+    ref.kind === 'private' ||
+    ref.kind === 'audit'
+  )
     return c.tasks.some((t) => t.state === 'doing' && t.id === ref.target && t.work?.attempt === ref.id)
   const p = c.projects?.find((p) => p.id === ref.target)
   return p && (p.attempt === ref.id || p.reply?.id === ref.id || p.review?.pending?.id === ref.id)

@@ -1,0 +1,195 @@
+.assignment-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.assignment-actions button {
+  margin: 0;
+  min-height: 46px;
+  border-radius: 13px;
+  font-size: 13px;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 7px;
+}
+.assignment-actions .mission-entry {
+  justify-content: center;
+}
+.assignment-actions .mission-entry > svg {
+  margin-left: 4px;
+}
+dialog[aria-label='主管托管'] {
+  width: min(886px, 95vw);
+}
+dialog[aria-label='主管托管'] .titleline {
+  margin-bottom: 13px;
+}
+.delegation-card {
+  gap: 10px;
+}
+.delegation-card .line small {
+  font-size: 11px;
+}
+.supervisor-select {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background: #255947;
+}
+.supervisor-select select {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: #fef9e7;
+  background-color: transparent;
+  border: 0;
+  padding: 7px 2px;
+  font-size: 14px;
+}
+.supervisor-select option {
+  color: var(--ink);
+  background: var(--cream);
+}
+.delegation-card .plan-options {
+  margin: 0;
+}
+.candidate-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  max-height: 190px;
+  overflow: auto;
+}
+.candidate-list button,
+.report-preview {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  justify-content: start;
+  gap: 9px;
+  padding: 7px 9px;
+  min-width: 0;
+  width: 100%;
+  background: var(--cream);
+  border: 1px solid #e4eadf;
+  border-radius: 11px;
+}
+.candidate-list button[aria-pressed='true'] {
+  background: #e0eee2;
+  border-color: #9ac2aa;
+}
+.candidate-list button:hover {
+  border-color: #5c9a7b;
+}
+.candidate-list button > span,
+.report-preview > span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+.candidate-list small,
+.report-preview small,
+.candidate-list b,
+.report-preview b {
+  font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.candidate-list b,
+.report-preview b {
+  font-size: 13px;
+}
+.candidate-list i {
+  display: grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1px solid #c6d5c6;
+  border-radius: 6px;
+}
+.candidate-list [aria-pressed='true'] i {
+  color: white;
+  background: #2b7052;
+  border-color: #2b7052;
+}
+.dispatch-scope {
+  border-top: 1px dashed #c1d5c3;
+  padding-top: 10px;
+  margin-top: auto;
+  overflow-wrap: anywhere;
+}
+.dispatch-scope b {
+  font-size: 13px;
+  display: block;
+  margin-bottom: 4px;
+}
+.dispatch-scope p:first-of-type {
+  color: #2d6752;
+  font-weight: 600;
+}
+.supervisor-inbox,
+.supervisor-message {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d1e0cd;
+  background: #eaf3e6;
+  border-radius: 16px;
+}
+.supervisor-inbox.issue {
+  background: #fcf0db;
+  border-color: #efd7ab;
+}
+.supervisor-inbox h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.report-preview {
+  margin-top: 7px;
+  background: #ffffffac;
+  border-color: transparent;
+  padding: 8px;
+}
+.report-preview:hover {
+  background: white;
+}
+.supervisor-message {
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.supervisor-message strong {
+  font-size: 14px;
+}
+.supervisor-message small {
+  font-weight: 600;
+  color: #457358;
+}
+.supervisor-message p,
+.supervisor-message blockquote {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.supervisor-message blockquote {
+  margin: 0;
+  background: #fffaf1;
+  border-left: 3px solid #d3975e;
+  padding: 7px 10px;
+  border-radius: 3px 10px 10px 3px;
+}
+@media (max-width: 430px) {
+  .assignment-actions .mission-entry > svg {
+    display: none;
+  }
+  .delegation-card {
+    padding: 12px;
+  }
+}

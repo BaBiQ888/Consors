@@ -1,5 +1,5 @@
 import { validAutonomy, type Decision, type Autonomy } from './agent'
-import type { AssignmentPlan, PartResult, Style } from './people'
+import type { Delegation, AssignmentPlan, PartResult, Style } from './people'
 // Persistent work receipts contain the deliverable, never the input buffer or a live grant.
 export type Scope = { company: string; task: string; owner: string; source: string }
 export type Material = { id: string; name: string; text: string }
@@ -8,6 +8,7 @@ export type Usage = { input: number | null; output: number | null }
 export type Citation = { file: number; name: string; line: number; text: string }
 export type Work = {
   auto?: Autonomy
+  delegation?: Delegation
   plan?: AssignmentPlan
   parts?: PartResult[]
   style?: Style
@@ -40,6 +41,7 @@ export type Work = {
   finished?: number
 }
 export type Output = {
+  plan?: AssignmentPlan
   decision?: Decision
   parts?: PartResult[]
   body: string

@@ -3,7 +3,6 @@ export { width, depth, fixed, petPads, footprint, allowed, newItem, route } from
 import { validAgent, type Profile } from './agent'
 import {
   occupiedBy,
-  participants,
   validTeamTask,
   validProfile,
   type Memory,
@@ -282,7 +281,7 @@ export function restore(raw: string, existing: Company[]): Company {
     )
       return fail()
     if (['doing', 'paused'].includes(t.state)) {
-      for (const id of t.work?.plan ? participants(t.work.plan).map((m) => m.id) : [t.owner]) {
+      for (const { id } of c.staff.filter((s) => occupiedBy(t, s.id))) {
         if (running.has(id)) return fail()
         running.add(id)
       }

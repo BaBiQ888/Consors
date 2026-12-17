@@ -25,6 +25,7 @@ export type ModelInfo = {
   system: string
 }
 export type ModelRequest = {
+  planning?: boolean
   prompt: string
   source: string
   role: string

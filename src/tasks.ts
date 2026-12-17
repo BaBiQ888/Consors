@@ -1,3 +1,5 @@
+import { confirmDelegation } from './supervision'
+import { infer } from './plan'
 import { profileOf, validateAccess, toolNames } from './agent'
 import {
   occupiedBy,
@@ -31,7 +33,16 @@ export class WorkQueue {
     const staff = team.staff.find((y) => y.id === a.owner)
     if (!staff) throw Error('当前员工已变更')
     if (a.auto && (a.audit || a.plan)) throw Error('请确认自主处理方式')
-    const kind = a.auto ? 'agent' : a.audit ? 'audit' : a.plan ? 'mission' : 'private'
+    const d = a.delegation
+    if (d !== undefined) {
+      if (!a.authorized || a.auto || a.plan || a.audit || a.prompt.length > 600 || !a.prompt.trim())
+        throw Error('请确认托管目标和资料授权')
+      confirmDelegation(team, d, a.owner)
+      if (a.engine === 'extract' && !infer(a.prompt).length)
+        throw Error('请在目标中写明要点、行动、风险或标题')
+      if (a.engine === 'model' && !store.submit) throw Error('请通过本机值班服务使用主管模型')
+    }
+    const kind = d ? 'delegate' : a.auto ? 'agent' : a.audit ? 'audit' : a.plan ? 'mission' : 'private'
     const profile = profileOf(staff)
     validateAccess(profile, kind, a.engine)
     if (a.plan !== undefined) {
@@ -44,20 +55,23 @@ export class WorkQueue {
           throw Error(m.name + ' 已有任务，请重新安排')
       }
     }
-    const label = a.plan
-      ? '本地团队简报'
-      : a.engine === 'model'
-        ? gateway(staff)?.model
-        : a.auto
-          ? '本地自主处理'
-          : a.audit
-            ? '本地核查'
-            : '本地摘录'
+    const label =
+      d && a.engine === 'extract'
+        ? '本地主管托管'
+        : a.plan
+          ? '本地团队简报'
+          : a.engine === 'model'
+            ? gateway(staff)?.model
+            : a.auto
+              ? '本地自主处理'
+              : a.audit
+                ? '本地核查'
+                : '本地摘录'
     if (!label) throw Error('没有连接模型服务')
     if (!a.prompt || a.prompt.length > 1200) throw Error('请填写 1 到 1200 字的工作要求')
     if (reserved(team, a.owner) || team.tasks.some((y) => occupiedBy(y, a.owner)))
       throw Error('该员工已有任务')
-    const withStyle = a.shareStyle && !a.audit && a.engine === 'model' && a.authorized
+    const withStyle = !d && a.shareStyle && !a.audit && a.engine === 'model' && a.authorized
     const instruction = withStyle ? a.prompt + '\n' + styleInstruction(staff) : a.prompt
     if (instruction.length > 1200) throw Error('附上风格说明后超过 1,200 字，请缩短要求')
     const now = Date.now(),
@@ -66,8 +80,8 @@ export class WorkQueue {
     const t = team.tasks.find((o) => o.id === id)
     if (
       !t ||
-      (t.owner !== a.owner && !a.plan) ||
-      (retry && !!a.plan !== !!t.work?.plan) ||
+      (t.owner !== a.owner && !a.plan && !d) ||
+      (retry && (!!d !== !!t.work?.delegation || (!d && !!a.plan !== !!t.work?.plan))) ||
       (retry && (!t.work || !['blocked', 'stopped', 'failed'].includes(t.state)))
     )
       throw Error('任务已改变，请重新选择')
@@ -77,8 +91,10 @@ export class WorkQueue {
     const scope = { company: team.id, owner: t.owner, task: id, source: a.source.id }
     const work: Work = {
       auto: a.auto ? { tools: toolNames(profile, a.engine) } : undefined,
+      delegation: d,
       plan: a.plan,
-      style: !a.plan && !a.audit && (a.engine === 'extract' || withStyle) ? styleOf(staff) : undefined,
+      style:
+        !d && !a.plan && !a.audit && (a.engine === 'extract' || withStyle) ? styleOf(staff) : undefined,
       audit: a.audit,
       engine: a.engine,
       prompt: a.prompt,
@@ -103,6 +119,7 @@ export class WorkQueue {
       return id
     }
     work.trace.push('已授权本次读取')
+    if (d) work.trace.push(d.lead.name + ' 接管目标 · 可调度 ' + d.pool.length + ' 人')
     if (work.style?.method) work.trace.push('沿用经验 · ' + methods[work.style.method])
     log(team, staff.name + ' 接收了「' + title + '」')
     void send(
@@ -110,13 +127,19 @@ export class WorkQueue {
       s,
       {
         id: work.attempt,
-        ...(a.plan
-          ? { kind: 'mission' as const, plan: a.plan }
-          : {
-              kind: a.auto ? ('agent' as const) : a.audit ? ('audit' as const) : ('private' as const),
+        ...(d
+          ? {
+              kind: 'delegate' as const,
+              delegation: d,
               profile: a.engine === 'model' ? profile : { ...profile, system: '' },
-              style: a.engine === 'extract' ? work.style : undefined,
-            }),
+            }
+          : a.plan
+            ? { kind: 'mission' as const, plan: a.plan }
+            : {
+                kind: a.auto ? ('agent' as const) : a.audit ? ('audit' as const) : ('private' as const),
+                profile: a.engine === 'model' ? profile : { ...profile, system: '' },
+                style: a.engine === 'extract' ? work.style : undefined,
+              }),
         target: id,
         scope,
         source: a.source,

@@ -21,6 +21,12 @@ export type Member = Style & { id: string; name: string; dept: string }
 export const skills = { facts: '要点简报', actions: '行动清单', risks: '风险排查', titles: '标题提案' }
 export type Skill = keyof typeof skills
 export type AssignmentPlan = { lead: Member; parts: { kind: Skill; member: Member }[] }
+export type Candidate = {
+  member: Member
+  relation: 'direct' | 'peer' | 'partner'
+  scores: Record<Skill, number>
+}
+export type Delegation = { lead: Member; pool: Candidate[] }
 export type PartResult = { kind: Skill; count: number; body: string }
 
 export function personality(s: Staff): Persona {
@@ -73,7 +79,11 @@ export function sameMember(a: Member, b: Member) {
   )
 }
 export function involved(t: Task, id: string) {
-  return t.owner === id || !!t.work?.plan?.parts.some((x) => x.member.id === id)
+  return (
+    t.owner === id ||
+    !!t.work?.plan?.parts.some((x) => x.member.id === id) ||
+    (t.state === 'doing' && !!t.work?.delegation?.pool.some((x) => x.member.id === id))
+  )
 }
 export function occupiedBy(t: Task, id: string) {
   return (t.state === 'doing' || t.state === 'paused') && involved(t, id)
@@ -161,17 +171,55 @@ export function validProfile(c: Company, s: Staff) {
     return false
   return c.tasks.some((t) => t.id === m.task && t.state === 'done' && t.work?.body && involved(t, s.id))
 }
+const ok = (m: Member) =>
+  validStyle(m) &&
+  typeof m.id === 'string' &&
+  /^[a-zA-Z0-9]{1,64}$/.test(m.id) &&
+  typeof m.name === 'string' &&
+  !!m.name.trim() &&
+  m.name.length <= 10 &&
+  typeof m.dept === 'string' &&
+  !!m.dept.trim() &&
+  m.dept.length <= 24
+
+export function validDelegation(d: Delegation, owner: string) {
+  if (
+    !d ||
+    !ok(d.lead) ||
+    d.lead.id !== owner ||
+    !Array.isArray(d.pool) ||
+    !d.pool.length ||
+    d.pool.length > 63
+  )
+    return false
+  const seen = new Set([owner])
+  for (const p of d.pool) {
+    if (
+      !p ||
+      !ok(p.member) ||
+      seen.has(p.member.id) ||
+      !['direct', 'peer', 'partner'].includes(p.relation) ||
+      (p.relation === 'partner') !== (p.member.dept !== d.lead.dept) ||
+      !p.scores ||
+      Object.keys(p.scores).length !== 4 ||
+      !Object.keys(skills).every((k) => {
+        const n = p.scores[k as Skill]
+        return Number.isInteger(n) && n >= 0 && n <= 16
+      })
+    )
+      return false
+    seen.add(p.member.id)
+  }
+  return true
+}
+export function permittedPlan(d: Delegation, plan: AssignmentPlan) {
+  return (
+    validPlan(plan, d.lead.id) &&
+    sameMember(d.lead, plan.lead) &&
+    plan.parts.every((p) => d.pool.some((v) => sameMember(v.member, p.member)))
+  )
+}
 export function validPlan(v: AssignmentPlan, owner: string) {
-  const ok = (m: Member) =>
-    validStyle(m) &&
-    typeof m.id === 'string' &&
-    /^[a-zA-Z0-9]{1,64}$/.test(m.id) &&
-    typeof m.name === 'string' &&
-    !!m.name.trim() &&
-    m.name.length <= 10 &&
-    typeof m.dept === 'string' &&
-    !!m.dept.trim() &&
-    m.dept.length <= 24
   if (
     !v ||
     !ok(v.lead) ||
@@ -203,12 +251,35 @@ export function validPlan(v: AssignmentPlan, owner: string) {
 export function validTeamTask(c: Company, t: Task) {
   const w = t.work
   if (!w) return true
+  const d = w.delegation
+  if (d !== undefined) {
+    if (
+      !validDelegation(d, t.owner) ||
+      w.audit ||
+      w.auto ||
+      w.style !== undefined ||
+      !d.pool.every((x) => c.staff.some((s) => s.id === x.member.id))
+    )
+      return false
+    if (w.plan === undefined)
+      return (
+        w.parts === undefined &&
+        (['doing', 'stopped', 'failed'].includes(t.state) ||
+          (t.state === 'blocked' && w.step === '等待授权'))
+      )
+    if (
+      !permittedPlan(d, w.plan) ||
+      t.state === 'doing' ||
+      (t.state === 'blocked' && (!w.parts || w.step !== '待补资料'))
+    )
+      return false
+  }
   if (w.style !== undefined && (!validStyle(w.style) || w.audit || w.plan)) return false
   if (w.plan === undefined) return w.parts === undefined
   if (
     !validPlan(w.plan, t.owner) ||
     w.audit ||
-    w.engine !== 'extract' ||
+    (!d && w.engine !== 'extract') ||
     !participants(w.plan).every((m) => c.staff.some((s) => s.id === m.id))
   )
     return false

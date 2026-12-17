@@ -1,3 +1,5 @@
+import { SupervisorCard, useScope } from './SupervisorPanel'
+import { relations } from './supervision'
 import { useState, useRef, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -39,26 +41,15 @@ const icons = {
   titles: Lightbulb,
 }
 const labels = { lead: '项目负责人', ...skills }
-export function MissionEntry({ start }: { start: () => void }) {
-  return (
-    <button className="mission-entry" onClick={start} aria-label="目标派工">
-      <span>
-        <UsersRound size={18} />
-      </span>
-      <strong>目标派工</strong>
-      <small>自动拆解与分工</small>
-      <ArrowRight size={15} />
-    </button>
-  )
-}
-
 export function MissionForm({
+  supervised,
   suggestion,
   c,
   retry,
   send,
   error,
 }: {
+  supervised?: boolean
   c: Company
   suggestion?: Task
   retry?: Task
@@ -85,10 +76,16 @@ export function MissionForm({
   const [loading, wait] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   // Bind consent to the entire visible scope. User edits always clear it.
-  const [consent, authorize] = useState(false)
+  const [confirmed, authorize] = useState('')
+  const scope = useScope(c, retry, reset)
+  const stamp = supervised ? scope.stamp : 'manual'
+  const consent = confirmed === stamp
+  const ready = supervised
+    ? !!scope.d?.pool.length && !!goal.trim() && (!!scope.model || !!infer(goal).length)
+    : !!draft?.parts.length
   const files = library(c)
   function reset() {
-    authorize(false)
+    authorize('')
     report('')
   }
   function source(next: Document) {
@@ -98,7 +95,7 @@ export function MissionForm({
   function propose(next: string) {
     reset()
     setGoal(next)
-    setDraft(recommend(c, infer(next)))
+    if (!supervised) setDraft(recommend(c, infer(next)))
   }
   function toggle(kind: Skill) {
     reset()
@@ -188,18 +185,25 @@ export function MissionForm({
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!goal.trim()) return report('请写下团队目标')
-    if (!draft?.parts.length) return report('至少选择一项分工')
+    if (!ready) return report(supervised ? '请检查主管、目标和调度范围' : '至少选择一项分工')
     if (!doc.text.trim()) return report('请提供一份原始资料')
     if (loading || !consent) return report('请确认本次资料授权')
     send({
-      plan: draft,
-      owner: draft.lead.id,
-      engine: 'extract',
+      ...(supervised
+        ? { delegation: scope.d!, owner: scope.d!.lead.id }
+        : { plan: draft!, owner: draft!.lead.id }),
+      engine: supervised && scope.model ? 'model' : 'extract',
       prompt: goal.trim(),
       source: { id: uid(), text: doc.text, name: doc.name || '派工资料.txt' },
       authorized: true,
     })
   }
+  if (supervised && !scope.leads.length)
+    return (
+      <div className="intro">
+        暂无可用主管。请到「员工」为一位空闲员工设置主管或总监职级，或为其安排直属下属，并开启「建议分工」权限。
+      </div>
+    )
   if (pool.length < 2)
     return (
       <div className="intro">
@@ -224,6 +228,7 @@ export function MissionForm({
               载入示例 <ArrowRight size={15} />
             </button>
           </div>
+          {supervised && retry && <small>上次授权已结束，请重新提供完整资料并核对人选。</small>}
           {suggestion && <small>已采用员工建议。原授权已结束，请重新选择资料并核对人选。</small>}
           <textarea
             aria-label="团队目标"
@@ -286,65 +291,73 @@ export function MissionForm({
             <small>{doc.text.length.toLocaleString()} / 30,000</small>
           </div>
         </div>
-        <section className="plan-card">
-          <div className="line">
-            <h3>
-              <ClipboardList size={17} />
-              分工预览
-            </h3>
-            <button className="link" type="button" onClick={() => propose(goal)}>
-              <RotateCcw size={14} />
-              重新推荐
-            </button>
-          </div>
-          <div className="plan-options">
-            {allSkills.map((k) => {
-              const on = !!draft?.parts.some((x) => x.kind === k)
-              return (
-                <button key={k} type="button" aria-pressed={on} onClick={() => toggle(k)}>
-                  {on && <Check size={13} />}
-                  {skills[k]}
-                </button>
-              )
-            })}
-          </div>
-          {draft && draft.parts.length > 0 ? (
-            <>
-              {row('lead', draft.lead)}
-              {draft.parts.map((p) => row(p.kind, p.member))}
-              <p>{draft.lead.name} 分发摘录，收齐后汇总一份 Markdown。缺少依据时会暂停并向你求助。</p>
-            </>
-          ) : (
-            <div className="plan-empty">
-              <UsersRound size={28} />
-              <strong>{goal ? '请选择要交付的内容' : '输入目标，自动推荐团队'}</strong>
-              <p>
-                {goal
-                  ? '没有识别到支持的任务。点上方选项手动添加。'
-                  : '按目标关键词拆解，再根据岗位、风格和已验收记录推荐空闲员工。可手动调整。'}
-              </p>
+        {supervised ? (
+          <SupervisorCard c={c} scope={scope} goal={goal} retry={retry} />
+        ) : (
+          <section className="plan-card">
+            <div className="line">
+              <h3>
+                <ClipboardList size={17} />
+                分工预览
+              </h3>
+              <button className="link" type="button" onClick={() => propose(goal)}>
+                <RotateCcw size={14} />
+                重新推荐
+              </button>
             </div>
-          )}
-        </section>
+            <div className="plan-options">
+              {allSkills.map((k) => {
+                const on = !!draft?.parts.some((x) => x.kind === k)
+                return (
+                  <button key={k} type="button" aria-pressed={on} onClick={() => toggle(k)}>
+                    {on && <Check size={13} />}
+                    {skills[k]}
+                  </button>
+                )
+              })}
+            </div>
+            {draft && draft.parts.length > 0 ? (
+              <>
+                {row('lead', draft.lead)}
+                {draft.parts.map((p) => row(p.kind, p.member))}
+                <p>{draft.lead.name} 分发摘录，收齐后汇总一份 Markdown。缺少依据时会暂停并向你求助。</p>
+              </>
+            ) : (
+              <div className="plan-empty">
+                <UsersRound size={28} />
+                <strong>{goal ? '请选择要交付的内容' : '输入目标，自动推荐团队'}</strong>
+                <p>
+                  {goal
+                    ? '没有识别到支持的任务。点上方选项手动添加。'
+                    : '按目标关键词拆解，再根据岗位、风格和已验收记录推荐空闲员工。可手动调整。'}
+                </p>
+              </div>
+            )}
+          </section>
+        )}
       </div>
       <div className="plan-confirm">
         <label className="grant">
           <input
             type="checkbox"
             checked={consent}
-            disabled={loading || !draft?.parts.length}
-            onChange={(e) => authorize(e.target.checked)}
+            disabled={loading || !ready}
+            onChange={(e) => authorize(e.target.checked ? stamp : '')}
           />
           <span>
-            授权负责人读取原文，成员只接收各自的摘录。
+            {supervised
+              ? '授权主管读取资料并在勾选范围内派工。成员只收各自的摘录。'
+              : '授权负责人读取原文，成员只接收各自的摘录。'}
             <small>
               <ShieldCheck size={14} />
-              本地 Pi 执行 · 不调用模型 · 结果保留引文及分工
+              {supervised && scope.model
+                ? '同意发送上述分工信息 · 最多调用主管模型 1 次'
+                : '本地 Pi 执行 · 不调用模型 · 结果保留引文及分工'}
             </small>
           </span>
         </label>
         <button className="primary" type="submit" disabled={loading || !consent}>
-          确认团队派工 <ArrowRight size={17} />
+          {supervised ? '交给主管' : '确认团队派工'} <ArrowRight size={17} />
         </button>
       </div>
       {(error || issue) && (
@@ -378,12 +391,17 @@ export function PlanReceipt({ t }: { t: Task }) {
             <summary>
               <Icon size={15} />
               <b>{skills[kind]}</b>
-              <span>{m.name}</span>
+              <span>
+                {w.delegation && m.dept !== plan.lead.dept ? m.dept + ' · ' : ''}
+                {m.name}
+              </span>
               <small>
                 {r ? (r.count ? r.count + ' 条' : '缺资料') : t.state === 'doing' ? '协作中' : '已中断'}
               </small>
             </summary>
             <p>
+              {w.delegation &&
+                relations[w.delegation.pool.find((p) => p.member.id === m.id)!.relation] + ' · '}
               {m.dept} · {personalities[m.persona].name}
               {m.method ? ' · ' + methods[m.method] : ''}
             </p>

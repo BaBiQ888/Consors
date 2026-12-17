@@ -1,5 +1,5 @@
 import { actions } from './agent'
-import { skills } from './people'
+import { skills, permittedPlan } from './people'
 import { execute, type Ticket, type Checkpoint, type Delivery } from './execution'
 import { log } from './journal'
 import type { Company, Save } from './model'
@@ -41,18 +41,41 @@ export function settle(
 ) {
   const { id, kind, target } = ref
   const output = result?.output
-  if (kind === 'agent' || kind === 'mission' || kind === 'private' || kind === 'audit') {
+  if (
+    kind === 'delegate' ||
+    kind === 'agent' ||
+    kind === 'mission' ||
+    kind === 'private' ||
+    kind === 'audit'
+  ) {
     const t = c.tasks.find((x) => x.id === target)
     if (!t || t.state !== 'doing' || t.work?.attempt !== id) return
     const w = t.work
+    if ((kind === 'delegate') !== !!w.delegation) return
     w.finished = now
     const staff = c.staff.find((x) => x.id === t.owner)?.name || '员工'
+    if (
+      w.delegation &&
+      output &&
+      (!output.plan ||
+        !permittedPlan(w.delegation, output.plan) ||
+        !Array.isArray(output.parts) ||
+        output.parts.length !== output.plan.parts.length ||
+        !output.parts.every((p, i) => p?.kind === output.plan!.parts[i].kind) ||
+        output.parts.some((p) => !p.count) !== !!output.need)
+    ) {
+      t.state = 'failed'
+      w.step = '执行失败'
+      w.message = '分工与本次托管授权不匹配，已拒绝接收'
+      log(c, w.message)
+      return w.message
+    }
     if (!output) {
       t.state = error === missing ? 'blocked' : 'failed'
       w.step = error === missing ? '等待授权' : '执行失败'
       w.message = error
       log(c, staff + ' 的任务' + w.step)
-      return
+      return w.delegation ? staff + ' 汇报了执行问题' : undefined
     }
     if (kind === 'agent' && w.auto && output.decision) {
       w.auto.decision = output.decision
@@ -64,19 +87,36 @@ export function settle(
       if (output.citations) w.trace.push('核对行号')
     }
     if (kind === 'audit' && output.trace) w.trace.push(...output.trace)
-    if (kind === 'mission' && w.plan && output.parts) {
+    if (w.delegation && output.plan) {
+      w.plan = output.plan
+      w.trace.push(
+        (w.engine === 'model' ? '主管模型' : '本地规则') +
+          '拆解目标，分配 ' +
+          w.plan.parts.length +
+          ' 项',
+      )
+    }
+    if ((kind === 'mission' || kind === 'delegate') && w.plan && output.parts) {
       w.parts = output.parts
       w.trace.push(w.plan.lead.name + ' 拆分资料')
       for (const [i, p] of w.plan.parts.entries())
         w.trace.push(
-          p.member.name + ' · ' + skills[p.kind] + (output.parts[i].count ? '已提交' : '缺少资料'),
+          (w.delegation ? p.member.dept + ' · ' : '') +
+            p.member.name +
+            ' · ' +
+            skills[p.kind] +
+            (output.parts[i].count ? '已提交' : '缺少资料'),
         )
       w.trace.push(output.need ? '等待补充材料' : w.plan.lead.name + ' 汇总交付')
     }
-    if ((kind === 'agent' || kind === 'audit' || kind === 'mission') && output.need) {
+    if (
+      (kind === 'agent' || kind === 'audit' || kind === 'mission' || kind === 'delegate') &&
+      output.need
+    ) {
       t.state = 'blocked'
       w.step = '待补资料'
       w.message = output.body
+      if (w.delegation) w.trace.push('向 CEO 请求补充资料')
       w.usage = output.usage
       log(c, staff + ' 需要你为「' + t.title + '」补充资料')
       return staff + ' 需要补充资料'
@@ -87,6 +127,11 @@ export function settle(
     if (kind === 'audit' || kind === 'agent') w.citations = output.citations
     w.usage = output.usage
     w.trace.push('已提交 Markdown')
+    if (w.delegation) {
+      w.trace.push('已向 CEO 汇报')
+      log(c, staff + ' 已汇总「' + t.title + '」，请 CEO 验收')
+      return staff + ' 已向你汇报，等待验收'
+    }
     log(c, staff + ' 提交了「' + t.title + '」')
     return staff + ' 已提交文件'
   }

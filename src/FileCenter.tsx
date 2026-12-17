@@ -51,11 +51,13 @@ export function FileCenter({
         title: t.title,
         staff: t.work?.plan ? participants(t.work.plan) : [c.staff.find((y) => y.id === t.owner)!],
         status: t.state === 'done' ? '已批准' : '待验收',
-        info: t.work?.plan
-          ? '目标派工 · 团队简报'
-          : t.work?.auto
-            ? '自主处理 · Markdown'
-            : '私聊 · Markdown',
+        info: t.work?.delegation
+          ? '主管托管 · 团队简报'
+          : t.work?.plan
+            ? '目标派工 · 团队简报'
+            : t.work?.auto
+              ? '自主处理 · Markdown'
+              : '私聊 · Markdown',
         at: t.work?.finished || t.created,
         go: () => privateFile(t.id),
       })),
