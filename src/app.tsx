@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, type ReactNode, type Form
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDown,
+  MessageCircle,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
@@ -52,6 +53,7 @@ import {
 } from 'lucide-react'
 import {
   makeCompany,
+  interrupt,
   backup,
   restore,
   firstSave,
@@ -75,9 +77,13 @@ import {
 } from './model'
 import { office, type EventHooks } from './office'
 import Avatar from './Avatar'
+import { Compose, Receipt, Reader, WorkActions, type Assignment } from './Delivery'
+import { WorkQueue } from './tasks'
 
 type Page = 'home' | 'team' | 'projects' | 'build' | 'employee' | 'task' | 'company'
 type Dialog =
+  | 'compose'
+  | 'reader'
   | 'create'
   | 'rename'
   | 'department'
@@ -97,11 +103,22 @@ const nav = [
 const itemIcons = { desk: Monitor, plant: Leaf, lamp: LampFloor, stool: Shapes }
 const clock = (t: number) =>
   new Date(t).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })
-const states = { doing: '进行中', paused: '已暂停', review: '待验收', done: '已完成' }
+const states = {
+  blocked: '待授权',
+  failed: '失败',
+  stopped: '已停止',
+  doing: '进行中',
+  paused: '已暂停',
+  review: '待验收',
+  done: '已完成',
+}
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(storeKey) || 'null') as Save
-    if (s?.companies.some((c) => c.id === s.active)) return s
+    if (s?.companies.some((c) => c.id === s.active)) {
+      s.companies.forEach(interrupt)
+      return s
+    }
   } catch {}
   return firstSave()
 }
@@ -121,7 +138,7 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
   useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
-    d.querySelector('input')?.focus()
+    d.querySelector<HTMLElement>('input:not([type=file]):not([type=checkbox]),textarea')?.focus()
     return () => d.close()
   }, [])
   return (
@@ -150,7 +167,15 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 }
 const taskStatus = (t: Task | undefined, activity?: string) =>
   t
-    ? { doing: '工作中', review: '待验收', paused: '已暂停', done: '在工位' }[t.state]
+    ? {
+        blocked: '待授权',
+        failed: '执行失败',
+        stopped: '已停止',
+        doing: '工作中',
+        review: '待验收',
+        paused: '已暂停',
+        done: '在工位',
+      }[t.state]
     : activity || '在工位'
 function Status({ label }: { label: string }) {
   return (
@@ -204,6 +229,8 @@ function App() {
     [template, setTemplate] = useState(true),
     [assignTo, setAssignTo] = useState(''),
     [prefSeat, setPrefSeat] = useState('')
+  const [queue] = useState(() => new WorkQueue())
+  const [retryId, setRetryId] = useState('')
   const [history, setHistory] = useState<Item[][]>([])
   const timer = useRef(0),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -327,6 +354,40 @@ function App() {
     setAssignTo(id || c.staff.find((y) => !current(y.id))?.id || c.staff[0].id)
     open('assign')
   }
+  function privateChat(id?: string, retry = '') {
+    if (!c.staff.length) {
+      hire()
+      return
+    }
+    setRetryId(retry)
+    setAssignTo(
+      id ||
+        c.staff.find((s) => s.role === '内容编辑' && !current(s.id))?.id ||
+        c.staff.find((s) => !current(s.id))?.id ||
+        c.staff[0].id,
+    )
+    open('compose')
+  }
+  function sendAssignment(input: Assignment) {
+    try {
+      const id = queue.start({ read: () => dataRef.current, save, notify: toast }, input, retryId)
+      close()
+      taskPage(id)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+  function saveBody(body: string) {
+    if (
+      mutate((x) => {
+        const job = x.tasks.find((y) => y.id === task)
+        if (!job?.work || job.state !== 'review' || !body.trim()) throw Error('文件已归档或内容为空')
+        job.work.body = body
+        log(x, '编辑了「' + job.title + '」的交付稿')
+      }, '交付稿已保存')
+    )
+      close()
+  }
   function move(i: Item) {
     if (!allowed(c.items, i)) {
       toast('位置重叠或超出办公室，换个位置试试')
@@ -403,6 +464,7 @@ function App() {
     const interval = setInterval(check, 1000)
     document.addEventListener('visibilitychange', check)
     return () => {
+      queue.clear()
       clearInterval(interval)
       clearTimeout(timer.current)
       document.removeEventListener('visibilitychange', check)
@@ -542,9 +604,9 @@ function App() {
         <Status label={states[v.state]} />
       </div>
       <small>
-        {c.staff.find((y) => y.id === v.owner)?.name} · 演示任务 · {clock(v.created)}
+        {c.staff.find((y) => y.id === v.owner)?.name} · {v.work?.name || '演示任务'} · {clock(v.created)}
       </small>
-      {v.state !== 'done' && meter(v, now)}
+      {!v.work && v.state !== 'done' && meter(v, now)}
     </button>
   )
   function empty(text: string) {
@@ -555,19 +617,21 @@ function App() {
       </div>
     )
   }
-  const primary = (
-    <button className="primary wide" onClick={() => assign()}>
-      {c.staff.length ? (
-        <>
-          <Send />
-          派发任务
-        </>
-      ) : (
-        <>
-          <UserRoundPlus />
-          招聘第一位员工
-        </>
-      )}
+  const primary = c.staff.length ? (
+    <div className="pair work-commands">
+      <button className="secondary" aria-label="派发任务" onClick={() => assign()}>
+        <Send />
+        演示任务
+      </button>
+      <button className="primary" onClick={() => privateChat()}>
+        <MessageCircle />
+        私聊交付
+      </button>
+    </div>
+  ) : (
+    <button className="primary wide" onClick={() => hire()}>
+      <UserRoundPlus />
+      招聘第一位员工
     </button>
   )
   const title = {
@@ -585,6 +649,8 @@ function App() {
   const cardItem = selected && c.items.find((y) => y.id === selected)
   const editing = modal === 'edit' ? e : undefined
   const dialogName = {
+    compose: '员工私聊',
+    reader: '交付文件',
     create: '创建公司',
     rename: '修改公司名称',
     department: '创建部门',
@@ -977,35 +1043,42 @@ function App() {
                 </div>
                 {c.tasks.filter((v) => v.owner === e.id).map(taskRow)}
                 {!c.tasks.some((v) => v.owner === e.id) && (
-                  <p className="description">还没有任务，可以直接安排工作。</p>
+                  <p className="description">点“私聊交付”发送资料，可以让员工生成 Markdown 文件。</p>
                 )}
               </>
             )}
             {page === 'projects' && (
               <>
                 <div className="tabs">
-                  {['全部', '进行中', '待验收', '已完成', '已暂停'].map((s) => (
-                    <button
-                      key={s}
-                      className={filter === s ? 'active' : ''}
-                      onClick={() => setFilter(s)}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                  {['全部', '进行中', '待验收', '已完成', '已暂停', '待授权', '失败', '已停止'].map(
+                    (s) => (
+                      <button
+                        key={s}
+                        className={filter === s ? 'active' : ''}
+                        onClick={() => setFilter(s)}
+                      >
+                        {s}
+                      </button>
+                    ),
+                  )}
                 </div>
                 <p className="demo-note">
                   <Clock3 size={16} />
-                  本地演示 · 每轮 45 秒，不调用模型
+                  私聊任务按执行结果交付，演示任务每轮 45 秒
                 </p>
                 {c.tasks.filter((v) => filter === '全部' || states[v.state] === filter).map(taskRow)}
                 {!c.tasks.some((v) => filter === '全部' || states[v.state] === filter) &&
                   empty(
-                    filter === '全部' ? '派发第一个任务，观察团队如何工作' : '暂无' + filter + '的任务',
+                    filter === '全部'
+                      ? '点击“私聊交付”，从一份参考资料开始'
+                      : '暂无' + filter + '的任务',
                   )}
               </>
             )}
-            {page === 'task' && t && taskOwner && (
+            {page === 'task' && t?.work && taskOwner && (
+              <Receipt task={t} employee={taskOwner} openFile={() => open('reader')} />
+            )}
+            {page === 'task' && t && !t.work && taskOwner && (
               <>
                 <p className="demo-note">
                   <Clock3 size={16} />
@@ -1042,7 +1115,8 @@ function App() {
                   <div className="intro">
                     <b>演示回执</b>
                     <p>
-                      {taskOwner.name} 已完成「{t.title}」的流程演示。本阶段不生成真实文件。
+                      {taskOwner.name} 已完成「{t.title}
+                      」的流程演示。此演示不生成文件，可在“私聊交付”中处理资料。
                     </p>
                   </div>
                 )}
@@ -1177,25 +1251,42 @@ function App() {
                 创建公司
               </button>
             )}
-            {page === 'employee' && e && (
-              <button
-                className="primary wide"
-                onClick={() => (current(e.id) ? taskPage(current(e.id)!.id) : assign(e.id))}
-              >
-                {current(e.id) ? (
-                  <>
-                    <FileText />
-                    查看当前任务
-                  </>
-                ) : (
-                  <>
-                    <Send />给{e.name}派发任务
-                  </>
-                )}
-              </button>
+            {page === 'employee' &&
+              e &&
+              (current(e.id) ? (
+                <button className="primary wide" onClick={() => taskPage(current(e.id)!.id)}>
+                  <FileText />
+                  查看当前任务
+                </button>
+              ) : (
+                <div className="pair work-commands">
+                  <button
+                    className="secondary"
+                    aria-label={'给' + e.name + '派发任务'}
+                    onClick={() => assign(e.id)}
+                  >
+                    <Send />
+                    演示任务
+                  </button>
+                  <button className="primary" onClick={() => privateChat(e.id)}>
+                    <MessageCircle />
+                    私聊交付
+                  </button>
+                </div>
+              ))}
+            {page === 'task' && t?.work && (
+              <WorkActions
+                task={t}
+                cancel={() =>
+                  mutate((x) => queue.stop(x, x.tasks.find((y) => y.id === task)!), '授权已失效')
+                }
+                retry={() => privateChat(t.owner, t.id)}
+                accept={() => action('accept')}
+              />
             )}
             {page === 'task' &&
               t &&
+              !t.work &&
               (t.state === 'review' ? (
                 <div className="pair">
                   <button className="secondary" onClick={() => action('revise')}>
@@ -1233,7 +1324,18 @@ function App() {
       </div>
       {modal && (
         <Modal title={dialogName[modal]} close={close}>
-          {modal === 'help' ? (
+          {modal === 'compose' ? (
+            <Compose
+              company={c}
+              owner={assignTo}
+              retry={c.tasks.find((y) => y.id === retryId)}
+              pending={queue.pending(c.id, retryId)}
+              send={sendAssignment}
+              error={error}
+            />
+          ) : modal === 'reader' ? (
+            <Reader task={t!} save={saveBody} />
+          ) : modal === 'help' ? (
             <>
               <div className="guide">
                 <p>
@@ -1242,7 +1344,8 @@ function App() {
                 </p>
                 <p>
                   <MousePointer2 />
-                  点击员工或工位打开档案，派发一项 45 秒演示任务。在项目里可以暂停、退回和验收。
+                  点击员工，选择“私聊交付”。用示例或自己的文字，确认授权后发送，打开交付稿编辑或下载。演示任务保留
+                  45 秒流程。
                 </p>
                 <p>
                   <Move />
@@ -1257,9 +1360,7 @@ function App() {
                   点击橘猫或柯基和它们玩。空闲时，员工会自己去茶水间或休息区。
                 </p>
               </div>
-              <p className="description">
-                M1 · 单机体验，数据保存在本浏览器。不会请求外部模型或发送文件。
-              </p>
+              <p className="description">M2 · 本地摘录不联网。模型写作需单独启动服务并逐次授权。</p>
               <button className="primary wide" onClick={close}>
                 回到办公室
               </button>

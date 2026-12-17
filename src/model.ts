@@ -1,3 +1,4 @@
+import { isReceipt, type Work } from './work'
 export type Point = { x: number; z: number }
 export type Staff = {
   id: string
@@ -16,7 +17,8 @@ export type Task = {
   created: number
   started: number
   elapsed: number
-  state: 'doing' | 'paused' | 'review' | 'done'
+  state: 'doing' | 'paused' | 'review' | 'done' | 'blocked' | 'failed' | 'stopped'
+  work?: Work
   round: number
 }
 export type Company = {
@@ -110,11 +112,12 @@ export function addTask(c: Company, owner: string, title: string, now: number) {
 }
 export function progress(t: Task, now: number) {
   if (t.state === 'review' || t.state === 'done') return 1
+  if (t.work) return 0
   return Math.min(1, (t.elapsed + (t.state === 'doing' ? Math.max(0, now - t.started) : 0)) / duration)
 }
 export function advance(c: Company, now: number) {
   for (const t of c.tasks) {
-    if (t.state === 'doing' && progress(t, now) >= 1) {
+    if (!t.work && t.state === 'doing' && progress(t, now) >= 1) {
       t.state = 'review'
       log(
         c,
@@ -129,6 +132,13 @@ export function transition(
   action: 'pause' | 'resume' | 'revise' | 'accept' | 'cancel',
   now: number,
 ) {
+  if (t.work) {
+    if (action !== 'accept' || t.state !== 'review' || !t.work.body)
+      throw Error('此操作仅适用于演示任务')
+    t.state = 'done'
+    t.work.step = '已归档'
+    return
+  }
   if (action === 'pause' && t.state === 'doing') {
     t.elapsed = progress(t, now) * duration
     t.state = 'paused'
@@ -306,7 +316,12 @@ export function restore(raw: string, existing: Company[]): Company {
     if (
       !str(t.title, 160) ||
       !c.staff.some((e) => e.id === t.owner) ||
-      !['doing', 'review', 'paused', 'done'].includes(t.state)
+      !(
+        t.work
+          ? ['doing', 'review', 'done', 'failed', 'blocked', 'stopped']
+          : ['doing', 'review', 'paused', 'done']
+      ).includes(t.state) ||
+      (t.work !== undefined && !isReceipt(t.work, t.state))
     )
       return fail()
     if (
@@ -332,7 +347,19 @@ export function restore(raw: string, existing: Company[]): Company {
         .slice(0, Math.floor((24 - suffix.length) / 2))
         .join('') + suffix
   }
+  interrupt(c)
   c.id = uid()
   log(c, '从本地存档恢复了公司')
   return c
+}
+
+// An in-memory permission ends with the page. Reopening a tab must not
+// restart a paid request or infer success from the demonstration clock.
+export function interrupt(c: Company) {
+  for (const t of c.tasks)
+    if (t.work && t.state === 'doing') {
+      t.state = 'stopped'
+      t.work.step = '已停止'
+      t.work.message = '上次执行中断，资料授权已失效。重新选择资料后可继续。'
+    }
 }

@@ -1,0 +1,450 @@
+import { useRef, useState, type FormEvent } from 'react'
+import {
+  FileText,
+  MessageCircle,
+  Paperclip,
+  CheckCircle2,
+  ArrowRight,
+  BookOpen,
+  Cloud,
+  ShieldCheck,
+  Download,
+  Square,
+  Send,
+  Check,
+  FileDown,
+  RefreshCcw,
+} from 'lucide-react'
+import Avatar from './Avatar'
+import { uid, type Company, type Task, type Staff } from './model'
+import { gateway } from './pi'
+import {
+  samplePrompt,
+  sampleText,
+  validateSource,
+  limit,
+  fileName,
+  type Material,
+  type Engine,
+} from './work'
+
+export type Assignment = {
+  owner: string
+  prompt: string
+  source: Material
+  engine: Engine
+  authorized: boolean
+}
+type ComposeProps = {
+  company: Company
+  owner: string
+  retry?: Task
+  pending?: Material
+  send: (a: Assignment) => void
+  error: string
+}
+export function Compose({ company, owner, retry, pending, send, error }: ComposeProps) {
+  const info = gateway()
+  const [person, setPerson] = useState(retry?.owner || owner)
+  const [engine, setEngine] = useState<Engine>(
+    retry?.work?.engine === 'model' && info ? 'model' : 'extract',
+  )
+  const [prompt, setPrompt] = useState(retry?.work?.prompt || '')
+  const [source, setSource] = useState(pending?.text || '')
+  const [name, setName] = useState(pending?.name || '')
+  const [authorized, authorize] = useState(false)
+  const [issue, setIssue] = useState('')
+  const [loading, setLoading] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const e = company.staff.find((s) => s.id === person)!
+  const busy = company.tasks.some((t) => t.owner === person && ['doing', 'paused'].includes(t.state))
+  function changeMaterial(name: string, text: string) {
+    setName(name)
+    setSource(text)
+    setIssue('')
+    authorize(false)
+  }
+  async function attach(file?: File) {
+    if (!file) return
+    setLoading(true)
+    authorize(false)
+    try {
+      if (!/\.(txt|md|markdown)$/i.test(file.name) || file.size > limit * 4)
+        throw Error('请选择不超过 30,000 字的 UTF-8 文本或 Markdown 文件')
+      const raw = await file.text()
+      const next = { id: uid(), text: raw, name: file.name.slice(0, 150) }
+      validateSource(next)
+      changeMaterial(next.name, next.text)
+    } catch (err) {
+      changeMaterial('', '')
+      setIssue((err as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }
+  function submit(ev: FormEvent) {
+    ev.preventDefault()
+    try {
+      if (busy) throw Error('这名员工已有任务，请选择其他员工或等待任务完成')
+      if (!prompt.trim()) throw Error('请写下工作要求')
+      const sourceDoc = { id: uid(), text: source, name: name || '粘贴的资料.txt' }
+      validateSource(sourceDoc)
+      setIssue('')
+      send({ owner: person, source: sourceDoc, engine, prompt: prompt.trim(), authorized })
+    } catch (err) {
+      setIssue((err as Error).message)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="work-form">
+      <div className="recipient">
+        <Avatar look={e.look} size={46} />
+        <div>
+          <small>
+            {e.dept} · {e.role}
+          </small>
+          <select
+            aria-label="私聊员工"
+            disabled={!!retry}
+            value={person}
+            onChange={(ev) => {
+              setPerson(ev.target.value)
+              authorize(false)
+            }}
+          >
+            {company.staff.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <span className="local-badge">Pi · 单人任务</span>
+      </div>
+      <div className="engines">
+        <button
+          type="button"
+          aria-pressed={engine === 'extract'}
+          onClick={() => {
+            setEngine('extract')
+            authorize(false)
+          }}
+        >
+          <BookOpen />
+          本地摘录
+        </button>
+        <button
+          type="button"
+          aria-pressed={engine === 'model'}
+          onClick={() => {
+            setEngine('model')
+            authorize(false)
+          }}
+        >
+          <Cloud />
+          模型写作
+        </button>
+      </div>
+      {engine === 'model' && !info ? (
+        <div className="intro">
+          <b>模型服务尚未连接</b>
+          <p>
+            在仓库根目录将 .env.example 复制为 .env.local，填写模型名和接口地址。运行 npm start
+            后从终端显示的本机网址进入。
+          </p>
+          <p>当前双击版可直接摘录资料，不会上传内容。</p>
+        </div>
+      ) : (
+        <>
+          <div className="chat-hint">
+            <MessageCircle size={17} />
+            <span>
+              {engine === 'extract'
+                ? '我可以从资料中摘出重点、分工和待确认项，保留原文行号。此模式不使用大模型。'
+                : '我会使用 ' + info!.model + ' 按你的要求写一份 Markdown 稿件。'}
+            </span>
+          </div>
+          <label>
+            发给{e.name}的要求
+            <textarea
+              aria-label="工作要求"
+              rows={2}
+              value={prompt}
+              maxLength={1200}
+              onChange={(ev) => {
+                setPrompt(ev.target.value)
+                authorize(false)
+              }}
+              placeholder={
+                engine === 'extract'
+                  ? '例如，整理本周会议的行动项'
+                  : '例如，写一篇面向产品经理的首发文章'
+              }
+            />
+          </label>
+          <div className="line">
+            <h3>参考资料</h3>
+            <button
+              type="button"
+              className="link"
+              disabled={loading}
+              onClick={() => {
+                changeMaterial('选题会记录.md', sampleText)
+                setPrompt(samplePrompt)
+              }}
+            >
+              载入示例
+            </button>
+            <button
+              type="button"
+              className="link"
+              disabled={loading}
+              onClick={() => input.current?.click()}
+            >
+              <Paperclip />
+              选择文件
+            </button>
+            <input
+              type="file"
+              hidden
+              ref={input}
+              aria-label="参考文件"
+              accept=".txt,.md,.markdown"
+              onChange={(ev) => {
+                attach(ev.currentTarget.files?.[0])
+                ev.currentTarget.value = ''
+              }}
+            />
+          </div>
+          <div className="source-box">
+            <textarea
+              rows={4}
+              value={source}
+              disabled={loading}
+              aria-label="参考资料"
+              placeholder="粘贴内容，或选择一个 .txt / .md 文件"
+              onChange={(ev) => changeMaterial('', ev.target.value)}
+            />
+            <div className="line">
+              <small>{name || '粘贴的资料'}</small>
+              <small>{source.length.toLocaleString()} / 30,000</small>
+            </div>
+          </div>
+          <label className="grant">
+            <input
+              type="checkbox"
+              checked={authorized}
+              onChange={(ev) => authorize(ev.target.checked)}
+            />
+            <span>
+              {engine === 'model'
+                ? '授权本次将职位、要求和资料发到 ' +
+                  info!.destination +
+                  ' 使用 ' +
+                  info!.model +
+                  '，可能产生费用。'
+                : '仅授权' + e.name + '在本次任务中读取这份资料。'}
+            </span>
+          </label>
+          <small className="privacy">
+            <ShieldCheck size={15} />
+            保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。
+          </small>
+          {(issue || error || busy) && (
+            <p className="error" role="alert">
+              {busy ? '这名员工还有未完成的任务。' : issue || error}
+            </p>
+          )}
+          <button type="submit" className="primary wide" disabled={loading || busy}>
+            <Send />
+            {authorized ? '发送并执行' : '保存为待授权'}
+          </button>
+        </>
+      )}
+    </form>
+  )
+}
+export function download(t: Task, body = t.work?.body) {
+  if (!body) return
+  const a = document.createElement('a')
+  const url = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }))
+  a.href = url
+  a.download = fileName(t.title)
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 15000)
+}
+export function Reader({ task, save }: { task: Task; save: (body: string) => void }) {
+  const [body, setBody] = useState(task.work!.body!)
+  const editable = task.state === 'review'
+  return (
+    <div className="reader">
+      <div className="line">
+        <FileText size={18} />
+        <strong>{fileName(task.title)}</strong>
+        <small>{body.length} 字符</small>
+      </div>
+      <textarea
+        value={body}
+        aria-label="Markdown 正文"
+        readOnly={!editable}
+        maxLength={80000}
+        onChange={(ev) => setBody(ev.target.value)}
+        spellCheck={false}
+      />
+      <div className="pair">
+        <button className="secondary" disabled={!body.trim()} onClick={() => download(task, body)}>
+          <Download />
+          下载 Markdown
+        </button>
+        {editable && (
+          <button className="primary" disabled={!body.trim()} onClick={() => save(body)}>
+            <Check />
+            保存修改
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+export function Receipt({
+  task,
+  employee,
+  openFile,
+}: {
+  task: Task
+  employee: Staff
+  openFile: () => void
+}) {
+  const w = task.work!
+  const time = w.finished ? Math.max(0, (w.finished - task.started) / 1000) : null
+  return (
+    <>
+      <div className="chat-title">
+        <Avatar look={employee.look} size={38} />
+        <div>
+          <strong>{employee.name}</strong>
+          <small>
+            {employee.role} · {w.name}
+          </small>
+        </div>
+      </div>
+      <div className="chat-out">{w.prompt}</div>
+      <p className="source-meta">
+        <Paperclip size={14} />
+        {w.sourceName} · {w.sourceSize.toLocaleString()} 字符
+      </p>
+      <div className="chat-in">
+        <strong>{w.step}</strong>
+        <p>
+          {w.message ||
+            (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
+        </p>
+      </div>
+      {w.body && (
+        <button className="file-card" onClick={openFile}>
+          <div>
+            <FileText />
+            <strong>查看 Markdown</strong>
+            <ArrowRight />
+          </div>
+          <span>{w.body.slice(0, 220)}</span>
+          <small>
+            {w.body.length.toLocaleString()} 字符 · {task.state === 'review' ? '可编辑' : '已归档'}
+          </small>
+        </button>
+      )}
+      <div className="sub divider">
+        <h3>执行记录</h3>
+        <small>第 {task.round} 次</small>
+      </div>
+      <div className="work-trace">
+        {w.trace.map((s, i) => (
+          <div key={i}>
+            <CheckCircle2 size={14} />
+            {s}
+          </div>
+        ))}
+      </div>
+      <div className="usage">
+        <div>
+          用时{' '}
+          <strong>
+            {time === null
+              ? task.state === 'blocked'
+                ? '尚未执行'
+                : '执行中'
+              : time < 0.01
+                ? '小于 0.01 秒'
+                : time.toFixed(2) + ' 秒'}
+          </strong>
+        </div>
+        {w.engine === 'extract' ? (
+          <div>
+            模型调用 <strong>0 次 · 免费</strong>
+          </div>
+        ) : (
+          <>
+            <div>
+              输入 / 输出 Token{' '}
+              <strong>
+                {w.usage?.input ?? '未知'} / {w.usage?.output ?? '未知'}
+              </strong>
+            </div>
+            <div>
+              费用 <strong>以模型服务账单为准</strong>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+export function WorkActions({
+  task,
+  cancel,
+  retry,
+  accept,
+}: {
+  task: Task
+  cancel: () => void
+  retry: () => void
+  accept: () => void
+}) {
+  if (task.state === 'doing')
+    return (
+      <button className="secondary wide" onClick={cancel}>
+        <Square />
+        停止执行
+      </button>
+    )
+  if (task.work?.body)
+    return (
+      <div className="pair">
+        <button className="secondary" onClick={() => download(task)}>
+          <FileDown />
+          下载 .md
+        </button>
+        {task.state === 'review' && (
+          <button className="primary" onClick={accept}>
+            <Check />
+            验收通过
+          </button>
+        )}
+      </div>
+    )
+  return (
+    <div className="pair">
+      {task.state !== 'stopped' && (
+        <button className="secondary" onClick={cancel}>
+          取消任务
+        </button>
+      )}
+      <button className="primary" onClick={retry}>
+        <RefreshCcw />
+        {task.state === 'blocked' ? '补充授权' : '重新提交'}
+      </button>
+    </div>
+  )
+}

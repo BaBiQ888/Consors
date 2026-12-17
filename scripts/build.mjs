@@ -17,6 +17,10 @@ const licenses = await Promise.all(
     async (name) => name + '\n' + (await readFile('node_modules/' + name + '/LICENSE', 'utf8')),
   ),
 )
+licenses.push(
+  await readFile('vendor/pi/LICENSE', 'utf8'),
+  await readFile('node_modules/typebox/license', 'utf8'),
+)
 await writeFile(
   'Consors.html',
   `<!doctype html>

@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFile } from 'node:fs/promises'
-import { transform } from 'esbuild'
-const text = await readFile('src/model.ts', 'utf8')
-const { code } = await transform(text, { loader: 'ts', format: 'esm' })
-const m = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+import { load } from './load.mjs'
+const m = await load('src/model.ts')
 test('templates are independent, each seat is valid and one person gets one seat', () => {
   const a = m.makeCompany('工作室', true),
     b = m.makeCompany('新公司', false)

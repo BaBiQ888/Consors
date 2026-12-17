@@ -2,9 +2,11 @@ import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JSDOM, VirtualConsole } from 'jsdom'
+import { config, gatewayPage, createHandler } from '../server/gateway.mjs'
 const html = await readFile('Consors.html', 'utf8')
 const wait = () => new Promise((r) => setTimeout(r, 16))
-async function run(t, initial) {
+async function run(t, initial, bridge) {
+  const downloads = []
   const errors = [],
     requests = [],
     console = new VirtualConsole()
@@ -12,7 +14,7 @@ async function run(t, initial) {
   let time = 1_800_000_000_000,
     frame,
     tick
-  const dom = new JSDOM(html, {
+  const dom = new JSDOM(bridge ? bridge.html : html, {
     url: 'https://offline.invalid/',
     runScripts: 'dangerously',
     virtualConsole: console,
@@ -20,6 +22,18 @@ async function run(t, initial) {
     beforeParse(w) {
       if (initial) w.localStorage.setItem('consors:workspaces:v1', JSON.stringify(initial))
       w.structuredClone = structuredClone
+      w.TextEncoder = TextEncoder
+      w.TextDecoder = TextDecoder
+      w.Blob = Blob
+      w.URL.createObjectURL = (blob) => {
+        downloads.push({ blob })
+        return 'blob:local-file'
+      }
+      w.URL.revokeObjectURL = () => {}
+      w.HTMLAnchorElement.prototype.click = function () {
+        downloads.at(-1).name = this.download
+      }
+
       w.Date.now = () => time
       w.ResizeObserver = class {
         observe() {}
@@ -45,7 +59,7 @@ async function run(t, initial) {
               putImageData() {},
             }
           : null
-      w.fetch = (...args) => requests.push(args)
+      w.fetch = bridge ? bridge.fetch : (...args) => requests.push(args)
       w.XMLHttpRequest.prototype.open = (...args) => requests.push(args)
       w.requestAnimationFrame = (fn) => {
         frame = fn
@@ -101,7 +115,7 @@ async function run(t, initial) {
   assert.deepEqual(errors, [])
   frame(200)
   await wait()
-  return { d, w, btn, all, click, val, state, company, advance, render: (ts) => frame(ts) }
+  return { d, w, downloads, btn, all, click, val, state, company, advance, render: (ts) => frame(ts) }
 }
 test('create a blank company, set up staff, edit and switch without mixing data', async (t) => {
   const { d, click, val, company, all } = await run(t)
@@ -251,4 +265,185 @@ test('idle behaviour can be interrupted by a new assignment without a model call
   await ui.click('取消任务')
   await ui.click('确认取消')
   assert.equal(ui.company().tasks.length, 0)
+})
+
+test('Pi private task: explicit grant, edit the Markdown, download exact bytes, accept and restore', async (t) => {
+  const ui = await run(t)
+  await ui.click('查看阿言')
+  await ui.click('私聊交付')
+  await ui.click('载入示例')
+  assert.equal(ui.d.querySelector('.grant input').checked, false)
+  await ui.click('保存为待授权')
+  assert.equal(ui.company().tasks[0].state, 'blocked')
+  assert.ok(!JSON.stringify(ui.state()).includes('首篇文章采用真实用户故事开场'))
+  await ui.advance(60000)
+  assert.equal(ui.company().tasks[0].state, 'blocked')
+  await ui.click('补充授权')
+  assert.ok(ui.d.querySelector('[aria-label="参考资料"]').value.includes('阿禾'))
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('发送并执行')
+  await wait()
+  const job = ui.company().tasks[0]
+  assert.equal(job.state, 'review', job.work?.message)
+  assert.match(job.work.body, /阿禾负责/)
+  assert.equal(job.work.trace.filter((v) => v === '读取资料').length, 1)
+  assert.ok(!JSON.stringify(ui.state()).includes('# 小满工作室选题会记录'))
+  ui.d.querySelector('.file-card').click()
+  await wait()
+  const edit = ui.d.querySelector('[aria-label="Markdown 正文"]')
+  const updated = edit.value + '\n\n审核备注：暂不发布。'
+  Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(edit, updated)
+  edit.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
+  await wait()
+  await ui.click('保存修改')
+  await ui.click('下载 .md')
+  assert.match(ui.downloads[0].name, /\.md$/)
+  assert.equal(await ui.downloads[0].blob.text(), updated)
+  await ui.click('验收通过')
+  assert.equal(ui.company().tasks[0].state, 'done')
+  const restored = await run(t, ui.state())
+  await restored.click('项目', 'nav button')
+  restored.d.querySelector('.task-row').click()
+  await wait()
+  assert.equal(restored.company().tasks[0].work.body, updated)
+  assert.equal(restored.company().tasks[0].state, 'done')
+})
+test('offline release does not mislabel model availability or send pending tasks', async (t) => {
+  const ui = await run(t)
+  await ui.click('私聊交付')
+  await ui.click('模型写作')
+  assert.match(ui.d.querySelector('dialog').textContent, /模型服务尚未连接/)
+  await ui.click('本地摘录')
+  await ui.click('载入示例')
+  await ui.click('保存为待授权')
+  await ui.click('取消任务')
+  assert.equal(ui.company().tasks[0].state, 'stopped')
+  assert.equal(ui.company().tasks[0].work.body, undefined)
+  await ui.click('重新提交')
+  assert.equal(ui.d.querySelector('[aria-label="参考资料"]').value, '')
+})
+function mockGateway() {
+  const settings = config({ CONSORS_MODEL: 'local-test' })
+  const pending = []
+  const handle = createHandler(
+    settings,
+    html,
+    async (_url, init) =>
+      new Promise((resolve) => {
+        pending.push({ resolve, request: JSON.parse(init.body) })
+      }),
+  )
+  const fetch = (url, opts) => {
+    const listener = new AbortController()
+    opts.signal.addEventListener('abort', () => listener.abort(), { once: true })
+    return handle(
+      new Request(settings.origin + url, {
+        ...opts,
+        signal: listener.signal,
+        headers: { ...opts.headers, host: new URL(settings.origin).host, origin: settings.origin },
+      }),
+    )
+  }
+  return {
+    html: gatewayPage(html, settings),
+    fetch,
+    pending,
+    complete: (idx, text) =>
+      pending[idx].resolve(
+        Response.json({
+          choices: [{ message: { content: text } }],
+          usage: { prompt_tokens: 312, completion_tokens: 68 },
+        }),
+      ),
+  }
+}
+async function submitModel(ui) {
+  await ui.click('查看阿言')
+  await ui.click('私聊交付')
+  await ui.click('模型写作')
+  await ui.click('载入示例')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('发送并执行')
+  await wait()
+}
+test('served HTML + Pi + local gateway: a late response stays in the company that requested it', async (t) => {
+  const bridge = mockGateway(),
+    ui = await run(t, undefined, bridge)
+  await submitModel(ui)
+  assert.equal(bridge.pending.length, 1)
+  assert.equal(ui.company().tasks[0].state, 'doing')
+  await ui.advance(90000)
+  assert.equal(ui.company().tasks[0].state, 'doing')
+  await ui.click('创建公司')
+  ui.val('name', '第二家公司')
+  await ui.click('创建并进入')
+  bridge.complete(0, '只属于小满的稿件。')
+  await wait()
+  await wait()
+  assert.equal(ui.company().tasks.length, 0)
+  assert.ok(!JSON.stringify(ui.company()).includes('小满的稿件'))
+  const original = ui.state().companies[0].tasks[0]
+  assert.equal(original.state, 'review')
+  assert.match(original.work.body, /只属于小满/)
+  assert.deepEqual(original.work.usage, { input: 312, output: 68 })
+})
+test('cancel and retry: a late model response cannot replace a fresh local report', async (t) => {
+  const bridge = mockGateway(),
+    ui = await run(t, undefined, bridge)
+  await submitModel(ui)
+  await ui.click('停止执行')
+  assert.equal(ui.company().tasks[0].state, 'stopped')
+  await ui.click('重新提交')
+  await ui.click('本地摘录')
+  await ui.click('载入示例')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('发送并执行')
+  const fresh = ui.company().tasks[0]
+  assert.equal(fresh.state, 'review')
+  bridge.complete(0, '过期稿件')
+  await wait()
+  await wait()
+  assert.equal(ui.company().tasks[0].work.body, fresh.work.body)
+  assert.equal(ui.company().tasks[0].round, 2)
+})
+test('a model error remains visible, retryable, and never changes into a demo result', async (t) => {
+  const bridge = mockGateway(),
+    ui = await run(t, undefined, bridge)
+  await submitModel(ui)
+  bridge.pending[0].resolve(new Response('private-error', { status: 401 }))
+  await wait()
+  await ui.advance(60000)
+  assert.equal(ui.company().tasks[0].state, 'failed')
+  assert.match(ui.d.querySelector('.chat-in').textContent, /密钥无效/)
+  assert.doesNotMatch(JSON.stringify(ui.state()), /private-error/)
+  assert.equal(ui.company().tasks[0].work.body, undefined)
+  await ui.click('重新提交')
+  assert.equal(ui.d.querySelector('.grant input').checked, false)
+})
+test('a file selection clears earlier consent and produces a traceable custom document', async (t) => {
+  const ui = await run(t)
+  await ui.click('私聊交付')
+  await ui.click('载入示例')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  const file = new File(['# 例会\n周五上线。\n小米负责调整图标。\n价格待最终审核确认。'], '例会.txt', {
+    type: 'text/plain',
+  })
+  const input = ui.d.querySelector('input[aria-label="参考文件"]')
+  Object.defineProperty(input, 'files', { value: [file] })
+  input.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
+  await wait()
+  assert.equal(ui.d.querySelector('.grant input').checked, false)
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('发送并执行')
+  await wait()
+  const work = ui.company().tasks[0].work
+  assert.match(work.body, /小米负责调整图标。 〔第 3 行〕/)
+  assert.match(work.body, /例会.txt/)
+  assert.doesNotMatch(work.body, /阿禾负责/)
+  assert.equal(work.sourceName, '例会.txt')
 })

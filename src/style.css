@@ -1340,3 +1340,292 @@ select:focus {
     animation: none;
   }
 }
+
+/* Private task and deliverable views */
+.work-commands button.primary {
+  flex: 1.3;
+}
+dialog[aria-label='员工私聊'] {
+  width: min(540px, 95vw);
+}
+dialog[aria-label='交付文件'] {
+  width: min(820px, 95vw);
+}
+dialog[aria-label='员工私聊'] .titleline {
+  margin-bottom: 14px;
+}
+.work-form {
+  gap: 13px;
+}
+.recipient,
+.chat-title,
+.chat-hint,
+.grant,
+.privacy,
+.source-meta,
+.file-card div,
+.work-trace div,
+.usage div,
+.engines {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.recipient div,
+.chat-title div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.recipient small,
+.chat-title small {
+  overflow-wrap: anywhere;
+}
+.recipient select {
+  color: var(--ink);
+  font-weight: 620;
+  padding: 0 16px 0 0;
+  border: 0;
+  background: transparent;
+  line-height: 1.65;
+}
+.local-badge {
+  white-space: nowrap;
+  margin-left: auto;
+  background: #edf3e7;
+  color: #41654e;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.engines {
+  background: #f1f3ed;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+}
+.engines button {
+  flex: 1;
+  min-height: 35px;
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 10px;
+}
+.engines button[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--cream);
+  box-shadow: 0 2px 5px #21453213;
+  font-weight: 620;
+}
+.chat-hint {
+  align-items: start;
+  font-size: 13px;
+  line-height: 1.63;
+  color: #527163;
+}
+.chat-hint .lucide {
+  margin-top: 2px;
+}
+.work-form .line h3 {
+  font-size: 14px;
+  margin-right: auto;
+}
+.source-box {
+  border: 1px solid #d6dfd5;
+  border-radius: 12px;
+  padding: 0 10px 7px;
+  background: #fafbf6;
+  margin-top: -6px;
+}
+.source-box:focus-within {
+  border-color: #63937b;
+  box-shadow: 0 0 0 3px #42745718;
+}
+.source-box textarea {
+  border: none;
+  background: transparent;
+  padding: 8px 1px;
+  min-height: 76px;
+  max-height: 260px;
+  box-shadow: none;
+}
+.source-box small:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 65%;
+}
+.grant,
+.privacy {
+  align-items: start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.grant {
+  cursor: pointer;
+}
+.grant input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.privacy {
+  font-size: 12px;
+  color: var(--muted);
+}
+.privacy svg {
+  margin-top: 2px;
+}
+.source-meta {
+  margin: 9px 0 16px;
+  justify-content: end;
+  color: #688172;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-out,
+.chat-in {
+  font-size: 14px;
+  line-height: 1.65;
+  border-radius: 15px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.chat-out {
+  margin: 17px 0 0 auto;
+  background: #dfecd8;
+  border-top-right-radius: 4px;
+  width: fit-content;
+  max-width: 93%;
+}
+.chat-in {
+  background: #f2f3ed;
+  border-top-left-radius: 4px;
+  margin-bottom: 12px;
+}
+.chat-in p {
+  font-size: 13px;
+  color: #586d5f;
+  margin-top: 3px;
+}
+.file-card {
+  flex-direction: column;
+  align-items: start;
+  gap: 10px;
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #d2e2d4;
+  background: #fbfff8;
+  border-radius: 14px;
+  text-align: left;
+  line-height: 1.65;
+}
+.file-card div {
+  width: 100%;
+  color: var(--green);
+}
+.file-card div svg:last-child {
+  margin-left: auto;
+}
+.file-card span {
+  font-size: 12px;
+  color: #56695a;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.file-card:hover {
+  border-color: var(--green);
+  background: #f2f8ee;
+}
+.work-trace div {
+  font-size: 13px;
+  margin: 7px 0;
+  color: #526958;
+}
+.work-trace svg {
+  color: #449169;
+}
+.usage {
+  font-size: 12px;
+  border-radius: 12px;
+  background: #f2f4ee;
+  padding: 9px 12px;
+  margin: 14px 0 0;
+}
+.usage div {
+  justify-content: space-between;
+  line-height: 2;
+  color: #647769;
+}
+.usage strong {
+  font-weight: 520;
+}
+.reader textarea {
+  display: block;
+  margin: 15px 0;
+  height: min(56dvh, 600px);
+  font-family: ui-monospace, 'PingFang SC', monospace;
+  line-height: 1.8;
+  padding: 16px;
+  font-size: 14px;
+}
+.reader strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tabs {
+  flex-wrap: wrap;
+}
+.tabs button {
+  flex: 1 0 22%;
+}
+@media (max-height: 820px) {
+  .work-form {
+    gap: 10px;
+  }
+  .work-form textarea {
+    padding-block: 7px;
+  }
+  .source-box textarea {
+    height: 83px;
+  }
+  dialog[aria-label='员工私聊'] .modal-inner {
+    padding: 18px 22px;
+  }
+}
+@media (max-width: 470px) {
+  .work-form .line {
+    gap: 6px;
+  }
+  .work-form .line .link {
+    font-size: 12px;
+  }
+  .work-form .line h3 {
+    font-size: 13px;
+  }
+  .source-box .line small {
+    font-size: 11px;
+  }
+  .work-commands button {
+    min-width: 95px;
+  }
+  .recipient select {
+    max-width: 40vw;
+  }
+  .chat-out {
+    font-size: 13px;
+  }
+  .reader .pair button {
+    font-size: 12px;
+  }
+}
