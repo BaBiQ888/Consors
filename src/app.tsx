@@ -1,3 +1,4 @@
+import { demoName, makeDemo } from './demo'
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -81,22 +82,27 @@ import Avatar from './Avatar'
 import { Compose, Receipt, Reader, WorkActions, type Assignment } from './Delivery'
 import { WorkQueue } from './tasks'
 
-import {
-  turnTime,
-  meeting,
-  occupation,
-  reserved,
-  participant,
-  acceptProject,
-  running,
-  type Project,
-} from './project'
+import { turnTime, meeting, occupation, reserved, participant, running, type Project } from './project'
 import { TeamQueue } from './team'
 import { ProjectEntry, ProjectCard, ProjectRoom } from './Meeting'
 import { ProjectForm, DecisionForm, type Launch } from './ProjectForms'
+import { RevisionQueue } from './revisions'
+import { FileCenter } from './FileCenter'
+import { DepartmentPreference } from './Preferences'
+import { revoke } from './review'
 import { ProjectFiles } from './ProjectFiles'
 
-type Page = 'meeting' | 'room' | 'home' | 'team' | 'projects' | 'build' | 'employee' | 'task' | 'company'
+type Page =
+  | 'library'
+  | 'meeting'
+  | 'room'
+  | 'home'
+  | 'team'
+  | 'projects'
+  | 'build'
+  | 'employee'
+  | 'task'
+  | 'company'
 type Dialog =
   | 'proposal'
   | 'choice'
@@ -250,6 +256,9 @@ function App() {
     [template, setTemplate] = useState(true),
     [assignTo, setAssignTo] = useState(''),
     [prefSeat, setPrefSeat] = useState('')
+  const [loadingDemo, setLoadingDemo] = useState(false)
+  const [demoCompare, setDemoCompare] = useState(false)
+  const [revisions] = useState(() => new RevisionQueue())
   const [collaboration] = useState(() => new TeamQueue())
   const [projectId, setProject] = useState('')
   const [queue] = useState(() => new WorkQueue())
@@ -274,22 +283,31 @@ function App() {
   const match = (p: Project) =>
     filter === '全部' ||
     filter ===
-      (meeting(p) || ['writing', 'designing'].includes(p.stage)
-        ? '进行中'
-        : (
-            { failed: '失败', review: '待验收', archived: '已完成', cancelled: '已停止' } as Record<
-              string,
-              string
-            >
-          )[p.stage])
+      (p.review?.pending
+        ? p.review.pending.error
+          ? '失败'
+          : '进行中'
+        : meeting(p) || ['writing', 'designing'].includes(p.stage)
+          ? '进行中'
+          : (
+              { failed: '失败', review: '待验收', archived: '已完成', cancelled: '已停止' } as Record<
+                string,
+                string
+              >
+            )[p.stage])
   const status = (id: string) =>
     occupation(c, id) ||
     taskStatus(current(id) || c.tasks.find((a) => a.owner === id && a.state === 'review'), acts[id])
   const active =
-      projects.filter((p) => meeting(p) || p.stage === 'writing' || p.stage === 'designing').length +
-      c.tasks.filter((a) => a.state === 'doing').length,
+      projects.filter(
+        (p) =>
+          (p.review?.pending && !p.review.pending.error) ||
+          meeting(p) ||
+          p.stage === 'writing' ||
+          p.stage === 'designing',
+      ).length + c.tasks.filter((a) => a.state === 'doing').length,
     pending =
-      projects.filter((p) => p.stage === 'review').length +
+      projects.filter((p) => p.stage === 'review' && !p.review?.pending).length +
       c.tasks.filter((a) => a.state === 'review').length
   const day = new Date(now),
     sun = day.getHours() >= 6 && day.getHours() < 18
@@ -300,6 +318,7 @@ function App() {
   const close = () => {
     setError('')
     setModal(null)
+    setDemoCompare(false)
   }
   function go(p: Page) {
     setPage(p)
@@ -391,6 +410,29 @@ function App() {
     go('room')
   }
   const renderProject = (p: Project) => <ProjectCard p={p} key={p.id} open={() => enterProject(p.id)} />
+  async function demo() {
+    if (loadingDemo) return
+    setLoadingDemo(true)
+    try {
+      const existing = dataRef.current.companies.find((x) => x.name === demoName)
+      const example = existing || (await makeDemo())
+      if (dataRef.current.active !== c.id) return
+      switchTo(example, !existing)
+      go('library')
+      if (example.projects?.length) {
+        setDemoCompare(true)
+        viewProjectFiles(example.projects[0].id)
+      }
+    } catch (err) {
+      toast((err as Error).message)
+    } finally {
+      setLoadingDemo(false)
+    }
+  }
+  function viewProjectFiles(id: string) {
+    setProject(id)
+    open('files')
+  }
   function startProject() {
     if (live) enterProject(live.id)
     else open('proposal')
@@ -563,6 +605,7 @@ function App() {
     return () => {
       queue.clear()
       collaboration.clear()
+      revisions.clear()
       clearInterval(interval)
       clearTimeout(timer.current)
       document.removeEventListener('visibilitychange', check)
@@ -741,6 +784,7 @@ function App() {
     </button>
   )
   const title = {
+    library: '文件中心',
     room: '协作项目',
     meeting: '会议室',
     home: '工作室概览',
@@ -754,7 +798,7 @@ function App() {
   const navPage =
     page === 'employee'
       ? 'team'
-      : page === 'task' || page === 'room'
+      : page === 'task' || page === 'room' || page === 'library'
         ? 'projects'
         : page === 'company'
           ? 'home'
@@ -848,6 +892,18 @@ function App() {
         <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
         <div className="pins" ref={pins}>
           {tags && !isBuild && c.staff.map(pin)}
+          {tags && !isBuild && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (
+            <button
+              className="pin archive-pin"
+              aria-label="打开档案柜"
+              title="打开文件中心"
+              onClick={() => go('library')}
+              data-pin="archive"
+            >
+              <FileText size={14} />
+              档案柜
+            </button>
+          )}
           {tags && live && !isBuild && (
             <button
               key={live.id}
@@ -931,6 +987,7 @@ function App() {
       <nav className="glass" aria-label="主导航">
         {nav.map(({ page: p, label, icon: Icon }) => (
           <button
+            aria-label={label}
             aria-current={navPage === p && !hidden ? 'page' : undefined}
             key={p}
             onClick={() => go(p)}
@@ -957,7 +1014,7 @@ function App() {
       {!hidden && (
         <aside className="glass" aria-label={title}>
           <div className="titleline paneltitle">
-            {['employee', 'task', 'company', 'room'].includes(page) && (
+            {['employee', 'task', 'company', 'room', 'library'].includes(page) && (
               <button
                 className="icon back"
                 title="返回"
@@ -1049,6 +1106,12 @@ function App() {
                       创建部门
                     </button>
                   </div>
+                )}
+                {((c.projects?.length || 0) > 0 || c.tasks.some((t) => t.work?.body)) && (
+                  <button className="link shelf-link" onClick={() => go('library')}>
+                    <FileText />
+                    文件中心 <ChevronRight />
+                  </button>
                 )}
                 {c.tasks.length > 0 && (
                   <>
@@ -1156,6 +1219,14 @@ function App() {
                       {d}
                       <small>{c.staff.filter((y) => y.dept === d).length}</small>
                     </h3>
+                    <DepartmentPreference
+                      c={c}
+                      dept={d}
+                      source={viewProjectFiles}
+                      revoke={(id) =>
+                        mutate((team) => revoke(team, id, Date.now()), '已撤销，新项目不再引用')
+                      }
+                    />
                     {c.staff.filter((y) => y.dept === d).map(staffRow)}
                     {!c.staff.some((y) => y.dept === d) && <p className="description">暂时没有成员</p>}
                   </div>
@@ -1217,9 +1288,26 @@ function App() {
                   )}
               </>
             )}
+            {page === 'library' && (
+              <FileCenter
+                c={c}
+                demo={demo}
+                demoExists={data.companies.some((y) => y.name === demoName)}
+                loading={loadingDemo}
+                open={viewProjectFiles}
+                privateFile={(id) => {
+                  setTask(id)
+                  open('reader')
+                }}
+              />
+            )}
             {page === 'projects' && (
               <>
                 <ProjectEntry p={live} start={startProject} open={enterProject} />
+                <button className="link shelf-link" onClick={() => go('library')}>
+                  <FileText />
+                  文件中心 <ChevronRight />
+                </button>
                 <div className="tabs">
                   {['全部', '进行中', '待验收', '已完成', '已暂停', '待授权', '失败', '已停止'].map(
                     (s) => (
@@ -1509,11 +1597,31 @@ function App() {
           ) : modal === 'files' ? (
             project && (
               <ProjectFiles
+                key={project.id}
+                compare={demoCompare}
+                c={c}
                 p={project}
-                accept={() => {
-                  if (updateProject((x, p) => acceptProject(x, p, Date.now()), '已归档，没有对外发布'))
-                    close()
+                change={updateProject}
+                error={error}
+                clearError={() => setError('')}
+                send={(parent, feedback, authorized) => {
+                  try {
+                    revisions.start(
+                      { read: () => dataRef.current, save, notify: toast },
+                      c.id,
+                      project.id,
+                      parent,
+                      feedback,
+                      authorized,
+                    )
+                    setError('')
+                    return true
+                  } catch (e) {
+                    setError((e as Error).message)
+                    return false
+                  }
                 }}
+                stop={(id) => updateProject((x, y) => revisions.stop(x, y, id), '已撤回返工，原稿保留')}
               />
             )
           ) : modal === 'stopProject' ? (
@@ -1550,6 +1658,11 @@ function App() {
             <>
               <div className="guide">
                 <p>
+                  <FileText />
+                  在“项目 →
+                  文件中心”打开交付稿，点“批注返工”或“编辑正文”。选择要验收的版本后归档，再决定是否给部门记住写法。
+                </p>
+                <p>
                   <MessagesSquare />
                   点击“会议”，新建协作项目。秘书召集选题会，你可以在群聊中点名、要求反驳、拍板，最后打开项目文件验收。
                 </p>
@@ -1576,7 +1689,7 @@ function App() {
                 </p>
               </div>
               <p className="description">
-                M3 · 本地会议与摘编不联网。模型写作需单独启动服务并逐次授权。
+                M4 · 本地会议、摘编与返工不联网。模型写作需单独启动服务并逐次授权。
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室

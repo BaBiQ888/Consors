@@ -50,6 +50,7 @@ export type Job = {
   name: string
   signal: AbortSignal
   step: (phase: Work['step']) => void
+  appendSource?: boolean
   compose?: (source: Material) => string
   generate?: Generator
 }
@@ -129,7 +130,7 @@ export async function runPi(job: Job): Promise<Output> {
           signal.throwIfAborted()
           usage = response.usage
           if (!response.body.trim()) throw Error('模型未返回正文')
-          body = response.body.trim() + '\n\n' + sources(doc) + '\n'
+          body = response.body.trim() + (job.appendSource === false ? '' : '\n\n' + sources(doc)) + '\n'
         }
         if (body.length > 80000) throw Error('结果过长，请缩短材料后重试')
         step('生成文件')

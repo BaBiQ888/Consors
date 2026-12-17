@@ -1,3 +1,14 @@
+import {
+  approve,
+  currentVersion,
+  headline,
+  initReview,
+  activePreference,
+  openings,
+  validReview,
+  type Review,
+} from './review'
+export { headline } from './review'
 import type { Company, Staff } from './model'
 import { log, uid } from './journal'
 import type { Usage } from './work'
@@ -47,6 +58,8 @@ export type Project = {
   reply?: { by: Role; id: string; model: string }
   decision?: Decision
   tasks?: { editor: Job; designer: Job }
+  review?: Review
+  preference?: string
   attempt?: string
   engine?: string
   usage?: Usage
@@ -69,11 +82,16 @@ export function participant(p: Project, id: string) {
   return roles.find((k) => p.members[k].id === id)
 }
 export function reserved(c: Company, id: string) {
-  return c.projects?.find((p) => running(p) && participant(p, id))
+  return c.projects?.find(
+    (p) =>
+      (running(p) && participant(p, id)) ||
+      (p.review?.pending && !p.review.pending.error && p.members.editor.id === id),
+  )
 }
 export function occupation(c: Company, id: string) {
   const p = reserved(c, id)
   if (!p) return ''
+  if (p.review?.pending) return '修改中'
   const k = participant(p, id)!
   if (meeting(p)) return p.stage === 'decision' ? '待决策' : '开会中'
   if (p.stage === 'failed') return '待恢复'
@@ -117,7 +135,14 @@ export function excerpt(p: Project) {
   const line = lines.find((s) => !cases(p).includes(s)) || lines[0] || p.title
   return line.length > 75 ? line.slice(0, 72) + '…' : line
 }
-export type Plan = { title: string; goal: string; due: string; limit: number; ids: Record<Role, string> }
+export type Plan = {
+  skipPreference?: boolean
+  title: string
+  goal: string
+  due: string
+  limit: number
+  ids: Record<Role, string>
+}
 export function startMeeting(
   c: Company,
   plan: Plan,
@@ -167,6 +192,20 @@ export function startMeeting(
       '根据定稿标题制作封面。我来核对交接。先讨论用什么开场。',
     now,
   )
+  const pref = activePreference(c, editor.dept)
+  if (pref && !plan.skipPreference) {
+    p.preference = pref.id
+    post(
+      p,
+      'secretary',
+      '本次采用' +
+        editor.dept +
+        '已确认的「' +
+        openings[pref.style] +
+        '」，只沿用写法，不带入旧项目的素材。',
+      now,
+    )
+  }
   ;(c.projects ??= []).unshift(p)
   log(c, members.secretary.name + ' 召集了「' + p.title + '」选题会')
   nextRound(c, p, now)
@@ -325,21 +364,17 @@ export function cancelProject(c: Company, p: Project, now: number) {
   post(p, 'secretary', '项目已取消，保留已有记录与文件。', now)
   log(c, '取消了协作项目「' + p.title + '」')
 }
-export function headline(article: string) {
-  const title = article.match(/^#[ \t]+(.{1,160})$/m)?.[1]?.trim()
-  if (!title) throw Error('正文没有一级标题，无法交给设计师。请重试。')
-  const chars = Array.from(title)
-  return chars.length > 48 ? chars.slice(0, 47).join('') + '…' : title
-}
-export function acceptProject(c: Company, p: Project, now: number) {
+export function acceptProject(c: Company, p: Project, now: number, n?: number) {
   if (p.stage !== 'review' || !p.tasks?.editor.output || !p.tasks.designer.output)
     throw Error('项目尚未提交')
-  p.stage = 'archived'
-  post(p, 'CEO', '已验收，保留在工作室。', now)
-  log(c, '验收了「' + p.title + '」的正文和封面')
+  initReview(p)
+  approve(c, p, n ?? currentVersion(p)!.number, now)
 }
 export function interruptProjects(c: Company) {
   for (const p of c.projects || []) {
+    initReview(p)
+    if (p.review?.pending && !p.review.pending.error)
+      p.review.pending.error = '上次返工中断，原稿已保留。请核对后重新提交。'
     if (p.reply) recordReply(c, p, p.reply.id, Date.now(), '页面已关闭，上次请求未自动重发。')
     if (p.stage === 'writing' || p.stage === 'designing') {
       p.stage = 'failed'
@@ -393,6 +428,7 @@ export function validProjects(c: Company, busy: Set<string>) {
     if (
       !p ||
       !validBase(p) ||
+      !validReview(p) ||
       !register(p.id) ||
       typeof p.stage !== 'string' ||
       !Object.hasOwn(stages, p.stage) ||
@@ -402,7 +438,7 @@ export function validProjects(c: Company, busy: Set<string>) {
       p.round > p.limit ||
       (p.stage === 'meeting' && p.round >= p.limit) ||
       !Array.isArray(p.posts) ||
-      p.posts.length > 80 ||
+      p.posts.length > 10000 ||
       !p.posts.every(
         (m) =>
           m &&

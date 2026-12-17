@@ -1,3 +1,4 @@
+import { initReview, instruction, usedPreference, withOpening } from './review'
 import { log, uid, type Company, type Save } from './model'
 import { gateway, runPi } from './pi'
 import { grant, validateSource, type Material } from './work'
@@ -115,7 +116,7 @@ function draft(doc: Material, title: string, decision: Decision) {
       doc.name +
         '。行号对应原始资料。' +
         (story ? '案例由 CEO 选定或补充，演示案例不能作为真实背书。' : ''),
-      '> 本地摘编稿，保留原文，等待 CEO 审核。',
+      '> 本地摘编稿。审批记录保存在项目中。',
     ]
       .filter(Boolean)
       .join('\n\n') + '\n'
@@ -217,12 +218,14 @@ export class TeamQueue {
       const d = p.decision!
       let article = editor.output
       if (!article) {
+        const pref = usedPreference(c, p)
         const source = { id: p.id, name: p.sourceName, text: p.brief }
         const scope = { company: c.id, task: editor.id, owner: editor.owner, source: source.id }
         const prompt = [
           '用中文撰写首发文章，首行必须是 # 加一个简短标题。只根据提供资料，保留出处，不得编造事实，不发布。',
           p.title,
           p.goal,
+          pref ? instruction[pref.style] : '',
           '开场方向为' + routes[d.route] + '。CEO 决策依据为' + d.reason,
           d.evidence
             ? '获准使用的案例为' + d.evidence + '。不得把演示案例写成真实经历。'
@@ -238,7 +241,10 @@ export class TeamQueue {
           prompt,
           signal: controller.signal,
           step: () => {},
-          compose: (doc) => draft(doc, p.title, d),
+          compose: (doc) => {
+            const body = draft(doc, p.title, d)
+            return pref ? withOpening(body, pref.style) : body
+          },
         })
         controller.signal.throwIfAborted()
         article = output.body
@@ -294,13 +300,14 @@ export class TeamQueue {
             { by: 'secretary', time: now, text: '正文、封面和纪要已汇总，等待验收。没有对外发布。' },
           )
           v.stage = 'review'
+          initReview(v)
           delete v.attempt
           log(team, '「' + v.title + '」已提交正文和封面')
         })
       )
         store.notify(c.name + ' · 团队已提交正文和封面')
     }
-    run()
+    return run()
       .catch((err) => {
         patch((team, v) => {
           v.stage = 'failed'

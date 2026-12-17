@@ -340,6 +340,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const { c, build, selected, focus } = state
     const room = !build && c.projects?.find(meeting)
     const attending = room ? roles.map((k) => room.members[k].id) : []
+    if (!build && (c.projects?.length || c.tasks.some((t) => t.work?.body)))
+      label('archive', new T.Vector3(6.2, 0, -2.12), 2.64)
     if (room) label('meeting', new T.Vector3(-4.13, 0, -3.8), 3.76)
     const idle = c.staff.filter(
       (e) =>

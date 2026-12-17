@@ -1,3 +1,4 @@
+import { activePreference, openings, preferenceSource } from './review'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, CheckCircle2, Paperclip, ShieldCheck, UsersRound } from 'lucide-react'
 import Avatar from './Avatar'
@@ -54,6 +55,8 @@ export function ProjectForm({
   const [limitRounds, setLimit] = useState(2),
     [issue, setIssue] = useState(''),
     [loading, wait] = useState(false)
+  const pref = activePreference(c, c.staff.find((y) => y.id === ids.editor)?.dept || '')
+  const [skipPreference, skip] = useState(false)
   const file = useRef<HTMLInputElement>(null),
     abort = useRef(new AbortController())
   useEffect(() => () => abort.current.abort(), [])
@@ -93,6 +96,7 @@ export function ProjectForm({
           goal,
           due,
           limit: limitRounds,
+          skipPreference,
           authorized,
           source: { id: uid(), name: name || '项目资料.txt', text },
         },
@@ -193,6 +197,7 @@ export function ProjectForm({
                   if (used) next[used] = ids[k]
                   next[k] = e.target.value
                   setIds(next)
+                  skip(false)
                   authorize(false)
                 }}
               >
@@ -209,6 +214,22 @@ export function ProjectForm({
           )
         })}
       </div>
+      {pref && (
+        <label className="preference-pick">
+          <input
+            type="checkbox"
+            checked={!skipPreference}
+            onChange={(e) => {
+              skip(!e.target.checked)
+              authorize(false)
+            }}
+          />
+          <span>
+            沿用{pref.dept}的「{openings[pref.style]}」
+            <small>依据 {preferenceSource(c, pref)}，只复用写法。</small>
+          </span>
+        </label>
+      )}
       <div className="line">
         <h3>项目资料</h3>
         <button className="link" type="button" onClick={() => file.current?.click()} disabled={loading}>
@@ -369,7 +390,7 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
         (info ? (
           <label className="grant">
             <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
-            允许编辑将目标、项目摘录及决策发送给 {info.destination}，调用一次 {info.model}{' '}
+            允许编辑将目标、项目摘录、写法要求及决策发送给 {info.destination}，调用一次 {info.model}{' '}
             撰稿，可能产生费用。不勾选则本地摘编。
           </label>
         ) : (

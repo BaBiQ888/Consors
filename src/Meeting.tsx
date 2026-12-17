@@ -1,3 +1,4 @@
+import { currentVersion, headline } from './review'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -37,7 +38,9 @@ export function ProjectCard({ p, open }: { p: Project; open: () => void }) {
     <button className="project-card" onClick={open} aria-label={'打开项目' + p.title}>
       <div className="line">
         <strong>{p.title}</strong>
-        <span className={'phase ' + p.stage}>{stages[p.stage]}</span>
+        <span className={'phase ' + p.stage}>
+          {p.review?.pending ? (p.review.pending.error ? '返工中断' : '返工中') : stages[p.stage]}
+        </span>
       </div>
       <div className="line">
         <div className="faces">
@@ -85,6 +88,7 @@ export function ProjectEntry({
 }
 
 function Handoffs({ p }: { p: Project }) {
+  const v = currentVersion(p)
   const { editor, designer } = p.tasks || {}
   const tasks = [
     { key: 'secretary', from: p.sourceName, output: '资料摘录与立项单', done: true },
@@ -97,13 +101,15 @@ function Handoffs({ p }: { p: Project }) {
     {
       key: 'editor',
       from: '会议决定与授权摘录',
-      output: editor?.output ? '正文.md' : p.tasks ? '撰写正文' : '等待派工',
+      output: v ? '正文 V' + v.number : editor?.output ? '正文.md' : p.tasks ? '撰写正文' : '等待派工',
       done: !!editor?.output,
     },
     {
       key: 'designer',
-      from: editor?.output ? '正文.md · ' + (designer?.output || '标题已交接') : '等待编辑的正文标题',
-      output: designer?.output ? '封面.png' : '排版封面',
+      from: editor?.output
+        ? '正文.md · ' + (v ? headline(v.body) : designer?.output || '标题已交接')
+        : '等待编辑的正文标题',
+      output: v ? '封面 V' + v.cover : designer?.output ? '封面.png' : '排版封面',
       done: !!designer?.output,
     },
   ] as const
@@ -207,7 +213,9 @@ export function ProjectRoom({ p, now, ask, change, decide, cancel, files }: Room
     <div className="meeting-room">
       <div className="line">
         <strong title={p.title}>{p.title}</strong>
-        <span className={'phase ' + p.stage}>{stages[p.stage]}</span>
+        <span className={'phase ' + p.stage}>
+          {p.review?.pending ? (p.review.pending.error ? '返工中断' : '返工中') : stages[p.stage]}
+        </span>
       </div>
       <div className="line room-meta">
         <small>

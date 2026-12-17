@@ -1,3 +1,4 @@
+import { validPreferences, type Preference } from './review'
 import { uid, log } from './journal'
 export { uid, log } from './journal'
 import { type Project, reserved, tickMeetings, interruptProjects, validProjects } from './project'
@@ -32,6 +33,7 @@ export type Company = {
   items: Item[]
   tasks: Task[]
   projects?: Project[]
+  preferences?: Preference[]
   events: { time: number; text: string }[]
 }
 export type Save = { active: string; companies: Company[] }
@@ -346,7 +348,7 @@ export function restore(raw: string, existing: Company[]): Company {
     }
   }
   if (!c.events.every((ev) => str(ev?.text, 300) && time(ev.time))) return fail()
-  if (!validProjects(c, running)) return fail()
+  if (!validProjects(c, running) || !validPreferences(c)) return fail()
   const name = c.name
   for (let i = 1; existing.some((o) => o.name === c.name); i++) {
     const suffix = ' · 副本' + i
