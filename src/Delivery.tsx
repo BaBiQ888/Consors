@@ -1,3 +1,5 @@
+import { hosted, runStatus } from './duty'
+import { BudgetNote } from './Briefing'
 import { reserved } from './project'
 import { useRef, useState, type FormEvent } from 'react'
 import {
@@ -155,7 +157,11 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
             在仓库根目录将 .env.example 复制为 .env.local，填写模型名和接口地址。运行 npm start
             后从终端显示的本机网址进入。
           </p>
-          <p>当前双击版可直接摘录资料，不会上传内容。</p>
+          <p>
+            {hosted()
+              ? '当前可使用本机摘录。修改模型配置后请重启服务。'
+              : '当前双击版可直接摘录资料，不会上传内容。'}
+          </p>
         </div>
       ) : (
         <>
@@ -233,6 +239,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               <small>{source.length.toLocaleString()} / 30,000</small>
             </div>
           </div>
+          {hosted() && <BudgetNote c={company} target={retry?.id} />}
           <label className="grant">
             <input
               type="checkbox"
@@ -251,7 +258,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           </label>
           <small className="privacy">
             <ShieldCheck size={15} />
-            保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。
+            {hosted()
+              ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
+              : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
           </small>
           {(issue || error || busy) && (
             <p className="error" role="alert">
@@ -312,15 +321,18 @@ export function Reader({ task, save }: { task: Task; save: (body: string) => voi
   )
 }
 export function Receipt({
+  company,
   task,
   employee,
   openFile,
 }: {
+  company: Company
   task: Task
   employee: Staff
   openFile: () => void
 }) {
   const w = task.work!
+  const duty = task.state === 'doing' ? runStatus(company, w.attempt) : undefined
   const time = w.finished ? Math.max(0, (w.finished - task.started) / 1000) : null
   return (
     <>
@@ -339,9 +351,10 @@ export function Receipt({
         {w.sourceName} · {w.sourceSize.toLocaleString()} 字符
       </p>
       <div className="chat-in">
-        <strong>{w.step}</strong>
+        <strong>{duty?.label || w.step}</strong>
         <p>
-          {w.message ||
+          {duty?.text ||
+            w.message ||
             (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
         </p>
       </div>
@@ -377,7 +390,7 @@ export function Receipt({
             {time === null
               ? task.state === 'blocked'
                 ? '尚未执行'
-                : '执行中'
+                : duty?.label || '执行中'
               : time < 0.01
                 ? '小于 0.01 秒'
                 : time.toFixed(2) + ' 秒'}

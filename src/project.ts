@@ -40,7 +40,13 @@ type Job = {
   finished?: number
   output?: string
 }
-export type Decision = { route: Route; reason: string; evidence: string; time: number }
+export type Decision = {
+  route: Route
+  reason: string
+  evidence: string
+  time: number
+  waivedCase?: boolean
+}
 export type Project = {
   id: string
   title: string
@@ -125,10 +131,21 @@ export function excerpts(brief: string) {
     .filter((line) => /^- .+ 〔第 \d+ 行〕$/.test(line))
     .map((s) => s.slice(2))
 }
+export function requiresCase(p: Project) {
+  return (
+    /真实(?:的|用户|客户|落地|使用|业务){0,2}(?:案例|故事|经历)/.test(p.goal) &&
+    !/(?:无需|不需要|不要|不必|不用).{0,5}真实/.test(p.goal)
+  )
+}
+export function insufficientEvidence(value: string) {
+  return /虚构|演示案例|模拟案例|编造|假设案例|待(?:补|确认|核实)|(?:缺少|暂无|尚无|没有|未获|未提供|不含|无可用).{0,8}(?:案例|授权|出处|来源|证据)/.test(
+    value,
+  )
+}
 export function cases(p: Project) {
   return excerpts(p.brief)
     .filter((s) => /案例|访谈|采访对象|试用者|亲历/.test(s) && !/没有|未获|待补|缺少|暂无|尚无/.test(s))
-    .filter((s) => s.length <= 800)
+    .filter((s) => s.length <= 800 && (!requiresCase(p) || !insufficientEvidence(s)))
 }
 export function excerpt(p: Project) {
   const lines = excerpts(p.brief)
@@ -229,6 +246,13 @@ export function nextRound(c: Company, p: Project, now: number) {
   p.next = now + turnTime
   const evidence = cases(p)[0]
   if (p.round === 1) {
+    if (requiresCase(p) && !evidence)
+      post(
+        p,
+        'secretary',
+        '目标要求真实案例，摘录里没有可核对的候选。请补充使用场景、结果和出处，或明确改为只介绍功能。',
+        now,
+      )
     post(p, 'editor', '我建议先讲功能，读者可以直接照着做。依据是“' + excerpt(p) + '”。', now)
     post(
       p,
@@ -345,7 +369,16 @@ export function dispatch(c: Company, p: Project, choice: Omit<Decision, 'time'>,
   const evidence = choice.route === 'story' ? choice.evidence.trim() : ''
   if (choice.route === 'story' && (!evidence || evidence.length > 800))
     throw Error('故事方案需要确认一条案例，或补充可引用的案例与来源')
+  if (requiresCase(p)) {
+    if (choice.route === 'story' && insufficientEvidence(evidence))
+      throw Error('需要可核对的真实案例与出处，请补充材料')
+    if (choice.route === 'feature' && !choice.waivedCase) throw Error('请确认本次取消真实案例要求')
+  }
   p.decision = { route: choice.route, reason: choice.reason.trim(), evidence, time: now }
+  if (requiresCase(p) && choice.route === 'feature') {
+    p.decision.waivedCase = true
+    post(p, 'CEO', '本次取消真实案例要求，批准仅介绍产品功能。', now)
+  }
   p.tasks = {
     editor: { id: uid(), input: p.id, owner: p.members.editor.id, attempts: 0 },
     designer: { id: uid(), input: '', owner: p.members.designer.id, attempts: 0 },
@@ -370,9 +403,15 @@ export function acceptProject(c: Company, p: Project, now: number, n?: number) {
   initReview(p)
   approve(c, p, n ?? currentVersion(p)!.number, now)
 }
-export function interruptProjects(c: Company) {
+export function interruptProjects(c: Company, pending = new Set<string>()) {
   for (const p of c.projects || []) {
     initReview(p)
+    if (
+      pending.has(p.attempt || '') ||
+      pending.has(p.reply?.id || '') ||
+      pending.has(p.review?.pending?.id || '')
+    )
+      continue
     if (p.review?.pending && !p.review.pending.error)
       p.review.pending.error = '上次返工中断，原稿已保留。请核对后重新提交。'
     if (p.reply) recordReply(c, p, p.reply.id, Date.now(), '页面已关闭，上次请求未自动重发。')

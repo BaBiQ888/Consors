@@ -1,2 +1,3 @@
 # Self-contained browser release, rebuilt from src by scripts/build.mjs.
 Consors.html linguist-generated=true -diff
+server/worker.mjs linguist-generated=true -diff

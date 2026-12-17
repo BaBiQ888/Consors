@@ -1,3 +1,4 @@
+import { runStatus } from './duty'
 import { Article } from './Article'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -248,6 +249,7 @@ export function ProjectFiles({ compare, c, p, error, change, send, stop, clearEr
         <div className="rewrite-status" role="status">
           <p>
             {busy.error ||
+              runStatus(c, busy.id)?.text ||
               p.members.editor.name + ' 正在修改 V' + busy.parent + '，可以关闭窗口，原稿仍可查看。'}
           </p>
           <small>{busy.feedback.note}</small>

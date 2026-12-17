@@ -1,0 +1,118 @@
+import { runPi, type Generator } from './pi'
+import { grant, type Material, type Engine, type Output, type Scope, type Work } from './work'
+import { excerpts, routes, type Decision } from './project'
+import { headline, reviseLocally, withOpening, type Opening, type Feedback } from './review'
+
+export type Ticket = {
+  id: string
+  target: string
+  scope: Scope
+  role: string
+  prompt: string
+  source: Material
+  name: string
+  engine: Engine
+} & (
+  | { kind: 'private' | 'reply' | 'cover' }
+  | { kind: 'revision'; feedback: Feedback }
+  | { kind: 'article'; title: string; decision: Decision; style?: Opening; designer: Scope }
+)
+export type Checkpoint = Output & { at: number }
+export type Delivery = { output: Output; written?: Checkpoint }
+
+function draft(doc: Material, title: string, decision: Decision) {
+  const line = (s: string) => Number(s.match(/〔第 (\d+) 行〕$/)?.[1] || 0)
+  const parts = excerpts(doc.text).sort((a, b) => line(a) - line(b))
+  if (!parts.length) throw Error('没有可用的摘录')
+  const evidence = decision.evidence
+  const caseLines = new Set(parts.filter((x) => /案例|虚构演示/.test(x)).map(line))
+  const facts = parts.filter((x) => x !== evidence && !caseLines.has(line(x)))
+  const story = decision.route === 'story'
+  if (!facts.length && !story) throw Error('资料里缺少功能介绍。请取消后补充产品说明。')
+  const heading = title + (story ? ' · 一个用户的故事' : ' · 上手指南')
+  const intro = story ? evidence : facts.shift()
+  return (
+    [
+      '# ' + heading,
+      intro,
+      facts.length ? (story ? '## 从这个场景出发' : '## 关键步骤') : '',
+      ...facts.map((x, i) => i + 1 + '. ' + x),
+      '## 资料出处',
+      doc.name +
+        '。行号对应原始资料。' +
+        (story ? '案例由 CEO 选定或补充，演示案例不能作为真实背书。' : ''),
+      '> 本地摘编稿。审批记录保存在项目中。',
+    ]
+      .filter(Boolean)
+      .join('\n\n') + '\n'
+  )
+}
+
+// The same granted Pi run executes in the standalone page and the Node worker.
+// A durable handoff lets the worker restart the free cover step on its own.
+export async function execute(
+  job: Ticket,
+  signal: AbortSignal,
+  options: {
+    generate?: Generator
+    step?: (phase: Work['step']) => void
+    written?: Checkpoint
+    checkpoint?: (output: Checkpoint) => void
+  } = {},
+): Promise<Delivery> {
+  const { scope, name, role, source, prompt, engine } = job
+  const step = options.step || (() => {})
+  let written = options.written
+  if (!written) {
+    if (engine === 'model' && prompt.length > 1200) throw Error('模型指令超过 1200 字，请改用本地摘编')
+    const output = await runPi({
+      scope,
+      name,
+      role,
+      prompt,
+      engine,
+      signal,
+      step,
+      grant: grant(scope, source),
+      generate: options.generate,
+      appendSource: job.kind !== 'revision',
+      compose:
+        job.kind === 'article'
+          ? (doc) => {
+              const body = draft(doc, job.title, job.decision)
+              return job.style ? withOpening(body, job.style) : body
+            }
+          : job.kind === 'revision'
+            ? (doc) => reviseLocally(doc.text, job.feedback)
+            : job.kind === 'cover'
+              ? (doc) => headline(doc.text)
+              : undefined,
+    })
+    signal.throwIfAborted()
+    if (job.kind !== 'article') {
+      if (job.kind === 'revision') {
+        headline(output.body)
+        if (output.body.trim() === source.text.trim()) throw Error('正文没有变化，请调整修改内容')
+        if (output.body.length > 30000) throw Error('修改稿超过 30,000 字，请缩短正文')
+      }
+      return { output }
+    }
+    headline(output.body)
+    if (output.body.length > 30000) throw Error('正文超过 30,000 字，不能交给设计师。请改用本地摘编。')
+    written = { ...output, at: Date.now() }
+    options.checkpoint?.(written)
+  }
+  if (job.kind !== 'article') throw Error('交接记录与任务不一致')
+  const cover = await runPi({
+    scope: job.designer,
+    grant: grant(job.designer, { id: scope.task, name: '正文.md', text: written.body }),
+    role: '视觉设计师',
+    engine: 'extract',
+    name: '本地排版',
+    prompt: '提取已提交的正文标题，制作封面。',
+    signal,
+    step,
+    compose: (doc) => headline(doc.text),
+  })
+  return { output: cover, written }
+}

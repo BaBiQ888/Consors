@@ -1,3 +1,5 @@
+import { DutyClient, hosted, runStatus } from './duty'
+import { BriefButton, DutyPanel, BudgetNote } from './Briefing'
 import { demoName, makeDemo } from './demo'
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -104,6 +106,7 @@ type Page =
   | 'task'
   | 'company'
 type Dialog =
+  | 'brief'
   | 'proposal'
   | 'choice'
   | 'files'
@@ -341,6 +344,15 @@ function App() {
       setVolatile(true)
     }
   }
+  const [dutyError, setDutyError] = useState('')
+  const [duty] = useState(() =>
+    hosted() ? new DutyClient({ read: () => dataRef.current, save, notify: toast }, setDutyError) : null,
+  )
+  const workStore = { read: () => dataRef.current, save, notify: toast, submit: duty?.submit }
+  function showBrief() {
+    duty?.check(true)
+    open('brief')
+  }
   const mutate: Mutate = (fn, msg) => {
     try {
       const s = structuredClone(dataRef.current),
@@ -348,6 +360,7 @@ function App() {
       advance(team, Date.now(), false)
       fn(team)
       save(s)
+      if (team.duty?.pending.length) duty?.check()
       setError('')
       if (msg) toast(msg)
       return true
@@ -364,6 +377,7 @@ function App() {
     s.active = team.id
     advance(s.companies.find((x) => x.id === s.active)!, Date.now())
     save(s)
+    duty?.check(true)
     setEmployee('')
     setTask('')
     setProject('')
@@ -457,12 +471,7 @@ function App() {
   }
   const launch: Launch = (choice, model) => {
     try {
-      collaboration.launch(
-        { read: () => dataRef.current, save, notify: toast },
-        projectId,
-        choice,
-        model,
-      )
+      collaboration.launch(workStore, projectId, choice, model)
       close()
     } catch (err) {
       setError((err as Error).message)
@@ -497,7 +506,7 @@ function App() {
   }
   function sendAssignment(input: Assignment) {
     try {
-      const id = queue.start({ read: () => dataRef.current, save, notify: toast }, input, retryId)
+      const id = queue.start(workStore, input, retryId)
       close()
       taskPage(id)
     } catch (err) {
@@ -578,6 +587,7 @@ function App() {
     const check = () => {
       const tm = Date.now()
       tick(tm)
+      duty?.check()
       const s = dataRef.current
       const demo = s.companies.some((g) =>
         g.tasks.some((v) => v.state === 'doing' && progress(v, tm) >= 1),
@@ -807,6 +817,7 @@ function App() {
   const cardItem = selected && c.items.find((y) => y.id === selected)
   const editing = modal === 'edit' ? e : undefined
   const dialogName = {
+    brief: '秘书简报',
     proposal: '新建协作项目',
     choice: project?.stage === 'failed' ? '重试交付' : 'CEO 拍板',
     files: '项目文件',
@@ -866,7 +877,13 @@ function App() {
         <div className="topright">
           <span className={'local ' + (volatile ? 'warn' : '')}>
             <SaveIcon size={14} />
-            {volatile ? '存储不可用，请勿关闭' : '已在本地保存'}
+            {volatile
+              ? '存储不可用，请勿关闭'
+              : duty
+                ? dutyError
+                  ? '服务已断开'
+                  : '本机服务版'
+                : '已在本地保存'}
           </span>
           <button
             className="glass icon"
@@ -1025,6 +1042,15 @@ function App() {
               </button>
             )}
             <h2>{title}</h2>
+            {duty && page !== 'home' && (
+              <button className="link panel-brief" onClick={showBrief}>
+                {dutyError
+                  ? '连接中断'
+                  : c.duty?.ledger?.jobs.some((x) => x.status === 'budget')
+                    ? '等待额度'
+                    : '秘书简报'}
+              </button>
+            )}
             <button className="icon" onClick={() => hide(true)} aria-label="收起侧栏" title="收起侧栏">
               <PanelRightClose />
             </button>
@@ -1033,11 +1059,12 @@ function App() {
             {page === 'room' && project && (
               <ProjectRoom
                 key={project.id}
+                status={runStatus(c, project.attempt || project.reply?.id)}
                 p={project}
                 now={now}
                 ask={(q) => {
                   try {
-                    collaboration.ask({ read: () => dataRef.current, save, notify: toast }, projectId, q)
+                    collaboration.ask(workStore, projectId, q)
                     return true
                   } catch (err) {
                     toast((err as Error).message)
@@ -1082,6 +1109,7 @@ function App() {
                     <b>{active}</b>进行中
                   </button>
                 </div>
+                {duty && <BriefButton c={c} error={dutyError} open={showBrief} />}
                 {c.staff.length >= 4 && (
                   <ProjectEntry p={featured} start={startProject} open={enterProject} />
                 )}
@@ -1197,7 +1225,8 @@ function App() {
                   </button>
                 </div>
                 <p className="description">
-                  本地演示版 · 数据保存在当前浏览器中。请使用同一浏览器和同一路径打开。
+                  公司存档保存在当前浏览器。请使用同一浏览器和同一路径打开。
+                  {duty && '后台任务与费用记录仅在本机服务中保留，导入副本不会继续执行。'}
                 </p>
               </>
             )}
@@ -1337,7 +1366,7 @@ function App() {
               </>
             )}
             {page === 'task' && t?.work && taskOwner && (
-              <Receipt task={t} employee={taskOwner} openFile={() => open('reader')} />
+              <Receipt company={c} task={t} employee={taskOwner} openFile={() => open('reader')} />
             )}
             {page === 'task' && t && !t.work && taskOwner && (
               <>
@@ -1590,10 +1619,42 @@ function App() {
       </div>
       {modal && (
         <Modal title={dialogName[modal]} close={close}>
-          {modal === 'proposal' ? (
-            <ProjectForm c={c} create={createProject} error={error} />
+          {modal === 'brief' ? (
+            duty && (
+              <DutyPanel
+                c={c}
+                error={dutyError}
+                now={now}
+                command={(cmd) => duty.request(c.id, cmd)}
+                mark={() =>
+                  mutate((x) => {
+                    if (x.duty)
+                      x.duty.seen = Math.max(0, ...(x.duty.ledger?.jobs || []).map((r) => r.updated))
+                  })
+                }
+                jump={(target) => {
+                  close()
+                  const p = c.projects?.find((p) => p.id === target)
+                  if (!p) taskPage(target)
+                  else {
+                    enterProject(target)
+                    if (p.review) viewProjectFiles(target)
+                  }
+                }}
+              />
+            )
+          ) : modal === 'proposal' ? (
+            <>
+              {duty && <BudgetNote c={c} />}
+              <ProjectForm c={c} create={createProject} error={error} />
+            </>
           ) : modal === 'choice' ? (
-            project && <DecisionForm p={project} launch={launch} error={error} />
+            project && (
+              <>
+                {duty && <BudgetNote c={c} target={project.id} />}
+                <DecisionForm p={project} launch={launch} error={error} />
+              </>
+            )
           ) : modal === 'files' ? (
             project && (
               <ProjectFiles
@@ -1606,14 +1667,7 @@ function App() {
                 clearError={() => setError('')}
                 send={(parent, feedback, authorized) => {
                   try {
-                    revisions.start(
-                      { read: () => dataRef.current, save, notify: toast },
-                      c.id,
-                      project.id,
-                      parent,
-                      feedback,
-                      authorized,
-                    )
+                    revisions.start(workStore, c.id, project.id, parent, feedback, authorized)
                     setError('')
                     return true
                   } catch (e) {
@@ -1689,7 +1743,9 @@ function App() {
                 </p>
               </div>
               <p className="description">
-                M4 · 本地会议、摘编与返工不联网。模型写作需单独启动服务并逐次授权。
+                {duty
+                  ? 'M5 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+                  : 'M5 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室

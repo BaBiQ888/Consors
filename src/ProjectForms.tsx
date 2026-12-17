@@ -11,6 +11,8 @@ import {
   duties,
   routes,
   cases,
+  requiresCase,
+  insufficientEvidence,
   sampleTitle,
   sampleGoal,
   sampleMaterial,
@@ -282,7 +284,9 @@ export function ProjectForm({
 }
 
 export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch; error: string }) {
-  const [route, choose] = useState<Route>(p.decision?.route || 'feature')
+  const needsCase = requiresCase(p)
+  const [waivedCase, waive] = useState(false)
+  const [route, choose] = useState<Route>(p.decision?.route || (needsCase ? 'story' : 'feature'))
   const [reason, setReason] = useState(''),
     [evidence, setEvidence] = useState(''),
     [model, setModel] = useState(false)
@@ -296,7 +300,10 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
       className="work-form"
       onSubmit={(e) => {
         e.preventDefault()
-        launch(retry ? null : { route, reason: reason.trim() || defaultReason, evidence }, model)
+        launch(
+          retry ? null : { route, reason: reason.trim() || defaultReason, evidence, waivedCase },
+          model,
+        )
       }}
     >
       {retry ? (
@@ -317,6 +324,7 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
               aria-pressed={route === k}
               onClick={() => {
                 choose(k)
+                waive(false)
                 setReason('')
                 setModel(false)
               }}
@@ -332,6 +340,19 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
               <CheckCircle2 size={20} />
             </button>
           ))}
+          {needsCase && route === 'feature' && (
+            <label className="grant">
+              <input
+                type="checkbox"
+                checked={waivedCase}
+                onChange={(e) => {
+                  waive(e.target.checked)
+                  setModel(false)
+                }}
+              />
+              确认本次取消真实案例要求，仅介绍产品功能。变更会记入纪要。
+            </label>
+          )}
           {route === 'story' && (
             <>
               <label>
@@ -349,6 +370,7 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
                   placeholder="请补充可引用的案例和来源，或改选功能拆解。"
                 />
               </label>
+              {needsCase && <small>请核对场景、结果与出处。虚构或待核实的内容不能作为真实案例。</small>}
               {cases(p).length > 0 ? (
                 <details open className="candidate">
                   <summary>核对候选案例 · 点击采用</summary>
@@ -404,7 +426,15 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
           {error}
         </p>
       )}
-      <button className="primary wide" disabled={route === 'story' && !retry && !evidence.trim()}>
+      <button
+        className="primary wide"
+        disabled={
+          !retry &&
+          (route === 'story'
+            ? !evidence.trim() || (needsCase && insufficientEvidence(evidence))
+            : needsCase && !waivedCase)
+        }
+      >
         <Check />
         {retry ? '确认重试' : '确认并派工'}
       </button>

@@ -166,6 +166,7 @@ function Handoffs({ p }: { p: Project }) {
   )
 }
 type RoomProps = {
+  status?: { label: string; text: string }
   p: Project
   now: number
   ask: (q: Question) => boolean
@@ -174,7 +175,7 @@ type RoomProps = {
   cancel: () => void
   files: () => void
 }
-export function ProjectRoom({ p, now, ask, change, decide, cancel, files }: RoomProps) {
+export function ProjectRoom({ p, status, now, ask, change, decide, cancel, files }: RoomProps) {
   const [tab, setTab] = useState('群聊')
   const [target, to] = useState<Role | 'all'>('all'),
     [challenge, setChallenge] = useState(false),
@@ -274,10 +275,16 @@ export function ProjectRoom({ p, now, ask, change, decide, cancel, files }: Room
           </p>
         )}
       </div>
-      {p.reply && (
+      {status ? (
         <p className="description" role="status">
-          {p.members[p.reply.by].name}正在使用 {p.reply.model} 准备发言…
+          {status.label} · {status.text}
         </p>
+      ) : (
+        p.reply && (
+          <p className="description" role="status">
+            {p.members[p.reply.by].name}正在使用 {p.reply.model} 准备发言…
+          </p>
+        )
       )}
       {isMeeting && !p.reply && tab === '群聊' && (
         <form className="chat-input" onSubmit={send}>

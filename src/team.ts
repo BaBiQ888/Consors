@@ -1,17 +1,14 @@
-import { initReview, instruction, usedPreference, withOpening } from './review'
-import { log, uid, type Company, type Save } from './model'
+import { instruction, usedPreference } from './review'
+import { uid, type Company } from './model'
 import { gateway, runPi } from './pi'
 import { grant, validateSource, type Material } from './work'
 import {
-  headline,
   askModel,
-  recordReply,
   type Question,
   dispatch,
   cancelProject,
   snapshot,
   startMeeting,
-  excerpts,
   routes,
   duties,
   roles,
@@ -20,7 +17,7 @@ import {
   type Decision,
 } from './project'
 
-type Store = { read: () => Save; save: (s: Save) => void; notify: (s: string) => void }
+import { send, type Store } from './dispatch'
 export type Proposal = Plan & { source: Material; authorized: boolean }
 type Choice = Omit<Decision, 'time'>
 export async function prepare(c: Company, plan: Proposal, signal: AbortSignal) {
@@ -67,6 +64,7 @@ export function minutes(p: Project) {
         d.reason +
         (d.evidence ? '\n\n案例依据　' + d.evidence : '')
       : '尚未拍板，未派工。',
+    ...(d?.waivedCase ? ['CEO 已取消本次真实案例要求。'] : []),
     '## 交接清单',
     p.tasks
       ? [
@@ -95,34 +93,6 @@ export function minutes(p: Project) {
   return sections.join('\n\n') + '\n'
 }
 
-function draft(doc: Material, title: string, decision: Decision) {
-  const line = (s: string) => Number(s.match(/〔第 (\d+) 行〕$/)?.[1] || 0)
-  const parts = excerpts(doc.text).sort((a, b) => line(a) - line(b))
-  if (!parts.length) throw Error('没有可用的摘录')
-  const evidence = decision.evidence
-  const caseLines = new Set(parts.filter((x) => /案例|虚构演示/.test(x)).map(line))
-  const facts = parts.filter((x) => x !== evidence && !caseLines.has(line(x)))
-  const story = decision.route === 'story'
-  if (!facts.length && !story) throw Error('资料里缺少功能介绍。请取消后补充产品说明。')
-  const heading = title + (story ? ' · 一个用户的故事' : ' · 上手指南')
-  const intro = story ? evidence : facts.shift()
-  return (
-    [
-      '# ' + heading,
-      intro,
-      facts.length ? (story ? '## 从这个场景出发' : '## 关键步骤') : '',
-      ...facts.map((x, i) => i + 1 + '. ' + x),
-      '## 资料出处',
-      doc.name +
-        '。行号对应原始资料。' +
-        (story ? '案例由 CEO 选定或补充，演示案例不能作为真实背书。' : ''),
-      '> 本地摘编稿。审批记录保存在项目中。',
-    ]
-      .filter(Boolean)
-      .join('\n\n') + '\n'
-  )
-}
-
 export class TeamQueue {
   private running = new Map<string, AbortController>()
   ask(store: Store, id: string, question: Question) {
@@ -134,9 +104,6 @@ export class TeamQueue {
     const key = c.id + '|' + p.id
     if (this.running.has(key)) throw Error('本轮已经发送')
     const reply = askModel(p, Date.now(), question, info.model)
-    const controller = new AbortController()
-    this.running.set(key, controller)
-    store.save(s)
     const source = { id: p.id, name: p.sourceName, text: p.brief }
     const scope = { company: c.id, owner: p.members[reply.by].id, task: reply.id, source: source.id }
     const prompt = [
@@ -147,33 +114,23 @@ export class TeamQueue {
       '目标　' + p.goal,
       'CEO　' + question.message,
     ].join('\n')
-    const finish = (answer: string, usage?: Project['usage']) => {
-      const fresh = structuredClone(store.read()),
-        team = fresh.companies.find((x) => x.id === c.id)
-      const v = team?.projects?.find((y) => y.id === id)
-      if (
-        team &&
-        v &&
-        !controller.signal.aborted &&
-        recordReply(team, v, reply.id, Date.now(), answer, usage)
-      )
-        store.save(fresh)
-    }
-    runPi({
-      scope,
-      grant: grant(scope, source),
-      role: duties[reply.by],
-      engine: 'model',
-      name: info.model,
-      prompt,
-      signal: controller.signal,
-      step: () => {},
-    })
-      .then((result) => finish(result.body.split('\n\n## 参考资料\n')[0] || result.body, result.usage))
-      .catch((err) => finish(String(err.message || '请求失败')))
-      .finally(() => {
-        if (this.running.get(key) === controller) this.running.delete(key)
-      })
+    void send(
+      store,
+      s,
+      {
+        id: reply.id,
+        kind: 'reply',
+        target: id,
+        scope,
+        source,
+        role: duties[reply.by],
+        engine: 'model',
+        name: info.model,
+        prompt,
+      },
+      this.running,
+      key,
+    )
   }
   launch(store: Store, id: string, choice: Choice | null, useModel = false) {
     const s = structuredClone(store.read())
@@ -194,131 +151,64 @@ export class TeamQueue {
     } else p.tasks!.designer.attempts++
     delete p.error
     const attempt = (p.attempt = uid())
-    const controller = new AbortController()
-    this.running.set(key, controller)
-    store.save(s)
-    function patch(apply: (c: Company, p: Project) => void) {
-      const fresh = structuredClone(store.read())
-      const company = fresh.companies.find((x) => x.id === c.id)
-      const current = company?.projects?.find((y) => y.id === id)
-      if (
-        !company ||
-        !current ||
-        current.attempt !== attempt ||
-        (current.stage !== 'writing' && current.stage !== 'designing') ||
-        controller.signal.aborted
-      )
-        return false
-      apply(company, current)
-      store.save(fresh)
-      return true
+    const { editor, designer } = p.tasks!
+    const designScope = {
+      company: c.id,
+      task: designer.id,
+      owner: designer.owner,
+      source: designer.input,
     }
-    const run = async () => {
-      const { editor, designer } = p.tasks!
-      const d = p.decision!
-      let article = editor.output
-      if (!article) {
-        const pref = usedPreference(c, p)
-        const source = { id: p.id, name: p.sourceName, text: p.brief }
-        const scope = { company: c.id, task: editor.id, owner: editor.owner, source: source.id }
-        const prompt = [
-          '用中文撰写首发文章，首行必须是 # 加一个简短标题。只根据提供资料，保留出处，不得编造事实，不发布。',
-          p.title,
-          p.goal,
-          pref ? instruction[pref.style] : '',
-          '开场方向为' + routes[d.route] + '。CEO 决策依据为' + d.reason,
-          d.evidence
-            ? '获准使用的案例为' + d.evidence + '。不得把演示案例写成真实经历。'
-            : '请跳过案例，专注功能。',
-        ].join('\n')
-        if (useModel && prompt.length > 1200) throw Error('模型指令超过 1200 字，请改用本地摘编')
-        const output = await runPi({
-          scope,
-          grant: grant(scope, source),
-          role: '内容编辑',
-          engine: useModel ? 'model' : 'extract',
-          name: engine,
-          prompt,
-          signal: controller.signal,
-          step: () => {},
-          compose: (doc) => {
-            const body = draft(doc, p.title, d)
-            return pref ? withOpening(body, pref.style) : body
-          },
-        })
-        controller.signal.throwIfAborted()
-        article = output.body
-        headline(article)
-        if (article.length > 30000) throw Error('正文超过 30,000 字，不能交给设计师。请改用本地摘编。')
-        if (
-          !patch((team, v) => {
-            const now = Date.now()
-            v.usage = output.usage
-            v.stage = 'designing'
-            v.tasks!.editor.output = output.body
-            v.tasks!.editor.finished = now
-            v.tasks!.designer.attempts++
-            v.posts.push({
-              by: 'editor',
-              time: now,
-              text:
-                '正文已提交。请' +
-                v.members.designer.name +
-                '按《' +
-                headline(output.body) +
-                '》制作封面。',
-            })
-            log(team, v.members.editor.name + ' 已将正文交给' + v.members.designer.name)
-          })
-        )
-          return
-      }
-      const source = { id: editor.id, name: '正文.md', text: article }
-      const scope = { company: c.id, task: designer.id, owner: designer.owner, source: designer.input }
-      const cover = await runPi({
-        scope,
-        grant: grant(scope, source),
-        role: '视觉设计师',
-        engine: 'extract',
-        name: '本地排版',
-        prompt: '提取已提交的正文标题，制作封面。',
-        signal: controller.signal,
-        step: () => {},
-        compose: (doc) => headline(doc.text),
-      })
-      controller.signal.throwIfAborted()
-      if (
-        patch((team, v) => {
-          const now = Date.now()
-          if (cover.body !== headline(v.tasks!.editor.output!))
-            throw Error('正文标题已变更，请重新制作封面')
-          v.tasks!.designer.output = cover.body
-          v.tasks!.designer.finished = now
-          v.posts.push(
-            { by: 'designer', time: now, text: '已按正文标题完成' + routes[d.route] + '版封面。' },
-            { by: 'lead', time: now, text: '已核对封面标题来自本次正文，内容与案例请 CEO 复核。' },
-            { by: 'secretary', time: now, text: '正文、封面和纪要已汇总，等待验收。没有对外发布。' },
-          )
-          v.stage = 'review'
-          initReview(v)
-          delete v.attempt
-          log(team, '「' + v.title + '」已提交正文和封面')
-        })
+    if (!writing)
+      return send(
+        store,
+        s,
+        {
+          id: attempt,
+          kind: 'cover',
+          target: id,
+          scope: designScope,
+          source: { id: editor.id, name: '正文.md', text: editor.output! },
+          role: '视觉设计师',
+          name: '本地排版',
+          engine: 'extract',
+          prompt: '提取已提交的正文标题，制作封面。',
+        },
+        this.running,
+        key,
       )
-        store.notify(c.name + ' · 团队已提交正文和封面')
-    }
-    return run()
-      .catch((err) => {
-        patch((team, v) => {
-          v.stage = 'failed'
-          v.error = String(err.message || '执行失败').slice(0, 440)
-          delete v.attempt
-          log(team, '「' + v.title + '」执行中断，打开项目查看原因')
-        })
-      })
-      .finally(() => {
-        if (this.running.get(key) === controller) this.running.delete(key)
-      })
+    const d = p.decision!
+    const pref = usedPreference(c, p)
+    const prompt = [
+      '用中文撰写首发文章，首行必须是 # 加一个简短标题。只根据提供资料，保留出处，不得编造事实，不发布。',
+      p.title,
+      p.goal,
+      pref ? instruction[pref.style] : '',
+      '开场方向为' + routes[d.route] + '。CEO 决策依据为' + d.reason,
+      d.evidence
+        ? '获准使用的案例为' + d.evidence + '。不得把演示案例写成真实经历。'
+        : '请跳过案例，专注功能。',
+    ].join('\n')
+    return send(
+      store,
+      s,
+      {
+        id: attempt,
+        kind: 'article',
+        target: id,
+        scope: { company: c.id, task: editor.id, owner: editor.owner, source: p.id },
+        source: { id: p.id, name: p.sourceName, text: p.brief },
+        role: '内容编辑',
+        engine: useModel ? 'model' : 'extract',
+        name: engine,
+        prompt,
+        title: p.title,
+        decision: d,
+        style: pref?.style,
+        designer: designScope,
+      },
+      this.running,
+      key,
+    )
   }
   cancel(c: Company, p: Project) {
     cancelProject(c, p, Date.now())

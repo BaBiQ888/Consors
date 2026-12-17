@@ -1,10 +1,10 @@
 import { reserved } from './project'
-import { addTask, log, uid, type Company, type Task, type Save } from './model'
-import { grant, missing, validateSource, type Material, type Work } from './work'
-import { gateway, runPi } from './pi'
+import { addTask, log, uid, type Company, type Task } from './model'
+import { validateSource, type Material, type Work } from './work'
+import { gateway } from './pi'
 import type { Assignment } from './Delivery'
 
-type Access = { read: () => Save; save: (s: Save) => void; notify: (s: string) => void }
+import { send, type Store } from './dispatch'
 const key = (company: string, task: string) => company + '|' + task
 export class WorkQueue {
   private running = new Map<string, AbortController>()
@@ -12,7 +12,7 @@ export class WorkQueue {
   pending(company: string, id: string) {
     return this.waiting.get(key(company, id))
   }
-  start(store: Access, a: Assignment, retry?: string) {
+  start(store: Store, a: Assignment, retry?: string) {
     validateSource(a.source)
     const s = structuredClone(store.read())
     const team = s.companies.find((v) => v.id === s.active)!
@@ -60,68 +60,25 @@ export class WorkQueue {
       store.save(s)
       return id
     }
-    const permission = grant(scope, a.source)
-    const controller = new AbortController()
-    this.running.set(taskKey, controller)
     work.trace.push('已授权本次读取')
     log(team, staff.name + ' 接收了「' + title + '」')
-    store.save(s)
-    // Reload the latest save before each event. Switching companies or
-    // opening another project never changes the destination of an in-flight run.
-    function patch(fn: (c: Company, t: Task, w: Work) => void) {
-      const next = structuredClone(store.read()),
-        company = next.companies.find((y) => y.id === scope.company)
-      const target = company?.tasks.find((y) => y.id === id && y.owner === scope.owner)
-      if (!company || !target || target.state !== 'doing' || target.work?.attempt !== work.attempt)
-        return false
-      fn(company, target, target.work)
-      store.save(next)
-      return true
-    }
-    runPi({
-      scope,
-      grant: permission,
-      engine: a.engine,
-      prompt: work.prompt,
-      role: staff.role,
-      name: label,
-      signal: controller.signal,
-      step(phase) {
-        patch((_c, _t, w) => {
-          w.step = phase
-          w.trace.push(phase)
-        })
+    void send(
+      store,
+      s,
+      {
+        id: work.attempt,
+        kind: 'private',
+        target: id,
+        scope,
+        source: a.source,
+        engine: a.engine,
+        prompt: work.prompt,
+        role: staff.role,
+        name: label,
       },
-    })
-      .then((result) => {
-        if (
-          patch((c, job, w) => {
-            job.state = 'review'
-            w.step = '等待验收'
-            w.body = result.body
-            w.finished = Date.now()
-            w.usage = result.usage
-            w.trace.push('已提交 Markdown')
-            log(c, staff.name + ' 提交了「' + job.title + '」')
-          })
-        )
-          store.notify(team.name + ' · ' + staff.name + ' 已提交文件')
-      })
-      .catch((err) => {
-        const reason = String(err.message || '执行失败').slice(0, 440)
-        patch((c, job, w) => {
-          const blocked = reason === missing
-          job.state = blocked ? 'blocked' : 'failed'
-          w.step = blocked ? '等待授权' : '执行失败'
-          w.message = reason
-          w.finished = Date.now()
-          log(c, staff.name + ' 的任务' + w.step)
-        })
-      })
-      .finally(() => {
-        permission.revoke()
-        if (this.running.get(taskKey) === controller) this.running.delete(taskKey)
-      })
+      this.running,
+      taskKey,
+    )
     return id
   }
   stop(c: Company, t: Task) {

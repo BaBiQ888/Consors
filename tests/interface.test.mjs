@@ -1,3 +1,4 @@
+import { openDuty } from '../server/duty.mjs'
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -20,6 +21,7 @@ async function run(t, initial, bridge) {
     virtualConsole: console,
     pretendToBeVisual: true,
     beforeParse(w) {
+      if (bridge?.client) w.localStorage.setItem('consors:duty:v1', bridge.client)
       if (initial) w.localStorage.setItem('consors:workspaces:v1', JSON.stringify(initial))
       w.structuredClone = structuredClone
       w.TextEncoder = TextEncoder
@@ -855,4 +857,216 @@ test('M4 file center can search and open private M2 documents without losing lat
   await wait()
   await ui.click('保存修改')
   assert.equal(ui.company().tasks[0].work.body, '# 修订后的私聊简报')
+})
+
+function dutyBridge(t, model = false) {
+  const settings = config(model ? { CONSORS_MODEL: 'test-model' } : {}, true)
+  const calls = []
+  const duty = openDuty({
+    path: ':memory:',
+    settings,
+    prices: [1, 3],
+    transport: async (_url, init) =>
+      new Promise((resolve) => calls.push({ resolve, body: JSON.parse(init.body) })),
+  })
+  t.after(() => duty.close())
+  const handle = createHandler(settings, html, fetch, duty)
+  const client = '1'.repeat(48)
+  return {
+    client,
+    calls,
+    duty,
+    html: gatewayPage(html, settings, true),
+    fetch: (url, opts) =>
+      handle(
+        new Request(settings.origin + url, {
+          ...opts,
+          signal: undefined,
+          headers: { ...opts.headers, host: new URL(settings.origin).host, origin: settings.origin },
+        }),
+      ),
+    complete: (idx, text) =>
+      calls[idx].resolve(
+        Response.json({
+          choices: [{ message: { content: text } }],
+          usage: { prompt_tokens: 81, completion_tokens: 24 },
+        }),
+      ),
+  }
+}
+test('M5 private model work waits for a budget, completes after page close and reconciles a single file and charge', async (t) => {
+  const bridge = dutyBridge(t, true)
+  const ui = await run(t, undefined, bridge)
+  await submitModel(ui)
+  assert.equal(bridge.calls.length, 0)
+  assert.equal(ui.company().duty.ledger.jobs[0].status, 'budget')
+  await ui.click('等待额度')
+  await ui.click('调整预算')
+  ui.val('calls', '1')
+  await ui.click('保存预算')
+  assert.equal(bridge.calls.length, 0)
+  await ui.click('继续本次授权')
+  await wait()
+  assert.equal(bridge.calls.length, 1)
+  const saved = ui.state()
+  assert.equal(ui.company().tasks[0].state, 'doing')
+  assert.ok(!JSON.stringify(saved).includes('# 小满工作室选题会记录'))
+  ui.w.close()
+  bridge.complete(0, '# 夜间交稿\n\n关页后整理完毕。')
+  await wait()
+  const reload = await run(t, saved, bridge)
+  assert.equal(reload.company().tasks[0].state, 'review')
+  assert.match(reload.company().tasks[0].work.body, /关页后整理完毕/)
+  await reload.click('秘书简报')
+  assert.match(reload.d.querySelector('dialog').textContent, /1 条新进展/)
+  await reload.click('标为已读')
+  await reload.click('预算与用量')
+  assert.match(reload.d.querySelector('.duty-totals').textContent, /0\.000153/)
+  reload.val('bill', '0.02')
+  await reload.click('确认金额')
+  assert.equal(reload.company().duty.ledger.totals.amount, 20000)
+  await reload.advance(2000)
+  const again = await run(t, reload.state(), bridge)
+  assert.equal(again.company().tasks.length, 1)
+  assert.equal(again.company().tasks[0].work.trace.filter((x) => x === '已提交 Markdown').length, 1)
+  assert.equal(again.company().duty.pending.length, 0)
+  assert.equal(bridge.calls.length, 1)
+})
+test('M5 PRD first order: real project observation, local Pi handoff, briefing, revision and exact approval', async (t) => {
+  const bridge = dutyBridge(t)
+  const ui = await run(t, undefined, bridge)
+  await ui.click('会议', 'nav button')
+  ui.d.querySelector('.project-entry').click()
+  await wait()
+  await ui.click('载入示例')
+  typeInto(
+    ui,
+    '[placeholder="介绍产品和读者，说明希望交付什么。"]',
+    '明早九点之前，为我们的 Agent 平台准备一篇公众号首发文章。要有真实案例，配一张封面。先给我审核，不要发布。',
+  )
+  typeInto(
+    ui,
+    '[aria-label="项目资料"]',
+    '实测案例（来源为 Consors 本地 Pi 测试的执行回执）：助理将授权的短文本整理成了带原文行号的 Markdown。\n在项目里打开正文，核对引文，给编辑留下批注。\n批准的稿件只在工作室归档。',
+  )
+  await wait()
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('立项并开会')
+  await ui.click('CEO 拍板')
+  assert.equal(ui.btn('确认并派工').disabled, true)
+  ui.d.querySelector('.candidate button').click()
+  await wait()
+  await ui.click('确认并派工')
+  const snapshot = ui.state()
+  ui.w.close()
+  await wait()
+  const next = await run(t, snapshot, bridge)
+  const p = next.company().projects[0]
+  assert.equal(p.stage, 'review', p.error)
+  assert.match(p.tasks.editor.output, /实测案例/)
+  assert.match(p.tasks.designer.output, /用户的故事/)
+  assert.equal(p.review.versions.length, 1)
+  await next.click('秘书简报')
+  assert.match(next.d.querySelector('.duty-row').textContent, /阿言.*阿禾.*已交付/)
+  await next.click(p.title, '.duty-row .link')
+  await next.click('正文', 'dialog button')
+  await next.click('批注第 3 行')
+  typeInto(next, '[aria-label="给编辑的批注"]', '先说找不到访谈原文的困难。')
+  await wait()
+  await next.click('提交返工')
+  const revision = next.state()
+  next.w.close()
+  await wait()
+  const fresh = await run(t, revision, bridge)
+  await fresh.advance(2000)
+  assert.equal(fresh.company().projects[0].review.versions.length, 2)
+  await fresh.click('秘书简报')
+  fresh.d.querySelector('.duty-row .link').click()
+  await wait()
+  await fresh.click('正文', 'dialog button')
+  await fresh.click('验收并归档')
+  await fresh.click('下载正文.md')
+  const done = fresh.company().projects[0]
+  assert.equal(done.review.approvals[0].version, 2)
+  assert.equal(done.stage, 'archived')
+  assert.equal(await fresh.downloads[0].blob.text(), done.review.versions[1].body)
+  await fresh.click('封面', 'dialog button')
+  assert.equal(fresh.d.querySelector('dialog canvas').width, 1200)
+  assert.equal(fresh.d.querySelector('dialog canvas').height, 512)
+  assert.equal(bridge.calls.length, 0)
+})
+test('M5 PRD missing evidence: rejects a fictional example, requests a source and requires explicit change of scope', async (t) => {
+  const bridge = dutyBridge(t)
+  const ui = await run(t, undefined, bridge)
+  await ui.click('会议', 'nav button')
+  ui.d.querySelector('.project-entry').click()
+  await wait()
+  await ui.click('载入示例')
+  typeInto(ui, '[placeholder="介绍产品和读者，说明希望交付什么。"]', '要有真实案例，先审核，不发布。')
+  await wait()
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('立项并开会')
+  assert.match(ui.d.querySelector('[role=log]').textContent, /请补充使用场景、结果和出处/)
+  await ui.click('CEO 拍板')
+  assert.equal(ui.all('.candidate button').length, 0)
+  assert.equal(ui.btn('确认并派工').disabled, true)
+  typeInto(ui, '[aria-label="案例与出处"]', '这是虚构案例。')
+  await wait()
+  assert.equal(ui.btn('确认并派工').disabled, true)
+  assert.equal(ui.company().projects[0].tasks, undefined)
+  ui.all('.choice')[0].click()
+  await wait()
+  assert.equal(ui.btn('确认并派工').disabled, true)
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('确认并派工')
+  await ui.advance(1500)
+  assert.equal(ui.company().projects[0].decision.waivedCase, true)
+  assert.doesNotMatch(ui.company().projects[0].tasks.editor.output, /虚构演示/)
+})
+test('M5 a meeting reply survives reload once, delivery shares the project cap, stopping it keeps the discussion and enables free retry', async (t) => {
+  const bridge = dutyBridge(t, true)
+  const ui = await run(t, undefined, bridge)
+  await convene(ui)
+  await ui.click('秘书简报')
+  await ui.click('预算与用量')
+  ui.val('calls', '4')
+  await ui.click('保存预算')
+  await choose(ui, '按项目查看', ui.company().projects[0].id)
+  ui.val('calls', '1')
+  await ui.click('保存预算')
+  await ui.click('关闭')
+  typeInto(ui, '[aria-label="群聊消息"]', '有哪些信息需要我确认？')
+  await wait()
+  ui.d.querySelector('.reply-consent input').click()
+  await wait()
+  await ui.click('发送消息')
+  assert.equal(bridge.calls.length, 1)
+  const saved = ui.state()
+  ui.w.close()
+  bridge.complete(0, '需要确认案例。')
+  await wait()
+  const next = await run(t, saved, bridge)
+  await next.advance(3000)
+  const project = next.company().projects[0]
+  assert.equal(project.posts.filter((m) => m.text === '需要确认案例。').length, 1)
+  assert.equal(project.stage, 'decision')
+  await next.click('进入会议室')
+  await next.click('CEO 拍板')
+  next.d.querySelector('dialog .grant input').click()
+  await wait()
+  await next.click('确认并派工')
+  assert.equal(bridge.calls.length, 1)
+  assert.equal(next.company().duty.ledger.jobs[0].status, 'budget')
+  await next.click('等待额度')
+  await next.click('停止本次执行')
+  await next.click('关闭')
+  await next.click('重试交付')
+  await next.click('确认重试')
+  await next.advance(1000)
+  assert.equal(next.company().projects[0].stage, 'review')
+  assert.equal(next.company().projects[0].posts.filter((m) => m.text === '需要确认案例。').length, 1)
+  assert.equal(bridge.calls.length, 1)
 })

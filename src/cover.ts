@@ -92,6 +92,7 @@ export function paintCover(g: CanvasRenderingContext2D, title: string, route: Ro
   for (let size = 76; size >= 22; size -= 2) {
     font(size, 800)
     rows = []
+    let shortTail = false
     for (const part of title.split(' · ').length === 2 ? title.split(' · ') : [title]) {
       let row = ''
       for (const char of Array.from(part)) {
@@ -101,9 +102,10 @@ export function paintCover(g: CanvasRenderingContext2D, title: string, route: Ro
         }
         row += char
       }
+      if (row && row !== part && Array.from(row).length <= 2) shortTail = true
       if (row) rows.push(row)
     }
-    if (rows.length <= 3) {
+    if (rows.length <= 3 && (!shortTail || size <= 52)) {
       rows.forEach((r, i) =>
         g.fillText(r, 67, 260 + size * 0.31 + (i - (rows.length - 1) / 2) * size * 1.22, 590),
       )

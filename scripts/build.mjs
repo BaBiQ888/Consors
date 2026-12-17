@@ -15,7 +15,9 @@ const css =
   '\n' +
   (await readFile('src/meeting.css', 'utf8')) +
   '\n' +
-  (await readFile('src/review.css', 'utf8'))
+  (await readFile('src/review.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/duty.css', 'utf8'))
 const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const licenses = await Promise.all(
   ['react', 'react-dom', 'scheduler', 'lucide-react', 'three'].map(
@@ -37,3 +39,16 @@ await writeFile(
 <!-- ${licenses.join('\n').replaceAll('--', '—')} --></body></html>`,
 )
 console.log('Built Consors.html')
+
+// Ship a dependency-free Node entry point alongside the standalone page.
+await build({
+  entryPoints: ['src/execution.ts'],
+  outfile: 'server/worker.mjs',
+  platform: 'node',
+  format: 'esm',
+  bundle: true,
+  minify: true,
+  target: 'node22',
+  legalComments: 'inline',
+  banner: { js: '/*\n' + licenses.slice(-2).join('\n') + '\n*/' },
+})

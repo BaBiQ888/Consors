@@ -1,3 +1,4 @@
+import type { Duty } from './duty'
 import { validPreferences, type Preference } from './review'
 import { uid, log } from './journal'
 export { uid, log } from './journal'
@@ -32,6 +33,7 @@ export type Company = {
   staff: Staff[]
   items: Item[]
   tasks: Task[]
+  duty?: Duty
   projects?: Project[]
   preferences?: Preference[]
   events: { time: number; text: string }[]
@@ -257,7 +259,11 @@ export function route(items: Item[], a: Point, b: Point): Point[] {
 }
 
 export function backup(c: Company) {
-  return JSON.stringify({ format: 'consors-company', version: 1, company: c }, null, 2)
+  return JSON.stringify(
+    { format: 'consors-company', version: 1, company: { ...c, duty: undefined } },
+    null,
+    2,
+  )
 }
 
 // Imported data never replaces an existing save. Validate IDs before they can
@@ -357,6 +363,7 @@ export function restore(raw: string, existing: Company[]): Company {
         .slice(0, Math.floor((24 - suffix.length) / 2))
         .join('') + suffix
   }
+  delete c.duty
   interrupt(c)
   c.id = uid()
   log(c, '从本地存档恢复了公司')
@@ -366,9 +373,10 @@ export function restore(raw: string, existing: Company[]): Company {
 // An in-memory permission ends with the page. Reopening a tab must not
 // restart a paid request or infer success from the demonstration clock.
 export function interrupt(c: Company) {
-  interruptProjects(c)
+  const pending = new Set(c.duty?.pending?.map((x) => x.id))
+  interruptProjects(c, pending)
   for (const t of c.tasks)
-    if (t.work && t.state === 'doing') {
+    if (t.work && t.state === 'doing' && !pending.has(t.work.attempt)) {
       t.state = 'stopped'
       t.work.step = '已停止'
       t.work.message = '上次执行中断，资料授权已失效。重新选择资料后可继续。'

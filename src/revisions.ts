@@ -1,18 +1,8 @@
 import { reserved, type Project } from './project'
-import { log, uid, type Company, type Save } from './model'
-import {
-  appendVersion,
-  assertProject,
-  reviseLocally,
-  validFeedback,
-  version,
-  type Feedback,
-} from './review'
-import { gateway, runPi } from './pi'
-import { grant } from './work'
-
-type Store = { read: () => Save; save: (s: Save) => void; notify: (s: string) => void }
-
+import { log, uid, type Company } from './model'
+import { assertProject, validFeedback, version, type Feedback } from './review'
+import { gateway } from './pi'
+import { send, type Store } from './dispatch'
 export class RevisionQueue {
   private running = new Map<string, AbortController>()
   start(store: Store, company: string, id: string, parent: number, f: Feedback, authorizeModel = false) {
@@ -36,11 +26,9 @@ export class RevisionQueue {
     if (model && !authorizeModel) throw Error('请单独确认本次模型调用')
     const engine = model ? gateway()?.model : '本地修改'
     if (!engine) throw Error('本机模型服务未连接')
-    const attempt = uid(),
-      controller = new AbortController()
+    const attempt = uid()
     const source = { id: base.task, name: '正文 V' + parent + '.md', text: base.body }
     const scope = { company, task: attempt, owner, source: source.id }
-    const permission = grant(scope, source)
     const feedback = structuredClone(f)
     const prompt = [
       '根据 CEO 批注修订所附的 Markdown 正文。仅输出修订后的完整正文，保留一级标题、事实和引用出处，禁止编造。',
@@ -49,78 +37,30 @@ export class RevisionQueue {
       f.title.trim() ? '新标题为「' + f.title.trim() + '」。' : '保持标题不变。',
     ].join('\n')
     p.review.pending = { id: attempt, parent, feedback, engine, at: Date.now() }
-    this.running.set(attempt, controller)
     p.posts.push({
       by: 'CEO',
       time: Date.now(),
       text: '退回正文 V' + parent + (f.line ? ' 第 ' + f.line + ' 行' : '') + '。' + f.note,
     })
     log(c, '退回「' + p.title + '」V' + parent + '，等待编辑修改')
-    store.save(s)
-    function commit(change: (c: Company, p: Project) => void) {
-      const data = structuredClone(store.read())
-      const team = data.companies.find((y) => y.id === company)
-      const target = team?.projects?.find((y) => y.id === id)
-      if (
-        !team ||
-        !target ||
-        target.stage !== 'review' ||
-        target.review?.pending?.id !== attempt ||
-        controller.signal.aborted
-      )
-        return false
-      change(team, target)
-      store.save(data)
-      return true
-    }
-    return runPi({
-      scope,
-      grant: permission,
-      prompt,
-      role: '内容编辑',
-      name: engine,
-      engine: model ? 'model' : 'extract',
-      signal: controller.signal,
-      step: () => {},
-      compose: (doc) => reviseLocally(doc.text, feedback),
-      appendSource: false,
-    })
-      .then((result) => {
-        controller.signal.throwIfAborted()
-        if (
-          commit((team, target) => {
-            delete target.review!.pending
-            const v = appendVersion(team, target, parent, {
-              task: attempt,
-              kind: 'revision',
-              note: feedback.note,
-              engine,
-              at: Date.now(),
-              feedback,
-              body: result.body,
-              usage: result.usage,
-            })
-            if (v.cover === v.number)
-              target.posts.push({
-                by: 'designer',
-                time: v.at,
-                text: '已按新标题重排封面 V' + v.number + '。',
-              })
-          })
-        )
-          store.notify(c.name + ' · ' + p.members.editor.name + '已提交修改稿')
-      })
-      .catch((err) =>
-        commit((team, target) => {
-          const message = String(err.message || '执行失败').slice(0, 460)
-          target.review!.pending!.error = message
-          log(team, '「' + target.title + '」返工未完成，原稿已保留')
-        }),
-      )
-      .finally(() => {
-        permission.revoke()
-        this.running.delete(attempt)
-      })
+    return send(
+      store,
+      s,
+      {
+        id: attempt,
+        kind: 'revision',
+        target: id,
+        scope,
+        source,
+        prompt,
+        role: '内容编辑',
+        name: engine,
+        engine: model ? 'model' : 'extract',
+        feedback,
+      },
+      this.running,
+      attempt,
+    )
   }
   stop(c: Company, p: Project, attempt: string) {
     assertProject(c, p)
