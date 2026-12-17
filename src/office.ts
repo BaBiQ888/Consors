@@ -1,9 +1,11 @@
-import { involved, occupiedBy } from './people'
+import { rooms, activities, visits, type Visit, type Room } from './rooms'
+import { companion, finished, speech, startVisit, walk, type Trip } from './life'
+import { occupiedBy } from './people'
 import { periodAt, illumination, deskSignal, type Period } from './studio'
 import { meeting, roles, reserved } from './project'
 import * as T from 'three'
 import { architecture, disposeArt, free, furnishing, person, pet, postMarker } from './art'
-import { allowed, footprint, route, petPads, type Point, type Company, type Item } from './model'
+import { allowed, footprint, route, type Point, type Company, type Item } from './model'
 import { software } from './software'
 
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor'; id: string }
@@ -14,6 +16,7 @@ export type EventHooks = {
   message: (s: string) => void
   activity: (id: string, s: string) => void
   zoom: (n: number) => void
+  room?: (room: Room) => void
 }
 function setPeriod(scene: T.Scene, period: Period) {
   if (scene.userData.period === period) return
@@ -43,15 +46,17 @@ export function positionCamera(
   zoom: number,
   x: number,
   y: number,
+  room: Room = 'all',
 ) {
-  const center = new T.Vector3(0, 1.49, 0)
+  const view = rooms[room]
+  const center = new T.Vector3(view.x, 1.49, view.z)
   const elevation = 0.633
   camera.position.set(30 * Math.sin(angle), 30 * Math.tan(elevation), 30 * Math.cos(angle)).add(center)
   camera.lookAt(center)
   const s = Math.abs(Math.sin(angle)),
     c = Math.abs(Math.cos(angle))
-  const boundsX = c * 14.4 + s * 11.4,
-    boundsY = (s * 14.4 + c * 11.4) * Math.sin(elevation) + 4.5 * Math.cos(elevation)
+  const boundsX = c * view.width + s * view.depth,
+    boundsY = (s * view.width + c * view.depth) * Math.sin(elevation) + 4.5 * Math.cos(elevation)
   const px = Math.min(width / (boundsX + 0.9), height / (boundsY + 1.1)) * zoom
   camera.left = (-width / 2 - x) / px
   camera.right = (width / 2 - x) / px
@@ -61,13 +66,6 @@ export function positionCamera(
   camera.updateMatrixWorld()
 }
 const seatPoint = (desk: Item): Point => ({ x: desk.x, z: desk.z - 0.61 })
-const locations = [
-  { x: 1, z: -3.46, text: '冲咖啡' },
-  { x: -3.82, z: 0.43, text: '休息中' },
-  { x: 4.35, z: -1.62, text: '查资料' },
-  { x: 4.42, z: 1.33, text: '陪狗狗' },
-  { x: -3.96, z: 3.88, text: '看小猫' },
-]
 export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: EventHooks) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true })
   const renderer = gl
@@ -89,7 +87,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     h = 0,
     panX = 0,
     panY = 0,
-    angle = 0.483,
+    cameraRoom: Room = 'all',
+    angle = 0.38,
     zoom = 1
   let raf = 0,
     prev = 0,
@@ -108,20 +107,18 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       look: number
       path: Point[]
       target: string
-      until: number
+      trip?: Trip
       activity: string
     }
   >()
   const pets = [pet(false), pet(true)]
-  const happy = [0, 0]
+  const habits = pets.map((pet, i) => companion(i, pet.root))
   const entities = new Map<T.Object3D, Selection>()
   const pickable = (root: T.Group, s: Selection) => {
     scene.add(root)
     entities.set(root, s)
   }
   pets.forEach(({ root }, i) => {
-    root.position.set(petPads[i].x, 0.09, petPads[i].z)
-    root.rotation.y = i ? -0.22 : 0.92
     pickable(root, { kind: 'pet', id: String(i) })
   })
   const grid = new T.GridHelper(14, 28, 0x316859, 0x468e7a)
@@ -151,7 +148,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
     panY = T.MathUtils.clamp(panY, -h * 0.47 * zoom, h * 0.47 * zoom)
-    positionCamera(camera, w, h, angle, zoom, panX, panY)
+    positionCamera(camera, w, h, angle, zoom, panX, panY, cameraRoom)
   }
   function size() {
     const bounds = canvas.getBoundingClientRect()
@@ -163,15 +160,19 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   const resize = new ResizeObserver(size)
   resize.observe(canvas)
   size()
+  function view(key: Room) {
+    cameraRoom = key
+    panX = panY = 0
+    zoom = 1
+    angle = key === 'all' ? 0.38 : 0.25
+    hooks.room?.(key)
+    hooks.zoom(zoom)
+    frameCamera()
+  }
   function control(op: string) {
     if (op === 'plus' || op === 'minus')
       zoom = T.MathUtils.clamp(zoom * (op === 'plus' ? 1.16 : 1 / 1.16), 0.62, 2.6)
-    if (op === 'reset') {
-      panX = 0
-      panY = 0
-      zoom = 1
-      angle = 0.483
-    }
+    if (op === 'reset') return view('all')
     if (op === 'rotate') angle = angle > 0.68 ? 0.125 : angle + 0.234
     hooks.zoom(zoom)
     frameCamera()
@@ -258,9 +259,22 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       else hooks.pick(s)
     }
   }
+  function visit(kind: Visit) {
+    if (state.build) return
+    const result = startVisit(state.c, actors, kind, turn, '')
+    if (result.error) {
+      hooks.message(result.error)
+      return
+    }
+    turn++
+    nextIdle = elapsed + 16
+    const key = visits[kind].room
+    view(key)
+    hooks.message(result.names + ' 正在前往 ' + rooms[key].name)
+  }
   function play(id: string) {
     const i = Number(id)
-    happy[i] = elapsed + 2.8
+    habits[i].play(elapsed)
     hooks.message(i ? '豆包叼来了小球，开心地摇起尾巴' : '橘子蹭了蹭你的手，发出呼噜声')
   }
   canvas.addEventListener('wheel', wheel, { passive: false })
@@ -292,9 +306,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       }
     }
     grid.visible = s.build
+    if (s.build && !had?.build && cameraRoom !== 'all') view('all')
+    if (changed || s.build !== had?.build) {
+      habits.forEach((h) => h.reset(elapsed))
+      nextIdle = elapsed + 9
+    }
     if (changed) {
       control('reset')
-      nextIdle = elapsed + 9
       turn = 0
       lastLocation = -1
       drag = null
@@ -341,7 +359,6 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           look: e.look,
           path: [],
           target: '',
-          until: 0,
           activity: '',
         }
         actors.set(e.id, a)
@@ -351,6 +368,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (s.build || !a.target || had?.build !== s.build) {
         a.path = []
         a.target = ''
+        a.trip = undefined
         a.root.position.set(seat.x, 0, seat.z - 0.61)
         a.root.rotation.y = 0.26
       }
@@ -389,29 +407,15 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (!build && (c.projects?.length || c.tasks.some((t) => t.work?.body)))
       label('archive', new T.Vector3(6.2, 0, -2.12), 2.64)
     if (room) label('meeting', new T.Vector3(-4.13, 0, -3.8), 3.76)
-    const idle = c.staff.filter(
-      (e) =>
-        !reserved(c, e.id) &&
-        !c.tasks.some((t) => involved(t, e.id) && t.state === 'doing') &&
-        focus !== e.id,
-    )
-    if (!build && elapsed >= nextIdle && idle.length) {
-      const a = actors.get(idle[turn % idle.length].id)
+    if (!build && !still && elapsed >= nextIdle) {
       const pick =
         lastLocation < 0
           ? 0
-          : (lastLocation + 1 + Math.floor(Math.random() * (locations.length - 1))) % locations.length
+          : (lastLocation + 1 + Math.floor(Math.random() * (activities.length - 1))) % activities.length
       lastLocation = pick
-      const where = locations[pick]
-      if (a && !a.target) {
-        a.path = route(c.items, a.root.position, where)
-        if (a.path.length) {
-          a.target = where.text
-          a.until = 0
-        }
-      }
-      turn++
-      nextIdle = elapsed + 14 + Math.random() * 8
+      const result = startVisit(c, actors, activities[pick], turn, focus)
+      if (!result.error) turn++
+      nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
     for (const [id, a] of actors) {
       const desk = c.items.find((i) => i.id === a.seat)!
@@ -426,47 +430,43 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         const z = seat < 2 ? -4.81 : -2.77
         a.path = [
           ...route(c.items, a.root.position, door),
+          { x: -1.8, z: door.z },
           { x: -1.8, z },
           { x: seat % 2 === 0 ? -5.13 : -3.13, z },
         ]
         a.target = 'meeting'
-        a.until = 0
+        a.trip = undefined
       } else if (
         !inRoom &&
         a.target &&
         a.target !== 'back' &&
-        (busy || a.target === 'meeting' || (a.until && elapsed >= a.until))
+        (busy || a.target === 'meeting' || (a.trip && finished(a.trip, actors, c, elapsed)))
       ) {
         const end = seatPoint(desk)
         const leaving = a.target === 'meeting' && a.root.position.x < -1.55 && a.root.position.z < -2.28
         a.path = leaving
-          ? [{ x: -1.8, z: a.root.position.z }, ...route(c.items, door, end), end]
+          ? [
+              { x: -1.8, z: a.root.position.z },
+              { x: -1.8, z: door.z },
+              ...route(c.items, door, end),
+              end,
+            ]
           : [...route(c.items, a.root.position, end), end]
+        a.trip = undefined
         a.target = 'back'
       }
       if (a.path.length) {
-        const goal = a.path[0],
-          p = a.root.position,
-          dx = goal.x - p.x,
-          dz = goal.z - p.z,
-          d = Math.hypot(dx, dz)
-        const step = dt * (busy || inRoom ? 3.45 : 1.65)
-        if (d < step) {
-          p.x = goal.x
-          p.z = goal.z
-          a.path.shift()
-        } else {
-          p.x += (step * dx) / d
-          p.z += (step * dz) / d
-          a.root.rotation.y = Math.atan2(dx, dz)
-        }
+        walk(a.root, a.path, dt * (busy || inRoom ? 3.45 : 1.85))
         if (!a.path.length) {
           a.root.rotation.y = seat >= 2 ? Math.PI : 0.26
-          if (inRoom) a.until = 0
-          else if (a.target === 'back') a.target = ''
-          else a.until = elapsed + 7.5
+          if (a.trip) {
+            const { kind, ids } = a.trip
+            a.root.rotation.y = visits[kind].spots[ids.indexOf(id)].face
+          }
+          if (a.target === 'back') a.target = ''
         }
       }
+      const waiting = a.trip?.kind === 'chat' && !a.trip.until
       const text = inRoom
         ? '开会中'
         : busy
@@ -475,20 +475,45 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
             ? '已暂停'
             : a.path.length
               ? '走动中'
-              : a.target || '在工位'
+              : waiting
+                ? '等同事'
+                : a.trip
+                  ? visits[a.trip.kind].text
+                  : '在工位'
       if (text !== a.activity) {
         a.activity = text
         hooks.activity(id, text)
       }
-      a.pose(elapsed + a.look * 1.47, !!a.path.length, !a.target || (inRoom && !a.path.length), busy)
+      a.pose(
+        elapsed + a.look * 1.47,
+        !!a.path.length,
+        !a.target || (inRoom && !a.path.length),
+        busy,
+        !waiting && !a.path.length ? a.trip?.kind : undefined,
+      )
       if (!inRoom || a.path.length) label('e' + id, a.root.position, 2.39)
       const pin = overlay.querySelector<HTMLElement>('[data-pin="e' + id + '"]')
       if (pin) pin.hidden = inRoom && !a.path.length
     }
+    const bubble = overlay.querySelector<HTMLElement>('[data-pin="smalltalk"]')
+    if (bubble) {
+      const kind = cameraRoom === 'tea' ? 'chat' : 'brief'
+      const trip = [...actors.values()].find((a) => a.trip?.kind === kind)?.trip
+      const message = trip && speech(trip, c, elapsed)
+      const speaker = message && actors.get(message.speaker)
+      bubble.hidden = !speaker
+      if (message && speaker) {
+        if (bubble.textContent !== message.line) bubble.textContent = message.line
+        label('smalltalk', speaker.root.position, 2.39)
+      }
+    }
     pets.forEach((p, i) => {
-      p.pose(elapsed, happy[i] > elapsed)
+      const habit = habits[i]
+      const visitor = [...actors.values()].find((a) => a.trip?.kind === habit.type)
+      const pose = habit.step(c.items, elapsed, dt, !build && !still, visitor)
+      p.pose(elapsed, pose.happy, pose.moving, pose.resting)
       const icon = overlay.querySelector<HTMLElement>('[data-pin="pet' + i + '"]')
-      if (icon) icon.hidden = happy[i] <= elapsed
+      if (icon) icon.hidden = !pose.happy
       label('pet' + i, p.root.position, 1.34)
     })
     for (const [id, p] of pieces) label('i' + id, p.position, 2.07)
@@ -505,6 +530,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     update,
+    view,
+    visit,
     control,
     play,
     dispose() {

@@ -208,13 +208,14 @@ test('3D ray picks, dragging the desktop, panning, and pet reactions use the act
   const ui = await run(t)
   const canvas = ui.d.querySelector('canvas')
   const point = (x, y, z) => {
-    const a = 0.483,
+    x -= 3
+    const a = 0.38,
       cos = Math.cos(a),
       sin = Math.sin(a),
       elevation = 0.633
     const px = Math.min(
-      700 / (cos * 14.4 + sin * 11.4 + 0.9),
-      540 / ((sin * 14.4 + cos * 11.4) * Math.sin(elevation) + 4.5 * Math.cos(elevation) + 1.1),
+      700 / (cos * 20.4 + sin * 11.4 + 0.9),
+      540 / ((sin * 20.4 + cos * 11.4) * Math.sin(elevation) + 4.5 * Math.cos(elevation) + 1.1),
     )
     return [
       350 + (x * cos - z * sin) * px,
@@ -1585,4 +1586,83 @@ test('M8 hosted autonomous choice comes back after a closed page and a fresh gra
   assert.equal(next.state, 'review', next.work.message)
   assert.equal(next.work.auto.decision.tool, 'cite_lines')
   assert.equal(b.calls.length, 1)
+})
+
+test('M9 floor guide changes the 3D projection, resets on building and links to project meetings', async (t) => {
+  const ui = await run(t)
+  const left = () => ui.btn('查看小满').style.left
+  const original = left()
+  await ui.click('楼层导览')
+  assert.equal(ui.all('.room-grid [aria-pressed]').length, 8)
+  await ui.click('CEO 办公室', '.room-grid button')
+  ui.render(500)
+  assert.notEqual(left(), original)
+  await ui.click('返回全层')
+  ui.render(750)
+  assert.equal(left(), original)
+  await ui.click('楼层导览')
+  await ui.click('去洗手')
+  assert.match(ui.d.querySelector('.toast').textContent, /小满.*卫生间/)
+  assert.match(ui.btn('楼层导览').textContent, /卫生间/)
+  ui.render(1000)
+  await wait()
+  assert.match(ui.btn('查看小满').textContent, /走动中/)
+  await ui.click('布置', 'nav button')
+  assert.equal(ui.all('.floor-guide').length, 0)
+  await ui.click('完成布置')
+  ui.render(1250)
+  await wait()
+  assert.equal(left(), original)
+  assert.equal(ui.btn('查看小满').textContent, '小满')
+  await ui.click('楼层导览')
+  await ui.click('发起选题会', '.floor-menu button')
+  assert.equal(ui.btn('会议', 'nav button').getAttribute('aria-current'), 'page')
+  assert.match(ui.btn('楼层导览').textContent, /会议室/)
+})
+test('M9 tea conversation animates in the real scene and a CEO assignment interrupts both participants', async (t) => {
+  const ui = await run(t)
+  const before = ui.state()
+  await ui.click('楼层导览')
+  await ui.click('两人茶歇')
+  assert.match(ui.d.querySelector('.toast').textContent, /小满、林夏.*茶水间/)
+  const speech = ui.d.querySelector('[data-pin="smalltalk"]')
+  for (let i = 1; i <= 16; i++) ui.render(200 + i * 250)
+  await wait()
+  assert.match(ui.btn('查看小满').textContent, /聊近况/)
+  assert.match(ui.btn('查看林夏').textContent, /聊近况/)
+  assert.equal(speech.hidden, false)
+  assert.match(speech.textContent, /喝什么/)
+  const speaker = speech.style.left
+  for (let i = 17; i <= 29; i++) ui.render(200 + i * 250)
+  await wait()
+  assert.notEqual(speech.style.left, speaker)
+  assert.match(speech.textContent, /咖啡豆/)
+  assert.deepEqual(ui.state(), before)
+  await ui.click('查看林夏')
+  await ui.click('给林夏派发任务')
+  ui.val('title', '安排下一次选题会')
+  await ui.click('确认派发')
+  ui.render(7700)
+  await wait()
+  assert.equal(speech.hidden, true)
+  assert.match(ui.btn('查看林夏').textContent, /工作中/)
+  assert.match(ui.btn('查看小满').textContent, /走动中/)
+  assert.equal(ui.company().tasks.length, 1)
+})
+test('M9 company switching clears visits and gives blank companies actionable feedback', async (t) => {
+  const ui = await run(t)
+  await ui.click('楼层导览')
+  await ui.click('请员工汇报')
+  await ui.click('创建公司')
+  ui.val('name', '东岸工作室')
+  ui.all('.templates button')[1].click()
+  await wait()
+  await ui.click('创建并进入')
+  assert.equal(ui.company().name, '东岸工作室')
+  assert.equal(ui.company().staff.length, 0)
+  assert.equal(ui.btn('楼层导览').textContent, '楼层导览')
+  await ui.click('楼层导览')
+  await ui.click('请员工汇报')
+  assert.match(ui.d.querySelector('.toast').textContent, /没有空闲员工/)
+  assert.equal(ui.all('.pin').length, 0)
 })

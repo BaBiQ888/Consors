@@ -1,224 +1,34 @@
+import type { Visit } from './rooms'
 import type { Period } from './studio'
-import { shade, freeShadows } from './shade'
+import { shade } from './shade'
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { hues, type Item } from './model'
+import {
+  white,
+  wood,
+  oak,
+  dark,
+  off,
+  mint,
+  clay,
+  shape,
+  mesh,
+  group,
+  box,
+  ball,
+  cyl,
+  rod,
+  luminous,
+  bake,
+  flatten,
+  leaves,
+  mug,
+  books,
+  chair,
+} from './fixtures'
+import { addRooms } from './wing'
+export { group, free, disposeArt } from './fixtures'
 
-const white = '#fff6e1',
-  wood = '#ce915b',
-  oak = '#efbb80',
-  dark = '#29454a',
-  off = '#f2e8cf',
-  mint = '#4c8977',
-  clay = '#df754d'
-const cache = new Map<string, T.BufferGeometry>()
-const paints = new Map<string, T.MeshLambertMaterial>()
-function shape(key: string, create: () => T.BufferGeometry) {
-  if (!cache.has(key)) cache.set(key, create())
-  return cache.get(key)!
-}
-function mesh(p: T.Object3D, g: T.BufferGeometry, c: string, x: number, y: number, z: number) {
-  if (!paints.has(c)) paints.set(c, new T.MeshLambertMaterial({ color: c }))
-  const m = new T.Mesh(g, paints.get(c))
-  m.position.set(x, y, z)
-  p.add(m)
-  m.castShadow = m.receiveShadow = true
-  return m
-}
-export function group(p: T.Object3D, x = 0, y = 0, z = 0, ry = 0) {
-  const m = new T.Group()
-  p.add(m)
-  m.position.set(x, y, z)
-  m.rotation.y = ry
-  return m
-}
-function box(
-  p: T.Object3D,
-  c: string,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-  r = 0,
-) {
-  if (r > 0)
-    return mesh(
-      p,
-      shape([w, h, d, r].join(), () => new RoundedBoxGeometry(w, h, d, 1, r)),
-      c,
-      x,
-      y,
-      z,
-    )
-  const m = mesh(
-    p,
-    shape('box', () => new T.BoxGeometry()),
-    c,
-    x,
-    y,
-    z,
-  )
-  m.scale.set(w, h, d)
-  return m
-}
-function ball(p: T.Object3D, c: string, x: number, y: number, z: number, w: number, h = w, d = w) {
-  const m = mesh(
-    p,
-    shape('ball', () => new T.SphereGeometry(1, 14, 10)),
-    c,
-    x,
-    y,
-    z,
-  )
-  m.scale.set(w, h, d)
-  return m
-}
-function cyl(p: T.Object3D, c: string, x: number, y: number, z: number, r: number, h: number, b = r) {
-  const ratio = b / r
-  const m = mesh(
-    p,
-    shape('c' + ratio, () => new T.CylinderGeometry(1, ratio, 1, 20)),
-    c,
-    x,
-    y,
-    z,
-  )
-  m.scale.set(r, h, r)
-  return m
-}
-function rod(p: T.Object3D, c: string, from: number[], to: number[], r: number) {
-  const a = new T.Vector3(...from),
-    b = new T.Vector3(...to),
-    mid = a.clone().lerp(b, 0.5)
-  const m = cyl(p, c, mid.x, mid.y, mid.z, r, a.distanceTo(b))
-  m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.sub(a).normalize())
-  return m
-}
-// Bake the solid parts of each movable object into one vertex-coloured mesh.
-const paint = new T.MeshLambertMaterial({ vertexColors: true })
-const lit = new T.MeshBasicMaterial({ vertexColors: true })
-function luminous(group: T.Group) {
-  flatten(group)
-  group.traverse((o) => {
-    if (o instanceof T.Mesh) {
-      o.material = lit
-      o.castShadow = o.receiveShadow = false
-      o.userData.lit = true
-    }
-  })
-  return group
-}
-function bake(p: T.Group) {
-  const parts: T.BufferGeometry[] = []
-  for (const o of p.children) {
-    if (!(o instanceof T.Mesh) || Array.isArray(o.material) || o.material.vertexColors) continue
-    o.updateMatrix()
-    const g: T.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
-    g.applyMatrix4(o.matrix)
-    g.deleteAttribute('uv')
-    const col = o.material.color,
-      n = g.getAttribute('position').count,
-      colors = new Float32Array(3 * n)
-    for (let i = 0; i < n; i++) col.toArray(colors, 3 * i)
-    g.setAttribute('color', new T.BufferAttribute(colors, 3))
-    parts.push(g)
-  }
-  if (parts.length) {
-    p.remove(...p.children.filter((o) => o instanceof T.Mesh && !o.material.vertexColors))
-    const m = new T.Mesh(mergeGeometries(parts), paint)
-    m.castShadow = m.receiveShadow = true
-    m.userData.baked = true
-    p.add(m)
-  }
-}
-function flatten(p: T.Group) {
-  p.updateWorldMatrix(true, true)
-  const inv = p.matrixWorld.clone().invert(),
-    all: T.Mesh[] = []
-  p.traverse((o) => {
-    if (o instanceof T.Mesh) all.push(o)
-  })
-  for (const m of all) {
-    m.matrix.multiplyMatrices(inv, m.matrixWorld)
-    m.matrix.decompose(m.position, m.quaternion, m.scale)
-    p.add(m)
-  }
-  p.remove(...p.children.filter((o) => o instanceof T.Group))
-  bake(p)
-}
-export function free(p: T.Object3D) {
-  p.traverse((o) => {
-    if (o instanceof T.Mesh && o.userData.baked) o.geometry.dispose()
-  })
-  p.removeFromParent()
-}
-export function disposeArt() {
-  freeShadows()
-  cache.forEach((g) => g.dispose())
-  cache.clear()
-  paints.forEach((m) => m.dispose())
-  paints.clear()
-  paint.dispose()
-  lit.dispose()
-}
-function leaves(p: T.Group, x: number, y: number, z: number, k: number, cl = '#ecc690') {
-  const a = group(p, x, y, z)
-  a.scale.setScalar(k)
-  cyl(a, cl, 0, 0.26, 0, 0.38, 0.52, 0.28)
-  cyl(a, '#885332', 0, 0.523, 0, 0.32, 0.014)
-  for (let i = 0; i < 11; i++) {
-    const t = 2.4 * i,
-      h = 0.9 + 0.16 * (i % 4),
-      r = 0.22 + 0.12 * (i % 3)
-    const branch = group(a, 0, 0, 0, t)
-    rod(branch, '#48794c', [0, 0.45, 0], [0, h, r], 0.018)
-    ball(
-      branch,
-      ['#46815c', '#80ab55', '#33755b', '#63984d'][i % 4],
-      0,
-      h,
-      r,
-      0.17,
-      0.36,
-      0.085,
-    ).rotation.x = 0.52 + 0.25 * (i % 4)
-  }
-}
-function mug(p: T.Group, x: number, y: number, z: number, c: string) {
-  cyl(p, c, x, y + 0.109, z, 0.1, 0.218, 0.086)
-  cyl(p, '#76432a', x, y + 0.22, z, 0.077, 0.008)
-  ball(p, c, x + 0.095, y + 0.12, z, 0.055, 0.068, 0.027)
-}
-function books(a: T.Group, x: number, y: number, z: number, n: number, s = 0.12) {
-  for (let i = 0; i < n; i++) {
-    const h = 0.36 + ((i * 7) % 5) * 0.041
-    box(
-      a,
-      [mint, '#e6975e', off, '#d15d4a', '#3d6275', '#93a594'][i % 6],
-      x + i * s,
-      y + h / 2,
-      z,
-      s * 0.94,
-      h,
-      0.32,
-    )
-    box(a, white, x + i * s, y + 0.08, z + 0.163, s * 0.6, 0.032, 0.01)
-  }
-}
-function chair(p: T.Group, x: number, z: number, rot: number, c: string) {
-  const a = group(p, x, 0, z, rot)
-  cyl(a, dark, 0, 0.31, 0, 0.06, 0.5)
-  for (let i = 0; i < 4; i++) {
-    const leg = group(a, 0, 0, 0, (Math.PI / 2) * i + 0.7)
-    rod(leg, dark, [0, 0.2, 0], [0.34, 0.09, 0], 0.036)
-    ball(leg, dark, 0.34, 0.07, 0, 0.066)
-  }
-  box(a, c, 0, 0.54, 0, 0.83, 0.18, 0.76, 0.087)
-  box(a, c, 0, 0.93, -0.34, 0.8, 0.73, 0.162, 0.079).rotation.x = -0.14
-}
 function desk(a: T.Group, style: number) {
   chair(a, 0, -0.59, 0.02, ['#dd7d51', '#507a67', '#686963', '#607a8b'][style % 4])
   for (const x of [-1.12, 1.12])
@@ -360,12 +170,12 @@ export function architecture(period: Period = 'day') {
     : sunset
       ? ['#866b88', '#a78292', '#be8891']
       : ['#77b0c4', '#83becd', '#94cad1']
-  box(g, '#bb8056', 0, -0.33, 0, 14.22, 0.61, 11.22, 0.24)
-  box(g, '#f2c991', 0, -0.155, 0, 14.19, 0.29, 11.19, 0.11)
+  box(g, '#bb8056', 3, -0.33, 0, 20.22, 0.61, 11.22, 0.24)
+  box(g, '#f2c991', 3, -0.155, 0, 20.19, 0.29, 11.19, 0.11)
   for (let i = 0; i < 22; i++) {
     let start = -7
-    for (let j = 0; start < 6.99; j++) {
-      const w = Math.min(7 - start, j === 0 ? 1.38 + ((i * 1.71) % 2.44) : 3.45)
+    for (let j = 0; start < 12.99; j++) {
+      const w = Math.min(13 - start, j === 0 ? 1.38 + ((i * 1.71) % 2.44) : 3.45)
       box(
         g,
         ['#efc591', '#f5d1a0', '#f7d5a8', '#f1c996', '#f5ce9d'][(i * 7 + 3 * j) % 5],
@@ -530,8 +340,7 @@ export function architecture(period: Period = 'day') {
   cyl(g, '#dda166', 4.566, 0.063, 3.12, 1.293, 0.009)
   cyl(g, '#ffdf9d', 4.566, 0.07, 3.12, 1.23, 0.01)
   ball(g, clay, 5.268, 0.241, 3.568, 0.167)
-  // A short slatted screen separates the meeting area.
-  for (let i = 0; i < 6; i++) box(g, wood, -6.69 + i * 0.229, 1.159, -2.035, 0.114, 2.29, 0.17)
+  addRooms(g, glow)
   flatten(g)
   g.add(luminous(glow))
   const hands = group(g, 5.234, 3.045, -5.22)
@@ -544,6 +353,11 @@ export function architecture(period: Period = 'day') {
     box(hand, dark, 0, length * 0.5, 0, 0.032, length, 0.016)
     bake(hand)
   }
+  shade(g, 10.35, -3, 4.2, 2.36, 0.075)
+  shade(g, 7.87, -3.94, 1.73, 1.62)
+  shade(g, 10, 0.5, 2.48, 1.57, 0.063)
+  shade(g, 12.1, 1, 1.54, 2.4, 0.063)
+  shade(g, 12.33, 4.76, 1.68, 1.42, 0.063)
   shade(g, -4.08, -3.75, 5.2, 2.81, 0.058)
   shade(g, -5.78, 1.92, 2.41, 5.2)
   shade(g, -4.34, 1.92, 1.65, 1.53)
@@ -640,17 +454,37 @@ export function person(look: number) {
   bake(head)
   bake(body)
   shade(root, 0, 0, 1.25, 1.01)
-  function pose(t: number, walking: boolean, sitting: boolean, busy: boolean) {
+  const cup = group(limbs[1].arm, 0.05, -0.51, 0.039)
+  mug(cup, 0, -0.045, 0, white)
+  bake(cup)
+  cup.visible = false
+  function pose(t: number, walking: boolean, sitting: boolean, busy: boolean, visit?: Visit) {
+    const chat = visit === 'chat'
+    const sip = chat || visit === 'coffee'
+    const petting = visit === 'cat' || visit === 'dog'
+    const gesture = Math.sin(t * 4)
+    cup.visible = sip
     const swing = walking ? Math.sin(t * 9) : 0
     body.position.y =
       (sitting ? -0.081 : 0) + (walking ? Math.abs(swing) * 0.045 : 0.013 * Math.sin(t * 2.4))
     head.rotation.y = Math.sin(t * 0.913) * 0.116
     head.rotation.x = (sitting ? -0.14 : -0.085) + Math.sin(t * (busy ? 4 : 1.23)) * 0.047
+    head.rotation.z = chat ? Math.sin(t * 1.8) * 0.094 : 0
+    if (petting) head.rotation.x = 0.55 + 0.073 * gesture
+    if (chat || visit === 'brief') head.rotation.x += gesture * 0.093
+    if (visit === 'wash') head.rotation.x = 0.31
     limbs.forEach(({ arm, leg }, i) => {
       const phase = i === 0 ? 1 : -1
       arm.rotation.x = sitting
         ? -1.34 + (busy ? 0.136 * Math.sin(t * 10 * phase) : 0.035 * Math.cos(t))
         : swing * 0.59 * phase - 0.12
+      if (sip && i === 1) {
+        arm.rotation.x = -1.5 - 0.38 * Math.sin(t * 2.1)
+        cup.rotation.x = -arm.rotation.x
+      } else if (chat || visit === 'brief' || visit === 'files')
+        arm.rotation.x = -1.09 + 0.36 * gesture * phase
+      else if (visit === 'wash') arm.rotation.x = -1.36 + 0.15 * Math.sin(t * 8) * phase
+      else if (petting) arm.rotation.x = -0.63 + 0.28 * gesture
       leg.rotation.x = sitting ? -1.39 : -swing * 0.71 * phase
       leg.position.y = sitting ? 0.734 : 0.714
     })
@@ -665,8 +499,14 @@ export function pet(dog: boolean) {
     cream = '#fff7de'
   ball(root, coat, 0, 0.396, 0, 0.312, 0.281, 0.498)
   ball(root, cream, 0, 0.323, 0.117, 0.288, 0.206, 0.398)
+  const paws: { paw: T.Group; phase: number }[] = []
   for (const i of [-1, 1])
-    for (const j of [-1, 1]) ball(root, cream, i * 0.17, 0.15, j * 0.255, 0.098, 0.158, 0.103)
+    for (const j of [-1, 1]) {
+      const paw = group(root, i * 0.17, 0.296, j * 0.255)
+      ball(paw, cream, 0, -0.146, 0, 0.098, 0.158, 0.103)
+      bake(paw)
+      paws.push({ paw, phase: i * j })
+    }
   ball(head, coat, 0, 0.048, 0, 0.385, 0.339, 0.313)
   for (const i of [-1, 1]) {
     const ear = cyl(head, coat, 0.241 * i, 0.382, -0.027, 0.018, 0.438, 0.167)
@@ -693,11 +533,22 @@ export function pet(dog: boolean) {
   shade(root, 0, 0, 1.15, 1.57, 0)
   return {
     root,
-    pose(t: number, happy: boolean) {
-      tail.rotation.y = Math.sin(t * (happy ? 18 : 4)) * (happy ? 1 : 0.47)
-      head.rotation.z = Math.sin(t * 1.215) * 0.154
-      head.rotation.y = Math.sin(t * 1.51) * 0.312
-      root.position.y = 0.09 + (happy ? Math.abs(Math.sin(7 * t)) * 0.317 : Math.sin(t * 2) * 0.009)
+    pose(t: number, happy: boolean, moving = false, resting = false) {
+      const stride = moving ? Math.sin(t * (dog ? 13 : 10)) : 0
+      for (const { paw, phase } of paws) paw.rotation.x = resting ? -1.19 : stride * 0.79 * phase
+      tail.rotation.y =
+        Math.sin(t * (happy ? 18 : resting ? 1.2 : 4)) * (happy ? 1 : resting ? 0.15 : 0.47)
+      head.rotation.z = resting ? 0.27 : Math.sin(t * 1.215) * 0.154
+      head.rotation.y = Math.sin(t * 1.51) * (moving ? 0.12 : 0.312)
+      head.rotation.x = resting ? 0.52 : happy ? -0.25 : moving ? 0.22 + stride * 0.066 : 0
+      head.position.y = resting ? 0.464 : 0.625
+      root.position.y =
+        0.09 +
+        (happy
+          ? Math.abs(Math.sin(7 * t)) * 0.317
+          : resting
+            ? -0.112
+            : Math.abs(stride) * 0.059 + Math.sin(t * 2) * 0.009)
       root.children[root.children.length - 1].position.y = (0.088 - root.position.y) / root.scale.y
     },
   }

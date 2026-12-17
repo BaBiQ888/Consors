@@ -1,3 +1,5 @@
+import { FloorGuide } from './FloorGuide'
+import type { Room } from './rooms'
 import { AgentEntry, AgentSettings } from './AgentSettings'
 import { employee as findEmployee, validAgent } from './agent'
 import { occupiedBy, involved, personalities, personality, type Persona, type grades } from './people'
@@ -260,6 +262,7 @@ function App() {
     [selected, setSelected] = useState('')
   const [acts, setActs] = useState<Record<string, string>>({}),
     [zoom, setZoom] = useState(1),
+    [cameraRoom, setCameraRoom] = useState<Room>('all'),
     [tags, setTags] = useState(true)
   const [now, tick] = useState(Date.now()),
     [notice, setNotice] = useState(''),
@@ -612,6 +615,7 @@ function App() {
       pick: (s) => callbacks.current.pick(s),
       move: (i) => callbacks.current.move(i),
       zoom: setZoom,
+      room: setCameraRoom,
       message: toast,
       activity: (i, s) => callbacks.current.activity(i, s),
     })
@@ -962,10 +966,23 @@ function App() {
           </button>
         </div>
       </header>
+      {!isBuild && (
+        <FloorGuide
+          key={c.id}
+          room={cameraRoom}
+          view={(key) => world.current?.view(key)}
+          visit={(kind) => world.current?.visit(kind)}
+          live={!!live}
+          meeting={() => (live ? enterProject(live.id) : go('meeting'))}
+        />
+      )}
       <section className="world" aria-label="三维办公室">
         <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
         <div className="pins" ref={pins}>
           {tags && !isBuild && c.staff.map(pin)}
+          {tags && !isBuild && (cameraRoom === 'tea' || cameraRoom === 'ceo') && (
+            <span className="scene-line" data-pin="smalltalk" hidden />
+          )}
           {!isBuild &&
             c.staff.map((e) => {
               const cue = deskSignal(c, e.id)
@@ -1839,6 +1856,10 @@ function App() {
             <>
               <div className="guide">
                 <p>
+                  <LayoutGrid />
+                  左上角「楼层导览」可切换房间、邀请两位空闲员工茶歇，或请员工到办公室汇报任务验收情况。日常活动随派工和开会中断，不消耗模型额度。
+                </p>
+                <p>
                   <Monitor />
                   在员工档案里打开「AI
                   设置」，选择模型和工具。在「私聊交付」中选「自主处理」，让员工选择一种做法或请求补资料。
@@ -1888,8 +1909,8 @@ function App() {
               </div>
               <p className="description">
                 {duty
-                  ? 'M8 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
-                  : 'M8 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
+                  ? 'M9 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+                  : 'M9 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室

@@ -74,6 +74,8 @@ const lamps = [
   [1.54, 2.63, -4.12, 7, 5.8],
   [-1.1, 3.7, 1.75, 19, 6.4],
   [3.7, 3.25, 0.44, 12, 6.2],
+  [10.36, 3.09, -2.87, 13, 5.2],
+  [10.25, 2.48, 0.63, 8, 5.55],
 ] as const
 export function illumination(period: Period) {
   const group = new T.Group()
@@ -92,7 +94,7 @@ export function illumination(period: Period) {
   )
   key.position.set(sunset ? -10 : -4.7, sunset ? 6 : 11, 5.4)
   key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -11, right: 11, bottom: -11, top: 11, near: 0.1, far: 38 })
+  Object.assign(key.shadow.camera, { left: -16, right: 16, bottom: -16, top: 16, near: 0.1, far: 38 })
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.mapSize.set(2048, 2048)
   key.shadow.bias = -0.00022

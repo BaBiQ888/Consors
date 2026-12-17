@@ -1,3 +1,4 @@
+import { barriers } from './rooms'
 import { validAgent, type Profile } from './agent'
 import {
   occupiedBy,
@@ -225,10 +226,14 @@ export function newItem(items: Item[], kind: Item['kind']): Item {
   throw Error('空间不足，请先调整布局')
 }
 // Breadth-first search on a small walkable grid. Start/end cells snap to the closest aisle.
-export function route(items: Item[], a: Point, b: Point): Point[] {
-  const obs = [...fixed, ...items.map(footprint)]
+export function route(items: Item[], a: Point, b: Point, pet = false): Point[] {
+  const obs = [
+    ...(pet ? fixed.filter((r) => !petPads.includes(r)) : fixed),
+    ...Object.values(barriers),
+    ...items.map(footprint),
+  ]
   const cells = new Map<number, Point>()
-  for (let i = 0; i <= 32; i++)
+  for (let i = 0; i <= (pet ? 32 : 47); i++)
     for (let j = 0; j <= 24; j++) {
       const x = i * 0.4 - 6.4,
         z = j * 0.4 - 4.8

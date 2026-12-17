@@ -23,7 +23,9 @@ const css =
   '\n' +
   (await readFile('src/mission.css', 'utf8')) +
   '\n' +
-  (await readFile('src/agent.css', 'utf8'))
+  (await readFile('src/agent.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/rooms.css', 'utf8'))
 const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const licenses = await Promise.all(
   ['react', 'react-dom', 'scheduler', 'lucide-react', 'three'].map(

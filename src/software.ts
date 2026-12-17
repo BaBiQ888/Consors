@@ -15,6 +15,14 @@ export function software(canvas: HTMLCanvasElement) {
   const gamma = Int32Array.from({ length: 1024 }, (_, i) =>
     Math.min(255, Math.round(255 * Math.pow(i / 512, 0.46))),
   )
+  function pixel(r: number, g: number, b: number) {
+    return (
+      0xff000000 |
+      gamma[Math.min(1023, Math.floor(r))] |
+      (gamma[Math.min(1023, Math.floor(g))] << 8) |
+      (gamma[Math.min(1023, Math.floor(b))] << 16)
+    )
+  }
   return {
     setSize(width: number, height: number) {
       canvas.width = w = Math.max(1, Math.round(width))
@@ -45,10 +53,10 @@ export function software(canvas: HTMLCanvasElement) {
         const lit = o.userData.lit
         let warmth = cache.get(o)
         if (!lit && (night || sunset) && (!warmth || !warmth.matrix.equals(o.matrixWorld))) {
-          const values = warmth?.values || new Float32Array(position.count / 3)
-          for (let j = 0; j < position.count; j += 3) {
+          const values = warmth?.values || new Float32Array(position.count)
+          for (let j = 0; j < position.count; j++) {
             world.fromBufferAttribute(position, j).applyMatrix4(o.matrixWorld)
-            values[j / 3] = warmLight(world.x, world.y, world.z)
+            values[j] = warmLight(world.x, world.y, world.z)
           }
           warmth = { matrix: o.matrixWorld.clone(), values }
           cache.set(o, warmth)
@@ -69,18 +77,20 @@ export function software(canvas: HTMLCanvasElement) {
             maxX = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx)))
           const minY = Math.max(0, Math.floor(Math.min(ay, by, cy))),
             maxY = Math.min(h - 1, Math.ceil(Math.max(ay, by, cy)))
+          if (minX > maxX || minY > maxY) continue
           n.fromBufferAttribute(normal, j).applyNormalMatrix(norm)
           const light =
             512 * (0.635 + 0.18 * n.y + Math.max(0.36 * n.x + 0.84 * n.y + 0.32 * n.z, 0) * 0.39)
-          const glow = warmth?.values[j / 3] || 0
-          const r = lit ? 512 : light * (night ? 0.234 + glow : sunset ? 0.91 + glow * 0.36 : 1)
-          const g = lit ? 512 : light * (night ? 0.301 + glow * 0.571 : sunset ? 0.63 + glow * 0.36 : 1)
-          const bl = lit ? 512 : light * (night ? 0.599 + glow * 0.178 : sunset ? 0.48 + glow * 0.29 : 1)
-          const rgb =
-            0xff000000 |
-            gamma[Math.min(1023, Math.floor(color.getX(j) * r))] |
-            (gamma[Math.min(1023, Math.floor(color.getY(j) * g))] << 8) |
-            (gamma[Math.min(1023, Math.floor(color.getZ(j) * bl))] << 16)
+          // Interpolate lamp intensity with the barycentric weights already
+          // used for depth. Large panels no longer show a diagonal lighting seam.
+          const values = warmth?.values
+          const heat = values?.[j + 2] ?? 0
+          const du = values ? values[j] - heat : 0
+          const dv = values ? values[j + 1] - heat : 0
+          const r = color.getX(j) * (lit ? 512 : light)
+          const g = color.getY(j) * (lit ? 512 : light)
+          const bl = color.getZ(j) * (lit ? 512 : light)
+          const rgb = values ? 0 : pixel(r, g, bl)
           for (let y = minY; y <= maxY; y++) {
             for (let x = minX; x <= maxX; x++) {
               const u = ((by - cy) * (x + 0.5 - cx) + (cx - bx) * (y + 0.5 - cy)) / det
@@ -89,7 +99,16 @@ export function software(canvas: HTMLCanvasElement) {
               const d = c.z + u * (a.z - c.z) + v * (b.z - c.z),
                 idx = y * w + x
               if (d < zbuf[idx]) {
-                pixels[idx] = rgb
+                if (values) {
+                  const glow = heat + du * u + dv * v
+                  pixels[idx] = night
+                    ? pixel(r * (0.234 + glow), g * (0.301 + glow * 0.571), bl * (0.599 + glow * 0.178))
+                    : pixel(
+                        r * (0.91 + glow * 0.36),
+                        g * (0.63 + glow * 0.36),
+                        bl * (0.48 + glow * 0.29),
+                      )
+                } else pixels[idx] = rgb
                 zbuf[idx] = d
               }
             }

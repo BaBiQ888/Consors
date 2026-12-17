@@ -1,0 +1,115 @@
+.floor-guide {
+  position: absolute;
+  left: var(--pad);
+  top: calc(var(--pad) + 67px);
+  z-index: 3;
+  font-size: 13px;
+}
+.floor-switch {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.floor-switch button {
+  padding: 0 11px;
+  height: 35px;
+  color: var(--green);
+  font-weight: 600;
+  gap: 6px;
+}
+.floor-switch button + button {
+  border-left: 1px solid var(--line);
+}
+.floor-switch button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.floor-menu {
+  width: min(280px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--pad) - 125px);
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 14px 44px #23382a22;
+}
+.floor-menu h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.floor-menu small {
+  display: block;
+  color: #62756b;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  margin: 10px 0 15px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.room-grid button {
+  height: 34px;
+  border-radius: 10px;
+  justify-content: flex-start;
+  padding: 0 8px;
+}
+.room-grid svg {
+  color: #68877a;
+}
+.room-grid.outings {
+  margin-bottom: 0;
+  border: none;
+  padding: 0;
+}
+.outings button {
+  background: #f3f5ee;
+  justify-content: center;
+}
+.floor-menu .room-grid button:hover,
+.floor-switch button:hover {
+  background: #e6f0e1;
+}
+.room-grid button[aria-pressed='true'],
+.floor-menu .room-grid button[aria-pressed='true']:hover {
+  color: white;
+  background: var(--green);
+}
+.room-grid button[aria-pressed='true'] svg {
+  color: inherit;
+}
+.scene-line {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 30px));
+  padding: 7px 12px;
+  border-radius: 12px;
+  text-align: center;
+  width: max-content;
+  max-width: min(235px, 56vw);
+  line-height: 1.5;
+  font-size: 13px;
+  color: white;
+  background: #215b49f5;
+  box-shadow: 0 4px 12px #24342626;
+}
+@media (max-width: 800px) {
+  .floor-guide {
+    top: 66px;
+    left: 10px;
+    z-index: 4;
+    font-size: 12px;
+  }
+  .floor-switch button {
+    height: 30px;
+  }
+  .floor-menu {
+    max-height: calc(100dvh - 118px);
+  }
+}
