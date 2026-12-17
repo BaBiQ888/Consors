@@ -1,0 +1,1450 @@
+import { useState, useEffect, useLayoutEffect, useRef, type ReactNode, type FormEvent } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Heart,
+  Armchair,
+  BriefcaseBusiness,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  FolderKanban,
+  House,
+  LayoutGrid,
+  Leaf,
+  Maximize,
+  Minus,
+  MousePointer2,
+  Move,
+  PanelRightClose,
+  PanelRightOpen,
+  PawPrint,
+  Pencil,
+  Plus,
+  RotateCw,
+  Save as SaveIcon,
+  Download,
+  Upload,
+  Send,
+  Sun,
+  Trash2,
+  UserRoundPlus,
+  UsersRound,
+  X,
+  Clock3,
+  Cat,
+  Dog,
+  Pause,
+  Play,
+  LampFloor,
+  CheckCheck,
+  Tags,
+  FileText,
+  Moon,
+  Undo2,
+  Shapes,
+  Monitor,
+} from 'lucide-react'
+import {
+  makeCompany,
+  backup,
+  restore,
+  firstSave,
+  storeKey,
+  uid,
+  log,
+  canManage,
+  addTask,
+  transition,
+  advance,
+  progress,
+  allowed,
+  newItem,
+  decor,
+  lookNames,
+  type Company,
+  type Staff,
+  type Item,
+  type Save,
+  type Task,
+} from './model'
+import { office, type EventHooks } from './office'
+import Avatar from './Avatar'
+
+type Page = 'home' | 'team' | 'projects' | 'build' | 'employee' | 'task' | 'company'
+type Dialog =
+  | 'create'
+  | 'rename'
+  | 'department'
+  | 'hire'
+  | 'edit'
+  | 'assign'
+  | 'help'
+  | 'cancel'
+  | 'remove'
+type Mutate = (f: (c: Company) => void, message?: string) => boolean
+const nav = [
+  { page: 'home', label: '办公室', icon: House },
+  { page: 'team', label: '员工', icon: UsersRound },
+  { page: 'projects', label: '项目', icon: FolderKanban },
+  { page: 'build', label: '布置', icon: Armchair },
+] as const
+const itemIcons = { desk: Monitor, plant: Leaf, lamp: LampFloor, stool: Shapes }
+const clock = (t: number) =>
+  new Date(t).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })
+const states = { doing: '进行中', paused: '已暂停', review: '待验收', done: '已完成' }
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(storeKey) || 'null') as Save
+    if (s?.companies.some((c) => c.id === s.active)) return s
+  } catch {}
+  return firstSave()
+}
+function Mark() {
+  return (
+    <svg viewBox="0 0 48 48" width="43" height="43" aria-hidden>
+      <rect width="48" height="48" rx="14" fill="#1e5546" />
+      <path d="m7 19 13 2 17-13-4 21-11 8z" fill="#f7f5d9" />
+      <path d="M7 19 19 35 34 29 20 21" fill="#b8d788" />
+      <path d="m20 21 2 16 5-11 10-18" fill="#79b38b" />
+      <circle cx="13.5" cy="12" r="3.5" fill="#f9ad59" />
+    </svg>
+  )
+}
+function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    d.querySelector('input')?.focus()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+      aria-label={title}
+    >
+      <div className="modal-inner">
+        <div className="titleline">
+          <h2>{title}</h2>
+          <button className="icon" aria-label="关闭" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+const taskStatus = (t: Task | undefined, activity?: string) =>
+  t
+    ? { doing: '工作中', review: '待验收', paused: '已暂停', done: '在工位' }[t.state]
+    : activity || '在工位'
+function Status({ label }: { label: string }) {
+  return (
+    <span
+      className={
+        'status ' +
+        (label === '工作中' || label === '进行中'
+          ? 'work'
+          : label === '待验收'
+            ? 'review'
+            : label === '已暂停'
+              ? 'paused'
+              : '')
+      }
+    >
+      <i />
+      {label}
+    </span>
+  )
+}
+function meter(t: Task, now: number) {
+  const n = Math.floor(progress(t, now) * 100)
+  return (
+    <div className="meter">
+      <div>
+        <span style={{ width: n + '%' }} />
+      </div>
+      <small>{n}%</small>
+    </div>
+  )
+}
+function App() {
+  const [data, setData] = useState(load),
+    dataRef = useRef(data)
+  const c = data.companies.find((x) => x.id === data.active)!
+  const [error, setError] = useState(''),
+    [volatile, setVolatile] = useState(false)
+  const [page, setPage] = useState<Page>('home'),
+    [hidden, hide] = useState(false)
+  const [modal, setModal] = useState<Dialog | null>(null),
+    [employee, setEmployee] = useState(''),
+    [task, setTask] = useState(''),
+    [selected, setSelected] = useState('')
+  const [acts, setActs] = useState<Record<string, string>>({}),
+    [zoom, setZoom] = useState(1),
+    [tags, setTags] = useState(true)
+  const [now, tick] = useState(Date.now()),
+    [notice, setNotice] = useState(''),
+    [filter, setFilter] = useState('全部')
+  const [look, setLook] = useState(0),
+    [template, setTemplate] = useState(true),
+    [assignTo, setAssignTo] = useState(''),
+    [prefSeat, setPrefSeat] = useState('')
+  const [history, setHistory] = useState<Item[][]>([])
+  const timer = useRef(0),
+    canvas = useRef<HTMLCanvasElement>(null),
+    pins = useRef<HTMLDivElement>(null)
+  const world = useRef<ReturnType<typeof office> | null>(null)
+  const e = c.staff.find((x) => x.id === employee),
+    t = c.tasks.find((x) => x.id === task),
+    item = c.items.find((x) => x.id === selected)
+  const isBuild = page === 'build'
+  const occupied = (id: string) => c.staff.find((x) => x.seat === id)
+  const current = (id: string) =>
+    c.tasks.find((a) => a.owner === id && ['doing', 'paused'].includes(a.state))
+  const status = (id: string) =>
+    taskStatus(current(id) || c.tasks.find((a) => a.owner === id && a.state === 'review'), acts[id])
+  const active = c.tasks.filter((a) => a.state === 'doing').length,
+    pending = c.tasks.filter((a) => a.state === 'review').length
+  const day = new Date(now),
+    sun = day.getHours() >= 6 && day.getHours() < 18
+  const open = (d: Dialog) => {
+    setError('')
+    setModal(d)
+  }
+  const close = () => {
+    setError('')
+    setModal(null)
+  }
+  function go(p: Page) {
+    setPage(p)
+    hide(false)
+    setFilter('全部')
+    if (p === 'build' && !c.items.some((i) => i.id === selected)) setSelected(c.items[0]?.id || '')
+  }
+  function toast(msg: string) {
+    setNotice(msg)
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setNotice(''), 2800)
+  }
+  function save(s: Save) {
+    dataRef.current = s
+    setData(s)
+    try {
+      localStorage.setItem(storeKey, JSON.stringify(s))
+      setVolatile(false)
+    } catch {
+      setVolatile(true)
+    }
+  }
+  const mutate: Mutate = (fn, msg) => {
+    try {
+      const s = structuredClone(dataRef.current),
+        team = s.companies.find((y) => y.id === s.active)!
+      advance(team, Date.now())
+      fn(team)
+      save(s)
+      setError('')
+      if (msg) toast(msg)
+      return true
+    } catch (err) {
+      const text = (err as Error).message
+      setError(text)
+      if (!modal) toast(text)
+      return false
+    }
+  }
+  function switchTo(team: Company, create = false) {
+    const s = structuredClone(dataRef.current)
+    if (create) s.companies.push(team)
+    s.active = team.id
+    advance(s.companies.find((x) => x.id === s.active)!, Date.now())
+    save(s)
+    setEmployee('')
+    setTask('')
+    setSelected('')
+    setHistory([])
+    setActs({})
+    close()
+    go('home')
+    toast('已进入 ' + team.name)
+  }
+  const importRef = useRef<HTMLInputElement>(null)
+  function exportFile() {
+    const href = URL.createObjectURL(new Blob([backup(c)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = href
+    a.download = 'Consors-' + c.name + '-' + Date.now() + '.json'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(href), 30000)
+  }
+  async function importFile(file?: File) {
+    if (!file) return
+    if (file.size > 8 * 1024 * 1024) {
+      toast('请选择小于 8 MB 的公司存档')
+      return
+    }
+    try {
+      switchTo(restore(await file.text(), dataRef.current.companies), true)
+    } catch (err) {
+      toast((err as Error).message)
+    }
+  }
+  function staffPage(id: string) {
+    setEmployee(id)
+    go('employee')
+  }
+  function taskPage(id: string) {
+    setTask(id)
+    go('task')
+  }
+  function hire(seat = '') {
+    setLook(c.staff.length % 6)
+    setPrefSeat(seat)
+    open('hire')
+  }
+  function assign(id = '') {
+    if (!c.staff.length) {
+      hire()
+      return
+    }
+    setAssignTo(id || c.staff.find((y) => !current(y.id))?.id || c.staff[0].id)
+    open('assign')
+  }
+  function move(i: Item) {
+    if (!allowed(c.items, i)) {
+      toast('位置重叠或超出办公室，换个位置试试')
+      return
+    }
+    const last = c.items.find((y) => y.id === i.id)
+    if (!last || (last.x === i.x && last.z === i.z)) return
+    setHistory((s) => [...s.slice(-23), c.items])
+    setSelected(i.id)
+    mutate((x) => {
+      x.items = x.items.map((y) => (y.id === i.id ? i : y))
+    }, '布局已保存')
+  }
+  function add(kind: Item['kind']) {
+    mutate(
+      (x) => {
+        const next = newItem(x.items, kind)
+        x.items.push(next)
+        setSelected(next.id)
+        setHistory((s) => [...s.slice(-23), c.items])
+      },
+      '已放置' + decor[kind] + '，可拖动调整',
+    )
+  }
+  const callbacks = useRef<EventHooks>(null!)
+  callbacks.current = {
+    move,
+    zoom: setZoom,
+    message: toast,
+    activity: (id, text) => setActs((v) => ({ ...v, [id]: text })),
+    pick(s) {
+      if (s.kind === 'staff') staffPage(s.id)
+      if (s.kind === 'item') {
+        const staff = occupied(s.id)
+        if (isBuild) {
+          setSelected(s.id)
+          hide(false)
+        } else if (staff) staffPage(staff.id)
+        else {
+          setSelected(s.id)
+          setPage('build')
+          hide(false)
+        }
+      }
+    },
+  }
+  useLayoutEffect(() => {
+    world.current = office(canvas.current!, pins.current!, {
+      pick: (s) => callbacks.current.pick(s),
+      move: (i) => callbacks.current.move(i),
+      zoom: setZoom,
+      message: toast,
+      activity: (i, s) => callbacks.current.activity(i, s),
+    })
+    return () => world.current?.dispose()
+  }, [])
+  useLayoutEffect(() => {
+    world.current?.update({ c, build: isBuild, selected, focus: page === 'employee' ? employee : '' })
+  }, [c, isBuild, selected, page, employee])
+  useEffect(() => {
+    const check = () => {
+      const tm = Date.now()
+      tick(tm)
+      const s = dataRef.current
+      if (s.companies.some((g) => g.tasks.some((v) => v.state === 'doing' && progress(v, tm) >= 1))) {
+        const fresh = structuredClone(s)
+        fresh.companies.forEach((g) => advance(g, tm))
+        save(fresh)
+        toast('演示任务已提交，打开项目验收')
+      }
+    }
+    save(dataRef.current)
+    check()
+    const interval = setInterval(check, 1000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(interval)
+      clearTimeout(timer.current)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
+  useEffect(() => {
+    function key(evt: KeyboardEvent) {
+      if (modal || evt.metaKey || evt.ctrlKey || evt.altKey) return
+      const dirs: Record<string, [number, number]> = {
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+      }
+      if (isBuild && item && dirs[evt.key]) {
+        evt.preventDefault()
+        const [dx, dz] = dirs[evt.key]
+        move({ ...item, x: item.x + dx * 0.25, z: item.z + dz * 0.25 })
+      }
+      if (evt.key === 'Escape') go('home')
+      if (evt.key === '0') world.current?.control('reset')
+      if (evt.key === '+' || evt.key === '=') world.current?.control('plus')
+      if (evt.key === '-') world.current?.control('minus')
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const val = (name: string) => String(form.get(name) || '').trim(),
+      name = val('name')
+    if (['create', 'rename', 'department', 'hire', 'edit'].includes(modal || '') && !name) {
+      setError('名称不能为空')
+      return
+    }
+    if (modal === 'create' || modal === 'rename') {
+      if (data.companies.some((y) => y.name === name && (modal === 'create' || y.id !== c.id))) {
+        setError('已有同名公司')
+        return
+      }
+      if (modal === 'create') {
+        switchTo(makeCompany(name, template), true)
+        return
+      }
+      mutate((x) => {
+        x.name = name
+        log(x, '公司更名为「' + name + '」')
+      }, '公司名称已更新')
+      close()
+      return
+    }
+    const ok = mutate((x) => {
+      if (modal === 'department') {
+        if (x.depts.includes(name)) throw Error('已有同名部门')
+        x.depts.push(name)
+        log(x, '成立了' + name)
+        go('team')
+        toast('部门已创建')
+      } else if (modal === 'hire' || modal === 'edit') {
+        const id = modal === 'edit' ? employee : uid()
+        if (!val('role')) throw Error('请填写职位')
+        if (x.staff.some((y) => y.name === name && y.id !== id)) throw Error('已有同名员工，请换个名字')
+        let dept = val('dept')
+        if (!dept && x.depts.length === 0) {
+          dept = '总经办'
+          x.depts.push(dept)
+        }
+        let seat = val('seat')
+        if (!seat) {
+          const next = newItem(x.items, 'desk')
+          seat = next.id
+          x.items.push(next)
+        }
+        if (x.staff.some((y) => y.seat === seat && y.id !== id)) throw Error('这个座位已有人使用')
+        const boss = val('boss')
+        if (!canManage(x, id, boss)) throw Error('汇报关系不能成环')
+        const person = { id, name, dept, role: val('role'), boss, seat, look }
+        x.staff = x.staff.filter((y) => y.id !== id)
+        if (modal === 'edit')
+          x.staff.splice(
+            c.staff.findIndex((y) => y.id === id),
+            0,
+            person,
+          )
+        else x.staff.push(person)
+        log(x, modal === 'edit' ? '更新了' + name + '的档案' : name + ' 加入了' + dept)
+        setHistory([])
+        staffPage(id)
+        toast(modal === 'edit' ? '员工档案已保存' : '欢迎 ' + name + ' 入职')
+      } else if (modal === 'assign') {
+        const title = val('title'),
+          id = addTask(x, assignTo, title, Date.now())
+        log(x, '已向' + x.staff.find((y) => y.id === assignTo)!.name + '派发「' + title + '」')
+        taskPage(id)
+        toast('已派发演示任务')
+      } else if (modal === 'cancel') {
+        transition(x, x.tasks.find((y) => y.id === task)!, 'cancel', Date.now())
+        log(x, '取消了「' + t?.title + '」')
+        go('projects')
+      } else if (modal === 'remove' && item && !occupied(item.id)) {
+        setHistory((s) => [...s.slice(-23), c.items])
+        x.items = x.items.filter((y) => y.id !== item.id)
+        setSelected(x.items[0]?.id || '')
+      }
+    })
+    if (ok) close()
+  }
+  function action(kind: 'pause' | 'resume' | 'revise' | 'accept') {
+    mutate((x) => {
+      const target = x.tasks.find((o) => o.id === task)!
+      transition(x, target, kind, Date.now())
+      log(
+        x,
+        { pause: '暂停', resume: '继续', revise: '退回', accept: '验收通过' }[kind] +
+          '「' +
+          target.title +
+          '」',
+      )
+    }, { pause: '任务已暂停', resume: '继续演示', revise: '已退回修改', accept: '验收通过，项目已归档' }[kind])
+  }
+  const staffRow = (p: Staff) => (
+    <button key={p.id} className="row" onClick={() => staffPage(p.id)}>
+      <Avatar look={p.look} />
+      <div className="row-text">
+        <strong>{p.name}</strong>
+        <small>{p.role}</small>
+      </div>
+      <Status label={status(p.id)} />
+      <ChevronRight size={15} className="faint" />
+    </button>
+  )
+  const taskRow = (v: Task) => (
+    <button key={v.id} className="task-row" onClick={() => taskPage(v.id)}>
+      <div className="line">
+        <strong>{v.title}</strong>
+        <Status label={states[v.state]} />
+      </div>
+      <small>
+        {c.staff.find((y) => y.id === v.owner)?.name} · 演示任务 · {clock(v.created)}
+      </small>
+      {v.state !== 'done' && meter(v, now)}
+    </button>
+  )
+  function empty(text: string) {
+    return (
+      <div className="empty">
+        <BriefcaseBusiness size={27} />
+        <p>{text}</p>
+      </div>
+    )
+  }
+  const primary = (
+    <button className="primary wide" onClick={() => assign()}>
+      {c.staff.length ? (
+        <>
+          <Send />
+          派发任务
+        </>
+      ) : (
+        <>
+          <UserRoundPlus />
+          招聘第一位员工
+        </>
+      )}
+    </button>
+  )
+  const title = {
+    home: '工作室概览',
+    team: '员工与部门',
+    projects: '项目进度',
+    employee: '员工档案',
+    task: '任务详情',
+    build: '布置办公室',
+    company: '我的公司',
+  }[page]
+  const navPage =
+    page === 'employee' ? 'team' : page === 'task' ? 'projects' : page === 'company' ? 'home' : page
+  const taskOwner = t && c.staff.find((p) => p.id === t.owner)
+  const cardItem = selected && c.items.find((y) => y.id === selected)
+  const editing = modal === 'edit' ? e : undefined
+  const dialogName = {
+    create: '创建公司',
+    rename: '修改公司名称',
+    department: '创建部门',
+    hire: '招聘员工',
+    edit: '编辑员工',
+    assign: '派发演示任务',
+    help: '办公室指南',
+    cancel: '取消这项任务？',
+    remove: '移除这件家具？',
+  }
+  function pin(e: Staff) {
+    const s = status(e.id)
+    return (
+      <button
+        key={e.id}
+        data-pin={'e' + e.id}
+        onClick={() => staffPage(e.id)}
+        className={
+          'pin ' +
+          (s === '工作中' ? 'busy ' : '') +
+          (page === 'employee' && employee === e.id ? 'chosen' : '')
+        }
+        aria-label={'查看' + e.name}
+      >
+        <i />
+        {e.name}
+        {s !== '在工位' && <span>{s}</span>}
+      </button>
+    )
+  }
+  return (
+    <main className={'app ' + (hidden ? 'closed' : '')}>
+      <header>
+        <button
+          className="brand glass"
+          onClick={() => (page === 'company' && !hidden ? go('home') : go('company'))}
+          title="公司管理与切换"
+        >
+          <Mark />
+          <span>
+            <b>{c.name}</b>
+            <small>CONSORS</small>
+          </span>
+          <ChevronDown size={17} />
+        </button>
+        <div className="weather">
+          {sun ? <Sun color="#db902e" size={20} /> : <Moon color="#4a7095" size={19} />}
+          <b>{clock(now)}</b>
+          <span>周{'日一二三四五六'[day.getDay()]}</span>
+        </div>
+        <div className="topright">
+          <span className={'local ' + (volatile ? 'warn' : '')}>
+            <SaveIcon size={14} />
+            {volatile ? '存储不可用，请勿关闭' : '已在本地保存'}
+          </span>
+          <button
+            className="glass icon"
+            aria-label="使用指南"
+            title="使用指南"
+            onClick={() => open('help')}
+          >
+            <CircleHelp />
+          </button>
+          <button
+            className="glass create"
+            onClick={() => {
+              setTemplate(true)
+              open('create')
+            }}
+          >
+            <Plus />
+            创建公司
+          </button>
+        </div>
+      </header>
+      <section className="world" aria-label="三维办公室">
+        <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
+        <div className="pins" ref={pins}>
+          {tags && !isBuild && c.staff.map(pin)}
+          {[0, 1].map((i) => (
+            <span hidden key={'pet' + i} className="pet-heart" data-pin={'pet' + i}>
+              <Heart size={21} fill="#f17b5c" stroke="white" />
+            </span>
+          ))}
+          {isBuild &&
+            c.items.map((i) => (
+              <button
+                className={'pin ' + (selected === i.id ? 'chosen' : '')}
+                data-pin={'i' + i.id}
+                key={i.id}
+                onClick={() => setSelected(i.id)}
+              >
+                {i.kind === 'desk' ? i.id + ' · ' + (occupied(i.id)?.name || '空闲') : decor[i.kind]}
+              </button>
+            ))}
+        </div>
+        {isBuild && (
+          <span className="build-tip">
+            <Move size={15} />
+            拖动家具摆放，方向键微调
+          </span>
+        )}
+      </section>
+      <div className="camera glass">
+        <button
+          className="icon"
+          title="放大"
+          aria-label="放大"
+          onClick={() => world.current?.control('plus')}
+        >
+          <Plus />
+        </button>
+        <span>{Math.round(zoom * 100)}%</span>
+        <button
+          className="icon"
+          title="缩小"
+          aria-label="缩小"
+          onClick={() => world.current?.control('minus')}
+        >
+          <Minus />
+        </button>
+        <hr />
+        <button
+          className="icon"
+          title="切换视角"
+          aria-label="切换视角"
+          onClick={() => world.current?.control('rotate')}
+        >
+          <RotateCw />
+        </button>
+        <button
+          className="icon"
+          title="重置视角"
+          aria-label="重置视角"
+          onClick={() => world.current?.control('reset')}
+        >
+          <Maximize />
+        </button>
+        <button
+          className={'icon tag-btn ' + (tags ? '' : 'dim')}
+          title="姓名标签"
+          aria-label="姓名标签"
+          aria-pressed={tags}
+          onClick={() => setTags(!tags)}
+        >
+          <Tags />
+        </button>
+      </div>
+      <nav className="glass" aria-label="主导航">
+        {nav.map(({ page: p, label, icon: Icon }) => (
+          <button
+            aria-current={navPage === p && !hidden ? 'page' : undefined}
+            key={p}
+            onClick={() => go(p)}
+          >
+            <span>
+              <Icon />
+              {p === 'projects' && pending > 0 && <em>{pending}</em>}
+            </span>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {hidden && (
+        <button
+          className="restore glass icon"
+          onClick={() => hide(false)}
+          title="展开侧栏"
+          aria-label="展开侧栏"
+        >
+          <PanelRightOpen />
+        </button>
+      )}
+      {!hidden && (
+        <aside className="glass" aria-label={title}>
+          <div className="titleline paneltitle">
+            {['employee', 'task', 'company'].includes(page) && (
+              <button
+                className="icon back"
+                title="返回"
+                aria-label="返回"
+                onClick={() => go(navPage as Page)}
+              >
+                <ArrowLeft />
+              </button>
+            )}
+            <h2>{title}</h2>
+            <button className="icon" onClick={() => hide(true)} aria-label="收起侧栏" title="收起侧栏">
+              <PanelRightClose />
+            </button>
+          </div>
+          <div className="scroller" key={page + c.id}>
+            {page === 'home' && (
+              <>
+                <div className="stats">
+                  <button onClick={() => go('team')}>
+                    <b>{c.staff.length}</b>员工
+                  </button>
+                  <button onClick={() => go('team')}>
+                    <b>{c.depts.length}</b>部门
+                  </button>
+                  <button
+                    onClick={() => {
+                      go('projects')
+                      setFilter('进行中')
+                    }}
+                  >
+                    <b>{active}</b>进行中
+                  </button>
+                </div>
+                <div className="sub">
+                  <h3>团队成员</h3>
+                  <button className="link" onClick={() => hire()}>
+                    <UserRoundPlus />
+                    招聘员工
+                  </button>
+                </div>
+                {c.staff.slice(0, 5).map(staffRow)}
+                {c.staff.length > 5 && (
+                  <button className="link" onClick={() => go('team')}>
+                    查看全部 {c.staff.length} 人 <ChevronRight />
+                  </button>
+                )}
+                {!c.staff.length && (
+                  <div className="intro">
+                    先成立部门，再招聘员工。你也可以先招一位直属 CEO 的员工。
+                    <button className="link" onClick={() => open('department')}>
+                      <Plus />
+                      创建部门
+                    </button>
+                  </div>
+                )}
+                {c.tasks.length > 0 && (
+                  <>
+                    <div className="sub divider">
+                      <h3>最新项目</h3>
+                      <button className="link" onClick={() => go('projects')}>
+                        全部
+                        <ChevronRight />
+                      </button>
+                    </div>
+                    {taskRow(c.tasks.find((t) => t.state === 'review') || c.tasks[0])}
+                  </>
+                )}
+                <div className="sub divider">
+                  <h3>工作室动态</h3>
+                  <Clock3 className="faint" size={16} />
+                </div>
+                {c.events.slice(0, 4).map((v, i) => (
+                  <div className="event" key={i}>
+                    <time>{clock(v.time)}</time>
+                    <div>{v.text}</div>
+                  </div>
+                ))}
+              </>
+            )}
+            {page === 'company' && (
+              <>
+                <div className="description">每家公司都有独立的员工、布局和项目记录。</div>
+                {data.companies.map((y) => (
+                  <button key={y.id} className="row company" onClick={() => switchTo(y)}>
+                    <Building2 />
+                    <div className="row-text">
+                      <strong>{y.name}</strong>
+                      <small>
+                        {y.depts.length} 个部门 · {y.staff.length} 位员工
+                      </small>
+                    </div>
+                    {y.id === c.id && <Check />}
+                  </button>
+                ))}
+                <button className="secondary wide" onClick={() => open('rename')}>
+                  <Pencil />
+                  修改当前公司名称
+                </button>
+                <div className="sub divider">
+                  <h3>本地存档</h3>
+                </div>
+                <div className="pair">
+                  <button className="secondary" onClick={exportFile}>
+                    <Download />
+                    导出存档
+                  </button>
+                  <button className="secondary" onClick={() => importRef.current?.click()}>
+                    <Upload />
+                    导入存档
+                  </button>
+                </div>
+                <input
+                  type="file"
+                  ref={importRef}
+                  hidden
+                  accept=".json,application/json"
+                  aria-label="选择存档"
+                  onChange={(ev) => {
+                    importFile(ev.target.files?.[0])
+                    ev.target.value = ''
+                  }}
+                />
+                <p className="description">
+                  导出当前公司的布局、员工与任务。导入时保留已有公司，重名时创建副本。
+                </p>
+                <div className="sub divider">
+                  <h3>宠物伙伴</h3>
+                </div>
+                <div className="pair">
+                  <button className="secondary" onClick={() => world.current?.play('0')}>
+                    <Cat />
+                    摸摸橘子
+                  </button>
+                  <button className="secondary" onClick={() => world.current?.play('1')}>
+                    <Dog />
+                    逗逗豆包
+                  </button>
+                </div>
+                <p className="description">
+                  本地演示版 · 数据保存在当前浏览器中。请使用同一浏览器和同一路径打开。
+                </p>
+              </>
+            )}
+            {page === 'team' && (
+              <>
+                <div className="line">
+                  <span className="description">
+                    {c.staff.length} 名员工 · {c.depts.length} 个部门
+                  </span>
+                  <button className="link" onClick={() => open('department')}>
+                    <Plus />
+                    创建部门
+                  </button>
+                </div>
+                {c.depts.map((d) => (
+                  <div className="department" key={d}>
+                    <h3>
+                      <Building2 size={16} />
+                      {d}
+                      <small>{c.staff.filter((y) => y.dept === d).length}</small>
+                    </h3>
+                    {c.staff.filter((y) => y.dept === d).map(staffRow)}
+                    {!c.staff.some((y) => y.dept === d) && <p className="description">暂时没有成员</p>}
+                  </div>
+                ))}
+                {!c.depts.length && empty('创建部门，组建你的第一支团队')}
+              </>
+            )}
+            {page === 'employee' && e && (
+              <>
+                <div className="identity">
+                  <Avatar look={e.look} size={74} />
+                  <h2>{e.name}</h2>
+                  <div>{e.role}</div>
+                  <Status label={status(e.id)} />
+                </div>
+                <dl>
+                  {[
+                    ['部门', e.dept],
+                    ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
+                    ['专属工位', e.seat],
+                  ].map(([a, b]) => (
+                    <div key={a}>
+                      <dt>{a}</dt>
+                      <dd>{b}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="pair">
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      setLook(e.look)
+                      open('edit')
+                    }}
+                  >
+                    <Pencil />
+                    编辑档案
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      go('build')
+                      setSelected(e.seat)
+                    }}
+                  >
+                    <Move />
+                    移动工位
+                  </button>
+                </div>
+                <div className="sub divider">
+                  <h3>任务记录</h3>
+                </div>
+                {c.tasks.filter((v) => v.owner === e.id).map(taskRow)}
+                {!c.tasks.some((v) => v.owner === e.id) && (
+                  <p className="description">还没有任务，可以直接安排工作。</p>
+                )}
+              </>
+            )}
+            {page === 'projects' && (
+              <>
+                <div className="tabs">
+                  {['全部', '进行中', '待验收', '已完成', '已暂停'].map((s) => (
+                    <button
+                      key={s}
+                      className={filter === s ? 'active' : ''}
+                      onClick={() => setFilter(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <p className="demo-note">
+                  <Clock3 size={16} />
+                  本地演示 · 每轮 45 秒，不调用模型
+                </p>
+                {c.tasks.filter((v) => filter === '全部' || states[v.state] === filter).map(taskRow)}
+                {!c.tasks.some((v) => filter === '全部' || states[v.state] === filter) &&
+                  empty(
+                    filter === '全部' ? '派发第一个任务，观察团队如何工作' : '暂无' + filter + '的任务',
+                  )}
+              </>
+            )}
+            {page === 'task' && t && taskOwner && (
+              <>
+                <p className="demo-note">
+                  <Clock3 size={16} />
+                  本地演示 · 不调用模型或产生费用
+                </p>
+                <h2 className="taskname">{t.title}</h2>
+                {staffRow(taskOwner)}
+                <div className="task-progress">
+                  <div className="line">
+                    <Status label={states[t.state]} />
+                    <small>
+                      第 {t.round} 轮 · {clock(t.created)} 派发
+                    </small>
+                  </div>
+                  {meter(t, now)}
+                </div>
+                <div className="steps">
+                  {['接收任务', '整理需求', '模拟执行', '提交验收', '完成归档'].map((s, i) => {
+                    const stage =
+                      t.state === 'done'
+                        ? 5
+                        : t.state === 'review'
+                          ? 3
+                          : Math.min(2, Math.floor(progress(t, now) * 3))
+                    return (
+                      <div key={s} className={i < stage ? 'complete' : i === stage ? 'current' : ''}>
+                        <i>{i < stage ? <Check size={12} /> : i + 1}</i>
+                        {s}
+                      </div>
+                    )
+                  })}
+                </div>
+                {['review', 'done'].includes(t.state) && (
+                  <div className="intro">
+                    <b>演示回执</b>
+                    <p>
+                      {taskOwner.name} 已完成「{t.title}」的流程演示。本阶段不生成真实文件。
+                    </p>
+                  </div>
+                )}
+                {t.state !== 'done' && (
+                  <button className="link danger" onClick={() => open('cancel')}>
+                    取消任务
+                  </button>
+                )}
+              </>
+            )}
+            {page === 'build' && (
+              <>
+                <div className="sub">
+                  <h3>添加家具</h3>
+                  <button
+                    className="link"
+                    disabled={!history.length}
+                    onClick={() => {
+                      const old = history.at(-1)!
+                      mutate((x) => {
+                        x.items = old
+                      })
+                      setHistory(history.slice(0, -1))
+                      setSelected(old[0]?.id || '')
+                    }}
+                  >
+                    <Undo2 />
+                    撤销
+                  </button>
+                </div>
+                <div className="furniture">
+                  {(Object.keys(decor) as Item['kind'][]).map((kind) => {
+                    const Icon = itemIcons[kind]
+                    return (
+                      <button key={kind} onClick={() => add(kind)} aria-label={'添加' + decor[kind]}>
+                        <Icon />
+                        {decor[kind]}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="sub divider">
+                  <h3>调整位置</h3>
+                </div>
+                {cardItem ? (
+                  <>
+                    <select
+                      aria-label="选择家具"
+                      value={cardItem.id}
+                      onChange={(evt) => setSelected(evt.target.value)}
+                    >
+                      {c.items.map((v, n) => (
+                        <option value={v.id} key={v.id}>
+                          {v.kind === 'desk'
+                            ? v.id + ' 工位 · ' + (occupied(v.id)?.name || '空闲')
+                            : decor[v.kind] + ' ' + (n + 1)}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="pad">
+                      {(
+                        [
+                          ['向上', 0, -1, ArrowUp],
+                          ['向左', -1, 0, ArrowLeft],
+                          ['向下', 0, 1, ArrowDown],
+                          ['向右', 1, 0, ArrowRight],
+                        ] as const
+                      ).map(([label, x, z, Icon]) => (
+                        <button
+                          className="secondary"
+                          key={label}
+                          aria-label={label}
+                          title={label}
+                          onClick={() =>
+                            move({ ...cardItem, x: cardItem.x + 0.25 * x, z: cardItem.z + 0.25 * z })
+                          }
+                        >
+                          <Icon />
+                        </button>
+                      ))}
+                    </div>
+                    <p className="description center">
+                      选中后拖动家具，或按方向键微调。
+                      <br />
+                      绿色可放置，红色表示位置冲突。
+                    </p>
+                    {cardItem.kind === 'desk' &&
+                      (occupied(cardItem.id) ? (
+                        <button
+                          className="secondary wide"
+                          onClick={() => staffPage(occupied(cardItem.id)!.id)}
+                        >
+                          查看{occupied(cardItem.id)?.name}的档案
+                          <ChevronRight />
+                        </button>
+                      ) : (
+                        <button className="secondary wide" onClick={() => hire(cardItem.id)}>
+                          <UserRoundPlus />
+                          招聘到此工位
+                        </button>
+                      ))}
+                    {!occupied(cardItem.id) && (
+                      <button className="link danger" onClick={() => open('remove')}>
+                        <Trash2 />
+                        移除{decor[cardItem.kind]}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  empty('先添加一件家具')
+                )}
+              </>
+            )}
+          </div>
+          <footer>
+            {['home', 'projects'].includes(page) && primary}
+            {page === 'team' && (
+              <button className="primary wide" onClick={() => hire()}>
+                <UserRoundPlus />
+                招聘员工
+              </button>
+            )}
+            {page === 'company' && (
+              <button
+                className="primary wide"
+                onClick={() => {
+                  setTemplate(true)
+                  open('create')
+                }}
+              >
+                <Plus />
+                创建公司
+              </button>
+            )}
+            {page === 'employee' && e && (
+              <button
+                className="primary wide"
+                onClick={() => (current(e.id) ? taskPage(current(e.id)!.id) : assign(e.id))}
+              >
+                {current(e.id) ? (
+                  <>
+                    <FileText />
+                    查看当前任务
+                  </>
+                ) : (
+                  <>
+                    <Send />给{e.name}派发任务
+                  </>
+                )}
+              </button>
+            )}
+            {page === 'task' &&
+              t &&
+              (t.state === 'review' ? (
+                <div className="pair">
+                  <button className="secondary" onClick={() => action('revise')}>
+                    退回修改
+                  </button>
+                  <button className="primary" onClick={() => action('accept')}>
+                    <CheckCheck />
+                    验收通过
+                  </button>
+                </div>
+              ) : t.state === 'done' ? (
+                primary
+              ) : t.state === 'paused' ? (
+                <button className="primary wide" onClick={() => action('resume')}>
+                  <Play />
+                  继续任务
+                </button>
+              ) : (
+                <button className="secondary wide" onClick={() => action('pause')}>
+                  <Pause />
+                  暂停任务
+                </button>
+              ))}
+            {page === 'build' && (
+              <button className="primary wide" onClick={() => go('home')}>
+                <Check />
+                完成布置
+              </button>
+            )}
+          </footer>
+        </aside>
+      )}
+      <div className={'toast ' + (notice ? 'show' : '')} role="status">
+        {notice}
+      </div>
+      {modal && (
+        <Modal title={dialogName[modal]} close={close}>
+          {modal === 'help' ? (
+            <>
+              <div className="guide">
+                <p>
+                  <Building2 />
+                  左上角切换或重命名公司。创建公司时可选工作室模板或空白公司。
+                </p>
+                <p>
+                  <MousePointer2 />
+                  点击员工或工位打开档案，派发一项 45 秒演示任务。在项目里可以暂停、退回和验收。
+                </p>
+                <p>
+                  <Move />
+                  拖动画面平移，滚轮缩放。按 0 重置视角，按 Esc 返回办公室。
+                </p>
+                <p>
+                  <Armchair />
+                  进入布置模式，拖动家具或用方向键微调，布局自动保存。
+                </p>
+                <p>
+                  <PawPrint />
+                  点击橘猫或柯基和它们玩。空闲时，员工会自己去茶水间或休息区。
+                </p>
+              </div>
+              <p className="description">
+                M1 · 单机体验，数据保存在本浏览器。不会请求外部模型或发送文件。
+              </p>
+              <button className="primary wide" onClick={close}>
+                回到办公室
+              </button>
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              {['create', 'rename', 'department', 'hire', 'edit'].includes(modal) && (
+                <label>
+                  {editing || modal === 'hire'
+                    ? '员工姓名'
+                    : modal === 'department'
+                      ? '部门名称'
+                      : '公司名称'}
+                  <input
+                    name="name"
+                    required
+                    maxLength={editing || modal === 'hire' ? 10 : 24}
+                    autoComplete="off"
+                    placeholder={
+                      editing || modal === 'hire'
+                        ? '例如 小麦'
+                        : modal === 'department'
+                          ? '例如 研发部'
+                          : '给公司起个名字'
+                    }
+                    defaultValue={editing?.name || (modal === 'rename' ? c.name : '')}
+                  />
+                </label>
+              )}
+              {modal === 'create' && (
+                <>
+                  <h3>选择初始团队</h3>
+                  <div className="templates">
+                    {[true, false].map((v) => (
+                      <button
+                        type="button"
+                        key={String(v)}
+                        className={template === v ? 'picked' : ''}
+                        onClick={() => setTemplate(v)}
+                      >
+                        {v ? <UsersRound /> : <LayoutGrid />}
+                        <strong>{v ? '内容工作室' : '空白公司'}</strong>
+                        <small>{v ? '4 名员工 · 3 个部门' : '从两个空工位开始'}</small>
+                        {template === v && <Check size={16} />}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="description">原有公司会保留。点击左上角的公司名称即可切换。</p>
+                </>
+              )}
+              {(modal === 'hire' || modal === 'edit') && (
+                <>
+                  <div className="looks">
+                    {lookNames.map((name, i) => (
+                      <button
+                        key={name}
+                        aria-label={name}
+                        aria-pressed={look === i}
+                        type="button"
+                        onClick={() => setLook(i)}
+                      >
+                        <Avatar look={i} size={43} />
+                      </button>
+                    ))}
+                  </div>
+                  <label>
+                    职位
+                    <input
+                      name="role"
+                      required
+                      maxLength={20}
+                      placeholder="例如 产品经理"
+                      defaultValue={editing?.role}
+                    />
+                  </label>
+                  <div className="pair">
+                    <label>
+                      部门
+                      <select name="dept" defaultValue={editing?.dept || c.depts.at(-1)}>
+                        {c.depts.length ? (
+                          c.depts.map((d) => <option key={d}>{d}</option>)
+                        ) : (
+                          <option value="">总经办（新建）</option>
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      直属上级
+                      <select name="boss" defaultValue={editing?.boss || ''}>
+                        <option value="">CEO · 你</option>
+                        {c.staff
+                          .filter((y) => canManage(c, editing?.id || '', y.id))
+                          .map((y) => (
+                            <option key={y.id} value={y.id}>
+                              {y.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label>
+                    专属工位
+                    <select
+                      name="seat"
+                      defaultValue={
+                        editing?.seat ||
+                        prefSeat ||
+                        c.items.find((i) => i.kind === 'desk' && !occupied(i.id))?.id ||
+                        ''
+                      }
+                    >
+                      {c.items
+                        .filter(
+                          (i) =>
+                            i.kind === 'desk' && (!occupied(i.id) || editing?.id === occupied(i.id)?.id),
+                        )
+                        .map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.id} 工位
+                          </option>
+                        ))}
+                      <option value="">自动添加新工位</option>
+                    </select>
+                  </label>
+                </>
+              )}
+              {modal === 'assign' && (
+                <>
+                  <label>
+                    交给谁
+                    <select
+                      name="owner"
+                      value={assignTo}
+                      onChange={(ev) => setAssignTo(ev.target.value)}
+                    >
+                      {c.staff.map((y) => (
+                        <option key={y.id} value={y.id}>
+                          {y.name} · {y.role}
+                          {current(y.id) ? ' （已有任务）' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    任务内容
+                    <textarea
+                      name="title"
+                      required
+                      maxLength={160}
+                      placeholder="例如，为我们的 Agent 平台写一篇首发文章"
+                      rows={4}
+                    />
+                  </label>
+                  <p className="demo-note">
+                    <Clock3 size={16} />
+                    45 秒流程演示，不调用模型或生成文件
+                  </p>
+                </>
+              )}
+              {modal === 'cancel' && <p>取消后将移除这条演示记录，员工可以接收新任务。</p>}
+              {modal === 'remove' && <p>移除后可以在布置面板中撤销。</p>}
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="primary wide" type="submit">
+                {
+                  {
+                    create: '创建并进入',
+                    rename: '保存名称',
+                    department: '确认创建',
+                    hire: '确认入职',
+                    edit: '保存档案',
+                    assign: '确认派发',
+                    cancel: '确认取消',
+                    remove: '确认移除',
+                  }[modal]
+                }
+              </button>
+            </form>
+          )}
+        </Modal>
+      )}
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

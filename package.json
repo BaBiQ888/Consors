@@ -1,0 +1,26 @@
+{
+  "name": "consors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node node_modules/typescript/bin/tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "pretest": "npm run build"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "lucide-react": "0.563.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.10",
+    "@types/react-dom": "19.2.3",
+    "@types/three": "0.169.0",
+    "typescript": "5.8.3",
+    "esbuild": "0.27.2",
+    "jsdom": "25.0.1"
+  }
+}
