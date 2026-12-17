@@ -76,6 +76,8 @@ const lamps = [
   [3.7, 3.25, 0.44, 12, 6.2],
   [10.36, 3.09, -2.87, 13, 5.2],
   [10.25, 2.48, 0.63, 8, 5.55],
+  [-3.5, 3.65, 8.9, 18, 4.85],
+  [3.5, 3.65, 8.9, 18, 4.85],
 ] as const
 export function illumination(period: Period) {
   const group = new T.Group()

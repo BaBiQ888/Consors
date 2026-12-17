@@ -1666,3 +1666,141 @@ test('M9 company switching clears visits and gives blank companies actionable fe
   assert.match(ui.d.querySelector('.toast').textContent, /没有空闲员工/)
   assert.equal(ui.all('.pin').length, 0)
 })
+
+async function openPlanner(t, init) {
+  const ui = await run(t, init)
+  await ui.click('布置', 'nav button')
+  await ui.click('平面建造')
+  const svg = ui.d.querySelector('.floorplan')
+  assert.ok(svg)
+  svg.setPointerCapture = () => {}
+  svg.getBoundingClientRect = () => ({ width: 720, height: 600, top: 0, left: 0 })
+  async function drag(from, to = from, target = svg) {
+    const [, top, , depth] = svg.getAttribute('viewBox').split(' ').map(Number)
+    const s = Math.min(720 / 15, 600 / depth)
+    for (const [kind, [x, z]] of [
+      ['pointerdown', from],
+      ['pointermove', to],
+      ['pointerup', to],
+    ]) {
+      target.dispatchEvent(
+        new ui.w.MouseEvent(kind, {
+          bubbles: true,
+          button: 0,
+          clientX: 360 + x * s,
+          clientY: 300 + (z - top - depth / 2) * s,
+        }),
+      )
+    }
+    await wait()
+  }
+  async function select(label, value) {
+    const field = ui.d.querySelector('select[aria-label="' + label + '"]')
+    assert.ok(field)
+    field.value = value
+    field.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
+    await wait()
+  }
+  return { ...ui, svg, drag, select }
+}
+test('M10 free drawing, department assignment, enclosing walls, resizing, conflict, undo and room navigation', async (t) => {
+  const ui = await openPlanner(t)
+  const start = ui.company()
+  await ui.click('扩建空地')
+  await ui.click('南区')
+  await ui.click('房间', '.plan-tools button')
+  await ui.drag([-6.5, 6], [-0.5, 11])
+  const room = () => ui.company().layout.areas[0]
+  assert.equal(room().w, 6)
+  assert.equal(room().d, 5)
+  await ui.select('所属部门', '内容部')
+  await ui.select('围墙与入口', 'n')
+  await ui.click('绿植矮墙')
+  await ui.click('海蓝')
+  assert.deepEqual(
+    [room().dept, room().door, room().style, room().tone],
+    ['内容部', 'n', 'sage', 'ocean'],
+  )
+  await ui.drag([-0.5, 11], [-1, 10.5], ui.svg.querySelector('[data-resize]'))
+  assert.deepEqual([room().w, room().d], [5.5, 4.5])
+  await ui.click('房间', '.plan-tools button')
+  await ui.drag([-4, 7], [2, 10])
+  assert.equal(ui.company().layout.areas.length, 1)
+  assert.match(ui.d.querySelector('.toast').textContent, /重叠/)
+  await ui.click('撤销')
+  assert.equal(room().w, 6)
+  await ui.click('重做')
+  assert.equal(room().w, 5.5)
+  await ui.click('完成布置')
+  ui.render(500)
+  await wait()
+  assert.deepEqual(ui.company().staff, start.staff)
+  assert.deepEqual(ui.company().items, start.items)
+  assert.equal(ui.btn(room().name).title, '内容部')
+  const left = ui.btn('查看阿言').style.left
+  await ui.click(room().name)
+  ui.render(750)
+  await wait()
+  assert.notEqual(ui.btn('查看阿言').style.left, left)
+  await ui.click('返回全层')
+  ui.render(1000)
+  assert.equal(ui.btn('查看阿言').style.left, left)
+  const restored = await run(t, ui.state())
+  await restored.click('楼层导览')
+  assert.ok(restored.btn(room().name, '.room-grid button'))
+})
+test('M10 two-click partitions, door gaps, precise furniture placement, rotation and mixed undo/redo', async (t) => {
+  const ui = await openPlanner(t)
+  await ui.click('扩建空地')
+  await ui.click('隔断', '.plan-tools button')
+  await ui.drag([-6, 7])
+  await ui.drag([-1, 7])
+  const wall = () => ui.company().layout.walls[0]
+  assert.equal(wall().length, 5)
+  await ui.click('开门洞')
+  await ui.click('书架墙')
+  assert.equal(wall().style, 'books')
+  assert.equal(wall().door, true)
+  await ui.click('家具', '.plan-tools button')
+  await ui.click('沙发', '.place-list button')
+  await ui.drag([3, 9])
+  assert.equal(ui.company().items.at(-1).kind, 'sofa')
+  await ui.click('旋转 90°')
+  assert.equal(ui.company().items.at(-1).rotation, 1)
+  await ui.click('3D 预览')
+  ui.render(600)
+  await ui.click('撤销')
+  assert.equal(ui.company().items.at(-1).rotation, undefined)
+  await ui.click('撤销')
+  assert.equal(ui.company().items.length, 4)
+  await ui.click('重做')
+  assert.equal(ui.company().items.length, 5)
+  await ui.click('平面建造')
+  await ui.select('选择布置对象', wall().id)
+  await ui.click('移除隔断')
+  assert.equal(ui.company().layout.walls.length, 0)
+  assert.equal(ui.btn('重做').disabled, true)
+  await ui.click('撤销')
+  assert.equal(wall().door, true)
+})
+test('M10 furnished expansion is atomic and hiring at an assigned desk follows its department', async (t) => {
+  const ui = await openPlanner(t)
+  await ui.click('套用示范分区')
+  assert.equal(ui.company().layout.areas.length, 2)
+  assert.equal(ui.company().items.length, 12)
+  await ui.click('撤销')
+  assert.equal(ui.company().layout, undefined)
+  assert.equal(ui.company().items.length, 4)
+  await ui.click('重做')
+  await ui.click('3D 预览')
+  await ui.select('选择家具', 'D5')
+  await ui.click('招聘到此工位')
+  assert.equal(ui.d.querySelector('[name="dept"]').value, '内容部')
+  ui.val('name', '千禾')
+  ui.val('role', '运营')
+  await ui.click('确认入职')
+  assert.equal(ui.company().staff.at(-1).seat, 'D5')
+  assert.equal(ui.company().staff.at(-1).dept, '内容部')
+  await ui.click('布置', 'nav button')
+  assert.ok(ui.btn('撤销').disabled)
+})

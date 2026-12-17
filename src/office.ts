@@ -1,3 +1,5 @@
+import { construction } from './layoutArt'
+import { seatPoint, yaw, offset, doorway, accessError, type Layout } from './layout'
 import { rooms, activities, visits, type Visit, type Room } from './rooms'
 import { companion, finished, speech, startVisit, walk, type Trip } from './life'
 import { occupiedBy } from './people'
@@ -9,14 +11,21 @@ import { allowed, footprint, route, type Point, type Company, type Item } from '
 import { software } from './software'
 
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor'; id: string }
-export type WorldState = { c: Company; build: boolean; selected: string; focus: string; period?: Period }
+export type WorldState = {
+  planning?: boolean
+  c: Company
+  build: boolean
+  selected: string
+  focus: string
+  period?: Period
+}
 export type EventHooks = {
   pick: (s: Selection) => void
   move: (i: Item) => void
   message: (s: string) => void
   activity: (id: string, s: string) => void
   zoom: (n: number) => void
-  room?: (room: Room) => void
+  room?: (room: Room, area: string) => void
 }
 function setPeriod(scene: T.Scene, period: Period) {
   if (scene.userData.period === period) return
@@ -47,8 +56,15 @@ export function positionCamera(
   x: number,
   y: number,
   room: Room = 'all',
+  layout?: Layout,
+  areaId = '',
 ) {
-  const view = rooms[room]
+  const a = layout?.areas.find((area) => area.id === areaId)
+  const view = a
+    ? { x: a.x + a.w / 2, z: a.z + a.d / 2, width: a.w + 1, depth: a.d + 1 }
+    : room === 'all' && layout?.expanded
+      ? { ...rooms.all, depth: 17.4, z: 3 }
+      : rooms[room]
   const center = new T.Vector3(view.x, 1.49, view.z)
   const elevation = 0.633
   camera.position.set(30 * Math.sin(angle), 30 * Math.tan(elevation), 30 * Math.cos(angle)).add(center)
@@ -65,7 +81,6 @@ export function positionCamera(
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
 }
-const seatPoint = (desk: Item): Point => ({ x: desk.x, z: desk.z - 0.61 })
 export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: EventHooks) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true })
   const renderer = gl
@@ -88,6 +103,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     panX = 0,
     panY = 0,
     cameraRoom: Room = 'all',
+    areaId = '',
     angle = 0.38,
     zoom = 1
   let raf = 0,
@@ -96,6 +112,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     nextIdle = 9,
     turn = 0,
     lastLocation = -1
+  let built: T.Group | undefined,
+    layoutKey = ''
   const pieces = new Map<string, T.Group>()
   const mail = new Map<string, { root: T.Group; review: boolean }>()
   let minute: T.Object3D | undefined, hour: T.Object3D | undefined
@@ -148,7 +166,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
     panY = T.MathUtils.clamp(panY, -h * 0.47 * zoom, h * 0.47 * zoom)
-    positionCamera(camera, w, h, angle, zoom, panX, panY, cameraRoom)
+    positionCamera(camera, w, h, angle, zoom, panX, panY, cameraRoom, state?.c.layout, areaId)
   }
   function size() {
     const bounds = canvas.getBoundingClientRect()
@@ -160,12 +178,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   const resize = new ResizeObserver(size)
   resize.observe(canvas)
   size()
-  function view(key: Room) {
+  function view(key: Room, area = '') {
+    areaId = area
     cameraRoom = key
     panX = panY = 0
     zoom = 1
-    angle = key === 'all' ? 0.38 : 0.25
-    hooks.room?.(key)
+    angle = key === 'all' && !area ? 0.38 : 0.25
+    hooks.room?.(key, areaId)
     hooks.zoom(zoom)
     frameCamera()
   }
@@ -305,8 +324,24 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         mail.delete(id)
       }
     }
+    const layout = s.c.layout
+    const key = JSON.stringify(layout) ?? ''
+    if (key !== layoutKey) {
+      layoutKey = key
+      if (built) free(built)
+      built = layout ? construction(layout) : undefined
+      if (built) scene.add(built)
+      grid.scale.z = layout?.expanded ? 17 / 14 : 11 / 14
+      grid.position.z = layout?.expanded ? 3 : 0
+      if (
+        layout?.expanded !== had?.c.layout?.expanded ||
+        (areaId && !layout?.areas.some((a) => a.id === areaId))
+      )
+        view('all')
+      else frameCamera()
+    }
     grid.visible = s.build
-    if (s.build && !had?.build && cameraRoom !== 'all') view('all')
+    if (s.build && !had?.build && (areaId || cameraRoom !== 'all')) view('all')
     if (changed || s.build !== had?.build) {
       habits.forEach((h) => h.reset(elapsed))
       nextIdle = elapsed + 9
@@ -329,6 +364,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         pieces.set(i.id, m)
         pickable(m, { kind: 'item', id: i.id })
       }
+      pieces.get(i.id)!.rotation.y = yaw(i)
       if (drag?.item?.id !== i.id) pieces.get(i.id)!.position.set(i.x, 0, i.z)
     }
     for (const [id, a] of actors) {
@@ -350,7 +386,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           scene.add(root)
           mail.set(e.id, { root, review: signal.review })
         }
-        mail.get(e.id)?.root.position.set(seat.x + 1.23, 1.97, seat.z + 0.23)
+        const flag = offset(seat, 1.23, 0.23)
+        mail.get(e.id)?.root.position.set(flag.x, 1.97, flag.z)
       }
       if (!actors.has(e.id)) {
         const a = {
@@ -369,8 +406,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         a.path = []
         a.target = ''
         a.trip = undefined
-        a.root.position.set(seat.x, 0, seat.z - 0.61)
-        a.root.rotation.y = 0.26
+        const p = seatPoint(seat)
+        a.root.position.set(p.x, 0, p.z)
+        a.root.rotation.y = yaw(seat) + 0.26
       }
     }
   }
@@ -385,7 +423,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function tick(time: number) {
     raf = requestAnimationFrame(tick)
-    if (!state || document.hidden || time - prev < (gl ? 30 : drag ? 100 : 170)) return
+    if (!state || state.planning || document.hidden || time - prev < (gl ? 30 : drag ? 100 : 170)) return
     const dt = Math.min(0.25, (time - prev) / 1000)
     prev = time
     elapsed += dt
@@ -425,11 +463,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const busy = ongoing?.state === 'doing' || (!inRoom && !!reserved(c, id))
       // The table is blocked in the public aisle grid. Enter along its east
       // edge, then follow the assigned row of chairs, never across the table.
-      const door = { x: -1.2, z: -3.2 }
+      const door = doorway
       if (inRoom && a.target !== 'meeting') {
         const z = seat < 2 ? -4.81 : -2.77
         a.path = [
-          ...route(c.items, a.root.position, door),
+          ...route(c.items, a.root.position, door, false, c.layout),
           { x: -1.8, z: door.z },
           { x: -1.8, z },
           { x: seat % 2 === 0 ? -5.13 : -3.13, z },
@@ -448,17 +486,17 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           ? [
               { x: -1.8, z: a.root.position.z },
               { x: -1.8, z: door.z },
-              ...route(c.items, door, end),
+              ...route(c.items, door, end, false, c.layout),
               end,
             ]
-          : [...route(c.items, a.root.position, end), end]
+          : [...route(c.items, a.root.position, end, false, c.layout), end]
         a.trip = undefined
         a.target = 'back'
       }
       if (a.path.length) {
         walk(a.root, a.path, dt * (busy || inRoom ? 3.45 : 1.85))
         if (!a.path.length) {
-          a.root.rotation.y = seat >= 2 ? Math.PI : 0.26
+          a.root.rotation.y = seat >= 2 ? Math.PI : inRoom ? 0.26 : yaw(desk) + 0.26
           if (a.trip) {
             const { kind, ids } = a.trip
             a.root.rotation.y = visits[kind].spots[ids.indexOf(id)].face
@@ -510,12 +548,15 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     pets.forEach((p, i) => {
       const habit = habits[i]
       const visitor = [...actors.values()].find((a) => a.trip?.kind === habit.type)
-      const pose = habit.step(c.items, elapsed, dt, !build && !still, visitor)
+      const pose = habit.step(c.items, elapsed, dt, !build && !still, visitor, c.layout)
       p.pose(elapsed, pose.happy, pose.moving, pose.resting)
       const icon = overlay.querySelector<HTMLElement>('[data-pin="pet' + i + '"]')
       if (icon) icon.hidden = !pose.happy
       label('pet' + i, p.root.position, 1.34)
     })
+    if (!build)
+      for (const a of c.layout?.areas ?? [])
+        label('area' + a.id, new T.Vector3(a.x + a.w / 2, 0, a.z + a.d - 0.3), 0.16)
     for (const [id, p] of pieces) label('i' + id, p.position, 2.07)
     const marked = drag?.preview || c.items.find((i) => i.id === selected)
     marker.visible = !!marked && build
@@ -523,7 +564,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const rect = footprint(marked)
       marker.scale.set(rect.w + 0.12, 1, rect.d + 0.12)
       marker.position.set(marked.x, 0.118, marked.z)
-      marker.material.color.set(allowed(c.items, marked) ? '#28a37b' : '#ec5a4c')
+      const ok =
+        allowed(c.items, marked, c.layout) &&
+        (!drag?.preview ||
+          !accessError(
+            c.items.map((i) => (i.id === marked.id ? marked : i)),
+            c.layout,
+          ))
+      marker.material.color.set(ok ? '#28a37b' : '#ec5a4c')
     }
     renderer.render(scene, camera)
   }

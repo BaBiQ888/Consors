@@ -5,12 +5,12 @@ import { load } from '../tests/load.mjs'
 const [{ office }, { makeCompany }, { rooms, visits }] = await Promise.all(
   ['office', 'model', 'rooms'].map((key) => load('src/' + key + '.ts')),
 )
-const [file = 'docs/assets/office-m9.png', room = 'all', period = 'day', activity] =
+const [file = 'docs/assets/office-m10.png', room = 'all', period = 'day', activity] =
   process.argv.slice(2)
 if (
   !Object.hasOwn(rooms, room) ||
   !['day', 'night', 'sunset'].includes(period) ||
-  (activity && !Object.hasOwn(visits, activity))
+  (activity && activity !== 'build' && !Object.hasOwn(visits, activity))
 )
   throw Error('Invalid room, period or activity')
 let frame, resize, pixels
@@ -48,14 +48,19 @@ const game = office(
   { querySelector: () => null },
   { activity() {}, zoom() {}, message: console.log },
 )
-game.update({ c: makeCompany('Consors', true), period, build: false, selected: '', focus: '' })
-if (activity) {
+const c = makeCompany('Consors', true)
+if (activity === 'build' || process.argv.length === 2) {
+  const { sampleLayout } = await load('src/layout.ts')
+  Object.assign(c, sampleLayout(c))
+}
+game.update({ c, period, build: false, selected: '', focus: '' })
+if (activity && activity !== 'build') {
   game.visit(activity)
   for (let i = 1; i <= 44; i++) frame(250 * i)
 }
 game.view(room)
 width = room === 'all' ? 1600 : 1050
-height = room === 'all' ? 1140 : 790
+height = room === 'all' ? (c.layout ? 1360 : 1140) : 790
 resize()
 frame(11500)
 game.dispose()

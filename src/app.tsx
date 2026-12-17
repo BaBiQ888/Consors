@@ -1,3 +1,5 @@
+import { Builder } from './Builder'
+import { areaAt, designError, type Snapshot } from './layout'
 import { FloorGuide } from './FloorGuide'
 import type { Room } from './rooms'
 import { AgentEntry, AgentSettings } from './AgentSettings'
@@ -13,6 +15,8 @@ import { demoName, makeDemo } from './demo'
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Sofa,
+  LibraryBig,
   ArrowDown,
   MessageCircle,
   MessagesSquare,
@@ -59,6 +63,9 @@ import {
   Tags,
   FileText,
   Undo2,
+  Redo2,
+  PenTool,
+  Box,
   Shapes,
   Monitor,
 } from 'lucide-react'
@@ -76,7 +83,6 @@ import {
   transition,
   advance,
   progress,
-  allowed,
   newItem,
   decor,
   lookNames,
@@ -139,7 +145,14 @@ const nav = [
   { page: 'meeting', label: '会议', icon: MessagesSquare },
   { page: 'build', label: '布置', icon: Armchair },
 ] as const
-const itemIcons = { desk: Monitor, plant: Leaf, lamp: LampFloor, stool: Shapes }
+const itemIcons = {
+  desk: Monitor,
+  plant: Leaf,
+  lamp: LampFloor,
+  stool: Shapes,
+  sofa: Sofa,
+  shelf: LibraryBig,
+}
 const clock = (t: number) =>
   new Date(t).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })
 const states = {
@@ -279,7 +292,11 @@ function App() {
   const [queue] = useState(() => new WorkQueue())
   const [suggestion, setSuggestion] = useState<Task>()
   const [retryId, setRetryId] = useState('')
-  const [history, setHistory] = useState<Item[][]>([])
+  const [history, setHistory] = useState<Snapshot[]>([]),
+    [future, setFuture] = useState<Snapshot[]>([])
+  const [drawing, setDrawing] = useState(false),
+    [areaId, setAreaId] = useState('')
+  const board = useRef<HTMLDivElement>(null)
   const timer = useRef(0),
     canvas = useRef<HTMLCanvasElement>(null),
     pins = useRef<HTMLDivElement>(null)
@@ -288,6 +305,7 @@ function App() {
     t = c.tasks.find((x) => x.id === task),
     item = c.items.find((x) => x.id === selected)
   const isBuild = page === 'build'
+  const inPlan = isBuild && drawing && !hidden
   const occupied = (id: string) => c.staff.find((x) => x.seat === id)
   const current = (id: string) => c.tasks.find((a) => occupiedBy(a, id))
   const projects = c.projects || []
@@ -359,6 +377,7 @@ function App() {
     setDemoCompare(false)
   }
   function go(p: Page) {
+    if (p !== 'build') setDrawing(false)
     setPage(p)
     hide(false)
     setFilter('全部')
@@ -418,6 +437,7 @@ function App() {
     setProject('')
     setSelected('')
     setHistory([])
+    setFuture([])
     setActs({})
     close()
     go('home')
@@ -564,29 +584,66 @@ function App() {
     )
       close()
   }
-  function move(i: Item) {
-    if (!allowed(c.items, i)) {
-      toast('位置重叠或超出办公室，换个位置试试')
-      return
+  const snapshot = (): Snapshot => ({ items: c.items, layout: c.layout })
+  function remember() {
+    setHistory((s) => [...s.slice(-23), snapshot()])
+    setFuture([])
+  }
+  function arrange(next: Snapshot, message = '布局已保存') {
+    const issue = designError(next, c)
+    if (issue) {
+      toast(issue)
+      return false
     }
-    const last = c.items.find((y) => y.id === i.id)
-    if (!last || (last.x === i.x && last.z === i.z)) return
-    setHistory((s) => [...s.slice(-23), c.items])
-    setSelected(i.id)
-    mutate((x) => {
-      x.items = x.items.map((y) => (y.id === i.id ? i : y))
-    }, '布局已保存')
+    if (
+      !mutate((x) => {
+        x.items = next.items
+        x.layout = next.layout
+      }, message)
+    )
+      return false
+    remember()
+    if (!next.items.some((i) => i.id === selected)) setSelected(next.items[0]?.id ?? '')
+    return true
+  }
+  function rewind(redo = false) {
+    const next = (redo ? future : history).at(-1)
+    if (!next) return
+    if (
+      !mutate(
+        (x) => {
+          x.items = next.items
+          x.layout = next.layout
+        },
+        redo ? '已重做' : '已撤销',
+      )
+    )
+      return
+    if (redo) {
+      setHistory((h) => [...h, snapshot()])
+      setFuture((f) => f.slice(0, -1))
+    } else {
+      setFuture((f) => [...f, snapshot()])
+      setHistory((h) => h.slice(0, -1))
+    }
+    if (!next.items.some((i) => i.id === selected)) setSelected(next.items[0]?.id ?? '')
+  }
+  function move(i: Item) {
+    const old = c.items.find((y) => y.id === i.id)
+    if (!old || (old.x === i.x && old.z === i.z && old.rotation === i.rotation)) return
+    if (arrange({ items: c.items.map((y) => (y.id === i.id ? i : y)), layout: c.layout }))
+      setSelected(i.id)
   }
   function add(kind: Item['kind']) {
-    mutate(
-      (x) => {
-        const next = newItem(x.items, kind)
-        x.items.push(next)
+    try {
+      const next = newItem(c.items, kind, c.layout)
+      if (
+        arrange({ items: [...c.items, next], layout: c.layout }, '已放置' + decor[kind] + '，可拖动调整')
+      )
         setSelected(next.id)
-        setHistory((s) => [...s.slice(-23), c.items])
-      },
-      '已放置' + decor[kind] + '，可拖动调整',
-    )
+    } catch (error) {
+      toast((error as Error).message)
+    }
   }
   const callbacks = useRef<EventHooks>(null!)
   callbacks.current = {
@@ -615,7 +672,10 @@ function App() {
       pick: (s) => callbacks.current.pick(s),
       move: (i) => callbacks.current.move(i),
       zoom: setZoom,
-      room: setCameraRoom,
+      room: (key, id) => {
+        setCameraRoom(key)
+        setAreaId(id)
+      },
       message: toast,
       activity: (i, s) => callbacks.current.activity(i, s),
     })
@@ -626,10 +686,11 @@ function App() {
       c,
       period,
       build: isBuild,
+      planning: inPlan,
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, selected, page, employee])
+  }, [c, period, isBuild, inPlan, selected, page, employee])
   useEffect(() => {
     const check = () => {
       const tm = Date.now()
@@ -684,6 +745,7 @@ function App() {
         ArrowLeft: [-1, 0],
         ArrowRight: [1, 0],
       }
+      if (inPlan) return
       if (isBuild && item && dirs[evt.key]) {
         evt.preventDefault()
         const [dx, dz] = dirs[evt.key]
@@ -742,7 +804,7 @@ function App() {
         }
         let seat = val('seat')
         if (!seat) {
-          const next = newItem(x.items, 'desk')
+          const next = newItem(x.items, 'desk', x.layout, dept)
           seat = next.id
           x.items.push(next)
         }
@@ -773,6 +835,7 @@ function App() {
         else x.staff.push(person)
         log(x, modal === 'edit' ? '更新了' + name + '的档案' : name + ' 加入了' + dept)
         setHistory([])
+        setFuture([])
         staffPage(id)
         toast(modal === 'edit' ? '员工档案已保存' : '欢迎 ' + name + ' 入职')
       } else if (modal === 'assign') {
@@ -786,7 +849,7 @@ function App() {
         log(x, '取消了「' + t?.title + '」')
         go('projects')
       } else if (modal === 'remove' && item && !occupied(item.id)) {
-        setHistory((s) => [...s.slice(-23), c.items])
+        remember()
         x.items = x.items.filter((y) => y.id !== item.id)
         setSelected(x.items[0]?.id || '')
       }
@@ -970,15 +1033,32 @@ function App() {
         <FloorGuide
           key={c.id}
           room={cameraRoom}
-          view={(key) => world.current?.view(key)}
+          areas={c.layout?.areas ?? []}
+          areaId={areaId}
+          view={(key, id) => world.current?.view(key, id)}
           visit={(kind) => world.current?.visit(kind)}
           live={!!live}
           meeting={() => (live ? enterProject(live.id) : go('meeting'))}
         />
       )}
-      <section className="world" aria-label="三维办公室">
+      <section className={inPlan ? 'world planning' : 'world'} aria-label="三维办公室">
         <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
+        <div ref={board} className="plan-host" />
         <div className="pins" ref={pins}>
+          {tags &&
+            !isBuild &&
+            c.layout?.areas.map((a) => (
+              <button
+                key={a.id}
+                data-pin={'area' + a.id}
+                className="pin area-pin"
+                title={a.dept || a.name}
+                onClick={() => world.current?.view('all', a.id)}
+              >
+                <i />
+                {a.name}
+              </button>
+            ))}
           {tags && !isBuild && c.staff.map(pin)}
           {tags && !isBuild && (cameraRoom === 'tea' || cameraRoom === 'ceo') && (
             <span className="scene-line" data-pin="smalltalk" hidden />
@@ -1040,14 +1120,14 @@ function App() {
               </button>
             ))}
         </div>
-        {isBuild && (
+        {isBuild && !inPlan && (
           <span className="build-tip">
             <Move size={15} />
             拖动家具摆放，方向键微调
           </span>
         )}
       </section>
-      <div className="camera glass">
+      <div className="camera glass" hidden={inPlan}>
         <button
           className="icon"
           title="放大"
@@ -1146,7 +1226,46 @@ function App() {
               <PanelRightClose />
             </button>
           </div>
-          <div className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')} key={page + c.id}>
+          {isBuild && (
+            <div className="build-controls">
+              <div className="build-tabs">
+                <button aria-pressed={!drawing} onClick={() => setDrawing(false)}>
+                  <Box />
+                  3D 布置
+                </button>
+                <button aria-pressed={drawing} onClick={() => setDrawing(true)}>
+                  <PenTool />
+                  平面建造
+                </button>
+              </div>
+              <div className="build-log">
+                <span>
+                  {c.layout?.areas.length ?? 0} 个房间 ·{' '}
+                  {c.items.filter((i) => i.kind === 'desk').length} 个工位
+                </span>
+                <button
+                  disabled={!history.length}
+                  aria-label="撤销"
+                  title="撤销"
+                  onClick={() => rewind()}
+                >
+                  <Undo2 />
+                </button>
+                <button
+                  disabled={!future.length}
+                  aria-label="重做"
+                  title="重做"
+                  onClick={() => rewind(true)}
+                >
+                  <Redo2 />
+                </button>
+              </div>
+            </div>
+          )}
+          <div
+            className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')}
+            key={page + c.id + String(inPlan)}
+          >
             {page === 'room' && project && (
               <ProjectRoom
                 c={c}
@@ -1532,25 +1651,19 @@ function App() {
                 )}
               </>
             )}
-            {page === 'build' && (
+            {inPlan && board.current && (
+              <Builder
+                c={c}
+                host={board.current}
+                arrange={arrange}
+                preview={() => setDrawing(false)}
+                message={toast}
+              />
+            )}
+            {isBuild && !inPlan && (
               <>
                 <div className="sub">
                   <h3>添加家具</h3>
-                  <button
-                    className="link"
-                    disabled={!history.length}
-                    onClick={() => {
-                      const old = history.at(-1)!
-                      mutate((x) => {
-                        x.items = old
-                      })
-                      setHistory(history.slice(0, -1))
-                      setSelected(old[0]?.id || '')
-                    }}
-                  >
-                    <Undo2 />
-                    撤销
-                  </button>
                 </div>
                 <div className="furniture">
                   {(Object.keys(decor) as Item['kind'][]).map((kind) => {
@@ -1581,6 +1694,13 @@ function App() {
                         </option>
                       ))}
                     </select>
+                    <button
+                      className="secondary wide rotate-piece"
+                      onClick={() => move({ ...cardItem, rotation: ((cardItem.rotation ?? 0) + 1) % 4 })}
+                    >
+                      <RotateCw />
+                      旋转 90°
+                    </button>
                     <div className="pad">
                       {(
                         [
@@ -1892,7 +2012,8 @@ function App() {
                 </p>
                 <p>
                   <Armchair />
-                  进入布置模式，拖动家具或用方向键微调，布局自动保存。
+                  在「布置」里选择「平面建造」，画出房间、指定部门或添加隔断。切回 3D
+                  可以拖动和旋转家具。布局自动保存。
                 </p>
                 <p>
                   <Clock3 />
@@ -1909,8 +2030,8 @@ function App() {
               </div>
               <p className="description">
                 {duty
-                  ? 'M9 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
-                  : 'M9 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
+                  ? 'M10 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+                  : 'M10 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室
@@ -1991,7 +2112,17 @@ function App() {
                   <div className="pair">
                     <label>
                       部门
-                      <select name="dept" defaultValue={editing?.dept || c.depts.at(-1)}>
+                      <select
+                        name="dept"
+                        defaultValue={
+                          editing?.dept ||
+                          areaAt(
+                            c.layout,
+                            c.items.find((i) => i.id === prefSeat) ?? { x: Infinity, z: Infinity },
+                          )?.dept ||
+                          c.depts.at(-1)
+                        }
+                      >
                         {c.depts.length ? (
                           c.depts.map((d) => <option key={d}>{d}</option>)
                         ) : (
@@ -2031,7 +2162,7 @@ function App() {
                         )
                         .map((i) => (
                           <option key={i.id} value={i.id}>
-                            {i.id} 工位
+                            {i.id} 工位{areaAt(c.layout, i) ? ' · ' + areaAt(c.layout, i)!.name : ''}
                           </option>
                         ))}
                       <option value="">自动添加新工位</option>

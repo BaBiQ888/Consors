@@ -1,3 +1,4 @@
+import type { Area } from './layout'
 import { useState, useRef, useEffect } from 'react'
 import {
   Armchair,
@@ -28,13 +29,17 @@ const icons = {
 
 export function FloorGuide({
   room,
+  areas,
+  areaId,
   view,
   visit,
   meeting,
   live,
 }: {
   room: Room
-  view: (key: Room) => void
+  areas: Area[]
+  areaId: string
+  view: (key: Room, area?: string) => void
   visit: (kind: Visit) => void
   meeting: () => void
   live: boolean
@@ -63,6 +68,7 @@ export function FloorGuide({
       document.removeEventListener('keydown', escape)
     }
   }, [open])
+  const area = areas.find((a) => a.id === areaId)
   const Icon = room === 'all' ? FloorMap : icons[room]
   return (
     <div className="floor-guide" ref={ref}>
@@ -75,10 +81,10 @@ export function FloorGuide({
           onClick={() => toggle(!open)}
         >
           <Icon size={16} />
-          {room === 'all' ? '楼层导览' : rooms[room].name}
+          <span>{area?.name ?? (room === 'all' ? '楼层导览' : rooms[room].name)}</span>
           <ChevronDown size={14} />
         </button>
-        {room !== 'all' && (
+        {(area || room !== 'all') && (
           <button
             aria-label="返回全层"
             title="返回全层"
@@ -112,7 +118,7 @@ export function FloorGuide({
               return (
                 <button
                   key={key}
-                  aria-pressed={room === key}
+                  aria-pressed={!area && room === key}
                   onClick={() => {
                     view(key)
                     close()
@@ -123,6 +129,20 @@ export function FloorGuide({
                 </button>
               )
             })}
+            {areas.map((a) => (
+              <button
+                key={a.id}
+                title={a.dept || a.name}
+                aria-pressed={a.id === areaId}
+                onClick={() => {
+                  view('all', a.id)
+                  close()
+                }}
+              >
+                <BriefcaseBusiness size={16} />
+                <span>{a.name}</span>
+              </button>
+            ))}
           </div>
           <h3>
             <Footprints size={16} />

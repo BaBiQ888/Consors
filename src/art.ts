@@ -1,3 +1,4 @@
+import { loungeSeat, bookcase } from './layoutArt'
 import type { Visit } from './rooms'
 import type { Period } from './studio'
 import { shade } from './shade'
@@ -93,6 +94,8 @@ function lamp(a: T.Group, x: number, z: number) {
 export function furnishing(item: Item) {
   const a = new T.Group()
   if (item.kind === 'desk') desk(a, parseInt(item.id.slice(1)) || 0)
+  if (item.kind === 'sofa') loungeSeat(a)
+  if (item.kind === 'shelf') bookcase(a)
   if (item.kind === 'plant') leaves(a, 0, 0, 0, 1.24, clay)
   if (item.kind === 'lamp') lamp(a, 0, 0)
   if (item.kind === 'stool') {

@@ -1,0 +1,400 @@
+.build-controls {
+  padding: 0 var(--inner);
+  flex: none;
+}
+.build-tabs,
+.style-list,
+.plan-tools,
+.place-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+.build-tabs {
+  background: #eff3eb;
+  padding: 4px;
+  border-radius: 14px;
+}
+.build-tabs button,
+.style-list button,
+.plan-tools button,
+.place-list button {
+  border-radius: 10px;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 580;
+  color: #476354;
+}
+.build-tabs button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 5px #345a4018;
+  color: var(--green);
+}
+.build-log,
+.drawing-bar,
+.drawing-note,
+.drawing-bar b,
+.seat-roll,
+.ruler,
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.build-log {
+  margin: 6px 0 10px;
+  color: #6a7c73;
+  font-size: 12px;
+}
+.build-log span {
+  flex: 1;
+}
+.build-log button,
+.ruler button {
+  background: #f0f4eb;
+  border-radius: 9px;
+  width: 30px;
+  height: 29px;
+  color: var(--green);
+}
+.build-controls .lucide,
+.builder button .lucide {
+  height: 16px;
+  width: 16px;
+}
+.furniture {
+  grid-template-columns: repeat(3, 1fr);
+}
+.furniture button {
+  padding: 9px 0;
+  gap: 5px;
+}
+.scroller > .rotate-piece {
+  margin: 9px 0;
+}
+.rotate-piece + .pad {
+  margin-top: 8px;
+}
+.camera[hidden],
+.planning > .pins,
+.planning > canvas {
+  display: none;
+}
+.plan-host:empty {
+  display: none;
+}
+.plan-host {
+  position: absolute;
+  inset: 8px 10px 0 var(--pad);
+}
+.drawing {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #f4f6ed;
+  box-shadow:
+    0 8px 32px #28493210,
+    inset 0 0 0 1px #ffffffa8;
+}
+.drawing-bar,
+.drawing-note {
+  flex: none;
+  justify-content: space-between;
+  padding: 10px 18px;
+  min-height: 43px;
+  background: #fffef9;
+}
+.drawing-bar b {
+  font-size: 14px;
+}
+.drawing-bar span {
+  font-size: 12px;
+  padding-left: 6px;
+  color: #557265;
+  flex: 1;
+}
+.drawing-bar button {
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 12px;
+  background: #e6f0e5;
+  color: var(--green);
+  padding: 8px 13px;
+}
+.drawing-note {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.drawing-note small {
+  font-size: 12px;
+  color: #5c766c;
+}
+.drawing-note.bad {
+  color: #ad4534;
+  background: #fff1e8;
+}
+.floorplan {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.floorplan text {
+  font-family: inherit;
+  dominant-baseline: middle;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.draw-select .floorplan {
+  cursor: default;
+}
+.draw-select [data-object] {
+  cursor: grab;
+}
+.draw-select [data-object]:active {
+  cursor: grabbing;
+}
+.draw-select .resize-corner {
+  cursor: nwse-resize;
+}
+.builder,
+.part-controls,
+.expansion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.plan-tools {
+  grid-template-columns: repeat(4, 1fr);
+}
+.plan-tools button {
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+}
+.builder .plan-tools button svg.lucide {
+  width: 19px;
+  height: 19px;
+}
+.style-list,
+.place-list {
+  grid-template-columns: repeat(3, 1fr);
+}
+.builder button {
+  background: #eff3eb;
+  color: var(--green);
+}
+.builder button:hover:not(:disabled),
+.build-log button:hover:not(:disabled),
+.drawing-bar button:hover {
+  background: #dfebd9;
+}
+.builder button[aria-pressed='true']:not(.door-switch),
+.builder .primary,
+.builder button.primary:hover {
+  background: var(--green);
+  color: white;
+}
+.builder button.danger {
+  background: transparent;
+  color: #b04e40;
+  margin: 0;
+  min-height: 34px;
+  border-radius: 10px;
+}
+.builder input,
+.builder select {
+  padding: 8px 10px;
+  min-height: 36px;
+  border-radius: 11px;
+  font-size: 13px;
+  width: 100%;
+}
+.builder label {
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  font-size: 12px;
+  color: #5c7467;
+}
+.builder .swatches {
+  justify-content: space-between;
+}
+.swatches button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.swatches button[aria-pressed='true'] {
+  outline: 1.5px solid var(--green);
+  outline-offset: 2px;
+}
+.plan-copy,
+.seat-roll,
+.builder small {
+  line-height: 1.65;
+  color: #5d7367;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.seat-roll {
+  display: block;
+}
+.seat-roll svg {
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.ruler {
+  font-size: 13px;
+}
+.ruler span {
+  flex: 1;
+}
+.ruler b {
+  width: 62px;
+  text-align: center;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.door-switch {
+  height: 36px;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.expansion {
+  border: 1px solid #e3e8df;
+  padding: 13px;
+  border-radius: 16px;
+  background: #fcfdf8;
+  gap: 9px;
+}
+.expansion .line b {
+  font-size: 12px;
+  color: #548067;
+}
+.expansion .wide {
+  font-size: 13px;
+  min-height: 36px;
+}
+.area-pin {
+  background: #255240f2;
+  color: #fff;
+  font-size: 11px;
+}
+.area-pin:after {
+  border-top-color: #255240f2;
+}
+.area-pin i {
+  background: #d5ecac;
+}
+.area-pin:hover {
+  color: var(--green);
+}
+.room-grid button,
+.floor-switch button {
+  min-width: 0;
+}
+.room-grid span,
+.floor-switch span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+@media (max-width: 800px) {
+  .plan-host {
+    inset: 4px 10px 5px;
+  }
+  .drawing-bar,
+  .drawing-note {
+    padding: 5px 10px;
+    min-height: 29px;
+    font-size: 11px;
+  }
+  .drawing-bar b,
+  .drawing-bar button {
+    font-size: 11px;
+  }
+  .drawing-bar span,
+  .drawing-note small {
+    display: none;
+  }
+  .drawing-bar button {
+    padding: 5px 8px;
+  }
+  .build-controls {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .build-tabs {
+    flex: 1;
+  }
+  .build-tabs button {
+    min-height: 25px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .build-log {
+    margin: 0;
+    gap: 4px;
+  }
+  .build-log span {
+    display: none;
+  }
+  .plan-tools button {
+    flex-direction: row;
+    padding: 5px 0;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .builder .plan-tools button svg.lucide {
+    width: 13px;
+    height: 13px;
+  }
+  .builder,
+  .part-controls {
+    gap: 8px;
+  }
+  .builder .plan-copy {
+    display: none;
+  }
+}
+.focus-tabs {
+  display: flex;
+  gap: 2px;
+  margin-right: 12px;
+  border: 1px solid #dae4d7;
+  border-radius: 11px;
+  padding: 2px;
+}
+.drawing-bar .focus-tabs button {
+  background: none;
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: #597867;
+}
+.drawing-bar .focus-tabs button[aria-pressed='true'] {
+  background: #235b49;
+  color: white;
+}
+@media (max-width: 600px) {
+  .drawing-bar:has(.focus-tabs) b {
+    display: none;
+  }
+  .focus-tabs {
+    margin: 0;
+  }
+  .drawing-bar .focus-tabs button {
+    padding: 4px 9px;
+  }
+}

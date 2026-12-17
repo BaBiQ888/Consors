@@ -1,4 +1,5 @@
-import { barriers } from './rooms'
+import { allowed, layoutError, type Layout } from './layout'
+export { width, depth, fixed, petPads, footprint, allowed, newItem, route } from './layout'
 import { validAgent, type Profile } from './agent'
 import {
   occupiedBy,
@@ -29,7 +30,11 @@ export type Staff = {
   look: number
   seat: string
 }
-export type Item = Point & { id: string; kind: 'desk' | 'plant' | 'lamp' | 'stool' }
+export type Item = Point & {
+  id: string
+  kind: 'desk' | 'plant' | 'lamp' | 'stool' | 'sofa' | 'shelf'
+  rotation?: number
+}
 export type Task = {
   id: string
   owner: string
@@ -46,6 +51,7 @@ export type Company = {
   name: string
   depts: string[]
   staff: Staff[]
+  layout?: Layout
   items: Item[]
   tasks: Task[]
   duty?: Duty
@@ -54,7 +60,14 @@ export type Company = {
   events: { time: number; text: string }[]
 }
 export type Save = { active: string; companies: Company[] }
-export const decor = { desk: '工位', plant: '绿植', lamp: '落地灯', stool: '软墩' }
+export const decor = {
+  desk: '工位',
+  plant: '绿植',
+  lamp: '落地灯',
+  stool: '软墩',
+  sofa: '沙发',
+  shelf: '书柜',
+}
 export const duration = 45000
 export const hues = ['#ee9960', '#658e73', '#6794bc', '#dd7772', '#9687c4', '#d4a044']
 export const lookNames = ['橘子', '青松', '晴空', '珊瑚', '紫藤', '琥珀']
@@ -176,101 +189,6 @@ export function transition(
   } else if (action === 'cancel' && t.state !== 'done') c.tasks = c.tasks.filter((o) => o.id !== t.id)
   else throw Error('任务状态已变更')
 }
-export const width = 14,
-  depth = 11
-type Rect = Point & { w: number; d: number }
-// Permanent furniture and the circulation space around it.
-export const petPads = [
-  { x: -4.23, z: 4.02, w: 1.02, d: 1.09 },
-  { x: 4.42, z: 3.15, w: 1.24, d: 1.45 },
-]
-export const fixed: Rect[] = [
-  ...petPads,
-  { x: -4.1, z: -3.75, w: 5.4, d: 3.15 },
-  { x: 2.35, z: -4.82, w: 8.9, d: 1.28 },
-  { x: -6.12, z: 1.6, w: 1.68, d: 6.8 },
-  { x: 6.22, z: -2.05, w: 1.38, d: 3.55 },
-  { x: -4.48, z: 2.2, w: 1.46, d: 2.5 },
-  { x: 6.39, z: 3.56, w: 1.24, d: 1.32 },
-]
-export function footprint(item: Item): Rect {
-  const size = item.kind === 'plant' ? 1.04 : 0.92
-  return { ...item, w: item.kind === 'desk' ? 2.8 : size, d: item.kind === 'desk' ? 2.2 : size }
-}
-export function allowed(items: Item[], item: Item) {
-  const a = footprint(item)
-  if (Math.abs(a.x) + a.w / 2 > width / 2 - 0.22 || Math.abs(a.z) + a.d / 2 > depth / 2 - 0.22)
-    return false
-  const rects = [...fixed, ...items.filter((i) => i.id !== item.id).map(footprint)]
-  return !rects.some(
-    (b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 0.13 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + 0.13,
-  )
-}
-export function newItem(items: Item[], kind: Item['kind']): Item {
-  let n = 1
-  while (items.some((i) => i.id === 'D' + n)) n++
-  const id = kind === 'desk' ? 'D' + n : uid()
-  const coords = [
-    [-2, 2.55],
-    [1.5, 2.55],
-    [4.65, 1.05],
-    [4.04, 4.14],
-    [-2, -0.65],
-    [1.5, -0.65],
-  ]
-  for (let z = -4; z <= 4.75; z += 0.25) for (let x = -6; x <= 6; x += 0.25) coords.push([x, z])
-  for (const [x, z] of coords) {
-    const a = { id, kind, x, z }
-    if (allowed(items, a)) return a
-  }
-  throw Error('空间不足，请先调整布局')
-}
-// Breadth-first search on a small walkable grid. Start/end cells snap to the closest aisle.
-export function route(items: Item[], a: Point, b: Point, pet = false): Point[] {
-  const obs = [
-    ...(pet ? fixed.filter((r) => !petPads.includes(r)) : fixed),
-    ...Object.values(barriers),
-    ...items.map(footprint),
-  ]
-  const cells = new Map<number, Point>()
-  for (let i = 0; i <= (pet ? 32 : 47); i++)
-    for (let j = 0; j <= 24; j++) {
-      const x = i * 0.4 - 6.4,
-        z = j * 0.4 - 4.8
-      if (!obs.some((r) => Math.abs(x - r.x) < r.w / 2 + 0.16 && Math.abs(z - r.z) < r.d / 2 + 0.16))
-        cells.set(j * 100 + i, { x, z })
-    }
-  function closest(p: Point) {
-    let best = Infinity,
-      id = -1
-    for (const [k, q] of cells) {
-      const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2
-      if (d < best) {
-        best = d
-        id = k
-      }
-    }
-    return id
-  }
-  const start = closest(a),
-    end = closest(b),
-    q = [start],
-    prev = new Map([[start, -1]])
-  for (let h = 0; h < q.length; h++) {
-    const k = q[h]
-    if (k === end) break
-    for (const j of [k + 1, k - 1, k + 100, k - 100])
-      if (cells.has(j) && !prev.has(j)) {
-        q.push(j)
-        prev.set(j, k)
-      }
-  }
-  if (!prev.has(end) || end < 0) return []
-  const path = []
-  for (let k = end; k !== -1; k = prev.get(k)!) path.unshift(cells.get(k)!)
-  return path
-}
-
 export function backup(c: Company) {
   return JSON.stringify(
     { format: 'consors-company', version: 1, company: { ...c, duty: undefined } },
@@ -312,12 +230,13 @@ export function restore(raw: string, existing: Company[]): Company {
       return fail()
   }
   if (!c.depts.every((d) => str(d, 24)) || new Set(c.depts).size !== c.depts.length) return fail()
+  if (c.layout !== undefined && layoutError(c, c.depts)) return fail()
   for (const a of c.items) {
     if (
       !Object.hasOwn(decor, a.kind) ||
       !Number.isFinite(a.x) ||
       !Number.isFinite(a.z) ||
-      !allowed(c.items, a)
+      !allowed(c.items, a, c.layout)
     )
       return fail()
     if (a.kind === 'desk' && !/^D[1-9]\d{0,3}$/.test(a.id)) return fail()

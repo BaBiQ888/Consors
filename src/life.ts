@@ -1,3 +1,4 @@
+import type { Layout } from './layout'
 import type { Group } from 'three'
 import { occupiedBy } from './people'
 import { reserved } from './project'
@@ -42,7 +43,7 @@ export function startVisit(
   for (const spot of v.spots) {
     let path: Point[] = []
     const index = queue.findIndex((e) => {
-      path = route(c.items, actors.get(e.id)!.root.position, spot)
+      path = route(c.items, actors.get(e.id)!.root.position, spot, false, c.layout)
       return path.length > 0 && distance(path.at(-1)!, spot) < 0.32
     })
     if (index < 0) return { error: '通道被挡住了，请在布置模式下移开家具' }
@@ -140,8 +141,8 @@ export function companion(index: number, root: Group) {
     visiting = false
     next = time + (index ? 7 : 13)
   }
-  function go(items: Item[], destination: Point) {
-    const plan = route(items, root.position, destination, true)
+  function go(items: Item[], destination: Point, planData?: Layout) {
+    const plan = route(items, root.position, destination, true, planData)
     if (!plan.length || distance(plan.at(-1)!, destination) > 0.3) return
     if (destination === pad) plan.push(pad)
     path = plan
@@ -153,16 +154,16 @@ export function companion(index: number, root: Group) {
     play(time: number) {
       happy = time + 2.8
     },
-    step(items: Item[], time: number, dt: number, roam: boolean, visitor?: Traveler) {
+    step(items: Item[], time: number, dt: number, roam: boolean, visitor?: Traveler, layout?: Layout) {
       const playing = happy > time
       if (visitor && !visiting) {
-        if (!home) go(items, pad)
+        if (!home) go(items, pad, layout)
         visiting = true
       } else if (!visitor) {
         visiting = false
         if (roam && !path.length && !playing && time >= next) {
           const choices = rambles[index]
-          go(items, home ? choices[Math.floor(Math.random() * choices.length)] : pad)
+          go(items, home ? choices[Math.floor(Math.random() * choices.length)] : pad, layout)
           next = time + 10 + Math.random() * 9
         }
       }
