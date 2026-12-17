@@ -1,3 +1,4 @@
+import { meeting, roles, reserved } from './project'
 import * as T from 'three'
 import { architecture, disposeArt, free, furnishing, person, pet } from './art'
 import { allowed, footprint, route, petPads, type Point, type Company, type Item } from './model'
@@ -337,8 +338,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     prev = time
     elapsed += dt
     const { c, build, selected, focus } = state
+    const room = !build && c.projects?.find(meeting)
+    const attending = room ? roles.map((k) => room.members[k].id) : []
+    if (room) label('meeting', new T.Vector3(-4.13, 0, -3.8), 3.76)
     const idle = c.staff.filter(
-      (e) => !c.tasks.some((t) => t.owner === e.id && t.state === 'doing') && focus !== e.id,
+      (e) =>
+        !reserved(c, e.id) &&
+        !c.tasks.some((t) => t.owner === e.id && t.state === 'doing') &&
+        focus !== e.id,
     )
     if (!build && elapsed >= nextIdle && idle.length) {
       const a = actors.get(idle[turn % idle.length].id)
@@ -363,10 +370,32 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const ongoing = c.tasks.find(
         (t) => t.owner === id && (t.state === 'doing' || t.state === 'paused'),
       )
-      const busy = ongoing?.state === 'doing'
-      if (a.target && a.target !== 'back' && (busy || (a.until && elapsed >= a.until))) {
+      const seat = attending.indexOf(id)
+      const inRoom = seat >= 0
+      const busy = ongoing?.state === 'doing' || (!inRoom && !!reserved(c, id))
+      // The table is blocked in the public aisle grid. Enter along its east
+      // edge, then follow the assigned row of chairs, never across the table.
+      const door = { x: -1.2, z: -3.2 }
+      if (inRoom && a.target !== 'meeting') {
+        const z = seat < 2 ? -4.81 : -2.77
+        a.path = [
+          ...route(c.items, a.root.position, door),
+          { x: -1.8, z },
+          { x: seat % 2 === 0 ? -5.13 : -3.13, z },
+        ]
+        a.target = 'meeting'
+        a.until = 0
+      } else if (
+        !inRoom &&
+        a.target &&
+        a.target !== 'back' &&
+        (busy || a.target === 'meeting' || (a.until && elapsed >= a.until))
+      ) {
         const end = seatPoint(desk)
-        a.path = [...route(c.items, a.root.position, end), end]
+        const leaving = a.target === 'meeting' && a.root.position.x < -1.55 && a.root.position.z < -2.28
+        a.path = leaving
+          ? [{ x: -1.8, z: a.root.position.z }, ...route(c.items, door, end), end]
+          : [...route(c.items, a.root.position, end), end]
         a.target = 'back'
       }
       if (a.path.length) {
@@ -375,7 +404,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           dx = goal.x - p.x,
           dz = goal.z - p.z,
           d = Math.hypot(dx, dz)
-        const step = dt * (busy ? 3.45 : 1.65)
+        const step = dt * (busy || inRoom ? 3.45 : 1.65)
         if (d < step) {
           p.x = goal.x
           p.z = goal.z
@@ -386,18 +415,29 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           a.root.rotation.y = Math.atan2(dx, dz)
         }
         if (!a.path.length) {
-          a.root.rotation.y = 0.26
-          if (a.target === 'back') a.target = ''
+          a.root.rotation.y = seat >= 2 ? Math.PI : 0.26
+          if (inRoom) a.until = 0
+          else if (a.target === 'back') a.target = ''
           else a.until = elapsed + 7.5
         }
       }
-      const text = busy ? '工作中' : ongoing ? '已暂停' : a.path.length ? '走动中' : a.target || '在工位'
+      const text = inRoom
+        ? '开会中'
+        : busy
+          ? '工作中'
+          : ongoing
+            ? '已暂停'
+            : a.path.length
+              ? '走动中'
+              : a.target || '在工位'
       if (text !== a.activity) {
         a.activity = text
         hooks.activity(id, text)
       }
-      a.pose(elapsed + a.look * 1.47, !!a.path.length, !a.target, busy)
-      label('e' + id, a.root.position, 2.39)
+      a.pose(elapsed + a.look * 1.47, !!a.path.length, !a.target || (inRoom && !a.path.length), busy)
+      if (!inRoom || a.path.length) label('e' + id, a.root.position, 2.39)
+      const pin = overlay.querySelector<HTMLElement>('[data-pin="e' + id + '"]')
+      if (pin) pin.hidden = inRoom && !a.path.length
     }
     pets.forEach((p, i) => {
       p.pose(elapsed, happy[i] > elapsed)

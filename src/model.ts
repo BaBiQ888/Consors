@@ -1,3 +1,6 @@
+import { uid, log } from './journal'
+export { uid, log } from './journal'
+import { type Project, reserved, tickMeetings, interruptProjects, validProjects } from './project'
 import { isReceipt, type Work } from './work'
 export type Point = { x: number; z: number }
 export type Staff = {
@@ -28,10 +31,10 @@ export type Company = {
   staff: Staff[]
   items: Item[]
   tasks: Task[]
+  projects?: Project[]
   events: { time: number; text: string }[]
 }
 export type Save = { active: string; companies: Company[] }
-export const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
 export const decor = { desk: '工位', plant: '绿植', lamp: '落地灯', stool: '软墩' }
 export const duration = 45000
 export const hues = ['#ee9960', '#658e73', '#6794bc', '#dd7772', '#9687c4', '#d4a044']
@@ -79,9 +82,6 @@ export const firstSave = (): Save => {
   return { active: c.id, companies: [c] }
 }
 export const storeKey = 'consors:workspaces:v1'
-export function log(c: Company, text: string) {
-  c.events = [{ time: Date.now(), text }, ...c.events].slice(0, 40)
-}
 export function canManage(c: Company, employee: string, manager: string) {
   const seen = new Set([employee])
   while (manager) {
@@ -95,7 +95,10 @@ export function canManage(c: Company, employee: string, manager: string) {
 }
 export function addTask(c: Company, owner: string, title: string, now: number) {
   if (!c.staff.some((e) => e.id === owner) || !title.trim()) throw Error('请选择员工并填写任务')
-  if (c.tasks.some((t) => t.owner === owner && ['doing', 'paused'].includes(t.state)))
+  if (
+    reserved(c, owner) ||
+    c.tasks.some((t) => t.owner === owner && ['doing', 'paused'].includes(t.state))
+  )
     throw Error('请先完成或取消该员工正在处理的任务')
   const id = uid()
   c.tasks.unshift({
@@ -115,7 +118,8 @@ export function progress(t: Task, now: number) {
   if (t.work) return 0
   return Math.min(1, (t.elapsed + (t.state === 'doing' ? Math.max(0, now - t.started) : 0)) / duration)
 }
-export function advance(c: Company, now: number) {
+export function advance(c: Company, now: number, includeMeetings = true) {
+  if (includeMeetings) tickMeetings(c, now)
   for (const t of c.tasks) {
     if (!t.work && t.state === 'doing' && progress(t, now) >= 1) {
       t.state = 'review'
@@ -147,7 +151,10 @@ export function transition(
     t.state = 'doing'
   } else if (action === 'accept' && t.state === 'review') t.state = 'done'
   else if (action === 'revise' && t.state === 'review') {
-    if (c.tasks.some((o) => o.owner === t.owner && ['doing', 'paused'].includes(o.state)))
+    if (
+      reserved(c, t.owner) ||
+      c.tasks.some((o) => o.owner === t.owner && ['doing', 'paused'].includes(o.state))
+    )
       throw Error('员工还有未完成的任务')
     t.started = now
     t.elapsed = 0
@@ -339,6 +346,7 @@ export function restore(raw: string, existing: Company[]): Company {
     }
   }
   if (!c.events.every((ev) => str(ev?.text, 300) && time(ev.time))) return fail()
+  if (!validProjects(c, running)) return fail()
   const name = c.name
   for (let i = 1; existing.some((o) => o.name === c.name); i++) {
     const suffix = ' · 副本' + i
@@ -356,6 +364,7 @@ export function restore(raw: string, existing: Company[]): Company {
 // An in-memory permission ends with the page. Reopening a tab must not
 // restart a paid request or infer success from the demonstration clock.
 export function interrupt(c: Company) {
+  interruptProjects(c)
   for (const t of c.tasks)
     if (t.work && t.state === 'doing') {
       t.state = 'stopped'

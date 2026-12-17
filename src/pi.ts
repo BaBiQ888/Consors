@@ -1,7 +1,16 @@
 import { Agent } from '../vendor/pi/agent.js'
 import { AssistantMessageEventStream } from '../vendor/pi/event-stream.js'
 import { brief, sources } from './brief'
-import { missing, type Scope, type Grant, type Engine, type Output, type Work, type Usage } from './work'
+import {
+  missing,
+  type Scope,
+  type Grant,
+  type Engine,
+  type Output,
+  type Work,
+  type Material,
+  type Usage,
+} from './work'
 
 export type ModelInfo = { model: string; destination: string; token: string }
 export type ModelRequest = { prompt: string; source: string; role: string }
@@ -41,6 +50,7 @@ export type Job = {
   name: string
   signal: AbortSignal
   step: (phase: Work['step']) => void
+  compose?: (source: Material) => string
   generate?: Generator
 }
 // The first Pi turn requests the single allowed document. Only a successful
@@ -109,7 +119,7 @@ export async function runPi(job: Job): Promise<Output> {
         let body: string
         if (engine === 'extract') {
           step('整理要点')
-          body = brief(job.prompt, doc)
+          body = job.compose ? job.compose(doc) : brief(job.prompt, doc)
         } else {
           step('请求模型')
           const response = await (job.generate || invoke)(

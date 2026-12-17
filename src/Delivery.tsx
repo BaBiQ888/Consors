@@ -1,3 +1,4 @@
+import { reserved } from './project'
 import { useRef, useState, type FormEvent } from 'react'
 import {
   FileText,
@@ -57,7 +58,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const e = company.staff.find((s) => s.id === person)!
-  const busy = company.tasks.some((t) => t.owner === person && ['doing', 'paused'].includes(t.state))
+  const busy =
+    !!reserved(company, person) ||
+    company.tasks.some((t) => t.owner === person && ['doing', 'paused'].includes(t.state))
   function changeMaterial(name: string, text: string) {
     setName(name)
     setSource(text)

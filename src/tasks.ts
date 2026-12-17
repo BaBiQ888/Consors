@@ -1,3 +1,4 @@
+import { reserved } from './project'
 import { addTask, log, uid, type Company, type Task, type Save } from './model'
 import { grant, missing, validateSource, type Material, type Work } from './work'
 import { gateway, runPi } from './pi'
@@ -20,7 +21,10 @@ export class WorkQueue {
     const label = a.engine === 'model' ? gateway()?.model : '本地摘录'
     if (!label) throw Error('没有连接模型服务')
     if (!a.prompt || a.prompt.length > 1200) throw Error('请填写 1 到 1200 字的工作要求')
-    if (team.tasks.some((y) => y.owner === a.owner && ['doing', 'paused'].includes(y.state)))
+    if (
+      reserved(team, a.owner) ||
+      team.tasks.some((y) => y.owner === a.owner && ['doing', 'paused'].includes(y.state))
+    )
       throw Error('该员工已有任务')
     const now = Date.now(),
       title = a.prompt.split('\n')[0].slice(0, 80)

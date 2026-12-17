@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowDown,
   MessageCircle,
+  MessagesSquare,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
@@ -80,8 +81,27 @@ import Avatar from './Avatar'
 import { Compose, Receipt, Reader, WorkActions, type Assignment } from './Delivery'
 import { WorkQueue } from './tasks'
 
-type Page = 'home' | 'team' | 'projects' | 'build' | 'employee' | 'task' | 'company'
+import {
+  turnTime,
+  meeting,
+  occupation,
+  reserved,
+  participant,
+  acceptProject,
+  running,
+  type Project,
+} from './project'
+import { TeamQueue } from './team'
+import { ProjectEntry, ProjectCard, ProjectRoom } from './Meeting'
+import { ProjectForm, DecisionForm, type Launch } from './ProjectForms'
+import { ProjectFiles } from './ProjectFiles'
+
+type Page = 'meeting' | 'room' | 'home' | 'team' | 'projects' | 'build' | 'employee' | 'task' | 'company'
 type Dialog =
+  | 'proposal'
+  | 'choice'
+  | 'files'
+  | 'stopProject'
   | 'compose'
   | 'reader'
   | 'create'
@@ -98,6 +118,7 @@ const nav = [
   { page: 'home', label: '办公室', icon: House },
   { page: 'team', label: '员工', icon: UsersRound },
   { page: 'projects', label: '项目', icon: FolderKanban },
+  { page: 'meeting', label: '会议', icon: MessagesSquare },
   { page: 'build', label: '布置', icon: Armchair },
 ] as const
 const itemIcons = { desk: Monitor, plant: Leaf, lamp: LampFloor, stool: Shapes }
@@ -229,6 +250,8 @@ function App() {
     [template, setTemplate] = useState(true),
     [assignTo, setAssignTo] = useState(''),
     [prefSeat, setPrefSeat] = useState('')
+  const [collaboration] = useState(() => new TeamQueue())
+  const [projectId, setProject] = useState('')
   const [queue] = useState(() => new WorkQueue())
   const [retryId, setRetryId] = useState('')
   const [history, setHistory] = useState<Item[][]>([])
@@ -243,10 +266,31 @@ function App() {
   const occupied = (id: string) => c.staff.find((x) => x.seat === id)
   const current = (id: string) =>
     c.tasks.find((a) => a.owner === id && ['doing', 'paused'].includes(a.state))
+  const projects = c.projects || []
+  const project = projects.find((p) => p.id === projectId)
+  const live = projects.find(meeting)
+  const featured = live || projects.find((p) => running(p) || p.stage === 'review')
+  const sessionFor = (id: string) => reserved(c, id)
+  const match = (p: Project) =>
+    filter === '全部' ||
+    filter ===
+      (meeting(p) || ['writing', 'designing'].includes(p.stage)
+        ? '进行中'
+        : (
+            { failed: '失败', review: '待验收', archived: '已完成', cancelled: '已停止' } as Record<
+              string,
+              string
+            >
+          )[p.stage])
   const status = (id: string) =>
+    occupation(c, id) ||
     taskStatus(current(id) || c.tasks.find((a) => a.owner === id && a.state === 'review'), acts[id])
-  const active = c.tasks.filter((a) => a.state === 'doing').length,
-    pending = c.tasks.filter((a) => a.state === 'review').length
+  const active =
+      projects.filter((p) => meeting(p) || p.stage === 'writing' || p.stage === 'designing').length +
+      c.tasks.filter((a) => a.state === 'doing').length,
+    pending =
+      projects.filter((p) => p.stage === 'review').length +
+      c.tasks.filter((a) => a.state === 'review').length
   const day = new Date(now),
     sun = day.getHours() >= 6 && day.getHours() < 18
   const open = (d: Dialog) => {
@@ -282,7 +326,7 @@ function App() {
     try {
       const s = structuredClone(dataRef.current),
         team = s.companies.find((y) => y.id === s.active)!
-      advance(team, Date.now())
+      advance(team, Date.now(), false)
       fn(team)
       save(s)
       setError('')
@@ -303,6 +347,7 @@ function App() {
     save(s)
     setEmployee('')
     setTask('')
+    setProject('')
     setSelected('')
     setHistory([])
     setActs({})
@@ -341,6 +386,46 @@ function App() {
     setTask(id)
     go('task')
   }
+  function enterProject(id: string) {
+    setProject(id)
+    go('room')
+  }
+  const renderProject = (p: Project) => <ProjectCard p={p} key={p.id} open={() => enterProject(p.id)} />
+  function startProject() {
+    if (live) enterProject(live.id)
+    else open('proposal')
+  }
+  function createProject(commit: (x: Company) => Project) {
+    let id = ''
+    if (
+      mutate((x) => {
+        id = commit(x).id
+      })
+    ) {
+      close()
+      enterProject(id)
+    }
+  }
+  function updateProject(act: (x: Company, p: Project) => void, msg?: string) {
+    return mutate((x) => {
+      const p = x.projects?.find((p) => p.id === projectId)
+      if (!p || x.id !== c.id) throw Error('项目不存在')
+      act(x, p)
+    }, msg)
+  }
+  const launch: Launch = (choice, model) => {
+    try {
+      collaboration.launch(
+        { read: () => dataRef.current, save, notify: toast },
+        projectId,
+        choice,
+        model,
+      )
+      close()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
   function hire(seat = '') {
     setLook(c.staff.length % 6)
     setPrefSeat(seat)
@@ -351,7 +436,7 @@ function App() {
       hire()
       return
     }
-    setAssignTo(id || c.staff.find((y) => !current(y.id))?.id || c.staff[0].id)
+    setAssignTo(id || c.staff.find((y) => !current(y.id) && !sessionFor(y.id))?.id || c.staff[0].id)
     open('assign')
   }
   function privateChat(id?: string, retry = '') {
@@ -362,8 +447,8 @@ function App() {
     setRetryId(retry)
     setAssignTo(
       id ||
-        c.staff.find((s) => s.role === '内容编辑' && !current(s.id))?.id ||
-        c.staff.find((s) => !current(s.id))?.id ||
+        c.staff.find((s) => s.role === '内容编辑' && !current(s.id) && !sessionFor(s.id))?.id ||
+        c.staff.find((s) => !current(s.id) && !sessionFor(s.id))?.id ||
         c.staff[0].id,
     )
     open('compose')
@@ -452,11 +537,23 @@ function App() {
       const tm = Date.now()
       tick(tm)
       const s = dataRef.current
-      if (s.companies.some((g) => g.tasks.some((v) => v.state === 'doing' && progress(v, tm) >= 1))) {
+      const demo = s.companies.some((g) =>
+        g.tasks.some((v) => v.state === 'doing' && progress(v, tm) >= 1),
+      )
+      const agenda = s.companies.some((g) =>
+        g.projects?.some((v) => v.stage === 'meeting' && !v.reply && tm >= v.next),
+      )
+      if (demo || agenda) {
         const fresh = structuredClone(s)
         fresh.companies.forEach((g) => advance(g, tm))
         save(fresh)
-        toast('演示任务已提交，打开项目验收')
+        if (demo) toast('演示任务已提交，打开项目验收')
+        else if (
+          fresh.companies
+            .find((g) => g.id === fresh.active)
+            ?.projects?.some((p) => p.stage === 'decision' && p.next === tm + turnTime)
+        )
+          toast('选题会等待你拍板')
       }
     }
     save(dataRef.current)
@@ -465,6 +562,7 @@ function App() {
     document.addEventListener('visibilitychange', check)
     return () => {
       queue.clear()
+      collaboration.clear()
       clearInterval(interval)
       clearTimeout(timer.current)
       document.removeEventListener('visibilitychange', check)
@@ -472,7 +570,14 @@ function App() {
   }, [])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
-      if (modal || evt.metaKey || evt.ctrlKey || evt.altKey) return
+      if (
+        (evt.target instanceof Element && evt.target.matches('textarea,input,select')) ||
+        modal ||
+        evt.metaKey ||
+        evt.ctrlKey ||
+        evt.altKey
+      )
+        return
       const dirs: Record<string, [number, number]> = {
         ArrowUp: [0, -1],
         ArrowDown: [0, 1],
@@ -526,6 +631,7 @@ function App() {
         toast('部门已创建')
       } else if (modal === 'hire' || modal === 'edit') {
         const id = modal === 'edit' ? employee : uid()
+        if (reserved(x, id)) throw Error('请先结束该员工的协作项目')
         if (!val('role')) throw Error('请填写职位')
         if (x.staff.some((y) => y.name === name && y.id !== id)) throw Error('已有同名员工，请换个名字')
         let dept = val('dept')
@@ -635,6 +741,8 @@ function App() {
     </button>
   )
   const title = {
+    room: '协作项目',
+    meeting: '会议室',
     home: '工作室概览',
     team: '员工与部门',
     projects: '项目进度',
@@ -644,11 +752,21 @@ function App() {
     company: '我的公司',
   }[page]
   const navPage =
-    page === 'employee' ? 'team' : page === 'task' ? 'projects' : page === 'company' ? 'home' : page
+    page === 'employee'
+      ? 'team'
+      : page === 'task' || page === 'room'
+        ? 'projects'
+        : page === 'company'
+          ? 'home'
+          : page
   const taskOwner = t && c.staff.find((p) => p.id === t.owner)
   const cardItem = selected && c.items.find((y) => y.id === selected)
   const editing = modal === 'edit' ? e : undefined
   const dialogName = {
+    proposal: '新建协作项目',
+    choice: project?.stage === 'failed' ? '重试交付' : 'CEO 拍板',
+    files: '项目文件',
+    stopProject: '取消协作项目？',
     compose: '员工私聊',
     reader: '交付文件',
     create: '创建公司',
@@ -730,6 +848,17 @@ function App() {
         <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
         <div className="pins" ref={pins}>
           {tags && !isBuild && c.staff.map(pin)}
+          {tags && live && !isBuild && (
+            <button
+              key={live.id}
+              data-pin="meeting"
+              aria-label="进入会议室"
+              className="pin conference"
+              onClick={() => enterProject(live.id)}
+            >
+              <MessagesSquare size={14} />4 人 · {live.stage === 'decision' ? '待拍板' : '选题会'}
+            </button>
+          )}
           {[0, 1].map((i) => (
             <span hidden key={'pet' + i} className="pet-heart" data-pin={'pet' + i}>
               <Heart size={21} fill="#f17b5c" stroke="white" />
@@ -808,6 +937,7 @@ function App() {
           >
             <span>
               <Icon />
+              {p === 'meeting' && live?.stage === 'decision' && <em>1</em>}
               {p === 'projects' && pending > 0 && <em>{pending}</em>}
             </span>
             {label}
@@ -827,7 +957,7 @@ function App() {
       {!hidden && (
         <aside className="glass" aria-label={title}>
           <div className="titleline paneltitle">
-            {['employee', 'task', 'company'].includes(page) && (
+            {['employee', 'task', 'company', 'room'].includes(page) && (
               <button
                 className="icon back"
                 title="返回"
@@ -842,7 +972,41 @@ function App() {
               <PanelRightClose />
             </button>
           </div>
-          <div className="scroller" key={page + c.id}>
+          <div className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')} key={page + c.id}>
+            {page === 'room' && project && (
+              <ProjectRoom
+                key={project.id}
+                p={project}
+                now={now}
+                ask={(q) => {
+                  try {
+                    collaboration.ask({ read: () => dataRef.current, save, notify: toast }, projectId, q)
+                    return true
+                  } catch (err) {
+                    toast((err as Error).message)
+                    return false
+                  }
+                }}
+                change={updateProject}
+                cancel={() => open('stopProject')}
+                decide={() => open('choice')}
+                files={() => open('files')}
+              />
+            )}
+            {page === 'meeting' && (
+              <>
+                <ProjectEntry p={live} start={startProject} open={enterProject} />
+                <p className="description">
+                  每场选题会都有四名成员。达到讨论上限后等 CEO 拍板，不会自动派工。
+                </p>
+                <div className="sub divider">
+                  <h3>会议记录</h3>
+                  <MessagesSquare size={16} />
+                </div>
+                {projects.map(renderProject)}
+                {!projects.length && empty('创建一个项目，邀请团队到会议桌旁讨论')}
+              </>
+            )}
             {page === 'home' && (
               <>
                 <div className="stats">
@@ -861,6 +1025,9 @@ function App() {
                     <b>{active}</b>进行中
                   </button>
                 </div>
+                {c.staff.length >= 4 && (
+                  <ProjectEntry p={featured} start={startProject} open={enterProject} />
+                )}
                 <div className="sub">
                   <h3>团队成员</h3>
                   <button className="link" onClick={() => hire()}>
@@ -1019,6 +1186,7 @@ function App() {
                 <div className="pair">
                   <button
                     className="secondary"
+                    disabled={!!sessionFor(e.id)}
                     onClick={() => {
                       setLook(e.look)
                       open('edit')
@@ -1041,14 +1209,17 @@ function App() {
                 <div className="sub divider">
                   <h3>任务记录</h3>
                 </div>
+                {projects.filter((p) => participant(p, e.id)).map(renderProject)}
                 {c.tasks.filter((v) => v.owner === e.id).map(taskRow)}
-                {!c.tasks.some((v) => v.owner === e.id) && (
-                  <p className="description">点“私聊交付”发送资料，可以让员工生成 Markdown 文件。</p>
-                )}
+                {!projects.some((p) => participant(p, e.id)) &&
+                  !c.tasks.some((v) => v.owner === e.id) && (
+                    <p className="description">点“私聊交付”发送资料，可以让员工生成 Markdown 文件。</p>
+                  )}
               </>
             )}
             {page === 'projects' && (
               <>
+                <ProjectEntry p={live} start={startProject} open={enterProject} />
                 <div className="tabs">
                   {['全部', '进行中', '待验收', '已完成', '已暂停', '待授权', '失败', '已停止'].map(
                     (s) => (
@@ -1066,8 +1237,10 @@ function App() {
                   <Clock3 size={16} />
                   私聊任务按执行结果交付，演示任务每轮 45 秒
                 </p>
+                {projects.filter(match).map(renderProject)}
                 {c.tasks.filter((v) => filter === '全部' || states[v.state] === filter).map(taskRow)}
-                {!c.tasks.some((v) => filter === '全部' || states[v.state] === filter) &&
+                {!projects.some(match) &&
+                  !c.tasks.some((v) => filter === '全部' || states[v.state] === filter) &&
                   empty(
                     filter === '全部'
                       ? '点击“私聊交付”，从一份参考资料开始'
@@ -1253,7 +1426,12 @@ function App() {
             )}
             {page === 'employee' &&
               e &&
-              (current(e.id) ? (
+              (sessionFor(e.id) ? (
+                <button className="primary wide" onClick={() => enterProject(sessionFor(e.id)!.id)}>
+                  <MessagesSquare />
+                  进入协作项目
+                </button>
+              ) : current(e.id) ? (
                 <button className="primary wide" onClick={() => taskPage(current(e.id)!.id)}>
                   <FileText />
                   查看当前任务
@@ -1324,7 +1502,40 @@ function App() {
       </div>
       {modal && (
         <Modal title={dialogName[modal]} close={close}>
-          {modal === 'compose' ? (
+          {modal === 'proposal' ? (
+            <ProjectForm c={c} create={createProject} error={error} />
+          ) : modal === 'choice' ? (
+            project && <DecisionForm p={project} launch={launch} error={error} />
+          ) : modal === 'files' ? (
+            project && (
+              <ProjectFiles
+                p={project}
+                accept={() => {
+                  if (updateProject((x, p) => acceptProject(x, p, Date.now()), '已归档，没有对外发布'))
+                    close()
+                }}
+              />
+            )
+          ) : modal === 'stopProject' ? (
+            <>
+              <p className="description">
+                停止尚未完成的任务并释放员工。已有群聊与文件会保留。已发出的模型请求可能仍然计费。
+              </p>
+              <div className="pair">
+                <button className="secondary" onClick={close}>
+                  返回
+                </button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    if (updateProject((x, p) => collaboration.cancel(x, p), '项目已取消')) close()
+                  }}
+                >
+                  确认取消项目
+                </button>
+              </div>
+            </>
+          ) : modal === 'compose' ? (
             <Compose
               company={c}
               owner={assignTo}
@@ -1338,6 +1549,10 @@ function App() {
           ) : modal === 'help' ? (
             <>
               <div className="guide">
+                <p>
+                  <MessagesSquare />
+                  点击“会议”，新建协作项目。秘书召集选题会，你可以在群聊中点名、要求反驳、拍板，最后打开项目文件验收。
+                </p>
                 <p>
                   <Building2 />
                   左上角切换或重命名公司。创建公司时可选工作室模板或空白公司。
@@ -1360,7 +1575,9 @@ function App() {
                   点击橘猫或柯基和它们玩。空闲时，员工会自己去茶水间或休息区。
                 </p>
               </div>
-              <p className="description">M2 · 本地摘录不联网。模型写作需单独启动服务并逐次授权。</p>
+              <p className="description">
+                M3 · 本地会议与摘编不联网。模型写作需单独启动服务并逐次授权。
+              </p>
               <button className="primary wide" onClick={close}>
                 回到办公室
               </button>
@@ -1499,7 +1716,7 @@ function App() {
                       {c.staff.map((y) => (
                         <option key={y.id} value={y.id}>
                           {y.name} · {y.role}
-                          {current(y.id) ? ' （已有任务）' : ''}
+                          {current(y.id) || sessionFor(y.id) ? ' （已有任务）' : ''}
                         </option>
                       ))}
                     </select>

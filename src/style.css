@@ -1020,7 +1020,7 @@ select:focus {
   color: #417a62;
   width: 20px;
 }
-@media (max-width: 1200px) {
+@media (max-width: 1360px) {
   .camera {
     flex-direction: column;
     left: 14px;

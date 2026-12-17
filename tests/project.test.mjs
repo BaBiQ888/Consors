@@ -1,0 +1,167 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { load } from './load.mjs'
+const m = await load('src/model.ts'),
+  p = await load('src/project.ts'),
+  q = await load('src/team.ts')
+const team = () => m.makeCompany('小满', true)
+const plan = (c, limit = 2) => ({
+  title: p.sampleTitle,
+  goal: p.sampleGoal,
+  due: '明天 9:00',
+  limit,
+  ids: Object.fromEntries(p.roles.map((k, i) => [k, c.staff[i].id])),
+  authorized: true,
+  source: { id: m.uid(), text: p.sampleMaterial, name: '产品手册.md' },
+})
+const choice = { route: 'feature', reason: '从步骤入手。', evidence: '' }
+const open = async (c, request = plan(c)) =>
+  (await q.prepare(c, request, new AbortController().signal))(c)
+const wait = () => new Promise((r) => setTimeout(r, 10))
+function store(c) {
+  let s = { active: c.id, companies: [c] }
+  return {
+    read: () => s,
+    save: (x) => {
+      s = x
+    },
+    notify: () => {},
+    company: () => s.companies[0],
+    current: () => s.companies[0].projects[0],
+  }
+}
+test('M3 intake is scoped, rejects unapproved material, team drift, duplicate roles and occupied employees', async () => {
+  const c = team(),
+    cfg = plan(c)
+  const run = (x) => q.prepare(c, x, new AbortController().signal)
+  await assert.rejects(run({ ...cfg, authorized: false }), /确认资料/)
+  await assert.rejects(run({ ...cfg, ids: { ...cfg.ids, editor: cfg.ids.designer } }), /不同的员工/)
+  const ready = await run(cfg)
+  const copy = structuredClone(c)
+  copy.id = 'copy'
+  assert.throws(() => ready(copy), /变更/)
+  c.staff[3].dept = c.staff[2].dept
+  assert.throws(() => ready(c), /不同部门/)
+  c.staff[3].dept = c.depts[2]
+  m.addTask(c, c.staff[1].id, '写作', Date.now())
+  assert.throws(() => ready(c), /已有任务/)
+  assert.equal(c.projects, undefined)
+})
+test('meeting cap, named counterargument, later notes, decisions and dispatch are idempotent', async () => {
+  const c = team(),
+    cfg = plan(c, 3),
+    before = structuredClone(c.staff),
+    project = await open(c, cfg)
+  assert.deepEqual(c.staff, before)
+  assert.equal(project.round, 1)
+  assert.ok(!JSON.stringify(project).includes('Consors 产品手册 · 示例资料'))
+  assert.throws(() => m.addTask(c, c.staff[3].id, '争用员工', Date.now()))
+  assert.throws(() => p.snapshot(c, cfg.ids), /会议室/)
+  p.speak(c, project, Date.now(), '封面信息放得下吗？', 'designer', true)
+  assert.equal(project.posts.at(-1).by, 'designer')
+  assert.match(project.posts.at(-1).text, /长标题/)
+  m.advance(c, project.next)
+  assert.equal(project.stage, 'decision')
+  const count = project.posts.length
+  m.advance(c, project.next + 60000)
+  p.nextRound(c, project, Date.now())
+  assert.equal(project.posts.length, count)
+  p.speak(c, project, Date.now(), '稍等我核对资料', 'all', false)
+  assert.equal(project.posts.length, count + 1)
+  assert.equal(project.tasks, undefined)
+  assert.throws(() => p.dispatch(c, project, { ...choice, route: 'story' }, Date.now()), /案例/)
+  p.dispatch(c, project, choice, Date.now())
+  assert.equal(project.tasks.designer.input, project.tasks.editor.id)
+  assert.equal(project.tasks.editor.input, project.id)
+  assert.throws(() => p.dispatch(c, project, choice, Date.now()), /已经决策/)
+  assert.deepEqual(c.staff, before)
+})
+test('Pi local workflow hands off an attributed article to design once and does not mutate reporting lines', async () => {
+  const c = team(),
+    project = await open(c),
+    ctx = store(c),
+    queue = new q.TeamQueue()
+  queue.launch(ctx, project.id, choice)
+  assert.throws(() => queue.launch(ctx, project.id, choice))
+  await wait()
+  const v = ctx.current(),
+    jobs = v.tasks
+  assert.equal(v.stage, 'review', v.error)
+  assert.equal(jobs.editor.attempts, 1)
+  assert.equal(jobs.designer.attempts, 1)
+  assert.match(jobs.editor.output, /〔第 \d+ 行〕/)
+  assert.doesNotMatch(jobs.editor.output, /虚构演示/)
+  assert.equal(jobs.designer.output, p.headline(jobs.editor.output))
+  assert.equal(jobs.designer.owner, c.staff[3].id)
+  assert.equal(jobs.editor.owner, c.staff[2].id)
+  assert.equal(p.reserved(ctx.company(), c.staff[1].id), undefined)
+  const edited = structuredClone(ctx.company())
+  edited.projects[0].tasks.designer.output = '不是编辑的标题'
+  assert.throws(() => m.restore(m.backup(edited), []), /存档/)
+  const history = JSON.stringify(jobs)
+  for (let k = 0; k < 5; k++) assert.match(q.minutes(v), /CEO 选择「功能拆解」/)
+  assert.throws(() => queue.launch(ctx, v.id, choice))
+  assert.equal(JSON.stringify(jobs), history)
+  p.acceptProject(ctx.company(), v, Date.now())
+  const copy = m.restore(m.backup(ctx.company()), [ctx.company()])
+  assert.deepEqual(copy.projects[0].tasks, jobs)
+  assert.equal(copy.projects[0].stage, 'archived')
+  assert.notEqual(copy.id, c.id)
+})
+test('resuming the design step never calls the editor twice, even from an imported interruption', async () => {
+  const c = team(),
+    project = await open(c)
+  p.dispatch(c, project, choice, Date.now())
+  Object.assign(project.tasks.editor, {
+    attempts: 1,
+    finished: Date.now(),
+    output: '# 交接测试\n\n已提交',
+  })
+  project.stage = 'designing'
+  const copy = m.restore(m.backup(c), [c]),
+    ctx = store(copy)
+  assert.equal(ctx.current().stage, 'failed')
+  new q.TeamQueue().launch(ctx, project.id, null)
+  await wait()
+  assert.equal(ctx.current().stage, 'review')
+  assert.equal(ctx.current().tasks.editor.attempts, 1)
+  assert.equal(ctx.current().tasks.designer.output, '交接测试')
+})
+test('backup validation rejects forged task dependencies, cross-company members, excessive rounds and duplicate projects', async () => {
+  const c = team(),
+    v = await open(c)
+  p.dispatch(c, v, choice, Date.now())
+  for (const change of [
+    (x) => (x.projects[0].members.lead.id = 'other'),
+    (x) => (x.projects[0].tasks.designer.input = 'anotherproject'),
+    (x) => (x.projects[0].limit = 10000),
+    (x) => x.projects[0].posts.push({ by: 'unknown', text: '恶意消息', time: Date.now() }),
+    (x) => x.projects.push(v),
+    (x) => (x.projects[0].stage = 'review'),
+    (x) => (x.projects[0].tasks.editor.owner = v.members.secretary.id),
+  ]) {
+    const forged = structuredClone(c)
+    change(forged)
+    assert.throws(() => m.restore(m.backup(forged), [c]), /存档/)
+  }
+})
+test('early stop, a missing case, explicit supplement and cancellation preserve the record and free the team', async () => {
+  const c = team(),
+    cfg = plan(c)
+  cfg.source.text = '材料可以整理成草稿。\n用行号追溯引用。'
+  const v = await open(c, cfg)
+  assert.deepEqual(p.cases(v), [])
+  p.pauseMeeting(c, v, Date.now())
+  assert.equal(v.round, 1)
+  assert.equal(v.stage, 'decision')
+  const ctx = store(c),
+    queue = new q.TeamQueue()
+  assert.throws(() => queue.launch(ctx, v.id, { ...choice, route: 'story' }))
+  queue.launch(ctx, v.id, { ...choice, route: 'story', evidence: '案例补充自 CEO 访谈。' })
+  const ids = structuredClone(ctx.current().tasks)
+  queue.cancel(ctx.company(), ctx.current())
+  await wait()
+  assert.equal(ctx.current().stage, 'cancelled')
+  assert.deepEqual(ctx.current().tasks, ids)
+  assert.ok(m.addTask(ctx.company(), v.members.editor.id, '接新单', Date.now()))
+})

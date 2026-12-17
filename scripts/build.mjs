@@ -10,7 +10,8 @@ const result = await build({
   legalComments: 'inline',
   define: { 'process.env.NODE_ENV': '"production"' },
 })
-const css = await readFile('src/style.css', 'utf8')
+const css =
+  (await readFile('src/style.css', 'utf8')) + '\n' + (await readFile('src/meeting.css', 'utf8'))
 const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const licenses = await Promise.all(
   ['react', 'react-dom', 'scheduler', 'lucide-react', 'three'].map(
