@@ -1,3 +1,5 @@
+import { auditPrompt, pack, unpack, type Document } from './audit'
+import { AuditFiles, Citations } from './AuditFiles'
 import { hosted, runStatus } from './duty'
 import { BudgetNote } from './Briefing'
 import { reserved } from './project'
@@ -9,6 +11,7 @@ import {
   CheckCircle2,
   ArrowRight,
   BookOpen,
+  FileSearch,
   Cloud,
   ShieldCheck,
   Download,
@@ -32,6 +35,7 @@ import {
 } from './work'
 
 export type Assignment = {
+  audit?: boolean
   owner: string
   prompt: string
   source: Material
@@ -53,8 +57,10 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
     retry?.work?.engine === 'model' && info ? 'model' : 'extract',
   )
   const [prompt, setPrompt] = useState(retry?.work?.prompt || '')
-  const [source, setSource] = useState(pending?.text || '')
-  const [name, setName] = useState(pending?.name || '')
+  const [audit, setAudit] = useState(!!retry?.work?.audit)
+  const [files, setFiles] = useState<Document[]>(() => (audit && pending ? unpack(pending) : []))
+  const [source, setSource] = useState((!audit && pending?.text) || '')
+  const [name, setName] = useState((!audit && pending?.name) || '')
   const [authorized, authorize] = useState(false)
   const [issue, setIssue] = useState('')
   const [loading, setLoading] = useState(false)
@@ -92,16 +98,19 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
     try {
       if (busy) throw Error('这名员工已有任务，请选择其他员工或等待任务完成')
       if (!prompt.trim()) throw Error('请写下工作要求')
-      const sourceDoc = { id: uid(), text: source, name: name || '粘贴的资料.txt' }
+      const entry = { text: source, name: name || '粘贴的资料.txt' }
+      const sourceDoc = audit
+        ? pack(source.trim() ? [...files, entry] : files, uid())
+        : { id: uid(), ...entry }
       validateSource(sourceDoc)
       setIssue('')
-      send({ owner: person, source: sourceDoc, engine, prompt: prompt.trim(), authorized })
+      send({ owner: person, audit, source: sourceDoc, engine, prompt: prompt.trim(), authorized })
     } catch (err) {
       setIssue((err as Error).message)
     }
   }
   return (
-    <form onSubmit={submit} className="work-form">
+    <form onSubmit={submit} className={audit ? 'work-form is-audit' : 'work-form'}>
       <div className="recipient">
         <Avatar look={e.look} size={46} />
         <div>
@@ -129,8 +138,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
       <div className="engines">
         <button
           type="button"
-          aria-pressed={engine === 'extract'}
+          aria-pressed={!audit && engine === 'extract'}
           onClick={() => {
+            setAudit(false)
             setEngine('extract')
             authorize(false)
           }}
@@ -140,8 +150,22 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
         </button>
         <button
           type="button"
-          aria-pressed={engine === 'model'}
+          aria-pressed={audit}
           onClick={() => {
+            setAudit(true)
+            setEngine('extract')
+            authorize(false)
+            setIssue('')
+          }}
+        >
+          <FileSearch />
+          资料核查
+        </button>
+        <button
+          type="button"
+          aria-pressed={!audit && engine === 'model'}
+          onClick={() => {
+            setAudit(false)
             setEngine('model')
             authorize(false)
           }}
@@ -159,8 +183,8 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           </p>
           <p>
             {hosted()
-              ? '当前可使用本机摘录。修改模型配置后请重启服务。'
-              : '当前双击版可直接摘录资料，不会上传内容。'}
+              ? '可使用本地摘录和资料核查。修改模型配置后请重启服务。'
+              : '双击版支持本地摘录和资料核查，不会上传内容。'}
           </p>
         </div>
       ) : (
@@ -168,16 +192,20 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           <div className="chat-hint">
             <MessageCircle size={17} />
             <span>
-              {engine === 'extract'
-                ? '我可以从资料中摘出重点、分工和待确认项，保留原文行号。此模式不使用大模型。'
-                : '我会使用 ' + info!.model + ' 按你的要求写一份 Markdown 稿件。'}
+              {audit
+                ? engine === 'model'
+                  ? '模型只能选择原文行号或请求补资料。Pi 会核对行号并逐行摘引。'
+                  : '我会按关键词找原文并标明出处。没有匹配时会请你补充资料。'
+                : engine === 'extract'
+                  ? '我可以从资料中摘出重点、分工和待确认项，保留原文行号。此模式不使用大模型。'
+                  : '我会使用 ' + info!.model + ' 按你的要求写一份 Markdown 稿件。'}
             </span>
           </div>
           <label>
             发给{e.name}的要求
             <textarea
               aria-label="工作要求"
-              rows={2}
+              rows={audit ? 1 : 2}
               value={prompt}
               maxLength={1200}
               onChange={(ev) => {
@@ -185,9 +213,11 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
                 authorize(false)
               }}
               placeholder={
-                engine === 'extract'
-                  ? '例如，整理本周会议的行动项'
-                  : '例如，写一篇面向产品经理的首发文章'
+                audit
+                  ? '例如，谁负责初稿和封面？'
+                  : engine === 'extract'
+                    ? '例如，整理本周会议的行动项'
+                    : '例如，写一篇面向产品经理的首发文章'
               }
             />
           </label>
@@ -199,7 +229,8 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               disabled={loading}
               onClick={() => {
                 changeMaterial('选题会记录.md', sampleText)
-                setPrompt(samplePrompt)
+                if (audit) setFiles([])
+                setPrompt(audit ? auditPrompt : samplePrompt)
               }}
             >
               载入示例
@@ -239,6 +270,38 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               <small>{source.length.toLocaleString()} / 30,000</small>
             </div>
           </div>
+          {audit && (
+            <AuditFiles
+              company={company}
+              files={files}
+              hasText={!!source.trim()}
+              change={(docs) => {
+                setFiles(docs)
+                authorize(false)
+                setIssue('')
+              }}
+              add={() => {
+                setFiles([...files, { name: name || '粘贴的资料.txt', text: source }])
+                changeMaterial('', '')
+              }}
+            />
+          )}
+          {audit && info && (
+            <label>
+              核查方式
+              <select
+                aria-label="核查方式"
+                value={engine}
+                onChange={(e) => {
+                  setEngine(e.target.value as Engine)
+                  authorize(false)
+                }}
+              >
+                <option value="extract">本地关键词检索</option>
+                <option value="model">模型选择证据 · 需要支持工具调用</option>
+              </select>
+            </label>
+          )}
           {hosted() && <BudgetNote c={company} target={retry?.id} />}
           <label className="grant">
             <input
@@ -248,19 +311,25 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
             />
             <span>
               {engine === 'model'
-                ? '授权本次将职位、要求和资料发到 ' +
+                ? (audit
+                    ? '授权本次将职位、问题、所选文件名及全文发到 '
+                    : '授权本次将职位、要求和资料发到 ') +
                   info!.destination +
                   ' 使用 ' +
                   info!.model +
                   '，可能产生费用。'
-                : '仅授权' + e.name + '在本次任务中读取这份资料。'}
+                : audit
+                  ? '仅授权' + e.name + '在本次任务中核查所选资料。'
+                  : '仅授权' + e.name + '在本次任务中读取这份资料。'}
             </span>
           </label>
           <small className="privacy">
             <ShieldCheck size={15} />
-            {hosted()
-              ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
-              : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
+            {audit
+              ? '回执保存摘引和出处，任务结束后清理输入快照。未授权时不执行。'
+              : hosted()
+                ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
+                : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
           </small>
           {(issue || error || busy) && (
             <p className="error" role="alert">
@@ -358,6 +427,7 @@ export function Receipt({
             (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
         </p>
       </div>
+      {w.audit && Array.isArray(w.citations) && <Citations quotes={w.citations} />}
       {w.body && (
         <button className="file-card" onClick={openFile}>
           <div>
@@ -459,7 +529,11 @@ export function WorkActions({
       )}
       <button className="primary" onClick={retry}>
         <RefreshCcw />
-        {task.state === 'blocked' ? '补充授权' : '重新提交'}
+        {task.work?.step === '待补资料'
+          ? '补充资料'
+          : task.state === 'blocked'
+            ? '补充授权'
+            : '重新提交'}
       </button>
     </div>
   )

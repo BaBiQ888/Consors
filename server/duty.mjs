@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { generate } from './gateway.mjs'
-import { execute } from './worker.mjs'
+import { generate, providerInput } from './gateway.mjs'
+import { execute, numberedSource } from './worker.mjs'
 
 const validId = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(v)
 const field = (v, n) => typeof v === 'string' && v.trim() && v.length <= n
 const digest = (s) => createHash('sha256').update(s).digest('hex')
-const terminal = new Set(['done', 'failed', 'cancelled', 'uncertain'])
+const terminal = new Set(['done', 'needsInput', 'failed', 'cancelled', 'uncertain'])
 function check(condition, message = '请检查任务编号和授权资料') {
   if (!condition) throw Object.assign(Error(message), { name: 'DutyError' })
 }
@@ -15,7 +15,7 @@ function validate(j, company, settings) {
     j &&
       validId(j.id) &&
       validId(j.target) &&
-      ['private', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
+      ['private', 'audit', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
   )
   const { scope, source } = j
   check(
@@ -26,7 +26,14 @@ function validate(j, company, settings) {
   check(['model', 'extract'].includes(j.engine))
   if (j.engine === 'model')
     check(j.name === settings.model && j.kind !== 'cover', '模型配置已变更，请重新授权')
-  if (j.kind === 'private') check(j.target === scope.task)
+  if (j.kind === 'audit') {
+    try {
+      numberedSource(source.text)
+    } catch {
+      check(false, '请检查核查资料')
+    }
+  }
+  if (j.kind === 'private' || j.kind === 'audit') check(j.target === scope.task)
   if (j.kind === 'reply') check(j.engine === 'model' && j.id === scope.task)
   if (j.kind === 'revision') check(j.id === scope.task && field(j.feedback?.note, 800))
   if (j.kind === 'article') {
@@ -65,9 +72,9 @@ function cost(prices, usage) {
 }
 function allocation(prices, j) {
   const bytes = Buffer.byteLength(
-    JSON.stringify({ role: j.role, task: j.prompt, source: j.source.text }),
+    providerInput({ role: j.role, prompt: j.prompt, source: j.source.text, audit: j.kind === 'audit' }),
   )
-  return cost(prices, { input: bytes + 1024, output: 4096 })
+  return cost(prices, { input: bytes + (j.kind === 'audit' ? 3072 : 1024), output: 4096 })
 }
 function totals(rows) {
   const budget = { used: 0, held: 0, amount: 0, unknown: 0 }
@@ -206,7 +213,14 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
           }
         },
       })
-      if (!signal.aborted) finish(space, r, 'done', undefined, result)
+      if (!signal.aborted)
+        finish(
+          space,
+          r,
+          result.output.need ? 'needsInput' : 'done',
+          result.output.need ? result.output.body : undefined,
+          result,
+        )
     } catch (e) {
       if (!signal.aborted)
         finish(

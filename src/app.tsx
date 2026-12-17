@@ -1,3 +1,5 @@
+import { LightPicker } from './LightPicker'
+import { deskSignal, periodAt, lightKey, loadLight, type Mode, type Signal } from './studio'
 import { DutyClient, hosted, runStatus } from './duty'
 import { BriefButton, DutyPanel, BudgetNote } from './Briefing'
 import { demoName, makeDemo } from './demo'
@@ -36,7 +38,6 @@ import {
   Download,
   Upload,
   Send,
-  Sun,
   Trash2,
   UserRoundPlus,
   UsersRound,
@@ -50,7 +51,6 @@ import {
   CheckCheck,
   Tags,
   FileText,
-  Moon,
   Undo2,
   Shapes,
   Monitor,
@@ -142,6 +142,8 @@ const states = {
   review: '待验收',
   done: '已完成',
 }
+const taskLabel = (t: Task) =>
+  t.state === 'blocked' && t.work?.step === '待补资料' ? '待补资料' : states[t.state]
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(storeKey) || 'null') as Save
@@ -300,6 +302,7 @@ function App() {
             )[p.stage])
   const status = (id: string) =>
     occupation(c, id) ||
+    deskSignal(c, id)?.label ||
     taskStatus(current(id) || c.tasks.find((a) => a.owner === id && a.state === 'review'), acts[id])
   const active =
       projects.filter(
@@ -312,8 +315,30 @@ function App() {
     pending =
       projects.filter((p) => p.stage === 'review' && !p.review?.pending).length +
       c.tasks.filter((a) => a.state === 'review').length
-  const day = new Date(now),
-    sun = day.getHours() >= 6 && day.getHours() < 18
+  const day = new Date(now)
+  const [mode, setMode] = useState(loadLight)
+  const period = periodAt(mode, day.getHours())
+  function selectLight(m: Mode) {
+    setMode(m)
+    try {
+      localStorage.setItem(lightKey, m)
+    } catch {
+      toast('光照设置仅在本次打开期间有效')
+    }
+  }
+  function inspect(cue: Signal) {
+    switch (cue.action) {
+      case 'budget':
+        return showBrief()
+      case 'task':
+        return taskPage(cue.target)
+      case 'project':
+        return enterProject(cue.target)
+      case 'files':
+        enterProject(cue.target)
+        return viewProjectFiles(cue.target)
+    }
+  }
   const open = (d: Dialog) => {
     setError('')
     setModal(d)
@@ -581,8 +606,14 @@ function App() {
     return () => world.current?.dispose()
   }, [])
   useLayoutEffect(() => {
-    world.current?.update({ c, build: isBuild, selected, focus: page === 'employee' ? employee : '' })
-  }, [c, isBuild, selected, page, employee])
+    world.current?.update({
+      c,
+      period,
+      build: isBuild,
+      selected,
+      focus: page === 'employee' ? employee : '',
+    })
+  }, [c, period, isBuild, selected, page, employee])
   useEffect(() => {
     const check = () => {
       const tm = Date.now()
@@ -760,7 +791,7 @@ function App() {
     <button key={v.id} className="task-row" onClick={() => taskPage(v.id)}>
       <div className="line">
         <strong>{v.title}</strong>
-        <Status label={states[v.state]} />
+        <Status label={taskLabel(v)} />
       </div>
       <small>
         {c.staff.find((y) => y.id === v.owner)?.name} · {v.work?.name || '演示任务'} · {clock(v.created)}
@@ -855,7 +886,7 @@ function App() {
     )
   }
   return (
-    <main className={'app ' + (hidden ? 'closed' : '')}>
+    <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
       <header>
         <button
           className="brand glass"
@@ -869,11 +900,7 @@ function App() {
           </span>
           <ChevronDown size={17} />
         </button>
-        <div className="weather">
-          {sun ? <Sun color="#db902e" size={20} /> : <Moon color="#4a7095" size={19} />}
-          <b>{clock(now)}</b>
-          <span>周{'日一二三四五六'[day.getDay()]}</span>
-        </div>
+        <LightPicker mode={mode} period={period} date={day} time={clock(now)} select={selectLight} />
         <div className="topright">
           <span className={'local ' + (volatile ? 'warn' : '')}>
             <SaveIcon size={14} />
@@ -909,6 +936,23 @@ function App() {
         <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
         <div className="pins" ref={pins}>
           {tags && !isBuild && c.staff.map(pin)}
+          {!isBuild &&
+            c.staff.map((e) => {
+              const cue = deskSignal(c, e.id)
+              if (!cue) return null
+              const name = e.name + ' · ' + cue.label
+              return (
+                <button
+                  type="button"
+                  className="mail-hit"
+                  data-pin={'mail' + e.id}
+                  key={'mail' + e.id}
+                  aria-label={name}
+                  title={name}
+                  onClick={() => inspect(cue)}
+                />
+              )
+            })}
           {tags && !isBuild && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (
             <button
               className="pin archive-pin"
@@ -1338,26 +1382,34 @@ function App() {
                   文件中心 <ChevronRight />
                 </button>
                 <div className="tabs">
-                  {['全部', '进行中', '待验收', '已完成', '已暂停', '待授权', '失败', '已停止'].map(
-                    (s) => (
-                      <button
-                        key={s}
-                        className={filter === s ? 'active' : ''}
-                        onClick={() => setFilter(s)}
-                      >
-                        {s}
-                      </button>
-                    ),
-                  )}
+                  {[
+                    '全部',
+                    '进行中',
+                    '待验收',
+                    '已完成',
+                    '已暂停',
+                    '待授权',
+                    '待补资料',
+                    '失败',
+                    '已停止',
+                  ].map((s) => (
+                    <button
+                      key={s}
+                      className={filter === s ? 'active' : ''}
+                      onClick={() => setFilter(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
                 </div>
                 <p className="demo-note">
                   <Clock3 size={16} />
                   私聊任务按执行结果交付，演示任务每轮 45 秒
                 </p>
                 {projects.filter(match).map(renderProject)}
-                {c.tasks.filter((v) => filter === '全部' || states[v.state] === filter).map(taskRow)}
+                {c.tasks.filter((v) => filter === '全部' || taskLabel(v) === filter).map(taskRow)}
                 {!projects.some(match) &&
-                  !c.tasks.some((v) => filter === '全部' || states[v.state] === filter) &&
+                  !c.tasks.some((v) => filter === '全部' || taskLabel(v) === filter) &&
                   empty(
                     filter === '全部'
                       ? '点击“私聊交付”，从一份参考资料开始'
@@ -1378,7 +1430,7 @@ function App() {
                 {staffRow(taskOwner)}
                 <div className="task-progress">
                   <div className="line">
-                    <Status label={states[t.state]} />
+                    <Status label={taskLabel(t)} />
                     <small>
                       第 {t.round} 轮 · {clock(t.created)} 派发
                     </small>
@@ -1738,14 +1790,22 @@ function App() {
                   进入布置模式，拖动家具或用方向键微调，布局自动保存。
                 </p>
                 <p>
+                  <Clock3 />
+                  点顶部时钟切换昼夜。工位上的信封表示待验收，感叹号表示需要你处理。
+                </p>
+                <p>
+                  <FileText />
+                  在员工私聊里选择「资料核查」，勾选授权后即可查找原文。没找到依据时，可以补充资料再试。
+                </p>
+                <p>
                   <PawPrint />
                   点击橘猫或柯基和它们玩。空闲时，员工会自己去茶水间或休息区。
                 </p>
               </div>
               <p className="description">
                 {duty
-                  ? 'M5 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
-                  : 'M5 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
+                  ? 'M6 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+                  : 'M6 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室

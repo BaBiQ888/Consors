@@ -1,9 +1,12 @@
+import { warmLight } from './studio'
 import * as T from 'three'
 
 // Orthographic fallback for devices without WebGL. Rasterize the same baked
 // meshes and depth-test each pixel so picking and layout share the 3D scene.
 export function software(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
+  const cache = new WeakMap<T.Mesh, { matrix: T.Matrix4; values: Float32Array }>()
+  const world = new T.Vector3()
   let w = 0,
     h = 0,
     image: ImageData,
@@ -37,6 +40,19 @@ export function software(canvas: HTMLCanvasElement) {
         const { position, normal, color } = o.geometry.attributes
         matrix.multiplyMatrices(vp, o.matrixWorld)
         norm.getNormalMatrix(o.matrixWorld)
+        const night = scene.userData.period === 'night',
+          sunset = scene.userData.period === 'sunset'
+        const lit = o.userData.lit
+        let warmth = cache.get(o)
+        if (!lit && (night || sunset) && (!warmth || !warmth.matrix.equals(o.matrixWorld))) {
+          const values = warmth?.values || new Float32Array(position.count / 3)
+          for (let j = 0; j < position.count; j += 3) {
+            world.fromBufferAttribute(position, j).applyMatrix4(o.matrixWorld)
+            values[j / 3] = warmLight(world.x, world.y, world.z)
+          }
+          warmth = { matrix: o.matrixWorld.clone(), values }
+          cache.set(o, warmth)
+        }
         for (let j = 0; j < position.count; j += 3) {
           a.fromBufferAttribute(position, j).applyMatrix4(matrix)
           b.fromBufferAttribute(position, j + 1).applyMatrix4(matrix)
@@ -56,11 +72,15 @@ export function software(canvas: HTMLCanvasElement) {
           n.fromBufferAttribute(normal, j).applyNormalMatrix(norm)
           const light =
             512 * (0.635 + 0.18 * n.y + Math.max(0.36 * n.x + 0.84 * n.y + 0.32 * n.z, 0) * 0.39)
+          const glow = warmth?.values[j / 3] || 0
+          const r = lit ? 512 : light * (night ? 0.234 + glow : sunset ? 0.91 + glow * 0.36 : 1)
+          const g = lit ? 512 : light * (night ? 0.301 + glow * 0.571 : sunset ? 0.63 + glow * 0.36 : 1)
+          const bl = lit ? 512 : light * (night ? 0.599 + glow * 0.178 : sunset ? 0.48 + glow * 0.29 : 1)
           const rgb =
             0xff000000 |
-            gamma[Math.floor(color.getX(j) * light)] |
-            (gamma[Math.floor(color.getY(j) * light)] << 8) |
-            (gamma[Math.floor(color.getZ(j) * light)] << 16)
+            gamma[Math.min(1023, Math.floor(color.getX(j) * r))] |
+            (gamma[Math.min(1023, Math.floor(color.getY(j) * g))] << 8) |
+            (gamma[Math.min(1023, Math.floor(color.getZ(j) * bl))] << 16)
           for (let y = minY; y <= maxY; y++) {
             for (let x = minX; x <= maxX; x++) {
               const u = ((by - cy) * (x + 0.5 - cx) + (cx - bx) * (y + 0.5 - cy)) / det

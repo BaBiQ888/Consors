@@ -10,12 +10,14 @@ export const phases = {
   calling: '模型响应中',
   designing: '封面排版中',
   done: '已交付',
+  needsInput: '待补资料',
   failed: '未完成',
   uncertain: '待核对',
   cancelled: '已停止',
 }
 export const kinds = {
   private: '私聊交付',
+  audit: '资料核查',
   reply: '会议发言',
   article: '正文与封面',
   cover: '重做封面',
@@ -106,7 +108,7 @@ export function runStatus(c: Company, id?: string) {
   }
 }
 export function activeRef(c: Company, ref: Ref) {
-  if (ref.kind === 'private')
+  if (ref.kind === 'private' || ref.kind === 'audit')
     return c.tasks.some((t) => t.state === 'doing' && t.id === ref.target && t.work?.attempt === ref.id)
   const p = c.projects?.find((p) => p.id === ref.target)
   return p && (p.attempt === ref.id || p.reply?.id === ref.id || p.review?.pending?.id === ref.id)
@@ -125,9 +127,9 @@ export function reconcile(
   for (const { result, written, ...r } of snapshot.jobs) {
     const ref = duty.pending.find((x) => x.id === r.id)
     if (r.target) jobs.push(r)
-    if (!ref || !['done', 'failed', 'uncertain', 'cancelled'].includes(r.status)) continue
+    if (!ref || !['done', 'needsInput', 'failed', 'uncertain', 'cancelled'].includes(r.status)) continue
     if (r.target && (ref.kind !== r.kind || ref.target !== r.target)) continue
-    if (r.status === 'done' && !result) continue
+    if ((r.status === 'done' || r.status === 'needsInput') && !result) continue
     const task =
       ref.kind === 'private' && c.tasks.find((t) => t.id === ref.target && t.work?.attempt === r.id)
     if (task && task.work && task.state === 'doing' && result) {

@@ -1,11 +1,12 @@
+import { periodAt, illumination, deskSignal, type Period } from './studio'
 import { meeting, roles, reserved } from './project'
 import * as T from 'three'
-import { architecture, disposeArt, free, furnishing, person, pet } from './art'
+import { architecture, disposeArt, free, furnishing, person, pet, postMarker } from './art'
 import { allowed, footprint, route, petPads, type Point, type Company, type Item } from './model'
 import { software } from './software'
 
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor'; id: string }
-export type WorldState = { c: Company; build: boolean; selected: string; focus: string }
+export type WorldState = { c: Company; build: boolean; selected: string; focus: string; period?: Period }
 export type EventHooks = {
   pick: (s: Selection) => void
   move: (i: Item) => void
@@ -13,24 +14,24 @@ export type EventHooks = {
   activity: (id: string, s: string) => void
   zoom: (n: number) => void
 }
-export function sceneBase() {
-  const scene = new T.Scene(),
-    room = architecture()
+function setPeriod(scene: T.Scene, period: Period) {
+  if (scene.userData.period === period) return
+  const previous = scene.getObjectByName('interior')
+  if (previous) {
+    previous.traverse((o) => {
+      if (o instanceof T.DirectionalLight) o.shadow.dispose()
+    })
+    free(previous)
+  }
+  const room = architecture(period)
+  room.name = 'interior'
+  room.add(illumination(period))
   scene.add(room)
-  scene.add(new T.HemisphereLight(0xfff9ed, 0xffdeb3, 1.84))
-  const key = new T.DirectionalLight(0xfff3dc, 1.88)
-  key.position.set(-4.7, 11, 5.4)
-  key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -11, right: 11, bottom: -11, top: 11, near: 0.1, far: 38 })
-  key.shadow.camera.updateProjectionMatrix()
-  key.shadow.mapSize.set(2048, 2048)
-  key.shadow.bias = -0.00022
-  key.shadow.normalBias = 0.018
-  key.shadow.radius = 3
-  scene.add(key)
-  const fill = new T.DirectionalLight(0xe2f3ff, 0.79)
-  fill.position.set(6, 5, 3)
-  scene.add(fill)
+  scene.userData.period = period
+}
+export function sceneBase(period: Period = 'day') {
+  const scene = new T.Scene()
+  setPeriod(scene, period)
   return scene
 }
 export function positionCamera(
@@ -77,7 +78,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     renderer.shadowMap.type = T.PCFSoftShadowMap
     renderer.setClearColor(0, 0)
   }
-  const scene = sceneBase(),
+  const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-9, 9, 8, -8, 0.1, 110)
   const ray = new T.Raycaster(),
     pointer = new T.Vector2(),
@@ -96,6 +97,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     turn = 0,
     lastLocation = -1
   const pieces = new Map<string, T.Group>()
+  const mail = new Map<string, { root: T.Group; review: boolean }>()
+  let minute: T.Object3D | undefined, hour: T.Object3D | undefined
+  const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const actors = new Map<
     string,
     ReturnType<typeof person> & {
@@ -267,6 +271,25 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const changed = state && state.c.id !== s.c.id
     const had = state
     state = s
+    const period = s.period ?? periodAt('auto', new Date().getHours())
+    if (scene.userData.period !== period) {
+      setPeriod(scene, period)
+      hour = scene.getObjectByName('hour')
+      minute = scene.getObjectByName('minute')
+    }
+    for (const [id, a] of mail) {
+      const signal = deskSignal(s.c, id)
+      if (
+        changed ||
+        s.build ||
+        !signal ||
+        signal.review !== a.review ||
+        !s.c.staff.some((x) => x.id === id)
+      ) {
+        free(a.root)
+        mail.delete(id)
+      }
+    }
     grid.visible = s.build
     if (changed) {
       control('reset')
@@ -300,6 +323,16 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     for (const e of s.c.staff) {
       const seat = s.c.items.find((i) => i.id === e.seat)
       if (!seat) continue
+      if (!s.build) {
+        const signal = deskSignal(s.c, e.id)
+        if (signal && !mail.has(e.id)) {
+          const root = postMarker(signal.review)
+          root.scale.setScalar(0.85)
+          scene.add(root)
+          mail.set(e.id, { root, review: signal.review })
+        }
+        mail.get(e.id)?.root.position.set(seat.x + 1.23, 1.97, seat.z + 0.23)
+      }
       if (!actors.has(e.id)) {
         const a = {
           ...person(e.look),
@@ -338,6 +371,18 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     prev = time
     elapsed += dt
     const { c, build, selected, focus } = state
+    if (minute && hour) {
+      const clock = new Date(Date.now())
+      minute.rotation.z = (-clock.getMinutes() * Math.PI) / 30
+      hour.rotation.z = (-((clock.getHours() % 12) + clock.getMinutes() / 60) * Math.PI) / 6
+    }
+    for (const [id, { root }] of mail) {
+      root.position.y = 1.978 + (still ? 0 : Math.sin(elapsed * 2.76 + root.position.x) * 0.065)
+      root.rotation.order = 'YXZ'
+      root.rotation.y = angle
+      root.rotation.x = -0.52
+      label('mail' + id, root.position, 0)
+    }
     const room = !build && c.projects?.find(meeting)
     const attending = room ? roles.map((k) => room.members[k].id) : []
     if (!build && (c.projects?.length || c.tasks.some((t) => t.work?.body)))

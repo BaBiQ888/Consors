@@ -1,0 +1,248 @@
+/* Scoped document review */
+.audit-files {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: #f0f4eb;
+  border-radius: 14px;
+  font-size: 13px;
+  min-width: 0;
+}
+.audit-files .line {
+  gap: 10px;
+}
+.audit-files .link {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.audit-files select {
+  min-width: 0;
+  flex: 1;
+  background: var(--cream);
+  font-size: 12px;
+  padding: 8px;
+}
+.audit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--cream);
+  padding: 6px 9px;
+  border-radius: 10px;
+}
+.audit-row .icon {
+  height: 24px;
+  width: 24px;
+}
+.audit-row details {
+  min-width: 0;
+  flex: 1;
+}
+.audit-row summary {
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.audit-row pre {
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.citations > div:not(.sub) {
+  padding: 10px 12px;
+  background: #f3f4eb;
+  margin-top: 8px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.citations p {
+  font-size: 13px;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  margin-top: 5px;
+  max-height: 128px;
+  overflow: auto;
+}
+.work-form .engines button {
+  white-space: nowrap;
+  gap: 5px;
+}
+@media (max-width: 480px) {
+  .work-form .engines button {
+    font-size: 12px;
+    padding: 4px 2px;
+  }
+  .work-form .engines button svg {
+    width: 14px;
+  }
+}
+
+.app[data-period='sunset'] {
+  background:
+    radial-gradient(ellipse at 20% 35%, #fff2c9, transparent 64%),
+    linear-gradient(145deg, #f9d8b8, #e7bdaf 61%, #c6b6d2);
+}
+.app[data-period='night'] {
+  background:
+    radial-gradient(ellipse at 33% 47%, #475778, transparent 63%),
+    linear-gradient(155deg, #14253c, #263555 60%, #17283d);
+}
+.app[data-period='night']::before {
+  background:
+    radial-gradient(#fffce6aa 0.65px, transparent 1px) 10px 9px / 113px 107px,
+    radial-gradient(#dceaff66 1px, transparent 1.5px) 0 0 / 173px 141px,
+    radial-gradient(#c7dfff33 0.75px, transparent 1.1px) 0 0/22px 22px;
+}
+.app[data-period='night'] canvas {
+  filter: drop-shadow(0 22px 14px #0b10276b) drop-shadow(0 5px 3px #0b102732);
+}
+.lights {
+  position: relative;
+  flex-shrink: 0;
+}
+.lights .weather {
+  border-radius: 14px;
+  height: 38px;
+  padding: 0 10px;
+}
+.weather svg:first-child {
+  color: #d68829;
+}
+.lights .weather:hover,
+.lights .weather[aria-expanded='true'] {
+  background: #fffffa8a;
+}
+.app[data-period='sunset'] .weather,
+.app[data-period='sunset'] .local:not(.warn) {
+  color: #694637;
+}
+.app[data-period='night'] .weather,
+.app[data-period='night'] .local:not(.warn) {
+  color: #e3ecfa;
+}
+.app[data-period='night'] .weather svg:first-child {
+  color: #ffda83;
+}
+.app[data-period='night'] .weather:hover,
+.app[data-period='night'] .weather[aria-expanded='true'] {
+  background: #ffffff1f;
+}
+.light-picker {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  width: 212px;
+  padding: 16px;
+  border-radius: 18px;
+  display: grid;
+  gap: 4px;
+}
+.light-picker h3 {
+  margin: 0 6px 6px;
+}
+.light-picker button {
+  padding: 9px 10px;
+  border-radius: 11px;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 14px;
+}
+.light-picker svg {
+  width: 18px;
+  height: 18px;
+}
+.light-picker button svg:nth-child(2) {
+  margin-left: auto;
+}
+.light-picker button[aria-pressed='true'],
+.light-picker button:hover {
+  background: #ebf3e9;
+  color: #256442;
+}
+.light-picker small {
+  margin: 7px 5px 0;
+  font-size: 11px;
+  color: #576e5e;
+}
+.mail-hit,
+.mail-hit:active:not(:disabled):not(.pin) {
+  position: absolute;
+  pointer-events: auto;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, calc(-50% + 14px));
+  border-radius: 50%;
+  padding: 0;
+}
+.mail-hit:hover,
+.mail-hit:focus-visible {
+  box-shadow:
+    0 0 0 2px #fffad9,
+    0 0 16px #ffdd65;
+}
+@media (max-width: 800px) {
+  .lights .weather {
+    display: flex;
+    width: 34px;
+    height: 35px;
+    padding: 0;
+    justify-content: center;
+    background: #ffffff50;
+  }
+  .lights .weather > :not(:first-child) {
+    display: none;
+  }
+  .light-picker {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+.app[data-period='night'] .weather b,
+.app[data-period='sunset'] .weather b {
+  color: inherit;
+}
+.work-form.is-audit > button[type='submit'] {
+  position: sticky;
+  bottom: 0;
+  box-shadow:
+    0 6px 0 6px #fffffb,
+    0 -4px 12px #fffffb;
+}
+dialog[aria-label='员工私聊'] {
+  scroll-padding-bottom: 60px;
+}
+@media (max-height: 850px) {
+  dialog[aria-label='员工私聊'] .titleline {
+    margin-bottom: 8px;
+  }
+  .work-form.is-audit {
+    gap: 8px;
+  }
+  .work-form.is-audit > label {
+    gap: 5px;
+  }
+  .work-form.is-audit .source-box textarea {
+    min-height: 66px;
+    height: 71px;
+  }
+  .work-form.is-audit .audit-files {
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .work-form.is-audit .audit-files select {
+    padding: 6px;
+  }
+  .work-form.is-audit > label:has(select) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .work-form.is-audit > label select {
+    flex: 1;
+    padding: 7px;
+  }
+}

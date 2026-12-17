@@ -274,3 +274,50 @@ test('M5 stale consent cannot be replayed after changing endpoints, and cancella
   assert.equal(job(fresh, 'c').result, undefined)
   assert.equal(req(fresh).totals.used, 1)
 })
+
+test('M6 a fabricated model line fails once and keeps the cost, local audit needs no reserved call', async (t) => {
+  let calls = 0
+  const db = open(t, {
+    prices: [1, 3],
+    transport: async () => {
+      calls++
+      return Response.json({
+        choices: [
+          {
+            finish_reason: 'tool_calls',
+            message: {
+              tool_calls: [
+                { type: 'function', function: { name: 'cite_lines', arguments: '{"lines":["4:7"]}' } },
+              ],
+            },
+          },
+        ],
+        usage: { prompt_tokens: 72, completion_tokens: 10 },
+      })
+    },
+  })
+  const audit = (id, engine) => {
+    const j = ticket(id, engine)
+    return {
+      ...j,
+      kind: 'audit',
+      prompt: '谁负责封面？',
+      source: { ...j.source, text: JSON.stringify([{ name: '会议.md', text: '阿禾负责封面。' }]) },
+    }
+  }
+  req(db, limit(1))
+  const invalid = audit('invalid')
+  invalid.source.text = 'malformed'
+  assert.throws(() => req(db, submit(invalid)), /核查资料/)
+  req(db, submit(audit('bad')))
+  const bad = await waitFor(() => job(db, 'bad')?.status === 'failed' && job(db, 'bad'))
+  assert.match(bad.message, /行号无效/)
+  assert.equal(bad.estimate, 102)
+  assert.equal(bad.result, undefined)
+  req(db, submit(audit('bad')))
+  req(db, submit(audit('local', 'extract')))
+  const local = await waitFor(() => job(db, 'local')?.status === 'done' && job(db, 'local'))
+  assert.equal(local.result.output.citations[0].text, '阿禾负责封面。')
+  assert.equal(req(db).totals.used, 1)
+  assert.equal(calls, 1)
+})

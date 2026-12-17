@@ -1070,3 +1070,156 @@ test('M5 a meeting reply survives reload once, delivery shares the project cap, 
   assert.equal(next.company().projects[0].posts.filter((m) => m.text === '需要确认案例。').length, 1)
   assert.equal(bridge.calls.length, 1)
 })
+
+async function openAudit(ui) {
+  await ui.click('查看阿言')
+  await ui.click('私聊交付')
+  await ui.click('资料核查')
+  await ui.click('载入示例')
+}
+async function confirmAudit(ui) {
+  assert.equal(ui.d.querySelector('.grant input').checked, false)
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('发送并执行')
+  await wait()
+}
+
+test('M6 switching light preserves work and opens a desk envelope with immutable quotes after Markdown edits', async (t) => {
+  const ui = await run(t)
+  await openAudit(ui)
+  await confirmAudit(ui)
+  const original = ui.company().tasks[0]
+  assert.equal(original.state, 'review')
+  assert.equal(original.work.trace.filter((s) => s === '读取资料').length, 1)
+  assert.match(ui.d.querySelector('.citations').textContent, /第 4 行/)
+  assert.ok(!JSON.stringify(ui.state()).includes('目前仍缺少客户确认的公开引语'))
+  await ui.click('办公室', 'nav button')
+  for (const [i, label] of ['夜晚', '白天', '黄昏'].entries()) {
+    await ui.click('办公室光照')
+    await ui.click(label, '.light-picker button')
+    ui.render(1000 + i * 500)
+    assert.equal(ui.d.querySelector('main').dataset.period, ['night', 'day', 'sunset'][i])
+    assert.ok(ui.d.querySelector('.mail-hit').style.left)
+  }
+  assert.equal(ui.w.localStorage.getItem('consors:lighting:v1'), 'sunset')
+  assert.deepEqual(ui.company().tasks[0], original)
+  await ui.click('阿言 · 待验收')
+  ui.d.querySelector('.file-card').click()
+  await wait()
+  typeInto(
+    ui,
+    '[aria-label="Markdown 正文"]',
+    '# 我的审核意见\n\n### 资料 1 · 假引文 · 第 4 行\n\n> 人工修改',
+  )
+  await wait()
+  await ui.click('保存修改')
+  const back = await run(t, ui.state())
+  await back.click('阿言 · 待验收')
+  assert.match(back.d.querySelector('.citations').textContent, /阿言在周四/)
+  assert.doesNotMatch(back.d.querySelector('.citations').textContent, /假引文|人工修改/)
+  back.d.querySelector('.file-card').click()
+  await wait()
+  await back.click('验收通过')
+  assert.equal(back.all('.mail-hit').length, 0)
+})
+
+test('M6 unmatched private audit requests new material with no draft, then retries in the same task', async (t) => {
+  const ui = await run(t)
+  await openAudit(ui)
+  typeInto(ui, '[aria-label="工作要求"]', '海外招聘的负责人是谁？')
+  await wait()
+  await confirmAudit(ui)
+  const job = ui.company().tasks[0]
+  assert.equal(job.state, 'blocked')
+  assert.equal(job.work.step, '待补资料')
+  assert.ok(!job.work.body)
+  assert.ok(!ui.d.querySelector('.file-card'))
+  await ui.click('办公室', 'nav button')
+  await ui.click('阿言 · 待补资料')
+  await ui.click('补充资料')
+  assert.equal(ui.d.querySelector('[aria-label="工作要求"]').value, job.work.prompt)
+  assert.equal(ui.d.querySelector('[aria-label="参考资料"]').value, '')
+  typeInto(ui, '[aria-label="参考资料"]', '海外招聘负责人为阿禾。')
+  await wait()
+  await confirmAudit(ui)
+  const next = ui.company().tasks[0]
+  assert.equal(next.id, job.id)
+  assert.equal(next.round, job.round + 1)
+  assert.equal(next.state, 'review')
+  assert.match(next.work.body, /海外招聘负责人为阿禾/)
+})
+
+test('M6 changing file selection revokes consent, and saved pending work keeps no source text', async (t) => {
+  const ui = await run(t)
+  await openAudit(ui)
+  await confirmAudit(ui)
+  await openAudit(ui)
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await choose(ui, '从文件中心添加', '0')
+  assert.equal(ui.d.querySelector('.grant input').checked, false)
+  assert.equal(ui.all('.audit-row').length, 1)
+  await ui.click('移除资料 1')
+  await ui.click('再加一份')
+  typeInto(ui, '[aria-label="参考资料"]', '周四的封面由林夏签字。')
+  await wait()
+  await ui.click('保存为待授权')
+  assert.ok(!JSON.stringify(ui.state()).includes('由林夏签字'))
+  await ui.click('补充授权')
+  assert.equal(ui.all('.audit-row').length, 2)
+  await confirmAudit(ui)
+  const last = ui.company().tasks.find((x) => x.work.sourceName === '2 份核查资料')
+  assert.equal(last.state, 'review')
+  assert.match(last.work.body, /资料 2 · 粘贴的资料.txt · 第 1 行/)
+})
+
+test('M6 hosted audit gates model tool use on consent and budget, recovers a request for material after page close', async (t) => {
+  const bridge = dutyBridge(t, true)
+  const ui = await run(t, undefined, bridge)
+  await openAudit(ui)
+  await choose(ui, '核查方式', 'model')
+  await confirmAudit(ui)
+  assert.equal(bridge.calls.length, 0)
+  await ui.click('阿言 · 等待额度')
+  await ui.click('调整预算')
+  ui.val('calls', '1')
+  await ui.click('保存预算')
+  await ui.click('继续本次授权')
+  await wait()
+  assert.equal(bridge.calls.length, 1)
+  assert.equal(bridge.calls[0].body.tool_choice, 'required')
+  const saved = ui.state()
+  ui.w.close()
+  bridge.calls[0].resolve(
+    Response.json({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            tool_calls: [
+              {
+                type: 'function',
+                function: { name: 'request_material', arguments: '{"reason":"conflict"}' },
+              },
+            ],
+          },
+        },
+      ],
+      usage: { prompt_tokens: 81, completion_tokens: 24 },
+    }),
+  )
+  await wait()
+  const back = await run(t, saved, bridge)
+  await back.advance(2000)
+  const c = back.company()
+  assert.equal(c.tasks[0].state, 'blocked')
+  assert.match(c.tasks[0].work.message, /不一致/)
+  assert.equal(c.tasks[0].work.body, undefined)
+  assert.equal(c.duty.ledger.jobs[0].status, 'needsInput')
+  assert.equal(c.duty.ledger.totals.used, 1)
+  assert.equal(c.duty.pending.length, 0)
+  assert.equal(bridge.calls.length, 1)
+  await back.click('秘书简报')
+  assert.match(back.d.querySelector('dialog').textContent, /待补资料/)
+})

@@ -1,3 +1,4 @@
+export { auditTools, numberedSource } from './audit'
 import { runPi, type Generator } from './pi'
 import { grant, type Material, type Engine, type Output, type Scope, type Work } from './work'
 import { excerpts, routes, type Decision } from './project'
@@ -13,7 +14,7 @@ export type Ticket = {
   name: string
   engine: Engine
 } & (
-  | { kind: 'private' | 'reply' | 'cover' }
+  | { kind: 'private' | 'audit' | 'reply' | 'cover' }
   | { kind: 'revision'; feedback: Feedback }
   | { kind: 'article'; title: string; decision: Decision; style?: Opening; designer: Scope }
 )
@@ -75,6 +76,7 @@ export async function execute(
       step,
       grant: grant(scope, source),
       generate: options.generate,
+      audit: job.kind === 'audit',
       appendSource: job.kind !== 'revision',
       compose:
         job.kind === 'article'

@@ -33,7 +33,8 @@ const name = (c: Company, id: string) => c.staff.find((x) => x.id === id)?.name 
 const count = (c: Company) =>
   c.duty?.ledger?.jobs.filter(
     (j) =>
-      j.updated > (c.duty?.seen || 0) && ['done', 'failed', 'budget', 'uncertain'].includes(j.status),
+      j.updated > (c.duty?.seen || 0) &&
+      ['done', 'needsInput', 'failed', 'budget', 'uncertain'].includes(j.status),
   ).length || 0
 export function BriefButton({ c, error, open }: { c: Company; error: string; open: () => void }) {
   const n = count(c)
@@ -322,7 +323,7 @@ export function DutyPanel({ c, error, now, command, jump, mark }: Props) {
           costs &&
           r.called &&
           !onlyDesigner &&
-          ['done', 'uncertain', 'cancelled', 'failed'].includes(r.status)
+          ['done', 'needsInput', 'uncertain', 'cancelled', 'failed'].includes(r.status)
         const p = c.projects?.find((x) => x.id === r.target)
         const state = p
           ? stages[p.stage]

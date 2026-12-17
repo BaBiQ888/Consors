@@ -3,7 +3,10 @@ export type Scope = { company: string; task: string; owner: string; source: stri
 export type Material = { id: string; name: string; text: string }
 export type Engine = 'extract' | 'model'
 export type Usage = { input: number | null; output: number | null }
+export type Citation = { file: number; name: string; line: number; text: string }
 export type Work = {
+  citations?: Citation[]
+  audit?: boolean
   engine: Engine
   name: string
   sourceName: string
@@ -14,6 +17,9 @@ export type Work = {
     | '授权检查'
     | '读取资料'
     | '整理要点'
+    | '检索原文'
+    | '核对行号'
+    | '待补资料'
     | '请求模型'
     | '生成文件'
     | '等待验收'
@@ -27,7 +33,13 @@ export type Work = {
   usage?: Usage
   finished?: number
 }
-export type Output = { body: string; usage: Usage }
+export type Output = {
+  body: string
+  usage: Usage
+  need?: boolean
+  citations?: Citation[]
+  trace?: Work['step'][]
+}
 export const sampleText = `# 小满工作室选题会记录
 团队准备在周五发布第一篇产品文章。首篇文章采用真实用户故事开场，重点说明一名编辑怎样从采访记录整理出初稿。
 选题会确定了两种备选标题。设计组建议封面文字控制在十四字内，正文控制在一千二百字左右。
@@ -74,6 +86,9 @@ export const stageNames = [
   '授权检查',
   '读取资料',
   '整理要点',
+  '检索原文',
+  '核对行号',
+  '待补资料',
   '请求模型',
   '生成文件',
   '等待验收',
@@ -88,6 +103,7 @@ export function isReceipt(work: Work, state: string) {
     n === null || (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)
   if (
     !work ||
+    (work.audit !== undefined && typeof work.audit !== 'boolean') ||
     !['extract', 'model'].includes(work.engine) ||
     !stageNames.includes(work.step) ||
     !text(work.name, 128) ||
@@ -107,7 +123,33 @@ export function isReceipt(work: Work, state: string) {
   if (work.finished !== undefined && (!Number.isSafeInteger(work.finished) || work.finished < 0))
     return false
   if (work.message !== undefined && !text(work.message, 500)) return false
-  if (state === 'review' || state === 'done') return text(work.body, 80000)
+  if (work.citations !== undefined) {
+    const refs = work.citations
+    if (
+      !work.audit ||
+      !['review', 'done'].includes(state) ||
+      !Array.isArray(refs) ||
+      refs.length < 1 ||
+      refs.length > 8 ||
+      refs.some(
+        (c) =>
+          !c ||
+          !text(c.name, 150) ||
+          !text(c.text, limit) ||
+          !Number.isInteger(c.file) ||
+          c.file < 1 ||
+          c.file > 4 ||
+          !Number.isInteger(c.line) ||
+          c.line < 1 ||
+          c.line > limit,
+      ) ||
+      new Set(refs.map((c) => c.file + ':' + c.line)).size !== refs.length ||
+      refs.reduce((n, c) => n + c.text.length, 0) > limit
+    )
+      return false
+  }
+  if (state === 'review' || state === 'done')
+    return text(work.body, 80000) && (!work.audit || !!work.citations)
   return !work.body && ['doing', 'blocked', 'failed', 'stopped'].includes(state)
 }
 export function fileName(title: string) {

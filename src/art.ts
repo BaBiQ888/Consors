@@ -1,3 +1,4 @@
+import type { Period } from './studio'
 import { shade, freeShadows } from './shade'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -98,6 +99,18 @@ function rod(p: T.Object3D, c: string, from: number[], to: number[], r: number) 
 }
 // Bake the solid parts of each movable object into one vertex-coloured mesh.
 const paint = new T.MeshLambertMaterial({ vertexColors: true })
+const lit = new T.MeshBasicMaterial({ vertexColors: true })
+function luminous(group: T.Group) {
+  flatten(group)
+  group.traverse((o) => {
+    if (o instanceof T.Mesh) {
+      o.material = lit
+      o.castShadow = o.receiveShadow = false
+      o.userData.lit = true
+    }
+  })
+  return group
+}
 function bake(p: T.Group) {
   const parts: T.BufferGeometry[] = []
   for (const o of p.children) {
@@ -149,6 +162,7 @@ export function disposeArt() {
   paints.forEach((m) => m.dispose())
   paints.clear()
   paint.dispose()
+  lit.dispose()
 }
 function leaves(p: T.Group, x: number, y: number, z: number, k: number, cl = '#ecc690') {
   const a = group(p, x, y, z)
@@ -240,6 +254,21 @@ function desk(a: T.Group, style: number) {
         0.019,
       )
   }
+  // Articulated brass task light on the back corner of each writing desk.
+  const light = group(a, -1.106, 1.024, 0.56)
+  cyl(light, dark, 0, 0.041, 0, 0.151, 0.077)
+  rod(light, '#cc9451', [0, 0.05, 0], [-0.103, 0.53, 0], 0.033)
+  rod(light, dark, [-0.103, 0.53, 0], [0.182, 0.74, -0.06], 0.031)
+  ball(light, '#e6b368', -0.103, 0.53, 0, 0.055)
+  const hood = group(light, 0.192, 0.68, -0.066)
+  hood.rotation.z = 0.36
+  cyl(hood, style % 2 ? '#3c6a5b' : '#dc7444', 0, 0, 0, 0.086, 0.204, 0.188)
+  ball(hood, '#ffe393', 0, -0.105, 0, 0.162, 0.031, 0.162)
+  // Ruled notes and a pencil beside the laptop.
+  box(a, white, 0.968, 1.037, 0.138, 0.436, 0.016, 0.291).rotation.y = -0.16
+  for (let n = 0; n < 3; n++)
+    box(a, '#7c9d94', 0.95, 1.047, 0.069 + n * 0.058, 0.275, 0.005, 0.014).rotation.y = -0.16
+  rod(a, clay, [1.092, 1.064, 0.327], [1.244, 1.064, 0.028], 0.023)
   if (style % 3 === 0) {
     box(a, dark, -1.08, 1.063, 0.084, 0.189, 0.043, 0.331, 0.021).rotation.y = -0.3
   }
@@ -320,8 +349,17 @@ function kitchenette(a: T.Group) {
       0.014,
     ).rotation.z = 0.2 * (i - 1)
 }
-export function architecture() {
+export function architecture(period: Period = 'day') {
   const g = new T.Group()
+  const glow = new T.Group()
+  const night = period === 'night',
+    sunset = period === 'sunset'
+  const sky = night ? '#354c84' : sunset ? '#fba374' : '#9fd6ee'
+  const city = night
+    ? ['#192f52', '#203766', '#294273']
+    : sunset
+      ? ['#866b88', '#a78292', '#be8891']
+      : ['#77b0c4', '#83becd', '#94cad1']
   box(g, '#bb8056', 0, -0.33, 0, 14.22, 0.61, 11.22, 0.24)
   box(g, '#f2c991', 0, -0.155, 0, 14.19, 0.29, 11.19, 0.11)
   for (let i = 0; i < 22; i++) {
@@ -351,31 +389,54 @@ export function architecture() {
   function glass(x: number, z: number, n: number, ry: number) {
     const a = group(g, x, 0, z, ry)
     const w = 1.54 * n
-    box(a, '#b5e0eb', 0, 2.08, 0, w, 2.9, 0.04)
-    for (let i = 0; i < n * 4; i++) {
-      const h = 0.35 + 0.15 * ((i * 13) % 7)
-      box(
-        a,
-        ['#95bfcb', '#a3cdd4', '#c3e2e3'][i % 3],
-        -w / 2 + 0.192 + i * 0.384,
-        0.67 + h / 2,
-        0.035,
-        0.38,
-        h,
-        0.017,
-      )
+    const windowLight = group(glow, x, 0, z, ry)
+    box(windowLight, sky, 0, 2.08, 0, w, 2.9, 0.04)
+    for (let k = 0; k < 8; k++) {
+      const t = k / 7
+      const c = new T.Color(sky).lerp(new T.Color(night ? '#9182b7' : sunset ? '#ffe3ae' : '#e3f8f5'), t)
+      box(windowLight, '#' + c.getHexString(), 0, 3.35 - k * 0.36, 0.023, w, 0.366, 0.004)
     }
-    for (let i = 0; i < n; i++)
-      ball(
-        a,
-        '#ebf8f1',
-        0.64 + i * 1.54 - w / 2,
-        2.58 + Math.sin(i * 2) * 0.39,
-        0.046,
-        0.48,
-        0.126,
-        0.017,
-      )
+    for (let i = 0; i < n * 3; i++) {
+      const h = 0.48 + 0.148 * ((i * 13 + n) % 7)
+      const cx = -w / 2 + ((i + 0.5) * w) / (3 * n)
+      box(windowLight, city[i % 3], cx, 0.67 + h / 2, 0.034, 0.517, h, 0.015)
+      if (i % 3 === 0) box(windowLight, city[i % 3], cx, 0.67 + h, 0.035, 0.262, 0.157, 0.013)
+      for (let row = 0; row < Math.floor(h / 0.225); row++)
+        for (let col = -1; col <= 1; col += 2) {
+          if ((i + row * 2 + col * 3) % 4 === 0) continue
+          box(
+            windowLight,
+            night || sunset ? ((i + row + col) % 3 ? '#ffdd8b' : '#96b3d5') : '#d0e8e7',
+            cx + col * 0.107,
+            0.798 + row * 0.216,
+            0.046,
+            0.089,
+            0.113,
+            0.004,
+          )
+        }
+    }
+    if (night) {
+      for (let i = 0; i < n * 3; i++) {
+        const px = ((i + 0.35) * w) / (3 * n) - w / 2,
+          pz = 2.28 + ((i * 29 + n * 5) % 18) * 0.061
+        ball(windowLight, '#fff4d2', px, pz, 0.043, 0.023, 0.028, 0.007)
+        if (i % 4 === 1) box(windowLight, '#fff6cc', px, pz, 0.043, 0.015, 0.172, 0.01)
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const cx = 0.64 + i * 1.54 - w / 2,
+          h = 2.48 + Math.sin(i * 2) * 0.31
+        const cloud = sunset ? '#ffe4b4' : '#f7fffa'
+        ball(windowLight, cloud, cx, h, 0.046, 0.462, 0.088, 0.009)
+        ball(windowLight, cloud, cx - 0.1, h + 0.071, 0.046, 0.213, 0.125, 0.009)
+      }
+    }
+    if (!ry) {
+      const orb = night ? '#fff4c4' : sunset ? '#fff2ac' : '#ffe196'
+      ball(windowLight, orb, -0.774, 2.48, 0.062, 0.272, 0.272, 0.012)
+      if (night) ball(windowLight, '#505c91', -0.65, 2.556, 0.077, 0.242, 0.245, 0.011)
+    }
     for (let i = 0; i <= n; i++) box(a, dark, -w / 2 + i * 1.54, 2.08, 0.096, 0.073, 2.96, 0.112)
     for (const v of [0.64, 2.91, 3.52]) box(a, dark, 0, v, 0.104, w + 0.117, 0.08, 0.126)
     box(a, oak, 0, 0.615, 0.131, w + 0.26, 0.13, 0.31)
@@ -385,6 +446,21 @@ export function architecture() {
   poster(group(g, -6.89, 0, 3.88, Math.PI / 2), 0, 2.17, 0, 1.18)
   poster(g, 3.98, 2.56, -5.399, 0.81)
   kitchenette(g)
+  // Pinboard and an illuminated rail above the tea counter.
+  const board = group(g, 2.7, 2.008, -5.368)
+  box(board, '#925f42', 0, 0, 0, 1.29, 0.731, 0.053, 0.025)
+  box(board, '#d9a96d', 0, 0, 0.03, 1.205, 0.657, 0.03)
+  for (let i = 0; i < 3; i++) {
+    const note = group(board, -0.374 + i * 0.36, (i % 2) * 0.129 - 0.067, 0.055)
+    note.rotation.z = 0.113 - i * 0.123
+    box(note, [white, '#ffe385', '#89c9be'][i], 0, 0, 0, 0.302, 0.361, 0.015)
+    ball(note, clay, 0, 0.12, 0.017, 0.034)
+    for (let j = 0; j < 2; j++) box(note, '#a7866b', 0, 0.02 - j * 0.082, 0.011, 0.191, 0.022, 0.006)
+  }
+  if (period !== 'day') {
+    box(glow, '#ffdb88', 1.21, 2.485, -5.057, 3.39, 0.051, 0.051)
+    ball(glow, '#ffe49e', -6.12, 1.796, -1.172, 0.44, 0.071, 0.44)
+  }
   // Meeting table with stationery, chairs and pendant.
   const m = group(g, -4.13, 0, -3.8)
   box(m, '#78a796', 0, 0.029, 0, 4.99, 0.048, 2.99, 0.024)
@@ -404,8 +480,17 @@ export function architecture() {
   for (const x of [-1, 1]) {
     cyl(m, dark, x, 3.325, 0, 0.019, 0.99)
     cyl(m, '#e09546', x, 2.756, 0, 0.135, 0.38, 0.47)
-    ball(m, '#fff1bf', x, 2.572, 0, 0.401, 0.064, 0.4)
+    ball(glow, night ? '#ffd978' : '#fff1bf', x - 4.13, 2.572, -3.8, 0.411, 0.076, 0.412)
   }
+  // Wall clock hands move independently from the static furniture.
+  const dial = group(g, 5.234, 3.045, -5.318)
+  cyl(dial, dark, 0, 0, 0, 0.464, 0.094).rotation.x = Math.PI / 2
+  cyl(dial, white, 0, 0, 0.062, 0.412, 0.042).rotation.x = Math.PI / 2
+  for (let i = 0; i < 12; i++) {
+    const t = (i * Math.PI) / 6
+    box(dial, dark, Math.sin(t) * 0.36, Math.cos(t) * 0.36, 0.088, 0.018, 0.063, 0.011).rotation.z = -t
+  }
+  ball(dial, clay, 0, 0, 0.12, 0.044)
   // Side shelving and a stack of archive boxes.
   const shelf = group(g, 6.29, 0, -2.12, -Math.PI / 2)
   for (const y of [0.15, 0.88, 1.61]) box(shelf, wood, 0, y, 0, 3.18, 0.107, 0.92)
@@ -448,6 +533,17 @@ export function architecture() {
   // A short slatted screen separates the meeting area.
   for (let i = 0; i < 6; i++) box(g, wood, -6.69 + i * 0.229, 1.159, -2.035, 0.114, 2.29, 0.17)
   flatten(g)
+  g.add(luminous(glow))
+  const hands = group(g, 5.234, 3.045, -5.22)
+  for (const [key, length] of [
+    ['hour', 0.207],
+    ['minute', 0.316],
+  ] as const) {
+    const hand = group(hands)
+    hand.name = key
+    box(hand, dark, 0, length * 0.5, 0, 0.032, length, 0.016)
+    bake(hand)
+  }
   shade(g, -4.08, -3.75, 5.2, 2.81, 0.058)
   shade(g, -5.78, 1.92, 2.41, 5.2)
   shade(g, -4.34, 1.92, 1.65, 1.53)
@@ -605,4 +701,24 @@ export function pet(dog: boolean) {
       root.children[root.children.length - 1].position.y = (0.088 - root.position.y) / root.scale.y
     },
   }
+}
+
+// Desk markers are modeled objects. The screen-space target remains easy
+// to activate even when zoomed out, and follows the desk as the camera pans.
+export function postMarker(review: boolean) {
+  const a = new T.Group()
+  if (review) {
+    box(a, '#bc7233', 0, 0, 0, 0.805, 0.566, 0.136, 0.061)
+    box(a, '#ffd678', 0, 0, 0.071, 0.764, 0.513, 0.045, 0.021)
+    for (const i of [-1, 1]) {
+      rod(a, '#af602b', [i * 0.357, 0.192, 0.105], [0, -0.059, 0.105], 0.025)
+      rod(a, '#eda14d', [i * 0.357, -0.2, 0.105], [i * 0.107, -0.003, 0.105], 0.019)
+    }
+    ball(a, '#db6838', 0, -0.045, 0.134, 0.083, 0.083, 0.033)
+  } else {
+    ball(a, '#d75b3e', 0, 0, 0, 0.328, 0.328, 0.112)
+    box(a, white, 0, 0.076, 0.114, 0.071, 0.256, 0.036, 0.016)
+    ball(a, white, 0, -0.135, 0.115, 0.045)
+  }
+  return luminous(a)
 }

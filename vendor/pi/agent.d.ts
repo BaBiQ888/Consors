@@ -17,7 +17,7 @@ export class Agent {
         label: string
         description: string
         parameters: object
-        execute: (id: string, args: { source: string }) => Promise<object>
+        execute: (id: string, args: Record<string, unknown>) => Promise<object>
       }>
     }
     streamFn: (

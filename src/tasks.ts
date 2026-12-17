@@ -1,3 +1,4 @@
+import { unpack } from './audit'
 import { reserved } from './project'
 import { addTask, log, uid, type Company, type Task } from './model'
 import { validateSource, type Material, type Work } from './work'
@@ -18,7 +19,7 @@ export class WorkQueue {
     const team = s.companies.find((v) => v.id === s.active)!
     const staff = team.staff.find((y) => y.id === a.owner)
     if (!staff) throw Error('当前员工已变更')
-    const label = a.engine === 'model' ? gateway()?.model : '本地摘录'
+    const label = a.engine === 'model' ? gateway()?.model : a.audit ? '本地核查' : '本地摘录'
     if (!label) throw Error('没有连接模型服务')
     if (!a.prompt || a.prompt.length > 1200) throw Error('请填写 1 到 1200 字的工作要求')
     if (
@@ -36,15 +37,18 @@ export class WorkQueue {
       (retry && (!t.work || !['blocked', 'stopped', 'failed'].includes(t.state)))
     )
       throw Error('任务已改变，请重新选择')
-    if (retry && t.state !== 'blocked') t.round++
+    if (retry && (t.state !== 'blocked' || t.work?.step === '待补资料')) t.round++
     const taskKey = key(team.id, id)
     const scope = { company: team.id, owner: t.owner, task: id, source: a.source.id }
     const work: Work = {
+      audit: a.audit,
       engine: a.engine,
       prompt: a.prompt,
       name: label,
       sourceName: a.source.name,
-      sourceSize: a.source.text.length,
+      sourceSize: a.audit
+        ? unpack(a.source).reduce((size, doc) => size + doc.text.length, 0)
+        : a.source.text.length,
       attempt: uid(),
       step: '授权检查',
       trace: [],
@@ -67,7 +71,7 @@ export class WorkQueue {
       s,
       {
         id: work.attempt,
-        kind: 'private',
+        kind: a.audit ? 'audit' : 'private',
         target: id,
         scope,
         source: a.source,
