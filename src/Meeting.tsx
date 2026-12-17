@@ -1,3 +1,4 @@
+import { SystemNotice } from './AgentSettings'
 import { currentVersion, headline } from './review'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -166,6 +167,7 @@ function Handoffs({ p }: { p: Project }) {
   )
 }
 type RoomProps = {
+  c: Company
   status?: { label: string; text: string }
   p: Project
   now: number
@@ -175,14 +177,18 @@ type RoomProps = {
   cancel: () => void
   files: () => void
 }
-export function ProjectRoom({ p, status, now, ask, change, decide, cancel, files }: RoomProps) {
+export function ProjectRoom({ c, p, status, now, ask, change, decide, cancel, files }: RoomProps) {
   const [tab, setTab] = useState('群聊')
   const [target, to] = useState<Role | 'all'>('all'),
     [challenge, setChallenge] = useState(false),
     [msg, setMsg] = useState('')
   const feed = useRef<HTMLDivElement>(null)
   const isMeeting = meeting(p)
-  const info = gateway()
+  const speaker = p.members[target === 'all' ? 'lead' : target].id
+  const info = gateway(
+    c.staff.find((s) => s.id === speaker),
+    'meeting',
+  )
   const [useModel, setModel] = useState(false)
   useLayoutEffect(() => {
     if (tab === '群聊' && feed.current) feed.current.scrollTop = feed.current.scrollHeight
@@ -338,6 +344,7 @@ export function ProjectRoom({ p, status, now, ask, change, decide, cancel, files
               <ArrowUp size={17} />
             </button>
           </div>
+          {p.stage === 'meeting' && <SystemNotice system={info?.system} />}
           {info && p.stage === 'meeting' && (
             <label className="grant reply-consent">
               <input type="checkbox" checked={useModel} onChange={(e) => setModel(e.target.checked)} />

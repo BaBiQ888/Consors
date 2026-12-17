@@ -1,3 +1,4 @@
+import { validAgent, type Profile } from './agent'
 import {
   occupiedBy,
   participants,
@@ -15,6 +16,7 @@ import { type Project, reserved, tickMeetings, interruptProjects, validProjects 
 import { isReceipt, type Work } from './work'
 export type Point = { x: number; z: number }
 export type Staff = {
+  agent?: Profile
   persona?: Persona
   memory?: Memory
   grade?: (typeof grades)[number]
@@ -318,6 +320,7 @@ export function restore(raw: string, existing: Company[]): Company {
   if (new Set(c.staff.map((y) => y.seat)).size !== c.staff.length) return fail()
   for (const e of c.staff) {
     if (
+      (e.agent !== undefined && !validAgent(e.agent)) ||
       !str(e.name, 10) ||
       !str(e.role, 20) ||
       !c.depts.includes(e.dept) ||

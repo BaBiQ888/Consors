@@ -1,3 +1,4 @@
+import { SystemNotice } from './AgentSettings'
 import { occupiedBy } from './people'
 import { activePreference, openings, preferenceSource } from './review'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -280,14 +281,27 @@ export function ProjectForm({
   )
 }
 
-export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch; error: string }) {
+export function DecisionForm({
+  c,
+  p,
+  launch,
+  error,
+}: {
+  c: Company
+  p: Project
+  launch: Launch
+  error: string
+}) {
   const needsCase = requiresCase(p)
   const [waivedCase, waive] = useState(false)
   const [route, choose] = useState<Route>(p.decision?.route || (needsCase ? 'story' : 'feature'))
   const [reason, setReason] = useState(''),
     [evidence, setEvidence] = useState(''),
     [model, setModel] = useState(false)
-  const info = gateway(),
+  const info = gateway(
+      c.staff.find((s) => s.id === p.members.editor.id),
+      'draft_markdown',
+    ),
     retry = p.stage === 'failed',
     designOnly = !!p.tasks?.editor.output
   const defaultReason =
@@ -405,6 +419,7 @@ export function DecisionForm({ p, launch, error }: { p: Project; launch: Launch;
           </label>
         </>
       )}
+      {!designOnly && <SystemNotice system={info?.system} />}
       {!designOnly &&
         (info ? (
           <label className="grant">

@@ -325,8 +325,8 @@ test('offline release does not mislabel model availability or send pending tasks
   await ui.click('重新提交')
   assert.equal(ui.d.querySelector('[aria-label="参考资料"]').value, '')
 })
-function mockGateway() {
-  const settings = config({ CONSORS_MODEL: 'local-test' })
+function mockGateway(env = {}) {
+  const settings = config({ CONSORS_MODEL: 'local-test', ...env })
   const pending = []
   const handle = createHandler(
     settings,
@@ -1360,4 +1360,229 @@ test('M7 model style is opt-in per attempt, transmits only preset instructions a
   assert.doesNotMatch(bridge.pending[1].request.messages[1].content, /每组最多两条|工作风格为/)
   bridge.complete(1, '已整理')
   await wait()
+})
+
+test('M8 profile permissions and prompt persist after a staff edit and only control this employee', async (t) => {
+  const ui = await run(t)
+  await ui.click('查看阿言')
+  await ui.click('AI 设置')
+  await choose(ui, '员工模型', 'local')
+  await ui.click('使用岗位模板')
+  ui.d.querySelector('[aria-label="原文核查"]').click()
+  await wait()
+  await ui.click('保存 AI 设置')
+  await ui.click('编辑档案')
+  await ui.click('保存档案')
+  const s = ui.company().staff[2]
+  assert.equal(s.agent.model, null)
+  assert.match(s.agent.system, /内容编辑/)
+  assert.ok(!s.agent.tools.includes('cite_lines'))
+  const next = await run(t, ui.state(), mockGateway())
+  await next.click('查看阿言')
+  await next.click('私聊交付')
+  await next.click('模型写作')
+  assert.match(next.d.querySelector('dialog').textContent, /仅允许本地/)
+  await next.click('资料核查')
+  assert.match(next.d.querySelector('dialog').textContent, /未开启/)
+  await next.click('自主处理')
+  assert.equal(next.d.querySelector('[aria-label="决策方式"]'), null)
+  assert.doesNotMatch(next.d.querySelector('.chat-hint').textContent, /原文核查/)
+  await choose(next, '私聊员工', next.company().staff[1].id)
+  assert.match(next.d.querySelector('.chat-hint').textContent, /原文核查/)
+  assert.equal(next.d.querySelector('[aria-label="决策方式"]').value, 'extract')
+})
+test('M8 local autonomous work records a decision and carries only proposed work into a fresh team authorization', async (t) => {
+  const ui = await run(t)
+  await ui.click('私聊交付')
+  await ui.click('自主处理')
+  await ui.click('载入示例')
+  await confirmAudit(ui)
+  assert.match(ui.d.querySelector('.agent-choice').textContent, /原文核查/)
+  assert.equal(ui.company().tasks[0].work.citations.length, 2)
+  await ui.click('查看阿言')
+  await ui.click('私聊交付')
+  await ui.click('自主处理')
+  await ui.click('载入示例')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('建议分工')
+  await confirmAudit(ui)
+  assert.equal(ui.company().tasks.length, 2)
+  assert.equal(ui.company().tasks[0].work.auto.decision.tool, 'plan_team')
+  await ui.click('按建议派工')
+  assert.equal(ui.all('.plan-row').length, 5)
+  assert.equal(ui.d.querySelector('[aria-label="派工资料"]').value, '')
+  assert.equal(ui.d.querySelector('.plan-confirm input').checked, false)
+  assert.ok(ui.btn('确认团队派工').disabled)
+  typeInto(ui, '[aria-label="派工资料"]', '团队决定发布首页。小王提交文案。授权仍待确认。')
+  await wait()
+  await launchMission(ui)
+  assert.equal(ui.company().tasks[0].work.parts.length, 4)
+  assert.equal(ui.company().tasks[0].state, 'review')
+})
+test('M8 model chooses an authorized tool once, changing mode resets consent and prompts never follow a different employee', async (t) => {
+  const b = mockGateway({ CONSORS_MODELS: 'writer,reader' })
+  const ui = await run(t, undefined, b)
+  await ui.click('查看阿言')
+  await ui.click('AI 设置')
+  await choose(ui, '员工模型', 'model:reader')
+  typeInto(ui, '[aria-label="系统提示词"]', '请对照原文复核发布日期。')
+  ui.d.querySelector('[aria-label="模型写稿与返工"]').click()
+  await wait()
+  await ui.click('保存 AI 设置')
+  await ui.click('私聊交付')
+  await ui.click('自主处理')
+  await ui.click('载入示例')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await choose(ui, '决策方式', 'model')
+  assert.match(ui.d.querySelector('.system-note').textContent, /发布日期/)
+  assert.equal(b.pending.length, 0)
+  await confirmAudit(ui)
+  const sent = b.pending[0].request
+  assert.equal(sent.model, 'reader')
+  assert.match(sent.messages[0].content, /复核发布日期/)
+  assert.equal(
+    sent.tools.some((t) => t.function.name === 'draft_markdown'),
+    false,
+  )
+  b.pending[0].resolve(
+    Response.json({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            tool_calls: [
+              { type: 'function', function: { name: 'cite_lines', arguments: '{"lines":["1:5"]}' } },
+            ],
+          },
+        },
+      ],
+      usage: { prompt_tokens: 24, completion_tokens: 9 },
+    }),
+  )
+  await wait()
+  await wait()
+  const w = ui.company().tasks[0].work
+  assert.equal(w.auto.decision.tool, 'cite_lines')
+  assert.equal(w.citations[0].line, 5)
+  assert.equal(w.usage.output, 9)
+  await ui.click('查看阿禾')
+  await ui.click('私聊交付')
+  await ui.click('模型写作')
+  await ui.click('载入示例')
+  await confirmAudit(ui)
+  assert.equal(b.pending[1].request.model, 'local-test')
+  assert.doesNotMatch(JSON.stringify(b.pending[1].request), /复核发布日期/)
+  b.complete(1, '草稿')
+  await wait()
+})
+
+test('M8 a named speaker, author and revision request each use their own model and instructions', async (t) => {
+  const b = mockGateway({ CONSORS_MODELS: 'art,editor' })
+  const ui = await run(t, undefined, b)
+  for (const [name, model, system] of [
+    ['阿禾', 'art', '只讨论排版'],
+    ['阿言', 'editor', '先写结论'],
+  ]) {
+    await ui.click('查看' + name)
+    await ui.click('AI 设置')
+    await choose(ui, '员工模型', 'model:' + model)
+    typeInto(ui, '[aria-label="系统提示词"]', system)
+    await wait()
+    await ui.click('保存 AI 设置')
+  }
+  await convene(ui)
+  await choose(ui, '点名', 'designer')
+  typeInto(ui, '[aria-label="群聊消息"]', '封面怎么做？')
+  await wait()
+  ui.d.querySelector('.reply-consent input').click()
+  await wait()
+  await ui.click('发送消息')
+  assert.equal(b.pending[0].request.model, 'art')
+  assert.match(b.pending[0].request.messages[0].content, /只讨论排版/)
+  b.complete(0, '封面可以用三步流程。')
+  await wait()
+  await wait()
+  await ui.click('CEO 拍板')
+  assert.match(ui.d.querySelector('dialog .system-note').textContent, /先写结论/)
+  ui.d.querySelector('dialog .grant input').click()
+  await wait()
+  await ui.click('确认并派工')
+  b.complete(1, '# 小步交付\n\n正文示例。')
+  await wait()
+  await wait()
+  await ui.click('查看交付')
+  await ui.click('批注返工')
+  await choose(ui, '返工方式', 'model')
+  typeInto(ui, '[aria-label="给编辑的批注"]', '修改开头')
+  await wait()
+  ui.d.querySelector('dialog .grant input').click()
+  await wait()
+  await ui.click('提交返工')
+  b.complete(2, '# 小步交付\n\n新开头。')
+  await wait()
+  await wait()
+  for (const { request } of b.pending.slice(1)) {
+    assert.equal(request.model, 'editor')
+    assert.match(request.messages[0].content, /先写结论/)
+    assert.doesNotMatch(JSON.stringify(request), /只讨论排版/)
+  }
+  assert.equal(ui.company().projects[0].review.versions[1].engine, 'editor')
+})
+test('M8 hosted autonomous choice comes back after a closed page and a fresh grant is needed to resume', async (t) => {
+  const b = dutyBridge(t, true)
+  const ui = await run(t, undefined, b)
+  await ui.click('私聊交付')
+  await ui.click('自主处理')
+  await ui.click('载入示例')
+  await choose(ui, '决策方式', 'model')
+  await confirmAudit(ui)
+  assert.equal(b.calls.length, 0)
+  await ui.click('阿言 · 等待额度')
+  await ui.click('调整预算')
+  ui.val('calls', '1')
+  await ui.click('保存预算')
+  await ui.click('继续本次授权')
+  await wait()
+  const save = ui.state()
+  ui.w.close()
+  b.calls[0].resolve(
+    Response.json({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            tool_calls: [
+              {
+                type: 'function',
+                function: { name: 'request_material', arguments: '{"reason":"missing"}' },
+              },
+            ],
+          },
+        },
+      ],
+      usage: { prompt_tokens: 80, completion_tokens: 20 },
+    }),
+  )
+  await wait()
+  const back = await run(t, save, b)
+  await back.advance(2000)
+  const first = back.company().tasks[0]
+  assert.equal(first.work.auto.decision.tool, 'request_material')
+  assert.equal(first.work.step, '待补资料')
+  assert.equal(first.state, 'blocked')
+  await back.click('阿言 · 待补资料')
+  await back.click('补充资料')
+  assert.equal(back.d.querySelector('[aria-label="参考资料"]').value, '')
+  assert.ok(!back.d.querySelector('.grant input').checked)
+  await choose(back, '决策方式', 'extract')
+  await back.click('载入示例')
+  await confirmAudit(back)
+  await back.advance(2000)
+  const next = back.company().tasks[0]
+  assert.equal(next.id, first.id)
+  assert.equal(next.state, 'review', next.work.message)
+  assert.equal(next.work.auto.decision.tool, 'cite_lines')
+  assert.equal(b.calls.length, 1)
 })

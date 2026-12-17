@@ -1,3 +1,4 @@
+import { profileOf, validateAccess, toolNames } from './agent'
 import {
   occupiedBy,
   participants,
@@ -29,6 +30,10 @@ export class WorkQueue {
     const team = s.companies.find((v) => v.id === s.active)!
     const staff = team.staff.find((y) => y.id === a.owner)
     if (!staff) throw Error('当前员工已变更')
+    if (a.auto && (a.audit || a.plan)) throw Error('请确认自主处理方式')
+    const kind = a.auto ? 'agent' : a.audit ? 'audit' : a.plan ? 'mission' : 'private'
+    const profile = profileOf(staff)
+    validateAccess(profile, kind, a.engine)
     if (a.plan !== undefined) {
       if (a.engine !== 'extract' || a.audit || !a.authorized || !validPlan(a.plan, a.owner))
         throw Error('请确认团队分工与本次授权')
@@ -42,10 +47,12 @@ export class WorkQueue {
     const label = a.plan
       ? '本地团队简报'
       : a.engine === 'model'
-        ? gateway()?.model
-        : a.audit
-          ? '本地核查'
-          : '本地摘录'
+        ? gateway(staff)?.model
+        : a.auto
+          ? '本地自主处理'
+          : a.audit
+            ? '本地核查'
+            : '本地摘录'
     if (!label) throw Error('没有连接模型服务')
     if (!a.prompt || a.prompt.length > 1200) throw Error('请填写 1 到 1200 字的工作要求')
     if (reserved(team, a.owner) || team.tasks.some((y) => occupiedBy(y, a.owner)))
@@ -69,6 +76,7 @@ export class WorkQueue {
     const taskKey = key(team.id, id)
     const scope = { company: team.id, owner: t.owner, task: id, source: a.source.id }
     const work: Work = {
+      auto: a.auto ? { tools: toolNames(profile, a.engine) } : undefined,
       plan: a.plan,
       style: !a.plan && !a.audit && (a.engine === 'extract' || withStyle) ? styleOf(staff) : undefined,
       audit: a.audit,
@@ -105,7 +113,8 @@ export class WorkQueue {
         ...(a.plan
           ? { kind: 'mission' as const, plan: a.plan }
           : {
-              kind: a.audit ? ('audit' as const) : ('private' as const),
+              kind: a.auto ? ('agent' as const) : a.audit ? ('audit' as const) : ('private' as const),
+              profile: a.engine === 'model' ? profile : { ...profile, system: '' },
               style: a.engine === 'extract' ? work.style : undefined,
             }),
         target: id,
@@ -130,6 +139,7 @@ export class WorkQueue {
     t.state = 'stopped'
     t.work.finished = Date.now()
     delete t.work.parts
+    if (t.work.auto) delete t.work.auto.decision
     t.work.step = '已停止'
     t.work.message = '任务已停止，本次授权失效。'
     log(c, '已停止「' + t.title + '」')

@@ -1,0 +1,202 @@
+import { useState } from 'react'
+import {
+  BookOpen,
+  Check,
+  ChevronRight,
+  FilePenLine,
+  FileSearch,
+  ListTree,
+  MessagesSquare,
+  SlidersHorizontal,
+  ShieldCheck,
+} from 'lucide-react'
+import type { Staff } from './model'
+import { abilities, access, profileOf, defaults, type Profile } from './agent'
+import { gateway } from './pi'
+import { personality, personalities } from './people'
+import Avatar from './Avatar'
+
+const hints = {
+  build_brief: '按原文摘编要点、行动和风险',
+  cite_lines: '选取原文行号并核对出处',
+  plan_team: '向你提交分工建议，等你派工',
+  draft_markdown: '用模型交付私聊稿、项目正文和修改稿',
+  meeting: '在选题会上用模型回答提问',
+}
+const icons = {
+  build_brief: BookOpen,
+  cite_lines: FileSearch,
+  plan_team: ListTree,
+  draft_markdown: FilePenLine,
+  meeting: MessagesSquare,
+}
+
+export function AgentEntry({ staff, open }: { staff: Staff; open: () => void }) {
+  const p = profileOf(staff)
+  return (
+    <button className="agent-entry" aria-label="AI 设置" onClick={open}>
+      <SlidersHorizontal size={17} />
+      <span>
+        <b>AI 设置</b>
+        <small>
+          {p.model === null ? '仅限本地' : gateway(staff)?.model || (p.model ? '模型不可用' : '本地 Pi')}{' '}
+          · {p.tools.length} 项权限
+        </small>
+      </span>
+      <ChevronRight size={16} />
+    </button>
+  )
+}
+export function AgentSettings({
+  staff,
+  save,
+  error,
+}: {
+  staff: Staff
+  save: (p: Profile) => void
+  error: string
+}) {
+  const [p, update] = useState(() => profileOf(staff))
+  const info = gateway()
+  const fixed = p.model !== null && !!p.model
+  const missing = fixed && !info?.models.includes(p.model!)
+  const blocked = p.model === null
+  const seed =
+    '你是' +
+    staff.dept +
+    '的' +
+    staff.role +
+    '。' +
+    personalities[personality(staff)].habit +
+    '请用简短、可核对的中文回答。遇到不确定的事实，说明还缺什么资料。'
+  return (
+    <form
+      className="agent-settings"
+      onSubmit={(ev) => {
+        ev.preventDefault()
+        save({ ...p, system: p.system.trim() })
+      }}
+    >
+      <div className="agent-columns">
+        <section>
+          <div className="agent-id">
+            <Avatar look={staff.look} size={47} />
+            <div>
+              <strong>{staff.name}</strong>
+              <small>
+                {staff.dept} · {staff.role}
+              </small>
+            </div>
+          </div>
+          <label>
+            模型选择
+            <select
+              aria-label="员工模型"
+              value={blocked ? 'local' : fixed ? 'model:' + p.model : 'default'}
+              onChange={(e) =>
+                update({
+                  ...p,
+                  model:
+                    e.target.value === 'local'
+                      ? null
+                      : e.target.value === 'default'
+                        ? ''
+                        : e.target.value.slice(6),
+                })
+              }
+            >
+              <option value="default">跟随公司 · {info?.model || '未配置模型'}</option>
+              <option value="local">仅限本地 Pi · 禁止调用模型</option>
+              {missing && <option value={'model:' + p.model}>不可用 · {p.model}</option>}
+              {info?.models.map((m) => (
+                <option key={m} value={'model:' + m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small className={missing ? 'error' : ''}>
+            {blocked
+              ? '保留本地工具，停用该员工的全部模型调用。'
+              : missing
+                ? '该模型已移除。重新选择前只可本地处理。'
+                : info
+                  ? '模型请求将发往 ' + info.destination
+                  : '当前可用本地规则。配置本机服务后可在这里选模型。'}
+          </small>
+          <div className="line">
+            <b>系统提示词</b>
+            <button type="button" className="link" onClick={() => update({ ...p, system: seed })}>
+              使用岗位模板
+            </button>
+          </div>
+          <textarea
+            rows={5}
+            aria-label="系统提示词"
+            maxLength={1200}
+            value={p.system}
+            placeholder="例如，先写结论，再标出依据。资料不足时向我提问。"
+            onChange={(e) => update({ ...p, system: e.target.value })}
+          />
+          <small>仅在授权模型调用时发送，随公司存档导出。请勿填写密钥。{p.system.length} / 1,200</small>
+        </section>
+        <section className="agent-tools">
+          <div className="line">
+            <b>工具权限</b>
+            <small>
+              已开启 {p.tools.length} / {abilities.length}
+            </small>
+          </div>
+          {abilities.map((key) => {
+            const Icon = icons[key]
+            const on = p.tools.includes(key)
+            return (
+              <label key={key} className={on ? 'enabled' : ''}>
+                <Icon size={17} />
+                <span>
+                  {access[key]}
+                  <small>{hints[key]}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  aria-label={access[key]}
+                  checked={on}
+                  onChange={() =>
+                    update({ ...p, tools: on ? p.tools.filter((v) => v !== key) : [...p.tools, key] })
+                  }
+                />
+              </label>
+            )
+          })}
+          <small>员工始终可以请求补资料。每次派工都要单独授权，修改设置只影响新任务。</small>
+        </section>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="line agent-save">
+        <button className="link" type="button" onClick={() => update(defaults())}>
+          恢复默认
+        </button>
+        <button className="primary" type="submit">
+          <Check />
+          保存 AI 设置
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export function SystemNotice({ system }: { system?: string }) {
+  return system ? (
+    <details className="system-note">
+      <summary>
+        <ShieldCheck size={14} />
+        本次将发送员工系统提示词
+      </summary>
+      <p>{system}</p>
+    </details>
+  ) : null
+}

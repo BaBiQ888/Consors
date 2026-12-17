@@ -156,6 +156,7 @@ export function ProjectFiles({ compare, c, p, error, change, send, stop, clearEr
   if (v && (mode === 'edit' || mode === 'revise'))
     return (
       <RevisionForm
+        staff={c.staff.find((s) => s.id === p.members.editor.id)!}
         base={v}
         earlier={prior}
         editing={mode === 'edit'}

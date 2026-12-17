@@ -1,9 +1,11 @@
+import { SystemNotice } from './AgentSettings'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Check, Send } from 'lucide-react'
 import { headline, openings, reviseLocally, type Version, type Feedback } from './review'
 import { gateway } from './pi'
 
 type Props = {
+  staff: import('./model').Staff
   base: Version
   editing: boolean
   earlier?: Feedback
@@ -12,8 +14,8 @@ type Props = {
   save: (body: string, note: string) => void
   send: (feedback: Feedback, authorized: boolean) => void
 }
-export function RevisionForm({ base, editing, earlier, error, back, save, send }: Props) {
-  const info = gateway()
+export function RevisionForm({ staff, base, editing, earlier, error, back, save, send }: Props) {
+  const info = gateway(staff, 'draft_markdown')
   const [body, setBody] = useState(base.body),
     [authorized, allow] = useState(false)
   const [form, setForm] = useState<Feedback>(
@@ -150,6 +152,7 @@ export function RevisionForm({ base, editing, earlier, error, back, save, send }
               />
             </label>
           )}
+          {model && <SystemNotice system={info?.system} />}
           {model ? (
             info ? (
               <label className="grant">

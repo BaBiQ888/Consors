@@ -1,0 +1,196 @@
+.agent-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  width: 100%;
+  border: 1px solid #cfdfd3;
+  color: var(--green);
+  background: #f8faf4;
+  border-radius: 13px;
+  margin: 12px 0;
+  text-align: left;
+}
+.agent-entry:hover {
+  background: #ebf3e7;
+}
+.agent-entry span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.agent-entry small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+dialog[aria-label='员工 AI 设置'] {
+  width: min(780px, 95vw);
+}
+.agent-settings {
+  gap: 17px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.agent-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  gap: 25px;
+}
+.agent-columns section {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.agent-settings small,
+.agent-choice small {
+  display: block;
+  font-size: 12px;
+  color: #66786d;
+  line-height: 1.6;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.agent-id {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 3px;
+}
+.agent-id strong {
+  font-size: 17px;
+}
+.agent-tools {
+  background: #f3f5ee;
+  border-radius: 19px;
+  padding: 15px;
+}
+.agent-settings .agent-tools {
+  gap: 8px;
+}
+.agent-tools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid #e3e7dd;
+  border-radius: 12px;
+  background: #fafaf7;
+  color: #67796d;
+  cursor: pointer;
+}
+.agent-tools .enabled {
+  background: #fffffb;
+  color: #225744;
+  border-color: #dbe6db;
+}
+.agent-tools label span {
+  flex: 1;
+}
+.agent-tools label small {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.agent-tools label input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+}
+.agent-tools .line {
+  margin-bottom: 4px;
+}
+.agent-save {
+  border-top: 1px solid #dce3d7;
+  padding-top: 14px;
+}
+.agent-settings textarea {
+  line-height: 1.65;
+  flex: 1;
+  min-height: 120px;
+}
+.agent-settings .link {
+  font-size: 12px;
+}
+.agent-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.agent-presets button {
+  border-radius: 9px;
+  background: #e8f1e6;
+  padding: 5px 9px;
+  color: var(--green);
+}
+.agent-presets button:hover {
+  background: #d5e8da;
+}
+.system-note {
+  font-size: 12px;
+  border-radius: 10px;
+  background: #fff3df;
+  line-height: 1.6;
+  color: #765631;
+  overflow-wrap: anywhere;
+  padding: 7px 10px;
+}
+.system-note summary {
+  cursor: pointer;
+}
+.system-note svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.system-note p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+.agent-choice {
+  background: #ecf3ea;
+  border: 1px solid #dae5d8;
+  padding: 12px;
+  border-radius: 14px;
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+}
+.agent-choice b {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--green);
+}
+.agent-choice strong {
+  font-size: 17px;
+  margin: 3px 0;
+}
+.agent-choice p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 715px) {
+  .agent-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog[aria-label='员工 AI 设置'] .modal-inner {
+    padding: 17px;
+  }
+  .work-form .engines button {
+    font-size: 12px;
+    padding: 3px 1px;
+  }
+  .work-form .engines button svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .work-form .engines {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,3 +1,4 @@
+import { actions } from './agent'
 import { skills } from './people'
 import { execute, type Ticket, type Checkpoint, type Delivery } from './execution'
 import { log } from './journal'
@@ -40,7 +41,7 @@ export function settle(
 ) {
   const { id, kind, target } = ref
   const output = result?.output
-  if (kind === 'mission' || kind === 'private' || kind === 'audit') {
+  if (kind === 'agent' || kind === 'mission' || kind === 'private' || kind === 'audit') {
     const t = c.tasks.find((x) => x.id === target)
     if (!t || t.state !== 'doing' || t.work?.attempt !== id) return
     const w = t.work
@@ -53,6 +54,15 @@ export function settle(
       log(c, staff + ' 的任务' + w.step)
       return
     }
+    if (kind === 'agent' && w.auto && output.decision) {
+      w.auto.decision = output.decision
+      w.trace.push(
+        '读取资料',
+        w.engine === 'model' ? '模型选择工具' : '本地规则选择工具',
+        actions[output.decision.tool],
+      )
+      if (output.citations) w.trace.push('核对行号')
+    }
     if (kind === 'audit' && output.trace) w.trace.push(...output.trace)
     if (kind === 'mission' && w.plan && output.parts) {
       w.parts = output.parts
@@ -63,7 +73,7 @@ export function settle(
         )
       w.trace.push(output.need ? '等待补充材料' : w.plan.lead.name + ' 汇总交付')
     }
-    if ((kind === 'audit' || kind === 'mission') && output.need) {
+    if ((kind === 'agent' || kind === 'audit' || kind === 'mission') && output.need) {
       t.state = 'blocked'
       w.step = '待补资料'
       w.message = output.body
@@ -74,7 +84,7 @@ export function settle(
     t.state = 'review'
     w.step = '等待验收'
     w.body = output.body
-    if (kind === 'audit') w.citations = output.citations
+    if (kind === 'audit' || kind === 'agent') w.citations = output.citations
     w.usage = output.usage
     w.trace.push('已提交 Markdown')
     log(c, staff + ' 提交了「' + t.title + '」')

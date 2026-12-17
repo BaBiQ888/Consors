@@ -1,3 +1,4 @@
+import { validAutonomy, type Decision, type Autonomy } from './agent'
 import type { AssignmentPlan, PartResult, Style } from './people'
 // Persistent work receipts contain the deliverable, never the input buffer or a live grant.
 export type Scope = { company: string; task: string; owner: string; source: string }
@@ -6,6 +7,7 @@ export type Engine = 'extract' | 'model'
 export type Usage = { input: number | null; output: number | null }
 export type Citation = { file: number; name: string; line: number; text: string }
 export type Work = {
+  auto?: Autonomy
   plan?: AssignmentPlan
   parts?: PartResult[]
   style?: Style
@@ -38,6 +40,7 @@ export type Work = {
   finished?: number
 }
 export type Output = {
+  decision?: Decision
   parts?: PartResult[]
   body: string
   usage: Usage
@@ -118,6 +121,7 @@ export function isReceipt(work: Work, state: string) {
     n === null || (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)
   if (
     !work ||
+    !validAutonomy(work, state) ||
     (work.audit !== undefined && typeof work.audit !== 'boolean') ||
     !['extract', 'model'].includes(work.engine) ||
     !stageNames.includes(work.step) ||
@@ -141,7 +145,7 @@ export function isReceipt(work: Work, state: string) {
   if (work.citations !== undefined) {
     const refs = work.citations
     if (
-      !work.audit ||
+      (!work.audit && work.auto?.decision?.tool !== 'cite_lines') ||
       !['review', 'done'].includes(state) ||
       !Array.isArray(refs) ||
       refs.length < 1 ||

@@ -1,3 +1,7 @@
+import { toolNames, profileOf, type Profile, type Ability } from './agent'
+import { checkedCall, permittedTools, runDecision, localCall } from './decide'
+import type { Staff } from './model'
+import type { Style } from './people'
 import { auditTools, choice, report, selectLocal, unpack } from './audit'
 import { Agent } from '../vendor/pi/agent.js'
 import { AssistantMessageEventStream } from '../vendor/pi/event-stream.js'
@@ -13,13 +17,33 @@ import {
   type Usage,
 } from './work'
 
-export type ModelInfo = { model: string; destination: string; token: string }
-export type ModelRequest = { prompt: string; source: string; role: string; audit?: boolean }
+export type ModelInfo = {
+  model: string
+  models: string[]
+  destination: string
+  token: string
+  system: string
+}
+export type ModelRequest = {
+  prompt: string
+  source: string
+  role: string
+  audit?: boolean
+  auto?: boolean
+  profile?: Profile
+  reply?: boolean
+}
 export type Generator = (req: ModelRequest, signal: AbortSignal) => Promise<Output>
-export function gateway(): ModelInfo | null {
+export function gateway(staff?: Staff, capability?: Ability): ModelInfo | null {
+  if (typeof document === 'undefined') return null
   const data = document.querySelector<HTMLMetaElement>('meta[name="consors-gateway"]')?.dataset
   if (!data?.token || !data?.model || !data?.destination) return null
-  return { model: data.model, destination: data.destination, token: data.token }
+  const models: string[] = data.models ? JSON.parse(data.models) : [data.model]
+  const p = staff ? profileOf(staff) : undefined
+  if (p && (p.model === null || (capability && !p.tools.includes(capability)))) return null
+  const model = p?.model || data.model
+  if (!models.includes(model)) return null
+  return { model, models, system: p?.system || '', destination: data.destination, token: data.token }
 }
 export const invoke: Generator = async (input, signal) => {
   const info = gateway()
@@ -52,12 +76,16 @@ export type Job = {
   signal: AbortSignal
   step: (phase: Work['step']) => void
   audit?: boolean
+  auto?: boolean
+  profile?: Profile
+  style?: Style
+  reply?: boolean
   appendSource?: boolean
   compose?: (source: Material) => string
   generate?: Generator
 }
-// First turn reads only the granted snapshot. An audit may take one more
-// tool turn, constrained to line references or a request for more material.
+// Read one grant. Audit and autonomous runs get one more scoped tool call.
+// The final turn displays that result without asking the model again.
 export async function runPi(job: Job): Promise<Output> {
   const { scope, signal, engine } = job
   const trace: Work['step'][] = []
@@ -65,6 +93,10 @@ export async function runPi(job: Job): Promise<Output> {
     trace.push(name)
     job.step(name)
   }
+  const guided = job.audit || job.auto
+  const allowed = job.auto && job.profile ? toolNames(job.profile, engine) : []
+  const tools = job.auto ? permittedTools(allowed) : job.audit ? auditTools : []
+  let decision: Output['decision']
   let need = false
   let citations: Output['citations']
   const model = {
@@ -108,34 +140,37 @@ export async function runPi(job: Job): Promise<Output> {
             }
           },
         },
-        ...(job.audit
-          ? auditTools.map((tool) => ({
-              ...tool,
-              label: tool.name === 'cite_lines' ? '核对原文行号' : '请 CEO 补资料',
-              execute: async (_id: string, args: Record<string, unknown>) => {
-                signal.throwIfAborted()
-                const action = choice({ name: tool.name, arguments: args })
-                const result = report(unpack(job.grant.read(scope)), job.prompt, action)
-                need = result.need
-                citations = result.citations
-                step(need ? '待补资料' : '核对行号')
-                return { content: [{ type: 'text', text: result.body }], details: { need } }
-              },
-            }))
-          : []),
+        ...tools.map((tool) => ({
+          ...tool,
+          label: tool.name === 'cite_lines' ? '核对原文行号' : '请 CEO 补资料',
+          execute: async (_id: string, args: Record<string, unknown>) => {
+            signal.throwIfAborted()
+            const origin = job.grant.read(scope)
+            const call = { name: tool.name, arguments: args }
+            const result: Pick<Output, 'decision' | 'need' | 'body' | 'citations'> = job.auto
+              ? runDecision(origin, job.prompt, checkedCall(call, allowed), job.style)
+              : report(unpack(origin), job.prompt, choice(call))
+            decision = result.decision
+            need = !!result.need
+            citations = result.citations
+            if (need) step('待补资料')
+            else if (citations) step('核对行号')
+            return { content: [{ type: 'text', text: result.body }], details: { need } }
+          },
+        })),
       ],
     },
     streamFn: async (_model, context, options) => {
       signal.throwIfAborted()
       const stream = new AssistantMessageEventStream()
       const first = turn++ === 0
-      if (turn > (job.audit ? 3 : 2)) throw Error('超出本次任务允许的步骤')
+      if (turn > (guided ? 3 : 2)) throw Error('超出本次任务允许的步骤')
       let content
       if (first) {
         content = [
           { type: 'toolCall', id: 'input', name: 'read_source', arguments: { source: scope.source } },
         ]
-      } else if (job.audit) {
+      } else if (guided) {
         const result = context.messages.at(-1)
         if (!result || result.role !== 'toolResult' || !sourceName) throw Error(missing)
         if (result.isError)
@@ -143,20 +178,29 @@ export async function runPi(job: Job): Promise<Output> {
         const source = result.content[0]?.text
         if (!source) throw Error('核查工具未返回资料')
         if (turn === 2) {
-          const files = unpack({ id: scope.source, name: sourceName, text: source })
+          const doc = { id: scope.source, name: sourceName, text: source }
           let action
           if (engine === 'model') {
             step('请求模型')
             const response = await (job.generate || invoke)(
-              { role: job.role, prompt: job.prompt, source, audit: true },
+              {
+                role: job.role,
+                prompt: job.prompt,
+                source,
+                ...(job.auto ? { auto: true } : { audit: true }),
+                ...(job.profile ? { profile: job.profile } : {}),
+              },
               options.signal,
             )
             signal.throwIfAborted()
             usage = response.usage
-            action = choice(JSON.parse(response.body))
+            const call = JSON.parse(response.body)
+            action = job.auto ? checkedCall(call, allowed) : choice(call)
           } else {
             step('检索原文')
-            action = selectLocal(files, job.prompt)
+            action = job.auto
+              ? localCall(doc, job.prompt, allowed)
+              : selectLocal(unpack(doc), job.prompt)
           }
           content = [{ type: 'toolCall', id: 'decision', ...action }]
         } else {
@@ -177,7 +221,13 @@ export async function runPi(job: Job): Promise<Output> {
         } else {
           step('请求模型')
           const response = await (job.generate || invoke)(
-            { role: job.role, prompt: job.prompt, source },
+            {
+              role: job.role,
+              prompt: job.prompt,
+              source,
+              ...(job.profile ? { profile: job.profile } : {}),
+              ...(job.reply ? { reply: true } : {}),
+            },
             options.signal,
           )
           signal.throwIfAborted()
@@ -196,7 +246,7 @@ export async function runPi(job: Job): Promise<Output> {
         provider: 'consors',
         content,
         timestamp: Date.now(),
-        stopReason: first || (job.audit && turn === 2) ? 'toolUse' : 'stop',
+        stopReason: first || (guided && turn === 2) ? 'toolUse' : 'stop',
         usage: {
           input: usage.input ?? 0,
           output: usage.output ?? 0,
@@ -224,7 +274,11 @@ export async function runPi(job: Job): Promise<Output> {
     const last = agent.state.messages.at(-1)
     if (last?.stopReason !== 'stop' || !last.content[0]?.text)
       throw Error(agent.state.errorMessage || last?.errorMessage || '执行没有完成')
-    return { body: last.content[0].text, usage, ...(job.audit ? { need, trace, citations } : {}) }
+    return {
+      body: last.content[0].text,
+      usage,
+      ...(guided ? { need, trace, citations, ...(decision ? { decision } : {}) } : {}),
+    }
   } finally {
     job.grant.revoke()
     signal.removeEventListener('abort', abort)

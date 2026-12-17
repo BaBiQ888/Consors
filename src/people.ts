@@ -95,7 +95,8 @@ export function career(c: Company, id: string) {
     if (plan) {
       if (plan.lead.id === id) scores.lead++
       for (const p of plan.parts) if (p.member.id === id) scores[p.kind]++
-    } else scores[t.work.audit ? 'risks' : 'facts']++
+    } else if (t.work.auto?.decision?.tool === 'plan_team') scores.lead++
+    else scores[t.work.audit || t.work.auto?.decision?.tool === 'cite_lines' ? 'risks' : 'facts']++
   }
   for (const p of c.projects ?? []) {
     if (p.stage !== 'archived' && !p.review?.approvals.length) continue

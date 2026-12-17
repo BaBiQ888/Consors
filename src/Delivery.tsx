@@ -1,3 +1,6 @@
+import { actions, profileOf, toolNames, validateAccess } from './agent'
+import { SystemNotice } from './AgentSettings'
+import { Waypoints } from 'lucide-react'
 import {
   occupiedBy,
   methods,
@@ -43,7 +46,9 @@ import {
   type Engine,
 } from './work'
 
+const proposalPrompt = '请拆分任务，建议团队分工，整理要点、行动、风险和标题。'
 export type Assignment = {
+  auto?: boolean
   plan?: AssignmentPlan
   shareStyle?: boolean
   audit?: boolean
@@ -62,8 +67,11 @@ type ComposeProps = {
   error: string
 }
 export function Compose({ company, owner, retry, pending, send, error }: ComposeProps) {
-  const info = gateway()
   const [person, setPerson] = useState(retry?.owner || owner)
+  const e = company.staff.find((s) => s.id === person)!
+  const profile = profileOf(e)
+  const info = gateway(e)
+  const [auto, setAuto] = useState(!!retry?.work?.auto)
   const [engine, setEngine] = useState<Engine>(
     retry?.work?.engine === 'model' && info ? 'model' : 'extract',
   )
@@ -77,7 +85,13 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
   const [issue, setIssue] = useState('')
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const e = company.staff.find((s) => s.id === person)!
+  const allowed = toolNames(profile, engine)
+  let denied = ''
+  try {
+    validateAccess(profile, auto ? 'agent' : audit ? 'audit' : 'private', engine)
+  } catch (err) {
+    denied = (err as Error).message
+  }
   const busy = !!reserved(company, person) || company.tasks.some((t) => occupiedBy(t, person))
   function changeMaterial(name: string, text: string) {
     setName(name)
@@ -116,6 +130,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
       setIssue('')
       send({
         owner: person,
+        auto,
         audit,
         shareStyle: share && !audit && engine === 'model',
         source: sourceDoc,
@@ -128,7 +143,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
     }
   }
   return (
-    <form onSubmit={submit} className={audit ? 'work-form is-audit' : 'work-form'}>
+    <form onSubmit={submit} className={audit || auto ? 'work-form is-audit' : 'work-form'}>
       <div className="recipient">
         <Avatar look={e.look} size={46} />
         <div>
@@ -141,6 +156,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
             value={person}
             onChange={(ev) => {
               setPerson(ev.target.value)
+              if (audit || auto) setEngine('extract')
               shareStyle(false)
               authorize(false)
             }}
@@ -157,8 +173,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
       <div className="engines">
         <button
           type="button"
-          aria-pressed={!audit && engine === 'extract'}
+          aria-pressed={!auto && !audit && engine === 'extract'}
           onClick={() => {
+            setAuto(false)
             setAudit(false)
             shareStyle(false)
             setEngine('extract')
@@ -172,6 +189,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           type="button"
           aria-pressed={audit}
           onClick={() => {
+            setAuto(false)
             setAudit(true)
             shareStyle(false)
             setEngine('extract')
@@ -184,8 +202,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
         </button>
         <button
           type="button"
-          aria-pressed={!audit && engine === 'model'}
+          aria-pressed={!auto && !audit && engine === 'model'}
           onClick={() => {
+            setAuto(false)
             setAudit(false)
             setEngine('model')
             authorize(false)
@@ -194,41 +213,72 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           <Cloud />
           模型写作
         </button>
+        <button
+          type="button"
+          aria-pressed={auto}
+          onClick={() => {
+            setAuto(true)
+            setAudit(false)
+            shareStyle(false)
+            setEngine('extract')
+            authorize(false)
+            setIssue('')
+          }}
+        >
+          <Waypoints />
+          自主处理
+        </button>
       </div>
-      {engine === 'model' && !info ? (
-        <div className="intro">
-          <b>模型服务尚未连接</b>
-          <p>
-            在仓库根目录将 .env.example 复制为 .env.local，填写模型名和接口地址。运行 npm start
-            后从终端显示的本机网址进入。
-          </p>
-          <p>
-            {hosted()
-              ? '可使用本地摘录和资料核查。修改模型配置后请重启服务。'
-              : '双击版支持本地摘录和资料核查，不会上传内容。'}
-          </p>
-        </div>
+      {denied && !auto ? (
+        <p className="intro">{denied}</p>
+      ) : engine === 'model' && !info ? (
+        profile.model ? (
+          <p className="intro">员工指定的模型当前不可用，请检查 AI 设置。</p>
+        ) : (
+          <div className="intro">
+            <b>模型服务尚未连接</b>
+            <p>
+              在仓库根目录将 .env.example 复制为 .env.local，填写模型名和接口地址。运行 npm start
+              后从终端显示的本机网址进入。
+            </p>
+            <p>
+              {hosted()
+                ? '可使用本地摘录和资料核查。修改模型配置后请重启服务。'
+                : '双击版支持本地摘录和资料核查，不会上传内容。'}
+            </p>
+          </div>
+        )
       ) : (
         <>
           <div className="chat-hint">
             <MessageCircle size={17} />
             <span>
-              {audit
-                ? engine === 'model'
-                  ? '模型只能选择原文行号或请求补资料。Pi 会核对行号并逐行摘引。'
-                  : '我会按关键词找原文并标明出处。没有匹配时会请你补充资料。'
-                : engine === 'extract'
-                  ? '本地摘录保留行号。' +
-                    personalities[personality(e)].habit +
-                    (e.memory ? ' 已记住「' + methods[e.memory.method] + '」。' : '')
-                  : '我会使用 ' + info!.model + ' 按你的要求写一份 Markdown 稿件。'}
+              {auto ? (
+                <>
+                  {engine === 'model' ? '模型' : '本地规则'}从已授权工具中选一项。
+                  <br />
+                  {allowed.map((k) => actions[k]).join(' · ')}
+                </>
+              ) : audit ? (
+                engine === 'model' ? (
+                  '模型只能选择原文行号或请求补资料。Pi 会核对行号并逐行摘引。'
+                ) : (
+                  '我会按关键词找原文并标明出处。没有匹配时会请你补充资料。'
+                )
+              ) : engine === 'extract' ? (
+                '本地摘录保留行号。' +
+                personalities[personality(e)].habit +
+                (e.memory ? ' 已记住「' + methods[e.memory.method] + '」。' : '')
+              ) : (
+                '我会使用 ' + info!.model + ' 按你的要求写一份 Markdown 稿件。'
+              )}
             </span>
           </div>
           <label>
             发给{e.name}的要求
             <textarea
               aria-label="工作要求"
-              rows={audit ? 1 : 2}
+              rows={audit || auto ? 1 : 2}
               value={prompt}
               maxLength={1200}
               onChange={(ev) => {
@@ -253,7 +303,13 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               onClick={() => {
                 changeMaterial('选题会记录.md', sampleText)
                 if (audit) setFiles([])
-                setPrompt(audit ? auditPrompt : samplePrompt)
+                setPrompt(
+                  audit || (auto && allowed.includes('cite_lines'))
+                    ? auditPrompt
+                    : auto && !allowed.includes('build_brief') && allowed.includes('plan_team')
+                      ? proposalPrompt
+                      : samplePrompt,
+                )
               }}
             >
               载入示例
@@ -309,6 +365,61 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               }}
             />
           )}
+          {auto && (
+            <div className="agent-presets">
+              <span>试试</span>
+              {allowed.includes('cite_lines') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrompt(auditPrompt)
+                    authorize(false)
+                  }}
+                >
+                  查证分工
+                </button>
+              )}
+              {allowed.includes('build_brief') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrompt(samplePrompt)
+                    authorize(false)
+                  }}
+                >
+                  整理简报
+                </button>
+              )}
+              {allowed.includes('plan_team') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrompt(proposalPrompt)
+                    authorize(false)
+                  }}
+                >
+                  建议分工
+                </button>
+              )}
+            </div>
+          )}
+          {auto && info && (
+            <label>
+              决策方式
+              <select
+                aria-label="决策方式"
+                value={engine}
+                onChange={(e) => {
+                  setEngine(e.target.value as Engine)
+                  authorize(false)
+                  shareStyle(false)
+                }}
+              >
+                <option value="extract">本地规则 · 不调用模型</option>
+                <option value="model">{info.model} · 允许一次工具选择</option>
+              </select>
+            </label>
+          )}
           {audit && info && (
             <label>
               核查方式
@@ -325,6 +436,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               </select>
             </label>
           )}
+          {engine === 'model' && <SystemNotice system={info?.system} />}
           {!audit && engine === 'model' && (
             <label className="style-share">
               <input
@@ -366,18 +478,20 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           </label>
           <small className="privacy">
             <ShieldCheck size={15} />
-            {audit
-              ? '回执保存摘引和出处，任务结束后清理输入快照。未授权时不执行。'
-              : hosted()
-                ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
-                : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
+            {auto
+              ? '一次只选一个工具。分工建议需你另外确认，原文不会自动转交团队。'
+              : audit
+                ? '回执保存摘引和出处，任务结束后清理输入快照。未授权时不执行。'
+                : hosted()
+                  ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
+                  : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
           </small>
-          {(issue || error || busy) && (
+          {(issue || error || busy || denied) && (
             <p className="error" role="alert">
-              {busy ? '这名员工还有未完成的任务。' : issue || error}
+              {busy ? '这名员工还有未完成的任务。' : denied || issue || error}
             </p>
           )}
-          <button type="submit" className="primary wide" disabled={loading || busy}>
+          <button type="submit" className="primary wide" disabled={loading || busy || !!denied}>
             <Send />
             {authorized ? '发送并执行' : '保存为待授权'}
           </button>
@@ -468,6 +582,17 @@ export function Receipt({
             (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
         </p>
       </div>
+      {w.auto && (
+        <div className="agent-choice">
+          <b>
+            <Waypoints size={16} />
+            自主处理 · {w.engine === 'model' ? '模型选择' : '本地规则'}
+          </b>
+          {w.auto.decision && <strong>{actions[w.auto.decision.tool]}</strong>}
+          <small>本次可用工具</small>
+          <p>{w.auto.tools.map((k) => actions[k]).join('、')}</p>
+        </div>
+      )}
       {w.plan && <PlanReceipt t={task} />}
       {w.style && (
         <p className="applied-style">
@@ -475,7 +600,7 @@ export function Receipt({
           {w.style.method ? ' · ' + methods[w.style.method] : ''}
         </p>
       )}
-      {w.audit && Array.isArray(w.citations) && <Citations quotes={w.citations} />}
+      {Array.isArray(w.citations) && <Citations quotes={w.citations} />}
       {w.body && (
         <button className="file-card" onClick={openFile}>
           <div>

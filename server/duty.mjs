@@ -1,7 +1,14 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { generate, providerInput } from './gateway.mjs'
-import { execute, numberedSource, validPlan, validStyle, participants } from './worker.mjs'
+import { generate, providerInput, chosenModel } from './gateway.mjs'
+import {
+  execute,
+  numberedSource,
+  validPlan,
+  validStyle,
+  participants,
+  validateAccess,
+} from './worker.mjs'
 
 const validId = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(v)
 const field = (v, n) => typeof v === 'string' && v.trim() && v.length <= n
@@ -15,7 +22,7 @@ function validate(j, company, settings) {
     j &&
       validId(j.id) &&
       validId(j.target) &&
-      ['private', 'mission', 'audit', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
+      ['agent', 'private', 'mission', 'audit', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
   )
   const { scope, source } = j
   check(
@@ -24,14 +31,23 @@ function validate(j, company, settings) {
   check(source?.id === scope.source && field(source.name, 150) && field(source.text, 30000))
   check(field(j.role, 20) && field(j.name, 128) && field(j.prompt, j.engine === 'model' ? 1200 : 3000))
   check(['model', 'extract'].includes(j.engine))
-  if (j.engine === 'model')
-    check(j.name === settings.model && j.kind !== 'cover', '模型配置已变更，请重新授权')
+  try {
+    if (j.profile !== undefined || j.kind === 'agent') validateAccess(j.profile, j.kind, j.engine)
+    if (j.engine === 'model')
+      check(
+        j.name === chosenModel(settings, j.profile, j.kind) && j.kind !== 'cover',
+        '模型配置已变更，请重新授权',
+      )
+  } catch (e) {
+    check(false, e.message)
+  }
   if (j.kind === 'mission')
     check(
       j.engine === 'extract' && j.target === scope.task && validPlan(j.plan, scope.owner),
       '请检查团队派工计划',
     )
-  if (j.style !== undefined && j.kind === 'private') check(j.engine === 'extract' && validStyle(j.style))
+  if (j.style !== undefined && (j.kind === 'private' || j.kind === 'agent'))
+    check(j.engine === 'extract' && validStyle(j.style))
   if (j.kind === 'audit') {
     try {
       numberedSource(source.text)
@@ -39,7 +55,7 @@ function validate(j, company, settings) {
       check(false, '请检查核查资料')
     }
   }
-  if (j.kind === 'private' || j.kind === 'audit') check(j.target === scope.task)
+  if (j.kind === 'agent' || j.kind === 'private' || j.kind === 'audit') check(j.target === scope.task)
   if (j.kind === 'reply') check(j.engine === 'model' && j.id === scope.task)
   if (j.kind === 'revision') check(j.id === scope.task && field(j.feedback?.note, 800))
   if (j.kind === 'article') {
@@ -78,9 +94,21 @@ function cost(prices, usage) {
 }
 function allocation(prices, j) {
   const bytes = Buffer.byteLength(
-    providerInput({ role: j.role, prompt: j.prompt, source: j.source.text, audit: j.kind === 'audit' }),
+    providerInput({
+      role: j.role,
+      prompt: j.prompt,
+      source: j.source.text,
+      audit: j.kind === 'audit',
+      auto: j.kind === 'agent',
+    }),
   )
-  return cost(prices, { input: bytes + (j.kind === 'audit' ? 3072 : 1024), output: 4096 })
+  return cost(prices, {
+    input:
+      bytes +
+      Buffer.byteLength(j.profile?.system || '') +
+      (j.kind === 'agent' ? 4096 : j.kind === 'audit' ? 3072 : 1024),
+    output: 4096,
+  })
 }
 function totals(rows) {
   const budget = { used: 0, held: 0, amount: 0, unknown: 0 }
@@ -105,7 +133,20 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
       PRIMARY KEY(space,id));
     CREATE TABLE IF NOT EXISTS limits (space TEXT, target TEXT, value TEXT, PRIMARY KEY(space,target));
     BEGIN EXCLUSIVE; COMMIT;`)
-  const binding = digest(JSON.stringify([settings.model, settings.endpoint, prices]))
+  const pricesFor = (name) =>
+    name === settings.model
+      ? prices
+      : Object.hasOwn(settings.extraRates, name)
+        ? settings.extraRates[name]
+        : null
+  const binding = digest(
+    JSON.stringify([
+      settings.model,
+      settings.endpoint,
+      prices,
+      ...(settings.models.length > 1 ? [settings.models, settings.extraRates] : []),
+    ]),
+  )
   const one = (space, id) => db.prepare('SELECT * FROM runs WHERE space=? AND id=?').get(space, id)
   const list = (space) =>
     db
@@ -207,14 +248,25 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
           // Commit the irreversible boundary before opening the connection.
           save(space, r)
           try {
-            const out = await generate(settings, data, signal, transport)
+            const out = await generate(
+              settings,
+              {
+                ...data,
+                profile: j.profile,
+                auto: j.kind === 'agent',
+                audit: j.kind === 'audit',
+                reply: j.kind === 'reply',
+              },
+              signal,
+              transport,
+            )
             r.usage = out.usage
-            r.estimate = cost(prices, r.usage)
+            r.estimate = cost(pricesFor(j.name), r.usage)
             return out
           } catch (e) {
             failure = e
             r.usage = e.usage
-            r.estimate = cost(prices, e.usage)
+            r.estimate = cost(pricesFor(j.name), e.usage)
             throw e
           }
         },
@@ -272,7 +324,7 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
           name,
           engine,
           created: Date.now(),
-          reserveUSD: engine === 'model' ? allocation(prices, ticket) : 0,
+          reserveUSD: engine === 'model' ? allocation(pricesFor(name), ticket) : 0,
         }
         // No await between checking the remaining budget and committing the reservation.
         if (engine === 'model') r.message = reserve(space, r)

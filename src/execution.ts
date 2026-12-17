@@ -1,3 +1,6 @@
+import { validateAccess, type Profile } from './agent'
+export { validAgent, validateAccess, toolNames } from './agent'
+export { permittedTools, numberedDocument } from './decide'
 export { validPlan, validStyle, participants } from './people'
 import type { AssignmentPlan, Style } from './people'
 import { runMission } from './runMission'
@@ -9,6 +12,7 @@ import { excerpts, routes, type Decision } from './project'
 import { headline, reviseLocally, withOpening, type Opening, type Feedback } from './review'
 
 export type Ticket = {
+  profile?: Profile
   id: string
   target: string
   scope: Scope
@@ -18,7 +22,7 @@ export type Ticket = {
   name: string
   engine: Engine
 } & (
-  | { kind: 'private' | 'audit' | 'reply' | 'cover'; style?: Style }
+  | { kind: 'agent' | 'private' | 'audit' | 'reply' | 'cover'; style?: Style }
   | { kind: 'mission'; plan: AssignmentPlan }
   | { kind: 'revision'; feedback: Feedback }
   | { kind: 'article'; title: string; decision: Decision; style?: Opening; designer: Scope }
@@ -66,6 +70,8 @@ export async function execute(
     checkpoint?: (output: Checkpoint) => void
   } = {},
 ): Promise<Delivery> {
+  if (job.kind === 'agent' && !job.profile) throw Error('缺少员工工具权限')
+  if (job.profile) validateAccess(job.profile, job.kind, job.engine)
   if (job.kind === 'mission') return { output: await runMission(job, signal) }
   const { scope, name, role, source, prompt, engine } = job
   const step = options.step || (() => {})
@@ -83,6 +89,10 @@ export async function execute(
       grant: grant(scope, source),
       generate: options.generate,
       audit: job.kind === 'audit',
+      auto: job.kind === 'agent',
+      profile: job.profile,
+      style: job.kind === 'agent' ? job.style : undefined,
+      reply: job.kind === 'reply' ? true : undefined,
       appendSource: job.kind !== 'revision',
       compose:
         job.kind === 'private' && job.style

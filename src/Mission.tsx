@@ -53,21 +53,24 @@ export function MissionEntry({ start }: { start: () => void }) {
 }
 
 export function MissionForm({
+  suggestion,
   c,
   retry,
   send,
   error,
 }: {
   c: Company
+  suggestion?: Task
   retry?: Task
   send: (input: Assignment) => void
   error: string
 }) {
   const prev = retry?.work?.plan
   const pool = available(c)
-  const [goal, setGoal] = useState(retry?.work?.prompt ?? '')
+  const [goal, setGoal] = useState(retry?.work?.prompt ?? suggestion?.work?.prompt.slice(0, 600) ?? '')
   const [doc, setDoc] = useState<Document>({ name: '', text: '' })
   const [draft, setDraft] = useState<AssignmentPlan | undefined>(() => {
+    if (suggestion?.work?.auto?.decision?.parts) return recommend(c, suggestion.work.auto.decision.parts)
     if (!prev) return
     const invited = participants(prev).every((m) => pool.some((s) => s.id === m.id))
     const refresh = (m: Member) => member(pool.find((e) => e.id === m.id)!)
@@ -221,6 +224,7 @@ export function MissionForm({
               载入示例 <ArrowRight size={15} />
             </button>
           </div>
+          {suggestion && <small>已采用员工建议。原授权已结束，请重新选择资料并核对人选。</small>}
           <textarea
             aria-label="团队目标"
             rows={3}

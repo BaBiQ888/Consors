@@ -1,0 +1,228 @@
+{
+  "format": "consors-company",
+  "version": 1,
+  "company": {
+    "id": "pz137805k3hmxrmf2uo",
+    "name": "青柠编辑部 · AI 示例",
+    "staff": [
+      {
+        "id": "dnbvod3xni9mxrmf2uo",
+        "name": "小满",
+        "role": "CEO 秘书",
+        "dept": "总经办",
+        "boss": "",
+        "look": 0,
+        "seat": "D1"
+      },
+      {
+        "id": "fkqvswg16utmxrmf2uo",
+        "name": "林夏",
+        "role": "内容主管",
+        "dept": "内容部",
+        "boss": "",
+        "look": 1,
+        "seat": "D2",
+        "agent": {
+          "model": null,
+          "system": "请列出各项工作，待 CEO 确认人选。",
+          "tools": [
+            "plan_team",
+            "build_brief"
+          ]
+        }
+      },
+      {
+        "id": "oz6ahxdrmzimxrmf2uo",
+        "name": "阿言",
+        "role": "内容编辑",
+        "dept": "内容部",
+        "boss": "fkqvswg16utmxrmf2uo",
+        "look": 2,
+        "seat": "D3",
+        "agent": {
+          "model": null,
+          "system": "请先核对原文行号，区分确定分工和待确认事项。",
+          "tools": [
+            "cite_lines",
+            "build_brief"
+          ]
+        }
+      },
+      {
+        "id": "8arfabyoj8amxrmf2uo",
+        "name": "阿禾",
+        "role": "视觉设计师",
+        "dept": "设计部",
+        "boss": "",
+        "look": 3,
+        "seat": "D4"
+      }
+    ],
+    "depts": [
+      "总经办",
+      "内容部",
+      "设计部"
+    ],
+    "items": [
+      {
+        "id": "D1",
+        "kind": "desk",
+        "x": -2,
+        "z": -0.65
+      },
+      {
+        "id": "D2",
+        "kind": "desk",
+        "x": 1.5,
+        "z": -0.65
+      },
+      {
+        "id": "D3",
+        "kind": "desk",
+        "x": -2,
+        "z": 2.55
+      },
+      {
+        "id": "D4",
+        "kind": "desk",
+        "x": 1.5,
+        "z": 2.55
+      }
+    ],
+    "tasks": [
+      {
+        "id": "gli4dh9a24smxrmf2ux",
+        "owner": "fkqvswg16utmxrmf2uo",
+        "title": "请拆分任务，建议团队分工，整理要点、行动、风险和标题。",
+        "state": "review",
+        "created": 1797515669049,
+        "started": 1797515669049,
+        "elapsed": 0,
+        "round": 1,
+        "work": {
+          "auto": {
+            "tools": [
+              "plan_team",
+              "build_brief",
+              "request_material"
+            ],
+            "decision": {
+              "tool": "plan_team",
+              "parts": [
+                "actions",
+                "facts",
+                "risks",
+                "titles"
+              ]
+            }
+          },
+          "style": {
+            "persona": "careful"
+          },
+          "engine": "extract",
+          "prompt": "请拆分任务，建议团队分工，整理要点、行动、风险和标题。",
+          "name": "本地自主处理",
+          "sourceName": "选题会记录.md",
+          "sourceSize": 245,
+          "attempt": "sriq6khqfutmxrmf2ux",
+          "step": "等待验收",
+          "trace": [
+            "已授权本次读取",
+            "读取资料",
+            "本地规则选择工具",
+            "建议分工",
+            "已提交 Markdown"
+          ],
+          "finished": 1797515669050,
+          "body": "# 团队分工建议\n\n建议按以下顺序交付，人员由 CEO 在派工前确认。\n\n1. 行动清单\n\n2. 要点简报\n\n3. 风险排查\n\n4. 标题提案\n\n尚未派工。请核对分工并重新提供授权资料。\n",
+          "usage": {
+            "input": 0,
+            "output": 0
+          }
+        }
+      },
+      {
+        "id": "vfina4ez6gmxrmf2uq",
+        "owner": "oz6ahxdrmzimxrmf2uo",
+        "title": "谁负责初稿和封面？分别什么时候交？",
+        "state": "done",
+        "created": 1797515669042,
+        "started": 1797515669042,
+        "elapsed": 0,
+        "round": 1,
+        "work": {
+          "auto": {
+            "tools": [
+              "cite_lines",
+              "build_brief",
+              "request_material"
+            ],
+            "decision": {
+              "tool": "cite_lines"
+            }
+          },
+          "style": {
+            "persona": "analyst"
+          },
+          "engine": "extract",
+          "prompt": "谁负责初稿和封面？分别什么时候交？",
+          "name": "本地自主处理",
+          "sourceName": "选题会记录.md",
+          "sourceSize": 245,
+          "attempt": "je1al0fc8cmxrmf2uq",
+          "step": "已归档",
+          "trace": [
+            "已授权本次读取",
+            "读取资料",
+            "本地规则选择工具",
+            "原文核查",
+            "核对行号",
+            "已提交 Markdown"
+          ],
+          "finished": 1797515669048,
+          "body": "# 资料核查\n\n谁负责初稿和封面？分别什么时候交？\n\n### 资料 1 · 选题会记录.md · 第 5 行\n\n> 阿禾负责制作两版封面，周四下午交给林夏评审。\n\n### 资料 1 · 选题会记录.md · 第 4 行\n\n> 林夏负责周三前整理采访授权清单。阿言在周四中午前提交初稿，并附上引用来源。\n\n共核查 1 份资料，以上是原文摘引。请对照上下文判断是否足以回答问题。\n",
+          "citations": [
+            {
+              "file": 1,
+              "name": "选题会记录.md",
+              "line": 5,
+              "text": "阿禾负责制作两版封面，周四下午交给林夏评审。"
+            },
+            {
+              "file": 1,
+              "name": "选题会记录.md",
+              "line": 4,
+              "text": "林夏负责周三前整理采访授权清单。阿言在周四中午前提交初稿，并附上引用来源。"
+            }
+          ],
+          "usage": {
+            "input": 0,
+            "output": 0
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "time": 1797515669050,
+        "text": "林夏 提交了「请拆分任务，建议团队分工，整理要点、行动、风险和标题。」"
+      },
+      {
+        "time": 1797515669049,
+        "text": "林夏 接收了「请拆分任务，建议团队分工，整理要点、行动、风险和标题。」"
+      },
+      {
+        "time": 1797515669048,
+        "text": "阿言 提交了「谁负责初稿和封面？分别什么时候交？」"
+      },
+      {
+        "time": 1797515669042,
+        "text": "阿言 接收了「谁负责初稿和封面？分别什么时候交？」"
+      },
+      {
+        "time": 1797515669040,
+        "text": "团队已就位，四位成员加入工作室"
+      }
+    ]
+  }
+}

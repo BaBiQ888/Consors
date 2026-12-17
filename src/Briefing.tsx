@@ -299,12 +299,12 @@ export function DutyPanel({ c, error, now, command, jump, mark }: Props) {
               </div>
               <small>
                 {ledger?.prices
-                  ? '每百万 Token 输入 $' +
+                  ? '默认模型每百万 Token 输入 $' +
                     ledger.prices[0] +
                     '，输出 $' +
                     ledger.prices[1] +
                     '。金额按输入字节和最大输出预留，实际以账单为准。'
-                  : '未配置模型单价。设置金额上限后，未知价格的调用会暂停。'}{' '}
+                  : '未配置默认模型单价。设置金额上限后，未知价格的调用会暂停。'}{' '}
                 本地任务免费，已发出的请求可能计费。修改上限只影响新预留。
               </small>
               <button className="primary wide" disabled={busy}>

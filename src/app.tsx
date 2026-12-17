@@ -1,3 +1,5 @@
+import { AgentEntry, AgentSettings } from './AgentSettings'
+import { employee as findEmployee, validAgent } from './agent'
 import { occupiedBy, involved, personalities, personality, type Persona, type grades } from './people'
 import { MissionEntry, MissionForm } from './Mission'
 import { ProfileFields, Career, Teaching } from './Career'
@@ -109,6 +111,7 @@ type Page =
   | 'task'
   | 'company'
 type Dialog =
+  | 'agentSettings'
   | 'mission'
   | 'brief'
   | 'proposal'
@@ -271,6 +274,7 @@ function App() {
   const [collaboration] = useState(() => new TeamQueue())
   const [projectId, setProject] = useState('')
   const [queue] = useState(() => new WorkQueue())
+  const [suggestion, setSuggestion] = useState<Task>()
   const [retryId, setRetryId] = useState('')
   const [history, setHistory] = useState<Item[][]>([])
   const timer = useRef(0),
@@ -518,7 +522,8 @@ function App() {
     setAssignTo(id || c.staff.find((y) => !current(y.id) && !sessionFor(y.id))?.id || c.staff[0].id)
     open('assign')
   }
-  function mission(retry = '') {
+  function mission(retry = '', suggested?: Task) {
+    setSuggestion(suggested)
     setRetryId(retry)
     open('mission')
   }
@@ -750,6 +755,7 @@ function App() {
           look,
           grade: val('grade') as (typeof grades)[number],
           persona: (val('persona') || undefined) as Persona | undefined,
+          agent: x.staff.find((y) => y.id === id)?.agent,
           memory: x.staff.find((y) => y.id === id)?.memory,
         }
         person.persona = personality(person)
@@ -870,6 +876,7 @@ function App() {
   const cardItem = selected && c.items.find((y) => y.id === selected)
   const editing = modal === 'edit' ? e : undefined
   const dialogName = {
+    agentSettings: '员工 AI 设置',
     mission: '目标派工',
     brief: '秘书简报',
     proposal: '新建协作项目',
@@ -1125,6 +1132,7 @@ function App() {
           <div className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')} key={page + c.id}>
             {page === 'room' && project && (
               <ProjectRoom
+                c={c}
                 key={project.id}
                 status={runStatus(c, project.attempt || project.reply?.id)}
                 p={project}
@@ -1339,6 +1347,7 @@ function App() {
                   <div>{e.role}</div>
                   <Status label={status(e.id)} />
                 </div>
+                <AgentEntry staff={e} open={() => open('agentSettings')} />
                 <Career c={c} staff={e} change={mutate} view={taskPage} />
                 <dl>
                   {[
@@ -1449,6 +1458,12 @@ function App() {
                   <Teaching key={t.id} c={c} t={t} change={mutate} open={staffPage} />
                 )}
                 <Receipt company={c} task={t} employee={taskOwner} openFile={() => open('reader')} />
+                {t.work.auto?.decision?.parts && (
+                  <button className="secondary wide" onClick={() => mission('', t)}>
+                    <UsersRound />
+                    按建议派工
+                  </button>
+                )}
               </>
             )}
             {page === 'task' && t && !t.work && taskOwner && (
@@ -1702,7 +1717,28 @@ function App() {
       </div>
       {modal && (
         <Modal title={dialogName[modal]} close={close}>
-          {modal === 'brief' ? (
+          {modal === 'agentSettings' ? (
+            e && (
+              <AgentSettings
+                staff={e}
+                error={error}
+                save={(p) => {
+                  if (
+                    mutate(
+                      (x) => {
+                        const s = findEmployee(x, e.id)
+                        if (!validAgent(p)) throw Error('请检查模型、权限和提示词')
+                        s.agent = p
+                        log(x, s.name + ' 更新了 AI 设置')
+                      },
+                      '已保存 ' + e.name + ' 的 AI 设置',
+                    )
+                  )
+                    close()
+                }}
+              />
+            )
+          ) : modal === 'brief' ? (
             duty && (
               <DutyPanel
                 c={c}
@@ -1735,7 +1771,7 @@ function App() {
             project && (
               <>
                 {duty && <BudgetNote c={c} target={project.id} />}
-                <DecisionForm p={project} launch={launch} error={error} />
+                <DecisionForm c={c} p={project} launch={launch} error={error} />
               </>
             )
           ) : modal === 'files' ? (
@@ -1782,6 +1818,7 @@ function App() {
             </>
           ) : modal === 'mission' ? (
             <MissionForm
+              suggestion={suggestion}
               c={c}
               retry={c.tasks.find((y) => y.id === retryId)}
               send={sendAssignment}
@@ -1801,6 +1838,11 @@ function App() {
           ) : modal === 'help' ? (
             <>
               <div className="guide">
+                <p>
+                  <Monitor />
+                  在员工档案里打开「AI
+                  设置」，选择模型和工具。在「私聊交付」中选「自主处理」，让员工选择一种做法或请求补资料。
+                </p>
                 <p>
                   <UsersRound />
                   点「目标派工」，写目标或载入示例。确认人选后派工，验收团队简报后可保存个人经验。
@@ -1846,8 +1888,8 @@ function App() {
               </div>
               <p className="description">
                 {duty
-                  ? 'M7 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
-                  : 'M7 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
+                  ? 'M8 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+                  : 'M8 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室

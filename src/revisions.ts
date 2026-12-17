@@ -1,3 +1,4 @@
+import { employee, profileOf, validateAccess } from './agent'
 import { occupiedBy } from './people'
 import { reserved, type Project } from './project'
 import { log, uid, type Company } from './model'
@@ -22,7 +23,10 @@ export class RevisionQueue {
       throw Error('编辑还有其他任务，请稍后重试')
     const model = f.action === 'model'
     if (model && !authorizeModel) throw Error('请单独确认本次模型调用')
-    const engine = model ? gateway()?.model : '本地修改'
+    const writer = employee(c, owner)
+    const profile = model ? profileOf(writer) : undefined
+    if (profile) validateAccess(profile, 'revision', 'model')
+    const engine = model ? gateway(writer)?.model : '本地修改'
     if (!engine) throw Error('本机模型服务未连接')
     const attempt = uid()
     const source = { id: base.task, name: '正文 V' + parent + '.md', text: base.body }
@@ -47,6 +51,7 @@ export class RevisionQueue {
       {
         id: attempt,
         kind: 'revision',
+        profile,
         target: id,
         scope,
         source,

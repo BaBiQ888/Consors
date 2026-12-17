@@ -1,3 +1,4 @@
+import { employee, profileOf, validateAccess } from './agent'
 import { instruction, usedPreference } from './review'
 import { uid, type Company } from './model'
 import { gateway, runPi } from './pi'
@@ -99,8 +100,12 @@ export class TeamQueue {
     const s = structuredClone(store.read()),
       c = s.companies.find((x) => x.id === s.active)!
     const p = c.projects?.find((y) => y.id === id)
-    const info = gateway()
-    if (!info || !p) throw Error('本机服务或项目不可用')
+    if (!p) throw Error('本机服务或项目不可用')
+    const speaker = employee(c, p.members[question.target === 'all' ? 'lead' : question.target].id)
+    const profile = profileOf(speaker)
+    validateAccess(profile, 'reply', 'model')
+    const info = gateway(speaker)
+    if (!info) throw Error('该员工的模型不可用')
     const key = c.id + '|' + p.id
     if (this.running.has(key)) throw Error('本轮已经发送')
     const reply = askModel(p, Date.now(), question, info.model)
@@ -120,6 +125,7 @@ export class TeamQueue {
       {
         id: reply.id,
         kind: 'reply',
+        profile,
         target: id,
         scope,
         source,
@@ -142,7 +148,10 @@ export class TeamQueue {
     if (choice) dispatch(c, p, choice, Date.now())
     else if (p.stage !== 'failed' || !p.tasks || !p.decision) throw Error('本次运行不能重试')
     const writing = !p.tasks!.editor.output
-    const engine = useModel && writing ? gateway()?.model : '本地摘编'
+    const writer = employee(c, p.members.editor.id)
+    const profile = useModel && writing ? profileOf(writer) : undefined
+    if (profile) validateAccess(profile, 'article', 'model')
+    const engine = useModel && writing ? gateway(writer)?.model : '本地摘编'
     if (!engine) throw Error('当前未连接模型服务')
     p.stage = writing ? 'writing' : 'designing'
     if (writing) {
@@ -194,6 +203,7 @@ export class TeamQueue {
       {
         id: attempt,
         kind: 'article',
+        profile,
         target: id,
         scope: { company: c.id, task: editor.id, owner: editor.owner, source: p.id },
         source: { id: p.id, name: p.sourceName, text: p.brief },
