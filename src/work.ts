@@ -1,3 +1,4 @@
+import type { AssignmentPlan, PartResult, Style } from './people'
 // Persistent work receipts contain the deliverable, never the input buffer or a live grant.
 export type Scope = { company: string; task: string; owner: string; source: string }
 export type Material = { id: string; name: string; text: string }
@@ -5,6 +6,9 @@ export type Engine = 'extract' | 'model'
 export type Usage = { input: number | null; output: number | null }
 export type Citation = { file: number; name: string; line: number; text: string }
 export type Work = {
+  plan?: AssignmentPlan
+  parts?: PartResult[]
+  style?: Style
   citations?: Citation[]
   audit?: boolean
   engine: Engine
@@ -34,6 +38,7 @@ export type Work = {
   finished?: number
 }
 export type Output = {
+  parts?: PartResult[]
   body: string
   usage: Usage
   need?: boolean
@@ -59,9 +64,19 @@ export function validateSource(source: Material) {
 // Each invocation gets a fresh capability over one immutable snapshot. Neither
 // the model nor a tool argument can choose a company, a path or a second file.
 export function grant(scope: Scope, source: Material) {
+  validateSource(source)
+  return scopedGrant(scope, source)
+}
+
+// A local handoff is generated from validated material. JSON escaping and
+// citation markers must not count against the original upload limit.
+export function grantHandoff(scope: Scope, source: Material) {
+  if (source.text.length > 200000) throw Error('团队交接记录过长，请精简资料')
+  return scopedGrant(scope, source)
+}
+function scopedGrant(scope: Scope, source: Material) {
   if (!scope.company || !scope.owner || !scope.task || !scope.source || scope.source !== source.id)
     throw Error(missing)
-  validateSource(source)
   const token = Object.freeze({ ...scope })
   let snapshot: Material | undefined = Object.freeze({ ...source })
   return {

@@ -1,3 +1,4 @@
+import { skills } from './people'
 import { execute, type Ticket, type Checkpoint, type Delivery } from './execution'
 import { log } from './journal'
 import type { Company, Save } from './model'
@@ -39,7 +40,7 @@ export function settle(
 ) {
   const { id, kind, target } = ref
   const output = result?.output
-  if (kind === 'private' || kind === 'audit') {
+  if (kind === 'mission' || kind === 'private' || kind === 'audit') {
     const t = c.tasks.find((x) => x.id === target)
     if (!t || t.state !== 'doing' || t.work?.attempt !== id) return
     const w = t.work
@@ -53,7 +54,16 @@ export function settle(
       return
     }
     if (kind === 'audit' && output.trace) w.trace.push(...output.trace)
-    if (kind === 'audit' && output.need) {
+    if (kind === 'mission' && w.plan && output.parts) {
+      w.parts = output.parts
+      w.trace.push(w.plan.lead.name + ' 拆分资料')
+      for (const [i, p] of w.plan.parts.entries())
+        w.trace.push(
+          p.member.name + ' · ' + skills[p.kind] + (output.parts[i].count ? '已提交' : '缺少资料'),
+        )
+      w.trace.push(output.need ? '等待补充材料' : w.plan.lead.name + ' 汇总交付')
+    }
+    if ((kind === 'audit' || kind === 'mission') && output.need) {
       t.state = 'blocked'
       w.step = '待补资料'
       w.message = output.body

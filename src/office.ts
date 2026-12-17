@@ -1,3 +1,4 @@
+import { involved, occupiedBy } from './people'
 import { periodAt, illumination, deskSignal, type Period } from './studio'
 import { meeting, roles, reserved } from './project'
 import * as T from 'three'
@@ -391,7 +392,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const idle = c.staff.filter(
       (e) =>
         !reserved(c, e.id) &&
-        !c.tasks.some((t) => t.owner === e.id && t.state === 'doing') &&
+        !c.tasks.some((t) => involved(t, e.id) && t.state === 'doing') &&
         focus !== e.id,
     )
     if (!build && elapsed >= nextIdle && idle.length) {
@@ -414,9 +415,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     for (const [id, a] of actors) {
       const desk = c.items.find((i) => i.id === a.seat)!
-      const ongoing = c.tasks.find(
-        (t) => t.owner === id && (t.state === 'doing' || t.state === 'paused'),
-      )
+      const ongoing = c.tasks.find((t) => occupiedBy(t, id))
       const seat = attending.indexOf(id)
       const inRoom = seat >= 0
       const busy = ongoing?.state === 'doing' || (!inRoom && !!reserved(c, id))

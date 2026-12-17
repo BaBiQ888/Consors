@@ -125,7 +125,9 @@ export function DutyPanel({ c, error, now, command, jump, mark }: Props) {
   const cap = limits?.[target] || limits?.['']
   const all = ledger?.jobs || []
   const jobs = all.filter(
-    (r) => (!target || r.target === target) && (!person || r.owner === person || r.designer === person),
+    (r) =>
+      (!target || r.target === target) &&
+      (!person || r.owner === person || r.designer === person || r.team?.includes(person)),
   )
   const billed = jobs.filter((r) => r.called && (!person || r.owner === person))
   const actual = billed.reduce((s, r) => s + (r.actual || 0), 0)
@@ -335,7 +337,7 @@ export function DutyPanel({ c, error, now, command, jump, mark }: Props) {
             <div className="line">
               <b>
                 {kinds[r.kind]} · {name(c, r.owner)}
-                {r.designer ? ' → ' + name(c, r.designer) : ''}
+                {r.designer ? ' → ' + name(c, r.designer) : r.team ? '等 ' + r.team.length + ' 人' : ''}
               </b>
               <small className={'duty-phase ' + r.status}>{phases[r.status]}</small>
             </div>

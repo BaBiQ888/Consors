@@ -1,3 +1,4 @@
+import { occupiedBy } from './people'
 import { activePreference, openings, preferenceSource } from './review'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, CheckCircle2, Paperclip, ShieldCheck, UsersRound } from 'lucide-react'
@@ -25,11 +26,7 @@ import {
 
 export type Launch = (choice: Omit<Decision, 'time'> | null, model: boolean) => void
 function defaults(c: Company) {
-  const pool = c.staff.filter(
-    (s) =>
-      !reserved(c, s.id) &&
-      !c.tasks.some((t) => t.owner === s.id && ['doing', 'paused'].includes(t.state)),
-  )
+  const pool = c.staff.filter((s) => !reserved(c, s.id) && !c.tasks.some((t) => occupiedBy(t, s.id)))
   const members = {} as Record<Role, string>
   for (const key of roles) {
     const match = pool.findIndex((s) => s.role.includes(duties[key]))

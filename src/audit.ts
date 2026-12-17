@@ -13,7 +13,11 @@ export function library(c: Company) {
     files.push({ name: p.title + ' · 立项摘录.md', text: p.brief })
   }
   for (const t of c.tasks)
-    if (t.work?.body) files.push({ name: t.title + ' · 私聊稿.md', text: t.work.body })
+    if (t.work?.body)
+      files.push({
+        name: t.title + (t.work.plan ? ' · 团队简报.md' : ' · 私聊稿.md'),
+        text: t.work.body,
+      })
   return files
 }
 

@@ -1,3 +1,5 @@
+import { personality, personalities } from './people'
+import { occupiedBy } from './people'
 import {
   approve,
   currentVersion,
@@ -112,10 +114,7 @@ export function snapshot(c: Company, ids: Record<Role, string>): Members {
   for (const k of roles) {
     const s = c.staff.find((y) => y.id === ids[k])
     if (!s) throw Error('请选择四名本公司的员工')
-    if (
-      reserved(c, s.id) ||
-      c.tasks.some((t) => t.owner === s.id && ['doing', 'paused'].includes(t.state))
-    )
+    if (reserved(c, s.id) || c.tasks.some((t) => occupiedBy(t, s.id)))
       throw Error(s.name + ' 已有任务，请先完成或更换成员')
     members[k] = { id: s.id, name: s.name, look: s.look, dept: s.dept }
   }
@@ -359,7 +358,8 @@ export function speak(
         p.members.designer.name +
         '再接手封面。请在拍板时确认取舍。',
   }[role]
-  post(p, role, reply, now)
+  const staff = c.staff.find((s) => s.id === p.members[role].id)
+  post(p, role, (staff ? personalities[personality(staff)].voice : '') + reply, now)
   finishRound(c, p, now)
 }
 export function dispatch(c: Company, p: Project, choice: Omit<Decision, 'time'>, now: number) {

@@ -1,3 +1,4 @@
+import { involved } from './people'
 import type { Company } from './model'
 import { reserved } from './project'
 import * as T from 'three'
@@ -29,7 +30,7 @@ export function deskSignal(c: Company, id: string): Signal | undefined {
     (r) => r.owner === id && r.status === 'budget' && c.duty?.pending.some((x) => x.id === r.id),
   )
   if (job) return { action: 'budget', target: job.target, label: '等待额度', review: false }
-  const tasks = c.tasks.filter((t) => t.owner === id)
+  const tasks = c.tasks.filter((t) => involved(t, id))
   const projects = c.projects || []
   const missing = tasks.find((t) => t.state === 'blocked' || t.state === 'failed')
   if (missing)

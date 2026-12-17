@@ -1,3 +1,4 @@
+import { occupiedBy } from './people'
 import { reserved, type Project } from './project'
 import { log, uid, type Company } from './model'
 import { assertProject, validFeedback, version, type Feedback } from './review'
@@ -17,10 +18,7 @@ export class RevisionQueue {
     const owner = p.members.editor.id
     if (!c.staff.some((y) => y.id === owner && y.dept === p.members.editor.dept))
       throw Error('编辑已调岗，请由 CEO 直接编辑')
-    if (
-      reserved(c, owner) ||
-      c.tasks.some((t) => t.owner === owner && ['doing', 'paused'].includes(t.state))
-    )
+    if (reserved(c, owner) || c.tasks.some((t) => occupiedBy(t, owner)))
       throw Error('编辑还有其他任务，请稍后重试')
     const model = f.action === 'model'
     if (model && !authorizeModel) throw Error('请单独确认本次模型调用')

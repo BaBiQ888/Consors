@@ -1,0 +1,448 @@
+/* CEO assignment desk */
+.mission-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 10px 0;
+  width: 100%;
+  padding: 9px 12px;
+  background: #245b4a;
+  color: #fffdf1;
+  border-radius: 14px;
+  text-align: left;
+}
+.mission-entry:hover {
+  background: #184637;
+}
+.mission-entry strong {
+  font-size: 14px;
+  color: inherit;
+  white-space: nowrap;
+}
+.mission-entry small {
+  color: #ddeddf;
+  margin-left: auto;
+  font-size: 11px;
+}
+.mission-entry > span {
+  display: grid;
+  place-items: center;
+  background: #ffffff20;
+  border-radius: 9px;
+  width: 28px;
+  height: 28px;
+  color: #ffe2a1;
+}
+dialog[aria-label='目标派工'] {
+  width: min(886px, 95vw);
+}
+dialog[aria-label='目标派工'] .titleline {
+  margin-bottom: 16px;
+}
+.mission-form {
+  min-width: 0;
+  gap: 17px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mission-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+.mission-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 6px 0;
+  min-width: 0;
+}
+.mission-inputs .line {
+  gap: 10px;
+}
+.mission-inputs h3 {
+  font-size: 14px;
+}
+.mission-inputs textarea {
+  resize: vertical;
+  min-height: 77px;
+  max-height: 290px;
+  line-height: 1.65;
+}
+.mission-inputs textarea:last-of-type {
+  flex: 1;
+}
+.mission-inputs textarea:first-of-type {
+  margin-bottom: 7px;
+}
+.mission-inputs small:first-child {
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mission-inputs select {
+  font-size: 13px;
+  padding: 8px;
+}
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  padding: 17px;
+  background: #f2f5ed;
+  min-width: 0;
+  gap: 8px;
+}
+.plan-card h3,
+.notebook h3,
+.teaching h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.plan-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 5px 0;
+}
+.plan-options button {
+  background: #ffffffbd;
+  border: 1px solid #dde5d7;
+  color: #566d61;
+  flex: 1;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  min-height: 32px;
+  gap: 3px;
+  padding: 4px 7px;
+}
+.plan-options button[aria-pressed='true'] {
+  background: #dcebdd;
+  color: #235943;
+  border-color: #aec9b5;
+  font-weight: 600;
+}
+.plan-options button:hover {
+  border-color: #56816a;
+}
+.plan-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 12px;
+  margin: auto;
+  padding: 30px 20px;
+  color: #61816b;
+}
+.plan-card p,
+.career p,
+.teaching p,
+.work-parts p {
+  font-size: 12px;
+  line-height: 1.65;
+  color: #566d62;
+  overflow-wrap: anywhere;
+}
+.plan-card > p {
+  margin-top: 4px;
+}
+.plan-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 10px;
+  background: var(--cream);
+  border: 1px solid #e4eadf;
+  border-radius: 12px;
+}
+.plan-symbol {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  background: #deebe6;
+  color: #356454;
+  flex: none;
+}
+.plan-row.lead {
+  background: #285a4a;
+  color: #fffbed;
+}
+.plan-row.lead b {
+  color: inherit;
+}
+.plan-row.lead small {
+  color: #d1e7db;
+}
+.lead .plan-symbol {
+  color: #ffde95;
+  background: #ffffff18;
+}
+.titles .plan-symbol {
+  background: #fff2d7;
+  color: #ab671c;
+}
+.risks .plan-symbol {
+  background: #fbe6d9;
+  color: #ad5134;
+}
+.facts .plan-symbol {
+  background: #e6eefc;
+  color: #435e8d;
+}
+.plan-row > div:nth-child(2) {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.plan-row b {
+  font-size: 13px;
+}
+.plan-row small {
+  font-size: 11px;
+}
+.plan-row select {
+  width: 25%;
+  padding: 6px;
+  font-size: 13px;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fffefa;
+}
+.plan-confirm {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #e1e7dc;
+  padding-top: 16px;
+}
+.plan-confirm small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.plan-confirm button {
+  flex-shrink: 0;
+}
+.work-parts {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.work-parts .sub {
+  margin: 0;
+}
+.work-parts details {
+  padding: 10px;
+  background: #f2f5ec;
+  border-radius: 11px;
+}
+.work-parts summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.work-parts summary span {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 36%;
+}
+.work-parts summary b {
+  white-space: nowrap;
+}
+.work-parts summary:after {
+  content: '›';
+  color: #527365;
+  font-size: 17px;
+}
+.work-parts details[open] summary:after {
+  transform: rotate(90deg);
+}
+.work-parts details p {
+  margin-top: 6px;
+}
+.work-parts pre {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.72;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+  max-height: 180px;
+  overflow: auto;
+}
+.career,
+.teaching {
+  margin: 14px 0 0;
+  display: grid;
+  gap: 10px;
+  background: #eef4e9;
+  padding: 14px;
+  border-radius: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.career-grade {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.career-grade > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #245b4a;
+  color: #ffda83;
+  border-radius: 11px;
+  flex: none;
+}
+.career-grade > div {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+.career-grade small {
+  font-size: 11px;
+  color: #527261;
+}
+.career-grade strong {
+  font-size: 12px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: #fffef8;
+  color: #42664c;
+}
+.progress-stripe {
+  height: 5px;
+  background: #d3e0ce;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.progress-stripe i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #509876;
+}
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.skills span {
+  font-size: 11px;
+  border-radius: 7px;
+  padding: 5px 6px;
+  color: #49644c;
+  background: #fffdf3;
+}
+.notebook {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #d7e4d3;
+  justify-items: start;
+}
+.notebook .basis {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.teaching {
+  margin: 0 0 14px;
+  gap: 9px;
+}
+.teaching .line {
+  gap: 6px;
+}
+.teaching select,
+.teaching .secondary {
+  font-size: 12px;
+  padding: 7px 5px;
+  min-height: 32px;
+  border-radius: 9px;
+}
+.teaching select:first-child {
+  width: 32%;
+}
+.teaching .secondary {
+  padding: 6px 11px;
+  background: #fffffa;
+}
+.applied-style {
+  font-size: 12px;
+  color: #527261;
+  margin-top: 9px;
+}
+@media (max-width: 790px) {
+  .mission-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  dialog[aria-label='目标派工'] {
+    width: min(480px, 96vw);
+  }
+  dialog[aria-label='目标派工'] .modal-inner {
+    padding: 16px;
+  }
+  .plan-confirm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .plan-card {
+    padding: 12px;
+  }
+  .plan-options button {
+    flex-basis: 40%;
+  }
+  .plan-row {
+    gap: 6px;
+    padding: 7px;
+  }
+  .plan-row select {
+    width: 29%;
+  }
+}
+@media (max-width: 390px) {
+  .plan-row .portrait {
+    display: none;
+  }
+}
+
+.style-share {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  background: #f0f5ec;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.style-share input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+  margin: 2px 0 0;
+}
+.style-share small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  margin-top: 4px;
+  color: #576e5d;
+}

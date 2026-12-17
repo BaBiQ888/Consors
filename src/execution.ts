@@ -1,3 +1,7 @@
+export { validPlan, validStyle, participants } from './people'
+import type { AssignmentPlan, Style } from './people'
+import { runMission } from './runMission'
+import { brief } from './brief'
 export { auditTools, numberedSource } from './audit'
 import { runPi, type Generator } from './pi'
 import { grant, type Material, type Engine, type Output, type Scope, type Work } from './work'
@@ -14,7 +18,8 @@ export type Ticket = {
   name: string
   engine: Engine
 } & (
-  | { kind: 'private' | 'audit' | 'reply' | 'cover' }
+  | { kind: 'private' | 'audit' | 'reply' | 'cover'; style?: Style }
+  | { kind: 'mission'; plan: AssignmentPlan }
   | { kind: 'revision'; feedback: Feedback }
   | { kind: 'article'; title: string; decision: Decision; style?: Opening; designer: Scope }
 )
@@ -61,6 +66,7 @@ export async function execute(
     checkpoint?: (output: Checkpoint) => void
   } = {},
 ): Promise<Delivery> {
+  if (job.kind === 'mission') return { output: await runMission(job, signal) }
   const { scope, name, role, source, prompt, engine } = job
   const step = options.step || (() => {})
   let written = options.written
@@ -79,16 +85,18 @@ export async function execute(
       audit: job.kind === 'audit',
       appendSource: job.kind !== 'revision',
       compose:
-        job.kind === 'article'
-          ? (doc) => {
-              const body = draft(doc, job.title, job.decision)
-              return job.style ? withOpening(body, job.style) : body
-            }
-          : job.kind === 'revision'
-            ? (doc) => reviseLocally(doc.text, job.feedback)
-            : job.kind === 'cover'
-              ? (doc) => headline(doc.text)
-              : undefined,
+        job.kind === 'private' && job.style
+          ? (doc) => brief(prompt, doc, job.style)
+          : job.kind === 'article'
+            ? (doc) => {
+                const body = draft(doc, job.title, job.decision)
+                return job.style ? withOpening(body, job.style) : body
+              }
+            : job.kind === 'revision'
+              ? (doc) => reviseLocally(doc.text, job.feedback)
+              : job.kind === 'cover'
+                ? (doc) => headline(doc.text)
+                : undefined,
     })
     signal.throwIfAborted()
     if (job.kind !== 'article') {

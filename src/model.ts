@@ -1,3 +1,12 @@
+import {
+  occupiedBy,
+  participants,
+  validTeamTask,
+  validProfile,
+  type Memory,
+  type Persona,
+  type grades,
+} from './people'
 import type { Duty } from './duty'
 import { validPreferences, type Preference } from './review'
 import { uid, log } from './journal'
@@ -6,6 +15,9 @@ import { type Project, reserved, tickMeetings, interruptProjects, validProjects 
 import { isReceipt, type Work } from './work'
 export type Point = { x: number; z: number }
 export type Staff = {
+  persona?: Persona
+  memory?: Memory
+  grade?: (typeof grades)[number]
   id: string
   name: string
   role: string
@@ -99,10 +111,7 @@ export function canManage(c: Company, employee: string, manager: string) {
 }
 export function addTask(c: Company, owner: string, title: string, now: number) {
   if (!c.staff.some((e) => e.id === owner) || !title.trim()) throw Error('请选择员工并填写任务')
-  if (
-    reserved(c, owner) ||
-    c.tasks.some((t) => t.owner === owner && ['doing', 'paused'].includes(t.state))
-  )
+  if (reserved(c, owner) || c.tasks.some((t) => occupiedBy(t, owner)))
     throw Error('请先完成或取消该员工正在处理的任务')
   const id = uid()
   c.tasks.unshift({
@@ -155,10 +164,7 @@ export function transition(
     t.state = 'doing'
   } else if (action === 'accept' && t.state === 'review') t.state = 'done'
   else if (action === 'revise' && t.state === 'review') {
-    if (
-      reserved(c, t.owner) ||
-      c.tasks.some((o) => o.owner === t.owner && ['doing', 'paused'].includes(o.state))
-    )
+    if (reserved(c, t.owner) || c.tasks.some((o) => occupiedBy(o, t.owner)))
       throw Error('员工还有未完成的任务')
     t.started = now
     t.elapsed = 0
@@ -336,7 +342,7 @@ export function restore(raw: string, existing: Company[]): Company {
           ? ['doing', 'review', 'done', 'failed', 'blocked', 'stopped']
           : ['doing', 'review', 'paused', 'done']
       ).includes(t.state) ||
-      (t.work !== undefined && !isReceipt(t.work, t.state))
+      (t.work !== undefined && (!isReceipt(t.work, t.state) || !validTeamTask(c, t)))
     )
       return fail()
     if (
@@ -349,12 +355,15 @@ export function restore(raw: string, existing: Company[]): Company {
     )
       return fail()
     if (['doing', 'paused'].includes(t.state)) {
-      if (running.has(t.owner)) return fail()
-      running.add(t.owner)
+      for (const id of t.work?.plan ? participants(t.work.plan).map((m) => m.id) : [t.owner]) {
+        if (running.has(id)) return fail()
+        running.add(id)
+      }
     }
   }
   if (!c.events.every((ev) => str(ev?.text, 300) && time(ev.time))) return fail()
-  if (!validProjects(c, running) || !validPreferences(c)) return fail()
+  if (!c.staff.every((s) => validProfile(c, s)) || !validProjects(c, running) || !validPreferences(c))
+    return fail()
   const name = c.name
   for (let i = 1; existing.some((o) => o.name === c.name); i++) {
     const suffix = ' · 副本' + i

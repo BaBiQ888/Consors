@@ -1,3 +1,4 @@
+import { participants } from './people'
 import { demoName } from './demo'
 import { useState } from 'react'
 import { ChevronRight, Files, FileText } from 'lucide-react'
@@ -48,9 +49,9 @@ export function FileCenter({
       .map((t) => ({
         id: t.id,
         title: t.title,
-        staff: [c.staff.find((y) => y.id === t.owner)!],
+        staff: t.work?.plan ? participants(t.work.plan) : [c.staff.find((y) => y.id === t.owner)!],
         status: t.state === 'done' ? '已批准' : '待验收',
-        info: '私聊 · Markdown',
+        info: t.work?.plan ? '目标派工 · 团队简报' : '私聊 · Markdown',
         at: t.work?.finished || t.created,
         go: () => privateFile(t.id),
       })),

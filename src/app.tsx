@@ -1,3 +1,6 @@
+import { occupiedBy, involved, personalities, personality, type Persona, type grades } from './people'
+import { MissionEntry, MissionForm } from './Mission'
+import { ProfileFields, Career, Teaching } from './Career'
 import { LightPicker } from './LightPicker'
 import { deskSignal, periodAt, lightKey, loadLight, type Mode, type Signal } from './studio'
 import { DutyClient, hosted, runStatus } from './duty'
@@ -106,6 +109,7 @@ type Page =
   | 'task'
   | 'company'
 type Dialog =
+  | 'mission'
   | 'brief'
   | 'proposal'
   | 'choice'
@@ -278,8 +282,7 @@ function App() {
     item = c.items.find((x) => x.id === selected)
   const isBuild = page === 'build'
   const occupied = (id: string) => c.staff.find((x) => x.seat === id)
-  const current = (id: string) =>
-    c.tasks.find((a) => a.owner === id && ['doing', 'paused'].includes(a.state))
+  const current = (id: string) => c.tasks.find((a) => occupiedBy(a, id))
   const projects = c.projects || []
   const project = projects.find((p) => p.id === projectId)
   const live = projects.find(meeting)
@@ -515,6 +518,10 @@ function App() {
     setAssignTo(id || c.staff.find((y) => !current(y.id) && !sessionFor(y.id))?.id || c.staff[0].id)
     open('assign')
   }
+  function mission(retry = '') {
+    setRetryId(retry)
+    open('mission')
+  }
   function privateChat(id?: string, retry = '') {
     if (!c.staff.length) {
       hire()
@@ -715,7 +722,8 @@ function App() {
         toast('部门已创建')
       } else if (modal === 'hire' || modal === 'edit') {
         const id = modal === 'edit' ? employee : uid()
-        if (reserved(x, id)) throw Error('请先结束该员工的协作项目')
+        if (reserved(x, id) || x.tasks.some((t) => t.work?.plan && occupiedBy(t, id)))
+          throw Error('请先结束该员工的协作项目')
         if (!val('role')) throw Error('请填写职位')
         if (x.staff.some((y) => y.name === name && y.id !== id)) throw Error('已有同名员工，请换个名字')
         let dept = val('dept')
@@ -732,7 +740,19 @@ function App() {
         if (x.staff.some((y) => y.seat === seat && y.id !== id)) throw Error('这个座位已有人使用')
         const boss = val('boss')
         if (!canManage(x, id, boss)) throw Error('汇报关系不能成环')
-        const person = { id, name, dept, role: val('role'), boss, seat, look }
+        const person: Staff = {
+          id,
+          name,
+          dept,
+          role: val('role'),
+          boss,
+          seat,
+          look,
+          grade: val('grade') as (typeof grades)[number],
+          persona: (val('persona') || undefined) as Persona | undefined,
+          memory: x.staff.find((y) => y.id === id)?.memory,
+        }
+        person.persona = personality(person)
         x.staff = x.staff.filter((y) => y.id !== id)
         if (modal === 'edit')
           x.staff.splice(
@@ -781,7 +801,9 @@ function App() {
       <Avatar look={p.look} />
       <div className="row-text">
         <strong>{p.name}</strong>
-        <small>{p.role}</small>
+        <small>
+          {p.role} · {personalities[personality(p)].name}
+        </small>
       </div>
       <Status label={status(p.id)} />
       <ChevronRight size={15} className="faint" />
@@ -848,6 +870,7 @@ function App() {
   const cardItem = selected && c.items.find((y) => y.id === selected)
   const editing = modal === 'edit' ? e : undefined
   const dialogName = {
+    mission: '目标派工',
     brief: '秘书简报',
     proposal: '新建协作项目',
     choice: project?.stage === 'failed' ? '重试交付' : 'CEO 拍板',
@@ -1154,6 +1177,7 @@ function App() {
                   </button>
                 </div>
                 {duty && <BriefButton c={c} error={dutyError} open={showBrief} />}
+                {c.staff.length >= 2 && <MissionEntry start={() => mission()} />}
                 {c.staff.length >= 4 && (
                   <ProjectEntry p={featured} start={startProject} open={enterProject} />
                 )}
@@ -1315,6 +1339,7 @@ function App() {
                   <div>{e.role}</div>
                   <Status label={status(e.id)} />
                 </div>
+                <Career c={c} staff={e} change={mutate} view={taskPage} />
                 <dl>
                   {[
                     ['部门', e.dept],
@@ -1330,7 +1355,7 @@ function App() {
                 <div className="pair">
                   <button
                     className="secondary"
-                    disabled={!!sessionFor(e.id)}
+                    disabled={!!sessionFor(e.id) || !!current(e.id)?.work?.plan}
                     onClick={() => {
                       setLook(e.look)
                       open('edit')
@@ -1354,9 +1379,9 @@ function App() {
                   <h3>任务记录</h3>
                 </div>
                 {projects.filter((p) => participant(p, e.id)).map(renderProject)}
-                {c.tasks.filter((v) => v.owner === e.id).map(taskRow)}
+                {c.tasks.filter((v) => involved(v, e.id)).map(taskRow)}
                 {!projects.some((p) => participant(p, e.id)) &&
-                  !c.tasks.some((v) => v.owner === e.id) && (
+                  !c.tasks.some((v) => involved(v, e.id)) && (
                     <p className="description">点“私聊交付”发送资料，可以让员工生成 Markdown 文件。</p>
                   )}
               </>
@@ -1376,6 +1401,7 @@ function App() {
             )}
             {page === 'projects' && (
               <>
+                {c.staff.length >= 2 && <MissionEntry start={() => mission()} />}
                 <ProjectEntry p={live} start={startProject} open={enterProject} />
                 <button className="link shelf-link" onClick={() => go('library')}>
                   <FileText />
@@ -1418,7 +1444,12 @@ function App() {
               </>
             )}
             {page === 'task' && t?.work && taskOwner && (
-              <Receipt company={c} task={t} employee={taskOwner} openFile={() => open('reader')} />
+              <>
+                {t.state === 'done' && (
+                  <Teaching key={t.id} c={c} t={t} change={mutate} open={staffPage} />
+                )}
+                <Receipt company={c} task={t} employee={taskOwner} openFile={() => open('reader')} />
+              </>
             )}
             {page === 'task' && t && !t.work && taskOwner && (
               <>
@@ -1627,7 +1658,7 @@ function App() {
                 cancel={() =>
                   mutate((x) => queue.stop(x, x.tasks.find((y) => y.id === task)!), '授权已失效')
                 }
-                retry={() => privateChat(t.owner, t.id)}
+                retry={() => (t.work?.plan ? mission(t.id) : privateChat(t.owner, t.id))}
                 accept={() => action('accept')}
               />
             )}
@@ -1749,6 +1780,13 @@ function App() {
                 </button>
               </div>
             </>
+          ) : modal === 'mission' ? (
+            <MissionForm
+              c={c}
+              retry={c.tasks.find((y) => y.id === retryId)}
+              send={sendAssignment}
+              error={error}
+            />
           ) : modal === 'compose' ? (
             <Compose
               company={c}
@@ -1763,6 +1801,10 @@ function App() {
           ) : modal === 'help' ? (
             <>
               <div className="guide">
+                <p>
+                  <UsersRound />
+                  点「目标派工」，写目标或载入示例。确认人选后派工，验收团队简报后可保存个人经验。
+                </p>
                 <p>
                   <FileText />
                   在“项目 →
@@ -1804,8 +1846,8 @@ function App() {
               </div>
               <p className="description">
                 {duty
-                  ? 'M6 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
-                  : 'M6 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
+                  ? 'M7 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+                  : 'M7 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
               </p>
               <button className="primary wide" onClick={close}>
                 回到办公室
@@ -1859,6 +1901,7 @@ function App() {
               )}
               {(modal === 'hire' || modal === 'edit') && (
                 <>
+                  <ProfileFields staff={editing} />
                   <div className="looks">
                     {lookNames.map((name, i) => (
                       <button

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { generate, providerInput } from './gateway.mjs'
-import { execute, numberedSource } from './worker.mjs'
+import { execute, numberedSource, validPlan, validStyle, participants } from './worker.mjs'
 
 const validId = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(v)
 const field = (v, n) => typeof v === 'string' && v.trim() && v.length <= n
@@ -15,7 +15,7 @@ function validate(j, company, settings) {
     j &&
       validId(j.id) &&
       validId(j.target) &&
-      ['private', 'audit', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
+      ['private', 'mission', 'audit', 'reply', 'revision', 'article', 'cover'].includes(j.kind),
   )
   const { scope, source } = j
   check(
@@ -26,6 +26,12 @@ function validate(j, company, settings) {
   check(['model', 'extract'].includes(j.engine))
   if (j.engine === 'model')
     check(j.name === settings.model && j.kind !== 'cover', '模型配置已变更，请重新授权')
+  if (j.kind === 'mission')
+    check(
+      j.engine === 'extract' && j.target === scope.task && validPlan(j.plan, scope.owner),
+      '请检查团队派工计划',
+    )
+  if (j.style !== undefined && j.kind === 'private') check(j.engine === 'extract' && validStyle(j.style))
   if (j.kind === 'audit') {
     try {
       numberedSource(source.text)
@@ -261,6 +267,7 @@ export function openDuty({ path, settings, prices = null, transport = fetch, wor
           kind,
           target,
           owner: scope.owner,
+          team: kind === 'mission' ? participants(ticket.plan).map((m) => m.id) : undefined,
           designer: ticket.designer?.owner,
           name,
           engine,

@@ -1,3 +1,12 @@
+import {
+  occupiedBy,
+  methods,
+  styleInstruction,
+  personality,
+  personalities,
+  type AssignmentPlan,
+} from './people'
+import { PlanReceipt } from './Mission'
 import { auditPrompt, pack, unpack, type Document } from './audit'
 import { AuditFiles, Citations } from './AuditFiles'
 import { hosted, runStatus } from './duty'
@@ -35,6 +44,8 @@ import {
 } from './work'
 
 export type Assignment = {
+  plan?: AssignmentPlan
+  shareStyle?: boolean
   audit?: boolean
   owner: string
   prompt: string
@@ -62,13 +73,12 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
   const [source, setSource] = useState((!audit && pending?.text) || '')
   const [name, setName] = useState((!audit && pending?.name) || '')
   const [authorized, authorize] = useState(false)
+  const [share, shareStyle] = useState(false)
   const [issue, setIssue] = useState('')
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const e = company.staff.find((s) => s.id === person)!
-  const busy =
-    !!reserved(company, person) ||
-    company.tasks.some((t) => t.owner === person && ['doing', 'paused'].includes(t.state))
+  const busy = !!reserved(company, person) || company.tasks.some((t) => occupiedBy(t, person))
   function changeMaterial(name: string, text: string) {
     setName(name)
     setSource(text)
@@ -104,7 +114,15 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
         : { id: uid(), ...entry }
       validateSource(sourceDoc)
       setIssue('')
-      send({ owner: person, audit, source: sourceDoc, engine, prompt: prompt.trim(), authorized })
+      send({
+        owner: person,
+        audit,
+        shareStyle: share && !audit && engine === 'model',
+        source: sourceDoc,
+        engine,
+        prompt: prompt.trim(),
+        authorized,
+      })
     } catch (err) {
       setIssue((err as Error).message)
     }
@@ -123,6 +141,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
             value={person}
             onChange={(ev) => {
               setPerson(ev.target.value)
+              shareStyle(false)
               authorize(false)
             }}
           >
@@ -141,6 +160,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           aria-pressed={!audit && engine === 'extract'}
           onClick={() => {
             setAudit(false)
+            shareStyle(false)
             setEngine('extract')
             authorize(false)
           }}
@@ -153,6 +173,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
           aria-pressed={audit}
           onClick={() => {
             setAudit(true)
+            shareStyle(false)
             setEngine('extract')
             authorize(false)
             setIssue('')
@@ -197,7 +218,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
                   ? '模型只能选择原文行号或请求补资料。Pi 会核对行号并逐行摘引。'
                   : '我会按关键词找原文并标明出处。没有匹配时会请你补充资料。'
                 : engine === 'extract'
-                  ? '我可以从资料中摘出重点、分工和待确认项，保留原文行号。此模式不使用大模型。'
+                  ? '本地摘录保留行号。' +
+                    personalities[personality(e)].habit +
+                    (e.memory ? ' 已记住「' + methods[e.memory.method] + '」。' : '')
                   : '我会使用 ' + info!.model + ' 按你的要求写一份 Markdown 稿件。'}
             </span>
           </div>
@@ -302,6 +325,22 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               </select>
             </label>
           )}
+          {!audit && engine === 'model' && (
+            <label className="style-share">
+              <input
+                type="checkbox"
+                aria-label="附上工作风格与经验"
+                checked={share}
+                onChange={(ev) => {
+                  shareStyle(ev.target.checked)
+                  authorize(false)
+                }}
+              />
+              <span>
+                本次附上工作风格与经验<small>{styleInstruction(e)}</small>
+              </span>
+            </label>
+          )}
           {hosted() && <BudgetNote c={company} target={retry?.id} />}
           <label className="grant">
             <input
@@ -313,7 +352,9 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
               {engine === 'model'
                 ? (audit
                     ? '授权本次将职位、问题、所选文件名及全文发到 '
-                    : '授权本次将职位、要求和资料发到 ') +
+                    : share
+                      ? '授权本次将职位、要求、资料及上述风格说明发到 '
+                      : '授权本次将职位、要求和资料发到 ') +
                   info!.destination +
                   ' 使用 ' +
                   info!.model +
@@ -427,6 +468,13 @@ export function Receipt({
             (w.body ? '稿件已整理好，请检查正文与引用。' : '正在处理本次任务，请保持页面打开。')}
         </p>
       </div>
+      {w.plan && <PlanReceipt t={task} />}
+      {w.style && (
+        <p className="applied-style">
+          {personalities[w.style.persona].name}
+          {w.style.method ? ' · ' + methods[w.style.method] : ''}
+        </p>
+      )}
       {w.audit && Array.isArray(w.citations) && <Citations quotes={w.citations} />}
       {w.body && (
         <button className="file-card" onClick={openFile}>

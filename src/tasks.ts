@@ -1,3 +1,13 @@
+import {
+  occupiedBy,
+  participants,
+  validPlan,
+  member,
+  sameMember,
+  styleOf,
+  methods,
+  styleInstruction,
+} from './people'
 import { unpack } from './audit'
 import { reserved } from './project'
 import { addTask, log, uid, type Company, type Task } from './model'
@@ -19,28 +29,48 @@ export class WorkQueue {
     const team = s.companies.find((v) => v.id === s.active)!
     const staff = team.staff.find((y) => y.id === a.owner)
     if (!staff) throw Error('当前员工已变更')
-    const label = a.engine === 'model' ? gateway()?.model : a.audit ? '本地核查' : '本地摘录'
+    if (a.plan !== undefined) {
+      if (a.engine !== 'extract' || a.audit || !a.authorized || !validPlan(a.plan, a.owner))
+        throw Error('请确认团队分工与本次授权')
+      for (const m of participants(a.plan)) {
+        const person = team.staff.find((v) => v.id === m.id)
+        if (!person || !sameMember(member(person), m)) throw Error('成员档案已变化，请重新确认分工')
+        if (reserved(team, m.id) || team.tasks.some((t) => occupiedBy(t, m.id)))
+          throw Error(m.name + ' 已有任务，请重新安排')
+      }
+    }
+    const label = a.plan
+      ? '本地团队简报'
+      : a.engine === 'model'
+        ? gateway()?.model
+        : a.audit
+          ? '本地核查'
+          : '本地摘录'
     if (!label) throw Error('没有连接模型服务')
     if (!a.prompt || a.prompt.length > 1200) throw Error('请填写 1 到 1200 字的工作要求')
-    if (
-      reserved(team, a.owner) ||
-      team.tasks.some((y) => y.owner === a.owner && ['doing', 'paused'].includes(y.state))
-    )
+    if (reserved(team, a.owner) || team.tasks.some((y) => occupiedBy(y, a.owner)))
       throw Error('该员工已有任务')
+    const withStyle = a.shareStyle && !a.audit && a.engine === 'model' && a.authorized
+    const instruction = withStyle ? a.prompt + '\n' + styleInstruction(staff) : a.prompt
+    if (instruction.length > 1200) throw Error('附上风格说明后超过 1,200 字，请缩短要求')
     const now = Date.now(),
       title = a.prompt.split('\n')[0].slice(0, 80)
     const id = retry || addTask(team, a.owner, title, now)
     const t = team.tasks.find((o) => o.id === id)
     if (
       !t ||
-      t.owner !== a.owner ||
+      (t.owner !== a.owner && !a.plan) ||
+      (retry && !!a.plan !== !!t.work?.plan) ||
       (retry && (!t.work || !['blocked', 'stopped', 'failed'].includes(t.state)))
     )
       throw Error('任务已改变，请重新选择')
     if (retry && (t.state !== 'blocked' || t.work?.step === '待补资料')) t.round++
+    t.owner = a.owner
     const taskKey = key(team.id, id)
     const scope = { company: team.id, owner: t.owner, task: id, source: a.source.id }
     const work: Work = {
+      plan: a.plan,
+      style: !a.plan && !a.audit && (a.engine === 'extract' || withStyle) ? styleOf(staff) : undefined,
       audit: a.audit,
       engine: a.engine,
       prompt: a.prompt,
@@ -65,18 +95,24 @@ export class WorkQueue {
       return id
     }
     work.trace.push('已授权本次读取')
+    if (work.style?.method) work.trace.push('沿用经验 · ' + methods[work.style.method])
     log(team, staff.name + ' 接收了「' + title + '」')
     void send(
       store,
       s,
       {
         id: work.attempt,
-        kind: a.audit ? 'audit' : 'private',
+        ...(a.plan
+          ? { kind: 'mission' as const, plan: a.plan }
+          : {
+              kind: a.audit ? ('audit' as const) : ('private' as const),
+              style: a.engine === 'extract' ? work.style : undefined,
+            }),
         target: id,
         scope,
         source: a.source,
         engine: a.engine,
-        prompt: work.prompt,
+        prompt: instruction,
         role: staff.role,
         name: label,
       },
@@ -93,6 +129,7 @@ export class WorkQueue {
     this.waiting.delete(taskKey)
     t.state = 'stopped'
     t.work.finished = Date.now()
+    delete t.work.parts
     t.work.step = '已停止'
     t.work.message = '任务已停止，本次授权失效。'
     log(c, '已停止「' + t.title + '」')
