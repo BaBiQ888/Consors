@@ -18,6 +18,7 @@ export const phases68 = {
   thinking: '决策中',
   running: '工具执行中',
   waiting: '等同事回复',
+  listening: '等待补充证据',
   approval: '待确认工具',
   uncertain: '待核对回执',
   help: '需要帮助',
@@ -48,7 +49,20 @@ export type Event68 = {
   expires?: number
   args?: object
 }
+type WakeKind = 'evidence' | 'reply' | 'approval'
+export type WakeTicket = {
+  kind: WakeKind
+  version: string
+  revision: number
+  reason: string
+  since: number
+  expires: number
+  quiet: boolean
+  receivedAt?: number
+}
 export type Job68 = {
+  wake?: WakeTicket
+  lastWake?: { kind: WakeKind; at: number; delayMs: number }
   origin?: import('../../../../shared/contracts/handoff').WorkOrigin
   continuedFrom?: string
   continuedBy?: string
@@ -208,16 +222,50 @@ export function workPlan74(history: Event68[]) {
 }
 
 export type Board68 = {
+  wakeStats?: {
+    waiting: number
+    queued: number
+    quiet: number
+    oldestMs: number
+    lastDelayMs: number
+  }
   revision?: string
   tasks: Job68[]
   employees: { id: string; name: string; role: string }[]
   sessions: Session68[]
 }
 export const finished68 = (t: Job68) => orderEnded(t)
-export function workLabel(job: Job68) {
+
+// Never let a waiting branch hide a sibling's unresolved external receipt.
+// The order picker and the detail card must show the same priority.
+export function workAttention(tasks: Job68[]) {
+  const byRoot = new Map<string, Job68>()
+  function priority(job: Job68) {
+    if (job.phase === 'uncertain') return 3
+    if (job.phase === 'approval') return 2
+    if (job.phase === 'listening' || job.wake?.quiet) return 1
+    return 0
+  }
+  let count = 0
+  for (const task of tasks) {
+    const rank = priority(task)
+    if (!rank) continue
+    count++
+    const prev = byRoot.get(task.root)
+    if (!prev || priority(prev) < rank) byRoot.set(task.root, task)
+  }
+  return { count, byRoot }
+}
+
+export function workLabel(job: Pick<Job68, 'phase' | 'continuedBy'> & {
+  review?: { decision: string }
+  wake?: { quiet: boolean }
+}) {
   if (job.continuedBy && job.phase === 'help') return '已补料续办'
   if (job.phase === 'done' && job.review?.decision === 'accepted') return '已验收'
   if (job.phase === 'done' && job.review?.decision === 'returned') return '已退回返工'
+  if (job.phase === 'listening' && job.wake?.quiet) return '静默中 · 等待补充证据'
+  if (job.phase === 'queued' && job.wake) return job.wake.quiet ? '静默中 · 已收事件' : '等待唤醒'
   return phases68[job.phase]
 }
 
@@ -254,6 +302,20 @@ export function reworkIssue(
 // their responses as a board, even if a different server returns extra fields.
 export function receiptFor(command: Record<string, unknown>) {
   const { op } = command
+  if (op === 'wake')
+    return (receipt: Record<string, unknown> | null) => {
+      if (
+        receipt?.accepted !== true ||
+        receipt.id !== command.id ||
+        receipt.mode !== command.mode ||
+        !command.version ||
+        receipt.version !== command.version ||
+        typeof command.revision !== 'number' ||
+        receipt.revision !== command.revision + 1 ||
+        typeof receipt.duplicate !== 'boolean'
+      )
+        throw Error('无法核对唤醒操作回执。')
+    }
   if (op !== 'continue' && op !== 'rework' && op !== 'acceptDelivery') return
   const key = { continue: 'continuedFrom', rework: 'reworkOf', acceptDelivery: 'deliveryVersion' }[op]
   return (receipt: Record<string, unknown> | null) => {

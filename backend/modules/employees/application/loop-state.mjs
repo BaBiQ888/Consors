@@ -11,7 +11,7 @@ export function remainingTurns(state, task) {
   if (Number.isSafeInteger(limit)) return Math.max(0, Math.min(limit, 24) - used)
 }
 
-const observations = new Set(['tool', 'error', 'received', 'reply', 'recovery'])
+const observations = new Set(['tool', 'error', 'received', 'reply', 'recovery', 'wake'])
 function counts(replies) {
   const totals = { waiting: 0, blocked: 0, done: 0 }
   for (const reply of replies) {
@@ -76,6 +76,7 @@ const internalErrors = new Set([
   'recall_memory',
   'list_employees',
   'inspect_team',
+  'wait_for_event',
   'invite_work',
   'respond_invite',
   'request_review',

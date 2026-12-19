@@ -26,6 +26,7 @@ const operations = {
     'restrict',
     'stop',
     'confirm',
+    'wake',
     'revoke',
     'resolve',
     'remove',

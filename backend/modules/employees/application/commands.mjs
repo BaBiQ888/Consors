@@ -1,16 +1,20 @@
 import { acceptDelivery } from '../domain/delivery-review.mjs'
 import { checkEntryStop, readEntry } from './entry.mjs'
+import { wakeCommand } from './wake-queue.mjs'
 import { memoryCommand } from './memory-commands.mjs'
 import { experienceCommand } from './experience-commands.mjs'
 import { spaceOf } from './sessions.mjs'
 import { check, code, text, admit, pruneRoster, restrictedRoots } from '../domain/orders.mjs'
-import { ended, sessionOf, sessionCapacity, rootOf, find, event } from '../domain/turns.mjs'
+import { hash, ended, sessionOf, sessionCapacity, rootOf, find, event } from '../domain/turns.mjs'
 
 // Mutations commit synchronously. Scripted receipts may queue before reading
 // any work orders. Previewing an already chosen snapshot can await I/O.
 export function workOrders({
   store, sessions, runtime, snapshot, policy, available, readStatus, restrictSchedules,
 }) {
+  // One digest, one short receipt per service. Replays in a delivery burst
+  // need only the indexed revision. A cache miss always uses the journal.
+  let lastEvidence
   function persist(key, state, schedule = true) {
     check(
       Buffer.byteLength(JSON.stringify(state)) < 12 * 1024 * 1024,
@@ -64,6 +68,10 @@ export function workOrders({
       if (version) result.revision = version
       return result
     }
+    const signature = d.op === 'wake' && d.mode === 'evidence' && revision
+      ? hash(d) : undefined
+    if (signature && lastEvidence?.signature === signature && lastEvidence.revision === revision)
+      return { ...lastEvidence.ack, duplicate: true }
     const s = store.read(key) ?? {
       company: d.company,
       sessions: [],
@@ -73,6 +81,16 @@ export function workOrders({
     }
 
     if (d.op === 'read') return render(s, revision)
+    if (d.op === 'wake') {
+      const ack = wakeCommand(s, d)
+      if (!ack.duplicate) {
+        if (d.mode === 'cancel') runtime.stop(key, d.id)
+        else persist(key, s)
+      }
+      if (signature)
+        lastEvidence = { signature, revision: ack.duplicate ? revision : store.revision(key), ack: { ...ack } }
+      return ack
+    }
     if (d.op === 'acceptDelivery') {
       if (acceptDelivery(s.tasks, key, d)) persist(key, s, false)
       return { accepted: true, id: d.id, deliveryVersion: d.deliveryVersion }

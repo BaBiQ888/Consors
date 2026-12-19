@@ -12,6 +12,7 @@ import {
   toolName69,
 } from './application/tools.mjs'
 import { interact70, reply70, tools70 } from './application/messages.mjs'
+import { wakeTools, startWait } from './application/wake-tools.mjs'
 import { pendingInvite } from './application/invitations.mjs'
 import { discoveryTools, inspectTeam } from './application/team-discovery.mjs'
 import { experienceScope, readExperience } from './application/experience-commands.mjs'
@@ -68,6 +69,7 @@ export function openHarness({
         }),
     },
     messages,
+    { list: wakeTools, interact: startWait },
     {
       list: (s, t) => discoveryTools(view(s, t), t),
       interact: (s, t, call) => inspectTeam(view(s, t), t, call),

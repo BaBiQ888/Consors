@@ -1,6 +1,7 @@
 import { deliveryBlocker, openDeliveryRoots } from '../../../../shared/contracts/work-order.mjs'
 import { ended, withheldBranches } from '../domain/turns.mjs'
 import { check, id } from '../domain/schema.mjs'
+import { displayStatus } from '../domain/work-status.mjs'
 
 // Summaries are derived from the committed task tree. Keep shared progress
 // and origin on the root so a child taking a turn never rewrites its peers.
@@ -41,7 +42,7 @@ function project(tasks, superseded) {
     if (superseded.has(task.id)) return 'superseded'
     if (task.phase === 'help' && (closedRoots.has(rootOf(task)) || answers.has(task.id)))
       return 'reported'
-    return task.phase
+    return displayStatus(task)
   }
   // A finished turn is not an acceptance. Keep both the decision and the
   // eligibility check local to the root, independent of any successor row.

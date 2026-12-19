@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from './load.mjs'
-import { setImmediate as nextTurn } from 'node:timers/promises'
+import { setTimeout as nextTurn } from 'node:timers/promises'
 import { create68 } from '../backend/modules/employees/application/scheduler.mjs'
 import { execute69, tools69, validateArgs69 } from '../backend/modules/employees/application/tools.mjs'
 import { decide71 } from '../backend/modules/employees/application/planner.mjs'
@@ -382,11 +382,17 @@ test('M70 · 两份工作单使用同三名员工连续委派、讨论、查证�
     n < 200 && !errors.length && store.read(key).tasks.some((s) => s.phase !== 'done');
     n++
   )
-    await nextTurn()
+    // Two replies to the same employee pass through the real wake cooldown.
+    await nextTurn(5)
   const { sessions, tasks } = store.read(key)
   assert.deepEqual(errors, [])
   assert.equal(tasks.length, 6)
   assert.equal(sessions.length, 3)
+  for (const owner of ['a', 'b']) {
+    const arrivals = tasks.filter((job) => job.owner === owner).map((job) => job.lastWake.at)
+    assert.equal(arrivals.length, 2)
+    assert.ok(Math.abs(arrivals[0] - arrivals[1]) >= 200)
+  }
   for (const task of tasks) {
     assert.equal(task.phase, 'done')
     assert.equal(task.session, sessions.find((s) => s.owner === task.owner).id)

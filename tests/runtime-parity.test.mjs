@@ -214,3 +214,42 @@ test('M80 · 模型已收件但回执未知，重启后经旧入口重放不会�
   assert.deepEqual((await again.runtime(sync)).jobs, replay.jobs)
   assert.equal(seen.length, 1)
 })
+
+test('M84 · 旧入口和统一内核共享订阅，换服务后旧批准不能跨版本，证据只计一次', async (t) => {
+  const { runtime, legacy, reopen, seen, destination } = await office(t, (payload) => {
+    const { history } = JSON.parse(payload.messages.at(-1).content)
+    const observation = history.find((e) => e.type === 'wake')
+    return observation?.text === '本次仅周二开放'
+      ? call('finish', { text: '请周二来馆。' })
+      : call('wait_for_event', { reason: '等最终日期', timeoutSeconds: 60 })
+  })
+  const id = 'day'
+  await runtime({
+    op: 'submit', id, owner, employees, approved: true, engine: 'model', limit: 4,
+    goal: '确定对外通知', source: '', grants: [],
+    routes: employees.map(({ id }) => ({ owner: id, alias: model, model, destination })),
+  })
+  const read = { op: 'read' }
+  const { version, revision } = await until(async () => (await legacy(read)).tasks[0].wake)
+  const command = { op: 'wake', id, version, revision, approved: true, mode: 'quiet' }
+  await runtime({ ...command, action: 'submit' }, 400)
+  await legacy(command)
+  const submit = { ...command, revision: revision + 1, mode: 'evidence',
+    eventId: 'confirmed', text: '本次仅周二开放' }
+  const ack = await runtime(submit)
+  assert.deepEqual(ack, { accepted: true, id, mode: 'evidence', version, revision: 2, duplicate: false })
+  assert.equal((await legacy(submit)).duplicate, true)
+  assert.equal(seen.length, 1)
+  const next = await reopen()
+  await next.runtime({ ...command, mode: 'resume' }, 400)
+  await runtime(submit, 403)
+  await next.legacy({ ...command, mode: 'resume', revision: ack.revision })
+  const done = await until(async () => {
+    const task = (await next.runtime(read)).tasks[0]
+    return task.phase === 'done' && task
+  })
+  assert.equal(done.result, '请周二来馆。')
+  assert.equal((await next.runtime(submit)).duplicate, true)
+  assert.equal(seen.length, 2)
+  assert.equal((await next.legacy({ action: 'sync' })).totals.used, 2)
+})

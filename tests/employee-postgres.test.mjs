@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
 import { open72 } from '../backend/modules/employees/application/recovery.mjs'
 import { interact70, reply70 } from '../backend/modules/employees/application/messages.mjs'
+import { bindWake, wakeCommand } from '../backend/modules/employees/application/wake-queue.mjs'
+import { startWait } from '../backend/modules/employees/application/wake-tools.mjs'
 import { auditTool } from '../backend/modules/employees/domain/tool-audit.mjs'
 import { readEntry } from '../backend/modules/employees/application/entry.mjs'
 import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
@@ -139,12 +141,12 @@ export async function verifyEmployee(database) {
       at + 1,
     )
     store.write(key, grant)
-    const lookup = () =>
+    const lookup = (id = main.id) =>
       readEntry(store, key, {
         op: 'entry',
         company: grant.company,
         origin: { kind: 'meeting', id: 'weekly', topic: 1 },
-        id: main.id,
+        id,
       }).items[0]
     assert.equal(lookup().invitations.waiting, 1)
     const restored = store.read(key)
@@ -189,6 +191,38 @@ export async function verifyEmployee(database) {
     receipt.audit.bytes++
     assert.throws(() => store.write(key, audit))
     assert.equal(latest().audit.bytes, Buffer.byteLength('检索结果'))
+    // The ticket and indexed status belong to the same transaction. An
+    // invalid edit must not erase the queued observation or advance its CAS.
+    const parked = store.read(key)
+    const ticket = task('bulletin', { team, source: '待确认', limit: 4, origin })
+    parked.tasks.push(ticket)
+    const args = { reason: '请补充通知', timeoutSeconds: 60 }
+    const request = { id: 'waiting', name: 'wait_for_event', args }
+    Object.assign(ticket, { phase: 'thinking', session: initial.id, pending: request })
+    const result = startWait(parked, ticket, request, { now: at + 5 })
+    delete ticket.pending
+    ticket.history.push({ type: 'tool', name: request.name, call: request.id, args,
+      at: ticket.updated, text: result })
+    bindWake(parked, ticket)
+    store.write(key, parked)
+    assert.equal(lookup(ticket.id).wake.received, false)
+    const command = { client: 'sample', company: 'workshop', id: ticket.id, op: 'wake',
+      approved: true, mode: 'evidence', version: request.id, revision: 0,
+      eventId: 'notification', text: '本次证据正文' }
+    const queued = store.read(key)
+    assert.equal(wakeCommand(queued, command, at + 6).duplicate, false)
+    store.write(key, queued)
+    const version = store.revision(key)
+    const replay = store.read(key)
+    assert.equal(wakeCommand(replay, command, at + 7).duplicate, true)
+    assert.equal(lookup(ticket.id).wake.received, true)
+    assert.doesNotMatch(JSON.stringify([lookup(ticket.id), store.workStatus(key, { limit: 8 })]),
+      /本次证据正文|notification|请补充通知/)
+    const target = replay.tasks.find((t) => t.id === ticket.id)
+    delete target.wake
+    assert.throws(() => store.write(key, replay))
+    assert.equal(store.revision(key), version)
+    assert.equal(store.read(key).tasks.find((t) => t.id === ticket.id).wake.text, command.text)
     store.remove(key)
     assert.equal(store.read(key), undefined)
     assert.deepEqual(sessions.list(space), [])

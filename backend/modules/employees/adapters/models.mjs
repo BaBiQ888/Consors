@@ -48,7 +48,7 @@ export function budgetedDecision({
       : task.root
     return { revision, pin: grant.value, memory, experienceText, target }
   }
-  return async function decide({ key, employee, task, tools, signal, verify }) {
+  return async function decide({ key, employee, task, tools, signal, verify, wakeDeadline }) {
     if (task.engine === 'local') return choose({ employee, task, tools, signal })
     const [client, company] = JSON.parse(key)
     let settle, denial, decision
@@ -70,6 +70,8 @@ export function budgetedDecision({
           const changed = !revision || revision !== store.revision(key)
           if ((verify && changed && !verify()) || pin !== routeBinding(settings, employee).pin)
             throw unsent('员工授权、工作单或模型配置已变化，本次请求未发送。')
+          if (wakeDeadline !== undefined && Date.now() >= wakeDeadline)
+            throw unsent('等待事件已超时，未发送本轮请求。')
           if (task.inviteDeadline && Date.now() >= task.inviteDeadline)
             throw unsent('协作邀请已超时。')
           if (memory) checkedMemory(memory.verify)

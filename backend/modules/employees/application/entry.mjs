@@ -5,7 +5,7 @@ import { check, code } from '../domain/orders.mjs'
 import { exact } from '../domain/schema.mjs'
 import { ended, hash } from '../domain/turns.mjs'
 import { visibleWork } from './team-discovery.mjs'
-import { describeWork } from '../domain/work-status.mjs'
+import { describeWork, displayStatus } from '../domain/work-status.mjs'
 
 const allowed = new Set(['op', 'client', 'company', 'origin', 'id', 'ifRevision'])
 const sameEntry = (task, { kind, id, topic }) =>
@@ -31,8 +31,7 @@ export function checkEntryStop(task, d) {
 
 // Aggregate only the current, visible branches. No request, answer,
 // material or colleague configuration belongs in the source card.
-function invitationSummary(company, group) {
-  if (!group.some((task) => task.history?.[0]?.name === 'invite_work')) return
+function invitationSummary(visible) {
   const counts = {
     waiting: 0,
     accepted: 0,
@@ -43,7 +42,7 @@ function invitationSummary(company, group) {
     blocked: 0,
   }
   let total = 0
-  for (const task of visibleWork(company, group)) {
+  for (const task of visible) {
     const first = task.history[0]
     if (first?.type !== 'received' || first.name !== 'invite_work') continue
     total++
@@ -57,8 +56,37 @@ function invitationSummary(company, group) {
   if (total) return counts
 }
 
+// Keep one actionable deadline and one past observation for the entire
+// order. Never copy the ticket, model-written reason or raw evidence.
+function wakeSummary(visible) {
+  let first
+  let lastWake
+  let pending = 0
+  for (const task of visible) {
+    if (task.wake && ['listening', 'queued'].includes(task.phase)) {
+      pending++
+      if (!first || task.wake.expires < first.wake.expires) first = task
+    }
+    if (task.lastWake && (!lastWake || task.lastWake.at > lastWake.at)) {
+      const { kind, at, delayMs } = task.lastWake
+      lastWake = { owner: task.owner, kind, at, delayMs }
+    }
+  }
+  if (!first) return { lastWake }
+  const { kind, quiet, expires, receivedAt } = first.wake
+  return {
+    first,
+    wake: { owner: first.owner, kind, expires, quiet, received: receivedAt !== undefined, pending },
+    lastWake,
+  }
+}
+
 function summary(key, root, group, open, company) {
-  const invitations = invitationSummary(company, group)
+  const visible = group.some((t) => t.wake || t.lastWake || t.history?.[0]?.name === 'invite_work')
+    ? visibleWork(company, group)
+    : []
+  const invitations = invitationSummary(visible)
+  const { first, wake, lastWake } = wakeSummary(visible)
   const { id, owner, phase, goal, created, origin, limit, continuedBy, review } = root
   let used = 0
   let updated = Math.max(root.updated, review?.at ?? 0)
@@ -77,8 +105,8 @@ function summary(key, root, group, open, company) {
   const pending =
     group.find((task) => task.phase === 'uncertain') ??
     group.find((task) => task.phase === 'approval')
-  const action = pending ?? root
-  const status = continuedBy && !pending ? 'reported' : action.phase
+  const action = pending ?? first ?? root
+  const status = continuedBy && !pending ? 'reported' : displayStatus(action)
   const truncated = typeof root.result !== 'string' || root.result.length > 30000
   const result = !truncated && (ended(root) || phase === 'uncertain') ? root.result : ''
   // A transfer created before M81 does not bind a version of the source.
@@ -112,6 +140,8 @@ function summary(key, root, group, open, company) {
     open,
     next: token && !review ? '核对交稿后验收，或到员工后台退回返工' : next,
     ...(invitations ? { invitations } : {}),
+    ...(wake ? { wake } : {}),
+    ...(lastWake ? { lastWake } : {}),
     ...(truncated ? { truncated: true } : {}),
     ...(pending
       ? { attention: { id: pending.id, owner: pending.owner, phase: pending.phase } }

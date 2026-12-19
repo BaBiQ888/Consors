@@ -1,12 +1,32 @@
 import { deliveryVersion } from '../domain/delivery-review.mjs'
 import { withheldBranches } from '../domain/turns.mjs'
 
+function wakeStats(tasks, now) {
+  const stats = { waiting: 0, queued: 0, quiet: 0, oldestMs: 0, lastDelayMs: 0 }
+  let latest = -1
+  for (const { wake, lastWake } of tasks) {
+    if (lastWake && lastWake.at > latest) {
+      latest = lastWake.at
+      stats.lastDelayMs = lastWake.delayMs
+    }
+    if (!wake) continue
+    if (wake.quiet) stats.quiet++
+    if (wake.receivedAt === undefined) stats.waiting++
+    else {
+      stats.queued++
+      stats.oldestMs = Math.max(stats.oldestMs, now - wake.receivedAt)
+    }
+  }
+  return stats
+}
+
 export async function board(s, { toolName, preview, key }) {
   const hidden = withheldBranches(s.tasks)
   const tasks = await Promise.all(
     s.tasks.map(async (t) => {
       const {
         grants, pins, fingerprint, receipts, experience, memories, pending, priorDraft, reworkSeal,
+        wake, lastWake, waitCount,
         ...data
       } = t
       const version = deliveryVersion(key, t)
@@ -19,6 +39,12 @@ export async function board(s, { toolName, preview, key }) {
         data.result = ''
         return data
       }
+      if (wake) {
+        const { kind, version, revision, reason, since, expires, quiet, receivedAt } = wake
+        data.wake = { kind, version, revision, reason, since, expires, quiet,
+          ...(receivedAt === undefined ? {} : { receivedAt }) }
+      }
+      if (lastWake) data.lastWake = lastWake
       // The root already carries the authorized material. Only project this
       // on read, leaving full observations available to the executing employee.
       if (
@@ -34,6 +60,9 @@ export async function board(s, { toolName, preview, key }) {
             ? { ...e, text: '已读取本单原文，完整内容见工作单资料。' }
             : e,
         )
+      if (waitCount)
+        data.history = data.history.map((e) => e.type === 'wake'
+          ? { type: 'wake', at: e.at, text: '已收到本次补充证据。' } : e)
       if (!t.parent && memories) data.memoryOwners = memories.map((ref) => ref.owner)
       if (!t.parent && experience) data.experienceOwners = experience.map((ref) => ref.owner)
       if (grants)
@@ -59,6 +88,7 @@ export async function board(s, { toolName, preview, key }) {
   )
   return {
     tasks,
+    wakeStats: wakeStats(tasks, Date.now()),
     sessions: s.sessions,
     employees: s.employees.map(({ id, name, role }) => ({ id, name, role })),
   }

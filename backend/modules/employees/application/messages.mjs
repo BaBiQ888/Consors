@@ -57,7 +57,7 @@ function messageSchema() {
 function remainingWork(task) {
   if (task.phase === 'queued') return pendingInvite(task) ? 2 : 1
   if (task.phase === 'thinking') return pendingInvite(task) ? 1 : 0
-  return ['waiting', 'running', 'approval'].includes(task.phase) ? 1 : 0
+  return ['waiting', 'listening', 'running', 'approval'].includes(task.phase) ? 1 : 0
 }
 
 // Before a decision the scheduler has not charged the sender's turn yet.

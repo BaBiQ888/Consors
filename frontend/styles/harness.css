@@ -258,9 +258,24 @@
 }
 .hr-tag.uncertain,
 .hr-tag.help,
+.hr-tag.listening,
 .hr-tag.approval {
   background: #fcedcf;
   color: #824822;
+}
+.hr-wake-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hr-wake {
+  overflow-wrap: anywhere;
+}
+.hr-wake textarea {
+  min-height: 84px;
 }
 .hr-events {
   list-style: none;

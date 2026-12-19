@@ -36,8 +36,15 @@ function validCounts(value: InvitationCounts) {
   return total > 0 && total < 24
 }
 
+export const entryWakeKinds = { evidence: '新证据', reply: '同事回信', approval: '工具回执' }
+type WakeSource = { owner: string; kind: keyof typeof entryWakeKinds }
+type Wake = WakeSource & { expires: number; quiet: boolean; received: boolean; pending: number }
+type LastWake = WakeSource & { at: number; delayMs: number }
+
 export type EntryItem = EntryResult & {
   invitations?: InvitationCounts
+  wake?: Wake
+  lastWake?: LastWake
   phase: keyof typeof phases68
   next: string
   used: number
@@ -62,6 +69,27 @@ const identifier = (s: unknown) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64
 const token = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)
 const count = (v: number) => Number.isSafeInteger(v) && v >= 0
 const short = (s: unknown, n: number) => typeof s === 'string' && s.length <= n
+const timestamp = (n: number) => count(n) && n <= 8640000000000000
+const wakeSource = (w: WakeSource) =>
+  w && identifier(w.owner) && typeof w.kind === 'string' && Object.hasOwn(entryWakeKinds, w.kind)
+
+function validWake(w: Wake) {
+  return (
+    wakeSource(w) &&
+    Object.keys(w).length === 6 &&
+    timestamp(w.expires) &&
+    typeof w.quiet === 'boolean' &&
+    typeof w.received === 'boolean' &&
+    (w.received || w.kind === 'evidence') &&
+    count(w.pending) &&
+    w.pending > 0 &&
+    w.pending <= 24
+  )
+}
+
+function validLastWake(w: LastWake) {
+  return wakeSource(w) && Object.keys(w).length === 4 && timestamp(w.at) && count(w.delayMs)
+}
 
 export async function entryDigest(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
@@ -84,6 +112,8 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     limit,
     next,
     invitations,
+    wake,
+    lastWake,
     usage,
     attention,
     review,
@@ -108,6 +138,8 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     !short(result, 30000) ||
     !short(next, 400) ||
     (invitations !== undefined && !validCounts(invitations)) ||
+    (wake !== undefined && (!open || !validWake(wake))) ||
+    (lastWake !== undefined && !validLastWake(lastWake)) ||
     (continuedBy !== undefined && !identifier(continuedBy)) ||
     (truncated !== undefined && truncated !== true) ||
     (review !== undefined &&
@@ -146,6 +178,8 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     limit,
     next,
     invitations,
+    wake,
+    lastWake,
     usage: { input: usage.input, output: usage.output, unknown: usage.unknown },
     deliveryVersion,
     continuedBy,

@@ -26,11 +26,31 @@ const duty = {
   done: ['done', '本次执行已完成', '', '查看原任务的结果和验收状态'],
   cancelled: ['stopped', '已取消', '', '查看值班记录'],
 }
+// Only finite display codes go into the shared status index. The original
+// phase stays on the task, and authorization still belongs to the scheduler.
+const arrivals = {
+  evidence: '已收到新证据',
+  reply: '已收到同事回信',
+  approval: '已收到工具回执',
+}
+export function displayStatus(task) {
+  if (task.phase === 'listening') return task.wake?.quiet ? 'quietListening' : 'listening'
+  if (task.phase !== 'queued' || !task.wake) return task.phase
+  check(Object.hasOwn(arrivals, task.wake.kind), '唤醒来源无法核对。')
+  return (task.wake.quiet ? 'quiet_' : 'wake_') + task.wake.kind
+}
 const harness = {
   ...common,
   thinking: ['running', '选择下一步', '', '等待本轮决定'],
   running: ['running', '执行工具中', '', '等待工具结果'],
   waiting: ['waiting', '等待协作', '正在等待同事回信', '到员工后台查看分工与回复'],
+  listening: ['waiting', '等待新证据', '员工已暂停本项工作', '到员工后台查看期限并补充证据'],
+  quietListening: [
+    'waiting',
+    '等待新证据 · 已静默',
+    '收到证据后仍会等待恢复',
+    '到员工后台核对期限、补充证据或恢复唤醒',
+  ],
   approval: [
     'approval',
     '等待工具确认',
@@ -42,6 +62,10 @@ const harness = {
   superseded: ['history', '此分项已改派', '原回信保留供追溯', '到员工后台查看最新分工'],
   reported: ['history', '根单已结束', '本项曾求助', '到员工后台查看处理结果'],
   stopped: ['stopped', '已停止', '', '到员工后台查看记录'],
+}
+for (const [kind, reason] of Object.entries(arrivals)) {
+  harness['wake_' + kind] = ['queued', '等待唤醒', reason, '等待员工继续判断，或到员工后台静默或取消']
+  harness['quiet_' + kind] = ['waiting', '唤醒已静默', reason, '到员工后台核对期限、恢复唤醒或取消']
 }
 const invitationSteps = {
   decline: '已拒绝邀请',

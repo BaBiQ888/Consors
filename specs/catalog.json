@@ -2868,6 +2868,74 @@
         "A126",
         "A127"
       ]
+    },
+    "M84": {
+      "domain": "员工与决策",
+      "related": [
+        "M68",
+        "M69",
+        "M70",
+        "M71",
+        "M72",
+        "M73",
+        "M74",
+        "M76",
+        "M77",
+        "M79",
+        "M79.5",
+        "M80",
+        "M81",
+        "M82",
+        "M83"
+      ],
+      "story": "我希望员工需要补充信息时能主动等待。证据或回信到达后，他能在原会话继续判断。我能查看进度，必要时静默或取消。",
+      "boundary": "平台接收本项的用户证据、已收齐的同事回信和已核对的外部工具结果。每个版本只认领一次，原工作单的权限、额度和审批继续生效。其他员工可并行。未知回执留给用户核对，不开放任意事件注入。",
+      "title": "事件驱动与自主唤醒",
+      "folder": "specs/084-m84/",
+      "scope": "员工自主等待，按回信、补证和工具结果续办，支持静默、限速与重启核对",
+      "state": "部分验证",
+      "files": [
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/wake-tools.mjs",
+        "backend/modules/employees/application/planner.mjs",
+        "backend/modules/employees/application/loop-state.mjs",
+        "shared/contracts/agent-runtime.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/application/wake-queue.mjs",
+        "backend/modules/employees/application/messages.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/application/wake-clock.mjs",
+        "backend/modules/employees/domain/turns.mjs",
+        "backend/modules/employees/adapters/models.mjs",
+        "backend/modules/employees/adapters/board.mjs",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/views/WakeControl.tsx",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/domain/work-status.mjs",
+        "backend/modules/employees/application/entry.mjs",
+        "backend/modules/employees/application/team-discovery.mjs",
+        "frontend/modules/employees/hooks/entryClient.ts",
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "backend/modules/employees/application/recovery.mjs",
+        "backend/modules/employees/application/wake-journal.mjs"
+      ],
+      "tests": [
+        "tests/wake-tools.test.mjs",
+        "tests/wake-clock.test.mjs",
+        "tests/wake-replay.test.mjs",
+        "tests/wake-automatic.test.mjs",
+        "tests/wake-integrity.test.mjs",
+        "tests/wake-status.test.mjs",
+        "tests/wake-desk.test.mjs",
+        "tests/runtime-parity.test.mjs",
+        "tests/postgres.test.mjs"
+      ],
+      "criteria": [
+        "A128",
+        "A129",
+        "A130"
+      ]
     }
   },
   "evidence": {
@@ -4013,6 +4081,33 @@
       "gap": "外部供应商实账、原生 PostgreSQL 多进程故障和长期资源占用另测",
       "scenario": "外部操作与恢复",
       "condition": "每次外部操作单独核对参数、目的地与凭据。发送前和返回时复查。超时、撤权、目录冲突、输出截断与重启均可追溯。已发未知回执不重发，核对外部服务及双库恢复"
+    },
+    "A128": {
+      "file": "M84-M84.md",
+      "id": "M84",
+      "state": "本机通过",
+      "proof": "[工具与模型输入](../../tests/wake-tools.test.mjs)、[不同观察下的决策](../../tests/wake-replay.test.mjs)与[自动回信、审批](../../tests/wake-automatic.test.mjs)验证自主等待、分支权限、回信收齐和实际结果触发。",
+      "gap": "真实模型自主选择时机和答案质量另验",
+      "scenario": "订阅与自主判断",
+      "condition": "员工通过统一工具选择等待。用户补证、同事回信收齐或已审批工具返回后，本项取得新观察并自主判断下一步。等待释放决策位，沿用员工唯一会话和原授权"
+    },
+    "A129": {
+      "file": "M84-M84.md",
+      "id": "M84",
+      "state": "本机通过",
+      "proof": "[工作台](../../tests/wake-desk.test.mjs)、[状态和入口](../../tests/wake-status.test.mjs)、[计时](../../tests/wake-clock.test.mjs)与[多单协作](../../tests/m70.test.mjs)验证静默、恢复、停单、同人限速和跨员工执行。",
+      "gap": "真机多窗口、休眠和辅助技术另验",
+      "scenario": "控制与可见性",
+      "condition": "用户能在原入口和工作状态了解等待或排队，在工作台核对期限、积压与唤醒延迟，静默、恢复或取消。按员工限速，跨员工并行，超时求助，敏感证据不进入摘要"
+    },
+    "A130": {
+      "file": "M84-M84.md",
+      "id": "M84",
+      "state": "部分验证",
+      "proof": "[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。",
+      "gap": "原生 PostgreSQL 多进程故障、长期堆占用、外部供应商实账未测",
+      "scenario": "重放与恢复",
+      "condition": "按工作与订阅版本关联，重复或乱序事件不得追加决策和费用。重启、撤权、到期、积压和在途失联不导致越权重发，验证事件风暴、资源回收及双库一致性"
     }
   }
 }

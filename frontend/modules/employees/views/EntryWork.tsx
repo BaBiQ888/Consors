@@ -3,10 +3,12 @@ import type { Company } from '../../../../shared/domain/office/model'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 import { EntryConsent } from './EntryConsent'
-import { phases68 } from '../hooks/harnessClient'
+import { phases68, workLabel } from '../hooks/harnessClient'
+import { wakeElapsed } from './WakeControl'
 import {
   EntryContext,
   entryDigest,
+  entryWakeKinds,
   readEntry,
   supportsEntries,
   updateEntry,
@@ -209,8 +211,11 @@ function EntryBody(props: Props & { scope: string }) {
       {!page && !issue && <small>正在读取进度…</small>}
       {page?.items.length === 0 && <small>暂无本入口的自主工作。</small>}
       {page?.items.map((item, i) => {
-        const { id, phase, review, deliveryVersion, usage, attention } = item
+        const { id, phase, review, deliveryVersion, usage, attention, wake, lastWake } = item
         const staff = c.staff.find((s) => s.id === item.owner)
+        // While a child waits, the root is still awaiting collaboration.
+        const rootWake =
+          wake?.owner === item.owner && ['listening', 'queued'].includes(phase) ? wake : undefined
         const applied = !!props.applied?.(item)
         const disabled = busy || !!issue
         const mark = JSON.stringify([id, deliveryVersion ?? phase])
@@ -225,11 +230,7 @@ function EntryBody(props: Props & { scope: string }) {
               <summary>
                 <strong>
                   {staff?.name || item.owner} ·{' '}
-                  {review?.decision === 'accepted'
-                    ? '已验收'
-                    : review?.decision === 'returned'
-                      ? '已退回'
-                      : phases68[phase]}
+                  {workLabel({ phase, review, continuedBy: item.continuedBy, wake: rootWake })}
                 </strong>
                 <span>{item.goal}</span>
               </summary>
@@ -253,6 +254,22 @@ function EntryBody(props: Props & { scope: string }) {
                   {c.staff.find((p) => p.id === attention.owner)?.name || attention.owner} ·{' '}
                   {phases68[attention.phase]}
                 </p>
+              )}
+              {wake && (
+                <p aria-label="待唤醒工作">
+                  {wake.pending > 1 && '共 ' + wake.pending + ' 项待唤醒，最早到期的是 '}
+                  {c.staff.find((p) => p.id === wake.owner)?.name || wake.owner} ·{' '}
+                  {(wake.received ? '已收到' : '等待') + entryWakeKinds[wake.kind]}
+                  {wake.quiet ? ' · 已静默' : wake.received ? ' · 等待唤醒' : ''}
+                  {' · 到期时间 ' + new Date(wake.expires).toLocaleString('zh-CN')}
+                </p>
+              )}
+              {lastWake && (
+                <small>
+                  最近唤醒 · {c.staff.find((p) => p.id === lastWake.owner)?.name || lastWake.owner} ·{' '}
+                  {entryWakeKinds[lastWake.kind]} · {new Date(lastWake.at).toLocaleString('zh-CN')} ·
+                  等待 {wakeElapsed(lastWake.delayMs)}
+                </small>
               )}
               <p>{item.next}</p>
               {item.result && <div className="entry-result">{item.result}</div>}

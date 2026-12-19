@@ -1,6 +1,10 @@
 # Consors 0.87 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M83 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M84 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M84 事件驱动与自主唤醒
+
+[模块设计](../specs/084-m84/plan.md)连接[等待工具](architecture/wake-tools.md)、[限速与计时](architecture/wake-clock.md)、[状态与入口](architecture/wake-status.md)和[人工操作](architecture/wake-desk.md)。订阅随工作单提交，沿用 M80 的员工执行位。平台只提供观察，员工自己选择下一步。
 
 ## M83 统一工具与插件生态
 

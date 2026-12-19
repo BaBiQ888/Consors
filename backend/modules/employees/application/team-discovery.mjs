@@ -58,11 +58,12 @@ function phaseOf(task) {
     case 'stopped':
       return task.phase
     case 'waiting':
+    case 'listening':
     case 'approval':
       return 'waiting'
     case 'queued':
     case 'thinking':
-      if (unaccepted(task)) return 'waiting'
+      if (task.wake?.quiet || unaccepted(task)) return 'waiting'
       return 'active'
     case 'running':
       return 'active'

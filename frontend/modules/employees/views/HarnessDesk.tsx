@@ -23,6 +23,7 @@ import { DeliveryReview, ReworkNotice } from './DeliveryReview'
 import { NegotiationProgress } from './NegotiationProgress'
 import { InvitationProgress } from './InvitationProgress'
 import { ToolActivity } from './ToolActivity'
+import { WakeControl, WakeStats } from './WakeControl'
 import { decisionLabels, invitationThreads } from '../hooks/invitations'
 import { MemoryDesk } from './MemoryDesk'
 import { MemoryChoice } from './MemoryChoice'
@@ -43,6 +44,7 @@ import {
   person68,
   receiptFor,
   reworkIssue,
+  workAttention,
   workLabel,
   timeline70,
   toolSelectionKey,
@@ -307,6 +309,7 @@ const events: Record<string, string> = {
   reply: '同事回复',
   error: '工具异常',
   tool: '调用工具',
+  wake: '已接收补充证据',
   finish: '已交稿',
   help: '需要帮助',
   approval: '等待确认',
@@ -333,6 +336,7 @@ const toolLabels: Record<string, string> = {
   recall_memory: '查阅长期记忆 · recall_memory',
   delegate_task: '委派任务',
   send_message: '发送消息',
+  wait_for_event: '等待补充证据',
 }
 const reviewLabels = {
   done: '已回复',
@@ -383,8 +387,10 @@ function ReviewProgress({
     )
   })
 }
+
 function History({
   root,
+  state,
   group,
   names,
   busy,
@@ -394,6 +400,7 @@ function History({
   children,
 }: {
   root: Job68
+  state: Job68
   group: Job68[]
   names: (id: string) => string
   busy: boolean
@@ -415,7 +422,6 @@ function History({
   const tokens = group.reduce((n, t) => n + t.usage.input + t.usage.output, 0)
   const unknown = group.reduce((n, t) => n + t.usage.unknown, 0)
   const finished = group.every(finished68)
-  const state = group.find((t) => t.phase === 'approval' || t.phase === 'uncertain') ?? root
   const historical = state.continuedBy || state.review?.decision === 'returned'
   return (
     <section className="ws-stack">
@@ -690,7 +696,7 @@ export function HarnessDesk({
     ? roots.find((t) => t.id === previous.continuedBy && t.continuedFrom === previous.id)
     : undefined
   const unclosed = roots.filter((t) => !finished68(t))
-  const waiting = board.tasks.filter((t) => ['approval', 'uncertain'].includes(t.phase))
+  const waiting = useMemo(() => workAttention(board.tasks), [board.tasks])
   const connected = !!duty
   const selectedEmployee = active.find((s) => s.id === (employee || owner)) ?? active[0]
   const rows = connected ? board.sessions : c.employeeSessions
@@ -1027,7 +1033,8 @@ export function HarnessDesk({
       if (checkReceipt) {
         grant('')
         ready(false)
-        const hint = data.op === 'acceptDelivery' ? '核对验收结果' : '核对是否已接单'
+        const hint = data.op === 'wake' ? '核对事件和唤醒状态'
+          : data.op === 'acceptDelivery' ? '核对验收结果' : '核对是否已接单'
         warn((e as Error).message + ' 请先刷新员工后台，' + hint + '。')
       } else {
         if (data.op === 'confirm') {
@@ -1721,7 +1728,7 @@ export function HarnessDesk({
                 {page === 70 ? '同事协作' : '员工后台'}
               </div>
               <b>
-                {unclosed.length} 份未结束 · {waiting.length} 项待处理
+                {unclosed.length} 份未结束 · {waiting.count} 项待处理
               </b>
             </div>
             <div className="ws-row">
@@ -1741,6 +1748,7 @@ export function HarnessDesk({
               </button>
             </div>
           </section>
+          <WakeStats board={board} />
           {selected ? (
             <>
               <div className="hr-between">
@@ -1751,7 +1759,7 @@ export function HarnessDesk({
                 >
                   {roots.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {workLabel(waiting.find((w) => w.root === r.id) ?? r)} ·{' '}
+                      {workLabel(waiting.byRoot.get(r.id) ?? r)} ·{' '}
                       {names(r.owner)} · {r.goal.slice(0, 36)} · {r.id.slice(-5)}
                     </option>
                   ))}
@@ -1763,6 +1771,7 @@ export function HarnessDesk({
               <History
                 key={selected.id}
                 root={selected}
+                state={waiting.byRoot.get(selected.id) ?? selected}
                 group={selectedGroup}
                 names={names}
                 busy={busy}
@@ -1770,6 +1779,16 @@ export function HarnessDesk({
                 conversation={page === 70}
                 share={share}
               >
+                {selectedGroup.map((job) => (job.wake || job.lastWake) && (
+                  <WakeControl
+                    key={JSON.stringify([c.id, job.id, job.owner, job.wake?.version])}
+                    job={job}
+                    name={names(job.owner)}
+                    stamp={stamp}
+                    busy={busy || !connected || !loaded || !active.some((p) => p.id === job.owner)}
+                    send={send}
+                  />
+                ))}
                 {followUpActions(selected)}
               </History>
             </>

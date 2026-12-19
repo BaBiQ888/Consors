@@ -46,7 +46,7 @@ export function authorized(state, task) {
 }
 export const signature = (state, task, tool, { id, name, args }) =>
   hash([authorized(state, task), tool, id, name, args])
-const active = new Set(['queued', 'thinking', 'running', 'waiting', 'approval'])
+const active = new Set(['queued', 'thinking', 'running', 'waiting', 'listening', 'approval'])
 const unknown = '调用结果不明，已暂停。请先核对服务回执，再决定如何处理。'
 export function event(task, type, text, extra = {}) {
   task.updated = Math.max(task.updated, Date.now())
@@ -94,15 +94,16 @@ export function stopTree(state, roots, charge) {
       task.phase = 'stopped'
       task.result = '已停止本次任务。'
       delete task.pending
+      delete task.wake
       event(task, 'stopped', task.result, approval)
     }
   }
 }
 
-export function selectReady(state, occupied) {
+export function selectReady(state, occupied, readyToRun = () => true) {
   for (const task of state.tasks) if (task.phase === 'thinking') occupied.add(task.owner)
   const ready = state.tasks
-    .filter((t) => t.phase === 'queued')
+    .filter((t) => t.phase === 'queued' && readyToRun(t))
     .sort((a, b) => a.attempts - b.attempts || a.updated - b.updated)
   return ready.filter(({ owner }) => {
     if (occupied.has(owner)) return false

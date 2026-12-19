@@ -19,6 +19,8 @@ import {
   selectReady,
 } from '../domain/turns.mjs'
 import { spaceOf } from './sessions.mjs'
+import { wakeClock, wakeReadiness } from './wake-clock.mjs'
+import { automaticWake, bindWake, claimWake, validBinding } from './wake-queue.mjs'
 import { trackCalls } from './calls.mjs'
 import { loopIssue, remainingTurns } from './loop-state.mjs'
 import { planWork } from './plan-work.mjs'
@@ -47,6 +49,7 @@ export function create68({
   sign = signature,
   onError = () => {},
 }) {
+  const wakes = wakeClock(kick)
   const deadlines = invitationDeadlines(kick)
   const scheduled = new Set()
   const waiting = new Map()
@@ -86,11 +89,15 @@ export function create68({
     task.result = text
     delete task.pending
     event(task, success ? 'finish' : 'help', text, detail)
-    if (task.parent) reply(state, task)
+    delete task.wake
+    if (task.parent && reply(state, task)) {
+      const sender = find(state, task.parent)
+      if (sender.phase === 'queued') automaticWake(state, sender, 'reply')
+    }
   }
   function observe(task, call, text, tool, code = 'OK', truncated = false) {
     const error = code !== 'OK'
-    if (task.phase !== 'waiting') task.phase = 'queued'
+    if (!['waiting', 'listening'].includes(task.phase)) task.phase = 'queued'
     delete task.pending
     const detail = { call: call.id, name: call.name, ...auditTool(tool, code, text, truncated) }
     // The plan and its individual assignments are already durable events.
@@ -164,7 +171,10 @@ export function create68({
         else if (err || !validText(value))
           observe(liveTask, call, '工具未返回可用结果。请调整方案或请求帮助。', tool,
             err ? toolErrorCode(err) : 'TOOL_OUTPUT')
-        else observe(liveTask, call, value, tool, 'OK', truncated)
+        else {
+          observe(liveTask, call, value, tool, 'OK', truncated)
+          if (external) automaticWake(fresh, liveTask, 'approval')
+        }
         save(key, fresh)
       },
       approved,
@@ -197,6 +207,7 @@ export function create68({
       }
       const response = call.name === 'respond_invite' ? parent.history.at(-1) : undefined
       observe(parent, call, value, tool)
+      if (parent.wake) bindWake(copy, parent)
       // Publish the answer and its correlated reply in a single store write,
       // only after the platform has committed the staged tool transition.
       if (response?.type === 'answer' && ['decline', 'counter'].includes(response.decision))
@@ -235,6 +246,15 @@ export function create68({
       complete(state, task, issue)
       return save(key, state)
     }
+    const wakeDeadline = task.wake?.expires
+    if (task.wake) {
+      const now = Date.now()
+      if (now >= wakeDeadline) {
+        complete(state, task, '等待事件已超时，请核对后再继续。')
+        return save(key, state)
+      }
+      claimWake(task, now)
+    }
     let catalog
     try {
       catalog = tools(state, task)
@@ -251,6 +271,8 @@ export function create68({
     const {
       grants,
       pins,
+      lastWake,
+      waitCount,
       fingerprint,
       receipts,
       experience,
@@ -286,7 +308,7 @@ export function create68({
       state,
       task,
       (signal, current) =>
-        decide({ ...input, signal, key, verify: (snapshot) => !!current(snapshot) }),
+        decide({ ...input, signal, key, wakeDeadline, verify: (snapshot) => !!current(snapshot) }),
       (fresh, target, answer, err, valid) => {
         if (err?.unsent === true) {
           if (valid && expireInvitation(fresh, target, complete)) return save(key, fresh)
@@ -325,31 +347,48 @@ export function create68({
   function drain(key) {
     const state = store.read(key)
     const now = Date.now()
-    if (!state) return deadlines.schedule(key, [], now)
+    if (!state) {
+      wakes.schedule(key, [], now)
+      return deadlines.schedule(key, [], now)
+    }
     const expired = new Set()
     for (const task of state.tasks) {
-      if (task.phase === 'queued' && expireInvitation(state, task, complete, now))
+      if (task.wake && (task.wake.expires <= now || !validBinding(state, task))) {
+        complete(state, task, task.wake.expires <= now ? '等待事件已超时，请核对后再继续。' : changed)
+        expired.add(task.id)
+      } else if (task.phase === 'queued' && expireInvitation(state, task, complete, now))
         expired.add(task.id)
     }
-    if (expired.size) {
-      store.write(key, state)
-      for (const [controller, entry] of waiting)
-        if (entry.key === key && expired.has(entry.id)) controller.abort()
+    if (expired.size) store.write(key, state)
+    const ready = wakes.schedule(key, state.tasks, now)
+    // A queued turn can still be waiting behind a different entry. Release
+    // the lane request on quiet, expiry or replacement of its subscription.
+    for (const [controller, entry] of waiting) {
+      if (entry.key !== key) continue
+      const task = find(state, entry.id)
+      if (expired.has(entry.id) || (task?.wake && (!ready(task) ||
+          task.wake.version !== entry.version || task.wake.revision !== entry.revision)))
+        controller.abort()
     }
     deadlines.schedule(key, state.tasks, now)
     const occupied = calls.occupied(key)
     for (const entry of waiting.values()) if (entry.key === key) occupied.add(entry.owner)
-    for (const { id, owner, root } of selectReady(state, occupied)) {
+    for (const { id, owner, root, wake } of selectReady(state, occupied, ready)) {
+      const version = wake?.version
+      const revision = wake?.revision
       if (closed) return
       function start() {
         if (closed) return
         const fresh = store.read(key)
         const task = fresh && find(fresh, id)
-        if (task?.phase === 'queued' && task.owner === owner && task.root === root)
+        if (task?.phase === 'queued' && task.owner === owner && task.root === root &&
+            task.wake?.version === version && task.wake?.revision === revision &&
+            (!task.wake || (wakeReadiness(fresh.tasks, Date.now())(task) &&
+              validBinding(fresh, task))))
           return think(key, fresh, task)
       }
       const controller = new AbortController()
-      waiting.set(controller, { key, owner, root, id })
+      waiting.set(controller, { key, owner, root, id, version, revision })
       const turn = {
         source: 'harness',
         space: spaceOf(key),
@@ -439,6 +478,7 @@ export function create68({
     for (const timer of retry.values()) clearTimeout(timer)
     retry.clear()
     deadlines.close()
+    wakes.close()
     calls.close()
   }
   return { kick, confirm, stop, stopMany, close }
