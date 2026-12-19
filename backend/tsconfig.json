@@ -13,6 +13,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["**/*.ts", "../shared/contracts/agent-runtime.ts"],
+  "include": ["**/*.ts", "../shared/contracts/agent-runtime.ts", "../shared/contracts/bytes.ts"],
   "exclude": ["generated", "node_modules"]
 }

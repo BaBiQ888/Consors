@@ -2,8 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm, cp, access } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdtemp, rm, cp, access, lstat } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import { backendContracts, frontendFiles } from '../scripts/release-inputs.mjs'
@@ -138,3 +139,46 @@ test(
     assert.notEqual(result.station, info.station) // station codes identify a process, not a database
   },
 )
+
+test('独立后端 · 仅用 ESM 运行文件即可加载网关、注入供应商并读取会话', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'consors-esm-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await cp('backend', join(root, 'backend'), {
+    recursive: true,
+    async filter(path) {
+      const info = await lstat(path)
+      if (info.isDirectory()) return basename(path) !== 'node_modules' && !basename(path).startsWith('.')
+      return info.isFile() && path.endsWith('.mjs') && !path.endsWith('-verification.mjs')
+    },
+  })
+  for (const file of [...backendContracts, 'shared/plugins', 'shared/fixtures'])
+    await cp(file, join(root, file), { recursive: true, filter: (path) => !path.endsWith('.ts') })
+  await assert.rejects(access(join(root, 'backend/providers/settings.ts')))
+  await assert.rejects(access(join(root, 'node_modules')))
+  const load = (path) => import(pathToFileURL(join(root, path)).href)
+  const { createHandler } = await load('backend/http/gateway.mjs')
+  const { options, services } = await load('backend/bootstrap/services.mjs')
+  const env = { CONSORS_MODEL: 'fixture' }
+  const config = options(['--api-only'], env)
+  const app = await services(config, env, join(root, 'state'))
+  try {
+    const { settings } = config
+    const { origin, token } = settings
+    const headers = { host: new URL(origin).host, origin, 'X-Consors': token, 'Content-Type': 'application/json' }
+    const post = (handler, path, body) =>
+      handler(new Request(origin + path, { method: 'POST', headers, body: JSON.stringify(body) }))
+    const office = createHandler(settings, null, assert.fail, app.duty, app.cloud, app.harness)
+    const query = await post(office, api.agentRuntime, {
+      version: 1, source: 'harness', command: { client: 'c'.repeat(48), company: 'fixture', op: 'sessions' },
+    })
+    assert.equal(query.status, 200)
+    assert.deepEqual((await query.json()).receipt.sessions, [])
+    const generate = createHandler(settings, null, async () =>
+      Response.json({ choices: [{ finish_reason: 'stop', message: { content: '完成' } }] }))
+    const reply = await post(generate, api.generate, { role: '编辑', prompt: '摘录', source: '合成样本' })
+    assert.equal(reply.status, 200)
+    assert.equal((await reply.json()).body, '完成')
+  } finally {
+    await app.close()
+  }
+})

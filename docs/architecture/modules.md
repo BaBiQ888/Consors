@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 460 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 461 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 51
 
@@ -283,7 +283,7 @@
 
 | 源文件 | 直接依赖 / 被引用 | 设计引用 |
 | --- | ---: | --- |
-| [backend/http/body.mjs](../../backend/http/body.mjs) | 1 / 2 | — |
+| [backend/http/body.ts](../../backend/http/body.ts) | 1 / 2 | [M33](../../specs/033-m33/plan.md) |
 | [backend/http/gateway.mjs](../../backend/http/gateway.mjs) | 6 / 2 | [M33](../../specs/033-m33/plan.md)、[M37](../../specs/037-m37/plan.md) |
 | [backend/http/handler.mjs](../../backend/http/handler.mjs) | 9 / 1 | [M80](../../specs/080-m80/plan.md)、[M86](../../specs/086-m86/plan.md) |
 | [backend/http/listener.mjs](../../backend/http/listener.mjs) | 4 / 1 | — |
@@ -456,14 +456,15 @@
 | [backend/infrastructure/storage/postgres.mjs](../../backend/infrastructure/storage/postgres.mjs) | 1 / 1 | [M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/infrastructure/storage/sqlite-version.mjs](../../backend/infrastructure/storage/sqlite-version.mjs) | 0 / 3 | [M79.5](../../specs/079-m79.5/plan.md)、[M85](../../specs/085-m85/plan.md) |
 
-## 后端 · 启动与用例装配 · 14
+## 后端 · 启动与用例装配 · 15
 
 资源生命周期、用例分派及模型适配。
 
 | 源文件 | 直接依赖 / 被引用 | 设计引用 |
 | --- | ---: | --- |
 | [backend/application/actions.mjs](../../backend/application/actions.mjs) | 13 / 1 | [M80](../../specs/080-m80/plan.md) |
-| [backend/application/generation.mjs](../../backend/application/generation.mjs) | 3 / 6 | [M33](../../specs/033-m33/plan.md) |
+| [backend/application/generation.mjs](../../backend/application/generation.mjs) | 4 / 6 | [M33](../../specs/033-m33/plan.md) |
+| [backend/application/model-provider.ts](../../backend/application/model-provider.ts) | 0 / 3 | [M33](../../specs/033-m33/plan.md) |
 | [backend/application/open-work.mjs](../../backend/application/open-work.mjs) | 4 / 3 | [M86](../../specs/086-m86/plan.md) |
 | [backend/bootstrap/handler.mjs](../../backend/bootstrap/handler.mjs) | 2 / 1 | — |
 | [backend/bootstrap/postgres-services.mjs](../../backend/bootstrap/postgres-services.mjs) | 2 / 1 | [M79.5](../../specs/079-m79.5/plan.md)、[M86](../../specs/086-m86/plan.md) |
@@ -471,10 +472,10 @@
 | [backend/bootstrap/services.mjs](../../backend/bootstrap/services.mjs) | 9 / 1 | [M72](../../specs/072-m72/plan.md)、[M79.5](../../specs/079-m79.5/plan.md)、[M80](../../specs/080-m80/plan.md)、[M86](../../specs/086-m86/plan.md) |
 | [backend/bootstrap/station-settings.mjs](../../backend/bootstrap/station-settings.mjs) | 1 / 1 | [M31](../../specs/031-m31/plan.md) |
 | [backend/bootstrap/wiring.mjs](../../backend/bootstrap/wiring.mjs) | 6 / 2 | [M79.5](../../specs/079-m79.5/plan.md)、[M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md) |
-| [backend/providers/chat-completions.mjs](../../backend/providers/chat-completions.mjs) | 1 / 1 | [M33](../../specs/033-m33/plan.md) |
-| [backend/providers/model-routes.mjs](../../backend/providers/model-routes.mjs) | 0 / 7 | [M33](../../specs/033-m33/plan.md) |
-| [backend/providers/response.mjs](../../backend/providers/response.mjs) | 1 / 5 | — |
-| [backend/providers/settings.mjs](../../backend/providers/settings.mjs) | 1 / 3 | [M33](../../specs/033-m33/plan.md) |
+| [backend/providers/chat-completions.ts](../../backend/providers/chat-completions.ts) | 2 / 1 | [M33](../../specs/033-m33/plan.md) |
+| [backend/providers/model-routes.ts](../../backend/providers/model-routes.ts) | 1 / 7 | [M33](../../specs/033-m33/plan.md) |
+| [backend/providers/response.ts](../../backend/providers/response.ts) | 1 / 5 | [M33](../../specs/033-m33/plan.md) |
+| [backend/providers/settings.ts](../../backend/providers/settings.ts) | 1 / 3 | [M33](../../specs/033-m33/plan.md) |
 | [backend/start.mjs](../../backend/start.mjs) | 3 / 0 | [M72](../../specs/072-m72/plan.md) |
 
 ## 共享 · 契约 · 12
@@ -485,7 +486,7 @@
 | --- | ---: | --- |
 | [shared/contracts/agent-runtime.ts](../../shared/contracts/agent-runtime.ts) | 0 / 5 | [M80](../../specs/080-m80/plan.md)、[M84](../../specs/084-m84/plan.md) |
 | [shared/contracts/api.mjs](../../shared/contracts/api.mjs) | 0 / 5 | [M86](../../specs/086-m86/plan.md) |
-| [shared/contracts/bytes.mjs](../../shared/contracts/bytes.mjs) | 0 / 10 | — |
+| [shared/contracts/bytes.ts](../../shared/contracts/bytes.ts) | 0 / 10 | [M33](../../specs/033-m33/plan.md) |
 | [shared/contracts/experience.mjs](../../shared/contracts/experience.mjs) | 0 / 5 | [M75](../../specs/075-m75/plan.md) |
 | [shared/contracts/handoff.ts](../../shared/contracts/handoff.ts) | 0 / 11 | [M50](../../specs/050-m50/plan.md)、[M76](../../specs/076-m76/plan.md) |
 | [shared/contracts/memory.mjs](../../shared/contracts/memory.mjs) | 0 / 7 | [M79](../../specs/079-m79/plan.md) |

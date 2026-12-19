@@ -17,6 +17,10 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/m33.test.mjs](../../tests/m33.test.mjs)
 - [tests/gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [tests/transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+- [tests/model-provider.test.mjs](../../tests/model-provider.test.mjs)
+- [tests/gateway.test.mjs](../../tests/gateway.test.mjs)
+- [tests/service-resources.test.mjs](../../tests/service-resources.test.mjs)
+- [tests/split.test.mjs](../../tests/split.test.mjs)
 
 ## 逐项记录
 

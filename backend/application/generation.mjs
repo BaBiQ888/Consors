@@ -8,7 +8,9 @@ import {
   validateAccess,
 } from '../generated/worker.mjs'
 import { routeFor } from '../providers/model-routes.mjs'
-import { complete } from '../providers/chat-completions.mjs'
+import { ChatCompletionsProvider, complete } from '../providers/chat-completions.mjs'
+import { DirectGenerationService } from './model-provider.mjs'
+export { GenerationError } from './model-provider.mjs'
 
 const field = (v, size) => typeof v === 'string' && v.trim() && v.length <= size
 const auditInstructions =
@@ -113,35 +115,9 @@ function validateDirect(data) {
     throw Error('请检查任务、员工职位与授权资料')
 }
 
-export class GenerationError extends Error {
-  constructor(kind, message) {
-    super(message)
-    this.kind = kind
-  }
-}
-
 export function directGenerator(settings, transport) {
-  let busy = false
-  return {
-    isBusy: () => busy,
-    async run(data, signal) {
-      // A competing request may have started while we were reading the body.
-      if (busy) throw new GenerationError('busy', '请等待上一项模型任务完成')
-      let prepared
-      try {
-        validateDirect(data)
-        prepared = prepare(settings, data)
-      } catch (e) {
-        throw new GenerationError('input', e.message)
-      }
-      busy = true
-      try {
-        return await complete(prepared.route, prepared.request, signal, transport)
-      } catch (e) {
-        throw new GenerationError('provider', e.message)
-      } finally {
-        busy = false
-      }
-    },
-  }
+  return new DirectGenerationService((data) => {
+    validateDirect(data)
+    return prepare(settings, data)
+  }, new ChatCompletionsProvider(transport))
 }

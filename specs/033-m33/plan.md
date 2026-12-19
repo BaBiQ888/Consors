@@ -10,9 +10,9 @@
 
 ## 数据与接口
 
-[models.ts](../../shared/domain/employees/models.ts) 的 ModelRoute 仅含别名、模型、目的站和单价。quote 按输入输出分别计价，economical 排除未知报价和指定的失败别名。[model-routes.mjs](../../backend/providers/model-routes.mjs) 使用 readRoutes 解析服务配置，routeFor 查找精确路由，publicRoutes 移除路径与凭据。
+[models.ts](../../shared/domain/employees/models.ts) 的 ModelRoute 仅含别名、模型、目的站和单价。quote 按输入输出分别计价，economical 排除未知报价和指定的失败别名。[model-routes.ts](../../backend/providers/model-routes.ts) 使用 readRoutes 解析服务配置，routeFor 查找精确路由，publicRoutes 移除路径与凭据。
 
-实现分层见[generation.mjs](../../backend/application/generation.mjs)、[settings.mjs](../../backend/providers/settings.mjs)、[chat-completions.mjs](../../backend/providers/chat-completions.mjs)。
+实现分层见[generation.mjs](../../backend/application/generation.mjs)、[settings.ts](../../backend/providers/settings.ts)、[chat-completions.ts](../../backend/providers/chat-completions.ts)。
 
 ## 关键流程与设计取舍
 
@@ -26,3 +26,9 @@ approvalKey 绑定公司、人员、原配置、目标路由和回执状态，sw
 
 - [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+## 模型适配器迁移
+
+[应用层](../../backend/application/model-provider.ts)声明 ModelProvider，持有旧直连入口的互斥状态。模型别名与授权仍由原生成用例准备。供应商传输负责请求格式、工具白名单与用量解析，[响应读取](../../backend/providers/response.ts)在 90 秒期限内复用[字节与结构限制](../../shared/contracts/bytes.ts)。[HTTP 请求体](../../backend/http/body.ts)复用同一字节读取方法，保留原始字节。模型不可用、返回内容无效或结果不明时不自动改用其他服务。
+
+[适配器契约测试](../../tests/model-provider.test.mjs)在进程内替换供应商与传输，覆盖互斥、异常、终止、拒绝未知工具、响应结构及目标隔离。[网关](../../tests/gateway.test.mjs)和[资源用例](../../tests/service-resources.test.mjs)核对原调用与清理语义。[独立运行测试](../../tests/split.test.mjs)只使用后端 ESM 与运行依赖。进程内验证不能代替真实端口。见[验收记录](../../docs/acceptance/backend-typescript.md)。

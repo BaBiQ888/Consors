@@ -1011,15 +1011,23 @@
         "frontend/modules/employees/views/ModelsPanel.tsx",
         "backend/http/gateway.mjs",
         "shared/domain/employees/models.ts",
-        "backend/providers/model-routes.mjs",
+        "backend/providers/model-routes.ts",
         "backend/application/generation.mjs",
-        "backend/providers/settings.mjs",
-        "backend/providers/chat-completions.mjs"
+        "backend/providers/settings.ts",
+        "backend/providers/chat-completions.ts",
+        "backend/application/model-provider.ts",
+        "backend/providers/response.ts",
+        "shared/contracts/bytes.ts",
+        "backend/http/body.ts"
       ],
       "tests": [
         "tests/m33.test.mjs",
         "tests/gateway-layers.test.mjs",
-        "tests/transport-layers.test.mjs"
+        "tests/transport-layers.test.mjs",
+        "tests/model-provider.test.mjs",
+        "tests/gateway.test.mjs",
+        "tests/service-resources.test.mjs",
+        "tests/split.test.mjs"
       ],
       "criteria": [
         "A52"

@@ -8,7 +8,6 @@
   "backend/bootstrap/services.mjs",
   "backend/bootstrap/station-settings.mjs",
   "backend/bootstrap/wiring.mjs",
-  "backend/http/body.mjs",
   "backend/http/gateway.mjs",
   "backend/http/handler.mjs",
   "backend/http/listener.mjs",
@@ -131,9 +130,5 @@
   "backend/modules/workforce/persistence/postgres.mjs",
   "backend/modules/workforce/persistence/rows.mjs",
   "backend/modules/workforce/persistence/work-status.mjs",
-  "backend/providers/chat-completions.mjs",
-  "backend/providers/model-routes.mjs",
-  "backend/providers/response.mjs",
-  "backend/providers/settings.mjs",
   "backend/start.mjs"
 ]
