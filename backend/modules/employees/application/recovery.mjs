@@ -4,6 +4,7 @@ import { checkContinuations } from '../domain/continuation.mjs'
 import { spaceOf } from './sessions.mjs'
 import { validPlans } from './plan-journal.mjs'
 import { openSqlite } from '../adapters/sqlite.mjs'
+import { openEmployeePostgres } from '../adapters/postgres.mjs'
 import { compactReviews, restoreReviews } from '../adapters/review-sources.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 
@@ -123,8 +124,11 @@ function recover(state) {
 
 // One local service owns the queue. An entire scope is replaced atomically so
 // a child reply, the parent's wakeup and the receipt can't be torn apart.
-export function open72(path) {
-  return openSqlite(path, (db) => {
+export function open72(path, database) {
+  if (database === undefined) return openSqlite(path, initialize)
+  return openEmployeePostgres(database, initialize)
+
+  function initialize(db) {
     const { keys, close, sessions, atomic } = db
     const originals = new WeakMap()
     function read(key, superseded) {
@@ -224,5 +228,5 @@ export function open72(path) {
       wasRemoved: (key, id) => db.wasRemoved(spaceOf(key), id),
       revision: (key) => sessions.revision(spaceOf(key)),
     }
-  })
+  }
 }

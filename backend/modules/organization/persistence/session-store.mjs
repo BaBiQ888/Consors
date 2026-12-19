@@ -27,10 +27,10 @@ export function sessionStore(db) {
       db.prepare('DELETE FROM cloud_sessions WHERE expires<=?').run(now)
       db.prepare(
         `DELETE FROM cloud_sessions WHERE rowid IN (
-        SELECT rowid FROM cloud_sessions WHERE owner=? ORDER BY rowid DESC LIMIT -1 OFFSET 11
+        SELECT rowid FROM cloud_sessions WHERE owner=? ORDER BY rowid DESC ${db.dialect === 'postgres' ? '' : 'LIMIT -1'} OFFSET 11
       )`,
       ).run(owner)
-      db.prepare('INSERT INTO cloud_sessions VALUES (?, ?, ?)').run(hash, owner, expires)
+      db.prepare('INSERT INTO cloud_sessions(hashed,owner,expires) VALUES (?, ?, ?)').run(hash, owner, expires)
 
       db.prepare('INSERT INTO cloud_devices VALUES (?,?,?)').run(hash, handle, device)
     },
@@ -40,9 +40,9 @@ export function sessionStore(db) {
     connections(owner, hash, now) {
       return db
         .prepare(
-          `SELECT d.handle AS id, d.device, s.expires, s.hashed=? AS current
+          `SELECT d.handle AS id, d.device, s.expires, s.hashed=? AS "current"
       FROM cloud_sessions s JOIN cloud_devices d USING(hashed)
-      WHERE s.owner=? AND s.expires>? ORDER BY current DESC,s.rowid DESC`,
+      WHERE s.owner=? AND s.expires>? ORDER BY "current" DESC,s.rowid DESC`,
         )
         .all(hash, owner, now)
     },

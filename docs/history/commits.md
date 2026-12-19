@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M79.5 提交记录](https://github.com/BaBiQ888/Consors/commits/main/backend/infrastructure/storage) | 双库、迁移、资源接口和团队部署 | [数据库指南](../guides/postgres.md) · [设计](../../specs/079-m79.5/plan.md) · [复验](../acceptance/M79.5-M79.5.md) |
 | [M79 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M79.md) | 持久化员工摘要、按需读取与授权撤销，规划后续迭代 | [需求规划](../roadmap/M79-M86.md) · [操作说明](../M79.md) · [复验记录](../acceptance/M79-M79.md) |
 | [M78 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M78.md) | 按稿验收，重新授权返工和旧稿工具，跨入口追溯 | [操作说明](../M78.md) · [复验记录](../acceptance/M78-M78.md) |
 | [M77 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M77.md) | 求助后补料续办，按单重新授权和追溯 | [操作说明](../M77.md) · [复验记录](../acceptance/M77-M77.md) |

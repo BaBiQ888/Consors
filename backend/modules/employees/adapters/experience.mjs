@@ -9,7 +9,7 @@ const retainedTasks = 32 * 24
 // The application verifies the delivered task, its root and user consent.
 // Only the confirmed method crosses orders. A forgotten source blocks retries
 // until the root itself enters the durable removed-order ledger.
-export function experienceRows(db, atomic, wasRemoved) {
+export function initializeExperienceSqlite(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS employee_experience(
       space TEXT NOT NULL, owner TEXT NOT NULL,
@@ -35,6 +35,9 @@ export function experienceRows(db, atomic, wasRemoved) {
       DELETE FROM employee_experience WHERE space=NEW.space AND root=NEW.id AND text IS NULL;
     END;
   `)
+}
+
+export function experienceRows(db, atomic, wasRemoved) {
   const identity = db.prepare('SELECT id FROM employee_sessions WHERE space=? AND owner=?')
   const select =
     'SELECT source,root,id,kind,text,created FROM employee_experience WHERE space=? AND owner=?'

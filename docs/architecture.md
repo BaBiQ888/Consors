@@ -1,6 +1,10 @@
-# Consors 0.83 · 从入口到数据落点
+# Consors 0.84 · 从入口到数据落点
 
 [迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M79 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M79.5 存储与运行
+
+[启动阶段](../backend/bootstrap/services.mjs)选择数据库。[双库设计](../specs/079-m79.5/plan.md)记录工作线程、原子导入、资源上限和失联处理。详细设计按[员工](architecture/employee-postgres.md)、[值班](architecture/duty-postgres.md)、[组织](architecture/organization-postgres.md)、[临时资源](architecture/resource-ports.md)和[浏览器](architecture/browser-storage.md)分开维护。
 
 ## 这次改动从哪里看
 
@@ -86,9 +90,9 @@ flowchart TD
 | 数据 | 写入责任 | 跨模块约束 |
 | --- | --- | --- |
 | 公司、布局和项目正文 | 浏览器存档与公司命令 | 提交成功再跳页，跨公司回调失效。旧版恢复追加新版本 |
-| 自主工作单与员工会话 | .consors/harness.sqlite | 同客户端、公司和员工复用会话，模型决策互斥。异步结果核对任务、尝试号、调用和权限 |
-| 值班任务和额度 | .consors/duty.sqlite | 模型请求先占额度，无法核实的账单保留待确认状态。员工和旧值班路径共用账本 |
-| 组织、协作和计费 | .consors/cloud.sqlite 或 hosted.sqlite | 组织角色、任务租约和支付事件去重。跨进程还依赖持久化事件标识和支付端幂等键 |
+| 自主工作单与员工会话 | SQLite harness.sqlite 或 PG consors_employees | 同客户端、公司和员工复用会话，模型决策互斥。异步结果核对任务、尝试号、调用和权限 |
+| 值班任务和额度 | SQLite duty.sqlite 或 PG consors_duty | 模型请求先占额度，无法核实的账单保留待确认状态。员工和旧值班路径共用账本 |
+| 组织、协作和计费 | SQLite cloud.sqlite、hosted.sqlite 或 PG consors_cloud、consors_hosted | 组织角色、任务租约和支付事件去重。跨进程还依赖持久化事件标识和支付端幂等键 |
 | 工具、原文和外部凭据 | 执行端和单次授权 | 目录只列当前允许的能力，外发前再次核对。页面不接收供应商密钥 |
 
 ## 变更与回退

@@ -1,5 +1,6 @@
 // One local calendar slot per plan and day. Clock arithmetic in host local time
 // avoids slipping by an hour when the offset changes during the night.
+import { beginWork, dueRows } from '../persistence/rows.mjs'
 import { createHash } from 'node:crypto'
 import { validateAccess } from '../../../generated/worker.mjs'
 
@@ -159,28 +160,24 @@ function validatePlan(input) {
   return { title, prompt, owner, role, cadence, time, weekday, mode }
 }
 export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
-  db.exec(`CREATE TABLE IF NOT EXISTS schedules (
-    space TEXT NOT NULL, id TEXT NOT NULL, plan TEXT, source TEXT, next INTEGER,
-    PRIMARY KEY(space,id));
-    CREATE INDEX IF NOT EXISTS schedules_due ON schedules(next) WHERE next IS NOT NULL;
-    CREATE TABLE IF NOT EXISTS watch_checks (
-    space TEXT NOT NULL, id TEXT NOT NULL, mark TEXT NOT NULL, PRIMARY KEY(space,id));`)
+  const due = dueRows(db)
   const watched = db.prepare('SELECT mark FROM watch_checks WHERE space=? AND id=?')
-  const checkpoint = db.prepare('INSERT OR REPLACE INTO watch_checks(space,id,mark) VALUES(?,?,?)')
+  const checkpoint = db.prepare(`INSERT INTO watch_checks(space,id,mark) VALUES(?,?,?)
+    ON CONFLICT(space,id) DO UPDATE SET mark=excluded.mark`)
   const insert = db.prepare('INSERT INTO schedules(space,id,plan,source,next) VALUES(?,?,?,?,?)')
   const one = db.prepare('SELECT * FROM schedules WHERE space=? AND id=?')
   const setNext = db.prepare('UPDATE schedules SET next=? WHERE space=? AND id=?')
   const all = db.prepare(
     'SELECT id,plan,next FROM schedules WHERE space=? AND plan IS NOT NULL ORDER BY rowid DESC',
   )
-  const due = db.prepare('SELECT * FROM schedules WHERE next IS NOT NULL AND next<=? ORDER BY next')
+
   const snapshot = (space) =>
     all.all(space).map(({ id, plan, next }) => {
       const { company, role, ...summary } = JSON.parse(plan)
       return { ...summary, id, next }
     })
   function transaction(fn) {
-    db.exec('BEGIN IMMEDIATE')
+    beginWork(db)
     try {
       fn()
       db.exec('COMMIT')
@@ -297,10 +294,10 @@ export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
   }
   function tick() {
     const now = clock()
-    for (const row of due.all(now)) {
+    for (const row of due(now)) {
       const plan = JSON.parse(row.plan)
       // During downtime at most one make-up run is useful. Enqueue and advance
-      // in the same SQLite transaction, before the async worker can claim it.
+      // in the same database transaction, before the async worker can claim it.
       transaction(() => {
         fire(row, plan, Math.max(row.next, calendar(plan, now, -1)), now)
         setNext.run(calendar(plan, now), row.space, row.id)

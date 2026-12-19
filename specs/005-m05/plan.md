@@ -51,3 +51,5 @@
 [服务端](../../backend/modules/workforce/application/history.mjs)按客户端与公司限定游标。[持久层](../../backend/modules/workforce/persistence/ledger.mjs)按入队倒序用范围索引翻页，额外读一条判断是否还有下一页。重启后刷新首页。原有整账和确认协议不变，库表无需迁移。
 
 [前端设计](../../docs/architecture/ledger-history-ui.md) · [接口设计](../../docs/architecture/ledger-history.md) · [ledger-history-ui.test.mjs](../../tests/ledger-history-ui.test.mjs) · [ledger-history.test.mjs](../../tests/ledger-history.test.mjs)
+
+M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/duty-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

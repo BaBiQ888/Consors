@@ -8,6 +8,12 @@ import { join, resolve } from 'node:path'
 
 const bindings = new WeakMap()
 export const adaptersFor = (env) => bindings.get(env) ?? []
+// Only the server bootstrap transfers its already bound loopback endpoints
+// to the private office worker. No endpoint is supplied by a browser request.
+export function bindLocalAdapters(env, endpoints) {
+  if (bindings.has(env)) throw Error('本机工具已绑定。')
+  bindings.set(env, endpoints)
+}
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const definitions = [
   ['checklist', 'consors-checklist', '核对行动项', 'mcp'],

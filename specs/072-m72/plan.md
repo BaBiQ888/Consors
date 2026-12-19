@@ -60,3 +60,5 @@
 ## 与 M76 工作状态的关系
 
 保存工作单的同一事务维护可重建的分页摘要。启动先恢复再投影，旧记录缺省值不回写至执行快照。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/adapters/work-status.mjs)与[复验用例](../../tests/work-status-harness.test.mjs)。
+
+M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/employee-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

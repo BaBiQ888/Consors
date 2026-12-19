@@ -46,16 +46,34 @@ function report(payload) {
     '统计快照中的工作任务，不含演示任务和独立项目。',
   ].join('\n')
 }
-export function openHub({ path, invite, clock = Date.now, billing }) {
-  const cloud = openCloud({ path, invite, clock, billing })
-  const db = new DatabaseSync(path)
-  db.exec(`PRAGMA busy_timeout=3000;
+export function openHub({ path, database, invite, clock = Date.now, billing }) {
+  const cloud = openCloud({ path, database, invite, clock, billing })
+  let db
+  try {
+    db = database ?? new DatabaseSync(path)
+    if (db.dialect !== 'postgres') db.exec(`PRAGMA busy_timeout=3000;
     PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS inspections(
       id TEXT PRIMARY KEY, version INTEGER NOT NULL, status TEXT NOT NULL, due INTEGER NOT NULL,
       payload TEXT, report TEXT, finished INTEGER
     );
     CREATE INDEX IF NOT EXISTS inspection_schedule ON inspections(due) WHERE status='queued';`)
+    return startInspections(cloud, db, clock, close)
+  } catch (error) {
+    close()
+    throw error
+  }
+
+  function close() {
+    try {
+      if (!database) db?.close()
+    } finally {
+      cloud.close()
+    }
+  }
+}
+
+function startInspections(cloud, db, clock, release) {
   const read = db.prepare('SELECT version,status,due,report,finished FROM inspections WHERE id=?')
   const complete = db.prepare(
     "UPDATE inspections SET status='done',finished=?,report=?,payload=NULL WHERE id=? AND version=? AND status='queued'",
@@ -74,7 +92,7 @@ export function openHub({ path, invite, clock = Date.now, billing }) {
     try {
       tick()
     } catch {
-      console.error('云端巡检暂未完成，请检查磁盘。')
+      console.error('云端巡检暂未完成，请检查存储服务。')
     }
   }, 1500)
   timer.unref()
@@ -121,8 +139,7 @@ export function openHub({ path, invite, clock = Date.now, billing }) {
     webhook: cloud.webhook,
     close() {
       clearInterval(timer)
-      db.close()
-      cloud.close()
+      release()
     },
   }
 }

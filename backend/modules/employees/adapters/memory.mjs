@@ -14,7 +14,7 @@ const stale = '长期记忆已变化，请刷新后重新核对。'
 
 // Only the employee's current session may use this directory. Read-only
 // callers do not create sessions or touch work and session revisions.
-export function memoryRows(db, atomic) {
+export function initializeMemorySqlite(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS employee_memory_versions(
       space TEXT NOT NULL, owner TEXT NOT NULL,
@@ -36,6 +36,9 @@ export function memoryRows(db, atomic) {
     CREATE UNIQUE INDEX IF NOT EXISTS employee_memory_title
       ON employee_memory(space,owner,title_key);
   `)
+}
+
+export function memoryRows(db, atomic) {
   const identity = db.prepare(`SELECT s.id,v.revision FROM employee_sessions s
     LEFT JOIN employee_memory_versions v ON v.space=s.space AND v.owner=s.owner
     WHERE s.space=? AND s.owner=?`)

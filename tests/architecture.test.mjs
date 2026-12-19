@@ -43,7 +43,8 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
 test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
   const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
   const entries = Object.entries(catalog.modules)
-  assert.ok(entries.length >= 79)
+  assert.ok(entries.length >= 80)
+  assert.deepEqual(catalog.modules['M79.5'].criteria, ['A113', 'A114', 'A115'])
   assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
   assert.deepEqual(catalog.modules.M76.criteria, ['A101', 'A102', 'A103'])
   assert.deepEqual(catalog.modules.M79.criteria, ['A110', 'A111', 'A112'])
@@ -60,6 +61,9 @@ test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位�
     for (const a of m.criteria) assert.equal(catalog.evidence[a].id, id)
   }
   const scan = graph()
+  const storage = impact('backend/infrastructure/storage/postgres.mjs', scan, catalog)
+  assert.ok(storage.direct.includes('M79.5'))
+  assert.ok(storage.tests.includes('tests/postgres.test.mjs'))
   const r = impact('shared/domain/platform/persistentWorkspace-store.ts', scan, catalog)
   assert.ok(r.direct.includes('M50'))
   assert.ok(r.tests.includes('tests/m50.test.mjs'))

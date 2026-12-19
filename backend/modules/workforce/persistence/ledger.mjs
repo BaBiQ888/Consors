@@ -1,5 +1,8 @@
+import { checkSQLite, markSQLite } from '../../../infrastructure/storage/sqlite-version.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
+import { deliveryIds, orderedRows } from './rows.mjs'
+import { installDutyPostgres, interruptedRuns, nextRun, postgresGroups } from './postgres.mjs'
 import { indexWorkStatus, workStatusPage } from './work-status.mjs'
 
 // Build the same projection from pre-upgrade rows and from OLD / NEW in triggers.
@@ -40,7 +43,7 @@ function initializeBudget(db) {
 // never receipts or job inputs. A missing revision always forces a full sync.
 const tail = 512
 const batch = 256
-function observe(db) {
+function subscribe(db) {
   db.exec(`CREATE INDEX IF NOT EXISTS duty_team_delivery ON team_runs(space) WHERE delivery IS NOT NULL;
     CREATE TEMP TABLE duty_versions (space TEXT PRIMARY KEY, revision INTEGER NOT NULL) WITHOUT ROWID;
     CREATE TEMP TABLE duty_changes (space TEXT NOT NULL, revision INTEGER NOT NULL, id TEXT,
@@ -57,8 +60,9 @@ function observe(db) {
       END;`)
     }
   }
-  const revision = db.prepare('SELECT revision FROM duty_versions WHERE space=?')
-  const events = db.prepare('SELECT id FROM duty_changes WHERE space=? AND revision>?')
+}
+
+function sqliteGroups(db) {
   const stamp = db.prepare(
     "SELECT json_extract(receipt,'$.updated') AS updated FROM runs WHERE space=? AND id=?",
   )
@@ -67,6 +71,26 @@ function observe(db) {
   const group = db.prepare(`SELECT receipt FROM runs INDEXED BY duty_updated
     WHERE space=? AND json_extract(receipt,'$.updated') IN (SELECT value FROM json_each(?))
     ORDER BY json_extract(receipt,'$.updated') DESC, rowid DESC LIMIT ${batch + 1}`)
+  return (space, ids) => {
+    const times = new Set()
+    for (const id of ids) {
+      const time = stamp.get(space, id)?.updated
+      // A hard deletion or legacy timestamp cannot be represented as a patch.
+      if (!Number.isSafeInteger(time)) return
+      times.add(time)
+    }
+    if (!times.size) return []
+    const rows = group.all(space, JSON.stringify([...times]))
+    if (rows.length <= batch) return rows.map(({ receipt }) => JSON.parse(receipt))
+  }
+}
+
+function observe(db) {
+  const postgres = db.dialect === 'postgres'
+  if (!postgres) subscribe(db)
+  const revision = db.prepare('SELECT revision FROM duty_versions WHERE space=?')
+  const events = db.prepare('SELECT id FROM duty_changes WHERE space=? AND revision>?')
+  const lookup = postgres ? postgresGroups(db, batch) : sqliteGroups(db)
   return {
     generation: randomUUID(),
     revision: (space) => revision.get(space)?.revision ?? 0,
@@ -83,45 +107,48 @@ function observe(db) {
       const ids = new Set([...requested, ...cycles])
       for (const { id } of changes) if (id !== null) ids.add(id)
       if (ids.size > batch) return
-      const times = new Set()
-      for (const id of ids) {
-        const time = stamp.get(space, id)?.updated
-        // A hard deletion or legacy timestamp cannot be represented as a patch.
-        if (!Number.isSafeInteger(time)) return
-        times.add(time)
-      }
-      if (!times.size) return []
-      const rows = group.all(space, JSON.stringify([...times]))
-      if (rows.length <= batch) return rows.map(({ receipt }) => JSON.parse(receipt))
+      return lookup(space, ids)
     },
   }
 }
 
-export function openLedger(path) {
-  const db = new DatabaseSync(path)
+function initializeSqlite(db) {
+  checkSQLite(db)
+  // Only one local process can recover or claim work in this database.
+  db.exec(`PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
+  PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; PRAGMA temp_store=FILE;
+  BEGIN EXCLUSIVE;
+  CREATE TABLE IF NOT EXISTS runs (
+    space TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, ticket TEXT, checkpoint TEXT, result TEXT, binding TEXT,
+    PRIMARY KEY(space,id));
+  CREATE TABLE IF NOT EXISTS limits (space TEXT NOT NULL, target TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(space,target));
+  CREATE INDEX IF NOT EXISTS duty_history ON runs(space);
+  CREATE INDEX IF NOT EXISTS duty_updated ON runs(space,json_extract(receipt,'$.updated'));
+  CREATE INDEX IF NOT EXISTS duty_queue ON runs(json_extract(receipt,'$.status')) WHERE ticket IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS duty_delivery ON runs(space,id) WHERE result IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS duty_interrupted ON runs(json_extract(receipt,'$.status'))
+    WHERE ticket IS NULL AND json_extract(receipt,'$.status')='calling' AND json_extract(receipt,'$.harness')=1;`)
+  indexWorkStatus(db)
+  initializeBudget(db)
+  markSQLite(db)
+  db.exec('COMMIT')
+}
+
+export function openLedger(path, database) {
+  const db = database ?? new DatabaseSync(path)
+  const postgres = db.dialect === 'postgres'
   try {
-    // Only one local process can recover or claim work in this database.
-    db.exec(`PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
-    PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; PRAGMA temp_store=FILE;
-    BEGIN EXCLUSIVE;
-    CREATE TABLE IF NOT EXISTS runs (
-      space TEXT NOT NULL, id TEXT NOT NULL, receipt TEXT NOT NULL, ticket TEXT, checkpoint TEXT, result TEXT, binding TEXT,
-      PRIMARY KEY(space,id));
-    CREATE TABLE IF NOT EXISTS limits (space TEXT NOT NULL, target TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(space,target));
-    CREATE INDEX IF NOT EXISTS duty_history ON runs(space);
-    CREATE INDEX IF NOT EXISTS duty_updated ON runs(space,json_extract(receipt,'$.updated'));
-    CREATE INDEX IF NOT EXISTS duty_queue ON runs(json_extract(receipt,'$.status')) WHERE ticket IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS duty_delivery ON runs(space,id) WHERE result IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS duty_interrupted ON runs(json_extract(receipt,'$.status'))
-      WHERE ticket IS NULL AND json_extract(receipt,'$.status')='calling' AND json_extract(receipt,'$.harness')=1;`)
-    indexWorkStatus(db)
-    initializeBudget(db)
-    db.exec('COMMIT')
+    if (postgres) installDutyPostgres(db)
+    else initializeSqlite(db)
+    return prepareLedger(db, postgres)
   } catch (error) {
     db.close()
     throw error
   }
-  const next = db.prepare(`
+}
+
+function prepareLedger(db, postgres) {
+  const next = db.prepare(postgres ? nextRun : `
     SELECT * FROM runs
     WHERE ticket IS NOT NULL AND json_extract(receipt,'$.status')='queued'
       AND space || ':' || COALESCE(json_extract(receipt,
@@ -143,38 +170,38 @@ export function openLedger(path) {
   const acknowledge = db.prepare(
     'UPDATE runs SET result=NULL, checkpoint=NULL WHERE space=? AND id=? AND ticket IS NULL AND (result IS NOT NULL OR checkpoint IS NOT NULL)',
   )
-  // Without statistics SQLite may choose duty_history and read every receipt.
-  const delivered = db.prepare(
-    "SELECT id FROM runs INDEXED BY duty_delivery WHERE space=? AND result IS NOT NULL AND json_extract(receipt,'$.cycle') IS NOT NULL",
-  )
+  const delivered = deliveryIds(db)
   const getRun = db.prepare('SELECT * FROM runs WHERE space=? AND id=?')
   const getReceipt = db.prepare('SELECT receipt,result,checkpoint FROM runs WHERE space=? AND id=?')
   const one = (space, id) => getRun.get(space, id)
   const budget = db.prepare(
     'SELECT used,held,amount,unknown FROM duty_budget WHERE space=? AND target=?',
   )
-  budget.setReadBigInts(true)
+  if (!postgres) budget.setReadBigInts(true)
   const cap = db.prepare('SELECT value FROM limits WHERE space=? AND target=?')
-  const history = db.prepare('SELECT receipt FROM runs WHERE space=? ORDER BY rowid DESC')
-  const list = (space) => Array.from(history.iterate(space), (x) => JSON.parse(x.receipt))
+  const history = orderedRows(db, 'runs', 'receipt', { desc: true })
+  const list = (space) => Array.from(history(space), (x) => JSON.parse(x.receipt))
   // A secondary SQLite index includes rowid. Keep the first and continuation
   // queries separate so SQLite can seek directly to the next descending range.
   const anchor = db.prepare('SELECT rowid FROM runs WHERE space=? AND id=?')
-  anchor.setReadBigInts(true)
-  const select = 'SELECT id,receipt FROM runs INDEXED BY duty_history WHERE space=?'
+  if (!postgres) anchor.setReadBigInts(true)
+  const select = postgres
+    ? 'SELECT id,receipt FROM runs WHERE space=?'
+    : 'SELECT id,receipt FROM runs INDEXED BY duty_history WHERE space=?'
   const first = db.prepare(select + ' ORDER BY rowid DESC LIMIT ?')
   const older = db.prepare(select + ' AND rowid<? ORDER BY rowid DESC LIMIT ?')
-  const allCaps = db.prepare('SELECT target,value FROM limits WHERE space=?')
+  const allCaps = orderedRows(db, 'limits', 'target,value', { key: 'target' })
   const limits = (space) =>
-    Object.fromEntries(Array.from(allCaps.iterate(space), (r) => [r.target, JSON.parse(r.value)]))
+    Object.fromEntries(Array.from(allCaps(space), (r) => [r.target, JSON.parse(r.value)]))
   // Compile trigger programs once per mutation, never once per queued job.
   const insert = db.prepare('INSERT INTO runs(space,id,receipt,ticket,binding) VALUES(?,?,?,?,?)')
   const record = db.prepare('INSERT INTO runs(space,id,receipt) VALUES(?,?,?)')
   const update = db.prepare('UPDATE runs SET receipt=? WHERE space=? AND id=?')
   const checkpoint = db.prepare('UPDATE runs SET receipt=?, checkpoint=? WHERE space=? AND id=?')
-  const limit = db.prepare('INSERT OR REPLACE INTO limits VALUES (?,?,?)')
+  const limit = db.prepare(`INSERT INTO limits(space,target,value) VALUES (?,?,?)
+    ON CONFLICT(space,target) DO UPDATE SET value=excluded.value`)
   const complete = db.prepare(`UPDATE runs SET receipt=?, ticket=NULL, result=?,
-    checkpoint=CASE WHEN ? THEN NULL ELSE checkpoint END WHERE space=? AND id=?`)
+    checkpoint=CASE WHEN ?=1 THEN NULL ELSE checkpoint END WHERE space=? AND id=?`)
   const save = (space, r) => {
     r.updated = Date.now()
     update.run(JSON.stringify(r), space, r.id)
@@ -190,16 +217,16 @@ export function openLedger(path) {
     )
   }
 
-  // Schedule and team stores participate in the same SQLite transaction.
+  // Schedule and team stores participate in the same transaction.
   return {
     db,
     one,
     receipt: (space, id) => getReceipt.get(space, id),
     workStatusPage: workStatusPage(db),
     historyPage(space, beforeId, count) {
-      if (beforeId === undefined) return first.iterate(space, count)
+      if (beforeId === undefined) return first.all(space, count)
       const before = anchor.get(space, beforeId)
-      return before && older.iterate(space, before.rowid, count)
+      return before && older.all(space, before.rowid, count)
     },
     list,
     limits,
@@ -229,6 +256,7 @@ export function openLedger(path) {
       )
     },
     interrupted() {
+      if (postgres) return recover(interruptedRuns)
       return recover(
         "SELECT rowid,space,receipt FROM runs WHERE ticket IS NULL AND json_extract(receipt,'$.status')='calling' AND json_extract(receipt,'$.harness')=1",
       )
@@ -253,7 +281,7 @@ export function openLedger(path) {
     },
     deliveries(space) {
       const ids = new Set()
-      for (const { id } of delivered.iterate(space)) ids.add(id)
+      for (const { id } of delivered(space)) ids.add(id)
       return ids
     },
   }

@@ -1,6 +1,6 @@
 import { transaction } from './transaction.mjs'
 export function ledgerStore(db) {
-  db.exec(`
+  if (db.dialect !== 'postgres') db.exec(`
  CREATE TABLE IF NOT EXISTS billing61_accounts(
  tenant TEXT PRIMARY KEY, started INTEGER NOT NULL, profile TEXT, order_id TEXT UNIQUE, session_id TEXT UNIQUE,
  created INTEGER, actor TEXT, subscription TEXT UNIQUE, customer TEXT UNIQUE, state TEXT NOT NULL DEFAULT 'trial',
@@ -19,9 +19,12 @@ export function ledgerStore(db) {
  CREATE INDEX IF NOT EXISTS billing61_paid ON billing61_receipts(tenant,paid);
  CREATE TABLE IF NOT EXISTS billing61_events(id TEXT PRIMARY KEY, at INTEGER NOT NULL);
  `)
+  const month = db.dialect === 'postgres'
+    ? "to_char(to_timestamp(completed/1000.0) AT TIME ZONE 'UTC','YYYY-MM')"
+    : "strftime('%Y-%m',completed/1000,'unixepoch')"
   const row = (tenant) => db.prepare('SELECT * FROM billing61_accounts WHERE tenant=?').get(tenant)
   function account(tenant, now) {
-    db.prepare('INSERT OR IGNORE INTO billing61_accounts(tenant,started) VALUES (?,?)').run(
+    db.prepare('INSERT INTO billing61_accounts(tenant,started) VALUES (?,?) ON CONFLICT(tenant) DO NOTHING').run(
       tenant,
       now,
     )
@@ -87,7 +90,7 @@ export function ledgerStore(db) {
         .all(a.tenant)
       const history = db
         .prepare(
-          `SELECT strftime('%Y-%m',completed/1000,'unixepoch') AS period, count(*) AS units, sum(cents) AS excessCents, count(sent) AS sent
+          `SELECT ${month} AS period, count(*) AS units, sum(cents) AS "excessCents", count(sent) AS sent
  FROM billing61_usage WHERE tenant=? GROUP BY period ORDER BY period DESC LIMIT 24`,
         )
         .all(a.tenant)
@@ -155,7 +158,7 @@ export function ledgerStore(db) {
     receipt: (id) =>
       db.prepare('SELECT tenant,cents,paid FROM billing61_receipts WHERE id=?').get(id),
     addReceipt(id, tenant, paid, cents) {
-      db.prepare('INSERT OR IGNORE INTO billing61_receipts VALUES (?,?,?,?)').run(
+      db.prepare('INSERT INTO billing61_receipts VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING').run(
         id,
         tenant,
         paid,

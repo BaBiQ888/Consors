@@ -19,6 +19,11 @@ const required = [
   ...frontendFiles,
   ...backendContracts,
   'server/start.mjs',
+  'package.json',
+  'package-lock.json',
+  'docs/guides/postgres.md',
+  'scripts/migrate-storage.mjs',
+  'scripts/storage-import.mjs',
   'scripts/develop.mjs',
   '.env.example',
   'scripts/m30-check.mjs',
@@ -68,6 +73,12 @@ const required = [
   ].map((n) => 'docs/M' + n + '.md'),
 ]
 const extra = [
+  '.dockerignore',
+  'deploy/compose.yaml',
+  'deploy/Dockerfile',
+  'deploy/init-database.sql',
+  'deploy/start-station.sh',
+  'deploy/health.mjs',
   'frontend/package.json',
   'backend/package.json',
   'frontend/README.md',
@@ -81,8 +92,6 @@ const extra = [
   '.github/ISSUE_TEMPLATE/bug_report.md',
   '.github/ISSUE_TEMPLATE/feature_request.md',
   '.github/pull_request_template.md',
-  'package.json',
-  'package-lock.json',
   'agent.md',
   'AGENTS.md',
   'tsconfig.json',
@@ -151,6 +160,11 @@ await include('vendor/playwright-checksums.json')
 await collect('backend', /\.mjs$/, true)
 const client = new Set(frontendFiles)
 const service = new Set([
+  'package.json',
+  'package-lock.json',
+  'docs/guides/postgres.md',
+  'scripts/migrate-storage.mjs',
+  'scripts/storage-import.mjs',
   'Makefile',
   '.env.example',
   'scripts/worker60.mjs',
@@ -218,8 +232,8 @@ for (const folder of [
   await collect(folder, /\.md$/)
 await collect('specs', /^(?:README\.md|catalog\.json|modules\.json)$/)
 for (const id of Object.keys(JSON.parse(await releaseFile(root, 'specs/modules.json')))) {
-  if (!/^M[1-9][0-9]*$/.test(id)) throw Error('不支持的模块编号')
-  const dir = 'specs/' + id.slice(1).padStart(3, '0') + '-m' + id.slice(1).padStart(2, '0')
+  if (!/^M[1-9][0-9]*(?:\.5)?$/.test(id)) throw Error('不支持的模块编号')
+  const dir = 'specs/' + id.slice(1).split('.')[0].padStart(3, '0') + '-m' + id.slice(1).padStart(2, '0')
   for (const file of ['spec.md', 'plan.md', 'tasks.md']) await include(dir + '/' + file)
 }
 // Validate all inputs before creating any of the four archives.

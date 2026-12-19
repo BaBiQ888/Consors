@@ -1,5 +1,6 @@
 // The station only executes an explicitly authorized, bounded local Pi extract.
 // Each durable row belongs to the authenticated account, not a supplied company.
+import { transaction } from '../persistence/transaction.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 import { execute } from '../../../generated/worker.mjs'
 
@@ -32,7 +33,7 @@ function show(row) {
 }
 
 export function openM40(db, clock = Date.now, assertWorkspaceRef) {
-  db.exec(`CREATE TABLE IF NOT EXISTS m40_jobs(
+  if (db.dialect !== 'postgres') db.exec(`CREATE TABLE IF NOT EXISTS m40_jobs(
     owner TEXT NOT NULL REFERENCES cloud_users(id),
     id TEXT NOT NULL, signature TEXT, status TEXT NOT NULL,
     title TEXT, goal TEXT, input TEXT, size INTEGER, body TEXT,
@@ -53,7 +54,7 @@ export function openM40(db, clock = Date.now, assertWorkspaceRef) {
     UPDATE m40_jobs SET status='running',lease=?,until=?,updated=?
     WHERE rowid=(SELECT rowid FROM m40_jobs
       WHERE (status='queued' AND due<=?) OR (status='running' AND until<=?)
-      ORDER BY due,rowid LIMIT 1)
+      ORDER BY due,rowid LIMIT 1${db.dialect === 'postgres' ? ' FOR UPDATE SKIP LOCKED' : ''})
     RETURNING owner,id,title,goal,input`)
   const finish =
     db.prepare(`UPDATE m40_jobs SET status=?,body=?,updated=?,lease=NULL,until=NULL,input=NULL
@@ -95,8 +96,7 @@ export function openM40(db, clock = Date.now, assertWorkspaceRef) {
       .update(JSON.stringify([title, goal, text, delay, ref?.id, ref?.version]))
       .digest('hex')
     const now = clock()
-    db.exec('BEGIN IMMEDIATE')
-    try {
+    return transaction(db, () => {
       const prior = db
         .prepare('SELECT signature FROM m40_jobs WHERE owner=? AND id=?')
         .get(owner, id)
@@ -137,13 +137,8 @@ export function openM40(db, clock = Date.now, assertWorkspaceRef) {
           now,
         )
       }
-      const job = show(lookup(owner, id))
-      db.exec('COMMIT')
-      return { job }
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
-    }
+      return { job: show(lookup(owner, id)) }
+    })
   }
   function request(data, owner) {
     check(!stopped, 503, '云端任务服务已停止。')

@@ -1,6 +1,6 @@
 import { transaction } from './transaction.mjs'
 export function membershipStore(db, clock) {
-  db.exec(`
+  if (db.dialect !== 'postgres') db.exec(`
     CREATE TABLE IF NOT EXISTS org59 (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL, created INTEGER NOT NULL
     );
@@ -39,7 +39,7 @@ export function membershipStore(db, clock) {
 
   function member(user, tenant) {
     return db
-      .prepare('SELECT role,department FROM org59_members WHERE tenant=? AND user=?')
+      .prepare('SELECT role,department FROM org59_members WHERE tenant=? AND "user"=?')
       .get(tenant, user)
   }
   function record(tenant, actor, action, subject = null, from = null, to = null) {
@@ -62,7 +62,7 @@ export function membershipStore(db, clock) {
       db.prepare('DELETE FROM org59_events WHERE tenant=? AND seq<=?').run(tenant, seq - 500)
   }
   function assign(user, tenant, role, department) {
-    db.prepare('INSERT INTO org59_members VALUES (?,?,?,?,?)').run(
+    db.prepare('INSERT INTO org59_members(tenant,"user",role,department,joined) VALUES (?,?,?,?,?)').run(
       tenant,
       user,
       role,
@@ -79,7 +79,7 @@ export function membershipStore(db, clock) {
       .prepare(
         `SELECT t.id,t.name,t.version,m.role
       FROM org59 t JOIN org59_members m ON t.id=m.tenant
-      WHERE m.user=? ORDER BY t.created DESC,t.rowid DESC`,
+      WHERE m."user"=? ORDER BY t.created DESC,t.rowid DESC`,
       )
       .all(user)
     const invitations = db
@@ -100,7 +100,7 @@ export function membershipStore(db, clock) {
     const members = db
       .prepare(
         `SELECT u.display AS username,m.role,m.department,m.joined
-      FROM org59_members m JOIN cloud_users u ON m.user=u.id WHERE m.tenant=? ORDER BY m.joined,m.rowid`,
+      FROM org59_members m JOIN cloud_users u ON m."user"=u.id WHERE m.tenant=? ORDER BY m.joined,m.rowid`,
       )
       .all(tenant)
     const pending = manage
@@ -115,7 +115,7 @@ export function membershipStore(db, clock) {
     const events = manage
       ? db
           .prepare(
-            `SELECT e.seq,e.at,a.display AS actor,e.action,s.display AS subject,e.beforeRole,e.afterRole
+            `SELECT e.seq,e.at,a.display AS actor,e.action,s.display AS subject,e."beforeRole",e."afterRole"
       FROM org59_events e JOIN cloud_users a ON e.actor=a.id LEFT JOIN cloud_users s ON e.subject=s.id
       WHERE e.tenant=? ORDER BY e.seq DESC LIMIT 500`,
           )
@@ -135,7 +135,7 @@ export function membershipStore(db, clock) {
     userByAccount: (key) => db.prepare('SELECT id FROM cloud_users WHERE account=?').get(key),
     isUser: (id) => !!db.prepare('SELECT 1 FROM cloud_users WHERE id=?').get(id),
     tenantCount: (user) =>
-      db.prepare('SELECT count(*) AS n FROM org59_members WHERE user=?').get(user).n,
+      db.prepare('SELECT count(*) AS n FROM org59_members WHERE "user"=?').get(user).n,
     hasUnit: (tenant, id) =>
       !!db.prepare('SELECT 1 FROM org59_units WHERE tenant=? AND id=?').get(tenant, id),
     units: (tenant) =>
@@ -149,7 +149,7 @@ export function membershipStore(db, clock) {
       db.prepare('DELETE FROM org59_units WHERE tenant=? AND id=?').run(tenant, id)
     },
     createUnit(tenant, id, label, parent) {
-      db.prepare('INSERT INTO org59_units VALUES (?,?,?,?)').run(tenant, id, label, parent)
+      db.prepare('INSERT INTO org59_units(tenant,id,name,parent) VALUES (?,?,?,?)').run(tenant, id, label, parent)
     },
     updateUnit(tenant, id, label, parent) {
       db.prepare('UPDATE org59_units SET parent=?,name=? WHERE tenant=? AND id=?').run(
@@ -172,7 +172,7 @@ export function membershipStore(db, clock) {
       )
     },
     create(id, label) {
-      db.prepare('INSERT INTO org59 VALUES (?,?,1,?)').run(id, label, clock())
+      db.prepare('INSERT INTO org59(id,name,version,created) VALUES (?,?,1,?)').run(id, label, clock())
     },
     version: (tenant) => db.prepare('SELECT version FROM org59 WHERE id=?').get(tenant).version,
     expire(tenant) {
@@ -182,7 +182,7 @@ export function membershipStore(db, clock) {
       db.prepare('DELETE FROM org59_invites WHERE tenant=? AND issuer=?').run(tenant, user)
     },
     removeMember(tenant, user) {
-      db.prepare('DELETE FROM org59_members WHERE tenant=? AND user=?').run(tenant, user)
+      db.prepare('DELETE FROM org59_members WHERE tenant=? AND "user"=?').run(tenant, user)
     },
     pending(tenant, invitation) {
       return db
@@ -220,7 +220,7 @@ export function membershipStore(db, clock) {
       )
     },
     updateMember(tenant, target, role, dept) {
-      db.prepare('UPDATE org59_members SET role=?,department=? WHERE tenant=? AND user=?').run(
+      db.prepare('UPDATE org59_members SET role=?,department=? WHERE tenant=? AND "user"=?').run(
         role,
         dept,
         tenant,

@@ -23,6 +23,9 @@ ifneq ($(full),)
 endif
 ifneq ($(api),)
 	@printf '%s\n' '  backend     仅启动 API'
+ifneq ($(wildcard scripts/migrate-storage.mjs),)
+	@printf '%s\n' '  migrate-db  导入停服备份，指定 MODE=office 或 hosted 和 BACKUP=目录'
+endif
 endif
 ifneq ($(web),)
 	@printf '%s\n' '  frontend    仅启动网页，需先启动 API'
@@ -48,6 +51,13 @@ frontend:
 endif
 
 ifneq ($(api),)
+ifneq ($(wildcard scripts/migrate-storage.mjs),)
+.PHONY: migrate-db
+migrate-db: export MODE := $(value MODE)
+migrate-db: export BACKUP := $(value BACKUP)
+migrate-db:
+	node scripts/migrate-storage.mjs "$$MODE" "$$BACKUP"
+endif
 .PHONY: backend
 backend:
 	node backend/start.mjs --api-only

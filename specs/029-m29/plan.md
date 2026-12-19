@@ -41,3 +41,5 @@ M13 [团队协作](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)
 ## 与 M76 工作状态的关系
 
 团队步骤以单次执行回执显示，团队计划仍由原模块管理。查询状态不代收结果。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/workforce/persistence/work-status.mjs)与[复验用例](../../tests/work-status-duty.test.mjs)。
+
+M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/duty-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

@@ -3,7 +3,7 @@ import { sessionCapacity, sessionIssue } from '../domain/turns.mjs'
 
 // One connection and transaction with the work orders. SQL stores only the
 // public session projection. No task, meeting transcript or provider input.
-export function sessionRows(db, atomic) {
+export function initializeSessionSqlite(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS employee_spaces(
       space TEXT PRIMARY KEY, revision TEXT NOT NULL, work TEXT NOT NULL
@@ -27,12 +27,15 @@ export function sessionRows(db, atomic) {
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS employee_event_tail ON employee_events(space,owner,turn DESC);
   `)
+}
+
+export function sessionRows(db, atomic) {
   const version = db.prepare('SELECT revision,work FROM employee_spaces WHERE space=?')
   const bump = db.prepare(`INSERT INTO employee_spaces VALUES(?,?,?)
-    ON CONFLICT(space) DO UPDATE SET revision=excluded.revision,work=CASE WHEN excluded.work='empty' THEN work ELSE excluded.work END`)
+    ON CONFLICT(space) DO UPDATE SET revision=excluded.revision,work=CASE WHEN excluded.work='empty' THEN employee_spaces.work ELSE excluded.work END`)
   const remove = db.prepare('DELETE FROM employee_spaces WHERE space=?')
   const select =
-    'SELECT id,owner,turns,created,updated,preference,lastKind FROM employee_sessions WHERE space=?'
+    'SELECT id,owner,turns,created,updated,preference,lastKind AS "lastKind" FROM employee_sessions WHERE space=?'
   const byOwner = db.prepare(select + ' AND owner=?')
   const all = db.prepare(select + ' ORDER BY rowid')
   const count = db.prepare('SELECT COUNT(*) AS n FROM employee_sessions WHERE space=?')
@@ -40,7 +43,8 @@ export function sessionRows(db, atomic) {
     db.prepare(`INSERT INTO employee_sessions(space,owner,id,turns,created,updated,preference,lastKind)
     VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(space,owner) DO UPDATE SET
     turns=excluded.turns,updated=excluded.updated,preference=excluded.preference,lastKind=excluded.lastKind
-    WHERE id=excluded.id AND created=excluded.created AND turns<=excluded.turns AND updated<=excluded.updated`)
+    WHERE employee_sessions.id=excluded.id AND employee_sessions.created=excluded.created
+      AND employee_sessions.turns<=excluded.turns AND employee_sessions.updated<=excluded.updated`)
   const seen = db.prepare('SELECT 1 FROM employee_events WHERE space=? AND owner=? AND event=?')
   const log = db.prepare('INSERT INTO employee_events VALUES(?,?,?,?)')
   const prune = db.prepare(`DELETE FROM employee_events WHERE space=? AND owner=? AND turn<=(

@@ -32,3 +32,5 @@
 待上报用量走专用索引，保留原有幂等键和账期过滤。支付响应按有效字节限额读取，未知状态留待核对。
 
 [实现](../../backend/modules/organization/persistence/ledger-store.mjs) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+
+M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

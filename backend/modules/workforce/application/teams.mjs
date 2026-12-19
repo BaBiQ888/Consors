@@ -4,6 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { chosenModel, generate } from '../../../application/generation.mjs'
 import * as runner from '../../../generated/worker.mjs'
+import { beginWork, teamRows } from '../persistence/rows.mjs'
 import { openPool } from './dispatch.mjs'
 import { preferenceOf, preferenceDigest, verifyPreference, withSession } from './session-grant.mjs'
 
@@ -30,11 +31,7 @@ export function openTeams({
   check,
   fatal,
 }) {
-  db.exec(`CREATE TABLE IF NOT EXISTS team_runs (
-    space TEXT NOT NULL, id TEXT NOT NULL, input TEXT, summary TEXT, slots TEXT, delivery TEXT, binding TEXT,
-    PRIMARY KEY(space,id));
-    CREATE INDEX IF NOT EXISTS team_live ON team_runs(space) WHERE input IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS team_ready ON team_runs(json_extract(summary,'$.status')) WHERE input IS NOT NULL;`)
+  const { summaries, delivered, next } = teamRows(db)
   const insert = db.prepare(
     'INSERT INTO team_runs(space,id,input,summary,slots,binding) VALUES (?,?,?,?,?,?)',
   )
@@ -42,23 +39,13 @@ export function openTeams({
   const finish = db.prepare(
     'UPDATE team_runs SET input=NULL,summary=NULL,slots=NULL,delivery=? WHERE space=? AND id=?',
   )
-  const delivered = db.prepare(
-    'SELECT delivery FROM team_runs WHERE space=? AND delivery IS NOT NULL ORDER BY rowid',
-  )
   const receive = db.prepare(
     'UPDATE team_runs SET delivery=NULL WHERE space=? AND id=? AND delivery IS NOT NULL',
   )
   // Preserve the call's original position in the ledger across phase changes.
   const call = db.prepare(`INSERT INTO runs(space,id,receipt) VALUES(?,?,?)
     ON CONFLICT(space,id) DO UPDATE SET receipt=excluded.receipt`)
-  const summaries = db.prepare(
-    'SELECT summary FROM team_runs WHERE space=? AND input IS NOT NULL ORDER BY rowid',
-  )
   const getTeam = db.prepare('SELECT * FROM team_runs WHERE space=? AND id=? AND input IS NOT NULL')
-  const next = db.prepare(`SELECT * FROM team_runs
-    WHERE input IS NOT NULL AND json_extract(summary,'$.status')='running'
-      AND space || ':' || id NOT IN (SELECT value FROM json_each(?))
-    ORDER BY rowid LIMIT 1`)
   function restore(row) {
     if (!row) return
     return {
@@ -82,7 +69,7 @@ export function openTeams({
     call.run(space, r.id, JSON.stringify(r))
   }
   function atomic(work) {
-    db.exec('BEGIN IMMEDIATE')
+    beginWork(db)
     try {
       work()
       db.exec('COMMIT')
@@ -300,7 +287,7 @@ export function openTeams({
       return
     }
     const members = profiles.map((p) => p.id)
-    for (const row of summaries.iterate(space)) {
+    for (const row of summaries(space)) {
       check(
         !JSON.parse(row.summary).members.some((id) => members.includes(id)),
         '选中成员正在参与后台协作。',
@@ -337,7 +324,9 @@ export function openTeams({
     const team = restore(getTeam.get(space, data.id))
     if (data.operation === 'stop') {
       if (team) terminal(team, 'stopped', '已停止本次后台协作。已发出的模型请求可能计费。')
-      else db.prepare('INSERT OR IGNORE INTO team_runs(space,id) VALUES (?,?)').run(space, data.id)
+      else
+        db.prepare('INSERT INTO team_runs(space,id) VALUES (?,?) ON CONFLICT(space,id) DO NOTHING')
+          .run(space, data.id)
       return
     }
     check(team && data.operation === 'resume', '协作已结束，请同步查看。')
@@ -355,7 +344,7 @@ export function openTeams({
   }
 
   // Restart from a bounded page of identifiers. Paused teams retain only
-  // their SQLite records, including drafts and grants required for replay.
+  // their database records, including drafts and grants required for replay.
   const batch = db.prepare(`SELECT rowid,space,id FROM team_runs
     WHERE input IS NOT NULL AND rowid>? ORDER BY rowid LIMIT 128`)
   let cursor = 0
@@ -386,8 +375,8 @@ export function openTeams({
     command,
     snapshot(space, ack) {
       for (const id of ack) receive.run(space, id)
-      const teams = Array.from(summaries.iterate(space), (row) => JSON.parse(row.summary))
-      const teamDeliveries = Array.from(delivered.iterate(space), (row) => JSON.parse(row.delivery))
+      const teams = Array.from(summaries(space), (row) => JSON.parse(row.summary))
+      const teamDeliveries = Array.from(delivered(space), (row) => JSON.parse(row.delivery))
       return {
         ...(teams.length ? { teams } : {}),
         ...(teamDeliveries.length ? { teamDeliveries } : {}),

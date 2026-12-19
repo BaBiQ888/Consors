@@ -1,0 +1,44 @@
+<!-- 由 scripts/specs.mjs 维护，请修改需求表、模块清单或验收表后重建。技术设计单独维护。 -->
+
+# M79.5 双数据库与基础设施接口 · 验证任务
+
+[需求规格](spec.md) · [技术设计](plan.md) · [总表](../README.md)
+
+## 验证路径
+
+遵守[分模块回归规范](../../agent.md)。按变更从下列文件中选择相关用例，一次只运行一个模块。构建按需单独执行。大型或跨模块文件须用 `--test-name-pattern` 指定场景。
+
+在仓库根目录执行。将示例中的用例名和文件路径替换为本次复验范围。
+
+```sh
+node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
+```
+
+- [tests/storage.test.mjs](../../tests/storage.test.mjs)
+- [tests/postgres.test.mjs](../../tests/postgres.test.mjs)
+- [tests/organization-postgres.test.mjs](../../tests/organization-postgres.test.mjs)
+- [tests/ledger-performance.test.mjs](../../tests/ledger-performance.test.mjs)
+- [tests/unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
+- [tests/memory-store.test.mjs](../../tests/memory-store.test.mjs)
+- [tests/resource-ports.test.mjs](../../tests/resource-ports.test.mjs)
+- [tests/team-deploy.test.mjs](../../tests/team-deploy.test.mjs)
+
+## 逐项记录
+
+### A113 双库与迁移 · 部分验证
+
+- [x] 核对本机行为。[三域数据库和迁移](../../tests/postgres.test.mjs)验证同一员工、记忆撤销、费用、权限和导入回滚。[服务](../../tests/storage.test.mjs)验证启动和错误语义。
+- [ ] 继续复验。SQLite 与嵌入式 PostgreSQL 已测，原生 PostgreSQL 独占锁、网络故障和跨进程恢复待测
+- [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)
+
+### A114 资源接口与背压 · 本机通过
+
+- [x] 核对本机行为。[资源专项](../../tests/resource-ports.test.mjs)验证临时实现、注入替换、隔离、超时和过载。[浏览器清单](../../docs/architecture/browser-storage.md)记录归属及迁移顺序。
+- 验证边界。范围为接口和临时实现。远端适配器单独立项
+- [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)
+
+### A115 部署与运行 · 部分验证
+
+- [x] 核对本机行为。[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。
+- [ ] 继续复验。Docker 守护进程未运行，容器启动、卷恢复、生产网络与长期压力待测
+- [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)

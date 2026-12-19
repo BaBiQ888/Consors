@@ -16,6 +16,7 @@ const digest = (s) => createHash('sha256').update(s).digest('hex')
 const incremental = new Set(['sync', 'limit', 'bill', 'resume', 'stop', 'submit'])
 export function openDuty({
   path,
+  database,
   settings,
   prices = settings.prices ?? null,
   transport = fetch,
@@ -23,7 +24,7 @@ export function openDuty({
   worker = execute,
   clock = Date.now,
 }) {
-  const ledger = openLedger(path)
+  const ledger = openLedger(path, database)
   const history = openHistory(ledger)
   const { db, one, list, limits, save, finish } = ledger
   const pricesFor = (name) => (name === settings.model ? prices : routeFor(settings, name).prices)
@@ -206,17 +207,6 @@ export function openDuty({
         )
     }
   }
-  for (const row of ledger.pending()) {
-    const r = JSON.parse(row.receipt)
-    if (r.called && !row.checkpoint)
-      finish(row.space, r, 'uncertain', '服务中断，模型请求结果待核对。请先检查账单，未自动重发。')
-    else if (!row.checkpoint && r.engine === 'model' && row.binding !== binding)
-      finish(row.space, r, 'failed', '模型、接口或单价发生变化，请重新授权。')
-    else if (r.status !== 'budget') {
-      r.status = 'queued'
-      save(row.space, r)
-    }
-  }
   function enqueue(space, company, ticket, cycle) {
     validate(ticket, company, settings)
     if (!one(space, ticket.id)) {
@@ -260,48 +250,6 @@ export function openDuty({
       dispatch.wake()
     }
   }
-  const schedule = openSchedule({
-    db,
-    enqueue,
-    list,
-    clock,
-    cancel(space, id) {
-      for (const r of list(space)) {
-        if (r.cycle?.id !== id || terminal.has(r.status)) continue
-        dispatch.cancel(space, r.id)
-        finish(space, r, 'cancelled', '周期计划已暂停或撤销')
-      }
-    },
-  })
-  const teams = openTeams({
-    sessions,
-    db,
-    settings,
-    binding,
-    transport,
-    pricesFor,
-    cost,
-    allocation,
-    reserve,
-    one,
-    check,
-    fatal() {
-      console.error('后台协作读写失败，请检查磁盘后重启服务。')
-      close()
-    },
-  })
-  const changes = ledger.observe()
-  schedule.tick()
-  const timer = setInterval(() => {
-    try {
-      schedule.tick()
-    } catch {
-      console.error('无法处理周期任务，请检查本机数据库后重新启动服务。')
-      close()
-    }
-  }, 5000)
-  timer.unref()
-  dispatch.wake()
   function request(data) {
     const { client, company, action, id, target, ticket, pending = [], ack = [] } = data || {}
     check(typeof client === 'string' && /^[a-f0-9]{48}$/.test(client) && validId(company))
@@ -431,13 +379,8 @@ export function openDuty({
     closed = true
     clearInterval(timer)
     dispatch.close()
-    teams.close()
+    teams?.close()
     ledger.close()
-  }
-  // Native tool-calling model turns share the company ledger with the older jobs.
-  // Persist the call before transport. A crashed process may have been charged.
-  for (const row of ledger.interrupted()) {
-    finish(row.space, JSON.parse(row.receipt), 'uncertain', '员工会话中断，模型用量待核对。')
   }
   function beginTurn({ client, company, root, owner, alias, call, bytes }) {
     check(/^[a-f0-9]{48}$/.test(client) && [company, owner, root].every(validId))
@@ -481,6 +424,72 @@ export function openDuty({
         success ? '自主任务 · 模型已返回决策' : '请核对此轮模型用量，未自动重发。',
       )
     }
+  }
+  // A failed migration or recovery must leave no pending dispatch, timer or
+  // session release callback behind, even when the worker never became ready.
+  let schedule, teams, changes, timer
+  try {
+    for (const row of ledger.pending()) {
+      const r = JSON.parse(row.receipt)
+      if (r.called && !row.checkpoint)
+        finish(row.space, r, 'uncertain', '服务中断，模型请求结果待核对。请先检查账单，未自动重发。')
+      else if (!row.checkpoint && r.engine === 'model' && row.binding !== binding)
+        finish(row.space, r, 'failed', '模型、接口或单价发生变化，请重新授权。')
+      else if (r.status !== 'budget') {
+        r.status = 'queued'
+        save(row.space, r)
+      }
+    }
+    schedule = openSchedule({
+      db,
+      enqueue,
+      list,
+      clock,
+      cancel(space, id) {
+        for (const r of list(space)) {
+          if (r.cycle?.id !== id || terminal.has(r.status)) continue
+          dispatch.cancel(space, r.id)
+          finish(space, r, 'cancelled', '周期计划已暂停或撤销')
+        }
+      },
+    })
+    teams = openTeams({
+      sessions,
+      db,
+      settings,
+      binding,
+      transport,
+      pricesFor,
+      cost,
+      allocation,
+      reserve,
+      one,
+      check,
+      fatal() {
+        console.error('后台协作读写失败，请检查磁盘后重启服务。')
+        close()
+      },
+    })
+    changes = ledger.observe()
+    // Native tool-calling model turns share the company ledger with the older jobs.
+    // Persist the call before transport. A crashed process may have been charged.
+    for (const row of ledger.interrupted()) {
+      finish(row.space, JSON.parse(row.receipt), 'uncertain', '员工会话中断，模型用量待核对。')
+    }
+    schedule.tick()
+    timer = setInterval(() => {
+      try {
+        schedule.tick()
+      } catch {
+        console.error('无法处理周期任务，请检查本机数据库后重新启动服务。')
+        close()
+      }
+    }, 5000)
+    timer.unref()
+    dispatch.wake()
+  } catch (error) {
+    close()
+    throw error
   }
   return {
     request,

@@ -31,3 +31,5 @@ calendar 计算下一时刻。自动任务以计划和时间槽去重，手动�
 周期任务和临时派单共用值班队列。运行使用原有员工编号和模型预算，暂停后的迟到结果不得写入下一轮。
 
 [实现](../../backend/modules/workforce/application/dispatch.mjs) · [设计与恢复](../../docs/architecture/duty-concurrency.md) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
+
+M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/duty-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

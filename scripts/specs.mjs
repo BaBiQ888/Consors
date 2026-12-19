@@ -9,7 +9,8 @@ const read = (file) => readFileSync(resolve(root, file), 'utf8')
 const marker =
   '<!-- 由 scripts/specs.mjs 维护，请修改需求表、模块清单或验收表后重建。技术设计单独维护。 -->'
 const write = process.argv.includes('--write')
-const directory = (id) => id.slice(1).padStart(3, '0') + '-m' + id.slice(1).padStart(2, '0')
+const directory = (id) =>
+  id.slice(1).split('.')[0].padStart(3, '0') + '-m' + id.slice(1).padStart(2, '0')
 const statuses = ['本机通过', '部分验证', '未通过']
 const mdRows = (s) =>
   s
@@ -39,10 +40,19 @@ function checkSeries(ids, prefix, digits) {
   )
 }
 const modules = JSON.parse(read('specs/modules.json'))
-const rows = section(7).filter((row) => /^\[?M\d+ /.test(row[1]))
+const rows = section(7).filter((row) => /^\[?M\d+(?:\.5)? /.test(row[1]))
 const rules = section(6).filter((row) => /^A\d+/.test(row[0]))
-const ids = rows.map((row) => row[1].match(/M\d+/)[0])
-checkSeries(ids, 'M', 1)
+const ids = rows.map((row) => row[1].match(/M\d+(?:\.5)?/)[0])
+// An optional half-step records infrastructure work without renumbering
+// product milestones. Only one is allowed directly after its parent.
+for (const [index, id] of ids.entries()) {
+  if (id.endsWith('.5')) assert.equal(id, ids[index - 1] + '.5', '检查补充里程碑 ' + id)
+}
+checkSeries(
+  ids.filter((id) => !id.endsWith('.5')),
+  'M',
+  1,
+)
 checkSeries(
   rules.map((r) => r[0]),
   'A',
@@ -58,9 +68,9 @@ assert.deepEqual(
 )
 const evidence = new Map()
 for (const file of readdirSync(resolve(root, 'docs/acceptance')).filter((f) =>
-  /^M\d+-M\d+\.md$/.test(f),
+  /^M\d+(?:\.5)?-M\d+(?:\.5)?\.md$/.test(f),
 )) {
-  const [start, end] = file.match(/\d+/g).map(Number)
+  const [start, end] = file.match(/\d+(?:\.5)?/g).map(Number)
   for (const cells of mdRows(read('docs/acceptance/' + file)).filter((r) => /^A\d+/.test(r[0]))) {
     const [a, id, state, proof, gap] = cells
     assert.equal(cells.length, 5, file + ' ' + a + ' 核对单元格数量')
@@ -95,7 +105,7 @@ function generate(file, body) {
 }
 const titles = {}
 for (const [i, id] of ids.entries()) {
-  titles[id] = rows[i][1].replace(/^\[?(M\d+ )/, '').split(']')[0]
+  titles[id] = rows[i][1].replace(/^\[?(M\d+(?:\.5)? )/, '').split(']')[0]
 }
 function links(refs, prefix) {
   return (
@@ -249,7 +259,7 @@ const intro = [
   '[设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)',
   '先读模块的需求规格，再查技术设计中的实现和接口。验收编号链接到复验命令与剩余问题。关联列列出变更时要一起核对的业务模块，允许双向引用。代码的实际依赖以构建结果为准。',
   '## 维护流程',
-  '1. 在需求文档第 6、7 节分配稳定的 A 与 M 编号，在 [模块清单](modules.json) 编辑使用情境、边界和关联。\n2. 按[技术设计模板](../.specify/templates/plan-template.md) 维护对应模块的 plan.md，链接实现和测试。新模块沿用三位序号与两位 M 号的目录格式。\n3. 先运行对应回归并更新 [验收表](../docs/acceptance)。每行记录 A、M、状态、证据和边界。部分验证或未通过时必须写清剩余工作。\n4. 执行 `npm run specs:sync`，再执行 `npm run architecture` 更新代码依赖，检查差异，提交前执行 `npm run check:specs`。这两条命令不替代执行产品测试。规格、任务及索引从上述来源生成，直接改生成页会被同步覆盖。',
+  '1. 在需求文档第 6、7 节分配稳定的 A 与 M 编号，在 [模块清单](modules.json) 编辑使用情境、边界和关联。\n2. 按[技术设计模板](../.specify/templates/plan-template.md) 维护对应模块的 plan.md，链接实现和测试。新模块沿用三位序号与两位 M 号的目录格式。跨模块补充工作可紧随原编号使用 .5，目录如 079-m79.5。\n3. 先运行对应回归并更新 [验收表](../docs/acceptance)。每行记录 A、M、状态、证据和边界。部分验证或未通过时必须写清剩余工作。\n4. 执行 `npm run specs:sync`，再执行 `npm run architecture` 更新代码依赖，检查差异，提交前执行 `npm run check:specs`。这两条命令不替代执行产品测试。规格、任务及索引从上述来源生成，直接改生成页会被同步覆盖。',
 ]
 for (const [name, lines] of groups)
   intro.push(

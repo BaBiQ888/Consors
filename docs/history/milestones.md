@@ -1,6 +1,6 @@
 # 里程碑与功能入口
 
-下表保留 M1 至 M79 交付时的记录。点击编号打开使用说明。当前设计和复验进度分别以[模块设计总表](../../specs/README.md)与[验收清单](../acceptance/README.md)为准。
+[M79.5](../../specs/079-m79.5/spec.md) 补充了服务端双库、资源接口与迁移。下表保留 M1 至 M79 交付时的记录。点击编号打开使用说明。当前设计和复验进度分别以[模块设计总表](../../specs/README.md)与[验收清单](../acceptance/README.md)为准。
 
 [产品需求文档](../agent-working-prd.md) 收录了完整业务场景、[早期概念图](../assets/office-concept.png) 和各阶段验收条件。
 

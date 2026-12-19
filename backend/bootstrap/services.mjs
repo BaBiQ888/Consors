@@ -1,12 +1,9 @@
-import { openDuty, rates } from '../modules/workforce/application/duty.mjs'
 import { config } from '../providers/settings.mjs'
 import { cloudSettings } from './station-settings.mjs'
-import { openHub } from '../modules/organization/application/hub.mjs'
-import { open72 } from '../modules/employees/application/recovery.mjs'
-import { createSessions } from '../modules/employees/application/sessions.mjs'
-import { openHarness } from '../modules/employees/runtime.mjs'
-import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
+import { lifecycle, openStation, openOffice } from './wiring.mjs'
+import { openResourcePorts } from '../infrastructure/ports/index.mjs'
+import { storageMode } from '../infrastructure/storage/config.mjs'
 
 export function options(argv, env) {
   const only = argv.includes('--cloud')
@@ -21,43 +18,27 @@ export function options(argv, env) {
   return { only, apiOnly, tools, settings }
 }
 
-// Register each opened resource before opening the next. A failing startup
-// must release earlier database locks and stop local adapters as well.
 export async function services({ only, tools, settings }, env, dir) {
-  const opened = []
-  const own = (service) => {
-    opened.push(service)
-    return service
-  }
-  function close() {
-    for (const s of opened.splice(0).reverse()) {
-      try {
-        s.close()
-      } catch {
-        console.error('关闭本机资源时发生错误')
-        process.exitCode = 1
-      }
-    }
-  }
+  const { own, close } = lifecycle()
+  const domain = only ? 'hosted' : 'cloud'
+  const postgres = storageMode(env) === 'postgres'
   try {
-    await mkdir(dir, { recursive: true, mode: 0o700 })
-    if (tools) own(await (await import('../modules/tools/local-adapters.mjs')).startAdapters())
-    const cloud = own(
-      openHub({
-        path: join(dir, only ? 'hosted.sqlite' : 'cloud.sqlite'),
-        invite: env.CONSORS_CLOUD_INVITE,
-        billing: { env },
-      }),
-    )
-    const store = only ? undefined : own(open72(join(dir, 'harness.sqlite')))
-    const sessions = only ? undefined : own(createSessions(store.sessionStore))
-    const duty = only
-      ? undefined
-      : own(openDuty({ path: join(dir, 'duty.sqlite'), sessions, settings, prices: rates(env) }))
-    const harness = only ? undefined : own(openHarness({ store, sessions, settings, duty }))
-    return { cloud, duty, harness, close }
-  } catch (e) {
-    close()
-    throw e
+    if (!postgres || tools) await mkdir(dir, { recursive: true, mode: 0o700 })
+    if (tools)
+      own(await (await import('../modules/tools/local-adapters.mjs')).startAdapters({ env }))
+    const resources = own(openResourcePorts())
+    let cloud, office
+    if (postgres) {
+      const { launchGroup } = await import('./postgres-services.mjs')
+      cloud = own(await launchGroup(env, [domain])).cloud
+      if (!only) office = own(await launchGroup(env, ['employees', 'duty'], settings))
+    } else {
+      cloud = openStation({ own, env, domain, dir })
+      if (!only) office = openOffice({ own, env, settings, dir })
+    }
+    return { cloud, duty: office?.duty, harness: office?.harness, resources, close }
+  } catch (error) {
+    await close()
+    throw error
   }
 }

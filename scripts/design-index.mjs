@@ -285,7 +285,7 @@ function handbook() {
       ),
     )
     links(more, '工作入口', ['M2', 'M3', 'M4', 'M5', 'M16', 'M29'])
-    links(more, '调度与存储', ['M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M50'])
+    links(more, '调度与存储', ['M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M79.5', 'M50'])
     const source = el('p', '源码包中的设计说明　')
     source.append(el('code', 'docs/architecture/unified-sessions.md'))
     more.append(source)
@@ -400,7 +400,7 @@ function handbook() {
     selectView(false)
 
     const term = q.value.trim().toLowerCase()
-    const num = term.match(/^([ma])0*(\d+)$/)
+    const num = term.match(/^([ma])0*(\d+(?:\.5)?)$/)
     const result = all.filter((id) => {
       const m = modules[id]
       if ((domain.value && domain.value !== m.domain) || (todo.checked && !open(m))) return false

@@ -1,5 +1,6 @@
 // Authentication and session revocation live in cloud.mjs. No company JSON,
 // local employee permissions or credentials are ever part of a shared order.
+import { transaction } from '../persistence/transaction.mjs'
 import { randomBytes } from 'node:crypto'
 
 const newID = () => randomBytes(16).toString('hex')
@@ -82,7 +83,7 @@ const noticeNames = {
   revoke: '成员权限已更新',
 }
 export function openM41(db, clock = Date.now) {
-  db.exec(`
+  if (db.dialect !== 'postgres') db.exec(`
     CREATE TABLE IF NOT EXISTS co_work(
       id TEXT PRIMARY KEY, creator TEXT NOT NULL REFERENCES cloud_users(id), title TEXT NOT NULL,
       goal TEXT NOT NULL, material TEXT NOT NULL, assignee TEXT REFERENCES cloud_users(id),
@@ -217,7 +218,7 @@ export function openM41(db, clock = Date.now) {
     ]
   }
   function record(id, version, actor, op, note, at) {
-    db.prepare('INSERT INTO co_events VALUES(?,?,?,?,?,?)').run(id, version, at, op, actor, note)
+    db.prepare('INSERT INTO co_events(work,version,at,op,author,note) VALUES(?,?,?,?,?,?)').run(id, version, at, op, actor, note)
     db.prepare('DELETE FROM co_events WHERE work=? AND version<=?').run(id, version - 80)
   }
   function available(actor) {
@@ -405,15 +406,9 @@ export function openM41(db, clock = Date.now) {
     )
     if ('id' in data) check(validId(data.id))
     if ('version' in data) check(validVersion(data.version))
-    db.exec(op === 'get' || op === 'list' ? 'BEGIN' : 'BEGIN IMMEDIATE')
-    try {
-      const result = apply(data, actor, clock())
-      db.exec('COMMIT')
-      return result
-    } catch (e) {
-      db.exec('ROLLBACK')
-      throw e
-    }
+    return transaction(db, () => apply(data, actor, clock()), {
+      readOnly: op === 'get' || op === 'list',
+    })
   }
   return {
     request,

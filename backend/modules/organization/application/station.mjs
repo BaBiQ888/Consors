@@ -8,14 +8,23 @@ import { snapshotStore } from '../persistence/snapshot-store.mjs'
 import { openSessions } from './sessions.mjs'
 import { openSnapshots } from './snapshots.mjs'
 import { CloudError, check, object } from '../domain/cloud.mjs'
-export function openCloud({ path, invite = '', clock = Date.now, billing }) {
+export function openCloud({ path, database, invite = '', clock = Date.now, billing }) {
   check(
     typeof invite === 'string' && invite.length <= 512 && (!invite || invite.trim()),
     400,
     '请检查同步服务注册码配置。',
   )
 
-  const db = openStationDatabase(path)
+  const db = openStationDatabase(path, database)
+  try {
+    return startStation(db, invite, clock, billing)
+  } catch (error) {
+    db.close()
+    throw error
+  }
+}
+
+function startStation(db, invite, clock, billing) {
   let closed = false
   const ensureOpen = () => check(!closed, 503, '同步服务已关闭。')
   const sessions = openSessions(sessionStore(db), clock, invite, ensureOpen)
@@ -97,7 +106,7 @@ export function openCloud({ path, invite = '', clock = Date.now, billing }) {
       try {
         return await enterprise.webhook(raw, signature)
       } catch (error) {
-        // Closing the station during a remote lookup must not expose SQLite internals.
+        // Closing the station during a remote lookup must not expose database internals.
         ensureOpen()
         throw error
       }

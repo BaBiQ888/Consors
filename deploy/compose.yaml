@@ -1,0 +1,74 @@
+services:
+  database:
+    image: postgres:16.11-bookworm
+    environment:
+      POSTGRES_DB: consors
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/consors_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [consors_admin, consors_db]
+    networks: [storage]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init-database.sql:/docker-entrypoint-initdb.d/10-consors.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$(cat /run/secrets/consors_db)"
+          psql -X -w -h 127.0.0.1 -U consors_app -d consors -c 'SELECT 1' >/dev/null
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  station:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      CONSORS_CONTAINER: "1"
+      CONSORS_STORAGE: postgres
+      CONSORS_DATABASE_URL: postgresql://consors_app@database:5432/consors
+      CONSORS_DATABASE_PASSWORD_FILE: /run/secrets/consors_db
+      CONSORS_CLOUD_PORT: "4400"
+      CONSORS_CLOUD_ORIGIN: "${CONSORS_CLOUD_ORIGIN:-}"
+    secrets: [consors_db, consors_invite]
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [storage, station]
+    ports:
+      - "127.0.0.1:4400:4400"
+    init: true
+    read_only: true
+    tmpfs:
+      - /app/.consors:size=16m,uid=1000,gid=1000,mode=0700,noexec,nodev,nosuid
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, node, deploy/health.mjs]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+networks:
+  storage:
+    internal: true
+  station: {}
+
+volumes:
+  data: {}
+
+secrets:
+  consors_admin:
+    file: "${CONSORS_SECRETS_DIR:-../.consors/team-secrets}/admin"
+  consors_db:
+    file: "${CONSORS_SECRETS_DIR:-../.consors/team-secrets}/database"
+  consors_invite:
+    file: "${CONSORS_SECRETS_DIR:-../.consors/team-secrets}/invite"

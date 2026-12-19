@@ -1,3 +1,5 @@
+import { postgresStatusQuery } from './postgres.mjs'
+
 // Both filters use the same seek order. A single indexed expression lets
 // SQLite seek past the entire cursor, including ties at the same millisecond.
 const field = (key) => `json_extract(receipt,'$.${key}')`
@@ -36,9 +38,10 @@ export function workStatusQuery(filtered, continuing) {
 }
 
 export function workStatusPage(db) {
+  const query = db.dialect === 'postgres' ? postgresStatusQuery : workStatusQuery
   const prepare = (filtered) => [
-    db.prepare(workStatusQuery(filtered, false)),
-    db.prepare(workStatusQuery(filtered, true)),
+    db.prepare(query(filtered, false)),
+    db.prepare(query(filtered, true)),
   ]
   const company = prepare(false)
   const employee = prepare(true)

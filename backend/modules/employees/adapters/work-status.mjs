@@ -72,7 +72,7 @@ export function workStatusQuery(byOwner, paged) {
     ORDER BY w.closed,w.reverse_time,w.id LIMIT ?`
 }
 
-export function workStatusRows(db) {
+export function initializeWorkStatusSqlite(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS employee_work_status(
       space TEXT NOT NULL REFERENCES employee_spaces(space) ON DELETE CASCADE,
@@ -100,6 +100,9 @@ export function workStatusRows(db) {
     db.exec('ALTER TABLE employee_work_status ADD COLUMN delivery TEXT')
   if (!columns.some((c) => c.name === 'rework'))
     db.exec('ALTER TABLE employee_work_status ADD COLUMN rework INTEGER')
+}
+
+export function workStatusRows(db) {
   const fields = [
     'id',
     'root',

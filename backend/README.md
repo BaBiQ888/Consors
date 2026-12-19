@@ -2,10 +2,12 @@
 
 [启动入口](start.mjs) 负责运行模式、端口和关闭信号。[bootstrap](bootstrap) 管理持久化资源的创建与逆序关闭，装配本机联测适配器。[http](http) 负责来源、认证、路由、请求体与响应。模型生成和用例分发在 [application](application)，供应商传输在 [providers](providers)。
 
+[infrastructure](infrastructure) 隔离双数据库驱动与有界临时资源。数据库选择和停服迁移见[操作指南](../docs/guides/postgres.md)，线程及事务边界见[设计](../specs/079-m79.5/plan.md)。
+
 | 服务域 | 职责 |
 | --- | --- |
 | [employees](modules/employees) | M68–M72 会话与决策、单次工具授权、员工消息和重启恢复 |
-| [workforce](modules/workforce) | 值班任务、团队、日程和共用费用账本。排期与团队仍共用 SQLite 连接 |
+| [workforce](modules/workforce) | 值班任务、团队、日程和共用费用账本。排期与团队共用值班库连接 |
 | [organization](modules/organization) | 站点会话、同步、租户权限、调度、用量和订阅 |
 | [tools](modules/tools) | 工具调用、桌面、浏览器、代码执行及工作区的受限适配 |
 

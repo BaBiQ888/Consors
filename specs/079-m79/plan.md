@@ -49,3 +49,5 @@
 - [命令](../../tests/memory-commands.test.mjs)、[存储](../../tests/memory-store.test.mjs)覆盖隔离、过期、撤权停单、在途核账、迁移、回滚与索引。[模型工具](../../tests/memory-tools.test.mjs)验证读与不读、新证据优先、双人隔离、长历史和重启。
 - [管理界面](../../tests/memory-desk.test.mjs)、[派工选择](../../tests/memory-choice.test.mjs)、[本机 HTTP](../../tests/harness.test.mjs)核对人、目录、回执和三单连续性。[统一会话](../../tests/unified-sessions.test.mjs)、[个人经验](../../tests/experience-runtime.test.mjs)、[返工](../../tests/rework-tools.test.mjs)和[模型协议](../../tests/decision-adapter.test.mjs)独立回归。
 - 升级前停服备份数据库与浏览器存档，同步切换前后端，旧会话初始无长期记忆。回退前停止派工，核对未决请求和费用，保留升级期间必要记录，恢复原程序与升级前的配套备份。避免将含新授权的数据直接交给不认识该字段的旧服务。
+
+M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/employee-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

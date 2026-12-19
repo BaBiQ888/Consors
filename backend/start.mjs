@@ -35,7 +35,8 @@ try {
     close()
     process.exitCode = 1
   })
-  server.listen(settings.port, '127.0.0.1', () => {
+  const host = only && process.env.CONSORS_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1'
+  server.listen(settings.port, host, () => {
     if (tools) console.log('本机工具已启用。请在工作台打开「技能市场」核对连接并授权。')
     console.log(
       apiOnly ? 'Consors API 已启动' : 'Consors 已启动，请打开',

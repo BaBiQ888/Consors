@@ -18,6 +18,7 @@ const boundaries = [
   ['backend/modules/workforce', '后端 · 值班', '值班任务、团队、日程、计量和共用账本。'],
   ['backend/modules/organization', '后端 · 组织', '组织权限、同步、租约、订阅和支付通知。'],
   ['backend/modules/tools', '后端 · 工具', '连接器、桌面、工作区、浏览器和运行环境。'],
+  ['backend/infrastructure', '后端 · 存储和资源接口', '数据库连接、版本、调度队列、检索与临时对象。'],
   ['backend', '后端 · 启动与用例装配', '资源生命周期、用例分派及模型适配。'],
   ['shared/contracts', '共享 · 契约', '路径、公开会话、材料、运行记录与引用。'],
   ['shared/domain', '共享 · 业务规则', '状态转换、约束、输入校验和可注入的决策逻辑。'],

@@ -24,7 +24,7 @@ export function snapshotStore(db) {
       SELECT pos FROM (
         SELECT rowid AS pos, sum(bytes) OVER (ORDER BY rowid DESC) AS total
         FROM cloud_history WHERE owner=?
-      ) WHERE total>?
+      ) AS ranked WHERE total>?
     )`,
     ).run(owner, historyCapacity)
   }
@@ -42,7 +42,7 @@ export function snapshotStore(db) {
     },
     save({ owner, id, base, name, version, updated, bytes, raw, retain, device }) {
       if (base === 0) {
-        db.prepare('INSERT INTO cloud_snapshots VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+        db.prepare('INSERT INTO cloud_snapshots(owner,id,name,version,updated,bytes,raw) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
           owner,
           id,
           name,

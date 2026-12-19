@@ -1,6 +1,6 @@
 import { transaction } from './transaction.mjs'
 export function queueStore(db) {
-  db.exec(`CREATE TABLE IF NOT EXISTS m60_nodes(
+  if (db.dialect !== 'postgres') db.exec(`CREATE TABLE IF NOT EXISTS m60_nodes(
     id TEXT PRIMARY KEY, tenant TEXT NOT NULL, issuer TEXT NOT NULL, name TEXT NOT NULL,
     token TEXT UNIQUE, seen INTEGER, revoked INTEGER NOT NULL DEFAULT 0
   );
@@ -36,7 +36,7 @@ export function queueStore(db) {
       return transaction(
         db,
         () => {
-          db.exec('UPDATE m60_nodes SET seen=seen WHERE 0')
+          if (db.dialect !== 'postgres') db.exec('UPDATE m60_nodes SET seen=seen WHERE 0')
           return fn()
         },
         { savepoint: true },
@@ -70,7 +70,7 @@ export function queueStore(db) {
       return db
         .prepare(
           `SELECT id,name,status,kind,created,updated,attempts,node,until,reason,output
-            FROM m60_jobs WHERE tenant=? ORDER BY status IN ('queued','running') DESC,updated DESC,rowid DESC LIMIT 50`,
+            FROM m60_jobs WHERE tenant=? ORDER BY (status IN ('queued','running')) DESC,updated DESC,rowid DESC LIMIT 50`,
         )
         .all(tenant)
     },
@@ -122,7 +122,7 @@ export function queueStore(db) {
         .prepare(
           `UPDATE m60_jobs SET status='running',node=?,lease=?,until=?,deadline=?,updated=?,
           attempts=attempts+1,reason=NULL WHERE rowid=(SELECT rowid FROM m60_jobs WHERE tenant=? AND status='queued'
-          ORDER BY created,rowid LIMIT 1) RETURNING id,name,kind,goal,input,until,attempts`,
+          ORDER BY created,rowid LIMIT 1${db.dialect === 'postgres' ? ' FOR UPDATE' : ''}) RETURNING id,name,kind,goal,input,until,attempts`,
         )
         .get(node, hash, until, deadline, now, tenant)
     },

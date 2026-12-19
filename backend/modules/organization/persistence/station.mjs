@@ -1,8 +1,13 @@
+import { checkSQLite, markSQLite } from '../../../infrastructure/storage/sqlite-version.mjs'
 import { DatabaseSync } from 'node:sqlite'
-export function openStationDatabase(path) {
-  const db = new DatabaseSync(path)
+import { installOrganizationPostgres } from './schema.mjs'
+
+export function openStationDatabase(path, database) {
+  const db = database ?? new DatabaseSync(path)
   try {
-    db.exec(`
+    if (db.dialect !== 'postgres') checkSQLite(db)
+    if (db.dialect === 'postgres') installOrganizationPostgres(db)
+    else db.exec(`
     PRAGMA busy_timeout = 3000;
     PRAGMA foreign_keys = ON;
     PRAGMA secure_delete = ON;
@@ -44,6 +49,7 @@ export function openStationDatabase(path) {
       account TEXT NOT NULL, at INTEGER NOT NULL
     );`)
 
+    if (db.dialect !== 'postgres') markSQLite(db)
     return db
   } catch (error) {
     db.close()

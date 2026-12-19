@@ -1,0 +1,17 @@
+# Allow only runtime source, the prebuilt UI and dependency manifests.
+**
+!package.json
+!package-lock.json
+!Consors.html
+!backend/*.mjs
+!backend/**/*.mjs
+!shared/contracts/*.mjs
+!shared/plugins/*.mjs
+!shared/fixtures/*.mjs
+!server/start.mjs
+!deploy/start-station.sh
+!deploy/health.mjs
+**/node_modules
+**/.consors
+**/.env*
+**/*.local.*
