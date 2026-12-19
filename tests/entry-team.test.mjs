@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { config, createHandler } from '../backend/http/gateway.mjs'
+import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { createSessions } from '../backend/modules/employees/application/sessions.mjs'
+import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+import { createKernel } from '../backend/modules/runtime/kernel.mjs'
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { html, run, wait } from './browser-fixture.mjs'
+import { load } from './load.mjs'
+import { call } from './work-order-fixture.mjs'
+
+const office = await load('shared/domain/office/model.ts')
+const material = '图书室周五开门。'
+const result = '已核对，周五可以前往。'
+
+async function hosted(t, panel) {
+  const initial = office.firstSave()
+  const identity = { company: initial.active, client: 'e'.repeat(48) }
+  const settings = config({ CONSORS_MODEL: 'controlled-81' })
+  const store = open72(':memory:')
+  const sessions = createSessions(store.sessionStore)
+  const kernel = createKernel(sessions)
+  const duty = openDuty({
+    settings,
+    sessions,
+    kernel,
+    path: ':memory:',
+    clock: () => 1_800_000_000_000,
+    transport: assert.fail,
+  })
+  const commands = []
+  const seen = []
+  const harness = openHarness({
+    settings,
+    store,
+    sessions,
+    kernel,
+    duty,
+    env: {},
+    async transport(url, options) {
+      assert.equal(url, settings.endpoint)
+      const input = JSON.parse(JSON.parse(options.body).messages.at(-1).content)
+      seen.push(input)
+      if (!input.history.length) return call('read_source')
+      return input.history.some((e) => e.text?.includes(material))
+        ? call('finish', { text: result })
+        : call('help', { text: '请提供开放安排。' })
+    },
+  })
+  duty.connectSchedule(harness)
+  t.after(() => {
+    harness.close()
+    duty.close()
+    sessions.close()
+    store.close()
+  })
+  duty.request({ ...identity, action: 'limit', target: '', calls: 20, usd: null })
+  const handle = createHandler(settings, html, assert.fail, duty, undefined, harness)
+  const { origin } = settings
+  const host = new URL(origin).host
+  const page = await handle(new Request(origin, { headers: { host } }))
+  const ui = await run(t, initial, {
+    client: identity.client,
+    html: await page.text(),
+    fetch(path, init) {
+      const { command } = JSON.parse(init.body)
+      if (command) commands.push(command)
+      return handle(
+        new Request(origin + path, { ...init, headers: { ...init.headers, host, origin } }),
+      )
+    },
+  })
+  const field = (name) => ui.d.querySelector('[aria-label="' + name + '"]')
+  const edit = async (name, text) => {
+    const el = field(name)
+    assert.ok(el, name)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, text)
+    el.dispatchEvent(
+      new ui.w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }),
+    )
+    await wait()
+  }
+  const until = async (condition) => {
+    for (let i = 0; i < 150; i++) {
+      if (condition()) return
+      if (i === 20) ui.d.querySelector('.entry-tools button')?.click()
+      await wait()
+    }
+    assert.fail(ui.d.querySelector('.ws-body')?.textContent.slice(-950) || '经营工作台未就绪')
+  }
+  const authorize = async () => {
+    await until(() => field('授权本次自主工作')?.disabled === false)
+    assert.equal(field('授权本次自主工作').checked, false)
+    field('授权本次自主工作').click()
+    await wait()
+  }
+  await ui.click('经营工作台', 'nav button')
+  ui.d.querySelector('[data-module="' + panel + '"]').click()
+  await wait()
+  return {
+    ...ui,
+    edit,
+    until,
+    field,
+    authorize,
+    commands,
+    seen,
+    ledger: () => duty.request({ ...identity, action: 'sync' }),
+  }
+}
+
+async function archive(ui, id) {
+  const record = () => ui.d.querySelector('[data-entry-order="' + id + '"]')
+  await ui.until(() => record()?.querySelector('[aria-label="确认验收本单"]'))
+  assert.equal(record().querySelector('.entry-result').textContent, result)
+  assert.equal(ui.btn('验收交稿').disabled, true)
+  ui.field('确认验收本单').click()
+  await wait()
+  await ui.click('验收交稿')
+  await ui.until(() => record()?.textContent.includes('另存到文件中心'))
+  assert.equal(ui.company().tasks.length, 0)
+  await ui.click('另存到文件中心')
+  await ui.until(() => ui.company().tasks.length === 1)
+  const saved = ui.company().tasks[0]
+  assert.equal(saved.work.attempt, id)
+  assert.equal(saved.work.body, result)
+  assert.equal(saved.state, 'done')
+  assert.doesNotMatch(JSON.stringify(saved), /图书室周五开门/)
+  assert.equal(office.restore(office.backup(ui.company()), []).tasks.length, 1)
+  assert.match(record().textContent, /已采用/)
+  assert.equal(ui.ledger().totals.used, 2)
+}
+
+test('M81 团队仅授权选定员工和资料，主管可自行核对交稿，另存不创建旧流程和额外费用', async (t) => {
+  const ui = await hosted(t, 13)
+  await ui.edit('协作目标', '确认周五能否前往')
+  await ui.edit('协作原文', material)
+  if (!ui.d.querySelector('.m13-team input:checked')) {
+    ui.d.querySelector('.m13-team input').click()
+    await wait()
+  }
+  ui.d.querySelector('[data-entry-kind="team"] > summary').click()
+  await ui.until(() => ui.field('附带本次资料'))
+  assert.equal(ui.field('附带本次资料').checked, false)
+  const member = ui.d.querySelector('[aria-label^="允许"][aria-label$="参与本单"]')
+  assert.equal(member.checked, false)
+  member.click()
+  await wait()
+  ui.field('附带本次资料').click()
+  await wait()
+  await ui.authorize()
+  assert.equal(ui.seen.length, 0)
+  await ui.click('授权并自主执行')
+  const orders = ui.commands.filter((c) => c.op === 'submit')
+  assert.equal(orders.length, 1)
+  const [order] = orders
+  assert.equal(order.origin.kind, 'team')
+  assert.equal(order.origin.id, 'collaboration')
+  assert.equal(order.owner, ui.field('协作主管').value)
+  assert.equal(order.employees.length, 2)
+  assert.equal(order.source, material)
+  assert.deepEqual(order.grants, [])
+  await archive(ui, order.id)
+  await ui.edit('协作目标', '核实下周安排')
+  assert.equal(ui.field('附带本次资料').checked, false)
+  assert.equal(ui.d.querySelector('[aria-label^="允许"][aria-label$="参与本单"]').checked, false)
+  await ui.authorize()
+  await ui.click('授权并自主执行')
+  const latest = ui.commands.filter((c) => c.op === 'submit').at(-1)
+  assert.equal(latest.employees.length, 1)
+  assert.equal(latest.source, '')
+  await ui.until(() =>
+    ui.d
+      .querySelector('[data-entry-order="' + latest.id + '"]')
+      ?.textContent.includes('请提供开放安排'),
+  )
+  assert.equal(ui.company().tasks.length, 1)
+  assert.doesNotMatch(JSON.stringify(ui.seen.slice(2)), /图书室周五开门/)
+  assert.equal(ui.commands.filter((c) => c.action === 'team').length, 0)
+  assert.equal(ui.company().m13?.runs?.length || 0, 0)
+})
+
+test('M81 周期授权与试跑分开确认，跨面板保留计划、暂停、恢复、验收和撤销', async (t) => {
+  const ui = await hosted(t, 12)
+  await ui.click('周期任务', '.ws-body button')
+  await ui.click('新建自主周期计划')
+  await ui.edit('自主计划名', '每日核对')
+  await ui.edit('自主计划目标', '核实开放安排')
+  await ui.edit('自主计划资料', material)
+  await ui.click('核对计划与模型授权')
+  await ui.authorize()
+  await ui.click('返回修改计划')
+  await ui.edit('自主计划次数', '2')
+  await ui.click('核对计划与模型授权')
+  await ui.authorize()
+  assert.equal(ui.field('本次自主资料').readOnly, true)
+  await ui.click('授权并创建自主计划')
+  const plan = () => ui.ledger().schedules?.[0]
+  await ui.until(() => ui.field('自主计划 · 每日核对'))
+  const { id, input } = ui.commands.find((c) => c.action === 'schedule' && c.operation === 'create')
+  assert.equal(input.order.id, id)
+  assert.equal(input.order.employees.length, 1)
+  assert.deepEqual(input.order.grants, [])
+  assert.equal(input.order.source, material)
+  assert.equal(plan().remaining, 2)
+  assert.doesNotMatch(JSON.stringify(plan()), /图书室周五开门|核实开放安排/)
+  await ui.click('暂停自主计划')
+  await ui.until(() => plan().next === null)
+  ui.d.querySelector('[data-module="35"]').click()
+  await wait()
+  await ui.click('持续巡检', '.ws-body button')
+  await ui.click('恢复自主计划')
+  await ui.until(() => !!plan().next)
+  await ui.click('试跑自主计划')
+  assert.equal(ui.seen.length, 0)
+  assert.equal(plan().remaining, 2)
+  const before = ui.commands.length
+  await ui.click('确认试跑一次')
+  await ui.until(() => plan().remaining === 1 && ui.seen.length === 2)
+  await ui.until(() =>
+    ui.commands.slice(before).some((c) => c.action === 'sync' && c.delta && c.since),
+  )
+  const order = plan().last
+  ui.d.querySelector('[data-entry-kind="schedule"] > summary').click()
+  await archive(ui, order)
+  assert.equal(ui.commands.filter((c) => c.op === 'submit').length, 0)
+  await ui.click('撤销自主计划')
+  assert.equal(plan().id, id)
+  await ui.click('确认撤销计划')
+  await ui.until(() => !ui.field('自主计划 · 每日核对'))
+  assert.equal(plan(), undefined)
+  assert.equal(ui.company().tasks[0].work.attempt, order)
+})

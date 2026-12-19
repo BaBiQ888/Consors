@@ -1,5 +1,6 @@
 // One local calendar slot per plan and day. Clock arithmetic in host local time
 // avoids slipping by an hour when the offset changes during the night.
+import { openRecurring } from './recurring.mjs'
 import { beginWork, dueRows } from '../persistence/rows.mjs'
 import { createHash } from 'node:crypto'
 import { validateAccess } from '../../../generated/worker.mjs'
@@ -159,7 +160,16 @@ function validatePlan(input) {
   const { title, prompt, owner, role, cadence, time, weekday, mode } = input
   return { title, prompt, owner, role, cadence, time, weekday, mode }
 }
-export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
+export function openSchedule({
+  db,
+  enqueue,
+  list,
+  cancel,
+  clock = Date.now,
+  settings,
+  sessions,
+  isClosed,
+}) {
   const due = dueRows(db)
   const watched = db.prepare('SELECT mark FROM watch_checks WHERE space=? AND id=?')
   const checkpoint = db.prepare(`INSERT INTO watch_checks(space,id,mark) VALUES(?,?,?)
@@ -186,6 +196,21 @@ export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
       throw e
     }
   }
+  const recurring = openRecurring({
+    db,
+    settings,
+    sessions,
+    isClosed,
+    clock,
+    transaction,
+    calendar,
+    check,
+    one,
+    all,
+    watched,
+    checkpoint,
+    insert,
+  })
   function fire(row, plan, slot, now, manualId) {
     const { space, id } = row
     const job = key(id, manualId ? 'preview' : 'auto', manualId || slot)
@@ -238,6 +263,14 @@ export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
     check(validId(id))
     const now = clock()
     const row = one.get(space, id)
+    if (operation === 'create' && input?.mode === 'autonomous') {
+      if (!row) check(snapshot(space).length < 24, '每家公司最多可保留 24 条周期计划')
+      return recurring.create(space, company, id, data.client, input, row)
+    }
+    if (row?.plan && JSON.parse(row.plan).mode === 'autonomous') {
+      if (operation === 'preview') check(validId(data.run))
+      return recurring.command(row, data)
+    }
     if (operation === 'create') {
       const plan = { ...validatePlan(input), company, created: now }
       // A repeated HTTP request must not create a second grant or restore a revoked one.
@@ -293,9 +326,15 @@ export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
     } else check(false)
   }
   function tick() {
+    if (isClosed?.()) return
     const now = clock()
+    recurring.sweep(now)
     for (const row of due(now)) {
       const plan = JSON.parse(row.plan)
+      if (plan.mode === 'autonomous') {
+        recurring.due(row, plan, now)
+        continue
+      }
       // During downtime at most one make-up run is useful. Enqueue and advance
       // in the same database transaction, before the async worker can claim it.
       transaction(() => {
@@ -304,5 +343,16 @@ export function openSchedule({ db, enqueue, list, cancel, clock = Date.now }) {
       })
     }
   }
-  return { command, snapshot, tick }
+  return {
+    command,
+    snapshot,
+    tick,
+    connect(harness) {
+      recurring.connect(harness)
+      tick()
+    },
+    close: recurring.close,
+    restrict: recurring.restrict,
+    checkTurn: recurring.checkTurn,
+  }
 }

@@ -31,6 +31,7 @@ import {
 } from '../../../../shared/domain/projects/review'
 import { compareLines } from '../../../../shared/domain/projects/diff'
 import { RevisionForm } from './RevisionForm'
+import { appendRevision } from '../application/entryRevision'
 import { PreferenceNote, PreferenceProposal } from '../../platform/views/Preferences'
 
 function stamp(n: number) {
@@ -149,7 +150,14 @@ export function ProjectFiles({ compare, c, p, error, change, send, stop, clearEr
     return (
       <RevisionForm
         c={c}
-        project={p.id}
+        project={p}
+        apply={(item, versionKey) => {
+          if (!change(
+            (team, project) => appendRevision(team, project, v.number, versionKey, item),
+            '已追加自主返工稿，请对比后再验收项目',
+          )) throw Error('未能写入项目，请检查正文标题、版本和本机存储。')
+          done()
+        }}
         staff={c.staff.find((s) => s.id === p.members.editor.id)!}
         base={v}
         earlier={prior}

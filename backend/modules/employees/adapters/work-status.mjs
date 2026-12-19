@@ -127,6 +127,17 @@ export function workStatusRows(db) {
       .map((key) => key + '=excluded.' + key)
       .join(',')}`)
   const remove = db.prepare('DELETE FROM employee_work_status WHERE space=? AND id=?')
+  // Most source views have no matching order. Check the small, committed
+  // work projection before hydrating any company snapshot or session.
+  const byOrigin = `SELECT 1 FROM employee_work_status
+    WHERE space=? AND origin_kind=? AND origin_id=? AND id=root`
+  const anyEntry = db.prepare(byOrigin + ' LIMIT 1')
+  const oneEntry = db.prepare(byOrigin + ' AND id=?')
+  function hasEntry(space, { kind, id }, order) {
+    return order === undefined
+      ? !!anyEntry.get(space, kind, id)
+      : !!oneEntry.get(space, kind, id, order)
+  }
 
   // Called inside the same transaction as the snapshot, including migration.
   // No cache survives rollback. Compare only the short rows from this space.
@@ -170,5 +181,5 @@ export function workStatusRows(db) {
         ...(rework ? { rework: true } : {}),
       }))
   }
-  return { save, list }
+  return { save, list, hasEntry }
 }

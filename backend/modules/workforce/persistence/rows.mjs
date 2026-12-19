@@ -39,7 +39,10 @@ export function deliveryIds(db) {
 }
 
 export function dueRows(db) {
-  const read = 'SELECT * FROM schedules WHERE next IS NOT NULL AND next<=?'
+  // Pages are materialized before any callbacks mutate the schedule table.
+  // A busy plan can keep the same due time without starving later rows.
+  const read =
+    'SELECT rowid,space,id,plan,source,next FROM schedules WHERE next IS NOT NULL AND next<=?'
   if (db.dialect !== 'postgres') {
     db.exec(`CREATE TABLE IF NOT EXISTS schedules (
       space TEXT NOT NULL, id TEXT NOT NULL, plan TEXT, source TEXT, next INTEGER,
@@ -47,8 +50,6 @@ export function dueRows(db) {
       CREATE INDEX IF NOT EXISTS schedules_due ON schedules(next) WHERE next IS NOT NULL;
       CREATE TABLE IF NOT EXISTS watch_checks (
       space TEXT NOT NULL, id TEXT NOT NULL, mark TEXT NOT NULL, PRIMARY KEY(space,id));`)
-    const due = db.prepare(read + ' ORDER BY next')
-    return (now) => due.all(now)
   }
   const first = db.prepare(read + ' ORDER BY next,rowid LIMIT 128')
   const next = db.prepare(read + ' AND (next,rowid)>(?,?) ORDER BY next,rowid LIMIT 128')

@@ -1,3 +1,4 @@
+import { AutonomousSchedules } from './AutonomousSchedules'
 import { researchRoute } from '../../../contracts/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Clock3, ListChecks, RefreshCw, Square } from 'lucide-react'
@@ -620,6 +621,7 @@ export default function M35Panel(props: ModuleProps) {
       {view === 'watch' && (
         <>
           <Watch c={c} duty={duty} send={send} busy={busy} />
+          <AutonomousSchedules key={c.id} {...props} />
           <div className="ws-row">
             <button className="ws-btn" onClick={() => navigate?.(12)}>
               <Clock3 size={15} />

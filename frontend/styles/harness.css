@@ -484,3 +484,87 @@
   max-height: 22em;
   overflow: auto;
 }
+
+/* Entry panels also appear outside the workbench, including compact dialogs. */
+.entry-work {
+  min-width: 0;
+  width: 100%;
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid #c6dbce;
+  border-radius: 12px;
+  background: #f7faf6;
+  color: #294638;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.entry-work summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+.entry-body,
+.entry-body article details[open] {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+.entry-body article {
+  min-width: 0;
+  padding: 0;
+  background: white;
+  border: 1px solid #dce5db;
+  border-radius: 10px;
+}
+.entry-body article summary span {
+  display: block;
+  font-weight: normal;
+  white-space: pre-wrap;
+  max-height: 7em;
+  overflow: auto;
+}
+.entry-body article details[open] > summary {
+  padding: 10px 0 0;
+}
+.entry-body article p,
+.entry-body section p {
+  margin: 0;
+}
+.entry-body small {
+  font-size: 12px;
+  color: #496358;
+}
+.entry-body textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 5em;
+}
+.entry-body input[type='checkbox'] {
+  width: auto;
+  accent-color: #24634a;
+}
+.entry-work :focus-visible {
+  outline: 2px solid #24634a;
+  outline-offset: 2px;
+}
+.entry-body [role='status']:empty {
+  display: none;
+}
+.entry-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.entry-tools .link {
+  margin-left: auto;
+}
+.entry-result {
+  padding: 10px;
+  border-radius: 8px;
+  background: #f4f7f4;
+  white-space: pre-wrap;
+  max-height: 20rem;
+  overflow: auto;
+}

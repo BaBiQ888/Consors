@@ -14,6 +14,7 @@
 | `m54:v1` | [本地知识记忆](../../frontend/modules/knowledge/application/memoryStore.ts)按公司和员工保存材料、期限、索引或向量 | 逐条确认用途与可见范围，按原文及权限重建索引。禁止自动变成 M79 跨单记忆 |
 | `plugins:v1`、`m56:templates:v1` | [插件目录](../../frontend/modules/tools/application/plugins.ts)与[工作流模板](../../frontend/modules/projects/views/WorkflowPanel.tsx)按公司管理 | 只同步经核对的配置与版本。重新核对工具来源和权限，禁止继承执行授权 |
 | `duty:v1`、`harness:v1` | [安装身份](../../frontend/infrastructure/transport/client.ts)与[自主单使用标记](../../frontend/modules/employees/hooks/harnessClient.ts) | 保留设备范围。不得用客户端标记还原权限，或把两台设备的员工身份直接拼接 |
+| `entry:pending:v1` | [自主派工](../../frontend/modules/employees/hooks/entryConsent.ts)在 `sessionStorage` 暂存本标签页至多 32 个待核对来源与工作编号，无正文和权限 | 仅供回执核对，不导出。关页后从工作台确认原单 |
 | `sync:v1` | [同步映射](../../frontend/modules/platform/application/cloud.ts)记录本地公司对应的站点快照编号、基准版本和别名 | 留在设备。以当前账号的服务端快照列表重新核验归属 |
 | `inbox:v1`、`lighting:v1`、`trace:v1` | [已读标记](../../frontend/modules/collaboration/application/inbox.ts)、[灯光](../../frontend/modules/office/application/studio.ts)及[诊断摘要](../../frontend/modules/quality/application/trace.ts) | 留在设备。诊断记录限制为 500 项，禁止作为后台计费、重试或任务完成依据 |
 

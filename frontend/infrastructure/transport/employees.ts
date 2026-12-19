@@ -6,7 +6,7 @@ import { identity } from './client'
 // A rejected submission requires a domain decision (settle and remove pending).
 // A lost connection does not. Keep that distinction across the transport boundary.
 type ReceiptBatch = Parameters<typeof reconcile>[1]
-const incremental = new Set<Command['action']>(['sync', 'limit', 'bill', 'resume', 'stop', 'submit'])
+const incremental = new Set<Command['action']>(['sync', 'limit', 'bill', 'resume', 'stop', 'submit', 'schedule'])
 type DutyReply =
   | { accepted: true; snapshot: ReceiptBatch; version?: string; deltaFrom?: string }
   | { accepted: true; unchanged: true }
@@ -66,7 +66,8 @@ async function request(route: 'harness' | 'tools' | 'duty', data: unknown, signa
     discard(response)
     throw Error('本机服务缺少员工后台，请从新版运行包重新启动服务。')
   }
-  const result = await response.json()
+  const entry = route === 'harness' && (data as { op?: string } | null)?.op === 'entry'
+  const result = await response.json(entry ? 2 * 1024 * 1024 : undefined)
   if (!response.ok) throw Error(result.error || '本机服务未完成请求。')
   return result
 }

@@ -30,7 +30,13 @@ export class CommandError extends Error {
 export function runtimeCommands(duty, harness, entries = runtimeSources) {
   const adapters = { duty: (data) => duty.request(data) }
   if (typeof harness?.request !== 'function') return adapters
-  adapters.harness = (data, signal) => harness.request(data, signal)
+  adapters.harness = (data, signal) => {
+    // Only the scheduler can claim a paid slot. Neither public transport
+    // can label a manual submission as a run of a confirmed plan.
+    if (data?.op === 'submit' && data.origin?.kind === 'schedule')
+      throw new CommandError(400, '请从周期计划确认试跑或等待下一次执行。')
+    return harness.request(data, signal)
+  }
   if (!entries.length) return adapters
   return {
     ...adapters,

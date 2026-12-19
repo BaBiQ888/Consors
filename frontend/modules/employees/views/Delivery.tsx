@@ -3,6 +3,9 @@ import { actions, profileOf, toolNames, validateAccess } from '../../../../share
 import { SystemNotice } from './AgentSettings'
 import { SessionNotice } from './SessionNotice'
 import { WorkTransfer } from './WorkTransfer'
+import { EntryArchive } from './EntryArchive'
+import { supportsEntries } from '../hooks/entryClient'
+import { employeeVersion } from '../application/entryActor'
 import { Waypoints } from 'lucide-react'
 import {
   occupiedBy,
@@ -55,13 +58,14 @@ import type {Assignment} from '../application/assignment'
 export type {Assignment} from '../application/assignment'
 type ComposeProps = {
   company: Company
+  mutate: (apply: (draft: Company) => void, message?: string) => boolean
   owner: string
   retry?: Task
   pending?: Material
   send: (a: Assignment) => void
   error: string
 }
-export function Compose({ company, owner, retry, pending, send, error }: ComposeProps) {
+export function Compose({ company, mutate, owner, retry, pending, send, error }: ComposeProps) {
   const [person, setPerson] = useState(retry?.owner || owner)
   const e = company.staff.find((s) => s.id === person)!
   const profile = profileOf(e)
@@ -137,7 +141,7 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
       setIssue((err as Error).message)
     }
   }
-  return (
+  const legacy = (
     <form onSubmit={submit} className={audit || auto ? 'work-form is-audit' : 'work-form'}>
       <div className="recipient">
         <Avatar look={e.look} size={46} />
@@ -498,6 +502,38 @@ export function Compose({ company, owner, retry, pending, send, error }: Compose
         </>
       )}
     </form>
+  )
+  if (!supportsEntries()) return legacy
+  const kind = auto ? 'agent' : audit ? 'audit' : 'private'
+  const versionKey = employeeVersion(company, person, kind)
+  const unavailable = !versionKey ? '该员工当前不在岗。' : undefined
+  let material = source
+  let blocked = loading ? '请等待参考文件读取完成。' : unavailable
+  try {
+    validateAccess(profile, kind, 'model')
+    if (audit && files.length) {
+      const pasted = { name: name || '粘贴的资料.txt', text: source }
+      material = pack(source.trim() ? [...files, pasted] : files, 'audit').text
+    }
+  } catch (cause) {
+    blocked = (cause as Error).message
+  }
+  return (
+    <>
+      {legacy}
+      <EntryArchive
+        c={company}
+        mutate={mutate}
+        owner={person}
+        origin={{ kind, id: person }}
+        goal={prompt.trim()}
+        material={material}
+        blocked={blocked}
+        versionKey={versionKey}
+        applyBlocked={unavailable}
+        verifyCurrent={(live) => !!versionKey && employeeVersion(live, person, kind) === versionKey}
+      />
+    </>
   )
 }
 export function download(t: Task, body = t.work?.body) {

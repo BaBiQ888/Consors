@@ -17,7 +17,40 @@ export type ScheduleBase = {
   weekday: number
   mode: 'activity' | 'text' | 'watch'
 }
-export type Schedule = ScheduleBase & { id: string; created: number; next: number | null }
+type ScheduleTiming = { id: string; created: number; next: number | null }
+export type AutonomousSchedule = Omit<ScheduleBase, 'mode'> &
+  ScheduleTiming & {
+    mode: 'autonomous'
+    version: string
+    count: number
+    remaining: number
+    expires: number
+    limit: number
+    last?: string
+    issue?: string
+    locked?: boolean
+  }
+export type AutonomousScheduleInput = {
+  mode: 'autonomous'
+  engine: 'model'
+  authorized: true
+  title: string
+  time: string
+  count: number
+  order: {
+    owner: string
+    engine: 'model'
+    approved: true
+    goal: string
+    source: string
+    limit: number
+    grants: unknown[]
+    employees: { id: string; name: string; role: string; profile: Profile }[]
+    routes: { owner: string; alias: string; model: string; destination: string }[]
+    preferences: { owner: string; text: string }[]
+  }
+}
+export type Schedule = (ScheduleBase & ScheduleTiming) | AutonomousSchedule
 export type Cycle = Pick<ScheduleBase, 'title' | 'prompt'> & {
   id: string
   slot: number
@@ -28,6 +61,7 @@ export type Cycle = Pick<ScheduleBase, 'title' | 'prompt'> & {
 export type ScheduleCommand = { action: 'schedule'; id: string } & (
   | { operation: 'pause' | 'resume' | 'revoke' }
   | { operation: 'preview'; run: string }
+  | { operation: 'create'; input: AutonomousScheduleInput }
   | {
       operation: 'create'
       input: ScheduleBase & {
@@ -54,7 +88,7 @@ export const stamp = (time: number) =>
     minute: '2-digit',
     hour12: false,
   })
-export const repetition = (s: ScheduleBase) =>
+export const repetition = (s: Pick<ScheduleBase, 'time' | 'cadence' | 'weekday'>) =>
   cadence[s.cadence] + (s.cadence === 'weekly' ? week[s.weekday] : '') + ' ' + s.time
 
 // Browser-side pending records don't exist for runs started by the server.

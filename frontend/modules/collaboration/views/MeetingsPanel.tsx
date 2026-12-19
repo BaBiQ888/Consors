@@ -5,6 +5,9 @@ import { fileName, sampleText } from '../../../../shared/domain/platform/work'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { gateway } from '../../employees/application/pi'
 import { SessionNotice } from '../../employees/views/SessionNotice'
+import { supportsEntries } from '../../employees/hooks/entryClient'
+import { EntryWork } from '../../employees/views/EntryWork'
+import { quoted, quoteTopic, topicSource } from '../application/entryNotes'
 import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import {
   beginTurn,
@@ -188,13 +191,13 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
             </select>
           </label>
           <label className="ws-field">
-            全场模型请求上限
+            全场模型发言上限
             <select
               value={limit}
               disabled={!model}
               onChange={(e) => setLimit(Number(e.target.value))}
             >
-              <option value={0}>0 次 · 仅本机讨论</option>
+              <option value={0}>0 次 · 仅本机发言</option>
               {Array.from({ length: 12 }, (_, n) => (
                 <option key={n} value={n + 1}>
                   {n + 1} 次
@@ -362,6 +365,9 @@ function Topic({
   }
   const nameOf = (id: string) => m.members.find((x) => x.id === id)?.name || 'CEO'
   const capped = paid && m.calls >= m.limit
+  const entry = topicSource(c, m, index)
+  const lead = d?.owner || by || owner || entry.members[0] || ''
+  const inProgress = busy ? '请先暂停讨论或等待本轮发言结束。' : undefined
   return (
     <div className="m16-discussion">
       <section className="ws-card ws-stack">
@@ -511,6 +517,36 @@ function Topic({
       </section>
       <section className="ws-card ws-stack">
         <h3>{d ? (d.task ? '已拍板' : '已暂缓') : 'CEO 决策'}</h3>
+        {!d && supportsEntries() && (
+          <small className="ws-muted">
+            自主工作使用单独授权的轮次和公司、会议预算，不占会议发言次数。引用稿件会新增一条 CEO
+            意见，拍板仍由你决定。
+          </small>
+        )}
+        <EntryWork
+          {...entry}
+          c={c}
+          owner={lead}
+          goal={comment.trim() ? issue.title + ' · ' + comment.trim() : issue.title}
+          blocked={
+            entry.blocked ||
+            inProgress ||
+            (!entry.members.includes(lead) ? '请指定有会议发言和模型写稿权限的参会人。' : undefined)
+          }
+          applyLabel="引用到本题（含编号最多 400 字）"
+          applyBlocked={inProgress || entry.applyBlocked}
+          applied={(item) => quoted(issue.posts, item.id)}
+          onApply={(item) => {
+            if (controller.current) throw Error('请先暂停讨论。')
+            if (
+              !mutate((team) => {
+                quoteTopic(team, findMeeting(team, m.id), index, entry.versionKey, item)
+              })
+            )
+              throw Error('议题已变化或保存失败，请重新核对。')
+            setPaid(false)
+          }}
+        />
         <WorkTransfer
           c={c}
           owner={d?.owner || by || owner}
@@ -634,8 +670,8 @@ function Room(props: RoomProps & { leave: () => void }) {
     <div className="ws-stack">
       <details className="m16-details">
         <summary>
-          {m.members.map((p) => p.name).join('、')}　·　{m.evidence.length} 条摘录　·　模型已申请{' '}
-          {m.calls} / {m.limit} 次
+          {m.members.map((p) => p.name).join('、')}　·　{m.evidence.length}{' '}
+          条摘录　·　模型发言已申请 {m.calls} / {m.limit} 次
         </summary>
         <b>{m.sourceName}</b>
         {m.evidence.map((e, n) => (

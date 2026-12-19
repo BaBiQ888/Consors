@@ -23,6 +23,7 @@ export function openOffice({ own, env, settings, dir = '', databases = {} }) {
     }),
   )
   const harness = own(openHarness({ store, sessions, kernel, settings, duty, env }))
+  duty.connectSchedule(harness)
   return { duty, harness }
 }
 

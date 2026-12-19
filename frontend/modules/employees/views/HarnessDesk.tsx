@@ -413,7 +413,7 @@ function History({
         <h3>{root.goal}</h3>
         {root.origin && (
           <p className="ws-muted">
-            转派来源 · {workOrigins[root.origin.kind]} · <code>{root.origin.id}</code>
+            {root.origin.version ? '工作来源' : '转派来源'} · {workOrigins[root.origin.kind]} · <code>{root.origin.id}</code>
             。原任务与本单分别处理。
           </p>
         )}

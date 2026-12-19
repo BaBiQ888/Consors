@@ -88,7 +88,11 @@ export function admit(s, d, policy, removed = false) {
     check(code(continuedFrom) && origin === undefined, '请核对原求助工作单。')
   else check(continuedFrom === undefined, '请使用补料续办入口。')
   if (origin !== undefined) {
-    check(engine === 'model' && validWorkOrigin(origin), '请核对自主工作来源，并重新授权员工模型。')
+    check(
+      engine === 'model' && validWorkOrigin(origin) &&
+        (origin.topic === undefined || origin.version),
+      '请核对自主工作来源，并重新授权员工模型。',
+    )
   }
   if (experience !== undefined)
     check(validExperienceRefs(s, team, engine, experience), '请核对经验授权和员工会话。')

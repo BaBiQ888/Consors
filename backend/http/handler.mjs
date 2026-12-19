@@ -65,14 +65,15 @@ function failure(route, cause) {
 export function requestHandler(settings, html, { handlers, generating }, duty, cloud) {
   const { origin, token } = settings
   const runtime = !!handlers.agentRuntime
+  const entries = !!handlers.harness
   const routes = bindRoutes(handlers, settings.cloudOnly)
   return async function handle(req) {
     const url = new URL(req.url)
     if (url.origin !== origin || req.headers.get('host') !== url.host) return error(403, '拒绝访问')
     if (url.search || url.hash) return error(404, '接口不存在')
     if (req.method === 'GET' && url.pathname === '/') {
-      if (html === null) return Response.json(publicSession(settings, duty, cloud, runtime), { headers })
-      return new Response(gatewayPage(html, settings, duty, cloud, runtime), {
+      if (html === null) return Response.json(publicSession(settings, duty, cloud, runtime, entries), { headers })
+      return new Response(gatewayPage(html, settings, duty, cloud, runtime, entries), {
         headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
       })
     }

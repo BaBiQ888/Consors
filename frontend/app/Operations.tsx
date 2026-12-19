@@ -1,8 +1,5 @@
-import {
-  WorkTransferContext,
-  transferSeed,
-  type WorkTransferDraft,
-} from '../modules/employees/hooks/workTransfer'
+import { WorkEntryProvider } from './workbench/WorkEntryProvider'
+import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ClipboardList, PanelsTopLeft, X } from 'lucide-react'
 import { DeliveryToolbar } from '../modules/projects/views/DeliveryHub'
 import { HarnessDesk } from '../modules/employees/views/HarnessDesk'
@@ -44,7 +41,7 @@ export function Operations(props: WorkbenchProps) {
     change(71, seed)
   }
   return (
-    <WorkTransferContext.Provider value={prepare}>
+    <WorkEntryProvider prepare={prepare} canWrite={props.canWrite} openWork={context.openWork}>
       <dialog
         ref={dialog}
         aria-label="经营工作台"
@@ -176,6 +173,6 @@ export function Operations(props: WorkbenchProps) {
           </div>
         </div>
       </dialog>
-    </WorkTransferContext.Provider>
+    </WorkEntryProvider>
   )
 }

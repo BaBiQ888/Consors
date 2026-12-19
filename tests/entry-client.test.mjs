@@ -1,0 +1,105 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { renderPage } from '../shared/contracts/session.mjs'
+import { load } from './load.mjs'
+
+const { readEntry, verifyAccepted, updateEntry, supportsEntries } = await load(
+  'frontend/modules/employees/hooks/entryClient.ts',
+)
+const origin = { kind: 'meeting', id: 'meeting1', topic: 1, version: 'a'.repeat(64) }
+const revision = 'b'.repeat(64)
+const deliveryVersion = 'c'.repeat(64)
+const item = {
+  id: 'job',
+  owner: 'author',
+  origin,
+  goal: '核对通知',
+  result: '周五开馆',
+  phase: 'done',
+  open: false,
+  created: 11,
+  updated: 12,
+  used: 2,
+  limit: 4,
+  next: '核对结果',
+  usage: { input: 21, output: 1, unknown: 0 },
+  deliveryVersion,
+}
+const page = (...items) => ({ version: 1, revision, items, more: false })
+
+function browser(t) {
+  const session = { token: 'page', duty: true, entryWork: 1 }
+  const w = new JSDOM(renderPage('<head></head>', session), { url: 'https://consors.invalid/' })
+    .window
+  w.localStorage.setItem('consors:duty:v1', 'd'.repeat(48))
+  const calls = []
+  const ctx = { calls, reply: page(item), signal: new AbortController().signal }
+  const fetch = async (_, { body }) => {
+    calls.push(JSON.parse(body))
+    return ctx.reply instanceof Response ? ctx.reply : Response.json(ctx.reply)
+  }
+  const globals = { document: w.document, localStorage: w.localStorage, fetch }
+  for (const [name, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else delete globalThis[name]
+    })
+  }
+  t.after(() => w.close())
+  return ctx
+}
+
+test('M81 网页只按已声明的能力展示入口，来源查询不发送交稿或源版本', async (t) => {
+  const ctx = browser(t)
+  assert.equal(supportsEntries(), true)
+  const { items } = await readEntry('office', origin)
+  assert.equal(items[0].result, item.result)
+  assert.deepEqual(ctx.calls[0].origin, { kind: 'meeting', id: 'meeting1', topic: 1 })
+  ctx.reply = { version: 1, revision, unchanged: true }
+  assert.ok((await readEntry('office', origin, { ifRevision: revision })).unchanged)
+  await assert.rejects(readEntry('office', origin), /不匹配/)
+  document.querySelector('meta[name="consors-duty"]').removeAttribute('data-entry-work')
+  assert.equal(supportsEntries(), false)
+})
+
+test('M81 入口拒绝错议题、重号、超量、未决交稿和超限响应', async (t) => {
+  const ctx = browser(t)
+  for (const reply of [
+    page({ ...item, origin: { ...origin, topic: 0 } }),
+    page(item, item),
+    page(...Array.from({ length: 9 }, (_, n) => ({ ...item, id: 'job' + n }))),
+    page({ ...item, open: true }),
+    page({ ...item, truncated: true }),
+    page({ ...item, result: '字'.repeat(30001) }),
+  ]) {
+    ctx.reply = reply
+    await assert.rejects(readEntry('office', origin), /不匹配/)
+  }
+  ctx.reply = new Response(' '.repeat(2 * 1024 * 1024 + 1))
+  await assert.rejects(readEntry('office', origin), /超限/)
+})
+
+test('M81 验收核对短回执，采用前重读指定单号、来源版本、正文和验收结果', async (t) => {
+  const ctx = browser(t)
+  ctx.reply = { accepted: true, id: item.id, deliveryVersion: revision }
+  await assert.rejects(updateEntry('office', item, 'accept', ctx.signal), /不匹配/)
+  const accepted = { ...item, review: { decision: 'accepted', at: 13 } }
+  for (const patch of [
+    { id: 'other' },
+    { owner: 'other' },
+    { goal: '已换目标' },
+    { result: '已换正文' },
+    { deliveryVersion: revision },
+    { origin: { ...origin, version: revision } },
+    { review: undefined },
+  ]) {
+    ctx.reply = page({ ...accepted, ...patch })
+    await assert.rejects(verifyAccepted('office', item, ctx.signal), /不匹配|变化/)
+  }
+  ctx.reply = page(accepted)
+  assert.equal((await verifyAccepted('office', item, ctx.signal)).result, item.result)
+  assert.ok(ctx.calls.slice(1).every((req) => req.op === 'entry' && req.id === item.id))
+})

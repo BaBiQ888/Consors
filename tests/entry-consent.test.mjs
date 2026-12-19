@@ -1,0 +1,334 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setTimeout as pause } from 'node:timers/promises'
+import { build } from 'esbuild'
+import { JSDOM, VirtualConsole } from 'jsdom'
+import { api } from '../shared/contracts/api.mjs'
+import { renderPage } from '../shared/contracts/session.mjs'
+
+const bundle = await build({
+  stdin: {
+    contents: `
+      import {createRoot} from 'react-dom/client'
+      import {EntryConsent} from './frontend/modules/employees/views/EntryConsent'
+      const root = createRoot(document.querySelector('main'))
+      window.show = () => root.render(window.props ? <EntryConsent {...window.props} /> : null)
+      window.closeRoot = () => root.unmount()
+    `,
+    resolveDir: process.cwd(),
+    loader: 'tsx',
+  },
+  bundle: true,
+  write: false,
+  jsx: 'automatic',
+  format: 'iife',
+  minify: true,
+})
+
+async function until(read) {
+  for (let n = 0; n < 100; n++) {
+    if (read()) return
+    await pause(10)
+  }
+  assert.fail('等待自主授权面板超时')
+}
+
+const company = () => ({
+  id: 'studio',
+  staff: [
+    { id: 'a', name: '林', role: '编辑' },
+    { id: 'b', name: '何', role: '复核' },
+    { id: 'c', name: '姚', role: '运营' },
+  ],
+  m14: {
+    installed: [
+      {
+        issuer: 'studio',
+        owners: ['a'],
+        item: { id: 'dates', type: 'skill', name: '核对日期', about: '查日期' },
+      },
+      { issuer: 'other', owners: ['a'], item: { id: 'other', type: 'mcp', name: '外部工具' } },
+    ],
+  },
+  duty: { ledger: { limits: { '': { calls: 8 } }, totals: { used: 0, held: 0 }, jobs: [] } },
+})
+
+async function screen(t, options = {}) {
+  const errors = []
+  const page = renderPage('<head></head><main></main>', {
+    duty: true,
+    entryWork: 1,
+    agentRuntime: ['harness'],
+    token: 'page',
+    model: 'writer',
+    models: ['writer'],
+    destination: 'https://model.invalid',
+    routes: [{ alias: 'writer', model: 'real-writer', destination: 'https://model.invalid' }],
+  })
+  const dom = new JSDOM(page, {
+    url: 'https://local.invalid/',
+    runScripts: 'outside-only',
+    virtualConsole: new VirtualConsole().on('jsdomError', (e) => errors.push(e.message)),
+  })
+  const w = dom.window
+  const d = w.document
+  const requests = []
+  const submitted = []
+  w.localStorage.setItem('consors:duty:v1', 'e'.repeat(48))
+  assert.equal(d.querySelector('meta[name=consors-duty]').dataset.entryWork, '1')
+  w.structuredClone = structuredClone
+  w.TextEncoder = TextEncoder
+  w.TextDecoder = TextDecoder
+  w.Blob = Blob
+  Object.defineProperty(w.crypto, 'subtle', { value: globalThis.crypto.subtle })
+  w.AbortSignal = AbortSignal
+  w.AbortController = AbortController
+  w.fetch = async (path, opts) => {
+    assert.equal(path, api.agentRuntime)
+    const { source, command } = JSON.parse(opts.body)
+    requests.push(command)
+    const receipt =
+      command.op === 'sessions'
+        ? {
+            sessions: command.owners.map((owner) => ({
+              owner,
+              id: 's' + owner,
+              preference: '偏好' + owner,
+            })),
+          }
+        : await (options.respond?.(command) ?? { accepted: true, id: command.id })
+    return Response.json({ version: 1, action: command.op, source, receipt })
+  }
+  w.eval(bundle.outputFiles[0].text)
+  t.after(() => {
+    w.closeRoot()
+    w.close()
+    assert.deepEqual(errors, [])
+  })
+  const props = {
+    c: company(),
+    owner: 'a',
+    members: ['a', 'b'],
+    origin: { kind: 'meeting', id: 'meeting', version: 'a'.repeat(64), topic: 1 },
+    material: '本次资料',
+    goal: '核对日期',
+    onSubmitted: (id) => submitted.push(id),
+    ...options.props,
+  }
+  const find = (label) => d.querySelector('[aria-label="' + label + '"]')
+  const button = (name) => [...d.querySelectorAll('button')].find((e) => e.textContent === name)
+  async function click(el) {
+    assert.ok(el && !el.disabled, '缺少控件或不可用 ' + d.body.textContent.slice(0, 100))
+    el.click()
+    await pause(15)
+  }
+  const checkbox = () => find('授权本次自主工作')
+  const ready = () => until(() => checkbox() && !checkbox().disabled)
+  const confirm = async () => {
+    await ready()
+    await click(checkbox())
+  }
+  const submit = () => click(button('授权并自主执行'))
+  async function render(value) {
+    w.props = value
+    w.show()
+    await pause(15)
+  }
+  await render(props)
+  await until(() => find('本次自主授权'))
+  return {
+    w,
+    d,
+    find,
+    click,
+    confirm,
+    submit,
+    button,
+    checkbox,
+    ready,
+    props,
+    render,
+    requests,
+    submitted,
+  }
+}
+
+test('M81 原入口只授权负责人，不带材料、记忆、工具和其他公司资料', async (t) => {
+  const u = await screen(t)
+  await u.ready()
+  assert.equal(u.find('附带本次资料').checked, false)
+  assert.equal(u.find('允许何参与本单').checked, false)
+  assert.equal(u.find('允许姚参与本单'), null)
+  assert.doesNotMatch(u.d.body.textContent, /外部工具/)
+  assert.equal(u.button('授权并自主执行').disabled, true)
+  await u.confirm()
+  await u.submit()
+  const [read, cmd] = u.requests
+  assert.deepEqual(read.owners, ['a'])
+  assert.equal(cmd.op, 'submit')
+  assert.equal(cmd.engine, 'model')
+  assert.deepEqual(cmd.origin, u.props.origin)
+  assert.deepEqual(
+    cmd.employees.map((p) => p.id),
+    ['a'],
+  )
+  assert.deepEqual(cmd.routes, [
+    { owner: 'a', alias: 'writer', model: 'real-writer', destination: 'https://model.invalid' },
+  ])
+  assert.deepEqual(cmd.preferences, [{ owner: 'a', text: '偏好a' }])
+  assert.equal(cmd.source, '')
+  assert.equal(cmd.memories, undefined)
+  assert.equal(cmd.experience, undefined)
+  assert.deepEqual(cmd.grants, [])
+  assert.equal(cmd.approved, true)
+  assert.deepEqual(u.submitted, [cmd.id])
+  assert.equal(u.w.sessionStorage.length, 0)
+  assert.equal(u.w.localStorage.getItem('consors:harness:v1:studio'), '1')
+})
+
+test('M81 明确选择参与人、资料和每位员工的工具，变更工作版本清除授权', async (t) => {
+  const u = await screen(t)
+  await u.confirm()
+  await u.click(u.find('附带本次资料'))
+  assert.equal(u.checkbox().checked, false)
+  await u.click(u.find('允许何参与本单'))
+  await u.ready()
+  await u.click(u.d.querySelector('details input[type=checkbox]'))
+  await u.confirm()
+  await u.render({ ...u.props, origin: { ...u.props.origin, version: 'b'.repeat(64) } })
+  await u.ready()
+  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.find('允许何参与本单').checked, false)
+  assert.equal(u.find('附带本次资料').checked, false)
+  await u.click(u.find('允许何参与本单'))
+  await u.ready()
+  await u.click(u.find('附带本次资料'))
+  await u.click(u.d.querySelector('details input[type=checkbox]'))
+  await u.confirm()
+  await u.submit()
+  const cmd = u.requests.find((r) => r.op === 'submit')
+  assert.deepEqual(
+    cmd.employees.map((p) => p.id),
+    ['a', 'b'],
+  )
+  assert.equal(cmd.source, u.props.material)
+  assert.deepEqual(
+    cmd.grants.map((g) => [g.id, g.owners]),
+    [['skill:dates', ['a']]],
+  )
+  assert.equal(cmd.origin.version, 'b'.repeat(64))
+  assert.equal(u.find('允许何参与本单').checked, false)
+  assert.equal(u.find('附带本次资料').checked, false)
+})
+
+test('M81 断线或不匹配回执只读核对，重开仍保留原单号，空结果后手工重试同号', async (t) => {
+  let attempts = 0
+  const u = await screen(t, {
+    respond(cmd) {
+      if (cmd.op === 'entry')
+        return { version: 1, revision: 'b'.repeat(64), items: [], more: false }
+      if (!attempts++) throw Error('模拟中断')
+      return { accepted: true, id: 'wrong' }
+    },
+  })
+  await u.confirm()
+  await u.submit()
+  const original = u.requests.at(-1).id
+  assert.match(u.d.body.textContent, /接单结果未知/)
+  assert.equal(u.button('授权并自主执行'), undefined)
+  assert.doesNotMatch(JSON.stringify(u.w.sessionStorage), /本次资料|偏好|核对日期/)
+  await u.render(null)
+  await u.render(u.props)
+  assert.equal(u.requests.filter((r) => r.op === 'submit').length, 1)
+  await u.click(u.button('核对接单'))
+  const query = u.requests.find((r) => r.op === 'entry')
+  assert.equal(query.id, original)
+  assert.deepEqual(query.origin, { kind: 'meeting', id: 'meeting', topic: 1 })
+  await u.confirm()
+  await u.submit()
+  assert.deepEqual(
+    u.requests.filter((r) => r.op === 'submit').map((r) => r.id),
+    [original, original],
+  )
+  assert.deepEqual(u.submitted, [])
+  assert.match(u.d.body.textContent, /接单结果未知/)
+})
+
+test('M81 出现权限、页面令牌和项目预算变化时不发单', async (t) => {
+  let writable = true
+  const u = await screen(t, { props: { canWrite: () => writable } })
+  await u.confirm()
+  writable = false
+  await u.submit()
+  writable = true
+  await u.confirm()
+  u.d.querySelector('meta[name=consors-duty]').dataset.token = 'rotated'
+  await u.submit()
+  u.props.c.duty.ledger.limits.meeting = { calls: 0 }
+  await u.render(u.props)
+  assert.ok(u.checkbox().disabled)
+  assert.equal(u.requests.filter((r) => r.op === 'submit').length, 0)
+})
+
+test('M81 周期计划只核对单人和固定材料，不会同时创建即时工作单', async (t) => {
+  const orders = []
+  const u = await screen(t, {
+    props: {
+      origin: { kind: 'schedule', id: 'daily' },
+      schedule: { summary: '每天一次，最多两次', submit: async (order) => orders.push(order) },
+    },
+  })
+  await u.confirm()
+  assert.equal(u.find('自主工作目标').readOnly, true)
+  assert.equal(u.find('本次自主资料').readOnly, true)
+  assert.equal(u.find('允许何参与本单'), null)
+  await u.click(u.button('授权并创建自主计划'))
+  assert.deepEqual(u.submitted, ['daily'])
+  assert.equal(orders[0].source, u.props.material)
+  assert.equal(orders[0].limit, 4)
+  assert.equal(orders[0].employees.length, 1)
+  assert.equal(orders[0].grants.length, 0)
+  assert.equal(u.requests.filter((r) => r.op !== 'sessions').length, 0)
+})
+
+test('M81 已接单但回执丢失，按原单号核对后恢复状态，不再提交', async (t) => {
+  let order
+  const u = await screen(t, {
+    respond(cmd) {
+      if (cmd.op === 'submit') {
+        order = cmd
+        throw Error('响应丢失')
+      }
+      return {
+        version: 1,
+        revision: 'c'.repeat(64),
+        more: false,
+        items: [
+          {
+            id: order.id,
+            owner: order.owner,
+            origin: order.origin,
+            goal: order.goal,
+            phase: 'waiting',
+            result: '',
+            created: 1,
+            updated: 2,
+            open: true,
+            used: 2,
+            limit: order.limit,
+            next: '等待同事回复',
+            usage: { input: 7, output: 3, unknown: 0 },
+          },
+        ],
+      }
+    },
+  })
+  await u.confirm()
+  await u.submit()
+  await u.click(u.button('核对接单'))
+  await u.ready()
+  assert.deepEqual(u.submitted, [order.id])
+  assert.equal(u.w.sessionStorage.length, 0)
+  assert.equal(u.requests.filter((r) => r.op === 'submit').length, 1)
+  assert.equal(u.checkbox().checked, false)
+})

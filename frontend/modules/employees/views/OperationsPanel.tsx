@@ -1,3 +1,4 @@
+import { AutonomousSchedules } from './AutonomousSchedules'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -42,6 +43,7 @@ export default function M12({
   mutate,
   openTask,
   openBudget,
+  canWrite,
   share,
   seed,
 }: ModuleProps) {
@@ -337,6 +339,15 @@ export default function M12({
       )}
       {page === '周期任务' && (
         <>
+          <AutonomousSchedules
+            key={c.id}
+            c={c}
+            duty={duty}
+            mutate={mutate}
+            notify={notify}
+            openBudget={openBudget}
+            canWrite={canWrite}
+          />
           {editing && (
             <div className="ws-card ws-stack">
               <div className="ws-row">
@@ -496,7 +507,7 @@ export default function M12({
               </p>
             </div>
           )}
-          {plans.map((p) => {
+          {plans.filter((p) => p.mode !== 'autonomous').map((p) => {
             const paused = p.next === null
             const last = cycles.find((r) => r.cycle!.id === p.id)
             return (

@@ -31,6 +31,7 @@ const meta = (name: 'duty' | 'gateway' | 'cloud') =>
 const dutyCredential = () => meta('duty')?.token
 const cloudCredential = () => meta('cloud')?.token || dutyCredential()
 export const hasLocalService = () => !!dutyCredential()
+export const supportsEntryWork = () => hasLocalService() && meta('duty')?.entryWork === '1'
 export const hasCloudService = () => !!cloudCredential()
 
 // Bind a public configuration to the page that issued it. No string token is returned

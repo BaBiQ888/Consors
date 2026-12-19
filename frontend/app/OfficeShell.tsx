@@ -1,8 +1,5 @@
-import {
-  WorkTransferContext,
-  transferSeed,
-  type WorkTransferDraft,
-} from '../modules/employees/hooks/workTransfer'
+import { WorkEntryProvider } from './workbench/WorkEntryProvider'
+import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
 import { NavigationBar } from './views/NavigationBar'
 import { OfficeStage } from './views/OfficeStage'
@@ -24,7 +21,11 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
     state.operate(71, seed)
   }
   return (
-    <WorkTransferContext.Provider value={workbench ? null : prepare}>
+    <WorkEntryProvider
+      prepare={workbench ? null : prepare}
+      canWrite={() => !workbench && state.canWrite()}
+      openWork={(root) => state.operate(72, { name: '工作单编号', text: '', workRoot: root })}
+    >
       <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
         <TopBar {...state} />
         <OfficeStage {...state} />
@@ -38,6 +39,6 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
         <ActiveDialog {...state} />
         <VersionDialog {...state} />
       </main>
-    </WorkTransferContext.Provider>
+    </WorkEntryProvider>
   )
 }

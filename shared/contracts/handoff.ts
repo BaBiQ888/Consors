@@ -1,7 +1,10 @@
 export type RoutineRef = { id: string; version: number }
 export type WorkOrigin = {
-  kind: 'private' | 'agent' | 'audit' | 'revision' | 'chat' | 'meeting'
+  kind: 'private' | 'agent' | 'audit' | 'revision' | 'chat' | 'meeting' | 'team' | 'schedule'
   id: string
+  // Optional source revision for direct work. It never grants permission to write.
+  version?: string
+  topic?: number
 }
 export type Seed = {
   transfer?: { company: string; origin: WorkOrigin }

@@ -1,0 +1,94 @@
+import type { ComponentProps } from 'react'
+import type { Company } from '../../../../shared/domain/office/model'
+import { log, uid } from '../../../../shared/domain/office/journal'
+import { isReceipt } from '../../../../shared/domain/platform/work'
+import type { ModuleProps } from '../../platform/application/workspace'
+import { EntryWork, type EntryResult } from './EntryWork'
+
+type Props = Omit<ComponentProps<typeof EntryWork>, 'applied' | 'onApply' | 'applyLabel'> &
+  Pick<ModuleProps, 'mutate'> & { verifyCurrent?: (live: Company) => boolean }
+
+// An accepted autonomous draft is copied into the file centre only when
+// requested. No role assignment, M13 checklist or second bill is inferred.
+function archived(c: Company, item: EntryResult) {
+  return c.tasks.some(
+    (t) =>
+      t.state === 'done' &&
+      t.owner === item.owner &&
+      t.work?.attempt === item.id &&
+      t.work.body === item.result,
+  )
+}
+
+export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
+  const { c, origin } = props
+  function save(item: EntryResult) {
+    const ok = mutate((live) => {
+      if (
+        c.id !== live.id ||
+        origin.kind !== item.origin.kind ||
+        origin.id !== item.origin.id ||
+        !item.origin.version ||
+        (verifyCurrent && !verifyCurrent(live)) ||
+        live.m17?.suspended.includes(item.owner) ||
+        !live.staff.some((s) => s.id === item.owner)
+      )
+        throw Error('来源或员工已变化，请核对原工作单。')
+      if (archived(live, item)) return
+      if (origin.kind === 'schedule') {
+        const plan = live.duty?.ledger?.schedules?.find((s) => s.id === origin.id)
+        if (
+          plan?.mode !== 'autonomous' ||
+          plan.owner !== item.owner ||
+          plan.version !== item.origin.version
+        )
+          throw Error('计划已变化，请刷新后核对。')
+      } else if (['private', 'agent', 'audit'].includes(origin.kind)) {
+        if (origin.id !== item.owner) throw Error('仅可归档本人私聊交稿。')
+      } else if (origin.kind !== 'team') throw Error('此入口不支持归档。')
+      if (live.tasks.length >= 10000 || live.tasks.some((t) => t.work?.attempt === item.id))
+        throw Error('文件已存在或工作记录达到上限，请检查文件中心。')
+      const label =
+        origin.kind === 'team'
+          ? '团队自主交付'
+          : origin.kind === 'schedule'
+            ? '周期自主交付'
+            : '私聊自主交稿'
+      const work = {
+        engine: 'model' as const,
+        name: label,
+        sourceName: '已验收工作单 · ' + item.id,
+        sourceSize: item.result.length,
+        prompt: item.goal,
+        attempt: item.id,
+        step: '已归档' as const,
+        trace: [label, '已在自主工作单验收', '另存到文件中心'],
+        body: item.result,
+        finished: item.updated,
+      }
+      if (!isReceipt(work, 'done')) throw Error('交付内容无效，请核对原工作单。')
+      const title = label + ' · ' + item.goal.slice(0, 80)
+      live.tasks.unshift({
+        id: uid(),
+        title,
+        owner: item.owner,
+        state: 'done',
+        round: 1,
+        created: item.created,
+        started: item.created,
+        elapsed: 0,
+        work,
+      })
+      log(live, '已归档 · ' + title)
+    }, '已另存到文件中心')
+    if (!ok) throw Error('未能保存交付，请核对公司、员工和存档后重试。')
+  }
+  return (
+    <EntryWork
+      {...props}
+      onApply={save}
+      applied={(item) => archived(c, item)}
+      applyLabel="另存到文件中心"
+    />
+  )
+}

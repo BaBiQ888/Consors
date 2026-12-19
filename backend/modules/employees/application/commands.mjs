@@ -1,4 +1,5 @@
 import { acceptDelivery } from '../domain/delivery-review.mjs'
+import { checkEntryStop, readEntry } from './entry.mjs'
 import { memoryCommand } from './memory-commands.mjs'
 import { experienceCommand } from './experience-commands.mjs'
 import { spaceOf } from './sessions.mjs'
@@ -7,7 +8,9 @@ import { ended, sessionOf, sessionCapacity, rootOf, find, event } from '../domai
 
 // Mutations commit synchronously. Scripted receipts may queue before reading
 // any work orders. Previewing an already chosen snapshot can await I/O.
-export function workOrders({ store, sessions, runtime, snapshot, policy, available, readStatus }) {
+export function workOrders({
+  store, sessions, runtime, snapshot, policy, available, readStatus, restrictSchedules,
+}) {
   function persist(key, state, schedule = true) {
     check(
       Buffer.byteLength(JSON.stringify(state)) < 12 * 1024 * 1024,
@@ -23,6 +26,7 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
     check(typeof d?.client === 'string' && /^[0-9a-f]{48}$/.test(d.client) && code(d.company))
     const key = JSON.stringify([d.client, d.company])
     if (d.op === 'workStatus') return readStatus(key, d)
+    if (d.op === 'entry') return readEntry(store, key, d)
     const space = spaceOf(key)
     if (['memory', 'memoryIndex', 'saveMemory', 'forgetMemory'].includes(d.op))
       return memoryCommand({ store, runtime, key, space, d })
@@ -85,6 +89,7 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
       // approvals or serialize every order just to acknowledge acceptance.
       if (d.op === 'rework') return { accepted: true, id: d.id, reworkOf: d.reworkOf }
       if (d.op === 'continue') return { accepted: true, id: d.id, continuedFrom: d.continuedFrom }
+      if (d.origin?.version) return { accepted: true, id: d.id }
     } else if (d.op === 'preference') {
       const ses = sessionOf(s, d.owner)
       check(ses && ses.id === d.session && d.approved === true && text(d.text, 400, true))
@@ -103,11 +108,15 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
       persist(key, s)
     } else if (d.op === 'restrict') {
       runtime.stopMany(key, restrictedRoots(s, d))
+      restrictSchedules?.(space, d.people)
     } else {
       const task = find(s, d.id)
       check(task, '此工作单已不存在。')
-      if (d.op === 'stop') runtime.stop(key, task.id)
-      else if (d.op === 'confirm') {
+      if (d.op === 'stop') {
+        if (d.origin !== undefined) checkEntryStop(task, d)
+        runtime.stop(key, task.id)
+        if (d.origin !== undefined) return { accepted: true, id: task.id }
+      } else if (d.op === 'confirm') {
         check(
           task.phase === 'approval' && task.pending?.id === d.call && typeof d.allow === 'boolean',
           '工具确认已过期。',

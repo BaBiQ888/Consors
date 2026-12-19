@@ -20,7 +20,7 @@ const publicTicket = (ticket) => ({
   sessionPreference: undefined,
   preferenceDigest: undefined,
 })
-const incremental = new Set(['sync', 'limit', 'bill', 'resume', 'stop', 'submit'])
+const incremental = new Set(['sync', 'limit', 'bill', 'resume', 'stop', 'submit', 'schedule'])
 export function openDuty({
   path,
   database,
@@ -453,12 +453,14 @@ export function openDuty({
     closed = true
     clearInterval(timer)
     dispatch.close()
+    schedule?.close()
     teams?.close()
     ledger.close()
   }
-  function beginTurn({ client, company, root, owner, alias, call, bytes }) {
-    check(/^[a-f0-9]{48}$/.test(client) && [company, owner, root].every(validId))
+  function beginTurn({ client, company, root, target = root, owner, alias, call, bytes }) {
+    check(/^[a-f0-9]{48}$/.test(client) && [company, owner, root, target].every(validId))
     const space = digest(client + '|' + company)
+    schedule.checkTurn(space, root, owner, target)
     const id = 'h' + digest(JSON.stringify([root, owner, call])).slice(0, 47)
     check(!one(space, id), '该轮模型请求已登记，请核对账单。')
     const price = pricesFor(alias)
@@ -466,7 +468,7 @@ export function openDuty({
     const r = {
       id,
       owner,
-      target: root,
+      target,
       name: alias,
       kind: 'agent',
       harness: true,
@@ -535,6 +537,9 @@ export function openDuty({
     }
     schedule = openSchedule({
       db,
+      settings,
+      sessions,
+      isClosed: () => closed,
       enqueue,
       list,
       clock,
@@ -590,6 +595,8 @@ export function openDuty({
     request,
     close,
     tick: schedule.tick,
+    connectSchedule: schedule.connect,
+    restrictSchedules: schedule.restrict,
     beginTurn,
     ...openWorkStatus(ledger, changes, digest),
   }

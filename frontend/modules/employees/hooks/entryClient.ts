@@ -1,0 +1,215 @@
+import { createContext } from 'react'
+import type { WorkOrigin } from '../../../../shared/contracts/handoff'
+import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
+import { phases68 } from './harnessClient'
+
+export const supportsEntries = supportsEntryWork
+export const EntryContext = createContext<{
+  canWrite?: () => boolean
+  openWork?: (root: string) => void
+}>({})
+
+export type EntryResult = {
+  id: string
+  owner: string
+  origin: WorkOrigin
+  goal: string
+  result: string
+  created: number
+  updated: number
+}
+export type EntryItem = EntryResult & {
+  phase: keyof typeof phases68
+  next: string
+  used: number
+  limit: number
+  usage: { input: number; output: number; unknown: number }
+  open: boolean
+  deliveryVersion?: string
+  review?: { decision: 'accepted' | 'returned'; at: number; successor?: string }
+  continuedBy?: string
+  attention?: { id: string; owner: string; phase: 'uncertain' | 'approval' }
+  truncated?: true
+}
+export type EntryPage = {
+  version: 1
+  revision: string
+  items: EntryItem[]
+  more: boolean
+  unchanged?: true
+}
+const invalid = '来源工作回执不匹配，请刷新后核对。'
+const identifier = (s: unknown) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s)
+const token = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)
+const count = (v: number) => Number.isSafeInteger(v) && v >= 0
+const short = (s: unknown, n: number) => typeof s === 'string' && s.length <= n
+
+export async function entryDigest(value: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+
+function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryItem {
+  if (!item || !validWorkOrigin(item.origin)) throw Error(invalid)
+  const {
+    id,
+    owner,
+    phase,
+    origin,
+    created,
+    updated,
+    goal,
+    result,
+    open,
+    used,
+    limit,
+    next,
+    usage,
+    attention,
+    review,
+    deliveryVersion,
+    continuedBy,
+    truncated,
+  } = item
+  if (
+    !identifier(id) ||
+    !identifier(owner) ||
+    (expected && id !== expected) ||
+    origin.kind !== source.kind ||
+    origin.id !== source.id ||
+    origin.topic !== source.topic ||
+    typeof phase !== 'string' ||
+    !Object.hasOwn(phases68, phase) ||
+    typeof open !== 'boolean' ||
+    ![created, updated, used, limit, usage?.input, usage?.output, usage?.unknown].every(count) ||
+    limit > 24 ||
+    used > limit ||
+    !short(goal, 1200) ||
+    !short(result, 30000) ||
+    !short(next, 400) ||
+    (continuedBy !== undefined && !identifier(continuedBy)) ||
+    (truncated !== undefined && truncated !== true) ||
+    (review !== undefined &&
+      (!review ||
+        phase !== 'done' ||
+        !count(review.at) ||
+        !['accepted', 'returned'].includes(review.decision) ||
+        (review.successor !== undefined && !identifier(review.successor)))) ||
+    (attention !== undefined &&
+      (!attention ||
+        !identifier(attention.id) ||
+        !identifier(attention.owner) ||
+        !['approval', 'uncertain'].includes(attention.phase))) ||
+    (deliveryVersion !== undefined &&
+      (!token(deliveryVersion) ||
+        !origin.version ||
+        !result ||
+        phase !== 'done' ||
+        truncated ||
+        open ||
+        attention ||
+        review?.decision === 'returned'))
+  )
+    throw Error(invalid)
+  return {
+    id,
+    owner,
+    origin,
+    phase,
+    goal,
+    result,
+    created,
+    updated,
+    open,
+    used,
+    limit,
+    next,
+    usage: { input: usage.input, output: usage.output, unknown: usage.unknown },
+    deliveryVersion,
+    continuedBy,
+    truncated,
+    review: review && { decision: review.decision, at: review.at, successor: review.successor },
+    attention: attention && { id: attention.id, phase: attention.phase, owner: attention.owner },
+  }
+}
+
+// Read by source, including earlier versions, but never apply across versions.
+export async function readEntry(
+  company: string,
+  origin: WorkOrigin,
+  options: { signal?: AbortSignal; id?: string; ifRevision?: string } = {},
+): Promise<EntryPage> {
+  const { signal, id, ifRevision } = options
+  const { kind, id: source, topic } = origin
+  const timeout = AbortSignal.timeout(10000)
+  const lifetime = signal ? AbortSignal.any([signal, timeout]) : timeout
+  const page = await callHarness(
+    company,
+    {
+      op: 'entry',
+      origin: { kind, id: source, topic },
+      id,
+      ifRevision,
+    },
+    lifetime,
+  )
+  lifetime.throwIfAborted()
+  if (page?.version !== 1 || !token(page.revision)) throw Error(invalid)
+  const revision = page.revision
+  if (page.unchanged === true && ifRevision === revision && !page.items)
+    return { version: 1, revision, unchanged: true, items: [], more: false }
+  if (
+    !Array.isArray(page.items) ||
+    page.items.length > (id ? 1 : 8) ||
+    page.unchanged !== undefined ||
+    typeof page.more !== 'boolean'
+  )
+    throw Error(invalid)
+  const items = page.items.map((item: EntryItem) => project(item, origin, id))
+  if (new Set(items.map((item: EntryItem) => item.id)).size !== items.length) throw Error(invalid)
+  return { version: 1, revision, items, more: page.more }
+}
+
+export async function updateEntry(
+  company: string,
+  item: EntryItem,
+  action: 'accept' | 'stop',
+  signal: AbortSignal,
+) {
+  if (!item.origin.version || (action === 'accept' && (!item.deliveryVersion || item.review)))
+    throw Error(invalid)
+  const command =
+    action === 'accept'
+      ? { op: 'acceptDelivery', id: item.id, approved: true, deliveryVersion: item.deliveryVersion }
+      : { op: 'stop', id: item.id, origin: item.origin }
+  const result = await callHarness(
+    company,
+    command,
+    AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+  )
+  if (
+    result?.accepted !== true ||
+    result.id !== item.id ||
+    (action === 'accept' && result.deliveryVersion !== item.deliveryVersion)
+  )
+    throw Error(invalid)
+}
+
+export async function verifyAccepted(company: string, item: EntryItem, signal: AbortSignal) {
+  const {
+    items: [fresh],
+  } = await readEntry(company, item.origin, { id: item.id, signal })
+  if (
+    !item.origin.version ||
+    !item.deliveryVersion ||
+    fresh?.review?.decision !== 'accepted' ||
+    fresh.deliveryVersion !== item.deliveryVersion ||
+    fresh.origin.version !== item.origin.version ||
+    fresh.owner !== item.owner ||
+    fresh.goal !== item.goal ||
+    fresh.result !== item.result
+  )
+    throw Error('交稿或验收记录已变化，请刷新后核对。')
+  return fresh
+}

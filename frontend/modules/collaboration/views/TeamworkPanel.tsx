@@ -31,6 +31,7 @@ import { sampleText, validateSource } from '../../../../shared/domain/platform/w
 import { gateway } from '../../employees/application/pi'
 import { remaining } from '../../platform/application/duty'
 import { download } from '../../employees/views/Delivery'
+import { EntryArchive } from '../../employees/views/EntryArchive'
 import { transition, type Company } from '../../../../shared/domain/office/model'
 import Avatar from '../../office/views/Avatar'
 
@@ -624,6 +625,23 @@ export default function M13({
               )}
             </section>
           </div>
+          <EntryArchive
+            c={c}
+            mutate={mutate}
+            origin={{ kind: 'team', id: 'collaboration' }}
+            versionKey={JSON.stringify(['team', c.id, 'collaboration'])}
+            owner={lead}
+            members={[lead, ...selected.filter((id) => pool.some((p) => p.member.id === id))]}
+            goal={goal}
+            material={source.text}
+            blocked={
+              routine
+                ? '本单关联了指定流程版本。请沿用下方协作流程，或先取消关联再单独授权。'
+                : !manager || selected.some((id) => !pool.some((p) => p.member.id === id))
+                  ? '请重新核对主管和候选成员的范围。'
+                  : undefined
+            }
+          />
           <section className="ws-card ws-stack">
             <div className="ws-row">
               <label className="m13-check">

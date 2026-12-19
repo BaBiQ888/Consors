@@ -1,0 +1,392 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { WorkOrigin } from '../../../../shared/contracts/handoff'
+import type { Company } from '../../../../shared/domain/office/model'
+import { uid } from '../../../../shared/domain/office/journal'
+import { currentModel, gateway, type ModelInfo } from '../application/pi'
+import { hosted, remaining } from '../../platform/application/duty'
+import { callHarness } from '../../platform/application/workspace'
+import { marker68 } from '../hooks/harnessClient'
+import { readEntry, supportsEntries } from '../hooks/entryClient'
+import {
+  clearPending,
+  entryRoster,
+  pair,
+  pendingId,
+  rememberPending,
+  toggle,
+  useEntrySessions,
+  type EntryOrder,
+} from '../hooks/entryConsent'
+
+export type { EntryOrder }
+type Props = {
+  c: Company
+  owner: string
+  origin: WorkOrigin
+  goal: string
+  material?: string
+  members?: string[]
+  blocked?: string
+  canWrite?: () => boolean
+  onSubmitted: (id: string) => void
+  schedule?: { summary: string; submit: (order: EntryOrder) => Promise<void> }
+}
+const invalid = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
+
+// An order is local to one source revision. Only its opaque pending id may
+// survive a change of view. Never carry roster, tools or text to a new origin.
+export function EntryConsent(props: Props) {
+  const { c, owner, origin, members, schedule } = props
+  if (!hosted() || !supportsEntries()) return null
+  const key = JSON.stringify([c.id, origin.kind, origin.id, origin.topic])
+  const draft = JSON.stringify([key, owner, members, !!schedule])
+  return <Consent key={draft} {...props} scope={key} />
+}
+
+function Consent(props: Props & { scope: string }) {
+  const { c, owner, origin, material = '', members, blocked, onSubmitted, schedule, scope } = props
+  const [goal, setGoal] = useState(props.goal)
+  const [content, setContent] = useState(material)
+  const [attach, include] = useState(!!schedule)
+  const [selected, select] = useState([owner])
+  const [permissions, permit] = useState<string[]>([])
+  const [limit, setLimit] = useState(schedule ? 4 : 8)
+  const [consent, sign] = useState<{ signature: string; model: ModelInfo }>()
+  const [warning, warn] = useState('')
+  const [busy, work] = useState(false)
+  const [id, renew] = useState(() => (schedule ? origin.id : uid()))
+  const [pending, mark] = useState(() => {
+    if (schedule) return ''
+    try {
+      return pendingId(scope) || ''
+    } catch {
+      return ''
+    }
+  })
+  const alive = useRef(true)
+  const lock = useRef(false)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  // Changes in the source form invalidate this grant. Do not restart the
+  // session read on every keystroke if the selected roster stays the same.
+  useLayoutEffect(() => {
+    setGoal(props.goal)
+    setContent(material)
+    include(!!schedule)
+    select([owner])
+    permit([])
+    sign(undefined)
+  }, [owner, props.goal, material, origin.version, schedule?.summary])
+  const source = attach ? content : ''
+  const snapshot = () => entryRoster(c, members, selected, permissions, !!schedule)
+  let roster: ReturnType<typeof snapshot> | undefined
+  try {
+    roster = snapshot()
+  } catch {
+    // Never use a fallback roster after a plugin or employee record fails validation.
+  }
+  const { candidates = [], employees = [], routes = [], grants = [], tools = [] } = roster ?? {}
+  const eligible = employees.length === selected.length && routes.every((route) => !!route.alias)
+  const { sessions, error, refresh } = useEntrySessions(c.id, selected, !pending && eligible)
+  const preferences = employees.map(({ id }) => ({
+    owner: id,
+    text: sessions?.find((s) => s.owner === id)?.preference || '',
+  }))
+  const order: EntryOrder = {
+    id,
+    engine: 'model',
+    owner,
+    employees,
+    goal,
+    limit,
+    source,
+    grants,
+    preferences,
+    routes,
+    origin,
+    approved: true,
+  }
+  const signature = JSON.stringify([order, schedule?.summary])
+  function problem() {
+    if (blocked) return blocked
+    if (!roster) return '请先核对员工配置和插件目录。'
+    if (!schedule && !origin.version) return '工作来源尚未核对。'
+    if (employees.length !== selected.length) return '员工已离岗、停用或不在本单范围内。'
+    if (!gateway()) return '请在本机服务配置模型并重启。'
+    if (routes.some((r) => !r.alias)) return '请核对参与人的模型和模型写稿权限。'
+    if (!sessions) return error || '正在核对员工偏好…'
+    if (!goal.trim() || goal.length > 1200 || invalid.test(goal))
+      return '请填写 1 至 1,200 字的目标。'
+    if (source.length > 12000 || invalid.test(source)) return '请核对资料，限 12,000 字。'
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 24)
+      return '决策上限应为 1 至 24 的整数。'
+    if (grants.length > 16) return '每单最多选择 16 项工具。'
+    const target = ['chat', 'meeting', 'revision', 'schedule'].includes(origin.kind)
+      ? origin.id
+      : undefined
+    if (!remaining(c, target)) return '本单模型额度不足，请在秘书简报核对公司及项目预算。'
+    return ''
+  }
+  const issue = problem()
+  const approved =
+    !!consent && !issue && consent.signature === signature && currentModel(consent.model)
+  useEffect(() => {
+    if (!approved) sign(undefined)
+  }, [approved])
+
+  function complete(accepted: string) {
+    if (!schedule) {
+      renew(uid())
+      select([owner])
+      permit([])
+      include(false)
+    }
+    onSubmitted(accepted)
+  }
+
+  async function submit() {
+    if (lock.current || !approved || !consent || pending) return
+    lock.current = true
+    work(true)
+    warn('')
+    sign(undefined)
+    let sent = false
+    try {
+      if (props.canWrite && !props.canWrite()) throw Error('当前页面没有派工权限。')
+      const fresh = snapshot()
+      const current = {
+        ...order,
+        employees: fresh.employees,
+        routes: fresh.routes,
+        grants: fresh.grants,
+      }
+      if (
+        !supportsEntries() ||
+        !currentModel(consent.model) ||
+        JSON.stringify([current, schedule?.summary]) !== consent.signature
+      )
+        throw Error('员工、模型或工具已变化，请重新核对。')
+      localStorage.setItem(marker68(c.id), '1')
+      if (schedule) {
+        await schedule.submit(order)
+      } else {
+        rememberPending(scope, id)
+        sent = true
+        const ack = await callHarness(c.id, { ...order, op: 'submit' }, AbortSignal.timeout(10000))
+        if (ack?.accepted !== true || ack.id !== id) throw Error('接单回执不匹配。')
+        clearPending(scope, id)
+      }
+      sent = false
+      if (alive.current) complete(id)
+    } catch (e) {
+      if (alive.current) {
+        if (sent) mark(id)
+        warn((e as Error).message || '未能核对本次授权。')
+      }
+    } finally {
+      lock.current = false
+      if (alive.current) work(false)
+    }
+  }
+
+  async function checkPending() {
+    if (!pending || lock.current) return
+    lock.current = true
+    work(true)
+    try {
+      const result = await readEntry(c.id, origin, { id: pending })
+      if (!alive.current) return
+      const received = result.items.some((item) => item.id === pending)
+      if (!received && (result.unchanged || result.items.length || result.more))
+        throw Error('无法确认接单状态。')
+      clearPending(scope, pending)
+      mark('')
+      if (received) {
+        warn('')
+        complete(pending)
+      } else {
+        renew(pending)
+        warn('暂未查到该单。如需再试，请重新授权，提交仍沿用原编号。')
+      }
+    } catch {
+      if (alive.current) warn('暂时无法核对接单状态，请稍后再查。')
+    } finally {
+      lock.current = false
+      if (alive.current) work(false)
+    }
+  }
+
+  return (
+    <section className="ws-stack" aria-label="本次自主授权">
+      {warning && (
+        <p className="ws-alert" role="alert">
+          {warning}
+        </p>
+      )}
+      {pending ? (
+        <>
+          <p role="status">
+            接单结果未知，请先核对原单 <code>{pending}</code>。不会自动重发。
+          </p>
+          <button type="button" className="ws-btn" disabled={busy} onClick={checkPending}>
+            核对接单
+          </button>
+        </>
+      ) : (
+        <>
+          {schedule && <strong>{schedule.summary}</strong>}
+          <label className="ws-field">
+            工作目标
+            <textarea
+              aria-label="自主工作目标"
+              rows={2}
+              value={goal}
+              disabled={busy}
+              readOnly={!!schedule}
+              onChange={(e) => setGoal(e.target.value)}
+            />
+          </label>
+          {!schedule && !!material && (
+            <label>
+              <input
+                type="checkbox"
+                aria-label="附带本次资料"
+                checked={attach}
+                disabled={busy}
+                onChange={(e) => include(e.target.checked)}
+              />
+              附带本次资料（{content.length} 字）
+            </label>
+          )}
+          {attach && (
+            <label className="ws-field">
+              仅将以下资料交给参与人
+              <textarea
+                aria-label="本次自主资料"
+                rows={4}
+                value={content}
+                disabled={busy}
+                readOnly={!!schedule}
+                onChange={(e) => setContent(e.target.value)}
+              />
+            </label>
+          )}
+          {!schedule && candidates.some((s) => s.id !== owner) && (
+            <div className="ws-row">
+              <strong>可协作的同事</strong>
+              {candidates
+                .filter((p) => p.id !== owner)
+                .map((p) => (
+                  <label key={p.id}>
+                    <input
+                      type="checkbox"
+                      aria-label={'允许' + p.name + '参与本单'}
+                      disabled={busy || (selected.length >= 8 && !selected.includes(p.id))}
+                      checked={selected.includes(p.id)}
+                      onChange={() => {
+                        select(toggle(selected, p.id))
+                        permit([])
+                      }}
+                    />
+                    {p.name}
+                  </label>
+                ))}
+            </div>
+          )}
+          {employees.map((e, i) => (
+            <div key={e.id} className="ws-stack">
+              <strong>
+                {e.id === owner ? '负责人' : '可协作'} · {e.name} · {e.role}
+              </strong>
+              <small>
+                {routes[i].model || '模型不可用'}　{routes[i].destination}
+              </small>
+              {e.profile.system && <small>岗位说明 · {e.profile.system}</small>}
+              {preferences[i].text && <small>已确认偏好 · {preferences[i].text}</small>}
+            </div>
+          ))}
+          {!!tools.length && (
+            <details>
+              <summary>选用扩展工具 · 已选 {grants.length} 项</summary>
+              {tools.map((g) => (
+                <div key={g.id} className="ws-stack">
+                  <strong>
+                    {g.item.name} · {g.kind}
+                  </strong>
+                  <small>{g.about}</small>
+                  <details>
+                    <summary>核对定义</summary>
+                    <pre>{JSON.stringify(g.item, null, 2)}</pre>
+                  </details>
+                  {employees
+                    .filter((p) => g.owners.includes(p.id))
+                    .map((e) => {
+                      const k = pair(g.id, e.id)
+                      return (
+                        <label key={k}>
+                          <input
+                            type="checkbox"
+                            disabled={busy}
+                            checked={permissions.includes(k)}
+                            onChange={() => permit(toggle(permissions, k))}
+                          />
+                          {g.item.name}授权给{e.name}
+                        </label>
+                      )
+                    })}
+                </div>
+              ))}
+            </details>
+          )}
+          <label className="ws-field">
+            {schedule ? '每次' : '整单共享'}决策上限（1 至 24 轮）
+            <input
+              type="number"
+              min={1}
+              max={24}
+              aria-label="自主决策上限"
+              value={limit || ''}
+              disabled={busy}
+              onChange={(e) => setLimit(Number(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+              }}
+            />
+          </label>
+          <small className="ws-muted">
+            每轮可能产生模型费用。模型会收到目标、岗位说明、已确认偏好、获准工具和本单观察，
+            可按需查阅本单资料{selected.length > 1 && '、委派或请求复核'}
+            。本单不附带长期记忆或其他会话记录。
+            {grants.some((g) => g.kind === 'mcp') && 'MCP 操作仍需逐次确认。'}
+          </small>
+          {issue && <p role="status">{issue}</p>}
+          {error && (
+            <button type="button" className="ws-btn" onClick={refresh}>
+              重新核对偏好
+            </button>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              aria-label="授权本次自主工作"
+              disabled={!!issue || busy}
+              checked={approved}
+              onChange={(e) => {
+                const model = gateway()
+                sign(e.target.checked && model ? { signature, model } : undefined)
+              }}
+            />
+            我已核对参与人、模型、资料和费用范围，授权{schedule ? '本计划' : '本单'}
+          </label>
+          <button type="button" className="ws-btn" disabled={!approved || busy} onClick={submit}>
+            {busy ? '正在提交…' : schedule ? '授权并创建自主计划' : '授权并自主执行'}
+          </button>
+        </>
+      )}
+    </section>
+  )
+}

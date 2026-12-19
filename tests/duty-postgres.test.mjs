@@ -223,6 +223,44 @@ export async function verifyDuty(database) {
       /授权资料已更改/,
     )
     assert.equal(sent, 1)
+
+    // A scheduled order uses an isolated grant. Its first receipt is durable
+    // before the asynchronously acknowledged handoff to the employee domain.
+    const accepted = []
+    duty.connectSchedule({
+      async request(data) {
+        if (data.op === 'submit') accepted.push(data.id)
+        return { accepted: true, id: data.id }
+      },
+    })
+    const scheduleBase = send({ company, since: '' })
+    const scheduled = {
+      company, action: 'schedule', id: 'morning', operation: 'create',
+      input: {
+        mode: 'autonomous', title: '早报', engine: 'model', authorized: true,
+        time: '10:00', count: 1,
+        order: {
+          approved: true, engine: 'model', owner: 'writer', goal: '提取日期',
+          source: '独立的周期资料', limit: 3, grants: [],
+          employees: [{ id: 'writer', name: '阿青', role: '编辑',
+            profile: { model: '', system: '', tools: ['draft_markdown'] } }],
+          routes: [{ owner: 'writer', alias: 'fixture', model: 'fixture',
+            destination: new URL(settings.endpoint).origin }],
+        },
+      },
+    }
+    const created = send({ ...scheduled, since: scheduleBase.version, delta: true })
+    assert.equal(created.deltaFrom, scheduleBase.version)
+    assert.deepEqual(created.jobs, [])
+    assert.doesNotMatch(JSON.stringify(created.schedules), /独立的周期资料/)
+    const preview = { company, action: 'schedule', id: 'morning', operation: 'preview', run: 'run' }
+    send(preview)
+    await anotherTurn()
+    send(preview)
+    assert.equal(accepted.length, 1)
+    assert.equal(send({ company }).schedules[0].remaining, 0)
+    send({ ...preview, operation: 'revoke' })
+    assert.equal(database.prepare('SELECT count(*) AS n FROM watch_checks').get().n, 0)
   } finally {
     duty.close()
   }

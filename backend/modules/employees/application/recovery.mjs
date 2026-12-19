@@ -69,7 +69,11 @@ function validate(key, state, superseded, wasRemoved) {
   for (const t of state.tasks) {
     check(phases.has(t.phase) && ['model', 'local'].includes(t.engine) && Array.isArray(t.history))
     if (t.session !== undefined) check(owners.get(t.owner) === t.session)
-    if (t.origin !== undefined) check(!t.parent && t.engine === 'model' && validWorkOrigin(t.origin))
+    if (t.origin !== undefined)
+      check(
+        !t.parent && t.engine === 'model' && validWorkOrigin(t.origin) &&
+          (t.origin.topic === undefined || t.origin.version),
+      )
     if (t.memories !== undefined)
       check(!t.parent && t.id === t.root && validMemoryRefs(state, t.team, t.engine, t.memories))
     if (t.experience !== undefined)
@@ -234,6 +238,7 @@ export function open72(path, database) {
       write,
       workStatus,
       workStatusRevision,
+      hasEntry: (key, origin, order) => db.workStatus.hasEntry(spaceOf(key), origin, order),
       remove,
       close,
       sessionStore: sessions,

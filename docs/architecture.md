@@ -1,6 +1,10 @@
-# Consors 0.85 · 从入口到数据落点
+# Consors 0.86 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M80 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M81 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M81 全业务入口自主化
+
+[入口设计](../specs/081-m81/plan.md)统一[本单授权](architecture/entry-consent.md)与[来源查询](architecture/entry-query.md)。业务写回按[私聊和返工](architecture/entry-private.md)、[群聊和会议](architecture/entry-chat.md)、[团队和计划](architecture/entry-team.md)分别复核。[周期授权](architecture/entry-schedule.md)独立管理剩余次数、时效和回执。见[操作和回退](M81.md)。
 
 ## M80 统一员工运行时
 

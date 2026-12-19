@@ -7,6 +7,7 @@ const operations = {
   duty: new Set(['sync', 'submit', 'stop', 'resume', 'bill', 'limit', 'schedule', 'team']),
   harness: new Set([
     'workStatus',
+    'entry',
     'read',
     'sessions',
     'record',

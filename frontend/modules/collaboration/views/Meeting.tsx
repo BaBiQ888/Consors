@@ -1,4 +1,6 @@
 import { SessionNotice } from '../../employees/views/SessionNotice'
+import { EntryWork } from '../../employees/views/EntryWork'
+import { chatSource, quoteChat, quoted } from '../application/entryNotes'
 import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import { SystemNotice } from '../../employees/views/AgentSettings'
 import { currentVersion, headline } from '../../../../shared/domain/projects/review'
@@ -208,6 +210,8 @@ export function ProjectRoom({
   const feed = useRef<HTMLDivElement>(null)
   const isMeeting = meeting(p)
   const speaker = p.members[target === 'all' ? 'lead' : target].id
+  const owner = p.stage === 'meeting' ? speaker : p.members.lead.id
+  const entry = chatSource(c, p)
   const info = gateway(
     c.staff.find((s) => s.id === speaker),
     'meeting',
@@ -388,10 +392,34 @@ export function ProjectRoom({
           )}
         </form>
       )}
+      {tab === '群聊' && (
+        <EntryWork
+          {...entry}
+          c={c}
+          owner={owner}
+          goal={
+            (challenge && p.stage === 'meeting' ? '请反驳并说明依据 · ' : '') +
+            (msg.trim() || p.goal)
+          }
+          blocked={
+            entry.blocked ||
+            (!entry.members.includes(owner)
+              ? '请点名有会议发言和模型写稿权限的项目成员。'
+              : undefined)
+          }
+          applyLabel="引用到群聊（含编号最多 260 字）"
+          applied={(item) => quoted(p.posts, item.id)}
+          onApply={(item) => {
+            if (!change((team, live) => quoteChat(team, live, entry.versionKey, item)))
+              throw Error('群聊已变化或保存失败，请重新核对。')
+            setModel(false)
+          }}
+        />
+      )}
       {tab === '群聊' && isMeeting && !p.reply && (
         <WorkTransfer
           c={c}
-          owner={p.stage === 'meeting' ? speaker : p.members.lead.id}
+          owner={owner}
           origin={{ kind: 'chat', id: p.id }}
           goal={p.goal}
           label="最后一条群聊消息"

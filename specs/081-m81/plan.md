@@ -1,0 +1,44 @@
+# M81 全业务入口自主化
+
+[用户操作和回退](../../docs/M81.md) · [模块验收](../../docs/acceptance/M81-M81.md)
+
+## 职责与边界
+
+原入口负责限定候选员工、可选资料、来源版本与写回条件。模型依据最新观察选择动作，平台决定该动作是否获准。沿用 M80 的决策位、M72 的用量登记、M76 的状态与 M78 的验收。每名员工只有一个长期会话，等待时让出决策位，不同员工可并行。保留原按钮、离线演练与 M76 转派草稿。周期模式仅定时发起有界工作，时间表不指定员工的操作顺序。
+
+## 入口与依赖
+
+- [页面能力](../../shared/contracts/session.mjs)与[传输适配](../../frontend/infrastructure/transport/http.ts)确认本机服务支持 `entryWork:1`。[工作台](../../frontend/app/workbench/WorkEntryProvider.tsx)提供存档写权限和后台定位。[工作卡](../../frontend/modules/employees/views/EntryWork.tsx)在展开时才挂载[本单授权](../../frontend/modules/employees/views/EntryConsent.tsx)和[查询客户端](../../frontend/modules/employees/hooks/entryClient.ts)。详见[授权设计](../../docs/architecture/entry-consent.md)。
+- [私聊](../../frontend/modules/employees/views/Delivery.tsx)与[项目返工](../../frontend/modules/projects/views/RevisionForm.tsx)复用[归档](../../frontend/modules/employees/views/EntryArchive.tsx)或[版本写入](../../frontend/modules/projects/application/entryRevision.ts)。[群聊](../../frontend/modules/collaboration/views/Meeting.tsx)和[智能会议](../../frontend/modules/collaboration/views/MeetingsPanel.tsx)经[引用操作](../../frontend/modules/collaboration/application/entryNotes.ts)追加人工留言。见[稿件设计](../../docs/architecture/entry-private.md)与[讨论设计](../../docs/architecture/entry-chat.md)。
+- [团队](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)明确参与人。[计划](../../frontend/modules/employees/views/AutonomousSchedules.tsx)使用[值班命令](../../shared/domain/employees/operations.ts)。[服务装配](../../backend/bootstrap/wiring.mjs)将[计划调度](../../backend/modules/workforce/application/schedule.mjs)连接到同一员工服务。见[面板设计](../../docs/architecture/entry-team.md)和[授权生命周期](../../docs/architecture/entry-schedule.md)。
+
+## 数据与接口
+
+[来源](../../shared/contracts/work-status.mjs)由类型、编号、可选议题号和版本摘要组成。来源仅供定位和核对，不能代替材料授权。[兼容与 v1 协议](../../backend/modules/runtime/commands.mjs)均由[同一命令处理器](../../backend/modules/employees/application/commands.mjs)执行。网页不能通过 `submit` 将即时派工登记为计划执行。
+
+| 操作 | 输入与回执 |
+| --- | --- |
+| 提交或停止 | 带版本的 `origin` 绑定根单。返回 `accepted` 和 `id`。提交复用原单指纹，停止复核来源及版本 |
+| `entry` | 同一空间传来源类型、编号、可选议题和根单编号，不传源版本。按接单顺序逆序返回至多八项，包含整组进度、待办、用量、下一步与有界结果。指定编号至多一项 |
+| 条件刷新 | `ifRevision` 命中只返版本和未变化标记。进行中每 3 秒刷新，每轮最多 60 次，单次 10 秒超时，响应限 2 MiB。关闭时取消计时及查询 |
+| 验收与采用 | `acceptDelivery` 使用完整交稿的 `deliveryVersion`。采用时重读指定根单，对照已验收状态、来源、员工、目标和正文，再在本地事务中核对业务版本与写权限 |
+| 周期 | `schedule` 按空间与计划编号持久化授权。每次先登记稳定根单号与剩余次数，再内部提交。计划状态使用已有增量账本，初次同步与增量失效仍可返回完整账本 |
+
+[查询服务](../../backend/modules/employees/application/entry.mjs)先读工作修订和[来源摘要](../../backend/modules/employees/adapters/work-status.mjs)。空结果或版本命中跳过正文。候选命中时仍读取该公司有界工作快照，按议题过滤并聚合分项。空间限 32 棵树，每树最多 24 项。结果超过 30,000 字不返回正文与凭证。无分项正文、工具参数、授权或整板快照下发。见[字段与查询成本](../../docs/architecture/entry-query.md)。
+
+SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks` 私有检查点。按 `(next,rowid)` 每页最多 128 条，未排期的过期快照另行分批清理。沿用员工与工作状态投影，无新表和文件副本。单标签页只记至多 32 个未知接单编号和对应来源，不存稿件或授权。
+
+## 关键流程与设计取舍
+
+1. 核对目标、授权成员、偏好、模型路由、资料和工具。插件与 MCP 走原工具目录，外部副作用逐次审批。协作人选由用户限定，员工决定是否请人协作。目标、资料或版本改变后重新授权。
+2. [模型适配](../../backend/modules/employees/adapters/models.mjs)按根单定位项目、会议或计划。分项共享原目标额度。[账本](../../backend/modules/workforce/application/duty.mjs)在发送前复核预算，用根单、员工和调用编号去重。工具观察返回后重新决策，求助、无进展或耗尽轮次时退出。
+3. [周期授权](../../backend/modules/workforce/application/recurring.mjs)限单人、内置工具、七天内至多七次。试跑占次数。每次重查前单、授权与配置。两个存储域之间没有分布式事务，若已扣次数而接单结果不明，保留编号供核对，禁止盲目补发。
+4. 交稿、验收和写回分开。追加记录以根单去重，不改旧稿及人工决定。无版本旧单可在员工后台处理。续办和退回产生独立工作单，重新核对授权。
+
+## 异常与验证
+
+等待回执时关闭页面不会自动重试。失效的授权阻止调用，未结清的分项阻止验收。暂停和撤销阻止后续周期调用，已发送的请求仍须核账。切换传输协议保留记录，程序降级前应处理在途工作并恢复匹配的备份。
+
+- A119 由[本单授权](../../tests/entry-consent.test.mjs)、[六类证据](../../tests/entry-query.test.mjs)和[旧转派](../../tests/work-transfer.test.mjs)核对行动变化与隔离。
+- A120 由[网页回执](../../tests/entry-client.test.mjs)、[私聊返工](../../tests/entry-private.test.mjs)、[讨论](../../tests/entry-chat.test.mjs)、[团队](../../tests/entry-team.test.mjs)与[回环 HTTP](../../tests/entry-runtime.test.mjs)核对版本、费用和采用。
+- A121 由[调度](../../tests/entry-schedule.test.mjs)、[旧周期](../../tests/m12.test.mjs)、[巡检](../../tests/m35.test.mjs)及[数据库](../../tests/postgres.test.mjs)检查重放、恢复和清理。真实供应商、连续跨日与原生数据库故障待复验。

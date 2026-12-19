@@ -1,13 +1,18 @@
 import { SessionNotice } from '../../employees/views/SessionNotice'
 import { WorkTransfer } from '../../employees/views/WorkTransfer'
+import { EntryWork, type EntryResult } from '../../employees/views/EntryWork'
+import { supportsEntries } from '../../employees/hooks/entryClient'
+import { revisionMembers, revisionVersion } from '../application/entryRevision'
+import type { Project } from '../../../../shared/domain/collaboration/project'
 import { SystemNotice } from '../../employees/views/AgentSettings'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowLeft, Check, Send } from 'lucide-react'
 import { headline, openings, reviseLocally, type Version, type Feedback } from '../../../../shared/domain/projects/review'
 import { gateway } from '../../employees/application/pi'
 
 type Props = {
-  project: string
+  project: Project
+  apply: (item: EntryResult, versionKey: string) => void
   c: import('../../../../shared/domain/office/model').Company
   staff: import('../../../../shared/domain/office/model').Staff
   base: Version
@@ -18,8 +23,15 @@ type Props = {
   save: (body: string, note: string) => void
   send: (feedback: Feedback, authorized: boolean) => void
 }
-export function RevisionForm({ c, project, staff, base, editing, earlier, error, back, save, send }: Props) {
+export function RevisionForm({ c, project, staff, base, editing, earlier, error, back, save, send, apply }: Props) {
   const info = gateway(staff, 'draft_markdown')
+  const entry = useMemo(
+    () => editing || !staff || !supportsEntries() ? undefined : {
+      versionKey: revisionVersion(c, project, base.number),
+      members: revisionMembers(c, project),
+    },
+    [editing, staff, c, project, base.number],
+  )
   const [body, setBody] = useState(base.body),
     [authorized, allow] = useState(false)
   const [form, setForm] = useState<Feedback>(
@@ -58,7 +70,7 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
         model && authorized,
       )
   }
-  return (
+  const legacy = (
     <form className="rewrite-form" onSubmit={submit}>
       <div className="line">
         <button type="button" className="link" onClick={back}>
@@ -161,7 +173,7 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
             <WorkTransfer
               c={c}
               owner={staff.id}
-              origin={{ kind: 'revision', id: project }}
+              origin={{ kind: 'revision', id: project.id }}
               goal={'复核 V' + base.number + ' 的返工要求 · ' + form.note.trim()}
               blocked={!form.note.trim() ? '请先写下给编辑的批注。' : undefined}
               label={'第 ' + form.line + ' 行'}
@@ -220,5 +232,33 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
         )}
       </button>
     </form>
+  )
+  if (!entry) return legacy
+  const { versionKey, members } = entry
+  const unavailable = !versionKey ? '请核对项目状态、在岗编辑和未完成的返工。' : undefined
+  const goal = [
+    form.note.trim(),
+    '请基于 V' + base.number + (form.line ? ' 第 ' + form.line + ' 行的批注' : ' 的全文批注') +
+      '返工。交付带一级标题的完整 Markdown 正文，资料不足或有冲突时先核实。',
+    form.title.trim() && '建议标题为「' + form.title.trim() + '」。',
+  ].filter(Boolean).join('\n')
+  return (
+    <>
+      {legacy}
+      <EntryWork
+        c={c}
+        owner={staff.id}
+        members={members}
+        origin={{ kind: 'revision', id: project.id }}
+        goal={goal}
+        material={base.body}
+        versionKey={versionKey}
+        blocked={unavailable || (!form.note.trim() ? '请先写下给编辑的批注。' : undefined)}
+        applyBlocked={unavailable}
+        applyLabel="采用为待审新版本"
+        applied={(item) => !!project.review?.versions.some((v) => v.task === item.id)}
+        onApply={(item) => apply(item, versionKey)}
+      />
+    </>
   )
 }

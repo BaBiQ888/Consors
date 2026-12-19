@@ -87,8 +87,13 @@ export async function verifyEmployee(database) {
     assert.equal(store.read(key).tasks[0].id, 'interrupted')
     assert.equal(store.workStatus(key, { limit: 1 }).items[0].id, 'interrupted')
 
-    update.tasks.push(task('root'))
+    const origin = { kind: 'meeting', id: 'weekly', topic: 1, version: 'a'.repeat(64) }
+    update.tasks.push(task('root', { origin }))
     store.write(key, update)
+    assert.ok(store.hasEntry(key, origin))
+    assert.ok(store.hasEntry(key, origin, 'root'))
+    assert.equal(store.hasEntry(key, origin, 'A'), false)
+    assert.equal(store.hasEntry(key, { ...origin, id: 'elsewhere' }), false)
     assert.deepEqual(experience.forgotten(...scope), [])
     assert.equal(store.wasRemoved(key, 'interrupted'), true)
     const page = store.workStatus(key, { limit: 1 }).items

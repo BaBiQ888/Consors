@@ -2657,6 +2657,77 @@
         "A117",
         "A118"
       ]
+    },
+    "M81": {
+      "domain": "员工与决策",
+      "related": [
+        "M3",
+        "M4",
+        "M12",
+        "M13",
+        "M16",
+        "M29",
+        "M35",
+        "M68",
+        "M72",
+        "M76",
+        "M78",
+        "M79.5",
+        "M80"
+      ],
+      "story": "我在日常工作的入口直接说明目标，员工按最新证据选择行动。我可以在原处查看进度、核对交稿，并决定是否采用。",
+      "boundary": "原入口独立授权模型工作单，按员工沿用长期会话和已有工具目录。项目、会议与计划保留目标额度。验收与采用分开，周期授权限单人、次数和期限。旧操作和离线演练保留。",
+      "title": "全业务入口自主化",
+      "folder": "specs/081-m81/",
+      "scope": "各来源直接派工、验收与采用，周期任务逐次核权和核账",
+      "state": "部分验证",
+      "files": [
+        "shared/contracts/session.mjs",
+        "frontend/infrastructure/transport/http.ts",
+        "frontend/app/workbench/WorkEntryProvider.tsx",
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "frontend/modules/employees/views/EntryConsent.tsx",
+        "frontend/modules/employees/hooks/entryClient.ts",
+        "frontend/modules/employees/views/Delivery.tsx",
+        "frontend/modules/projects/views/RevisionForm.tsx",
+        "frontend/modules/employees/views/EntryArchive.tsx",
+        "frontend/modules/projects/application/entryRevision.ts",
+        "frontend/modules/collaboration/views/Meeting.tsx",
+        "frontend/modules/collaboration/views/MeetingsPanel.tsx",
+        "frontend/modules/collaboration/application/entryNotes.ts",
+        "frontend/modules/collaboration/views/TeamworkPanel.tsx",
+        "frontend/modules/employees/views/AutonomousSchedules.tsx",
+        "shared/domain/employees/operations.ts",
+        "backend/bootstrap/wiring.mjs",
+        "backend/modules/workforce/application/schedule.mjs",
+        "shared/contracts/work-status.mjs",
+        "backend/modules/runtime/commands.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/application/entry.mjs",
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/adapters/models.mjs",
+        "backend/modules/workforce/application/duty.mjs",
+        "backend/modules/workforce/application/recurring.mjs"
+      ],
+      "tests": [
+        "tests/entry-consent.test.mjs",
+        "tests/entry-query.test.mjs",
+        "tests/work-transfer.test.mjs",
+        "tests/entry-client.test.mjs",
+        "tests/entry-private.test.mjs",
+        "tests/entry-chat.test.mjs",
+        "tests/entry-team.test.mjs",
+        "tests/entry-runtime.test.mjs",
+        "tests/entry-schedule.test.mjs",
+        "tests/m12.test.mjs",
+        "tests/m35.test.mjs",
+        "tests/postgres.test.mjs"
+      ],
+      "criteria": [
+        "A119",
+        "A120",
+        "A121"
+      ]
     }
   },
   "evidence": {
@@ -3721,6 +3792,33 @@
       "gap": "原生 PostgreSQL 多进程故障、真实外部工具和供应商账单待复验",
       "scenario": "重放与恢复",
       "condition": "相同输入切换入口、重启后不重复发送、计费或追加事件。旧票据兼容，已发未知停下核对，验证两种存储和外部链路故障恢复"
+    },
+    "A119": {
+      "file": "M81-M81.md",
+      "id": "M81",
+      "state": "本机通过",
+      "proof": "[逐单授权](../../tests/entry-consent.test.mjs)和[六类来源](../../tests/entry-query.test.mjs)验证不同证据下的行动、同一长期会话与工作台进度。[旧草稿](../../tests/work-transfer.test.mjs)验证旧入口不隐式派工。",
+      "gap": "受控模型只验证行动机制，真实模型效果另测",
+      "scenario": "按来源授权并决策",
+      "condition": "六类来源直接派工，逐项授权员工、资料及工具。对充分、缺失、矛盾证据能选择不同动作，复用本人长期会话，兼容旧流程"
+    },
+    "A120": {
+      "file": "M81-M81.md",
+      "id": "M81",
+      "state": "本机通过",
+      "proof": "[网页回执](../../tests/entry-client.test.mjs)、[私聊返工](../../tests/entry-private.test.mjs)、[群聊会议](../../tests/entry-chat.test.mjs)、[团队](../../tests/entry-team.test.mjs)和[回环网关](../../tests/entry-runtime.test.mjs)核对来源、验收与采用、预算和权限。",
+      "gap": "未覆盖真实多人多设备并发编辑",
+      "scenario": "在原入口验收与采用",
+      "condition": "同一单与工作台状态一致，按公司、来源和议题隔离。确认版本后才能验收，再次核对后才能另存、引用或追加待审版本，保留原决定与预算约束"
+    },
+    "A121": {
+      "file": "M81-M81.md",
+      "id": "M81",
+      "state": "部分验证",
+      "proof": "[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。",
+      "gap": "原生 PostgreSQL 多进程故障、连续七天实跑和真实供应商对账仍待验证",
+      "scenario": "周期授权和恢复",
+      "condition": "次数、期限、试跑和实际发送受约束，暂停或撤销阻止新调用，未决不重发。核对双库恢复、跨日执行和真实外部计费"
     }
   }
 }

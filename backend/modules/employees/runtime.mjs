@@ -105,6 +105,7 @@ export function openHarness({
 
   const request = workOrders({
     readStatus: workStatusReader(store, duty),
+    restrictSchedules: duty?.restrictSchedules,
     store,
     sessions,
     runtime,

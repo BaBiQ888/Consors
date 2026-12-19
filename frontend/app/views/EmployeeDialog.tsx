@@ -15,6 +15,7 @@ export function EmployeeDialog({
   jumpFromBrief,
   markSeen,
   modal,
+  mutate,
   now,
   retryId,
   saveAgent,
@@ -35,6 +36,7 @@ export function EmployeeDialog({
   | 'jumpFromBrief'
   | 'markSeen'
   | 'modal'
+  | 'mutate'
   | 'now'
   | 'retryId'
   | 'saveAgent'
@@ -71,6 +73,7 @@ export function EmployeeDialog({
       ) : modal === 'compose' ? (
         <Compose
           company={c}
+          mutate={mutate}
           owner={assignTo}
           retry={c.tasks.find((y) => y.id === retryId)}
           pending={sending}

@@ -84,7 +84,7 @@ export function describeWork(source, row) {
   item.label = row.engine === 'local' ? '本地演练' : '自主派工'
   if (validWorkOrigin(origin)) {
     item.origin = { kind: origin.kind, id: origin.id }
-    item.label = workOrigins[origin.kind] + '转自主派工'
+    item.label = workOrigins[origin.kind] + ' · 自主派工'
   }
   if (row.root !== id) item.label += ' · 分项'
   else {

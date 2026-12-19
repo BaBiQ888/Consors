@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createHandler, config } from '../backend/http/gateway.mjs'
+import { createSessions } from '../backend/modules/employees/application/sessions.mjs'
+import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { createKernel } from '../backend/modules/runtime/kernel.mjs'
+import { call } from './work-order-fixture.mjs'
+import { html, run, wait } from './browser-fixture.mjs'
+import { load } from './load.mjs'
+
+const notes = await load('frontend/modules/collaboration/application/entryNotes.ts')
+const { firstSave, backup, restore } = await load('shared/domain/office/model.ts')
+const citation = '核对后建议周五开放，仍需 CEO 拍板。'
+
+async function until(ui, condition) {
+  for (let n = 0; n < 320; n++) {
+    if (condition()) return
+    await wait()
+  }
+  assert.fail(ui.d.querySelector('[data-entry-kind]')?.textContent.slice(-450) || '入口未显示')
+}
+
+async function office(t) {
+  const initial = firstSave()
+  const identity = { company: initial.active, client: 'c'.repeat(48) }
+  const settings = config({ CONSORS_MODEL: 'entry-fixture' })
+  const issued = []
+  const seen = []
+  const store = open72(':memory:')
+  const sessions = createSessions(store.sessionStore)
+  const kernel = createKernel(sessions)
+  const duty = openDuty({
+    path: ':memory:',
+    settings,
+    sessions,
+    kernel,
+    clock: () => 1_800_000_000_000,
+    transport: assert.fail,
+  })
+  const harness = openHarness({
+    settings,
+    store,
+    sessions,
+    kernel,
+    duty,
+    env: {},
+    transport: async (_url, options) => {
+      const input = JSON.parse(JSON.parse(options.body).messages.at(-1).content)
+      seen.push(input)
+      if (!input.history.length) return call('read_source')
+      if (input.history.some((e) => e.text?.includes('周五开放')))
+        return call('finish', { text: citation })
+      return call('help', { text: '请提供确认后的开放时间。' })
+    },
+  })
+  t.after(() => {
+    harness.close()
+    duty.close()
+    sessions.close()
+    store.close()
+  })
+  duty.request({ ...identity, action: 'limit', target: '', calls: 10, usd: null })
+  const handle = createHandler(settings, html, assert.fail, duty, undefined, harness)
+  const { origin } = settings
+  const host = new URL(origin).host
+  const page = await handle(new Request(origin, { headers: { host } }))
+  const ui = await run(t, initial, {
+    client: identity.client,
+    html: await page.text(),
+    fetch(path, init) {
+      const { command } = JSON.parse(init.body)
+      if (command?.op === 'submit') issued.push(command)
+      return handle(
+        new Request(origin + path, { ...init, headers: { ...init.headers, origin, host } }),
+      )
+    },
+  })
+  return { ...ui, seen, issued }
+}
+
+async function edit(ui, label, value) {
+  const el = ui.d.querySelector('[aria-label="' + label + '"]')
+  assert.ok(el, label)
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+  el.dispatchEvent(new ui.w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+  await wait()
+}
+
+async function submit(ui, kind, goal, target) {
+  const root = ui.d.querySelector('[data-entry-kind="' + kind + '"]')
+  assert.ok(root)
+  root.querySelector('summary').click()
+  const field = (label) => root.querySelector('[aria-label="' + label + '"]')
+  await until(ui, () => field('授权本次自主工作')?.disabled === false)
+  assert.equal(field('自主工作目标').value, goal)
+  assert.equal(field('附带本次资料').checked, false)
+  assert.equal(ui.seen.length, 0)
+  field('附带本次资料').click()
+  await wait()
+  await edit(ui, '本次自主资料', '图书室已确认周五开放。')
+  await until(ui, () => field('授权本次自主工作')?.disabled === false)
+  field('授权本次自主工作').click()
+  await wait()
+  await ui.click('授权并自主执行')
+  await until(ui, () => ui.seen.length >= 2)
+  if (!field('确认验收本单')) await ui.click('刷新进度', '[data-entry-kind] button')
+  await until(ui, () => field('确认验收本单'))
+  assert.equal(ui.issued.length, 1)
+  const [command] = ui.issued
+  assert.equal(command.owner, target)
+  assert.equal(command.origin.kind, kind)
+  assert.match(command.origin.version, /^[a-f0-9]{64}$/)
+  assert.equal(command.goal, goal)
+  assert.equal(command.source, '图书室已确认周五开放。')
+  assert.deepEqual(
+    command.employees.map((s) => s.id),
+    [target],
+  )
+  assert.equal(ui.seen.length, 2)
+  assert.doesNotMatch(JSON.stringify(ui.seen[0]), /图书室已确认周五开放/)
+  assert.ok(root.textContent.includes(citation))
+  field('确认验收本单').click()
+  await wait()
+  await ui.click('验收交稿')
+  await until(ui, () =>
+    [...root.querySelectorAll('button')].some((b) => b.textContent.includes('引用到')),
+  )
+  return command
+}
+
+test('M81 · 群聊从当前草稿和点名员工原地授权，单独引用已验收稿，保留轮次与原留言', async (t) => {
+  const ui = await office(t)
+  await ui.click('会议', 'nav button')
+  ui.d.querySelector('.project-entry').click()
+  await wait()
+  await ui.click('载入示例')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('立项并开会')
+  await until(ui, () => ui.d.querySelector('[aria-label="点名"]'))
+  await edit(ui, '点名', 'editor')
+  const goal = '请核实开放日期'
+  await edit(ui, '群聊消息', goal)
+  const project = () => ui.company().projects[0]
+  const before = project()
+  const command = await submit(ui, 'chat', goal, before.members.editor.id)
+  assert.equal(command.origin.id, before.id)
+  assert.deepEqual(project().posts, before.posts)
+  await ui.click('引用到群聊（含编号最多 260 字）')
+  await until(ui, () => project().posts.length === before.posts.length + 1)
+  const after = project()
+  assert.equal(after.posts.at(-1).by, 'CEO')
+  assert.ok(after.posts.at(-1).text.includes(command.id))
+  assert.ok(after.posts.at(-1).text.includes(citation))
+  assert.deepEqual(after.posts.slice(0, -1), before.posts)
+  assert.equal(after.round, before.round)
+  assert.equal(after.decision, undefined)
+  assert.deepEqual(restore(backup(ui.company()), []).projects[0].posts, after.posts)
+  assert.equal(ui.d.querySelector('[aria-label="群聊消息"]').value, goal)
+  assert.throws(
+    () =>
+      notes.quoteChat(ui.company(), after, notes.chatSource(ui.company(), before).versionKey, {
+        ...command,
+        result: citation,
+      }),
+    /已引用/,
+  )
+})
+
+test('M81 · 智能会议从未发言议题授权，工作单不代替拍板，引用只进入原议题', async (t) => {
+  const ui = await office(t)
+  await ui.click('经营工作台', 'nav button')
+  await ui.click('智能会议', '.ws-menu button')
+  await ui.click('载入评审示例')
+  ui.d.querySelector('.m16-consent input').click()
+  await wait()
+  await ui.click('召开会议')
+  const meeting = () => ui.company().m16.meetings[0]
+  const before = meeting()
+  const lead = ui.all('[aria-label="点名发言"] option').find((o) => o.value && !o.disabled).value
+  await edit(ui, '点名发言', lead)
+  await edit(ui, 'CEO 意见', '确认最新时间')
+  const command = await submit(ui, 'meeting', before.issues[0].title + ' · 确认最新时间', lead)
+  assert.equal(command.origin.id, before.id)
+  assert.equal(command.origin.topic, 0)
+  assert.deepEqual(meeting(), before)
+  await ui.click('引用到本题（含编号最多 400 字）')
+  await until(ui, () => meeting().issues[0].posts.length === 1)
+  const after = meeting()
+  assert.equal(after.issues[0].posts[0].mode, 'ceo')
+  assert.ok(after.issues[0].posts[0].text.includes(citation))
+  assert.equal(after.calls, before.calls)
+  assert.equal(after.issues[0].resolution, undefined)
+  assert.deepEqual(after.issues[1], before.issues[1])
+  assert.deepEqual(restore(backup(ui.company()), []).m16.meetings[0].issues, after.issues)
+  assert.equal(ui.company().tasks.length, 0)
+  assert.equal(ui.d.querySelector('[aria-label="CEO 意见"]').value, '确认最新时间')
+  const c = ui.company()
+  const item = { ...command, result: citation }
+  const next = notes.topicSource(c, after, 1)
+  assert.throws(() => notes.quoteTopic(c, after, 1, next.versionKey, item), /已变更/)
+  const revision = notes.topicSource(c, before, 0).versionKey
+  assert.throws(() => notes.quoteTopic(c, after, 0, revision, item), /已引用/)
+})
+
+test('M81 · 项目重读阻止旧版、异公司、撤权、正在发言和重复引用，摘要不截断字符', () => {
+  const people = ['lead', 'editor', 'secretary', 'designer'].map((id) => ({
+    id,
+    name: id,
+    dept: id,
+  }))
+  const c = { id: 'company', staff: people }
+  const project = {
+    id: 'paper',
+    created: 10,
+    goal: '核实时间',
+    stage: 'meeting',
+    round: 1,
+    members: Object.fromEntries(people.map((person) => [person.id, person])),
+    posts: [{ by: 'lead', text: '待复核', time: 11 }],
+  }
+  const source = notes.chatSource(c, project)
+  const item = {
+    id: 'run',
+    owner: 'editor',
+    result: '📖'.repeat(300),
+    origin: { ...source.origin, version: 'e'.repeat(64) },
+  }
+  const quote = (company, target) => notes.quoteChat(company, target, source.versionKey, item)
+  assert.throws(() => quote({ ...c, id: 'other' }, project), /已变更/)
+  assert.throws(() => quote({ ...c, m17: { suspended: ['editor'] } }, project), /已变更/)
+  assert.throws(() => quote(c, { ...project, reply: { id: 'busy' } }), /等待/)
+  assert.throws(() => quote(c, { ...project, stage: 'writing' }), /仅可查看/)
+  const full = {
+    ...project,
+    posts: Array.from({ length: 30 }, () => ({ by: 'CEO', text: '意见' })),
+  }
+  assert.throws(() => quote(c, full), /留言已满/)
+  assert.equal(full.posts.length, 30)
+  assert.throws(
+    () => quote(c, { ...project, posts: [{ ...project.posts[0], text: '已更改' }] }),
+    /已变更/,
+  )
+  assert.equal(project.posts.length, 1)
+  quote(c, project)
+  const excerpt = project.posts.at(-1).text
+  assert.ok(excerpt.length <= 260 && excerpt.endsWith('…'))
+  assert.equal(excerpt.isWellFormed(), true)
+  assert.throws(() => quote(c, project), /已引用/)
+})
+
+test('M81 · 议题已变更或已拍板时拒绝写回，CEO 意见仍有限额', () => {
+  const person = { id: 'lead', name: '小满', role: '编辑' }
+  const c = { id: 'company', staff: [person] }
+  const m = {
+    id: 'room',
+    created: 1,
+    members: [person],
+    issues: [{ title: '时间', posts: [] }],
+    evidence: [{ line: 1, text: '待定' }],
+  }
+  const source = notes.topicSource(c, m, 0)
+  const item = {
+    id: 'run',
+    owner: 'lead',
+    result: citation,
+    origin: { ...source.origin, version: 'a'.repeat(64) },
+  }
+  const write = () => notes.quoteTopic(c, m, 0, source.versionKey, item)
+  m.issues[0].posts.push({ text: '补充意见', by: '' })
+  assert.throws(write, /已变更/)
+  m.issues[0].resolution = { note: '暂缓' }
+  assert.throws(write, /已有决定/)
+  delete m.issues[0].resolution
+  m.issues[0].posts = Array.from({ length: 8 }, () => ({ by: '', text: '意见' }))
+  assert.throws(write, /8 条/)
+  assert.equal(m.issues[0].posts.length, 8)
+})

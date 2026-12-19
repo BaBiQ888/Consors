@@ -39,14 +39,20 @@ export function budgetedDecision({
       throw unsent('模型路由或费用配置已变化，未发送。请重新授权。')
     const memory = checkedMemory(() => readMemory?.({ key, state, task }))
     const experienceText = readExperience?.({ key, root, task })
-    return { revision, pin: grant.value, memory, experienceText }
+    // A child decision belongs to the same project/meeting budget as the
+    // root. Keep the root order id for deduplication across all its steps.
+    const origin = root.origin
+    const target = origin?.version && ['chat', 'revision', 'meeting', 'schedule'].includes(origin.kind)
+      ? origin.id
+      : task.root
+    return { revision, pin: grant.value, memory, experienceText, target }
   }
   return async function decide({ key, employee, task, tools, signal, verify }) {
     if (task.engine === 'local') return choose({ employee, task, tools, signal })
     const [client, company] = JSON.parse(key)
     let settle, denial, decision
     try {
-      const { revision, pin, memory, experienceText } = prepare(key, employee, task, verify)
+      const { revision, pin, memory, experienceText, target } = prepare(key, employee, task, verify)
       decision = await choose({
         employee,
         task,
@@ -69,6 +75,7 @@ export function budgetedDecision({
               client,
               company,
               root: task.root,
+              target,
               owner: task.owner,
               call: task.pending.id,
               alias: employee.profile.model || settings.model,

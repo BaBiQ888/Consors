@@ -33,7 +33,8 @@ export function renderPage(html, session) {
       ? ['duty', 'harness'].filter((name) => session.agentRuntime.includes(name))
       : []
     const runtime = sources.length ? ' data-agent-runtime="' + sources.join(' ') + '"' : ''
-    tags.push('<meta name="consors-duty" data-token="' + token + '"' + runtime + '>')
+    const entries = session.entryWork === 1 ? ' data-entry-work="1"' : ''
+    tags.push('<meta name="consors-duty" data-token="' + token + '"' + runtime + entries + '>')
   }
   return html
     .replace("connect-src 'none'", "connect-src 'self'")

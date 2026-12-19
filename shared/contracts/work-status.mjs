@@ -20,13 +20,19 @@ export const workOrigins = Object.freeze({
   revision: '项目返工',
   chat: '项目群聊',
   meeting: '智能会议',
+  team: '团队协作',
+  schedule: '周期任务',
 })
 export function validWorkOrigin(value) {
   return (
     !!value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    Object.keys(value).length === 2 &&
+    Object.keys(value).every((k) => ['kind', 'id', 'version', 'topic'].includes(k)) &&
+    (!Object.hasOwn(value, 'version') ||
+      (typeof value.version === 'string' && /^[a-f0-9]{64}$/.test(value.version))) &&
+    (!Object.hasOwn(value, 'topic') ||
+      (value.kind === 'meeting' && Number.isInteger(value.topic) && value.topic >= 0 && value.topic <= 3)) &&
     Object.hasOwn(value, 'kind') &&
     Object.hasOwn(value, 'id') &&
     typeof value.kind === 'string' &&

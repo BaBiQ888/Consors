@@ -11,6 +11,7 @@
 | 让同事分工、复核并解决分歧 | [团队派工](guides/team.md) · [协商示例](M74.md) · [保存个人经验](M75.md) · [管理长期记忆](M79.md) |
 | 开选题会、批注返工、验收文件 | [会议与审稿](guides/projects.md) · [交付包](M66.md) |
 | 接入模型、限制花费、找回后台任务 | [模型与预算](guides/models.md) · [跨入口执行与恢复](M80.md) |
+| 直接让员工处理工作、验收和采用交稿 | [私聊、团队、会议、项目、群聊与周期计划](M81.md) |
 | 导出公司、换设备、恢复备份 | [存档与同步](guides/storage.md) |
 | 配置集中数据库、迁移和部署 | [数据库选择与迁移](guides/postgres.md) · [部署独立同步站](guides/team-deploy.md) · [浏览器数据归属](architecture/browser-storage.md) |
 
