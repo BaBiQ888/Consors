@@ -4,6 +4,7 @@ import type { OpenWorkScope, OpenWorkCommand } from '../modules/employees/applic
 import type { CommandService } from '../modules/runtime/commands.ts'
 import type { StorageDomain } from '../infrastructure/storage/config.ts'
 import type { Operation, Arguments, WorkerResponse } from './worker-protocol.ts'
+import { emitDiagnostic, monitorPeriod, queueLimits } from './diagnostics.ts'
 import { Worker } from 'node:worker_threads'
 import { leaseDatabases } from '../infrastructure/storage/postgres.ts'
 import { adaptersFor } from '../modules/tools/local-adapters.ts'
@@ -25,8 +26,10 @@ export function launchGroup(env: Environment, domains: ['hosted' | 'cloud'], set
 export async function launchGroup(env: Environment, domains: StorageDomain[], settings?: GatewaySettings, prefix?: string): Promise<Group & ({ cloud: CloudService } | { duty: CommandService; harness: Harness })> {
   const domain = domains[0]
   const office = domain === 'employees'
+  const period = monitorPeriod(env)
+  if (office) queueLimits(env)
   const allow = office
-    ? /^CONSORS_(?:TOOL_|CONNECTORS$|INPUT_PER_MILLION$|OUTPUT_PER_MILLION$)/
+    ? /^CONSORS_(?:MONITOR_MS$|QUEUE_(?:ACTIVE|WAITING|OWNER|SPACE|WAIT_MS)$|TOOL_|CONNECTORS$|INPUT_PER_MILLION$|OUTPUT_PER_MILLION$)/
     : /^CONSORS_(?:CLOUD_INVITE$|STRIPE_)/
   const workerEnv = Object.fromEntries(Object.entries(env).filter(([name]) => allow.test(name)))
   const active = new Map<number, { finish(error?: Error, result?: unknown): void }>()
@@ -38,14 +41,22 @@ export async function launchGroup(env: Environment, domains: StorageDomain[], se
     closing: Promise<void> | undefined,
     sequence = 0,
     starting = true
+  let sampling: NodeJS.Timeout | undefined
+  function reportPool() {
+    try {
+      emitDiagnostic({ type: 'postgres.pool', at: Date.now(), group: domain, ...leases.health() })
+    } catch { /* Do not interrupt a lease on a log error. */ }
+  }
   function fail() {
     if (closing || !worker) return
+    if (period) reportPool()
     console.error('PostgreSQL 后台连接中断，请检查工作状态并重启服务。')
     stopped.resolve()
     void close()
   }
   function close() {
     if (closing) return closing
+    clearInterval(sampling)
     closing = (async () => {
       if (starting) ready.reject(unavailable())
       for (const call of active.values()) call.finish(unavailable())
@@ -94,6 +105,11 @@ export async function launchGroup(env: Environment, domains: StorageDomain[], se
     const timer = setTimeout(fail, 60000)
     try {
       await ready.promise
+      if (period && !closing) {
+        reportPool()
+        sampling = setInterval(reportPool, period)
+        sampling.unref()
+      }
     } finally {
       clearTimeout(timer)
     }

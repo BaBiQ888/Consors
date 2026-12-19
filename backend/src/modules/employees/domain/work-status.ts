@@ -36,6 +36,7 @@ interface WorkItem {
   target?: string
   origin?: WorkOrigin
   progress?: string
+  trace?: string
 }
 
 const labels: Record<string, string> = {

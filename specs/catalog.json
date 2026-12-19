@@ -3301,6 +3301,110 @@
         "A147",
         "A148"
       ]
+    },
+    "M91": {
+      "domain": "平台基础设施",
+      "related": [
+        "M79.5",
+        "M85",
+        "M90"
+      ],
+      "story": "我需要限制数据库连接占用，在服务掉线时停止写入，恢复后能核对锁和未决回执，避免同一员工的工作被再次发送。",
+      "boundary": "每个存储域持有一条固定连接，探测不进入业务事务。故障时停止相应组，恢复须先核账和确认旧锁释放。",
+      "title": "原生 PostgreSQL、连接池与故障恢复",
+      "folder": "specs/091-m91/",
+      "scope": "限制连接、空闲探测、故障停写和恢复演练",
+      "state": "部分验证",
+      "files": [
+        "backend/src/bootstrap/postgres-services.ts",
+        "backend/src/infrastructure/storage/config.ts",
+        "backend/src/infrastructure/storage/postgres.ts",
+        "backend/src/infrastructure/storage/pinned-session.ts",
+        "backend/src/infrastructure/storage/database.ts"
+      ],
+      "tests": [
+        "tests/postgres-health.test.mjs",
+        "tests/postgres-recovery.test.mjs"
+      ],
+      "criteria": [
+        "A149",
+        "A150"
+      ]
+    },
+    "M92": {
+      "domain": "员工与决策",
+      "related": [
+        "M76",
+        "M80",
+        "M84",
+        "M91"
+      ],
+      "story": "某家公司一次提交大量任务时，我仍希望另一家公司的员工能及时开始工作，排队过期也不导致已执行的操作被重复派发。",
+      "boundary": "在单写服务内按空间与员工轮转，等待时限只约束未开始的工作。运行中不抢占，已发请求以原有回执为准。",
+      "title": "异步任务队列、调度公平性与并发治理",
+      "folder": "specs/092-m92/",
+      "scope": "空间与员工轮转、背压、取消和排队接管",
+      "state": "本机通过",
+      "files": [
+        "backend/src/bootstrap/wiring.ts",
+        "backend/src/modules/employees/application/sessions.ts",
+        "backend/src/modules/runtime/kernel.ts",
+        "backend/src/modules/employees/application/session-queue.ts",
+        "backend/src/modules/employees/application/scheduler.ts",
+        "backend/src/bootstrap/diagnostics.ts"
+      ],
+      "tests": [
+        "tests/session-fairness.test.mjs",
+        "tests/duty-concurrency.test.mjs",
+        "tests/unified-sessions.test.mjs",
+        "tests/scheduler-leases.test.mjs",
+        "tests/wake-integrity.test.mjs",
+        "tests/runtime-harness.test.mjs"
+      ],
+      "criteria": [
+        "A151",
+        "A152"
+      ]
+    },
+    "M93": {
+      "domain": "质量与观测",
+      "related": [
+        "M76",
+        "M85",
+        "M91",
+        "M92"
+      ],
+      "story": "一张工单迟迟没有结果，我需要从工作状态定位排队耗时、执行失败和资源变化，并确认告警是否已恢复。",
+      "boundary": "按需启用进程内脱敏观测，只输出有限窗口和计数，不改变计费或重试。隔离短测与连续七天的稳定性验证分开记录。",
+      "title": "可观测性、内存治理、性能分析与告警",
+      "folder": "specs/093-m93/",
+      "scope": "工单定位、分位延迟、资源趋势和告警恢复",
+      "state": "部分验证",
+      "files": [
+        "backend/src/modules/runtime/kernel.ts",
+        "backend/src/modules/employees/application/scheduler.ts",
+        "backend/src/bootstrap/wiring.ts",
+        "backend/src/infrastructure/observability/monitor.ts",
+        "backend/src/bootstrap/diagnostics.ts",
+        "backend/src/bootstrap/postgres-services.ts",
+        "backend/src/modules/employees/runtime.ts",
+        "backend/src/modules/employees/application/work-status.ts",
+        "backend/src/modules/employees/domain/work-status.ts",
+        "frontend/modules/employees/hooks/useWorkStatus.ts",
+        "frontend/modules/employees/views/WorkStatus.tsx",
+        "scripts/monitor-soak.mjs"
+      ],
+      "tests": [
+        "tests/office-diagnostics.test.mjs",
+        "tests/work-status-desk.test.mjs",
+        "tests/runtime-monitor.test.mjs",
+        "tests/monitor-soak.test.mjs"
+      ],
+      "criteria": [
+        "A153",
+        "A154",
+        "A155"
+      ]
     }
   },
   "evidence": {
@@ -4635,6 +4739,69 @@
       "gap": "原生 PostgreSQL 临时实例在 initdb 阶段被拒绝分配共享内存。需独立临时库运行员工域和跨库导入",
       "scenario": "记忆存储升级与迁移",
       "condition": "SQLite 旧目录原位升级，保留原标识、权限版本、来源和索引，失败回滚。原生 PostgreSQL 复验员工库及跨库导入并检查独立性"
+    },
+    "A149": {
+      "file": "M91-M91.md",
+      "id": "M91",
+      "state": "本机通过",
+      "proof": "[连接池受控驱动](../../tests/postgres-health.test.mjs)覆盖组上限、事务内跳过探测、探测与写入竞争、失锁、主动关停和故障释放。",
+      "gap": "模拟驱动不代表原生数据库",
+      "scenario": "连接限额与空闲探测",
+      "condition": "池上限不足时拒绝启动，探测避开事务，锁失效或探测失败时关闭连接、停止写入且不透明重试"
+    },
+    "A150": {
+      "file": "M91-M91.md",
+      "id": "M91",
+      "state": "部分验证",
+      "proof": "[恢复演练](../../tests/postgres-recovery.test.mjs)已核对隔离门禁和 SQLite 两次重启的回执不重复。",
+      "gap": "原生 PostgreSQL 双进程争锁、断流、索引查询、备份还原与重启接管仍需独立实例",
+      "scenario": "原生争用与备份恢复",
+      "condition": "两个进程不能同时获得同一员工域写入权，断流后核对锁、重启和还原的会话、索引、用量及未决回执不重复"
+    },
+    "A151": {
+      "file": "M92-M92.md",
+      "id": "M92",
+      "state": "本机通过",
+      "proof": "[排队](../../tests/session-fairness.test.mjs)与[跨入口](../../tests/unified-sessions.test.mjs)验证公司和员工轮转、积压时低频工作、同人互斥和分级背压。",
+      "gap": "本机有限负载，未覆盖生产到达率",
+      "scenario": "公司和员工公平轮转",
+      "condition": "积压时低频空间仍可执行，同人决策互斥、不同员工可并行，达到全局、空间或员工上限时提供背压"
+    },
+    "A152": {
+      "file": "M92-M92.md",
+      "id": "M92",
+      "state": "本机通过",
+      "proof": "[排队租约](../../tests/scheduler-leases.test.mjs)验证超时重取、迟到回调拦截、退避、停止清理与不重发。[内核](../../tests/runtime-harness.test.mjs)核对已发请求的恢复边界。",
+      "gap": "接管限定单写服务的未开始轮次，多进程恢复另见 A150",
+      "scenario": "排队到期、取消与接管",
+      "condition": "未开始的申请过期后可重新领取，迟到回调无效。停止和关停清除等待监听，未知外部回执不得自动重发"
+    },
+    "A153": {
+      "file": "M93-M93.md",
+      "id": "M93",
+      "state": "本机通过",
+      "proof": "[办公服务](../../tests/office-diagnostics.test.mjs)与[状态界面](../../tests/work-status-desk.test.mjs)验证日志定位、重启更新、旧响应兼容、失败与日志故障隔离。",
+      "gap": "未在正式部署环境测试日志收集器",
+      "scenario": "按工单定位耗时与错误",
+      "condition": "授权工作状态可与本进程脱敏诊断匹配，重启编号失效，不输出业务正文和密钥，诊断失败不改变工作回执"
+    },
+    "A154": {
+      "file": "M93-M93.md",
+      "id": "M93",
+      "state": "本机通过",
+      "proof": "[有界窗口](../../tests/runtime-monitor.test.mjs)与[告警短测](../../tests/monitor-soak.test.mjs)验证分位、资源、异常去重和恢复，结束时排空队列。",
+      "gap": "本机短样本不能作为容量承诺",
+      "scenario": "资源采样与告警恢复",
+      "condition": "在有界窗口内跟踪等待和总延迟分位、内存、连接、计时器及磁盘。注入积压触发告警并在排空后恢复"
+    },
+    "A155": {
+      "file": "M93-M93.md",
+      "id": "M93",
+      "state": "部分验证",
+      "proof": "[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。",
+      "gap": "尚无连续七天无缺口的完整数据和趋势复核",
+      "scenario": "连续七天趋势",
+      "condition": "在隔离环境获得七天连续采样，核对资源增长和告警变化，运行中止、时钟异常或缺采不得记作完整通过"
     }
   }
 }

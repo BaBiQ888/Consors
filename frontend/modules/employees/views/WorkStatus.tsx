@@ -86,6 +86,7 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
                 </div>
                 <div className="hr-meta">
                   {row.source === 'harness' ? '工作单' : '值班回执'} <code>{row.id}</code>
+                  {row.trace && <span> · 诊断编号 <code>{row.trace}</code></span>}
                   {row.root !== row.id && (
                     <>
                       {' '}

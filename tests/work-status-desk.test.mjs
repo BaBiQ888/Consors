@@ -387,3 +387,13 @@ test('M76 只在首屏串行轮询，隐藏时停表，超时后拒收迟到回�
   assert.equal(timers.size, 0)
   assert.equal(ui.calls.length, 4)
 })
+
+test('M93 诊断编号可与日志对照，拒绝夹带无效字段的定位码', async (t) => {
+  const trace = 'e'.repeat(32)
+  const ui = await uiFor(t, (_, n) => page([item('writer', { trace: n === 1 ? trace : '敏感正文' })]))
+  await ui.open()
+  await until(() => status(ui).includes(trace))
+  await ui.click('刷新首屏', '.hr-status button')
+  await until(() => status(ui).includes('未能更新工作状态'))
+  assert.doesNotMatch(status(ui), /敏感正文/)
+})

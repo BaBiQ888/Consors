@@ -6,6 +6,9 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M93 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/093-m93) | 工单定位、资源告警与隔离观测 | [设计](../../specs/093-m93/plan.md) · [复验](../acceptance/M93-M93.md) |
+| [M92 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/092-m92) | 公平调度和排队租约 | [设计](../../specs/092-m92/plan.md) · [复验](../acceptance/M92-M92.md) |
+| [M91 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/091-m91) | 数据库连接上限与故障恢复 | [设计](../../specs/091-m91/plan.md) · [复验](../acceptance/M91-M91.md) |
 | [M89 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/089-m89) | 协作异议、取舍与局部改派 | [设计](../../specs/089-m89/plan.md) · [复验](../acceptance/M89-M89.md) |
 | [M90 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/090-m90) | 分层授权记忆、检索与更正 | [设计](../../specs/090-m90/plan.md) · [复验](../acceptance/M90-M90.md) |
 | [M88 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/088-m88) | 自主执行选择、目标与主管派工、按单补证和跨入口验证 | [使用说明](../M88.md) · [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/M88-M88.md) |

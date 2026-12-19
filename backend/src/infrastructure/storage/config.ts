@@ -70,3 +70,19 @@ export function connectionOptions(env: Environment) {
     throw Error('PostgreSQL 连接配置无效，请检查地址、TLS 和密码文件。')
   }
 }
+
+// One session is pinned for the lifetime of each domain. Never queue a
+// startup lease behind another one that cannot be returned until shutdown.
+export function poolLimits(env: Environment, domains: number) {
+  const read = (name: string, fallback: number, min: number, max: number) => {
+    const raw = env[name]
+    if (raw === undefined) return fallback
+    if (!/^[1-9][0-9]{0,5}$/.test(raw) || +raw < min || +raw > max)
+      throw Error(name + ' 必须为 ' + min + ' 至 ' + max + ' 的整数。')
+    return Number(raw)
+  }
+  return {
+    max: read('CONSORS_PG_POOL_MAX', domains, domains, 64),
+    probeMs: read('CONSORS_PG_PROBE_MS', 15000, 1000, 300000),
+  }
+}

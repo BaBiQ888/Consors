@@ -8,6 +8,13 @@ export interface SessionPort<Session> {
   withLane<T>(turn: Turn, work: () => T | PromiseLike<T>): Promise<T>
 }
 
+export type WorkIdentity = Pick<Turn, 'source' | 'space' | 'owner' | 'id'>
+export type ObserveTurn = (event: WorkIdentity & {
+  elapsedMs: number
+  waitMs: number
+  failed: boolean
+}) => void
+
 interface RecoveryState {
   sent: boolean
   settled: boolean
@@ -38,7 +45,7 @@ function sync<T>(fn: () => T): T {
 
 export class RuntimeKernel<Session> {
   readonly #sessions?: SessionPort<Session>
-  constructor(sessions?: SessionPort<Session>) {
+  constructor(sessions?: SessionPort<Session>, private readonly observeTurn?: ObserveTurn) {
     this.#sessions = sessions
   }
 
@@ -62,9 +69,13 @@ export class RuntimeKernel<Session> {
     }
   }
 
-  readonly turn = <T>(input: Turn, work: (session?: Session) => T | Promise<T>, guard?: () => unknown) => {
+  readonly turn = <T>(input: Turn, work: (session?: Session, markFailed?: () => void) => T | Promise<T>, guard?: () => unknown) => {
     const turn = { version: runtimeVersion, ...input }
     if (!validTurn(turn)) deny()
+    const observe = this.observeTurn
+    const queued = observe ? performance.now() : 0
+    let started: number | undefined
+    let failedCall = false
     let checked = false
     function check() {
       turn.signal?.throwIfAborted()
@@ -72,17 +83,35 @@ export class RuntimeKernel<Session> {
       checked = true
     }
     function execute(session?: Session) {
+      if (observe) started = performance.now()
       check()
-      return work(session)
+      // A model failure can be converted to a durable reconciliation state.
+      // Report the failure without turning that receipt into a rejected job.
+      return observe ? work(session, () => { failedCall = true }) : work(session)
     }
     if (!this.#sessions) return execute()
     // Autonomous orders advance their own session inside the work-order transaction.
-    return turn.source === 'duty'
+    const pending = turn.source === 'duty'
       ? this.#sessions.run(turn, execute, check)
       : this.#sessions.withLane(turn, execute)
+    if (!observe) return pending
+    const { source, space, owner, id } = turn
+    function report(failed: boolean) {
+      const end = performance.now()
+      try {
+        observe?.({ source, space, owner, id, failed, elapsedMs: end - queued,
+          waitMs: (started ?? end) - queued })
+      } catch {
+        // A diagnostic sink cannot change a business receipt.
+      }
+    }
+    return pending.then(
+      (result) => { report(failedCall); return result },
+      (error: unknown) => { report(true); throw error },
+    )
   }
 }
 
-export function createKernel<Session>(sessions?: SessionPort<Session>) {
-  return new RuntimeKernel(sessions)
+export function createKernel<Session>(sessions?: SessionPort<Session>, observeTurn?: ObserveTurn) {
+  return new RuntimeKernel(sessions, observeTurn)
 }

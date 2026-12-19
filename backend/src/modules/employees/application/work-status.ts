@@ -1,3 +1,5 @@
+import type { WorkIdentity } from '../../runtime/kernel.ts'
+import { spaceOf } from './sessions.ts'
 import type { DutyPort } from '../model-ports.ts'
 import type { EmployeeStore } from './employee-store.ts'
 import type { EmployeeCommand } from './ports.ts'
@@ -22,8 +24,11 @@ function position(value: unknown): value is Position | undefined {
 export function workStatusReader(
   store: Pick<EmployeeStore, 'workStatus'> & Partial<Pick<EmployeeStore, 'workStatusRevision'>>,
   duty?: Pick<DutyPort, 'workStatusRevision' | 'workStatus'>,
+  correlate?: (job: WorkIdentity) => string,
 ) {
   const secret = randomBytes(32)
+  // Correlation is local to a process. Expire old status pages on restart.
+  const epoch = correlate ? randomBytes(16).toString('hex') : undefined
   const sign = (body: string) => createHmac('sha256', secret).update(body).digest('base64url')
   function encode(value: { revision: string; positions: Positions }) {
     const body = Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -61,7 +66,7 @@ export function workStatusReader(
     const query = { client, company, owner, limit: limit + 1 }
     const a = duty.workStatusRevision(query)
     const b = store.workStatusRevision(key)
-    const revision = hash([1, key, owner, limit, a, b])
+    const revision = hash([1, key, owner, limit, a, b, ...(epoch ? [epoch] : [])])
     const base = { version: 1, revision }
     if (ifRevision === revision) return { ...base, unchanged: true }
     const positions = resume(cursor, revision)
@@ -75,9 +80,11 @@ export function workStatusReader(
       ...orders.items.map((row) => describeWork('harness', row)),
     ].sort(compareWork)
     const items = merged.slice(0, limit)
+    const space = correlate ? spaceOf(key) : undefined
     for (const row of items) {
       check(!owner || row.owner === owner, '员工状态不匹配。')
       positions[row.source] = workPosition(row)
+      if (space && correlate) row.trace = correlate({ space, source: row.source, owner: row.owner, id: row.id })
     }
     const more = merged.length > limit
     return { ...base, items, more, nextCursor: more ? encode({ revision, positions }) : null }

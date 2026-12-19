@@ -1,5 +1,6 @@
 import type { GatewaySettings } from '../application/gateway-ports.ts'
 import type { PostgresDatabase } from '../infrastructure/storage/database.ts'
+import { queueLimits, observeOffice, monitorPeriod } from './diagnostics.ts'
 import { createKernel } from '../modules/runtime/kernel.ts'
 import { join } from 'node:path'
 import { openDuty, rates } from '../modules/workforce/index.ts'
@@ -19,9 +20,12 @@ interface Wiring {
 // The SQLite service and PostgreSQL workers share the same domain wiring.
 // In particular there is one session queue for both duty and autonomous work.
 export function openOffice({ own, env, settings, dir = '', databases = {} }: Wiring & { settings: GatewaySettings }) {
+  const limits = queueLimits(env)
+  const period = monitorPeriod(env)
   const store = own(openEmployeeRepository(join(dir, 'harness.sqlite'), databases.employees))
-  const sessions = own(createSessions(store.sessionStore))
-  const kernel = createKernel(sessions)
+  const sessions = own(createSessions(store.sessionStore, limits))
+  const monitor = period ? own(observeOffice(period, sessions, databases.employees ? undefined : dir)) : undefined
+  const kernel = createKernel(sessions, monitor?.record)
   const duty = own(
     openDuty({
       path: join(dir, 'duty.sqlite'),
@@ -32,7 +36,7 @@ export function openOffice({ own, env, settings, dir = '', databases = {} }: Wir
       prices: rates(env),
     }),
   )
-  const harness = own(openHarness({ store, sessions, kernel, settings, duty, env }))
+  const harness = own(openHarness({ store, sessions, kernel, settings, duty, env, correlate: monitor?.correlate }))
   duty.connectSchedule(harness)
   return { duty, harness }
 }

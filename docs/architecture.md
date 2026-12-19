@@ -1,6 +1,10 @@
-# Consors 0.94 · 从入口到数据落点
+# Consors 0.95 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M90 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M93 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M91–M93 运行基础设施
+
+[数据库层](../specs/091-m91/plan.md)按域持锁，失去连接停止运行组。[统一队列](../specs/092-m92/plan.md)只在待执行阶段回收过期位置。[运行观测](../specs/093-m93/plan.md)从执行内核读取耗时，由装配层提供脱敏编号和可选采样。见[数据库](M91.md)、[限额](M92.md)和[诊断](M93.md)。
 
 ## M89 自主协商与 M90 长期记忆
 

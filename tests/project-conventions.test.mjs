@@ -28,6 +28,7 @@ test('维护入口 · 默认仅列出帮助，启动和专项验收映射到独�
   assert.equal(help.status, 0, help.stderr)
   assert.equal(help.stdout, make('help').stdout)
   const targets = {
+    'monitor-soak': 'scripts/monitor-soak.mjs --seconds=2 --interval-ms=250 --inject',
     dev: 'scripts/develop.mjs',
     frontend: 'frontend/start.mjs',
     backend: 'backend/dist/start.js --api-only',
@@ -55,6 +56,7 @@ test('维护入口 · 默认仅列出帮助，启动和专项验收映射到独�
   }
   assert.notEqual(make('-n', '-j4', 'test', 'check-harness').status, 0)
   assert.notEqual(make('-n', 'check-harness', 'check-delivery').status, 0)
+  assert.notEqual(make('-n', 'test', 'monitor-soak').status, 0)
 })
 
 test('维护入口 · 分包只列实际入口，文件和正则原样交给单模块校验器', optional, (t) => {

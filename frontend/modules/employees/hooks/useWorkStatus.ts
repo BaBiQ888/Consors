@@ -25,6 +25,7 @@ type Item = {
   updated: number
   target?: string
   progress?: string
+  trace?: string
   origin?: { kind: string; id: string }
 }
 type Page = { revision: string; items: Item[]; nextCursor: string | null; page: number }
@@ -48,6 +49,7 @@ function project(row: Item, owner?: string) {
     next,
     updated,
     progress,
+    trace,
     origin,
     target,
   } = row
@@ -63,6 +65,7 @@ function project(row: Item, owner?: string) {
     updated < 0 ||
     updated > 8640000000000000 ||
     (target !== undefined && !validId(target)) ||
+    (trace !== undefined && (typeof trace !== 'string' || !/^[a-f0-9]{32}$/.test(trace))) ||
     (progress !== undefined && !validText(progress)) ||
     (origin !== undefined && !validWorkOrigin(origin))
   )
@@ -80,6 +83,7 @@ function project(row: Item, owner?: string) {
     next,
     updated,
     progress,
+    ...(trace ? { trace } : {}),
     target,
     origin: origin && { kind: origin.kind, id: origin.id },
   }

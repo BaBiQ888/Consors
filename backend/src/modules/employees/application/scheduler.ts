@@ -63,6 +63,11 @@ type WaitingTurn = Pick<WorkTask, 'id' | 'owner' | 'root'> & {
   version?: string
   revision?: number
 }
+type RetryBatch = {
+  ids: Set<string>
+  delay: number
+  timer?: NodeJS.Timeout
+}
 type Detail = Omit<HistoryEntry, 'type' | 'at' | 'text'>
 
 // An adapter may report only one side of a failed request. Preserve the
@@ -79,7 +84,7 @@ function failureUsage(error: unknown): Usage | undefined {
 export class EmployeeScheduler implements SchedulerPort {
   readonly #scheduled = new Set<string>()
   readonly #waiting = new Map<AbortController, WaitingTurn>()
-  readonly #retry = new Map<string, NodeJS.Timeout>()
+  readonly #retry = new Map<string, RetryBatch>()
   readonly #kernel: EmployeeKernel
   readonly #calls: ReturnType<typeof trackCalls>
   readonly #wakes: ReturnType<typeof wakeClock>
@@ -275,7 +280,7 @@ export class EmployeeScheduler implements SchedulerPort {
     } else return this.#startTool(key, state, task, call, tool)
     this.#save(key, state)
   }
-  #think(key: string, state: WorkState, task: WorkTask) {
+  #think(key: string, state: WorkState, task: WorkTask, markFailed?: () => void) {
     if (expireInvitation(state, task, this.#complete)) return this.#save(key, state)
     const employee = current(state, task)
     if (!employee || !granted(state, task)) {
@@ -359,6 +364,7 @@ export class EmployeeScheduler implements SchedulerPort {
       (signal, current) =>
         this.#services.decide({ ...input, signal, key, wakeDeadline, verify: (snapshot) => !!current(snapshot) }),
       (fresh, target, answer, err, valid) => {
+        if (err || !answer || !valid) markFailed?.()
         if (record(err) && err.unsent === true) {
           if (valid && expireInvitation(fresh, target, this.#complete)) return this.#save(key, fresh)
           this.#complete(
@@ -396,77 +402,109 @@ export class EmployeeScheduler implements SchedulerPort {
     )
   }
 
-  #drain(key: string) {
-    const state = this.#services.store.read(key)
-    const now = Date.now()
-    if (!state) {
-      this.#wakes.schedule(key, [], now)
-      return this.#deadlines.schedule(key, [], now)
+  // Only a rejected, unclaimed lane request can be retried. Keep identifiers
+  // rather than the task graph, and coalesce admissions in the same space.
+  #defer(key: string, id: string, previous: number) {
+    const pending = this.#retry.get(key)
+    if (pending) {
+      pending.ids.add(id)
+      return
     }
-    const expired = new Set<string>()
-    for (const task of state.tasks) {
-      if (task.wake && (task.wake.expires <= now || !validBinding(state, task))) {
-        this.#complete(state, task, task.wake.expires <= now ? '等待事件已超时，请核对后再继续。' : changed)
-        expired.add(task.id)
-      } else if (task.phase === 'queued' && expireInvitation(state, task, this.#complete, now))
-        expired.add(task.id)
-    }
-    if (expired.size) this.#services.store.write(key, state)
-    const ready = this.#wakes.schedule(key, state.tasks, now)
-    // A queued turn can still be waiting behind a different entry. Release
-    // the lane request on quiet, expiry or replacement of its subscription.
-    for (const [controller, entry] of this.#waiting) {
-      if (entry.key !== key) continue
-      const task = find(state, entry.id)
-      if (expired.has(entry.id) || (task?.wake && (!ready(task) ||
-          task.wake.version !== entry.version || task.wake.revision !== entry.revision)))
-        controller.abort()
-    }
-    this.#deadlines.schedule(key, state.tasks, now)
-    const occupied = this.#calls.occupied(key)
-    for (const entry of this.#waiting.values()) if (entry.key === key) occupied.add(entry.owner)
-    for (const { id, owner, root, wake } of selectReady(state, occupied, ready)) {
-      const version = wake?.version
-      const revision = wake?.revision
-      if (this.#closed) return
-      const start = () => {
-        if (this.#closed) return
+    const delay = Math.min(2400, previous ? previous * 2 : 150)
+    const batch: RetryBatch = { ids: new Set([id]), delay }
+    batch.timer = setTimeout(() => {
+      if (this.#retry.get(key) !== batch) return
+      delete batch.timer
+      this.kick(key)
+    }, delay).unref()
+    this.#retry.set(key, batch)
+  }
+
+  #withdraw(controller: AbortController) {
+    this.#waiting.delete(controller)
+    controller.abort()
+  }
+
+  async #request(entry: WaitingTurn, previous: number) {
+    const { key, owner, root, id, version, revision } = entry
+    const controller = new AbortController()
+    const { signal } = controller
+    this.#waiting.set(controller, entry)
+    try {
+      const turn: Turn = { source: 'harness', space: spaceOf(key), owner, id, kind: 'harness', signal }
+      await this.#kernel.turn(turn, (_session, markFailed) => {
+        // Consume the lease before reading or mutating durable work. A late
+        // callback cannot borrow the replacement's lane, even for the same id.
+        if (this.#closed || signal.aborted || !this.#waiting.delete(controller)) return
         const fresh = this.#services.store.read(key)
         const task = fresh && find(fresh, id)
         if (fresh && task?.phase === 'queued' && task.owner === owner && task.root === root &&
             task.wake?.version === version && task.wake?.revision === revision &&
             (!task.wake || (wakeReadiness(fresh.tasks, Date.now())(task) &&
               validBinding(fresh, task))))
-          return this.#think(key, fresh, task)
+          return this.#think(key, fresh, task, markFailed)
+      })
+    } catch (error) {
+      if (this.#closed || signal.aborted) return
+      if (!this.#waiting.has(controller) || !record(error) || error.code !== 'LANE_BUSY')
+        return this.#onError(error)
+      this.#withdraw(controller)
+      this.#defer(key, id, previous)
+      return
+    } finally {
+      this.#waiting.delete(controller)
+    }
+    this.kick(key)
+  }
+
+  #drain(key: string) {
+    const state = this.#services.store.read(key)
+    const now = Date.now()
+    const retry = this.#retry.get(key)
+    if (!state) {
+      for (const [controller, entry] of this.#waiting)
+        if (entry.key === key) this.#withdraw(controller)
+      clearTimeout(retry?.timer)
+      this.#retry.delete(key)
+      this.#wakes.schedule(key, [], now)
+      return this.#deadlines.schedule(key, [], now)
+    }
+    let expired = false
+    for (const task of state.tasks) {
+      if (task.wake && (task.wake.expires <= now || !validBinding(state, task))) {
+        this.#complete(state, task, task.wake.expires <= now ? '等待事件已超时，请核对后再继续。' : changed)
+        expired = true
+      } else if (task.phase === 'queued' && expireInvitation(state, task, this.#complete, now))
+        expired = true
+    }
+    if (expired) this.#services.store.write(key, state)
+    const ready = this.#wakes.schedule(key, state.tasks, now)
+    // A queued turn can still be waiting behind a different entry. Release
+    // the lane request on quiet, expiry or replacement of its subscription.
+    for (const [controller, entry] of this.#waiting) {
+      if (entry.key !== key) continue
+      const task = find(state, entry.id)
+      if (!task || !ready(task) || task.owner !== entry.owner || task.root !== entry.root ||
+          task.wake?.version !== entry.version || task.wake?.revision !== entry.revision)
+        this.#withdraw(controller)
+    }
+    this.#deadlines.schedule(key, state.tasks, now)
+    if (retry) {
+      const eligible = new Set(state.tasks.filter(ready).map((task) => task.id))
+      for (const id of retry.ids) if (!eligible.has(id)) retry.ids.delete(id)
+      if (!retry.timer || !retry.ids.size) {
+        clearTimeout(retry.timer)
+        this.#retry.delete(key)
       }
-      const controller = new AbortController()
-      this.#waiting.set(controller, { key, owner, root, id, version, revision })
-      const turn: Turn = {
-        source: 'harness',
-        space: spaceOf(key),
-        owner,
-        id,
-        kind: 'harness',
-        signal: controller.signal,
-      }
-      Promise.resolve(this.#kernel.turn(turn, start))
-        .catch((error: unknown) => {
-          if (this.#closed || controller.signal.aborted) return
-          if (!record(error) || error.code !== 'LANE_BUSY') return this.#onError(error)
-          // Already persisted. Retry fairly without failing unrelated employees.
-          if (!this.#retry.has(key))
-            this.#retry.set(
-              key,
-              setTimeout(() => {
-                this.#retry.delete(key)
-                this.kick(key)
-              }, 150).unref(),
-            )
-        })
-        .finally(() => {
-          this.#waiting.delete(controller)
-          if (!this.#retry.has(key)) this.kick(key)
-        })
+    }
+    const occupied = this.#calls.occupied(key)
+    for (const entry of this.#waiting.values()) if (entry.key === key) occupied.add(entry.owner)
+    for (const { id, owner, root, wake } of selectReady(state, occupied, ready)) {
+      if (this.#closed) return
+      const deferred = retry?.ids.has(id) ? retry : undefined
+      if (deferred?.timer) continue
+      void this.#request({ key, owner, root, id, version: wake?.version, revision: wake?.revision },
+        deferred?.delay ?? 0)
     }
   }
   // Commit revocation, the root and all its children together. Restarting
@@ -493,7 +531,7 @@ export class EmployeeScheduler implements SchedulerPort {
       throw Error('本次变更未能保存，员工后台已暂停。请检查磁盘、回执和授权后再恢复。')
     }
     for (const [controller, entry] of this.#waiting)
-      if (entry.key === key && roots.has(entry.root)) controller.abort()
+      if (entry.key === key && roots.has(entry.root)) this.#withdraw(controller)
     this.#calls.abort(key, roots)
     return true
   }
@@ -532,7 +570,7 @@ export class EmployeeScheduler implements SchedulerPort {
     this.#closed = true
     for (const controller of this.#waiting.keys()) controller.abort()
     this.#waiting.clear()
-    for (const timer of this.#retry.values()) clearTimeout(timer)
+    for (const { timer } of this.#retry.values()) clearTimeout(timer)
     this.#retry.clear()
     this.#deadlines.close()
     this.#wakes.close()

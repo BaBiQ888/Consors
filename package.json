@@ -1,6 +1,6 @@
 {
   "name": "consors",
-  "version": "0.94.0",
+  "version": "0.95.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -48,6 +48,7 @@
     "architecture": "node scripts/module-map.mjs",
     "check:map": "node scripts/module-map.mjs --check",
     "test:module": "node scripts/test-module.mjs",
+    "check:monitor": "node scripts/monitor-soak.mjs",
     "check:soak": "node --expose-gc scripts/session-soak.mjs",
     "check:backend": "node scripts/backend-types.mjs --check",
     "build:types": "node scripts/backend-types.mjs"

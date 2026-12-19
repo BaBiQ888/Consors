@@ -47,6 +47,7 @@ export interface HarnessOptions {
   store?: EmployeeStore
   sessions?: Sessions
   kernel?: EmployeeKernel
+  correlate?: Parameters<typeof workStatusReader>[2]
 }
 
 const view = (s: WorkState, t: WorkTask) => ({ ...s, grants: rootOf(s, t)?.grants ?? [] })
@@ -61,6 +62,7 @@ export function openHarness({
   store: providedStore,
   sessions: providedSessions,
   kernel,
+  correlate,
 }: HarnessOptions) {
   const store = providedStore ?? openStore(path)
   const sessions = providedSessions ?? (store.sessionStore && createSessions(store.sessionStore))
@@ -154,7 +156,7 @@ export function openHarness({
   for (const key of store.keys()) runtime.kick(key)
 
   const { request, openWork } = employeeCommands({
-    readStatus: workStatusReader(store, duty),
+    readStatus: workStatusReader(store, duty, correlate),
     restrictSchedules: duty?.restrictSchedules,
     store,
     sessions,

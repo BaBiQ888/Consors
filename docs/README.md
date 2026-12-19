@@ -21,6 +21,7 @@
 | 让员工自主派工，回到原入口补证、查进度和验收 | [全入口自主执行](M88.md) · [跨入口设计](../specs/088-m88/plan.md) |
 | 查看同事为什么反对、负责人如何取舍 | [自主协商](M89.md) · [决策过程](architecture/dissent.md) |
 | 分类、压缩、更正或遗忘员工记忆 | [记忆操作](M90.md) · [授权检索](architecture/memory-recall.md) |
+| 管理数据库、员工排队与运行告警 | [连接与恢复](M91.md) · [公平排队](M92.md) · [工单诊断](M93.md) |
 | 导出公司、换设备、恢复备份 | [存档与同步](guides/storage.md) |
 | 配置集中数据库、迁移和部署 | [数据库选择与迁移](guides/postgres.md) · [部署独立同步站](guides/team-deploy.md) · [浏览器数据归属](architecture/browser-storage.md) |
 
