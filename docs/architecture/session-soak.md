@@ -6,7 +6,7 @@
 
 ## 验证范围
 
-检查同一组员工重复接收工作时，等待项、取消监听器和 SQLite 去重记录是否按预期释放。使用本机文件系统临时目录、一个合成公司、八名固定员工，以及服务使用的 [createSessions](../../backend/modules/employees/application/sessions.mjs) 和 [open72](../../backend/modules/employees/application/recovery.mjs)。不接收数据库路径，不打开现有公司，不请求模型、网络或工具。
+检查同一组员工重复接收工作时，等待项、取消监听器和 SQLite 去重记录是否按预期释放。使用本机文件系统临时目录、一个合成公司、八名固定员工，以及服务使用的 [createSessions](../../backend/modules/employees/application/sessions.ts) 和 [open72](../../backend/modules/employees/application/recovery.mjs)。不接收数据库路径，不打开现有公司，不请求模型、网络或工具。
 
 这项检查直接驱动调度器和 SQLite，不覆盖网页、HTTP 连接、值班账本、模型供应商、外部程序或真实业务文稿的内存开销。首次运行基线、接口 JSON 大小另见[员工会话与服务性能](unified-sessions.md)。
 

@@ -6,6 +6,10 @@
 
 先阅读[自主执行与平台边界](agent.md#自主执行与平台边界)。涉及员工执行时，说明最新观察如何影响决策、工具怎样获得授权、循环如何退出、各入口如何展示同一状态。接入框架与 SDK 需提供可替换的适配器和兼容证据。多 Agent 工作在分工、实现和验收时分别核对方向。
 
+## 修改后端
+
+先读[全局后端规范](agent.md#后端架构与-typescript)及[TypeScript 迁移示例](docs/development/backend-typescript.md)。新增业务使用 .ts。发现同名 .ts 与 .mjs 时，只编辑 .ts，执行 npm run build:types 后再运行用例。npm run check:backend 检查严格类型、旧文件清单和产物一致性。旧启动方式不变。
+
 ## 文档放在哪里
 
 根 README 供第一次接触产品的人阅读。新增说明先查[文档目录](docs/README.md)。操作步骤写入使用指南，设计决策和复验结果归入对应模块。版本变化、阶段交付和重要提交分别更新[版本记录](docs/history/versions.md)、[里程碑](docs/history/milestones.md)和[分类提交索引](docs/history/commits.md)。日常提交在 Git 正文中说明动机、验证范围和回退方式。新增目录需确认源码包包含相关文件。

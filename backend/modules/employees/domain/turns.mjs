@@ -1,12 +1,7 @@
 // A decision occupies one employee only while thinking. A tool, message
 // or approval has its own durable correlation id and releases that slot.
 import { createHash, randomUUID } from 'node:crypto'
-// Match the maximum valid M17 company snapshot, including former employees.
-export const sessionCapacity = 64 + 512
-export function sessionIssue(session, size) {
-  if (!session && size >= sessionCapacity) return '公司员工会话数已达上限，无法建立新会话。'
-  if (session?.turns === Number.MAX_SAFE_INTEGER) return '员工会话轮次已达上限。'
-}
+export { sessionCapacity, sessionIssue } from './session.mjs'
 export const sessionOf = (s, id) => s.sessions.find((a) => a.owner === id)
 export const rootOf = (s, t) => find(s, t.root)
 export { orderEnded as ended } from '../../../../shared/contracts/work-order.mjs'

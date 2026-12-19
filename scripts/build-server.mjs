@@ -1,4 +1,6 @@
+import { backendTypes } from './backend-types.mjs'
 import { mkdir } from 'node:fs/promises'
+await backendTypes(false)
 await mkdir('backend/generated', { recursive: true })
 import { bundleNode } from './build-meta.mjs'
 await bundleNode('shared/application/execution.ts', 'backend/generated/worker.mjs', {

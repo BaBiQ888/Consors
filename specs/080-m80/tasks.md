@@ -26,6 +26,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/m72.test.mjs](../../tests/m72.test.mjs)
 - [tests/ledger-performance.test.mjs](../../tests/ledger-performance.test.mjs)
 - [tests/postgres.test.mjs](../../tests/postgres.test.mjs)
+- [tests/backend-types.test.mjs](../../tests/backend-types.test.mjs)
 
 ## 逐项记录
 

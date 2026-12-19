@@ -5,6 +5,6 @@
   "scripts": {
     "build": "npm --prefix .. run build:backend",
     "start": "cd .. && node backend/start.mjs --api-only",
-    "check": "npm --prefix .. run check:architecture"
+    "check": "npm --prefix .. run check:backend && npm --prefix .. run check:architecture"
   }
 }

@@ -1,6 +1,6 @@
 # M80 自主工作单的执行与恢复
 
-[执行内核](../../backend/modules/runtime/kernel.mjs) · [自主决策循环](work-loop.md) · [单员工会话](unified-sessions.md) · [专项用例](../../tests/runtime-harness.test.mjs)
+[执行内核](../../backend/modules/runtime/kernel.ts) · [自主决策循环](work-loop.md) · [单员工会话](unified-sessions.md) · [专项用例](../../tests/runtime-harness.test.mjs)
 
 ## 员工何时持有决策位置
 

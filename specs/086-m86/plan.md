@@ -9,7 +9,7 @@
 ## 入口与依赖
 
 - [启动配置](../../backend/bootstrap/services.mjs)读取管理员授权。[路径](../../shared/contracts/api.mjs)、[路由](../../backend/http/routes.mjs)与[请求处理](../../backend/http/handler.mjs)划分机器调用和页面访问。[应用层](../../backend/application/open-work.mjs)验证作用域与逐操作字段，按[接口约定](../../docs/architecture/open-api.md)收窄错误。
-- [员工入口](../../backend/modules/employees/application/open-work.mjs)由[运行时](../../backend/modules/employees/runtime.mjs)组装，复用[工作单命令](../../backend/modules/employees/application/commands.mjs)、[会话](../../backend/modules/employees/application/sessions.mjs)、[工具目录](../../backend/modules/employees/application/tool-directory.mjs)及[调度器](../../backend/modules/employees/application/scheduler.mjs)。PostgreSQL 模式通过[后台代理](../../backend/bootstrap/postgres-services.mjs)委派给同一员工服务。
+- [员工入口](../../backend/modules/employees/application/open-work.mjs)由[运行时](../../backend/modules/employees/runtime.mjs)组装，复用[工作单命令](../../backend/modules/employees/application/commands.mjs)、[会话](../../backend/modules/employees/application/sessions.ts)、[工具目录](../../backend/modules/employees/application/tool-directory.mjs)及[调度器](../../backend/modules/employees/application/scheduler.mjs)。PostgreSQL 模式通过[后台代理](../../backend/bootstrap/postgres-services.mjs)委派给同一员工服务。
 - [独立示例](../../examples/open-work.mjs)只需[Node SDK](../../sdk/consors.mjs)。[客户端适配](../../docs/architecture/sdk.md)隔离传输、超时、响应和日志。切换服务端模型时保留 v1 契约，已授权工作仍受原路由约束。
 
 ## 数据与接口

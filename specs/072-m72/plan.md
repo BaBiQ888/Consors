@@ -31,7 +31,7 @@
 
 启动在独占事务内迁移旧会话。会话主键由空间与员工组成，编号在空间内唯一。脚本发言复合外键级联，按员工仅留最近 128 条去重依据。
 
-[实现](../../backend/modules/employees/adapters/sessions.mjs) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
+[实现](../../backend/modules/employees/adapters/sessions.ts) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
 
 ## 0.75.0 清除与恢复
 
@@ -62,3 +62,7 @@
 保存工作单的同一事务维护可重建的分页摘要。启动先恢复再投影，旧记录缺省值不回写至执行快照。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/adapters/work-status.mjs)与[复验用例](../../tests/work-status-harness.test.mjs)。
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/employee-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+## TypeScript 迁移
+
+[领域会话接口](../../backend/modules/employees/domain/session.ts)由原数据库适配器实现。保留同一连接上的原子写入、会话版本和去重记录，表结构不变。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。

@@ -1977,10 +1977,13 @@
         "backend/modules/employees/domain/orders.mjs",
         "backend/modules/employees/application/commands.mjs",
         "backend/modules/employees/application/calls.mjs",
-        "backend/modules/employees/application/sessions.mjs",
+        "backend/modules/employees/application/sessions.ts",
         "scripts/check-sessions.mjs",
         "scripts/session-soak.mjs",
-        "frontend/modules/employees/views/SessionNotice.tsx"
+        "frontend/modules/employees/views/SessionNotice.tsx",
+        "backend/modules/employees/application/session-commands.ts",
+        "backend/modules/employees/domain/validation.ts",
+        "backend/modules/employees/domain/session.ts"
       ],
       "tests": [
         "tests/m68.test.mjs",
@@ -1997,7 +2000,8 @@
         "tests/parallel-runtime.test.mjs",
         "tests/negotiation-runtime.test.mjs",
         "tests/decision-adapter.test.mjs",
-        "tests/experience-runtime.test.mjs"
+        "tests/experience-runtime.test.mjs",
+        "tests/backend-types.test.mjs"
       ],
       "criteria": [
         "A87"
@@ -2129,12 +2133,13 @@
         "backend/modules/employees/application/recovery.mjs",
         "backend/modules/employees/adapters/sqlite.mjs",
         "backend/bootstrap/services.mjs",
-        "backend/modules/employees/adapters/sessions.mjs",
+        "backend/modules/employees/adapters/sessions.ts",
         "scripts/session-soak.mjs",
         "backend/modules/employees/adapters/review-sources.mjs",
         "backend/modules/employees/application/plan-journal.mjs",
         "backend/modules/employees/adapters/experience.mjs",
-        "backend/modules/employees/adapters/work-status.mjs"
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/domain/session.ts"
       ],
       "tests": [
         "tests/m72.test.mjs",
@@ -2149,7 +2154,8 @@
         "tests/experience-store.test.mjs",
         "tests/decision-adapter.test.mjs",
         "tests/experience-runtime.test.mjs",
-        "tests/work-status-harness.test.mjs"
+        "tests/work-status-harness.test.mjs",
+        "tests/backend-types.test.mjs"
       ],
       "criteria": [
         "A91"
@@ -2623,20 +2629,21 @@
         "backend/http/routes.mjs",
         "backend/http/handler.mjs",
         "backend/application/actions.mjs",
-        "backend/modules/runtime/commands.mjs",
+        "backend/modules/runtime/commands.ts",
         "backend/bootstrap/wiring.mjs",
-        "backend/modules/runtime/kernel.mjs",
-        "backend/modules/employees/application/sessions.mjs",
+        "backend/modules/runtime/kernel.ts",
+        "backend/modules/employees/application/sessions.ts",
         "backend/modules/workforce/application/duty.mjs",
         "backend/modules/workforce/application/teams.mjs",
         "backend/modules/employees/runtime.mjs",
-        "shared/contracts/agent-runtime.mjs",
+        "shared/contracts/agent-runtime.ts",
         "backend/modules/employees/application/work-status.mjs",
         "backend/modules/workforce/application/runtime.mjs",
         "backend/modules/employees/application/scheduler.mjs",
         "backend/modules/employees/application/calls.mjs",
         "backend/modules/employees/adapters/models.mjs",
-        "backend/modules/employees/application/recovery.mjs"
+        "backend/modules/employees/application/recovery.mjs",
+        "scripts/backend-types.mjs"
       ],
       "tests": [
         "tests/runtime-gateway.test.mjs",
@@ -2650,7 +2657,8 @@
         "tests/runtime-parity.test.mjs",
         "tests/m72.test.mjs",
         "tests/ledger-performance.test.mjs",
-        "tests/postgres.test.mjs"
+        "tests/postgres.test.mjs",
+        "tests/backend-types.test.mjs"
       ],
       "criteria": [
         "A116",
@@ -2701,7 +2709,7 @@
         "backend/bootstrap/wiring.mjs",
         "backend/modules/workforce/application/schedule.mjs",
         "shared/contracts/work-status.mjs",
-        "backend/modules/runtime/commands.mjs",
+        "backend/modules/runtime/commands.ts",
         "backend/modules/employees/application/commands.mjs",
         "backend/modules/employees/application/entry.mjs",
         "backend/modules/employees/adapters/models.mjs",
@@ -2898,7 +2906,7 @@
         "backend/modules/employees/application/wake-tools.mjs",
         "backend/modules/employees/application/planner.mjs",
         "backend/modules/employees/application/loop-state.mjs",
-        "shared/contracts/agent-runtime.mjs",
+        "shared/contracts/agent-runtime.ts",
         "backend/modules/employees/application/commands.mjs",
         "backend/modules/employees/application/wake-queue.mjs",
         "backend/modules/employees/application/messages.mjs",
@@ -3020,7 +3028,7 @@
         "backend/modules/employees/application/open-work.mjs",
         "backend/modules/employees/runtime.mjs",
         "backend/modules/employees/application/commands.mjs",
-        "backend/modules/employees/application/sessions.mjs",
+        "backend/modules/employees/application/sessions.ts",
         "backend/modules/employees/application/tool-directory.mjs",
         "backend/modules/employees/application/scheduler.mjs",
         "backend/bootstrap/postgres-services.mjs",

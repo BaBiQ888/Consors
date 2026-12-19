@@ -4,9 +4,10 @@ import { checkEntryStop, readEntry } from './entry.mjs'
 import { wakeCommand } from './wake-queue.mjs'
 import { memoryCommand } from './memory-commands.mjs'
 import { experienceCommand } from './experience-commands.mjs'
+import { readSessions, recordReply, changePreference } from './session-commands.mjs'
 import { spaceOf } from './sessions.mjs'
-import { check, code, text, admit, pruneRoster, restrictedRoots } from '../domain/orders.mjs'
-import { hash, ended, sessionOf, sessionCapacity, rootOf, find, event } from '../domain/turns.mjs'
+import { check, code, admit, pruneRoster, restrictedRoots } from '../domain/orders.mjs'
+import { hash, ended, rootOf, find, event } from '../domain/turns.mjs'
 
 // Mutations commit synchronously. Scripted receipts may queue before reading
 // any work orders. Previewing an already chosen snapshot can await I/O.
@@ -42,32 +43,11 @@ export function employeeCommands({
     if (['experience', 'remember', 'forget'].includes(d.op))
       return experienceCommand({ store, runtime, key, space, d })
     const revision = store.revision?.(key)
-    if (d.op === 'read' && revision && d.ifRevision === revision)
-      return { unchanged: true, revision }
-    if (
-      d.op === 'read' &&
-      d.sessionChanges === true &&
-      revision &&
-      typeof d.ifRevision === 'string' &&
-      d.ifRevision.length < 192 &&
-      d.ifRevision.slice(0, d.ifRevision.lastIndexOf('.')) ===
-        revision.slice(0, revision.lastIndexOf('.'))
-    )
-      return { sessionsOnly: true, sessions: store.sessionStore.list(space), revision }
-    if (d.op === 'sessions') {
-      const owners = d.owners
-      check(
-        owners === undefined ||
-          (Array.isArray(owners) && owners.length <= sessionCapacity && owners.every(code)),
-      )
-      const list = store.sessionStore.list(space, owners && [...new Set(owners)])
-      return { sessions: list, revision }
+    if (d.op === 'read' || d.op === 'sessions') {
+      const summary = readSessions(store.sessionStore, space, revision, d)
+      if (summary) return summary
     }
-    if (d.op === 'record') {
-      check(sessions && d.kind === 'reply' && code(d.owner) && text(d.id, 256))
-      const session = await sessions.record({ space, owner: d.owner, kind: d.kind, id: d.id })
-      return { session }
-    }
+    if (d.op === 'record') return recordReply(sessions, space, d)
     async function render(state, version) {
       const result = await snapshot(state, key)
       if (version) result.revision = version
@@ -114,16 +94,9 @@ export function employeeCommands({
       if (d.op === 'continue') return { accepted: true, id: d.id, continuedFrom: d.continuedFrom }
       if (d.origin?.version) return { accepted: true, id: d.id }
     } else if (d.op === 'preference') {
-      const ses = sessionOf(s, d.owner)
-      check(ses && ses.id === d.session && d.approved === true && text(d.text, 400, true))
-      check(
-        !sessions?.busy(space, d.owner) &&
-          !s.tasks.some((t) => !ended(t) && t.team.includes(d.owner)),
-        '请在本人的所有工作单结束后调整偏好。',
+      const ses = changePreference(s.sessions, d, (owner) =>
+        sessions?.busy(space, owner) || s.tasks.some((t) => !ended(t) && t.team.includes(owner)),
       )
-      check((ses.preference || '') === d.previous, '偏好已被另一个窗口更改，请刷新。')
-      ses.preference = d.text.trim()
-      ses.updated = Math.max(ses.updated, Date.now())
       if (store.sessionStore) {
         store.sessionStore.updatePreference(space, ses)
         return render(s, store.revision(key))

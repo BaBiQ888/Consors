@@ -2,6 +2,10 @@
 
 [迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M86 设计](../specs/README.md) · [复验清单](acceptance/README.md)
 
+## 后端工程
+
+[TypeScript 与分层](development/backend-typescript.md)说明运行时控制器、会话服务、领域接口、持久化适配器和兼容构建。
+
 ## M86 开放平台与 SDK
 
 [独立客户端](architecture/sdk.md)通过[本机版本化接口](architecture/open-api.md)连接员工工作单。管理员限定应用和员工，平台负责授权、调度、恢复与费用。订阅按版本返回单项状态。见[设计与回退](../specs/086-m86/plan.md)。

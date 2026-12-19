@@ -14,7 +14,7 @@
 
 ## 数据与接口
 
-[来源](../../shared/contracts/work-status.mjs)由类型、编号、可选议题号和版本摘要组成。来源仅供定位和核对，不能代替材料授权。[兼容与 v1 协议](../../backend/modules/runtime/commands.mjs)均由[同一命令处理器](../../backend/modules/employees/application/commands.mjs)执行。网页不能通过 `submit` 将即时派工登记为计划执行。
+[来源](../../shared/contracts/work-status.mjs)由类型、编号、可选议题号和版本摘要组成。来源仅供定位和核对，不能代替材料授权。[兼容与 v1 协议](../../backend/modules/runtime/commands.ts)均由[同一命令处理器](../../backend/modules/employees/application/commands.mjs)执行。网页不能通过 `submit` 将即时派工登记为计划执行。
 
 | 操作 | 输入与回执 |
 | --- | --- |

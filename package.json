@@ -34,7 +34,7 @@
     "build:frontend": "node scripts/build-frontend.mjs",
     "build:server": "npm run build:backend",
     "build:verification": "node scripts/build-verification.mjs",
-    "check:types": "node node_modules/typescript/bin/tsc --noEmit",
+    "check:types": "node node_modules/typescript/bin/tsc --noEmit && npm run check:backend",
     "check:architecture": "node scripts/architecture.mjs",
     "impact": "node scripts/architecture.mjs --impact",
     "dev": "node scripts/develop.mjs",
@@ -46,7 +46,9 @@
     "architecture": "node scripts/module-map.mjs",
     "check:map": "node scripts/module-map.mjs --check",
     "test:module": "node scripts/test-module.mjs",
-    "check:soak": "node --expose-gc scripts/session-soak.mjs"
+    "check:soak": "node --expose-gc scripts/session-soak.mjs",
+    "check:backend": "node scripts/backend-types.mjs --check",
+    "build:types": "node scripts/backend-types.mjs"
   },
   "dependencies": {
     "fflate": "0.8.2",
@@ -58,6 +60,7 @@
     "typebox": "1.1.38"
   },
   "devDependencies": {
+    "@types/node": "26.1.1",
     "@types/react": "19.2.10",
     "@types/react-dom": "19.2.3",
     "@types/three": "0.169.0",

@@ -9,12 +9,12 @@
 ## 入口与依赖
 
 - [前端传输](../../frontend/infrastructure/transport/http.ts)根据[页面会话](../../shared/contracts/session.mjs)选定一个接口。[员工请求](../../frontend/infrastructure/transport/employees.ts)、[历史](../../frontend/infrastructure/transport/dutyHistory.ts)和[模型验收](../../frontend/infrastructure/transport/models.ts)保留原授权与读写范围。详见[网页适配](../../docs/architecture/runtime-client.md)。
-- [启动](../../backend/bootstrap/services.mjs)读取分批开关。[HTTP 路由](../../backend/http/routes.mjs)和[请求处理](../../backend/http/handler.mjs)先校验来源、身份与字节限制。[应用装配](../../backend/application/actions.mjs)使用[命令分派](../../backend/modules/runtime/commands.mjs)选择唯一业务处理器。旧路径继续调用同一处理器。代码执行接口 `/api/runtime` 保持独立。
-- [办公服务](../../backend/bootstrap/wiring.mjs)将同一个[内核](../../backend/modules/runtime/kernel.mjs)和[员工排队服务](../../backend/modules/employees/application/sessions.mjs)交给[值班](../../backend/modules/workforce/application/duty.mjs)、[团队](../../backend/modules/workforce/application/teams.mjs)及[自主工作单](../../backend/modules/employees/runtime.mjs)。SQLite 在本机执行，PostgreSQL 在办公工作线程执行，每个存储域由一个服务持有。
+- [启动](../../backend/bootstrap/services.mjs)读取分批开关。[HTTP 路由](../../backend/http/routes.mjs)和[请求处理](../../backend/http/handler.mjs)先校验来源、身份与字节限制。[应用装配](../../backend/application/actions.mjs)使用[命令分派](../../backend/modules/runtime/commands.ts)选择唯一业务处理器。旧路径继续调用同一处理器。代码执行接口 `/api/runtime` 保持独立。
+- [办公服务](../../backend/bootstrap/wiring.mjs)将同一个[内核](../../backend/modules/runtime/kernel.ts)和[员工排队服务](../../backend/modules/employees/application/sessions.ts)交给[值班](../../backend/modules/workforce/application/duty.mjs)、[团队](../../backend/modules/workforce/application/teams.mjs)及[自主工作单](../../backend/modules/employees/runtime.mjs)。SQLite 在本机执行，PostgreSQL 在办公工作线程执行，每个存储域由一个服务持有。
 
 ## 数据与接口
 
-[工作协议](../../shared/contracts/agent-runtime.mjs)的 v1 合约分为页面部分与平台内部部分。页面不能自行声明内部审批结果或领取执行位置。
+[工作协议](../../shared/contracts/agent-runtime.ts)的 v1 合约分为页面部分与平台内部部分。页面不能自行声明内部审批结果或领取执行位置。
 
 | 环节 | 字段与规则 |
 | --- | --- |
@@ -40,3 +40,7 @@
 - A116 通过[网关](../../tests/runtime-gateway.test.mjs)、[网页](../../tests/runtime-client.test.mjs)、[独立部署](../../tests/split.test.mjs)和[员工工作台](../../tests/harness.test.mjs)核对协商、状态、旧入口与错误。
 - A117 通过[内核](../../tests/runtime-kernel.test.mjs)、[值班](../../tests/runtime-duty.test.mjs)、[自主单](../../tests/runtime-harness.test.mjs)、[同人串行](../../tests/unified-sessions.test.mjs)核对撤权、审批、变更和并行。
 - A118 通过[跨入口验证](../../tests/runtime-parity.test.mjs)、[恢复](../../tests/m72.test.mjs)、[账本](../../tests/ledger-performance.test.mjs)及[数据库](../../tests/postgres.test.mjs)核对重放、费用、重启与未决结果。
+
+## TypeScript 迁移
+
+RuntimeController 复用 duty 和 harness 的应用服务。RuntimeKernel 依赖会话端口，按当前观察同步校验后登记动作。旧导入路径由[兼容构建](../../scripts/backend-types.mjs)生成，未变更 v1 或重启语义。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。

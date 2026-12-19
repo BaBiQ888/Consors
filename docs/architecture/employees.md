@@ -24,8 +24,8 @@
 
 | 位置 | 职责与主要接口 | 依赖边界 |
 | --- | --- | --- |
-| [服务启动](../../backend/bootstrap/services.mjs) | 持有共享连接和[员工调度器](../../backend/modules/employees/application/sessions.mjs)，注入工作单和普通值班服务 | 先结束工作，再关闭队列与数据库 |
-| [会话存储](../../backend/modules/employees/adapters/sessions.mjs) | 管理员工摘要、发言去重、看板修订与条件查询 | 隔离空间，员工表不保存对话与票据 |
+| [服务启动](../../backend/bootstrap/services.mjs) | 持有共享连接和[员工调度器](../../backend/modules/employees/application/sessions.ts)，注入工作单和普通值班服务 | 先结束工作，再关闭队列与数据库 |
+| [会话存储](../../backend/modules/employees/adapters/sessions.ts) | 管理员工摘要、发言去重、看板修订与条件查询 | 隔离空间，员工表不保存对话与票据 |
 | [组装入口](../../backend/modules/employees/runtime.mjs) | 创建存储、预算适配、工具集和调度器。恢复排队工作，向网关提供 request 与 close | 此处连接具体实现，测试可替换模型请求和持久层 |
 | [工作单命令](../../backend/modules/employees/application/commands.mjs) | 校验客户端与公司，处理提交、偏好、撤权、确认、核账和清除 | 同一命令只采用当前客户端、公司对应的快照。展示数据由[读取适配器](../../backend/modules/employees/adapters/board.mjs)裁剪 |
 | [准入规则](../../backend/modules/employees/domain/orders.mjs) | 计算工作单指纹，核对成员、模型目的地、授权和已有偏好 | 检查完整后才写快照，不执行工具，不发送模型请求 |

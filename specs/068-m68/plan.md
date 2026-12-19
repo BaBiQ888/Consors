@@ -34,7 +34,7 @@
 
 私聊、会议、项目返工和自主任务按公司空间和员工共用调度器。同一员工一次只开始一轮，等待工具时释放。不同员工同时运行，上限 8 人。按需读取摘要及变更版本。
 
-[实现](../../backend/modules/employees/application/sessions.mjs) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
+[实现](../../backend/modules/employees/application/sessions.ts) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
 
 [查询与写入](../../backend/modules/employees/application/commands.mjs) · [压力测试](../../scripts/check-sessions.mjs) · [界面回归](../../tests/session-ui.test.mjs)
 
@@ -42,7 +42,7 @@
 
 同一公司和员工在各入口只占用一个决策位置。释放后唤醒值班领取。创建新会话超过上限时，只有对应自主单求助，未决策的任务不计轮次。
 
-[实现](../../backend/modules/employees/application/sessions.mjs) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
+[实现](../../backend/modules/employees/application/sessions.ts) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
 
 ## 0.76.0 会话持续运行
 
@@ -65,3 +65,7 @@
 ## 与 M76 工作状态的关系
 
 从会话摘要主动展开本人工作状态。两类执行仍共用同一员工决策位置，等待时释放。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/employees/views/SessionNotice.tsx)与[复验用例](../../tests/unified-sessions.test.mjs)。
+
+## TypeScript 迁移
+
+[会话命令](../../backend/modules/employees/application/session-commands.ts)处理按版本读取、发言去重入口和偏好冲突。[领域校验](../../backend/modules/employees/domain/validation.ts)与[会话规则](../../backend/modules/employees/domain/session.ts)由应用和适配器共享。沿用既有队列上限、身份和事务边界。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。

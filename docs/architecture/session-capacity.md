@@ -15,7 +15,7 @@
 | 单人计数已到 JavaScript 安全整数上限 | 该员工不能开启新轮次。已确认的脚本发言可以按原编号去重 |
 | 旧档保留超过 576 个历史身份 | 升级保留原有记录，可继续使用旧会话。超限状态禁止继续增加身份 |
 
-[调度器](../../backend/modules/employees/application/scheduler.mjs)在取得员工执行权、重读工作单后核对[容量规则](../../backend/modules/employees/domain/turns.mjs)。这样即使等待期间其他入口先使用了最后一个名额，也能正常结束该单。[会话适配器](../../backend/modules/employees/adapters/sessions.mjs)在事务内执行同一限制。底层持久化错误仍触发原有停机保护。
+[调度器](../../backend/modules/employees/application/scheduler.mjs)在取得员工执行权、重读工作单后核对[容量规则](../../backend/modules/employees/domain/turns.mjs)。这样即使等待期间其他入口先使用了最后一个名额，也能正常结束该单。[会话适配器](../../backend/modules/employees/adapters/sessions.ts)在事务内执行同一限制。底层持久化错误仍触发原有停机保护。
 
 ## 清除后的数据归属
 

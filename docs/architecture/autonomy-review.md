@@ -34,7 +34,7 @@
 
 ## 共享范围
 
-[办公服务](../../backend/bootstrap/wiring.mjs)给值班与自主工作单注入共用的[执行内核](../../backend/modules/runtime/kernel.mjs)和[调度器](../../backend/modules/employees/application/sessions.mjs)。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.mjs)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
+[办公服务](../../backend/bootstrap/wiring.mjs)给值班与自主工作单注入共用的[执行内核](../../backend/modules/runtime/kernel.ts)和[调度器](../../backend/modules/employees/application/sessions.ts)。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.ts)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
 
 旧入口经[派单](../../frontend/modules/platform/application/dispatch.ts)或[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交票据，由[值班服务](../../backend/modules/workforce/application/duty.mjs)按执行人进入会话。[本地队列](../../frontend/modules/platform/application/localSessions.ts)仅覆盖离线派单路径，离线存档与服务会话隔离。不能据此推断每个前端计算都占用了员工会话。
 

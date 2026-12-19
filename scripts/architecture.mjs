@@ -22,13 +22,22 @@ function files(dir) {
     return /\.(?:tsx?|mjs|js)$/.test(path) ? [path] : []
   })
 }
+// Node consumers still import the public .mjs path. Trace the TypeScript source
+// for architecture, cycles and impact so generated mirrors never count twice.
+function sourcePath(file) {
+  if (file.endsWith('.mjs') && (file.startsWith('backend/') || file.startsWith('shared/contracts/'))) {
+    const source = file.slice(0, -4) + '.ts'
+    if (existsSync(resolve(root, source))) return source
+  }
+  return file
+}
 function target(file, request) {
   const raw = resolve(root, dirname(file), request)
   const path = [raw, raw + '.ts', raw + '.tsx', raw + '.mjs', raw + '.js'].find((p) =>
     existsSync(p),
   )
   if (!path) throw Error(file + ' 找不到 ' + request)
-  return local(realpathSync(path))
+  return sourcePath(local(realpathSync(path)))
 }
 export function inspect(file, source, resolvePath = target) {
   const tier = file.split('/')[0]
@@ -45,6 +54,8 @@ export function inspect(file, source, resolvePath = target) {
     tier === 'frontend' && !file.startsWith('frontend/host/') && file !== 'frontend/start.mjs'
   const transport = file === 'frontend/infrastructure/transport/http.ts'
   const policy = tier === 'backend' && file.includes('/domain/')
+  const typedBackend = tier === 'backend' && file.endsWith('.ts')
+  const core = typedBackend && (policy || file.includes('/application/') || file.includes('/modules/runtime/'))
   function dependency(node, onlyType = false) {
     if (!node || !ts.isStringLiteralLike(node)) return
     const spec = node.text
@@ -52,6 +63,9 @@ export function inspect(file, source, resolvePath = target) {
       if (spec.startsWith('/') || spec.startsWith('file:')) error(node, '禁止跨层引用绝对路径')
       if (['sdk', 'examples'].includes(tier) && !isBuiltin(spec))
         error(node, '独立客户端只能引用 Node 内置模块和 SDK')
+      if (core && !isBuiltin(spec)) error(node, '外部包应由后端适配器隔离')
+      if (core && /^(?:node:)?(?:sqlite|fs|http|https|net|child_process)(?:\/|$)/.test(spec))
+        error(node, '业务规则和用例不能直接访问基础设施')
       if (policy && isBuiltin(spec) && !['node:crypto', 'crypto'].includes(spec))
         error(node, '领域规则不得访问基础设施')
       if (
@@ -96,6 +110,8 @@ export function inspect(file, source, resolvePath = target) {
         error(node, '业务模块不能依赖应用外壳 ' + dest)
     }
     if (tier === 'backend') {
+      if (core && /\/(?:adapters|persistence|infrastructure|providers|bootstrap)\//.test(dest))
+        error(node, '业务规则和用例应通过端口注入适配器 ' + dest)
       if (
         !file.startsWith('backend/http/') &&
         !file.startsWith('backend/bootstrap/') &&
@@ -122,6 +138,8 @@ export function inspect(file, source, resolvePath = target) {
     refs.add(dest)
   }
   function visit(node) {
+    if (typedBackend && node.kind === ts.SyntaxKind.AnyKeyword)
+      error(node, '后端业务类型不能使用 any')
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
       dependency(
         node.moduleSpecifier,
@@ -216,14 +234,14 @@ export function graph() {
     reverse = new Map(),
     front = new Set(),
     gate = new Set()
-  const paths = areas.flatMap(files).sort()
+  const paths = areas.flatMap(files).filter((path) => sourcePath(path) === path).sort()
   for (const f of paths) {
     const { refs, used, runtime } = inspect(f, read(f))
     edges.set(f, refs)
     runtimeEdges.set(f, runtime)
     for (const v of used) {
       if (f === 'frontend/infrastructure/transport/http.ts') front.add(v)
-      if (f === 'backend/http/routes.mjs') gate.add(v)
+      if (f === sourcePath('backend/http/routes.mjs')) gate.add(v)
     }
     for (const v of refs) {
       if (!reverse.has(v)) reverse.set(v, new Set())
@@ -245,7 +263,7 @@ export function graph() {
   return { paths, reverse, edges, runtimeEdges }
 }
 export function impact(name, { paths, reverse }, catalog) {
-  const file = local(resolve(root, name))
+  const file = sourcePath(local(resolve(root, name)))
   if (file.startsWith('..')) throw Error('找不到目录内的文件')
   if (!paths.includes(file) && !reverse.has(file) && !existsSync(resolve(root, file)))
     throw Error('找不到文件 ' + file)
@@ -255,7 +273,7 @@ export function impact(name, { paths, reverse }, catalog) {
     upstream = [],
     tests = new Set()
   for (const [id, m] of Object.entries(catalog.modules)) {
-    const all = [...m.files, ...m.tests]
+    const all = [...m.files.map(sourcePath), ...m.tests]
     if (all.includes(file)) direct.push(id)
     else if (all.some((p) => seen.has(p))) upstream.push(id)
     else continue

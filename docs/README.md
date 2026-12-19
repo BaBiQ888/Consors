@@ -25,6 +25,7 @@
 - [M79–M86 需求规划](roadmap/M79-M86.md)列出下一阶段的目标、依赖和验收场景。
 - [产品需求](agent-working-prd.md)记录业务场景和验收条件。[模块设计](../specs/README.md)按编号关联需求、实现与验证任务。
 - [架构总览](architecture.md)说明前后端与共享层的分工。[源码导览](architecture/source-map.md)按功能找文件，[依赖表](architecture/modules.md)查模块间的调用关系。
+- [后端 TypeScript 开发与迁移](development/backend-typescript.md)说明新增模块、兼容导入、分层与[验证记录](acceptance/backend-typescript.md)。
 - [贡献指南](../CONTRIBUTING.md)介绍如何搭建开发环境和提交改动。[开发与打包](development/workflow.md)列出构建、分模块测试、专项检查和分发命令。
 
 ## 工作记录与验收

@@ -14,6 +14,7 @@ const boundaries = [
   ['frontend/infrastructure', '前端 · 传输', '发起获准的请求，处理会话切换、取消和迟到回执。'],
   ['frontend', '前端 · 宿主与通用逻辑', '托管页面、限制转发路径，组织通用事件和演练。'],
   ['backend/http', '后端 · 协议', '校验来源、身份、请求体、路由和响应。'],
+  ['backend/modules/runtime', '后端 · 统一运行时', '命令分发、执行权、版本与回执核对。'],
   ['backend/modules/employees', '后端 · 员工', '成员授权、决策互斥、委派、工具、异步回执及恢复。'],
   ['backend/modules/workforce', '后端 · 值班', '值班任务、团队、日程、计量和共用账本。'],
   ['backend/modules/organization', '后端 · 组织', '组织权限、同步、租约、订阅和支付通知。'],

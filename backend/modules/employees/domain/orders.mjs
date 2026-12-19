@@ -1,3 +1,4 @@
+import { check, code, text } from './validation.mjs'
 import { hash as digest, sessionOf, ended, enabled } from './turns.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 import { isMemoryToken } from '../../../../shared/contracts/memory.mjs'
@@ -30,15 +31,7 @@ function validSessionRefs(state, team, engine, refs, field, valid) {
     new Set(refs.map((r) => r.owner)).size === refs.length
   )
 }
-export const code = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(v)
-export const text = (v, n, optional = false) =>
-  typeof v === 'string' &&
-  (optional || !!v.trim()) &&
-  v.length <= n &&
-  !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(v)
-export const check = (ok, msg = '请核对员工、任务及本次授权。') => {
-  if (!ok) throw Error(msg)
-}
+export { check, code, text }
 function roster(rows, engine, validAgent) {
   check(Array.isArray(rows) && rows.length >= 1 && rows.length <= 8)
   const members = rows.map((e) => {

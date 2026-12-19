@@ -1,5 +1,5 @@
 import { api } from '../../../shared/contracts/api.mjs'
-import { runtimeVersion } from '../../../shared/contracts/agent-runtime.mjs'
+import { runtimeVersion, type RuntimeSource as Source } from '../../../shared/contracts/agent-runtime'
 import { boundedJson } from '../../../shared/contracts/bytes.mjs'
 import type { ModelInfo } from '../../../shared/domain/employees/pi'
 import type { ModelRoute } from '../../../shared/domain/employees/models'
@@ -101,7 +101,6 @@ export function localApproval() {
   return () => !!token && page === globalThis.document && token === dutyCredential()
 }
 
-type Source = 'duty' | 'harness'
 type PostArgs = [
   payload: unknown,
   signal: AbortSignal | undefined,

@@ -5,8 +5,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash, randomUUID } from 'node:crypto'
 import { zipSync, unzipSync } from 'fflate'
+import { backendTypes } from './backend-types.mjs'
 import { backendContracts, frontendFiles, releaseFile, releasePath } from './release-inputs.mjs'
 
+await backendTypes()
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const metadata = JSON.parse(await releaseFile(root, 'package.json'))
@@ -85,6 +87,8 @@ const extra = [
   'deploy/health.mjs',
   'frontend/package.json',
   'backend/package.json',
+  'backend/tsconfig.json',
+  'scripts/backend-legacy.json',
   'frontend/README.md',
   'backend/README.md',
   'shared/README.md',
@@ -180,6 +184,7 @@ const service = new Set([
   'scripts/is-entry.mjs',
 ])
 const runtime = new Set(files.keys())
+await collect('backend', /\.ts$/, true)
 for (const file of extra) await include(file)
 for (const [path, pattern] of [
   ['frontend', /\.(ts|tsx|css)$/],
