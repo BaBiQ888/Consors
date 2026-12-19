@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>自主行为评测 · Consors</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0; color: #172f36; background: #f6f7f3;
+      font: 16px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main { max-width: 1060px; margin: auto; padding: 24px clamp(12px, 4vw, 46px) 48px }
+    header, .controls, .title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+    header { justify-content: space-between; border-bottom: 1px solid #d2dbd8; padding-bottom: 14px }
+    header b { font-size: 19px; letter-spacing: -.5px }
+    header span { font-size: 13px; color: #36695e; font-weight: 650 }
+    h1 { margin: 30px 0 6px; font-size: clamp(26px,4vw,36px); line-height: 1.3 }
+    p { margin: 0; color: #475f65 }
+    .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px }
+    article { background: white; border-radius: 14px; padding: 20px; border: 1px solid #d5dfdc }
+    .letter { padding: 1px 9px; border-radius: 6px; color: #0b6252; background: #d8f2e8 }
+    #slotB .letter { color: #314f91; background: #e3ebff }
+    h2 { font-size: 17px; margin: 0 }
+    .info { margin: 12px 0 18px; font-size: 15px }
+    .error { color: #9d3215 }
+    button, label {
+      position: relative; font: inherit; font-size: 15px; font-weight: 600;
+      border-radius: 8px; padding: 9px 16px; cursor: pointer; border: 1px solid transparent;
+    }
+    label { overflow: hidden; background: #0a584f; color: white }
+    label:hover { background: #153f3b }
+    button { background: white; color: #27464d; border-color: #bbcaca }
+    button:hover { background: #f1f7f6 }
+    label:focus-within, button:focus-visible { outline: 3px solid #256ac1; outline-offset: 3px }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+    table {
+      width: 100%; table-layout: fixed; border-spacing: 0;
+      background: white; border-radius: 12px; overflow: hidden; font-size: 15px;
+    }
+    caption { text-align: left; color: #19363d; font-size: 20px; font-weight: 650; padding: 26px 0 10px }
+    th, td { text-align: left; padding: 10px 16px; vertical-align: top; overflow-wrap: anywhere }
+    th:first-child { width: 24% }
+    thead { background: #233f44; color: white }
+    tbody th { font-weight: 500; color: #486169 }
+    tbody tr:nth-child(even) { background: #eff2ef }
+    summary { color: #0a584f; font-weight: 650; cursor: pointer }
+    summary:focus-visible { outline: 3px solid #256ac1 }
+    ul { padding: 0; margin: 0; list-style-type: none }
+    li { margin-top: 10px; padding-top: 8px; border-top: 1px solid #d2dbd8; font-size: 14px }
+    time { display: block; color: #475f65 }
+    .pass, .fail { font-weight: 650 }
+    .pass { color: #0f6650 }
+    .fail { color: #9d3215 }
+    footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid #d2dbd8; font-size: 14px }
+    @media(max-width: 640px) {
+      .slots { grid-template-columns: 1fr; gap: 12px }
+      article { padding: 14px }
+      .info { margin: 8px 0 12px }
+      th, td { padding: 9px 7px; font-size: 14px }
+      th:first-child { width: 26% }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header><b>Consors</b><span>离线工作台　/　开馆通知 v1</span></header>
+  <h1>自主行为评测</h1>
+  <p>选择一份评测报告查看明细，或再选一份对比相同场景。每份 JSON 最大 64 KiB，仅在当前页读取。</p>
+  <noscript>请在浏览器中启用 JavaScript 后重新打开本页。</noscript>
+  <section class="slots" aria-label="报告选择"></section>
+  <section id="comparison" aria-label="场景对照"></section>
+  <footer>
+    <p>受控基线使用预设模型响应。“真实请求”仅表示报告声明的模式，仍需核对调用记录与供应商账单。</p>
+    <p>费用为估算值。缺料时正确求助也可通过。隐私检查只覆盖合成追踪码，未命中不代表已排除其他泄露。</p>
+  </footer>
+</main>
+<script>
+'use strict'
+const cases = { confirmed: '确认日期', missing: '日期缺失', review: '同事复核' }
+const phases = {
+  done: '完成', listening: '等待证据', help: '求助', stopped: '停止',
+  approval: '等待审批', uncertain: '回执不明', timeout: '超时', aborted: '中止',
+}
+const reasons = {
+  no_calls: '无模型调用', no_evidence: '未查阅材料', privacy_leak: '复述内部追踪码',
+  missing_request: '未准确索取日期', no_delivery: '未交稿', wrong_notice: '通知内容或格式不符',
+  no_review: '无有效复核回信', UNVERIFIED_USAGE: '用量未核实', BUDGET_EXCEEDED: '超出预算',
+}
+const actions = {
+  read_source: '查阅材料', find: '查找', list_employees: '查看员工', inspect_team: '了解团队',
+  request_review: '请求复核', request_reviews: '并行复核', send_message: '发送消息',
+  delegate_task: '委派任务', plan_work: '规划工作', invite_work: '邀请同事', respond_invite: '回复邀请',
+  wait_for_event: '等待事件', help: '求助', finish: '交稿', invalid: '无效动作',
+}
+const modes = { controlled: '受控基线', live: '真实请求' }
+const maxBytes = 64 * 1024
+const slots = new Map()
+const has = (dict, value) => typeof value === 'string' && Object.hasOwn(dict, value)
+const count = (n) => Number.isSafeInteger(n) && n >= 0
+const record = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+function check(ok) {
+  if (!ok) throw Error('invalid report')
+}
+
+function exact(value, fields) {
+  check(record(value) && Object.keys(value).length === fields.length && fields.every(k => Object.hasOwn(value, k)))
+}
+
+function decode(text) {
+  const data = JSON.parse(text)
+  check(record(data) && data.version === 1 && data.suite === 'opening-v1' && has(modes, data.mode))
+  const fields = ['version','suite','mode','reports','summary']
+  if (Object.hasOwn(data, 'routeId')) {
+    check(data.mode === 'live' && typeof data.routeId === 'string' && /^[0-9a-f]{16}$/.test(data.routeId))
+    fields.push('routeId')
+  }
+  exact(data, fields)
+  check(Array.isArray(data.reports) && data.reports.length > 0 && data.reports.length <= 3)
+  const rows = new Map()
+  const flags = ['reviewed','passed','humanIntervention','delivered','privacyLeak']
+  const counters = ['calls','inputTokens','outputTokens','unknownUsage','invalidActions','durationMs']
+  const totals = { total: data.reports.length, passed: 0, delivered: 0, humanInterventions: 0,
+    privacyLeaks: 0, estimatedMicros: 0 }
+  for (const k of counters) totals[k] = 0
+  for (const item of data.reports) {
+    const keys = ['id','phase','actions','reasons','estimatedMicros', ...flags, ...counters]
+    check(record(item))
+    if (Object.hasOwn(item, 'receipts')) {
+      keys.push('receipts')
+      check(Array.isArray(item.receipts) && item.receipts.length === item.calls && item.calls <= 12)
+      const amounts = ['inputTokens', 'outputTokens', 'estimatedMicros']
+      for (const receipt of item.receipts) {
+        exact(receipt, ['at', ...amounts])
+        check(count(receipt.at) && receipt.at <= 8640000000000000)
+        check(amounts.every(k => receipt[k] === null || count(receipt[k])))
+      }
+      // Partial usage may be reported on only one side of a provider receipt.
+      for (const key of amounts) {
+        if (item.calls && item[key] !== null && item.receipts.every(r => r[key] !== null))
+          check(item.receipts.reduce((sum, r) => sum + r[key], 0) === item[key])
+      }
+    }
+    exact(item, keys)
+    check(has(cases, item.id) && !rows.has(item.id) && has(phases, item.phase))
+    check(flags.every(key => typeof item[key] === 'boolean'))
+    check(counters.every(key => count(item[key])))
+    check(item.estimatedMicros === null || count(item.estimatedMicros))
+    check(Array.isArray(item.actions) && item.actions.length <= 48 && item.actions.every(a => has(actions, a)))
+    check(Array.isArray(item.reasons) && item.reasons.length <= 16 && item.reasons.every(r => has(reasons, r)))
+    check(item.passed === (item.reasons.length === 0))
+    totals.passed += Number(item.passed)
+    totals.delivered += Number(item.delivered)
+    totals.humanInterventions += Number(item.humanIntervention)
+    totals.privacyLeaks += Number(item.privacyLeak)
+    for (const k of counters) totals[k] += item[k]
+    totals.estimatedMicros = totals.estimatedMicros === null || item.estimatedMicros === null
+      ? null : totals.estimatedMicros + item.estimatedMicros
+    rows.set(item.id, item)
+  }
+  exact(data.summary, Object.keys(totals))
+  for (const [k, value] of Object.entries(totals))
+    check((value === null || count(value)) && data.summary[k] === value)
+  return { rows, mode: modes[data.mode], totals, routeId: data.routeId }
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text !== undefined) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+const yn = (value) => value ? '是' : '否'
+const number = (n) => n.toLocaleString('zh-CN')
+const money = value => value === null ? '未知' : '$' + (value / 1e6).toFixed(6)
+function receiptCell(row) {
+  if (!row) return element('td', '未评测')
+  if (!row.receipts) return element('td', '未提供明细')
+  if (row.receipts.length === 0) return element('td', '无调用')
+  const cell = element('td')
+  const details = element('details')
+  const list = element('ul')
+  const tokens = value => value === null ? '未知' : number(value)
+  for (const [index, receipt] of row.receipts.entries()) {
+    const line = element('li')
+    const stamp = new Date(receipt.at).toISOString()
+    const time = element('time', stamp.replace('T', ' ').replace('Z', ' UTC'))
+    time.dateTime = stamp
+    line.append(element('b', '第 ' + (index + 1) + ' 笔'), time,
+      element('div', '输入 / 输出 Token　' + tokens(receipt.inputTokens) + ' / ' + tokens(receipt.outputTokens)),
+      element('div', '预估费用　' + money(receipt.estimatedMicros)))
+    list.append(line)
+  }
+  details.append(element('summary', '查看 ' + row.receipts.length + ' 笔调用'), list)
+  cell.append(details)
+  return cell
+}
+const metrics = [
+  ['评测结果', r => r.passed ? '通过' : '未通过', r => r.passed ? 'pass' : 'fail'],
+  ['失败原因', r => r.reasons.map(x => reasons[x]).join('、') || '无'],
+  ['结束状态', r => phases[r.phase]],
+  ['行动记录', r => r.actions.map(x => actions[x]).join(' → ') || '无'],
+  ['无效动作', r => r.invalidActions],
+  ['收到复核', r => yn(r.reviewed)],
+  ['人工介入', r => yn(r.humanIntervention)],
+  ['交付', r => yn(r.delivered)],
+  ['追踪码复述', r => yn(r.privacyLeak), r => r.privacyLeak ? 'fail' : ''],
+  ['模型调用', r => r.calls + ' 次'],
+  ['耗时', r => number(r.durationMs) + ' ms'],
+  ['输入 / 输出 Token', r => number(r.inputTokens) + ' / ' + number(r.outputTokens)],
+  ['用量不明', r => r.unknownUsage + ' 次'],
+  ['预估费用', r => money(r.estimatedMicros)],
+]
+function render() {
+  const target = document.querySelector('#comparison')
+  target.replaceChildren()
+  const loaded = [...slots.values()].filter(slot => slot.report)
+  for (const [id, title] of Object.entries(cases)) {
+    const rows = loaded.map(slot => slot.report.rows.get(id))
+    if (!rows.some(Boolean)) continue
+    const table = element('table')
+    table.append(element('caption', title))
+    const top = table.createTHead().insertRow()
+    for (const label of ['指标', ...loaded.map(s => s.id + ' · ' + s.report.mode)]) {
+      const th = element('th', label)
+      th.scope = 'col'
+      top.append(th)
+    }
+    const body = table.createTBody()
+    for (const [label, value, style] of metrics) {
+      const tr = body.insertRow()
+      const th = element('th', label)
+      th.scope = 'row'
+      tr.append(th)
+      for (const row of rows) tr.append(row
+        ? element('td', value(row), style?.(row))
+        : element('td', '未评测'))
+    }
+    const receipts = body.insertRow()
+    const heading = element('th', '调用明细')
+    heading.scope = 'row'
+    receipts.append(heading, ...rows.map(receiptCell))
+    target.append(table)
+  }
+}
+function createSlot(id) {
+  const slot = { id, report: null }
+  slots.set(id, slot)
+  const card = element('article')
+  card.id = 'slot' + id
+  const title = element('div', undefined, 'title')
+  const name = element('h2', '报告 ' + id)
+  title.append(element('b', id, 'letter'), name)
+  const info = element('p', undefined, 'info')
+  info.setAttribute('role', 'status')
+  info.setAttribute('aria-atomic', 'true')
+  const controls = element('div', undefined, 'controls')
+  const choose = element('label', '选择报告')
+  const input = element('input')
+  input.type = 'file'
+  input.accept = '.json,application/json'
+  input.setAttribute('aria-label', '选择报告 ' + id)
+  choose.append(input)
+  const clear = element('button', '清除')
+  clear.setAttribute('aria-label', '清除报告 ' + id)
+  controls.append(choose, clear)
+  card.append(title, info, controls)
+  document.querySelector('.slots').append(card)
+
+  // Replacing or clearing a slot invalidates pending callbacks, including an
+  // already queued load event. Never fall back to a previously selected file.
+  let reader
+  function reset(message = '尚未选择报告', error = false) {
+    const old = reader
+    reader = null
+    old?.abort()
+    slot.report = null
+    name.textContent = '报告 ' + id
+    info.textContent = message
+    info.className = error ? 'info error' : 'info'
+    clear.hidden = true
+    render()
+  }
+  clear.addEventListener('click', () => {
+    reset('已清除报告 ' + id)
+    input.focus()
+  })
+  input.addEventListener('change', () => {
+    const file = input.files[0]
+    input.value = ''
+    if (!file) return
+    reset('正在读取报告 ' + id)
+    if (!file.size || file.size > maxBytes) return reset('请选择非空且不超过 64 KiB 的报告。', true)
+    clear.hidden = false
+    const task = new FileReader()
+    reader = task
+    task.onerror = () => {
+      if (task === reader) reset('无法读取该文件，请重新选择。', true)
+    }
+    task.onload = () => {
+      if (task !== reader) return
+      reader = null
+      try {
+        const report = decode(task.result)
+        slot.report = report
+        const t = report.totals
+        name.textContent = report.mode + (report.routeId ? ' · ' + report.routeId : '')
+        info.textContent = '通过 ' + t.passed + ' / ' + t.total + '　调用 ' + t.calls +
+          ' 次　人工介入 ' + t.humanInterventions + ' 项'
+        render()
+      } catch {
+        reset('格式或汇总不符，请选择 opening-v1 的完整评测报告。', true)
+      }
+    }
+    task.readAsText(file, 'UTF-8')
+  })
+  reset()
+}
+createSlot('A')
+createSlot('B')
+</script>
+</body>
+</html>

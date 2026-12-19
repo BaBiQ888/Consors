@@ -17,12 +17,14 @@
 | 员工等证据时补充材料、静默或取消 | [事件驱动与自主唤醒](M84.md) |
 | 升级工作存储、备份与复测读取开销 | [存储与运行性能治理](M85.md) |
 | 从本机应用派单、跟踪进度和验收交稿 | [开放平台与 SDK](M86.md) · [接入指南与示例](guides/sdk.md) |
+| 验证模型会不会在缺料时停下、按需复核或交稿 | [员工自主行为评测](M87.md) · [评测指南](guides/evaluation.md) |
 | 导出公司、换设备、恢复备份 | [存档与同步](guides/storage.md) |
 | 配置集中数据库、迁移和部署 | [数据库选择与迁移](guides/postgres.md) · [部署独立同步站](guides/team-deploy.md) · [浏览器数据归属](architecture/browser-storage.md) |
 
 ## 设计与开发
 
-- [M79–M86 需求规划](roadmap/M79-M86.md)列出下一阶段的目标、依赖和验收场景。
+- [M87–M100 需求规划](roadmap/M87-M100.md)列出自主行为评测、生产基础设施、员工工具和开放平台的目标、依赖与验收场景。
+- [M79–M86 需求规划](roadmap/M79-M86.md)记录从长期记忆到首版 SDK 的设计范围。
 - [产品需求](agent-working-prd.md)记录业务场景和验收条件。[模块设计](../specs/README.md)按编号关联需求、实现与验证任务。
 - [架构总览](architecture.md)说明前后端与共享层的分工。[源码导览](architecture/source-map.md)按功能找文件，[依赖表](architecture/modules.md)查模块间的调用关系。
 - [后端 TypeScript 开发与迁移](development/backend-typescript.md)说明新增模块、兼容导入、分层与[验证记录](acceptance/backend-typescript.md)。

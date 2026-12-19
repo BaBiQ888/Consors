@@ -29,6 +29,9 @@ const required = [
   'package-lock.json',
   'docs/guides/postgres.md',
   'docs/guides/sdk.md',
+  'docs/guides/evaluation.md',
+  'scripts/evaluate.mjs',
+  'frontend/evaluation/index.html',
   'sdk/consors.mjs',
   'examples/open-work.mjs',
   'scripts/migrate-storage.mjs',
@@ -172,12 +175,15 @@ for (const [file, hash] of Object.entries(playwrightFiles)) {
 }
 await include('vendor/playwright-checksums.json')
 for (const file of [...output, ...bundles]) await include(file)
-const client = new Set(frontendFiles)
+const client = new Set([...frontendFiles, 'frontend/evaluation/index.html'])
 const service = new Set([
   'package.json',
   'package-lock.json',
   'docs/guides/postgres.md',
   'docs/guides/sdk.md',
+  'docs/guides/evaluation.md',
+  'scripts/evaluate.mjs',
+  'frontend/evaluation/index.html',
   'sdk/consors.mjs',
   'examples/open-work.mjs',
   'scripts/migrate-storage.mjs',

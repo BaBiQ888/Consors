@@ -1,8 +1,12 @@
 # 员工自主执行与跨入口审查
 
-2026-12-19 · 以 0.78.0 主要入口为基线，补记至 0.91.0 · [全局规范](../../agent.md) · [会话边界](unified-sessions.md) · [员工运行时](employees.md)
+2026-12-19 · 以 0.78.0 主要入口为基线，补记至 0.92.0 · [全局规范](../../agent.md) · [会话边界](unified-sessions.md) · [员工运行时](employees.md)
 
 **同一员工跨入口沿用会话。本机服务现可统一查询已登记工作，旧工作经新授权进入自主循环。** 以下保留各入口原有执行方式。M76 实测范围见[验收记录](../acceptance/M76-M76.md)。未调用真实外部模型。
+
+## M87 集成复核
+
+[受控传输](../../backend/src/modules/evaluation/adapters/controlled.ts)只用于演练，读取实际可见的工具和观察。[员工适配器](../../backend/src/modules/evaluation/adapters/office.ts)复用现有调度、授权及费用控制。评测按事实检查材料、复核和结果，无权替员工选择行动。[本轮验证](../acceptance/M87-M87.md)不改变真实供应商、隐私及旧验收项的证据状态。
 
 ## M86 集成复核
 

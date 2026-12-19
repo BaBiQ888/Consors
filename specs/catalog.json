@@ -3078,6 +3078,52 @@
         "A135",
         "A136"
       ]
+    },
+    "M87": {
+      "domain": "质量与观测",
+      "related": [
+        "M30",
+        "M33",
+        "M68",
+        "M70",
+        "M71",
+        "M76",
+        "M84"
+      ],
+      "story": "我希望在切换模型前，先确认员工能根据不同证据交付、等待、求助或请求复核，并能核对这次判断消耗了多少次调用和预算。",
+      "boundary": "仅使用隔离的合成工作。平台执行原有决策循环，评测记录结果和行为。受控基线不能证明真实模型质量。预估费用与实际扣费分开核对，结果不明时不自动重发。",
+      "title": "真实模型接入验证与自主行为评测平台",
+      "folder": "specs/087-m87/",
+      "scope": "在隔离工作单上按证据评估交付、等待、求助与复核行为",
+      "state": "部分验证",
+      "files": [
+        "scripts/evaluate.mjs",
+        "backend/src/modules/evaluation/controller.ts",
+        "backend/src/modules/evaluation/application/service.ts",
+        "backend/src/providers/settings.ts",
+        "backend/src/providers/model-routes.ts",
+        "backend/src/modules/evaluation/adapters/office.ts",
+        "backend/src/modules/employees/runtime.ts",
+        "backend/src/modules/workforce/index.ts",
+        "backend/src/modules/evaluation/adapters/controlled.ts",
+        "backend/src/modules/evaluation/domain/cases.ts",
+        "backend/src/modules/evaluation/domain/types.ts",
+        "backend/src/modules/evaluation/domain/score.ts",
+        "frontend/evaluation/index.html",
+        "backend/src/modules/employees/application/scheduler.ts"
+      ],
+      "tests": [
+        "tests/evaluation-service.test.mjs",
+        "tests/evaluation-score.test.mjs",
+        "tests/evaluation-integration.test.mjs",
+        "tests/evaluation-office.test.mjs",
+        "tests/evaluation-viewer.test.mjs"
+      ],
+      "criteria": [
+        "A137",
+        "A138",
+        "A139"
+      ]
     }
   },
   "evidence": {
@@ -4304,6 +4350,33 @@
       "gap": "两个模型别名使用同一受控提供方。未验证真实模型质量或生产长时间负载",
       "scenario": "SDK 恢复与替换",
       "condition": "用独立 Node 客户端展示有界订阅、断线恢复、脱敏错误及中止。更换受控模型后沿用相同调用契约。提供兼容矩阵和适配指南"
+    },
+    "A137": {
+      "file": "M87-M87.md",
+      "id": "M87",
+      "state": "部分验证",
+      "proof": "[真实路径契约](../../tests/evaluation-service.test.mjs)以回环 HTTP 替身验证别名与密钥隔离、接收方、预算、未知用量及逐轮估价。",
+      "gap": "未配置获准的真实模型，未验证供应商实际工具选择、用量与实扣",
+      "scenario": "真实接入安全与对账",
+      "condition": "默认不发请求。逐例确认模型、接收地址、调用次数和预估金额上限，拒绝缺少价格或授权的执行。实测模型和工具调用，逐笔核对供应商用量和费用"
+    },
+    "A138": {
+      "file": "M87-M87.md",
+      "id": "M87",
+      "state": "本机通过",
+      "proof": "[评分](../../tests/evaluation-score.test.mjs)、[命令行](../../tests/evaluation-integration.test.mjs)和[员工执行](../../tests/evaluation-office.test.mjs)验证证据、交付、求助、复核与隐私标记。",
+      "gap": "限定三种合成场景、受控决策和短句格式，不证明真实自主能力",
+      "scenario": "员工自主行为评测",
+      "condition": "用受控模型在员工运行时验证确证后交稿、缺料后等待或求助、收到同事复核回信后交稿。评分依据工作事实，拒绝无证据交付和虚假复核"
+    },
+    "A139": {
+      "file": "M87-M87.md",
+      "id": "M87",
+      "state": "本机通过",
+      "proof": "[隔离运行](../../tests/evaluation-office.test.mjs)验证停止、取消、回执与监听器回收。[离线报告](../../tests/evaluation-viewer.test.mjs)验证双报告、逐笔明细、异常拒绝与清除。",
+      "gap": "内存 SQLite 与 JSDOM，未覆盖真实浏览器兼容性和长期并发压力",
+      "scenario": "脱敏报告与资源治理",
+      "condition": "区分受控与真实调用，报告状态、行为、用量、预估费用与耗时，避免泄露材料和凭据。离线按场景比较一至两份报告。验证隔离、预算、超时、取消和清理，不自动重发结果不明的请求"
     }
   }
 }

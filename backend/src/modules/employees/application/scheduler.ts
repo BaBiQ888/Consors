@@ -384,7 +384,10 @@ export class EmployeeScheduler implements SchedulerPort {
             unfinishedInvitations(target) || unfinishedPlan(target)
           )
           if (blocked) this.#complete(fresh, target, blocked)
-          else this.#complete(fresh, target, answer.text, answer.action === 'finish')
+          // Distinguish a deliberate request for help from a platform stop
+          // (budget, invalid response, missing permission) in the same phase.
+          else this.#complete(fresh, target, answer.text, answer.action === 'finish',
+            answer.action === 'help' ? { name: 'help' } : undefined)
         } else this.#complete(fresh, target, '本轮未收到可用决策，请核对任务要求。')
         this.#save(key, fresh)
       },

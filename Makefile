@@ -13,6 +13,12 @@ ifneq ($(word 2,$(filter test $(checks),$(MAKECMDGOALS))),)
 $(error 每次只运行一个模块的测试或验收，请分开执行)
 endif
 
+ifneq ($(wildcard scripts/evaluate.mjs),)
+.PHONY: evaluate
+evaluate:
+	node scripts/evaluate.mjs
+endif
+
 .PHONY: help
 help:
 	@printf '%s\n' 'Consors · Node.js 22.13+ · 在当前目录运行 make <目标>'
@@ -26,6 +32,9 @@ ifneq ($(api),)
 ifneq ($(wildcard scripts/migrate-storage.mjs),)
 	@printf '%s\n' '  migrate-db  导入停服备份，指定 MODE=office 或 hosted 和 BACKUP=目录'
 endif
+endif
+ifneq ($(wildcard scripts/evaluate.mjs),)
+	@printf '%s\n' '  evaluate    查看评测配置和场景，不发送模型请求'
 endif
 ifneq ($(web),)
 	@printf '%s\n' '  frontend    仅启动网页，需先启动 API'

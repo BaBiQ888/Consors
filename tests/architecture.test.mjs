@@ -45,7 +45,7 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
 test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
   const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
   const entries = Object.entries(catalog.modules)
-  assert.ok(entries.length >= 87)
+  assert.ok(entries.length >= 88)
   assert.deepEqual(catalog.modules['M79.5'].criteria, ['A113', 'A114', 'A115'])
   assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
   assert.deepEqual(catalog.modules.M76.criteria, ['A101', 'A102', 'A103'])
@@ -69,6 +69,7 @@ test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位�
     for (const a of m.criteria) assert.equal(catalog.evidence[a].id, id)
   }
   const scan = graph()
+  assert.deepEqual(catalog.modules.M87.criteria, ['A137', 'A138', 'A139'])
   assert.deepEqual(catalog.modules.M86.criteria, ['A134', 'A135', 'A136'])
   assert.ok(scan.reverse.get('sdk/consors.mjs').has('examples/open-work.mjs'))
   assert.ok(impact('sdk/consors.mjs', scan, catalog).direct.includes('M86'))

@@ -1,6 +1,6 @@
 {
   "name": "consors",
-  "version": "0.91.0",
+  "version": "0.92.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "start": "node server/start.mjs",
     "cloud": "node server/start.mjs --cloud",
     "tools": "node server/start.mjs --tools",
+    "evaluate": "node scripts/evaluate.mjs",
     "model:check": "node scripts/m30-check.mjs",
     "check:station": "node scripts/m31-check.mjs",
     "check:jobs": "node scripts/m40-check.mjs",

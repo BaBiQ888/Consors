@@ -1,6 +1,10 @@
-# Consors 0.91 · 从入口到数据落点
+# Consors 0.92 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M86 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M87 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M87 真实模型接入验证与自主行为评测平台
+
+[评测模块](../specs/087-m87/plan.md)从命令行创建独立员工工作单。基线与获准模型复用相同调度、工具和预算。输出的脱敏 JSON 可在[离线工作台](architecture/evaluation-viewer.md)对比。见[运行指南](guides/evaluation.md)。
 
 ## 后端工程
 

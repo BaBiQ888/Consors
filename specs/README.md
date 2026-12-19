@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-87 个里程碑，136 条验收条件。按条件计，本机通过 108 条，部分验证 28 条，未通过 0 条。每个模块显示其中进度最低的一项。
+88 个里程碑，139 条验收条件。按条件计，本机通过 110 条，部分验证 29 条，未通过 0 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 
@@ -143,6 +143,7 @@
 | [M52 质量评估](052-m52/spec.md) | [设计](052-m52/plan.md) | [A71](052-m52/tasks.md) | 本机通过 | M48、M51、M57 |
 | [M57 Agent 评测](057-m57/spec.md) | [设计](057-m57/plan.md) | [A76](057-m57/tasks.md) | 本机通过 | M52、M53、M56 |
 | [M67 项目回放](067-m67/spec.md) | [设计](067-m67/plan.md) | [A86](067-m67/tasks.md) | 本机通过 | M47、M64、M66 |
+| [M87 真实模型接入验证与自主行为评测平台](087-m87/spec.md) | [设计](087-m87/plan.md) | [A137–A139](087-m87/tasks.md) | 部分验证 | M30、M33、M68、M70、M71、M76、M84 |
 
 ## 平台基础设施
 

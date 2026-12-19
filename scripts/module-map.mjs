@@ -14,6 +14,7 @@ const boundaries = [
   ['frontend', '前端 · 宿主与通用逻辑', '托管页面、限制转发路径，组织通用事件和演练。'],
   ['backend/src/http', '后端 · 协议', '校验来源、身份、请求体、路由和响应。'],
   ['backend/src/modules/runtime', '后端 · 统一运行时', '命令分发、执行权、版本与回执核对。'],
+  ['backend/src/modules/evaluation', '后端 · 行为评测', '以隔离工作单运行受控和已授权模型，核对证据与用量并生成脱敏报告。'],
   ['backend/src/modules/employees', '后端 · 员工', '成员授权、决策互斥、委派、工具、异步回执及恢复。'],
   ['backend/src/modules/workforce', '后端 · 值班', '值班任务、团队、日程、计量和共用账本。'],
   ['backend/src/modules/organization', '后端 · 组织', '组织权限、同步、租约、订阅和支付通知。'],
