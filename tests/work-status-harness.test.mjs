@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { workStatusQuery } from '../backend/modules/employees/adapters/work-status.mjs'
 import { open72 } from '../backend/modules/employees/application/recovery.mjs'
 import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { fixture as workOrders, people } from './work-order-fixture.mjs'
 
 const key = JSON.stringify(['device', 'studio'])
 const other = JSON.stringify(['other', 'studio'])
@@ -136,6 +137,67 @@ test('M76 · 根单结束后旧求助只作历史，当前待帮助仍先于更�
     ],
   )
   assert.equal(db.read(key).tasks[0].phase, 'help')
+})
+
+test('M77 · 补料后原单和求助分项进入历史，清除续单与重启也不重新求助', async (t) => {
+  const f = workOrders(t)
+  const order = {
+    op: 'submit',
+    id: 'first',
+    approved: true,
+    owner: 'lin',
+    engine: 'local',
+    negotiation: true,
+    goal: '核实名额并交稿',
+    source: '书店周六两点在小厅举办活动。\n初稿：预约名额为 36 人。',
+    employees: people.slice(0, 3),
+    grants: [],
+    limit: 12,
+  }
+  const query = { op: 'workStatus', owner: 'lin', limit: 1 }
+  await f.request(order)
+  await f.read((tasks) => tasks[0]?.phase === 'help')
+  const before = await f.request(query)
+  assert.equal(before.items[0].state, 'help')
+  assert.match(before.items[0].next, /补充资料.*重新授权/)
+  const release = f.gate('lin')
+  try {
+    const accepted = await f.request({
+      ...order,
+      op: 'continue',
+      id: 'second',
+      continuedFrom: 'first',
+      source: order.source + '\n确认：预约名额为 28 人。',
+    })
+    assert.deepEqual(accepted, { accepted: true, id: 'second', continuedFrom: 'first' })
+    const page = await f.request({ ...query, ifRevision: before.revision })
+    assert.equal(page.items[0].id, 'second')
+    assert.equal(page.items[0].state, 'queued')
+    assert.equal(page.more, true)
+    const past = await f.request({ ...query, cursor: page.nextCursor })
+    assert.equal(past.more, false)
+    const [root] = past.items
+    assert.equal(root.root, 'first')
+    assert.equal(root.state, 'history')
+    assert.equal(root.step, '已补料续办')
+    assert.match(root.next, /员工后台.*续办/)
+    assert.doesNotMatch(JSON.stringify(past), /second|核实名额|小厅|预约名额|continued/)
+    assert.equal((await f.request({ ...query, ifRevision: page.revision })).unchanged, true)
+  } finally {
+    await release()
+  }
+  await f.read((tasks) => tasks.some((q) => q.id === 'second' && q.phase === 'done'))
+  await f.request({ op: 'remove', id: 'second', approved: true })
+  f.close()
+  f.open()
+  const old = await f.request(query)
+  assert.equal(old.items[0].step, '已补料续办')
+  const childPage = await f.request({ ...query, owner: 'yan' })
+  const [part] = childPage.items
+  assert.equal(part.root, 'first')
+  assert.equal(part.state, 'history')
+  assert.equal(part.step, '根单已结束')
+  assert.equal((await f.request()).tasks[0].phase, 'help')
 })
 
 test('M76 · 自主单按活跃、更新时间和编号游标翻页，限制单次读取', (t) => {

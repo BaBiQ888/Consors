@@ -16,7 +16,8 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
   }
   async function request(raw) {
     check(available(), '员工后台暂不可用，请检查本机服务。')
-    const d = raw?.op === 'submit' || raw?.op === 'restrict' ? structuredClone(raw) : raw
+    const submitting = raw?.op === 'submit' || raw?.op === 'continue'
+    const d = submitting || raw?.op === 'restrict' ? structuredClone(raw) : raw
     check(typeof d?.client === 'string' && /^[0-9a-f]{48}$/.test(d.client) && code(d.company))
     const key = JSON.stringify([d.client, d.company])
     if (d.op === 'workStatus') return readStatus(key, d)
@@ -64,10 +65,13 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
     }
 
     if (d.op === 'read') return render(s, revision)
-    if (d.op === 'submit') {
+    if (submitting) {
       const removed = code(d.id) && store.wasRemoved?.(key, d.id)
       const canRecall = ({ owner, session, id }) => store.experience?.get(space, owner, session, id)
       if (admit(s, d, { ...policy, canRecall }, removed)) persist(key, s)
+      // The board refresh uses its own revision. Do not preview unrelated
+      // approvals or serialize every order just to acknowledge acceptance.
+      if (d.op === 'continue') return { accepted: true, id: d.id, continuedFrom: d.continuedFrom }
     } else if (d.op === 'preference') {
       const ses = sessionOf(s, d.owner)
       check(ses && ses.id === d.session && d.approved === true && text(d.text, 400, true))

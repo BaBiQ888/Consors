@@ -154,6 +154,9 @@ export async function decide71({
     throw unsent('此员工不可使用模型，请核对本机配置和授权。')
   const system =
     instructions +
+    (task.revisedSource
+      ? '\nworkState.revisedSource 表示用户补充或更正了资料。请按当前目标查证，仅依据本单获准的证据决定下一步，不得假定旧结论仍然有效。'
+      : '') +
     (tools.some((t) => t.kind === 'team' && t.name === 'request_reviews') ? reviewGuide : '') +
     (task.history.some((e) => e.name === 'request_reviews') ? replyGuide : '') +
     (tools.some((t) => t.kind === 'team' && t.name === planWork) ? planGuide : '') +

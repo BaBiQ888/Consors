@@ -13,11 +13,17 @@
 | `workStatusRevision(key)` | 只查空间版本，不取任务快照或会话列表。 |
 | `workStatus(key, {owner?, limit, before?})` | 返回修订号与摘要列表。每页上限必填，取 1 至 51。上层可多要一条判断是否还有下一页。游标 `before` 使用 active、updated、id，排除上页最后一项。 |
 
-同一查询先列出未结束及需关注的工作（`active=1`），再列出已交付、已停止和历史分项（`done`、`stopped`、`superseded`、`reported` 为 `active=0`）。组内按更新时间降序、ASCII 编号升序。当前需帮助的分项已回复负责人，因此仍需关注但不再占用等待数。待核账的分项尚未交付，保留在等待数中。一个员工可有多项工作，等待不阻止其接收其他任务。
+同一查询先列出未结束及需关注的工作（`active=1`），再列出已交付、已停止和历史记录（`done`、`stopped`、`superseded`、`reported` 为 `active=0`）。组内按更新时间降序、ASCII 编号升序。当前需帮助的分项已回复负责人，因此仍需关注但不再占用等待数。待核账的分项尚未交付，保留在等待数中。一个员工可有多项工作，等待不阻止其接收其他任务。
 
 每行仅含 id、root、owner、kind、status、updated、engine、attempts、limit、used、waiting 及可选的 origin。attempts 是本项的决策次数，used 是根单及全部分项的累计次数，limit 是整单上限，waiting 是直属未结束分项数。origin 仅含进入自主工作的来源类型和编号，仅允许模型根单按[共享契约](../../shared/contracts/work-status.mjs)提交。来源信息不能扩大员工权限。摘要不包含目标或成果正文、模型参数、授权、经验、会话、工具调用参数和历史。
 
 [分工日志核对](../../backend/modules/employees/application/plan-journal.mjs)在同一遍校验中按分项名比较最新的指派事件。已改派项记为 `superseded`，早期版本中仍有效的分项保持原状态。根单已交付或停止时，其他已回报的子项求助记为 `reported`。两者均以 `history` 展示，不进入当前待处理组。仅改变摘要，保留原执行状态、回信和轮次。重启时沿用同一规则。
+
+## M77 补料续办
+
+求助根单在用户确认补料并重新授权前保持待处理。服务接受 `op=continue` 后，同一事务保存两份独立工作单和状态摘要。原单保留 `phase=help` 与 `continuedBy`，新单通过 `continuedFrom` 指向原单，按新授权独立计算轮次和状态。原单和其中仍求助的分项在摘要中记为 `reported`，已改派的分项仍优先保留 `superseded`。
+
+[状态展示](../../backend/modules/employees/domain/work-status.mjs)通过 `id === root` 区分历史工作单与历史分项。历史工作单显示「已补料续办」，打开时仍进入原单，再由员工后台查看关联单。摘要不增加关联编号、求助内容或补充资料，也不推测新单是否交付。清除新单或重启时仍按原单保留的关联标记归档，避免重复提示补料。沿用原有排序键和分页索引，无需增加列或额外查询。
 
 ## 事务与资源
 
@@ -31,7 +37,9 @@
 
 ## 验收与回退
 
-独立执行 `node --test --test-concurrency=1 tests/work-status-harness.test.mjs`。本轮在 macOS arm64 使用本地临时 SQLite 库串行验证，7 项通过，覆盖历史求助、查询隔离、稳定翻页、旧库恢复、失败回滚及待核账处理。
+独立执行 `node --test --test-concurrency=1 tests/work-status-harness.test.mjs`。M76 在 macOS arm64 使用本地临时 SQLite 库串行验证，7 项通过，覆盖历史求助、查询隔离、稳定翻页、旧库恢复、失败回滚及待核账处理。
+
+M77 在同一文件增加本地协商缺料、授权后同人翻页、清除新单和重启的验证。涉及页面时先单独构建，再执行 `make test FILE=tests/work-status-desk.test.mjs PATTERN='^M77 '`，核对历史工作单与分项的标签和查看入口。
 
 在 24 项合成工作单上，`EXPLAIN QUERY PLAN` 显示四类查询使用对应排序索引、根单主键，未出现全表扫描或临时排序。计数触发器记录到重复保存写入 0 行摘要，单个分项增加一轮更新 2 行，分别为分项及根单。该样本只计算摘要表行数，未测索引页、写前日志字节数、进程峰值内存或长期吞吐。
 

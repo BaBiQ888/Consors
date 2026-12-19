@@ -6,9 +6,10 @@ import { once } from 'node:events'
 import { config, httpListener, createHandler } from '../backend/http/gateway.mjs'
 import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
 import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { call } from './work-order-fixture.mjs'
 import { html, run, wait } from './browser-fixture.mjs'
 
-async function bridgeFor(t, model) {
+async function bridgeFor(t, model, allowed = 2) {
   const client = 'e'.repeat(48)
   const server = createServer()
   server.listen(0, '127.0.0.1')
@@ -40,7 +41,7 @@ async function bridgeFor(t, model) {
   const local = async (path, opts, origin = settings.origin) => {
     if (!initialized && model && path === '/api/duty') {
       const { company, client } = JSON.parse(opts.body)
-      duty.request({ company, client, action: 'limit', target: '', calls: 2, usd: null })
+      duty.request({ company, client, action: 'limit', target: '', calls: allowed, usd: null })
       initialized = true
     }
     if (path === '/api/harness') calls.push(JSON.parse(opts.body))
@@ -260,6 +261,56 @@ test('员工工作台 · 模型模式经 HTTP 传入已确认的路由，只在�
   assert.equal(
     duty.request({ client: bridge.client, company: ui.company().id, action: 'sync' }).totals.used,
     2,
+  )
+})
+
+test('M77 模型续办在 HTTP 接单回执丢失后仍可找回且不自动重发', async (t) => {
+  const seen = []
+  const { bridge, calls, duty } = await bridgeFor(t, async (_, options) => {
+    const input = JSON.parse(JSON.parse(options.body).messages.at(-1).content)
+    seen.push(input)
+    if (!input.workState.revisedSource) return call('help', { text: '需要最终人数' })
+    if (!input.history.length) return call('read_source')
+    if (input.history.some((e) => e.text.includes('26 人')))
+      return call('finish', { text: '最终核对为 26 人' })
+    return call('help', { text: '仍缺确认稿' })
+  }, 6)
+  const local = bridge.fetch
+  let receipt
+  bridge.fetch = async (url, opts) => {
+    const res = await local(url, opts)
+    if (url !== '/api/harness' || JSON.parse(opts.body).op !== 'continue') return res
+    receipt = await res.json()
+    throw new Error('模拟回执丢失')
+  }
+  const { ui, panel, press, field, edit, until } = await enter(t, bridge)
+  await press('员工模型')
+  const authorize = async (name) => {
+    await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+    field('授权本工作单').click()
+    await wait()
+    await press(name)
+  }
+  await authorize('授权并派工')
+  await until(() => panel().textContent.includes('补充资料并续办'))
+  await press('补充资料并续办')
+  await edit(field('授权资料'), '最终确认 26 人。')
+  await authorize('授权并续办')
+  await until(() => panel().textContent.includes('原工作单已续办'))
+  assert.ok(!field('授权本工作单').checked)
+  assert.doesNotMatch(panel().textContent, /取消续办/)
+  await press('查看续办单')
+  await until(() => panel().textContent.includes('最终核对为 26 人'))
+  const requests = calls.filter((c) => c.op === 'continue')
+  assert.equal(requests.length, 1)
+  const [request] = requests
+  assert.deepEqual(receipt, { accepted: true, id: request.id, continuedFrom: request.continuedFrom })
+  assert.equal(field('选择后台工作单').value, request.id)
+  assert.equal(seen.length, 3)
+  assert.doesNotMatch(JSON.stringify(seen.slice(1)), /需要最终人数|每人可带一本旧书/)
+  assert.equal(
+    duty.request({ client: bridge.client, company: ui.company().id, action: 'sync' }).totals.used,
+    3,
   )
 })
 

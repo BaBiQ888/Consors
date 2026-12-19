@@ -1,4 +1,5 @@
 import { code, pruneRoster, validExperienceRefs } from '../domain/orders.mjs'
+import { checkContinuations } from '../domain/continuation.mjs'
 import { spaceOf } from './sessions.mjs'
 import { validPlans } from './plan-journal.mjs'
 import { openSqlite } from '../adapters/sqlite.mjs'
@@ -44,7 +45,7 @@ export function charge72(task, receiptId, usage) {
   return true
 }
 
-function validate(key, state, superseded) {
+function validate(key, state, superseded, wasRemoved) {
   let scope
   try {
     scope = JSON.parse(key)
@@ -71,6 +72,7 @@ function validate(key, state, superseded) {
     if (t.receipts !== undefined) check(Array.isArray(t.receipts) && unique(t.receipts))
     check(count(t.usage?.input) && count(t.usage.output) && count(t.usage.unknown))
   }
+  checkContinuations(state.tasks, wasRemoved)
   check(validPlans(state, superseded))
   return state
 }
@@ -144,7 +146,12 @@ export function open72(path) {
           originals.set(state, new Map(state.sessions.map((s) => [s.owner, JSON.stringify(s)])))
         }
         restoreReviews(state.tasks)
-        return validate(key, state, superseded)
+        return validate(
+          key,
+          state,
+          superseded,
+          superseded ? (id) => db.wasRemoved(space, id) : undefined,
+        )
       } catch {
         throw Error('员工运行记录无效。请核对本机数据库或恢复备份。')
       }

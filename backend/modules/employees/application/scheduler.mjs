@@ -175,8 +175,21 @@ export function create68({
     }
     // The decision adapter never receives another task, a company snapshot,
     // or previous conversations. Only this task's authorized context travels.
-    const { grants, pins, fingerprint, receipts, experience, origin, ...context } = task
-    if (task.engine === 'model') context.remaining = remainingTurns(state, task)
+    const {
+      grants,
+      pins,
+      fingerprint,
+      receipts,
+      experience,
+      origin,
+      continuedFrom,
+      continuedBy,
+      ...context
+    } = task
+    if (task.engine === 'model') {
+      context.remaining = remainingTurns(state, task)
+      if (continuedFrom) context.revisedSource = true
+    }
     const input = structuredClone({ employee: current(state, task), task: context, tools: catalog })
     return launch(
       key,

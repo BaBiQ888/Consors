@@ -1,6 +1,6 @@
 # Consors 文档
 
-[产品介绍](../README.md) · [启动与第一单](guides/start.md) · [工作状态怎么看](M76.md)
+[产品介绍](../README.md) · [启动与第一单](guides/start.md) · [工作状态怎么看](M76.md) · [员工求助时如何补料](M77.md)
 
 ## 使用产品
 

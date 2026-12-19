@@ -12,7 +12,11 @@ function project(tasks, superseded) {
   const rootOf = (task) => task.root ?? (task.parent ? undefined : task.id)
   for (const task of tasks) {
     const root = rootOf(task)
-    if (!task.parent && ['done', 'stopped'].includes(task.phase)) closedRoots.add(root)
+    // Keep the original request for help in the journal. Its continuation
+    // may have been removed already, so rely on the original root's link.
+    const continued = task.phase === 'help' && id(task.continuedBy)
+    if (!task.parent && (continued || ['done', 'stopped'].includes(task.phase)))
+      closedRoots.add(root)
     check(id(task.id) && id(task.owner) && id(root), '工作单或员工编号无效。')
     used.set(root, (used.get(root) ?? 0) + (task.attempts ?? 0))
     if (task.parent && !ended(task)) waiting.set(task.parent, (waiting.get(task.parent) ?? 0) + 1)
@@ -21,7 +25,7 @@ function project(tasks, superseded) {
   // without asking the user to resolve work that the lead has replaced.
   function status(task) {
     if (superseded.has(task.id)) return 'superseded'
-    if (task.parent && task.phase === 'help' && closedRoots.has(task.root)) return 'reported'
+    if (task.phase === 'help' && closedRoots.has(rootOf(task))) return 'reported'
     return task.phase
   }
   return tasks.map((task) => ({

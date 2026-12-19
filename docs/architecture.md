@@ -1,6 +1,6 @@
-# Consors 0.80 · 从入口到数据落点
+# Consors 0.81 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M76 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M77 设计](../specs/README.md) · [复验清单](acceptance/README.md)
 
 ## 这次改动从哪里看
 
@@ -15,6 +15,7 @@
 9. [M75 设计](../specs/075-m75/plan.md)串起[经验界面](architecture/experience-desk.md)、[经验工具](architecture/experience-tools.md)、[独立存储](architecture/experience-store.md)和[复验记录](acceptance/M75-M75.md)。
 10. [跨入口核查](architecture/autonomy-review.md)记录各模式的授权与状态差异。升级框架时查看[模型与工具边界](architecture/decision-adapters.md)、[Pi 兼容驱动](architecture/pi-boundary.md)与[工具响应回收](architecture/tool-stream-cleanup.md)。
 11. [M76 设计](../specs/076-m76/plan.md)串起[值班查询](architecture/work-status-duty.md)、[自主单摘要](architecture/work-status-harness.md)、[工作状态页](architecture/work-status-desk.md)、[授权转派](architecture/work-transfer.md)和[决策循环](architecture/work-loop.md)。参见[0.80 复验](acceptance/M76-M76.md)。
+12. [M77 设计](../specs/077-m77/plan.md)说明补料准入、同一会话下的新单、关联校验与历史状态。操作见[补充资料并续办](M77.md)。
 
 ## 先找到要改的代码
 

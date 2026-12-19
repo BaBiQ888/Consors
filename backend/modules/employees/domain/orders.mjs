@@ -1,6 +1,7 @@
 import { hash as digest, sessionOf, ended, enabled } from './turns.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 import { exact } from './schema.mjs'
+import { priorHelp } from './continuation.mjs'
 
 export function validExperienceRefs(state, team, engine, refs) {
   return (
@@ -68,7 +69,11 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     const required = 4 + 2 * (team.length - 1)
     check(limit >= required, '本次多人演练至少需要 ' + required + ' 轮。')
   }
-  const { experience, origin } = d
+  const { experience, origin, continuedFrom } = d
+  check(d.continuedBy === undefined, '后续工作单编号由服务记录。')
+  if (d.op === 'continue')
+    check(code(continuedFrom) && origin === undefined, '请核对原求助工作单。')
+  else check(continuedFrom === undefined, '请使用补料续办入口。')
   if (origin !== undefined) {
     check(engine === 'model' && validWorkOrigin(origin), '请核对自主工作来源，并重新授权员工模型。')
   }
@@ -90,6 +95,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     ...(negotiation ? [{ negotiation: true }] : []),
     ...(experience ? [{ experience }] : []),
     ...(origin ? [{ origin }] : []),
+    ...(continuedFrom ? [{ continuedFrom }] : []),
   ])
   const prev = s.tasks.find((t) => t.id === id)
   if (prev) {
@@ -99,6 +105,8 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
   // A removed child must never become a new source for a stale confirmation.
   check(!/^msg_[0-9a-f]{32}$/.test(id), '该编号为协作子任务保留。')
   check(!removed && !s.removed?.includes(id), '该工作单已被清除，请重新创建。')
+  // Check an exact replay first, including after the previous order was removed.
+  const prior = continuedFrom && priorHelp(s.tasks, d)
   check(s.tasks.filter((t) => !t.parent).length < 32, '已保留 32 份工作单。请先下载并清除旧单。')
   check(s.tasks.filter((t) => !t.parent && !ended(t)).length < 8, '已有 8 份活跃工作单，稍后再试。')
   if (experience)
@@ -143,6 +151,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
         '员工偏好已变化，请重新核对。',
       )
   }
+  if (prior) prior.continuedBy = id
   s.employees = [...s.employees.filter((e) => !team.includes(e.id)), ...members]
   const now = Date.now()
   s.tasks.push({
@@ -160,6 +169,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     ...(negotiation ? { negotiation: true } : {}),
     ...(experience ? { experience } : {}),
     ...(origin ? { origin } : {}),
+    ...(continuedFrom ? { continuedFrom } : {}),
     fingerprint,
     phase: 'queued',
     created: now,

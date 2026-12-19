@@ -18,6 +18,7 @@ export const backendContracts = [
   ...transportContracts,
   'shared/contracts/experience.mjs',
   'shared/contracts/work-status.mjs',
+  'shared/contracts/work-order.mjs',
 ]
 
 // Explicit entries may have a symlinked parent even if the final file is regular.

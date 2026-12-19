@@ -72,7 +72,11 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
                   <strong>
                     {byId.get(row.owner) ?? '员工 ' + row.owner} · {row.label}
                   </strong>
-                  <span className={'hr-tag ' + row.state}>{labels[row.state]}</span>
+                  <span className={'hr-tag ' + row.state}>
+                    {row.state === 'history' && row.id === row.root
+                      ? '历史工作单'
+                      : labels[row.state]}
+                  </span>
                 </div>
                 <div className="hr-meta">
                   {row.source === 'harness' ? '工作单' : '值班回执'} <code>{row.id}</code>

@@ -9,7 +9,7 @@ export function sessionIssue(session, size) {
 }
 export const sessionOf = (s, id) => s.sessions.find((a) => a.owner === id)
 export const rootOf = (s, t) => find(s, t.root)
-export const ended = (t) => ['done', 'stopped', 'help'].includes(t.phase)
+export { orderEnded as ended } from '../../../../shared/contracts/work-order.mjs'
 export function enabled(employee, engine) {
   const profile = employee?.profile
   if (!Array.isArray(profile?.tools)) return false
@@ -36,6 +36,7 @@ export function authorized(state, task) {
     task.source,
     ...(root?.experience ?? []),
     ...(root?.origin ? [{ origin: root.origin }] : []),
+    ...(root?.continuedFrom ? [{ continuedFrom: root.continuedFrom }] : []),
   ])
 }
 export const signature = (state, task, tool, { id, name, args }) =>

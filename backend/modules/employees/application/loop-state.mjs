@@ -42,6 +42,7 @@ export function workState(task, plan) {
     last: observations.has(type) ? type : 'start',
   }
   if (task.parent) return state
+  if (task.revisedSource === true) state.revisedSource = true
   if (plan?.version) {
     state.plan = {
       version: plan.version,

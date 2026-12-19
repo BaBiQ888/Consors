@@ -164,6 +164,41 @@ test('M76 工作状态同号跨来源独立，未变时保留，翻页替换，�
   )
 })
 
+test('M77 工作状态区分已补料的原单和历史分项，保留查看入口', async (t) => {
+  const ui = await uiFor(t, () => {
+    const root = item(ui.company().staff[0].id, {
+      source: 'harness',
+      kind: 'harness',
+      label: '自主派工',
+      target: undefined,
+      state: 'history',
+      step: '已补料续办',
+      reason: '原单保留求助记录',
+      next: '到员工后台查看续办记录',
+    })
+    return page([
+      root,
+      {
+        ...root,
+        id: 'part',
+        owner: ui.company().staff[1].id,
+        step: '根单已结束',
+        reason: '本项曾求助',
+        next: '到员工后台查看处理结果',
+      },
+    ])
+  })
+  await ui.open()
+  await until(() => status(ui).includes('已补料续办'))
+  const [root, part] = ui.all('.hr-status-list > li')
+  assert.match(root.textContent, /历史工作单.*已补料续办.*员工后台查看续办记录/)
+  assert.match(part.textContent, /历史分项.*根单已结束/)
+  assert.match(status(ui), /手动刷新/)
+  assert.doesNotMatch(status(ui), /需帮助|已完成/)
+  assert.equal(ui.all('.hr-status-list button').length, 2)
+  assert.ok(ui.btn('查看工作单', '.hr-status button'))
+})
+
 test('M76 私聊会话另行展开才查本人状态，切换员工和收起取消请求，不提交表单', async (t) => {
   const delayed = Promise.withResolvers()
   const ui = await uiFor(t, (body, n) => {

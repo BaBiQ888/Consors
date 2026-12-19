@@ -82,6 +82,12 @@ export function describeWork(source, row) {
     item.label = workOrigins[origin.kind] + '转自主派工'
   }
   if (row.root !== id) item.label += ' · 分项'
+  else if (status === 'reported') {
+    item.step = '已补料续办'
+    item.reason = '原单保留求助记录'
+    item.next = '到员工后台查看续办记录'
+  } else if (status === 'help' && row.waiting === 0)
+    item.next = '到员工后台核对原因，可补充资料后重新授权'
   if (count(row.limit) && row.limit && count(row.used))
     item.progress =
       '整单 ' +

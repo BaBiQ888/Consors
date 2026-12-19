@@ -1,4 +1,4 @@
-// One protected local endpoint for M68–76. Models never receive the ledger,
+// One protected local endpoint for employee work. Models never receive the ledger,
 // grant documents, client identifier, or another assignment's transcript.
 import { validAgent } from '../../generated/worker.mjs'
 import { createSessions } from './application/sessions.mjs'

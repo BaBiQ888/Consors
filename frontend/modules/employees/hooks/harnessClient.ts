@@ -1,4 +1,9 @@
 import { useEffect, useRef } from 'react'
+import {
+  continuationBlocker,
+  materialIssue,
+  orderEnded,
+} from '../../../../shared/contracts/work-order.mjs'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'
@@ -32,6 +37,8 @@ export type Event68 = {
 }
 export type Job68 = {
   origin?: import('../../../../shared/contracts/handoff').WorkOrigin
+  continuedFrom?: string
+  continuedBy?: string
   id: string
   owner: string
   root: string
@@ -177,7 +184,16 @@ export type Board68 = {
   employees: { id: string; name: string; role: string }[]
   sessions: Session68[]
 }
-export const finished68 = (t: Job68) => ['done', 'stopped', 'help'].includes(t.phase)
+export const finished68 = (t: Job68) => orderEnded(t)
+export const workLabel = (job: Job68) =>
+  job.continuedBy && job.phase === 'help' ? '已补料续办' : phases68[job.phase]
+
+export const canContinue = (root: Job68, tasks: Job68[]) => !continuationBlocker(root, tasks)
+
+export function continuationIssue(previous: Job68 | undefined, tasks: Job68[], source: string) {
+  if (!previous) return '原工作单已清除或当前不可见，请取消续办。'
+  return continuationBlocker(previous, tasks) || materialIssue(previous, source)
+}
 export const active68 = (c: Company) => c.staff.filter((s) => !c.m17?.suspended.includes(s.id))
 export function person68(s: Company['staff'][number]) {
   return { id: s.id, name: s.name, role: s.role, profile: profileOf(s) }

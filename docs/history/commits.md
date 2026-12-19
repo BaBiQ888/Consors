@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M77 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M77.md) | 求助后补料续办，按单重新授权和追溯 | [操作说明](../M77.md) · [复验记录](../acceptance/M77-M77.md) |
 | [5632667](https://github.com/BaBiQ888/Consors/commit/563266728c10333a2c3b57322ee934453962ff8c) | M76 统一工作状态和自主决策，旧任务可重新授权后转派 | [操作说明](../M76.md) · [复验记录](../acceptance/M76-M76.md) |
 | [cf115e1](https://github.com/BaBiQ888/Consors/commit/cf115e197d6d1ed699829241b49a48e9f9c68038) | 汇总交付到 M75，包含工作台、工具、长期会话、协商和经验 | [里程碑](milestones.md) · [个人经验](../M75.md) |
 | [5cfa5d8](https://github.com/BaBiQ888/Consors/commit/5cfa5d8f5f41a2c539a9ef3fc50247f3f05df2be) | M11 主管分工、跨部门授权与汇报 | [主管托管](../guides/team.md) |
