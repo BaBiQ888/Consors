@@ -6,7 +6,7 @@
 
 ## 首次启动
 
-准备 Docker Engine、Compose v2、OpenSSL 和包含 `Consors.html` 与 `backend/generated` 的源码。请在仓库根目录操作。构建使用 [Node.js 官方镜像](https://hub.docker.com/_/node) `22.22.0-bookworm-slim` 和 [PostgreSQL 官方镜像](https://hub.docker.com/_/postgres) `16.11-bookworm`。项目源码包不含镜像。部署前按目标平台核对来源、许可、镜像摘要与更新公告，使用通过验证的版本。
+准备 Docker Engine、Compose v2、OpenSSL、Node.js 22.13 或更高版本及项目源码。先在仓库根目录执行 `npm ci` 和 `npm run build`，生成 `Consors.html`、`backend/dist/` 与 `shared/dist/` 后再构建镜像。构建使用 [Node.js 官方镜像](https://hub.docker.com/_/node) `22.22.0-bookworm-slim` 和 [PostgreSQL 官方镜像](https://hub.docker.com/_/postgres) `16.11-bookworm`。项目源码包不含镜像。部署前按目标平台核对来源、许可、镜像摘要与更新公告，使用通过验证的版本。
 
 首次初始化时，分别为数据库管理员、应用角色和新账号注册生成随机值。已有部署应沿用原文件。
 

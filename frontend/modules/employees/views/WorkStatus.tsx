@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { workOrigins } from '../../../../shared/contracts/work-status.mjs'
+import { workOrigins } from '../../../../shared/contracts/work-status'
 import type { Company } from '../../../../shared/domain/office/model'
 import { hosted } from '../../platform/application/duty'
 import { useWorkStatus } from '../hooks/useWorkStatus'

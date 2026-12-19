@@ -9,7 +9,7 @@ import { build } from 'esbuild'
 import { unzipSync, strFromU8 } from 'fflate'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
-import { createDesktop, selfTest } from '../backend/modules/tools/desktop.mjs'
+import { createDesktop, selfTest } from '../backend/dist/modules/tools/desktop.js'
 
 const [{ prepare58, import58 }, { launchInput: sample }] = await Promise.all(
   ['frontend/modules/projects/application/desktopActions.ts', 'shared/domain/projects/launch.ts'].map((s) => load(s)),
@@ -345,8 +345,8 @@ test('M58 · service UI cancels changed previews, checks application consent, th
 })
 
 test('M58 · gateway disallows cloud, foreign origin, stale token and oversized requests', async () => {
-  const { config, createHandler } = await import('../backend/http/gateway.mjs')
-  const { cloudSettings } = await import('../backend/bootstrap/station-settings.mjs')
+  const { config, createHandler } = await import('../backend/dist/http/gateway.js')
+  const { cloudSettings } = await import('../backend/dist/bootstrap/station-settings.js')
   for (const settings of [config({}, true), cloudSettings({})]) {
     const handle = createHandler(
       settings,

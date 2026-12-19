@@ -8,7 +8,7 @@
 
 ## 修改后端
 
-先读[全局后端规范](agent.md#后端架构与-typescript)及[TypeScript 迁移示例](docs/development/backend-typescript.md)。全部后端业务源码使用 .ts。发现同名 .ts 与 .mjs 时，只编辑 .ts，执行 npm run build:types 后再运行用例。npm run check:backend 检查严格类型、源码覆盖和产物一致性。旧启动方式不变。
+先读[全局后端规范](agent.md#后端架构与-typescript)及[TypeScript 迁移示例](docs/development/backend-typescript.md)。编辑 `backend/src/` 下的 TypeScript，首次执行 `npm ci` 和 `npm run build`。用 `npm run dev:backend` 监听改动，或用 `npm run build:backend` 一次构建，再运行相关单模块用例。`npm run check:backend` 检查严格类型、源码覆盖和产物一致性。`backend/dist/` 和 `shared/dist/` 由构建生成，不提交。
 
 ## 文档放在哪里
 
@@ -33,7 +33,7 @@ make dev
 ## 提交一个容易评审的改动
 
 1. 先查已有问题和相关模块。说明当前行为、期望结果、最小复现、用户影响和范围。敏感问题请走[私下报告流程](SECURITY.md)。
-2. 检查工作树，保留已有改动。每个分支聚焦一个问题。用 `npm run impact -- backend/modules/employees/application/sessions.mjs` 查找关联设计和候选测试，按实际路径替换参数。
+2. 检查工作树，保留已有改动。每个分支聚焦一个问题。用 `npm run impact -- backend/src/modules/employees/application/sessions.ts` 查找关联设计和候选测试，按实际路径替换参数。
 3. 涉及产品行为时更新 PRD、受影响的 plan.md 和分组验收记录。按需运行 `npm run specs:sync`、`npm run architecture`。生成页回到来源修改。涉及依赖、数据迁移、外部协议、权限或资源开销时写清兼容性、风险与回退。
 4. 修复缺陷先用隔离数据复现。新增或修改场景覆盖成功与失败，必要时验证取消、重试、无障碍和跨公司隔离。遵循目录里已有命名、两空格缩进和模块边界。依赖改动同时核对清单、锁文件和[第三方声明](THIRD_PARTY_NOTICES.md)。
 5. 审阅 `git status --short`、`git diff`、`git diff --cached` 和 `git diff --check`。只纳入本次变更所需的文件。提交标题写明模块及做了什么，正文说明原因。PR 使用[评审模板](.github/pull_request_template.md)，说明复验方式、结论、未测范围和回退步骤。

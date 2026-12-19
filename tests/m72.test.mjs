@@ -6,8 +6,8 @@ import { linkSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate as tick } from 'node:timers/promises'
-import { create68 } from '../backend/modules/employees/application/scheduler.mjs'
-import { open72, charge72 } from '../backend/modules/employees/application/recovery.mjs'
+import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
+import { open72, charge72 } from '../backend/dist/modules/employees/application/recovery.js'
 
 const a = JSON.stringify(['client-a', 'bookshop'])
 const b = JSON.stringify(['client-b', 'bookshop'])
@@ -166,7 +166,7 @@ test('M72 · 子进程意外退出后恢复同一会话，重排纯本地任务�
   external.pending.external = true
   charge72(external, 'call-remote', { input: 10, output: 8 })
   const moduleUrl = new URL(
-    '../backend/modules/employees/application/recovery.mjs',
+    '../backend/dist/modules/employees/application/recovery.js',
     import.meta.url,
   ).href
   const result = spawnSync(
@@ -361,7 +361,7 @@ test('M72 · 确认中的 MCP 调用可重开核对，已发出的调用中断�
 })
 
 test('M72 · 本机后台重启即接续已排队任务，不依赖页面请求唤醒，重复提交不重复协作', async (t) => {
-  const { openHarness } = await import('../backend/modules/employees/runtime.mjs')
+  const { openHarness } = await import('../backend/dist/modules/employees/runtime.js')
   const { path } = fixture(t)
   const launch = () =>
     openHarness({
@@ -419,9 +419,9 @@ test('M72 · 本机后台重启即接续已排队任务，不依赖页面请求�
 })
 
 test('M72 · 模型等待回执时重启，原调用只计一次，人工核对能结束原单而不重发', async (t) => {
-  const { openHarness } = await import('../backend/modules/employees/runtime.mjs')
-  const { openDuty } = await import('../backend/modules/workforce/application/duty.mjs')
-  const { config } = await import('../backend/http/gateway.mjs')
+  const { openHarness } = await import('../backend/dist/modules/employees/runtime.js')
+  const { openDuty } = await import('../backend/dist/modules/workforce/application/duty.js')
+  const { config } = await import('../backend/dist/http/gateway.js')
   const { path } = fixture(t)
   const settings = config({ CONSORS_MODEL: 'review72' })
   const scope = { company: 'bookshop', client: 'd'.repeat(48) }

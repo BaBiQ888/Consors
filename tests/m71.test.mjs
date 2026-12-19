@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { readRoutes } from '../backend/providers/model-routes.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
+import { readRoutes } from '../backend/dist/providers/model-routes.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
 
 const makeTool = (name, kind = 'builtin', properties = {}) => ({
   name,
@@ -390,9 +390,9 @@ test('M71 · 无有效回执、超长响应、通信失败和取消均不自动�
 })
 
 test('M71 · 工作单依次加载技能、运行插件、确认本机 MCP 后再交付，同一工具只调用一次', async (t) => {
-  const { startAdapters } = await import('../backend/modules/tools/local-adapters.mjs')
-  const { handleTools } = await import('../backend/modules/tools/registry.mjs')
-  const { openHarness } = await import('../backend/modules/employees/runtime.mjs')
+  const { startAdapters } = await import('../backend/dist/modules/tools/local-adapters.js')
+  const { handleTools } = await import('../backend/dist/modules/tools/registry.js')
+  const { openHarness } = await import('../backend/dist/modules/employees/runtime.js')
   const { setTimeout: pause } = await import('node:timers/promises')
   const { readFile } = await import('node:fs/promises')
   const env = {}

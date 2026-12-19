@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { open59 } from '../backend/modules/organization/application/tenants.mjs'
+import { open59 } from '../backend/dist/modules/organization/application/tenants.js'
 import { load } from './load.mjs'
 
 const { report59, units59, matrix59 } = await load('frontend/modules/organization/application/tenants.ts')

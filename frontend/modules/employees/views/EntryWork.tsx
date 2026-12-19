@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
-import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { EntryConsent } from './EntryConsent'
 import { phases68, workLabel } from '../hooks/harnessClient'
 import { wakeElapsed } from './WakeControl'

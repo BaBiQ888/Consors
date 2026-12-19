@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as flush } from 'node:timers/promises'
 import { call, fixture, people, settings } from './work-order-fixture.mjs'
-import { inviteTTL } from '../backend/modules/employees/application/invitation-journal.mjs'
+import { inviteTTL } from '../backend/dist/modules/employees/application/invitation-journal.js'
 
 const origin = { kind: 'meeting', id: 'library', topic: 0 }
 const staff = people.slice(0, 2)

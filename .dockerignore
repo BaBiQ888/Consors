@@ -3,9 +3,10 @@
 !package.json
 !package-lock.json
 !Consors.html
-!backend/*.mjs
-!backend/**/*.mjs
-!shared/contracts/*.mjs
+!backend/dist/*.js
+!backend/dist/**/*.js
+backend/dist/generated/*-verification.js
+!shared/dist/contracts/*.js
 !shared/plugins/*.mjs
 !shared/fixtures/*.mjs
 !server/start.mjs

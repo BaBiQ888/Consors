@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
-import { loopIssue } from '../backend/modules/employees/application/loop-state.mjs'
-import { responseTool } from '../backend/modules/employees/application/invitations.mjs'
-import { inviteTTL } from '../backend/modules/employees/application/invitation-journal.mjs'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { loopIssue } from '../backend/dist/modules/employees/application/loop-state.js'
+import { responseTool } from '../backend/dist/modules/employees/application/invitations.js'
+import { inviteTTL } from '../backend/dist/modules/employees/application/invitation-journal.js'
 
 const team = ['editor', 'he', 'yan', 'lin', 'lei']
 const invite = 'invite_work'

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { setImmediate as anotherTurn } from 'node:timers/promises'
-import { config } from '../backend/providers/settings.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { openLedger } from '../backend/modules/workforce/persistence/ledger.mjs'
-import { totals } from '../backend/modules/workforce/domain/budget.mjs'
+import { config } from '../backend/dist/providers/settings.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { openLedger } from '../backend/dist/modules/workforce/persistence/ledger.js'
+import { totals } from '../backend/dist/modules/workforce/domain/budget.js'
 
 const scope = { client: '3'.repeat(48), company: 'workshop' }
 const space = createHash('sha256')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { employeeCommands } from '../backend/modules/employees/application/commands.mjs'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { employeeCommands } from '../backend/dist/modules/employees/application/commands.js'
 import { people, key } from './work-order-fixture.mjs'
 
 const [client, company] = JSON.parse(key)

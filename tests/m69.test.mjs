@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { load } from './load.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
-import { startAdapters } from '../backend/modules/tools/local-adapters.mjs'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
+import { startAdapters } from '../backend/dist/modules/tools/local-adapters.js'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import {
   execute69,
   preview69,
@@ -13,7 +13,7 @@ import {
   validateGrants69,
   toolName69,
   tools69,
-} from '../backend/modules/employees/application/tools.mjs'
+} from '../backend/dist/modules/employees/application/tools.js'
 
 const { parseSkill, connectorItem } = await load('shared/domain/tools/skills.ts')
 const plugin = JSON.parse(

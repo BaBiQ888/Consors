@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { interact70, reply70, tools70 } from '../backend/modules/employees/application/messages.mjs'
-import { consume } from '../backend/modules/employees/domain/turns.mjs'
+import { interact70, reply70, tools70 } from '../backend/dist/modules/employees/application/messages.js'
+import { consume } from '../backend/dist/modules/employees/domain/turns.js'
 
 const name = 'request_reviews'
 const initial = 1730000000000

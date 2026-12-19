@@ -6,10 +6,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate as nextTurn } from 'node:timers/promises'
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { openLedger } from '../backend/modules/workforce/persistence/ledger.mjs'
-import { workStatusQuery } from '../backend/modules/workforce/persistence/work-status.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { openLedger } from '../backend/dist/modules/workforce/persistence/ledger.js'
+import { workStatusQuery } from '../backend/dist/modules/workforce/persistence/work-status.js'
 
 const settings = config({ CONSORS_MODEL: 'status-fixture' })
 const scope = { client: 'b'.repeat(48), company: 'studio' }

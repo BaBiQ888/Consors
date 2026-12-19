@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { fixture, people, key, call, settings } from './work-order-fixture.mjs'
-import { experienceCommand } from '../backend/modules/employees/application/experience-commands.mjs'
+import { experienceCommand } from '../backend/dist/modules/employees/application/experience-commands.js'
 
 const lesson = '优先核对修订日期，再引用最新版。'
 const order = {

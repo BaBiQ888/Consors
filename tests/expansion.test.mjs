@@ -7,9 +7,9 @@ import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHandler, httpListener } from '../backend/http/gateway.mjs'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
+import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
 
 const [model, expansion, cloud, hr, offices, trade] = await Promise.all(
   ['shared/domain/office/model.ts', 'frontend/modules/organization/application/expansion.ts', 'frontend/modules/platform/application/cloud.ts', 'shared/domain/office/talent.ts', 'shared/domain/office/expansion.ts', 'shared/domain/collaboration/partnerships.ts'].map((name) => load(name)),

@@ -6,7 +6,7 @@
 
 - **下载仓库或完整运行包后试用**　安装 Node.js 22.13 或更高版本，执行 `make dev`，打开[本机办公室](http://127.0.0.1:4399/)。按 Ctrl+C 停止。
 - **首次源码开发**　依次执行 `npm ci`、`make build`、`make dev`。仅前后端分开启动时，在两个终端先后执行 `make backend` 和 `make frontend`。
-- **没有 GNU Make**　双进程用 `node scripts/develop.mjs`，单进程用 `node backend/start.mjs`。源码版原有 npm 命令继续可用。
+- **没有 GNU Make**　双进程用 `node scripts/develop.mjs`，单进程用 `node backend/dist/start.js`。源码版原有 npm 命令继续可用。
 - **离线体验**　双击 [Consors.html](../../Consors.html)，无需安装 Node 或 Make。
 
 ## 把名额争议交给团队
@@ -28,9 +28,9 @@
 
 | 入口 | 适用场景 |
 | --- | --- |
-| `make start` 或 `node backend/start.mjs`。打开 [本机办公室](http://127.0.0.1:4399/) | 需要 Node.js 22.13 或更高版本，提供秘书简报、后台交付和预算管理。无需模型密钥，先用内置 Pi 即可。终端可能提示 SQLite 仍为实验功能 |
-| `make tools` 或 `node backend/start.mjs --tools` | 与普通服务共用存档。另启回环工具服务，核查行动清单、归档 Markdown、生成日历文件。请勿与普通服务同时启动 |
-| `make cloud` 或 `node backend/start.mjs --cloud` | 按 [M31.md](../M31.md) 接续两台设备的快照。独立站的账号库与本机工作台分开 |
+| `make start` 或 `node backend/dist/start.js`。打开 [本机办公室](http://127.0.0.1:4399/) | 需要 Node.js 22.13 或更高版本，提供秘书简报、后台交付和预算管理。无需模型密钥，先用内置 Pi 即可。终端可能提示 SQLite 仍为实验功能 |
+| `make tools` 或 `node backend/dist/start.js --tools` | 与普通服务共用存档。另启回环工具服务，核查行动清单、归档 Markdown、生成日历文件。请勿与普通服务同时启动 |
+| `make cloud` 或 `node backend/dist/start.js --cloud` | 按 [M31.md](../M31.md) 接续两台设备的快照。独立站的账号库与本机工作台分开 |
 | 双击 [Consors.html](../../Consors.html)，推荐桌面版 Chrome | 无需启动服务，支持办公室、会议、本地交付、审阅和返工。执行期间请保持页面打开 |
 
 离线单文件、本机工作台与独立同步站各自使用独立的浏览器存档。切换前在左上角[导出公司](storage.md)，再从另一入口导入副本。请使用同一浏览器、同一地址、一个标签页处理该公司。

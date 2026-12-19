@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { load } from './load.mjs'
-import { config, gatewayPage } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { execute } from '../backend/generated/worker.mjs'
+import { config, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { execute } from '../backend/dist/generated/worker.js'
 const { sampleText } = await load('shared/domain/platform/work.ts')
 const { makeCompany, backup, restore, transition } = await load('shared/domain/office/model.ts')
 const { defaults, toolNames, validateAccess } = await load('shared/domain/employees/agent.ts')

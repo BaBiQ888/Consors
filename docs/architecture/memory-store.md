@@ -1,6 +1,6 @@
 # M79 员工长期记忆存储
 
-[模块设计](../../specs/079-m79/plan.md) · [命令](../../backend/modules/employees/application/memory-commands.ts) · [共享契约](../../shared/contracts/memory.ts) · [SQLite 适配器](../../backend/modules/employees/adapters/memory.ts) · [存储用例](../../tests/memory-store.test.mjs)
+[模块设计](../../specs/079-m79/plan.md) · [命令](../../backend/src/modules/employees/application/memory-commands.ts) · [共享契约](../../shared/contracts/memory.ts) · [SQLite 适配器](../../backend/src/modules/employees/adapters/memory.ts) · [存储用例](../../tests/memory-store.test.mjs)
 
 ## 记忆与工作单的边界
 
@@ -12,7 +12,7 @@
 
 ## 查询范围与版本
 
-[数据库入口](../../backend/modules/employees/adapters/sqlite.ts)在已有员工库连接上装配 `memoryRows`，[存储仓库](../../backend/modules/employees/application/recovery.ts)通过 `store.memory` 提供同步方法。下表省略每次必需的 `space, owner, session`。
+[数据库入口](../../backend/src/modules/employees/adapters/sqlite.ts)在已有员工库连接上装配 `memoryRows`，[存储仓库](../../backend/src/modules/employees/application/recovery.ts)通过 `store.memory` 提供同步方法。下表省略每次必需的 `space, owner, session`。
 
 | 方法 | 可见数据及约束 |
 | --- | --- |

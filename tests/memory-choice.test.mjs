@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
 import { load } from './load.mjs'
-import { config, gatewayPage } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
 const client = 'e'.repeat(48)
 const { firstSave } = await load('shared/domain/office/model.ts')

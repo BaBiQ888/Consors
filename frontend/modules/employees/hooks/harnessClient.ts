@@ -5,7 +5,7 @@ import {
   feedbackIssue,
   materialIssue,
   orderEnded,
-} from '../../../../shared/contracts/work-order.mjs'
+} from '../../../../shared/contracts/work-order'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'

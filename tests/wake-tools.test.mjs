@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { toolDirectory } from '../backend/modules/employees/application/tool-directory.mjs'
-import { startWait, wakeTools } from '../backend/modules/employees/application/wake-tools.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
-import { loopIssue } from '../backend/modules/employees/application/loop-state.mjs'
+import { toolDirectory } from '../backend/dist/modules/employees/application/tool-directory.js'
+import { startWait, wakeTools } from '../backend/dist/modules/employees/application/wake-tools.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { loopIssue } from '../backend/dist/modules/employees/application/loop-state.js'
 
 const directory = toolDirectory([{ list: wakeTools, interact: startWait }])
 const name = 'wait_for_event'

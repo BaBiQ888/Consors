@@ -1,6 +1,6 @@
 # M81 从工作来源查看自主派工
 
-私聊、团队协作、项目群聊、智能会议、项目返工和周期任务共用[员工工作单](../../backend/modules/employees/application/commands.ts)。入口提供目标、资料和明确授权。员工在原长期会话里按每轮观察决定如何行动。派工、停单和验收写入同一棵任务树，[来源查询](../../backend/modules/employees/application/entry.ts)与 [M76 工作状态](work-status-harness.md)读取同一份已提交的工作。查询不消耗轮次，不触发调度或工具调用。
+私聊、团队协作、项目群聊、智能会议、项目返工和周期任务共用[员工工作单](../../backend/src/modules/employees/application/commands.ts)。入口提供目标、资料和明确授权。员工在原长期会话里按每轮观察决定如何行动。派工、停单和验收写入同一棵任务树，[来源查询](../../backend/src/modules/employees/application/entry.ts)与 [M76 工作状态](work-status-harness.md)读取同一份已提交的工作。查询不消耗轮次，不触发调度或工具调用。
 
 ## 来源与版本
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `origin.version` | 原入口对来源状态计算的摘要，随新单保存在服务端并参与提交指纹。采用前由入口重新核对本地状态 | 相关资料、权限或来源状态变化。已保存的摘要不会自动更新 |
 | `revision` | 绑定公司空间、来源、议题、可选工作编号和工作库版本的查询摘要 | 改变查询范围、空间内任一工作发生写入或服务重启。单独更新会话不会失效 |
-| `deliveryVersion` | [M78 验收](../../backend/modules/employees/domain/delivery-review.ts)绑定公司空间、工作单身份、审批指纹与完整交稿的凭证 | 工作单或交稿变化。验收不改变凭证，重复确认同一份已验收交稿不会再次执行工作 |
+| `deliveryVersion` | [M78 验收](../../backend/src/modules/employees/domain/delivery-review.ts)绑定公司空间、工作单身份、审批指纹与完整交稿的凭证 | 工作单或交稿变化。验收不改变凭证，重复确认同一份已验收交稿不会再次执行工作 |
 
 ## 接口与操作
 
@@ -34,7 +34,7 @@
 
 查询先读取空间工作版本。命中版本无需读取任务快照。M85 起，SQLite 和 PostgreSQL 从[独立来源索引](entry-index.md)按空间、类型、编号和议题号读取最近八张卡片。指定根单走主键，长稿只读取本页授权的结果。提交任务与维护索引位于同一事务。来源查询不生成整份工作台，也不预览无关审批。
 
-旧存储接口没有独立来源索引时仍走 M81 兼容路径。服务端先在 [M76 摘要表](../../backend/modules/employees/adapters/work-status.ts)检查是否有候选，有匹配时才读取该空间的有界快照，按议题和根编号复核后聚合本页用量与待办。
+旧存储接口没有独立来源索引时仍走 M81 兼容路径。服务端先在 [M76 摘要表](../../backend/src/modules/employees/adapters/work-status.ts)检查是否有候选，有匹配时才读取该空间的有界快照，按议题和根编号复核后聚合本页用量与待办。
 
 ## 验证与回退
 

@@ -1,10 +1,10 @@
-import { apply, parseArchive } from '../backend/generated/workspace.mjs'
+import { apply, parseArchive } from '../backend/dist/generated/workspace.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { Readable } from 'node:stream'
-import { createWindow } from '../backend/modules/tools/window.mjs'
-import { gatewayPage, config } from '../backend/http/gateway.mjs'
+import { createWindow } from '../backend/dist/modules/tools/window.js'
+import { gatewayPage, config } from '../backend/dist/http/gateway.js'
 import { run, wait, html } from './browser-fixture.mjs'
 
 const origin = 'https://example.org'

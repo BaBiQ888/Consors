@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { key, people } from './work-order-fixture.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { interact70, reply70 } from '../backend/modules/employees/application/messages.mjs'
-import { childId } from '../backend/modules/employees/application/message-links.mjs'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { interact70, reply70 } from '../backend/dist/modules/employees/application/messages.js'
+import { childId } from '../backend/dist/modules/employees/application/message-links.js'
 import {
   invitationState,
   unfinishedInvitations,
   validInvitations,
-} from '../backend/modules/employees/application/invitation-journal.mjs'
+} from '../backend/dist/modules/employees/application/invitation-journal.js'
 
 const location = { part: '地点', to: 'he', text: '确认活动地点。' }
 const time = { part: '时间', to: 'yan', text: '确认活动时间。' }

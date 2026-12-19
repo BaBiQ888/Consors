@@ -104,7 +104,7 @@ const [officePort, toolsPort] = await ports()
 const dir = await mkdtemp(join(tmpdir(), 'consors-tool-check-'))
 const child = spawn(
   process.execPath,
-  [fileURLToPath(new URL('../backend/start.mjs', import.meta.url)), '--tools'],
+  [fileURLToPath(new URL('../backend/dist/start.js', import.meta.url)), '--tools'],
   {
     cwd: dir,
     env: { CONSORS_PORT: officePort, CONSORS_TOOLS_PORT: toolsPort },

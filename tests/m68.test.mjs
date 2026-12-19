@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
-import { create68 } from '../backend/modules/employees/application/scheduler.mjs'
-import { tools69, execute69, validateArgs69 } from '../backend/modules/employees/application/tools.mjs'
-import { interact70, reply70, tools70 } from '../backend/modules/employees/application/messages.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
-import { charge72, open72 } from '../backend/modules/employees/application/recovery.mjs'
+import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
+import { tools69, execute69, validateArgs69 } from '../backend/dist/modules/employees/application/tools.js'
+import { interact70, reply70, tools70 } from '../backend/dist/modules/employees/application/messages.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { charge72, open72 } from '../backend/dist/modules/employees/application/recovery.js'
 
 const key = JSON.stringify(['device', 'studio'])
 const other = JSON.stringify(['other-device', 'studio'])

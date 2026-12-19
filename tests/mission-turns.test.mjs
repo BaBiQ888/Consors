@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
-import { config } from '../backend/http/gateway.mjs'
-import { execute } from '../backend/generated/worker.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { createSessions, spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { execute } from '../backend/dist/generated/worker.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const client = 'b'.repeat(48)
 const company = 'office'

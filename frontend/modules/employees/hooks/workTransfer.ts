@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import type { Seed, WorkOrigin } from '../../../../shared/contracts/handoff'
-import { validWorkOrigin, workOrigins } from '../../../../shared/contracts/work-status.mjs'
+import { validWorkOrigin, workOrigins } from '../../../../shared/contracts/work-status'
 import type { Company } from '../../../../shared/domain/office/model'
 
 export type WorkTransferDraft = {

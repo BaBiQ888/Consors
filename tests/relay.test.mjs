@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomBytes } from 'node:crypto'
 import { checkCollaboration } from '../scripts/check-collaboration.mjs'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
-import { createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
+import { createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
 import { run, html, wait } from './browser-fixture.mjs'
 
 test('M40–42 · portable acceptance with two real accounts and a restarted HTTP station', async () => {

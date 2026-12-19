@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-import { execute } from '../backend/generated/worker.mjs'
+import { execute } from '../backend/dist/generated/worker.js'
 const { makeCompany, addTask, transition, restore, backup } = await load('shared/domain/office/model.ts')
 const { infer, available, recommend, missionExample, allSkills } = await load('shared/domain/employees/plan.ts')
 const { career, participants, validPlan, learn, forget } = await load('shared/domain/office/people.ts')

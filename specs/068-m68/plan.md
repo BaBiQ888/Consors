@@ -3,17 +3,17 @@
 ## 职责与边界
 
 每个本机客户端和公司内，同一员工复用一个长期会话。同一时刻只允许其做一次决策，等待工具时可以处理另一工作单。会话保留轮次和确认过的工作偏好，原文、工具和观察历史按任务隔离。
-[应用端口](../../backend/modules/employees/application/ports.ts)约定执行、会话与工具的调用方式。[仓储](../../backend/modules/employees/repository.ts)负责状态提交。控制器和服务经[启动装配](../../backend/bootstrap/wiring.ts)共享同一员工队列。
+[应用端口](../../backend/src/modules/employees/application/ports.ts)约定执行、会话与工具的调用方式。[仓储](../../backend/src/modules/employees/repository.ts)负责状态提交。控制器和服务经[启动装配](../../backend/src/bootstrap/wiring.ts)共享同一员工队列。
 
 ## 入口与依赖
 
-[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 展示员工会话。[openHarness](../../backend/modules/employees/runtime.ts) 将 M69 目录、M70 通信、M71 单步决策和 M72 存储注入 [create68](../../backend/modules/employees/application/scheduler.ts)，网页只负责授权和读取进度。
+[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 展示员工会话。[openHarness](../../backend/src/modules/employees/runtime.ts) 将 M69 目录、M70 通信、M71 单步决策和 M72 存储注入 [create68](../../backend/src/modules/employees/application/scheduler.ts)，网页只负责授权和读取进度。
 
 ## 数据与接口
 
 前端 [harnessClient.ts](../../frontend/modules/employees/hooks/harnessClient.ts) 定义 `Session68`、`Job68` 和 `Board68`。运行时提供 `kick`、`confirm`、`stop`、`close`。根任务及子任务共用轮次上限，每个异步操作持有独立调用编号。
 
-实现分层见[navigation.ts](../../frontend/app/workbench/navigation.ts)、[turns.ts](../../backend/modules/employees/domain/turns.ts)、[orders.ts](../../backend/modules/employees/domain/orders.ts)、[commands.ts](../../backend/modules/employees/application/commands.ts)、[calls.ts](../../backend/modules/employees/application/calls.ts)。
+实现分层见[navigation.ts](../../frontend/app/workbench/navigation.ts)、[turns.ts](../../backend/src/modules/employees/domain/turns.ts)、[orders.ts](../../backend/src/modules/employees/domain/orders.ts)、[commands.ts](../../backend/src/modules/employees/application/commands.ts)、[calls.ts](../../backend/src/modules/employees/application/calls.ts)。
 
 ## 关键流程与设计取舍
 
@@ -35,15 +35,15 @@
 
 私聊、会议、项目返工和自主任务按公司空间和员工共用调度器。同一员工一次只开始一轮，等待工具时释放。不同员工同时运行，上限 8 人。按需读取摘要及变更版本。
 
-[实现](../../backend/modules/employees/application/sessions.ts) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
+[实现](../../backend/src/modules/employees/application/sessions.ts) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
 
-[查询与写入](../../backend/modules/employees/application/commands.ts) · [压力测试](../../scripts/check-sessions.mjs) · [界面回归](../../tests/session-ui.test.mjs)
+[查询与写入](../../backend/src/modules/employees/application/commands.ts) · [压力测试](../../scripts/check-sessions.mjs) · [界面回归](../../tests/session-ui.test.mjs)
 
 ## 0.75.0 跨入口调度与满额处理
 
 同一公司和员工在各入口只占用一个决策位置。释放后唤醒值班领取。创建新会话超过上限时，只有对应自主单求助，未决策的任务不计轮次。
 
-[实现](../../backend/modules/employees/application/sessions.ts) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
+[实现](../../backend/src/modules/employees/application/sessions.ts) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
 
 ## 0.76.0 会话持续运行
 
@@ -53,15 +53,15 @@
 
 ## 0.77.0 多人并行复核
 
-[调度器](../../backend/modules/employees/application/scheduler.ts)仅复制发件单和任务列表以暂存协作变更。等待回信释放执行位置，下一轮仍进同一员工队列。两张五人单共用五个会话，同一员工的资料与回执按任务隔离。见[交错与重启用例](../../tests/parallel-runtime.test.mjs)。详见 [M73 技术设计](../073-m73/plan.md)。
+[调度器](../../backend/src/modules/employees/application/scheduler.ts)仅复制发件单和任务列表以暂存协作变更。等待回信释放执行位置，下一轮仍进同一员工队列。两张五人单共用五个会话，同一员工的资料与回执按任务隔离。见[交错与重启用例](../../tests/parallel-runtime.test.mjs)。详见 [M73 技术设计](../073-m73/plan.md)。
 
 ## 0.78.0 员工自主协商与动态任务拆解
 
-[调度器](../../backend/modules/employees/application/scheduler.ts)在交稿前检查各分项当前状态。仍有未解决的求助时，拒绝该次交稿并指出需要核对的分项。改派不创建新的员工会话。见[运行集成](../../tests/negotiation-runtime.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
+[调度器](../../backend/src/modules/employees/application/scheduler.ts)在交稿前检查各分项当前状态。仍有未解决的求助时，拒绝该次交稿并指出需要核对的分项。改派不创建新的员工会话。见[运行集成](../../tests/negotiation-runtime.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
 
 ## 个人经验与决策循环
 
-[调度器](../../backend/modules/employees/application/scheduler.ts)在连续三条同名工具错误摘要相同时进入求助，避免模型无效重复。新观察打断计数。每个员工继续占用同一决策位置。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+[调度器](../../backend/src/modules/employees/application/scheduler.ts)在连续三条同名工具错误摘要相同时进入求助，避免模型无效重复。新观察打断计数。每个员工继续占用同一决策位置。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
 
 ## 与 M76 工作状态的关系
 
@@ -69,4 +69,4 @@
 
 ## TypeScript 迁移
 
-[会话命令](../../backend/modules/employees/application/session-commands.ts)处理按版本读取、发言去重入口和偏好冲突。[领域校验](../../backend/modules/employees/domain/validation.ts)与[会话规则](../../backend/modules/employees/domain/session.ts)由应用和适配器共享。沿用既有队列上限、身份和事务边界。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。
+[会话命令](../../backend/src/modules/employees/application/session-commands.ts)处理按版本读取、发言去重入口和偏好冲突。[领域校验](../../backend/src/modules/employees/domain/validation.ts)与[会话规则](../../backend/src/modules/employees/domain/session.ts)由应用和适配器共享。沿用既有队列上限、身份和事务边界。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。

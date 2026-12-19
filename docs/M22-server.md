@@ -6,8 +6,8 @@
 
 | 命令 | 默认地址 | 账号与服务数据 | 可用能力 |
 | --- | --- | --- | --- |
-| `node backend/start.mjs` | [本机工作台](http://127.0.0.1:4399/) | `.consors/cloud.sqlite` | 独立站能力、本机值班及已配置的工具 |
-| `node backend/start.mjs --cloud` | [独立同步站点](http://127.0.0.1:4400/) | `.consors/hosted.sqlite` | 账号、快照、巡检、云端任务、协作单、消息、组织、调度与计费 |
+| `node backend/dist/start.js` | [本机工作台](http://127.0.0.1:4399/) | `.consors/cloud.sqlite` | 独立站能力、本机值班及已配置的工具 |
+| `node backend/dist/start.js --cloud` | [独立同步站点](http://127.0.0.1:4400/) | `.consors/hosted.sqlite` | 账号、快照、巡检、云端任务、协作单、消息、组织、调度与计费 |
 
 0.42.0 起，两种服务的账号也用于 [云端任务](M40.md)、[多人协作](M41.md) 和 [消息中心](M42.md)。权限按账号和工作单确定。云端任务和共享工作单独立保存在对应服务数据库中，导出或删除公司快照不包含这些数据。升级前请先停止进程并备份整个 `.consors` 目录。
 

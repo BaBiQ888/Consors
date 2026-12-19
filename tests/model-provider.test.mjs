@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DirectGenerationService, GenerationError, ProviderError } from '../backend/application/model-provider.mjs'
-import { ChatCompletionsProvider } from '../backend/providers/chat-completions.mjs'
-import { config } from '../backend/providers/settings.mjs'
-import { routeFor, publicRoutes } from '../backend/providers/model-routes.mjs'
+import { DirectGenerationService, GenerationError, ProviderError } from '../backend/dist/application/model-provider.js'
+import { ChatCompletionsProvider } from '../backend/dist/providers/chat-completions.js'
+import { config } from '../backend/dist/providers/settings.js'
+import { routeFor, publicRoutes } from '../backend/dist/providers/model-routes.js'
 
 const route = { endpoint: 'https://fixture.invalid/chat/completions', model: 'demo' }
 const request = { input: '合成内容', system: '摘录', tools: [] }

@@ -6,7 +6,7 @@ CEO 先安装技能，再按员工授权。内置工具处理本机文字，导�
 
 ## 入口与依赖
 
-[SkillsPanel.tsx](../../frontend/modules/tools/views/SkillsPanel.tsx) 负责安装、授权、发送预览与结果转交。M13 通过 authorizedLocalTools 获取可调用的本地子集。M32 [local-adapters.ts](../../backend/modules/tools/local-adapters.ts) 提供本机适配器和入参检查。
+[SkillsPanel.tsx](../../frontend/modules/tools/views/SkillsPanel.tsx) 负责安装、授权、发送预览与结果转交。M13 通过 authorizedLocalTools 获取可调用的本地子集。M32 [local-adapters.ts](../../backend/src/modules/tools/local-adapters.ts) 提供本机适配器和入参检查。
 
 ## 数据与接口
 
@@ -16,7 +16,7 @@ CEO 先安装技能，再按员工授权。内置工具处理本机文字，导�
 
 ## 关键流程与设计取舍
 
-[registry.ts](../../backend/modules/tools/registry.ts) 的 handleTools 从服务配置生成目录。prepare 将公司、员工、连接配置、工具和参数绑定到两分钟有效的一次性确认。run 在发起调用前消费确认，MCP 重新核对工具名单和参数说明。
+[registry.ts](../../backend/src/modules/tools/registry.ts) 的 handleTools 从服务配置生成目录。prepare 将公司、员工、连接配置、工具和参数绑定到两分钟有效的一次性确认。run 在发起调用前消费确认，MCP 重新核对工具名单和参数说明。
 
 ## 异常与验证
 
@@ -28,4 +28,4 @@ CEO 先安装技能，再按员工授权。内置工具处理本机文字，导�
 
 ## 0.79.0 工具传输资源回收
 
-[接入层](../../backend/modules/tools/registry.ts)在异常类型、超限、MCP 会话无效及取消时主动舍弃响应，及时释放锁、计时器和监听器。保留一次性授权与外部结果不明时的核对要求。见[补丁记录](../../docs/architecture/tool-stream-cleanup.md)和[异常流测试](../../tests/tool-stream-cleanup.test.mjs)。
+[接入层](../../backend/src/modules/tools/registry.ts)在异常类型、超限、MCP 会话无效及取消时主动舍弃响应，及时释放锁、计时器和监听器。保留一次性授权与外部结果不明时的核对要求。见[补丁记录](../../docs/architecture/tool-stream-cleanup.md)和[异常流测试](../../tests/tool-stream-cleanup.test.mjs)。

@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { isEntry } from '../scripts/is-entry.mjs'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
-import { execute60 } from '../backend/modules/organization/application/workers.mjs'
-import { installOrganizationPostgres } from '../backend/modules/organization/persistence/schema.mjs'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
+import { execute60 } from '../backend/dist/modules/organization/application/workers.js'
+import { installOrganizationPostgres } from '../backend/dist/modules/organization/persistence/schema.js'
 
 const now = Date.UTC(2030, 6, 1, 0, 0, 1)
 const snapshot = (name) =>

@@ -6,11 +6,11 @@
 
 ## 入口与依赖
 
-[CloudTasksPanel.tsx](../../frontend/modules/platform/views/CloudTasksPanel.tsx) 使用 M22 会话和 `cloudPost` 管理队列。[station.ts](../../backend/modules/organization/application/station.ts) 传入已认证账号，调度队列并将终态通知提供给 M42。来自 M41 的请求另经 `assertWorkspaceRef` 核对当前分配和版本。
+[CloudTasksPanel.tsx](../../frontend/modules/platform/views/CloudTasksPanel.tsx) 使用 M22 会话和 `cloudPost` 管理队列。[station.ts](../../backend/src/modules/organization/application/station.ts) 传入已认证账号，调度队列并将终态通知提供给 M42。来自 M41 的请求另经 `assertWorkspaceRef` 核对当前分配和版本。
 
 ## 数据与接口
 
-[cloudTasks.ts](../../frontend/modules/platform/application/cloudTasks.ts) 定义 `Draft`、`WorkspaceRef` 和 `Job`。服务端 [jobs.ts](../../backend/modules/organization/application/jobs.ts) 的 `openM40` 提供 `request`、`tick`、`notifications` 和 `close`。SQLite 表 `m40_jobs` 用账号与任务号组成主键，保存到期时间、租约及状态。
+[cloudTasks.ts](../../frontend/modules/platform/application/cloudTasks.ts) 定义 `Draft`、`WorkspaceRef` 和 `Job`。服务端 [jobs.ts](../../backend/src/modules/organization/application/jobs.ts) 的 `openM40` 提供 `request`、`tick`、`notifications` 和 `close`。SQLite 表 `m40_jobs` 用账号与任务号组成主键，保存到期时间、租约及状态。
 
 ## 关键流程与设计取舍
 

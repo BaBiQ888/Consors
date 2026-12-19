@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-import { execute } from '../backend/generated/worker.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { config } from '../backend/http/gateway.mjs'
+import { execute } from '../backend/dist/generated/worker.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { config } from '../backend/dist/http/gateway.js'
 
 const [m, p, team, profile, work, plan, { WorkQueue }, { settle }, life] = await Promise.all(
   ['shared/domain/office/model.ts', 'shared/domain/office/people.ts', 'shared/domain/employees/supervision.ts', 'shared/domain/employees/agent.ts', 'shared/domain/platform/work.ts', 'shared/domain/employees/plan.ts', 'frontend/modules/employees/application/tasks.ts', 'frontend/modules/platform/application/dispatch.ts', 'frontend/modules/office/application/life.ts'].map((f) =>

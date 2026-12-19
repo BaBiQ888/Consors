@@ -1,6 +1,6 @@
 # M82 员工协作邀请协议
 
-[通信工具](../../backend/modules/employees/application/messages.ts) · [邀请规则](../../backend/modules/employees/application/invitations.ts) · [消息关联](../../backend/modules/employees/application/message-links.ts) · [记录校验](../../backend/modules/employees/application/invitation-journal.ts) · [协议用例](../../tests/invitation-protocol.test.mjs)
+[通信工具](../../backend/src/modules/employees/application/messages.ts) · [邀请规则](../../backend/src/modules/employees/application/invitations.ts) · [消息关联](../../backend/src/modules/employees/application/message-links.ts) · [记录校验](../../backend/src/modules/employees/application/invitation-journal.ts) · [协议用例](../../tests/invitation-protocol.test.mjs)
 
 ## 谁可以发起
 
@@ -15,7 +15,7 @@
 | `invite_work` | `base`、`reason`、`requests` | 首次 base 为 0，以后用当前发起任务的邀请版本。理由限 400 字，单批 1 至 4 个请求。每项含单行名称 `part`、同事编号 `to` 和要求 `text`，名称限 48 字，要求限 1,200 字 |
 | `respond_invite` | `version`、`decision`、`text` | 仅受邀人可以回应收到的版本。说明限 400 字。平台按收件任务查找对应发件人、调用编号与分项，禁止模型替换关联对象 |
 
-发起人只传当前分项需要的说明，不要在说明里粘贴原文或私有记录。子任务首条记录只包含本项请求、发件人、版本、时间与关联字段。发起人的理由和其他同事的问题不会附带给该员工。服务端仍维护同一根单的授权资料。[调度器](../../backend/modules/employees/application/scheduler.ts)在接受前隔离资料和工作工具，员工可以回应邀请或求助。
+发起人只传当前分项需要的说明，不要在说明里粘贴原文或私有记录。子任务首条记录只包含本项请求、发件人、版本、时间与关联字段。发起人的理由和其他同事的问题不会附带给该员工。服务端仍维护同一根单的授权资料。[调度器](../../backend/src/modules/employees/application/scheduler.ts)在接受前隔离资料和工作工具，员工可以回应邀请或求助。
 
 - `accept` 记录接受意愿，下一轮再根据当前工作选择工具和交稿方式。接受本身不能替代成果。
 - `decline` 或 `counter` 分别表示拒绝和提出其他方案。以需处理的回信结束本项。其他方案只作为建议，发起人可自行核对、用当前版本改派或升级求助。

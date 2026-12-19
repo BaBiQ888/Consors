@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from './load.mjs'
 import { setTimeout as nextTurn } from 'node:timers/promises'
-import { create68 } from '../backend/modules/employees/application/scheduler.mjs'
-import { execute69, tools69, validateArgs69 } from '../backend/modules/employees/application/tools.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
-import { open72, charge72 } from '../backend/modules/employees/application/recovery.mjs'
-import { interact70, reply70, tools70 } from '../backend/modules/employees/application/messages.mjs'
+import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
+import { execute69, tools69, validateArgs69 } from '../backend/dist/modules/employees/application/tools.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { open72, charge72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { interact70, reply70, tools70 } from '../backend/dist/modules/employees/application/messages.js'
 
 const stamp = 1700000000000
 const profile = {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openCloud } from '../backend/modules/organization/application/station.mjs'
+import { openCloud } from '../backend/dist/modules/organization/application/station.js'
 import { load } from './load.mjs'
 
 const { makeCompany, backup, restore } = await load('shared/domain/office/model.ts')

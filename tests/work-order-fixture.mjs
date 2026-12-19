@@ -3,11 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { createSessions, spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const scope = { client: 'a'.repeat(48), company: 'venue' }
 const key = JSON.stringify([scope.client, scope.company])

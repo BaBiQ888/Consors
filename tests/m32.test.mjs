@@ -8,9 +8,9 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { JSDOM } from 'jsdom'
 import { build } from 'esbuild'
-import { startAdapters } from '../backend/modules/tools/local-adapters.mjs'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
-import { config, createHandler, httpListener } from '../backend/http/gateway.mjs'
+import { startAdapters } from '../backend/dist/modules/tools/local-adapters.js'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
+import { config, createHandler, httpListener } from '../backend/dist/http/gateway.js'
 
 async function open(t, env = {}) {
   const base = await mkdtemp(join(tmpdir(), 'consors-m32-'))

@@ -9,9 +9,9 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
-import { createHandler, httpListener } from '../backend/http/gateway.mjs'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
+import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
 
 const key = () => randomBytes(16).toString('hex')
 async function station(path, clock) {

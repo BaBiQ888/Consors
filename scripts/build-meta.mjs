@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { bundlePath, distFiles, serviceBundles, verificationBundles } from './build-output.mjs'
 const coreLicenses = await Promise.all(
   ['fflate'].map((n) => readFile('node_modules/' + n + '/LICENSE', 'utf8')),
 )
@@ -18,7 +19,20 @@ const piLicenses = [
 
 import { build } from 'esbuild'
 // Production bundles must depend only on shared logic and packaged libraries.
-export async function bundleNode(input, outfile, { verification = false, piOnly = false } = {}) {
+export async function buildBundles({ verification = false, check = false } = {}) {
+  distFiles('backend/dist')
+  if (!check) await mkdir('backend/dist/generated', { recursive: true })
+  const inputs = verification ? verificationBundles : serviceBundles
+  for (const [name, input] of Object.entries(inputs)) {
+    const outfile = bundlePath(name)
+    const js = await bundleNode(input, outfile, verification, name === 'worker')
+    if (check) {
+      if (!(await readFile(outfile)).equals(js)) throw Error('请执行 npm run build 更新 ' + outfile)
+    } else await writeFile(outfile, js)
+  }
+}
+
+async function bundleNode(input, outfile, verification, piOnly) {
   const licenses = verification ? await uiLicenses() : [...coreLicenses, ...piLicenses]
   const built = await build({
     entryPoints: [input],
@@ -29,7 +43,7 @@ export async function bundleNode(input, outfile, { verification = false, piOnly 
     minify: true,
     target: 'node22',
     legalComments: 'inline',
-    metafile: true,
+    write: false,
     banner: { js: '/*\n' + (piOnly ? licenses.slice(-2) : licenses).join('\n') + '\n*/' },
     plugins: verification
       ? []
@@ -44,5 +58,5 @@ export async function bundleNode(input, outfile, { verification = false, piOnly 
           },
         ],
   })
-  return Object.keys(built.metafile.inputs)
+  return built.outputFiles[0].contents
 }

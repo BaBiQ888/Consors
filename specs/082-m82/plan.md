@@ -8,10 +8,10 @@
 
 ## 入口与依赖
 
-- [服务装配](../../backend/modules/employees/runtime.ts)把[同事发现](../../backend/modules/employees/application/team-discovery.ts)和[邀请协议](../../backend/modules/employees/application/invitations.ts)接入原工具目录。复用[消息链](../../backend/modules/employees/application/messages.ts)和[稳定子单号](../../backend/modules/employees/application/message-links.ts)。参见[发现范围](../../docs/architecture/invitation-discovery.md)和[协议字段](../../docs/architecture/invitation-protocol.md)。
-- [规划器](../../backend/modules/employees/application/planner.ts)根据[工作状态](../../backend/modules/employees/application/loop-state.ts)构造单步输入。[工具契约](../../backend/modules/employees/domain/decision.ts)区分受邀回应与正常工作。[模型适配器](../../backend/modules/employees/adapters/models.ts)仍在发送前核验实际费用与授权。参见[模型输入与退出条件](../../docs/architecture/invitation-planner.md)。
-- [调度器](../../backend/modules/employees/application/scheduler.ts)管理执行位、回执和[回应期限](../../backend/modules/employees/application/invitation-deadlines.ts)。[持久化校验](../../backend/modules/employees/application/recovery.ts)使用[邀请日志](../../backend/modules/employees/application/invitation-journal.ts)核对双向引用。参见[恢复设计](../../docs/architecture/invitation-journal.md)及[运行时对照](../../docs/architecture/invitation-runtime.md)。
-- [原入口授权](../../frontend/modules/employees/views/EntryConsent.tsx)说明邀请与直接委派的材料范围。[来源查询](../../backend/modules/employees/application/entry.ts)、[客户端](../../frontend/modules/employees/hooks/entryClient.ts)和[原入口](../../frontend/modules/employees/views/EntryWork.tsx)仅附加当前邀请计数。[后台](../../frontend/modules/employees/views/HarnessDesk.tsx)依[按版本整理的事件](../../frontend/modules/employees/hooks/invitations.ts)展示[协商记录](../../frontend/modules/employees/views/InvitationProgress.tsx)。见[状态与历史](../../docs/architecture/invitation-desk.md)。
+- [服务装配](../../backend/src/modules/employees/runtime.ts)把[同事发现](../../backend/src/modules/employees/application/team-discovery.ts)和[邀请协议](../../backend/src/modules/employees/application/invitations.ts)接入原工具目录。复用[消息链](../../backend/src/modules/employees/application/messages.ts)和[稳定子单号](../../backend/src/modules/employees/application/message-links.ts)。参见[发现范围](../../docs/architecture/invitation-discovery.md)和[协议字段](../../docs/architecture/invitation-protocol.md)。
+- [规划器](../../backend/src/modules/employees/application/planner.ts)根据[工作状态](../../backend/src/modules/employees/application/loop-state.ts)构造单步输入。[工具契约](../../backend/src/modules/employees/domain/decision.ts)区分受邀回应与正常工作。[模型适配器](../../backend/src/modules/employees/adapters/models.ts)仍在发送前核验实际费用与授权。参见[模型输入与退出条件](../../docs/architecture/invitation-planner.md)。
+- [调度器](../../backend/src/modules/employees/application/scheduler.ts)管理执行位、回执和[回应期限](../../backend/src/modules/employees/application/invitation-deadlines.ts)。[持久化校验](../../backend/src/modules/employees/application/recovery.ts)使用[邀请日志](../../backend/src/modules/employees/application/invitation-journal.ts)核对双向引用。参见[恢复设计](../../docs/architecture/invitation-journal.md)及[运行时对照](../../docs/architecture/invitation-runtime.md)。
+- [原入口授权](../../frontend/modules/employees/views/EntryConsent.tsx)说明邀请与直接委派的材料范围。[来源查询](../../backend/src/modules/employees/application/entry.ts)、[客户端](../../frontend/modules/employees/hooks/entryClient.ts)和[原入口](../../frontend/modules/employees/views/EntryWork.tsx)仅附加当前邀请计数。[后台](../../frontend/modules/employees/views/HarnessDesk.tsx)依[按版本整理的事件](../../frontend/modules/employees/hooks/invitations.ts)展示[协商记录](../../frontend/modules/employees/views/InvitationProgress.tsx)。见[状态与历史](../../docs/architecture/invitation-desk.md)。
 
 ## 数据与接口
 
@@ -22,7 +22,7 @@
 | `respond_invite({version,decision,text})` | 仅回应本人的当前邀请。选择 `accept`、`decline` 或 `counter`，可用 `help` 说明阻塞。`expired` 只能由平台生成。接受与交付分属不同回合 |
 | `entry` | 可选 `invitations` 只带待回应、已接手、完成、拒绝、另案、超时与受阻数。未转交、已替换的分支及后代不计入当前进度。历史用量仍计入整单 |
 
-沿用根单、父任务、调用编号、员工、分项和版本关联 `invitation`、`sent`、`received`、`answer`、`reply`。邀请与回信在员工空间快照内原子更新。SQLite 与 PostgreSQL 继续用 `m72_state(scope)` 和 `employee_work_status(space,id)` 及原有根单自引用、排序与按员工查询的索引。回复决定通过分项的 `delivery` 投影，不改变主单验收字段的含义。未转交的决定不进入[统一状态](../../backend/modules/employees/adapters/work-status.ts)。[状态说明](../../backend/modules/employees/domain/work-status.ts)将拒绝、另案和超时显示为已回报的历史事项。旧分支保留历史，重复长原文经[同根引用](../../backend/modules/employees/adapters/review-sources.ts)去重。没有新表、文件或外部依赖。
+沿用根单、父任务、调用编号、员工、分项和版本关联 `invitation`、`sent`、`received`、`answer`、`reply`。邀请与回信在员工空间快照内原子更新。SQLite 与 PostgreSQL 继续用 `m72_state(scope)` 和 `employee_work_status(space,id)` 及原有根单自引用、排序与按员工查询的索引。回复决定通过分项的 `delivery` 投影，不改变主单验收字段的含义。未转交的决定不进入[统一状态](../../backend/src/modules/employees/adapters/work-status.ts)。[状态说明](../../backend/src/modules/employees/domain/work-status.ts)将拒绝、另案和超时显示为已回报的历史事项。旧分支保留历史，重复长原文经[同根引用](../../backend/src/modules/employees/adapters/review-sources.ts)去重。没有新表、文件或外部依赖。
 
 ## 关键流程与设计取舍
 

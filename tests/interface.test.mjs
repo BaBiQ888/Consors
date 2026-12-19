@@ -1,8 +1,8 @@
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { html, run, wait } from './browser-fixture.mjs'
-import { config, gatewayPage, createHandler } from '../backend/http/gateway.mjs'
+import { config, gatewayPage, createHandler } from '../backend/dist/http/gateway.js'
 test('create a blank company, set up staff, edit and switch without mixing data', async (t) => {
   const { d, click, val, company, all } = await run(t)
   assert.equal(all('.pin').length, 4)

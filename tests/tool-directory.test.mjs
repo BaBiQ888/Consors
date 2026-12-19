@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {
   toolDirectory,
   toolErrorCode,
-} from '../backend/modules/employees/application/tool-directory.mjs'
-import { execute69, tools69 } from '../backend/modules/employees/application/tools.mjs'
+} from '../backend/dist/modules/employees/application/tool-directory.js'
+import { execute69, tools69 } from '../backend/dist/modules/employees/application/tools.js'
 
 const call = (name, args = {}) => ({ id: 'one', name, args })
 const entry = (name, kind = 'builtin') => ({

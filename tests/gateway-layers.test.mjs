@@ -2,16 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { api, stationPaths } from '../shared/contracts/api.mjs'
-import { renderPage } from '../shared/contracts/session.mjs'
-import { bindRoutes, byteLimit, allowsRequest } from '../backend/http/routes.mjs'
+import { api, stationPaths } from '../shared/dist/contracts/api.js'
+import { renderPage } from '../shared/dist/contracts/session.js'
+import { bindRoutes, byteLimit, allowsRequest } from '../backend/dist/http/routes.js'
 import {
   config,
   createHandler,
   gatewayPage,
   httpListener,
   publicSession,
-} from '../backend/http/gateway.mjs'
+} from '../backend/dist/http/gateway.js'
 
 const offline = '<head><meta content="connect-src \'none\'"></head><main></main>'
 const model = config({

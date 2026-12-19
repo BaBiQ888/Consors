@@ -7,8 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
-import { createWorkspace, selfTest } from '../backend/modules/tools/workspace.mjs'
-import { createRuntime } from '../backend/modules/tools/runtime.mjs'
+import { createWorkspace, selfTest } from '../backend/dist/modules/tools/workspace.js'
+import { createRuntime } from '../backend/dist/modules/tools/runtime.js'
 
 const m = await load('frontend/modules/platform/application/persistentWorkspace.ts')
 const s = await load('shared/domain/platform/persistentWorkspace-store.ts')

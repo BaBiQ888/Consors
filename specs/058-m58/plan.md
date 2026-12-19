@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-[createDesktop](../../backend/modules/tools/desktop.ts) 从正文重新编码，预览返回大小、摘要和两分钟有效的单次凭证。确认后写入临时文件并以独占方式发布，禁止覆盖同名文件。打开或定位共用另一张单次凭证，操作前重新校验文件。
+[createDesktop](../../backend/src/modules/tools/desktop.ts) 从正文重新编码，预览返回大小、摘要和两分钟有效的单次凭证。确认后写入临时文件并以独占方式发布，禁止覆盖同名文件。打开或定位共用另一张单次凭证，操作前重新校验文件。
 
 ## 异常与验证
 
@@ -29,4 +29,4 @@
 
 桌面预览只保留已授权的必要内容。退出、切换窗口或文件时释放旧引用，避免预览持有整个工作区。
 
-[实现](../../backend/modules/tools/desktop.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+[实现](../../backend/src/modules/tools/desktop.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)

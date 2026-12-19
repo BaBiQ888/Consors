@@ -1,14 +1,14 @@
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { lstatSync } from 'node:fs'
-import { schemas } from '../backend/infrastructure/storage/config.mjs'
-import { checkSQLite } from '../backend/infrastructure/storage/sqlite-version.mjs'
-import { workPayloads } from '../backend/modules/employees/adapters/work-payloads.mjs'
-import { restoreReviews } from '../backend/modules/employees/adapters/review-sources.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
-import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
-import { installDutyPostgres } from '../backend/modules/workforce/persistence/postgres.mjs'
-import { installOrganizationPostgres } from '../backend/modules/organization/persistence/schema.mjs'
+import { schemas } from '../backend/dist/infrastructure/storage/config.js'
+import { checkSQLite } from '../backend/dist/infrastructure/storage/sqlite-version.js'
+import { workPayloads } from '../backend/dist/modules/employees/adapters/work-payloads.js'
+import { restoreReviews } from '../backend/dist/modules/employees/adapters/review-sources.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
+import { migrateEmployees } from '../backend/dist/modules/employees/adapters/postgres.js'
+import { installDutyPostgres } from '../backend/dist/modules/workforce/persistence/postgres.js'
+import { installOrganizationPostgres } from '../backend/dist/modules/organization/persistence/schema.js'
 
 const organization = [
   'cloud_users',

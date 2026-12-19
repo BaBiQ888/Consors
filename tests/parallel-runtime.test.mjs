@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
 import { key, settings, people, fixture, replies, call } from './work-order-fixture.mjs'
 
 function local(id = 'event', n = 3) {

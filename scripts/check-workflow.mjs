@@ -2,9 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { verifyWorkflow } from '../backend/generated/workflow-verification.mjs'
-import { createWorkspace, selfTest as checkStorage } from '../backend/modules/tools/workspace.mjs'
-import { selfTest as browserTest } from '../backend/modules/tools/browser.mjs'
+import { verifyWorkflow } from '../backend/dist/generated/workflow-verification.js'
+import { createWorkspace, selfTest as checkStorage } from '../backend/dist/modules/tools/workspace.js'
+import { selfTest as browserTest } from '../backend/dist/modules/tools/browser.js'
 
 async function persist(file) {
   const directory = await mkdtemp(join(tmpdir(), 'consors-day-'))

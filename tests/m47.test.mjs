@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { load } from './load.mjs'
 
 const [m, model, practice, review] = await Promise.all(

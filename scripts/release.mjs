@@ -6,9 +6,13 @@ import { fileURLToPath } from 'node:url'
 import { createHash, randomUUID } from 'node:crypto'
 import { zipSync, unzipSync } from 'fflate'
 import { backendTypes } from './backend-types.mjs'
+import { bundles } from './build-output.mjs'
+import { buildBundles } from './build-meta.mjs'
 import { backendContracts, frontendFiles, releaseFile, releasePath } from './release-inputs.mjs'
 
-await backendTypes()
+const output = await backendTypes()
+await buildBundles({ check: true })
+await buildBundles({ check: true, verification: true })
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const metadata = JSON.parse(await releaseFile(root, 'package.json'))
@@ -67,7 +71,6 @@ const required = [
   'docs/M63-M67-验收.md',
   'docs/M53-M57-验收.md',
   'shared/plugins/m55-sdk.mjs',
-  'shared/plugins/m55-sdk.d.mts',
   'shared/plugins/m55-aftercare.json',
   'scripts/check-aftercare.mjs',
   'shared/fixtures/browser-site.mjs',
@@ -91,6 +94,7 @@ const extra = [
   'backend/tsconfig.worker.json',
   'scripts/check-market.d.mts',
   'shared/fixtures/browser-site.d.mts',
+  'shared/plugins/m55-sdk.d.mts',
   'frontend/README.md',
   'backend/README.md',
   'shared/README.md',
@@ -117,7 +121,7 @@ async function collect(folder, pattern, recursive = false) {
   const path = await releasePath(root, folder, true)
   for (const entry of await readdir(path, { withFileTypes: true })) {
     if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue
-    if (entry.isDirectory() && recursive && entry.name !== 'node_modules')
+    if (entry.isDirectory() && recursive && !['node_modules', 'dist'].includes(entry.name))
       await collect(folder + '/' + entry.name, pattern, true)
     if (entry.isFile() && pattern.test(entry.name)) await include(folder + '/' + entry.name)
   }
@@ -167,7 +171,7 @@ for (const [file, hash] of Object.entries(playwrightFiles)) {
   if (sha(files.get(entry)) !== hash) throw Error('浏览器运行库校验失败 ' + file)
 }
 await include('vendor/playwright-checksums.json')
-await collect('backend', /\.mjs$/, true)
+for (const file of [...output, ...bundles]) await include(file)
 const client = new Set(frontendFiles)
 const service = new Set([
   'package.json',
@@ -186,7 +190,7 @@ const service = new Set([
   'scripts/is-entry.mjs',
 ])
 const runtime = new Set(files.keys())
-await collect('backend', /\.(?:ts|d\.mts)$/, true)
+await collect('backend/src', /\.ts$/, true)
 for (const file of extra) await include(file)
 for (const [path, pattern] of [
   ['frontend', /\.(ts|tsx|css)$/],
@@ -261,10 +265,10 @@ if (process.argv.includes('--check')) {
     (file) =>
       runtime.has(file) &&
       (service.has(file) ||
-        (file.startsWith('backend/') && !file.endsWith('-verification.mjs')) ||
+        (file.startsWith('backend/') && !file.endsWith('-verification.js')) ||
         file.startsWith('shared/') ||
         file.startsWith('vendor/')),
   )
   await publish('', (file) => runtime.has(file))
-  await publish('-source')
+  await publish('-source', (file) => !/^(backend|shared)\/dist\//.test(file))
 }

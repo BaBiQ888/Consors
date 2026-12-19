@@ -4,7 +4,7 @@
 
 网关负责在本机兼容模式、本机值班模式和独立同步站之间选择可用入口，把浏览器、工作节点、支付回调的输入交给对应业务。员工任务、额度、云端账号、节点租约和支付事件由各自的服务持久化。网关在进程内记录本轮直接生成和临时市集验收的占用状态。每个监听器另行管理在途请求数和字节预留，具体限额、连接中断与回收验证见[服务端资源与并发设计](./service-resources.md)。重启前应等待请求完成。
 
-[组合入口](../../backend/http/gateway.ts) 装配本次启用的服务、传输函数和本机验收函数，同时向旧调用者保留配置、页面、模型及 HTTP 导出。[模型装配入口](../../backend/generation.ts)将[生成策略](../../backend/application/generation-policy.ts)和供应商组合，值班服务只接收注入的生成函数。前端引用 [同源接口表](../../shared/contracts/api.ts)，不读取供应商配置。
+[组合入口](../../backend/src/http/gateway.ts) 装配本次启用的服务、传输函数和本机验收函数，同时向旧调用者保留配置、页面、模型及 HTTP 导出。[模型装配入口](../../backend/src/generation.ts)将[生成策略](../../backend/src/application/generation-policy.ts)和供应商组合，值班服务只接收注入的生成函数。前端引用 [同源接口表](../../shared/contracts/api.ts)，不读取供应商配置。
 
 ## 模块与依赖
 
@@ -27,14 +27,14 @@ flowchart TD
 
 | 模块 | 最小输入 | 责任及输出 |
 | --- | --- | --- |
-| [节点监听](../../backend/http/listener.ts) | Node HTTP 请求、运行模式、请求处理器 | 拦截未知原始路径和超长字节流，连接中断时传递取消信号。把请求交给 Fetch 标准处理器，写回状态、响应头和正文 |
-| [路由策略](../../backend/http/routes.ts) | 同源接口表、已装配的服务 | 统一声明入口、身份类别、字节上限及启用条件。监听器和直接调用共用同一上限 |
-| [协议处理](../../backend/http/handler.ts) | Request、路由表、用例 | 校验来源及授权、[限制原始字节](../../backend/http/body.ts)、解析命令、映射业务错误为受限响应。支付回调交付完整原始字节 |
-| [页面输出](../../backend/http/page.ts) | 离线页面、当前模式的公开信息 | 为同源页面写入能力标识、短期令牌和模型目的地。隐藏供应商密钥及租户路径 |
-| [命令分发](../../backend/application/command-handlers.ts) | 业务命令、连接取消信号、注入的服务 | 将命令交给值班、同步、工具和执行服务。由[适配器装配入口](../../backend/actions.ts)按需载入工具模块，直接生成具有单请求互斥 |
-| [生成用例](../../backend/application/generation-policy.ts) | 员工、授权范围、原文与目标、模型配置 | 校验直接请求，选择获准模型和工具，整理任务内容与系统指令。与后台值班共用输入编码和费用估算依据 |
-| [启动配置](../../backend/providers/settings.ts) | 服务端环境变量 | 解析端口、模型路由与单价，生成本次页面令牌。仅启动阶段读取 |
-| [模型传输](../../backend/providers/chat-completions.ts) | 固定路由、已授权消息、工具声明及传输函数 | 处理请求超时、供应商返回格式、工具选择、Token 计量和结果不明状态。该层不决定员工权限 |
+| [节点监听](../../backend/src/http/listener.ts) | Node HTTP 请求、运行模式、请求处理器 | 拦截未知原始路径和超长字节流，连接中断时传递取消信号。把请求交给 Fetch 标准处理器，写回状态、响应头和正文 |
+| [路由策略](../../backend/src/http/routes.ts) | 同源接口表、已装配的服务 | 统一声明入口、身份类别、字节上限及启用条件。监听器和直接调用共用同一上限 |
+| [协议处理](../../backend/src/http/handler.ts) | Request、路由表、用例 | 校验来源及授权、[限制原始字节](../../backend/src/http/body.ts)、解析命令、映射业务错误为受限响应。支付回调交付完整原始字节 |
+| [页面输出](../../backend/src/http/page.ts) | 离线页面、当前模式的公开信息 | 为同源页面写入能力标识、短期令牌和模型目的地。隐藏供应商密钥及租户路径 |
+| [命令分发](../../backend/src/application/command-handlers.ts) | 业务命令、连接取消信号、注入的服务 | 将命令交给值班、同步、工具和执行服务。由[适配器装配入口](../../backend/src/actions.ts)按需载入工具模块，直接生成具有单请求互斥 |
+| [生成用例](../../backend/src/application/generation-policy.ts) | 员工、授权范围、原文与目标、模型配置 | 校验直接请求，选择获准模型和工具，整理任务内容与系统指令。与后台值班共用输入编码和费用估算依据 |
+| [启动配置](../../backend/src/providers/settings.ts) | 服务端环境变量 | 解析端口、模型路由与单价，生成本次页面令牌。仅启动阶段读取 |
+| [模型传输](../../backend/src/providers/chat-completions.ts) | 固定路由、已授权消息、工具声明及传输函数 | 处理请求超时、供应商返回格式、工具选择、Token 计量和结果不明状态。该层不决定员工权限 |
 
 ## 路由、权限与字节预算
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { validMemoryList } from '../../../../shared/contracts/memory.mjs'
+import { validMemoryList } from '../../../../shared/contracts/memory'
 import { callHarness } from '../../platform/application/workspace'
 
 export type MemoryEntry = {

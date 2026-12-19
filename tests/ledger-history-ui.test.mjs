@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
-import { config, gatewayPage, createHandler } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config, gatewayPage, createHandler } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
 const client = 'c'.repeat(48)
 async function until(read) {

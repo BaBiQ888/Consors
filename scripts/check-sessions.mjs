@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { setImmediate as tick } from 'node:timers/promises'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { createSessions, spaceOf } from '../backend/modules/employees/application/sessions.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { isEntry } from './is-entry.mjs'
 
 // Reproducible without a provider, credentials, or access to a user's workspaces.

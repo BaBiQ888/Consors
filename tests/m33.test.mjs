@@ -10,9 +10,9 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { config, gatewayPage, createHandler } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { publicRoutes } from '../backend/providers/model-routes.mjs'
+import { config, gatewayPage, createHandler } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { publicRoutes } from '../backend/dist/providers/model-routes.js'
 import { load } from './load.mjs'
 
 const [ui, domain, tools, teams, sample, m30] = await Promise.all(

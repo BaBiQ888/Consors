@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { workOrders } from '../backend/modules/employees/application/commands.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { workOrders } from '../backend/dist/modules/employees/application/commands.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
 
 const [client, company] = JSON.parse(key)

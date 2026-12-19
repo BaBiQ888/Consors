@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { fixture, settings, key, people, call } from './work-order-fixture.mjs'
-import { priorHelp } from '../backend/modules/employees/domain/continuation.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+import { priorHelp } from '../backend/dist/modules/employees/domain/continuation.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
 
 const initial = {
   op: 'submit',

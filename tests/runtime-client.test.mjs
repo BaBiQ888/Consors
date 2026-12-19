@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { api } from '../shared/contracts/api.mjs'
-import { commandAction } from '../shared/contracts/agent-runtime.mjs'
-import { renderPage } from '../shared/contracts/session.mjs'
+import { api } from '../shared/dist/contracts/api.js'
+import { commandAction } from '../shared/dist/contracts/agent-runtime.js'
+import { renderPage } from '../shared/dist/contracts/session.js'
 import { load } from './load.mjs'
 
 const http = await load('frontend/infrastructure/transport/http.ts')

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
-import { budgetedDecision, routeBinding } from '../backend/modules/employees/adapters/models.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
+import { budgetedDecision, routeBinding } from '../backend/dist/modules/employees/adapters/models.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
 import {
   executeMemory,
   memoryTools,
   readMemory,
-} from '../backend/modules/employees/application/memory-tools.mjs'
+} from '../backend/dist/modules/employees/application/memory-tools.js'
 
 const name = 'recall_memory'
 const title = '核验日期规则'

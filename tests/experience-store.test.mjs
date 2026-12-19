@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { openSqlite } from '../backend/modules/employees/adapters/sqlite.mjs'
+import { openSqlite } from '../backend/dist/modules/employees/adapters/sqlite.js'
 
 const space = 'a'.repeat(64)
 const owner = 'lin'

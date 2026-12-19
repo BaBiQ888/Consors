@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { openSqlite } from '../backend/modules/employees/adapters/sqlite.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
-import { validMemoryList, validMemoryIndex } from '../shared/contracts/memory.mjs'
+import { openSqlite } from '../backend/dist/modules/employees/adapters/sqlite.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
+import { validMemoryList, validMemoryIndex } from '../shared/dist/contracts/memory.js'
 
 const key = JSON.stringify(['a'.repeat(48), 'bookstore'])
 const space = spaceOf(key)

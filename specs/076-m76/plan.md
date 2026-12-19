@@ -13,9 +13,9 @@ M76 将本机值班和自主派工的进度汇总给用户，并将本次决策�
 | 视图 | [状态面板](../../frontend/modules/employees/views/WorkStatusPanel.tsx)按目标跳转，[状态列表](../../frontend/modules/employees/views/WorkStatus.tsx)与[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)共用[分页读取](../../frontend/modules/employees/hooks/useWorkStatus.ts) |
 | 旧工作接续 | [资料选择](../../frontend/modules/employees/views/WorkTransfer.tsx) → [草稿](../../frontend/modules/employees/hooks/workTransfer.ts) → [派工与历史](../../frontend/modules/employees/views/HarnessDesk.tsx)，经[办公室](../../frontend/app/OfficeShell.tsx)或[工作台](../../frontend/app/Operations.tsx)传递 |
 | 共享契约 | [状态与来源](../../shared/contracts/work-status.ts)负责状态枚举与来源格式，[页面传递](../../shared/contracts/handoff.ts)区分读取指定根单和准备新单 |
-| 服务 | [组装](../../backend/modules/employees/runtime.ts)注入两个读接口。[命令](../../backend/modules/employees/application/commands.ts)在完整看板前分流，[分页服务](../../backend/modules/employees/application/work-status.ts)负责版本、归并和游标，[状态语义](../../backend/modules/employees/domain/work-status.ts)负责短字段与排序 |
-| 持久化 | [值班查询](../../backend/modules/workforce/application/work-status.ts)使用[索引](../../backend/modules/workforce/persistence/work-status.ts)，[工作单恢复](../../backend/modules/employees/application/recovery.ts)维护[可重建摘要](../../backend/modules/employees/adapters/work-status.ts) |
-| 决策 | [调度](../../backend/modules/employees/application/scheduler.ts)核对当前工作，[循环状态](../../backend/modules/employees/application/loop-state.ts)计算余量并识别重复，[规划](../../backend/modules/employees/application/planner.ts)投影模型可见观察 |
+| 服务 | [组装](../../backend/src/modules/employees/runtime.ts)注入两个读接口。[命令](../../backend/src/modules/employees/application/commands.ts)在完整看板前分流，[分页服务](../../backend/src/modules/employees/application/work-status.ts)负责版本、归并和游标，[状态语义](../../backend/src/modules/employees/domain/work-status.ts)负责短字段与排序 |
+| 持久化 | [值班查询](../../backend/src/modules/workforce/application/work-status.ts)使用[索引](../../backend/src/modules/workforce/persistence/work-status.ts)，[工作单恢复](../../backend/src/modules/employees/application/recovery.ts)维护[可重建摘要](../../backend/src/modules/employees/adapters/work-status.ts) |
+| 决策 | [调度](../../backend/src/modules/employees/application/scheduler.ts)核对当前工作，[循环状态](../../backend/src/modules/employees/application/loop-state.ts)计算余量并识别重复，[规划](../../backend/src/modules/employees/application/planner.ts)投影模型可见观察 |
 
 ## 数据与接口
 
@@ -23,7 +23,7 @@ M76 将本机值班和自主派工的进度汇总给用户，并将本次决策�
 
 每行仅含 source、id、root、owner、kind、state、step、label、reason、next、updated，按需附 target、origin 和 progress。来源与编号合起来识别一项工作。列表不含正文、完整目标、审批参数、费用明细、会话或历史。只有打开原记录才看详情。旧发言缺少渠道时保留“群聊或会议发言”。原票据的完成不能替代项目验收。
 
-根单可选 origin，仅允许六类来源和一个编号。它是提交方声明的线索，服务不据此查原文、推断归属或授权。[准入](../../backend/modules/employees/domain/orders.ts)限定为已确认的模型根单，纳入幂等指纹与[单次确认](../../backend/modules/employees/domain/turns.ts)。不含来源的旧请求保持原指纹。子项读取根单来源，决策副本剔除来源。
+根单可选 origin，仅允许六类来源和一个编号。它是提交方声明的线索，服务不据此查原文、推断归属或授权。[准入](../../backend/src/modules/employees/domain/orders.ts)限定为已确认的模型根单，纳入幂等指纹与[单次确认](../../backend/src/modules/employees/domain/turns.ts)。不含来源的旧请求保持原指纹。子项读取根单来源，决策副本剔除来源。
 
 [M77 补料续办](../077-m77/plan.md)沿用 `history` 状态。原求助单已续办时，状态摘要仍指向原单，详情按双向编号查看独立授权的新单。关联编号只保留在详情。
 
@@ -31,7 +31,7 @@ M76 将本机值班和自主派工的进度汇总给用户，并将本次决策�
 
 1. 两个读接口同步取版本，加入空间、员工与页大小生成修订号。无变化时跳过两边列表。查询期间版本不符即拒绝。单后端进程同步读取，不承诺跨数据库的分布式快照。
 2. 两侧各取至多 limit + 1 项，按需处理在前、时间降序、ASCII 编号和来源升序归并。仅推进实际返回行所属流的位置，保留另一侧余量。签名游标绑定修订号，进程密钥不落盘。重启、筛选变化和新工作均需从首页恢复。
-   [分工日志](../../backend/modules/employees/application/plan-journal.ts)按每项当前有效的指派判别历史版本。已被替换或所属根单已经完成、停止的旧求助仅作历史记录，保留真实回信与原始用量。
+   [分工日志](../../backend/src/modules/employees/application/plan-journal.ts)按每项当前有效的指派判别历史版本。已被替换或所属根单已经完成、停止的旧求助仅作历史记录，保留真实回信与原始用量。
 3. [旧工作接续](../../docs/architecture/work-transfer.md)默认仅传目标。明确选择一份资料后再经新单独立授权。转派不触发旧入口写回，保留现有会话与撤权机制。
 4. [每轮决策](../../docs/architecture/work-loop.md)先检查最近持久化事件，再组装当前员工可用工具、扣本轮、模型选择、平台复核、保存观察与回执。等待同事、工具或确认时释放决策位置，回信按任务与版本唤醒。工作状态页不负责驱动循环。
 

@@ -6,11 +6,11 @@
 
 ## 入口与依赖
 
-[IntegrationsPanel.tsx](../../frontend/modules/tools/views/IntegrationsPanel.tsx) 接收 M36 调研交付及 M18 办公稿。用户选中的议题可送往 M13 或 M18。在线请求通过 [gateway.ts](../../backend/http/gateway.ts) 的 `/api/apps`，独立同步站不开放。
+[IntegrationsPanel.tsx](../../frontend/modules/tools/views/IntegrationsPanel.tsx) 接收 M36 调研交付及 M18 办公稿。用户选中的议题可送往 M13 或 M18。在线请求通过 [gateway.ts](../../backend/src/http/gateway.ts) 的 `/api/apps`，独立同步站不开放。
 
 ## 数据与接口
 
-[integrations.ts](../../frontend/modules/tools/application/integrations.ts) 定义 `Draft`、`Issue` 和 `Preview`。`mailDraft` 编码主题和正文，`calendarDraft` 按 UTF-8 字节折行。服务端 [delivery.ts](../../backend/modules/tools/delivery.ts) 的 `handleApps` 按 `preview`、`run` 两阶段处理请求。
+[integrations.ts](../../frontend/modules/tools/application/integrations.ts) 定义 `Draft`、`Issue` 和 `Preview`。`mailDraft` 编码主题和正文，`calendarDraft` 按 UTF-8 字节折行。服务端 [delivery.ts](../../backend/src/modules/tools/delivery.ts) 的 `handleApps` 按 `preview`、`run` 两阶段处理请求。
 
 实现分层见[connectors.ts](../../frontend/infrastructure/transport/connectors.ts)。
 

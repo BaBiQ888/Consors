@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setImmediate as tick, setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { createSessions, spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { isEntry } from './is-entry.mjs'
 
 const space = spaceOf(JSON.stringify(['b'.repeat(48), 'session-soak']))

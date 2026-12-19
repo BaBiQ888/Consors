@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { options } from '../backend/bootstrap/services.mjs'
-import { createHandler, httpListener } from '../backend/http/gateway.mjs'
-import { api } from '../shared/contracts/api.mjs'
+import { options } from '../backend/dist/bootstrap/services.js'
+import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
+import { api } from '../shared/dist/contracts/api.js'
 import { people } from './work-order-fixture.mjs'
 
 const token = randomBytes(32).toString('hex')

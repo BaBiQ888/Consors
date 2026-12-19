@@ -6,7 +6,7 @@
     "types": [],
     "moduleResolution": "Node",
     "rootDir": "..",
-    "outFile": "../build/worker-contracts.d.ts",
+    "outFile": "dist/types/worker-contracts.d.ts",
     "noEmit": false,
     "emitDeclarationOnly": true,
     "declaration": true,

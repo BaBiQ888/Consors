@@ -6,11 +6,11 @@
 
 | 入口 | 接收及返回 | 依赖与边界 |
 | --- | --- | --- |
-| [同步站](../../backend/modules/organization/application/station.ts) | 会话、公司存档、协作和企业命令 | 组装数据库与应用服务，验证会话后传入账号，关闭时停止任务计时器 |
-| [企业服务](../../backend/modules/organization/application/enterprise.ts) | 企业命令与登录身份 | 组织服务提供当前权限，调度服务报告交付，账本仅接受内部计量。节点与回调各走独立入口 |
-| [组织](../../backend/modules/organization/application/tenants.ts) | 组织、邀请、部门与成员 | 以组织版本拒绝陈旧写入，成员变更和失效任务清理共用事务 |
-| [调度](../../backend/modules/organization/application/workers.ts) | 派单、节点密钥、领取和交付 | 仅接受预定义文本规则。每个节点同一时刻最多持一份有效租约 |
-| [订阅](../../backend/modules/organization/billing.ts) | 试算、周期用量、结账与回执 | 只有所有者、财务能操作账单。前端无权自报用量或声明付款成功 |
+| [同步站](../../backend/src/modules/organization/application/station.ts) | 会话、公司存档、协作和企业命令 | 组装数据库与应用服务，验证会话后传入账号，关闭时停止任务计时器 |
+| [企业服务](../../backend/src/modules/organization/application/enterprise.ts) | 企业命令与登录身份 | 组织服务提供当前权限，调度服务报告交付，账本仅接受内部计量。节点与回调各走独立入口 |
+| [组织](../../backend/src/modules/organization/application/tenants.ts) | 组织、邀请、部门与成员 | 以组织版本拒绝陈旧写入，成员变更和失效任务清理共用事务 |
+| [调度](../../backend/src/modules/organization/application/workers.ts) | 派单、节点密钥、领取和交付 | 仅接受预定义文本规则。每个节点同一时刻最多持一份有效租约 |
+| [订阅](../../backend/src/modules/organization/billing.ts) | 试算、周期用量、结账与回执 | 只有所有者、财务能操作账单。前端无权自报用量或声明付款成功 |
 
 ## 分层依赖
 
@@ -23,10 +23,10 @@
 
 | 范围 | 领域与应用 | 存储和外部适配 |
 | --- | --- | --- |
-| 会话与快照 | [会话](../../backend/modules/organization/application/sessions.ts)、[公司存档](../../backend/modules/organization/application/snapshots.ts)、[存档边界](../../backend/modules/organization/domain/snapshot.ts) | [站点建库](../../backend/modules/organization/persistence/station.ts)、[会话仓储](../../backend/modules/organization/persistence/session-store.ts)、[快照与历史](../../backend/modules/organization/persistence/snapshot-store.ts) |
-| 组织与审计 | [授权策略](../../backend/modules/organization/domain/membership.ts)、[成员用例](../../backend/modules/organization/application/membership.ts) | [成员仓储](../../backend/modules/organization/persistence/membership-store.ts) |
-| 节点与任务 | [租约和执行规则](../../backend/modules/organization/domain/dispatch.ts)、[调度用例](../../backend/modules/organization/application/dispatch.ts) | [节点与队列](../../backend/modules/organization/persistence/queue-store.ts)、[事务与保存点](../../backend/modules/organization/persistence/transaction.ts) |
-| 订阅与计量 | [套餐规则](../../backend/modules/organization/domain/billing.ts)、[账单操作](../../backend/modules/organization/application/billing.ts)、[回调对账](../../backend/modules/organization/application/payment-events.ts) | [账本仓储](../../backend/modules/organization/persistence/ledger-store.ts)、[支付适配](../../backend/modules/organization/adapters/stripe.ts) |
+| 会话与快照 | [会话](../../backend/src/modules/organization/application/sessions.ts)、[公司存档](../../backend/src/modules/organization/application/snapshots.ts)、[存档边界](../../backend/src/modules/organization/domain/snapshot.ts) | [站点建库](../../backend/src/modules/organization/persistence/station.ts)、[会话仓储](../../backend/src/modules/organization/persistence/session-store.ts)、[快照与历史](../../backend/src/modules/organization/persistence/snapshot-store.ts) |
+| 组织与审计 | [授权策略](../../backend/src/modules/organization/domain/membership.ts)、[成员用例](../../backend/src/modules/organization/application/membership.ts) | [成员仓储](../../backend/src/modules/organization/persistence/membership-store.ts) |
+| 节点与任务 | [租约和执行规则](../../backend/src/modules/organization/domain/dispatch.ts)、[调度用例](../../backend/src/modules/organization/application/dispatch.ts) | [节点与队列](../../backend/src/modules/organization/persistence/queue-store.ts)、[事务与保存点](../../backend/src/modules/organization/persistence/transaction.ts) |
+| 订阅与计量 | [套餐规则](../../backend/src/modules/organization/domain/billing.ts)、[账单操作](../../backend/src/modules/organization/application/billing.ts)、[回调对账](../../backend/src/modules/organization/application/payment-events.ts) | [账本仓储](../../backend/src/modules/organization/persistence/ledger-store.ts)、[支付适配](../../backend/src/modules/organization/adapters/stripe.ts) |
 
 ## 跨模块不变量
 

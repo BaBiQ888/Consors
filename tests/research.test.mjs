@@ -3,7 +3,7 @@ import test from 'node:test'
 import { JSDOM } from 'jsdom'
 import { load } from './load.mjs'
 import { run, wait, html } from './browser-fixture.mjs'
-import { config, createHandler } from '../backend/http/gateway.mjs'
+import { config, createHandler } from '../backend/dist/http/gateway.js'
 
 const [r, mod, web, memory, desk, reader, snap, store] = await Promise.all(
   ['frontend/modules/knowledge/application/research.ts', 'shared/domain/office/model.ts', 'frontend/modules/knowledge/application/webResearch.ts', 'shared/domain/knowledge/memory.ts', 'shared/domain/projects/documents.ts', 'frontend/modules/projects/application/documentsRead.ts', 'frontend/modules/platform/application/cloud.ts', 'frontend/modules/platform/application/storage.ts'].map((k) =>

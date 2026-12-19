@@ -1,6 +1,6 @@
 # M75 员工如何选用工作经验
 
-[经验工具](../../backend/modules/employees/application/experience-tools.ts) · [文本校验](../../backend/modules/employees/domain/experience.ts) · [单轮规划](../../backend/modules/employees/application/planner.ts) · [调度](../../backend/modules/employees/application/scheduler.ts) · [专项测试](../../tests/experience-tools.test.mjs)
+[经验工具](../../backend/src/modules/employees/application/experience-tools.ts) · [文本校验](../../backend/src/modules/employees/domain/experience.ts) · [单轮规划](../../backend/src/modules/employees/application/planner.ts) · [调度](../../backend/src/modules/employees/application/scheduler.ts) · [专项测试](../../tests/experience-tools.test.mjs)
 
 ## 谁决定使用经验
 
@@ -17,7 +17,7 @@
 
 1. 员工从当轮目录选择动作。调度器复核目录、员工和授权，执行端重新匹配工具并调用 `validateArgs69`。提议须为 1 至 240 个 UTF-16 代码单元的单行文本，禁止空白正文、首尾空白、控制字符、格式字符、行段分隔符、孤立代理项和替换字符。命令与存储共用此校验。
 2. 调度器持久化调用编号、名称、参数与简短状态。仅匹配 `tool` 类型、读取工具名、有效调用编号、空对象参数和固定成功状态的记录允许后续取值。失败、同事消息和残缺回执均无法使经验进入模型。失败也消耗决策额度，平台不自动重试。
-3. 预算决策入口在每轮按当前授权查找该员工的指定方法，向 `decide71` 单独传入 `experienceText`。工具成功后即从目录消失，读取资格由本轮授权单独决定。[命令层](../../backend/modules/employees/application/experience-commands.ts)在遗忘前停止关联的未结束工作单，取值失效则阻止发送。规划器本身在未收到合法正文时只投影缺失提示。撤销影响后续发送，已经发出的请求无法追回。
+3. 预算决策入口在每轮按当前授权查找该员工的指定方法，向 `decide71` 单独传入 `experienceText`。工具成功后即从目录消失，读取资格由本轮授权单独决定。[命令层](../../backend/src/modules/employees/application/experience-commands.ts)在遗忘前停止关联的未结束工作单，取值失效则阻止发送。规划器本身在未收到合法正文时只投影缺失提示。撤销影响后续发送，已经发出的请求无法追回。
 4. 规划器仅在用户消息的对应观察中放入正文。系统消息只含静态的经验使用约束，要求核对本单证据、允许放弃建议、禁止把方法当作事实或授权、禁止转发原文和隐私。提议参数、来源、内部调用编号和会话编号不进入此观察。文本校验约束格式，不能判断内容是否含敏感信息，用户确认前仍需审阅。
 
 ## 资源与兼容性

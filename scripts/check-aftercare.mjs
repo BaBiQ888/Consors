@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { verifyAftercare } from '../backend/generated/aftercare-verification.mjs'
+import { verifyAftercare } from '../backend/dist/generated/aftercare-verification.js'
 import { parsePlugin, runPlugin } from '../shared/plugins/m55-sdk.mjs'
 
 try {

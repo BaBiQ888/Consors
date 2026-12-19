@@ -15,7 +15,7 @@ import {
   Settings2,
   Users,
 } from 'lucide-react'
-import { workOrigins } from '../../../../shared/contracts/work-status.mjs'
+import { workOrigins } from '../../../../shared/contracts/work-status'
 import { gateway } from '../application/pi'
 import { SessionSummary } from './SessionNotice'
 import { ContinuationActions, ContinuationNotice } from './Continuation'

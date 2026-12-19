@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-[createDynamic](../../backend/modules/tools/browser.ts) 为演练与匿名页面建立独立上下文。演练下载要与页面逐行相符。匿名模式限制同源 GET。[createWindow](../../backend/modules/tools/window.ts) 单独核对可信站点，最新 CSV 只读一次。
+[createDynamic](../../backend/src/modules/tools/browser.ts) 为演练与匿名页面建立独立上下文。演练下载要与页面逐行相符。匿名模式限制同源 GET。[createWindow](../../backend/src/modules/tools/window.ts) 单独核对可信站点，最新 CSV 只读一次。
 
 ## 异常与验证
 
@@ -29,4 +29,4 @@
 
 浏览器下载由单次操作持有读流。替换或关闭时取消旧流并核对结果归属，避免旧内容滞留或覆盖当前下载。
 
-[实现](../../backend/modules/tools/browser.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+[实现](../../backend/src/modules/tools/browser.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)

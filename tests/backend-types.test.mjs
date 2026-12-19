@@ -1,37 +1,48 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import { checkInventory } from '../scripts/backend-types.mjs'
 import { inspect } from '../scripts/architecture.mjs'
-import { options, services } from '../backend/bootstrap/services.mjs'
-import { createHandler } from '../backend/http/gateway.mjs'
-import { api } from '../shared/contracts/api.mjs'
+import { options, services } from '../backend/dist/bootstrap/services.js'
+import { createHandler } from '../backend/dist/http/gateway.js'
+import { api } from '../shared/dist/contracts/api.js'
 
 test('后端工程 · 所有后端源文件都须进入严格编译，禁止手写脚本例外', () => {
-  const src = 'backend/new.ts'
-  const out = 'backend/new.mjs'
-  const typed = new Set([src])
-  checkInventory([src, out], typed)
-  checkInventory([src], typed)
-  for (const path of ['backend/old.mjs', 'backend/raw.cjs', 'backend/raw.js', 'backend/raw.ts'])
-    assert.throws(() => checkInventory([src, path], typed), /严格 TypeScript/)
-  assert.throws(() => checkInventory([out], new Set()), /严格 TypeScript/)
-  checkInventory(['backend/generated/worker.mjs'], typed)
+  const src = 'backend/src/new.ts'
+  const declaration = 'backend/src/generated/worker.d.ts'
+  const typed = new Set([src, declaration])
+  checkInventory([src, declaration], typed)
+  for (const file of ['new.mjs', 'new.js', 'raw.cjs', 'raw.ts', 'new.d.mjs'])
+    assert.throws(() => checkInventory([src, 'backend/src/' + file], typed), /严格 TypeScript/)
+  assert.throws(() => checkInventory(['backend/old.ts'], new Set(['backend/old.ts'])), /严格 TypeScript/)
   for (const file of ['raw.mjs', 'raw.ts', 'raw.js'])
-    assert.throws(() => checkInventory(['backend/generated/' + file], typed), /生成目录/)
-  assert.throws(() => checkInventory(['backend/a.d.mjs'], new Set(['backend/a.d.ts'])), /严格 TypeScript/)
+    assert.throws(() => checkInventory(['backend/src/generated/' + file], typed), /生成目录/)
+})
+
+test('后端工程 · 源码目录只保留 TypeScript，运行文件统一从 dist 加载', async () => {
+  const files = await readdir('backend/src', { recursive: true, withFileTypes: true })
+  const outputs = new Set(await readdir('backend/dist', { recursive: true }))
+  for (const entry of files.filter((file) => file.isFile())) {
+    assert.match(entry.name, /\.ts$/)
+    if (!entry.name.endsWith('.d.ts')) {
+      const target = relative('backend/src', join(entry.parentPath, entry.name)).replace(/\.ts$/, '.js')
+      assert.ok(outputs.has(target), target)
+    }
+  }
+  assert.ok(outputs.has(join('generated', 'worker.js')))
+  assert.ok(!(await readdir('shared/contracts')).some((file) => /\.[cm]?js$/.test(file)))
 })
 
 test('后端工程 · 应用层与内核通过接口取得适配器，禁止绕过类型和分层', () => {
-  const app = 'backend/modules/employees/application/sessions.ts'
+  const app = 'backend/src/modules/employees/application/sessions.ts'
   assert.throws(() => inspect(app, 'const bypass: any = {}'), /不能使用 any/)
   assert.throws(() => inspect(app, "import '../adapters/sessions.ts'"), /端口/)
   assert.throws(() => inspect(app, "import type { Pool } from 'pg'"), /适配器/)
-  assert.throws(() => inspect('backend/modules/runtime/kernel.ts', "import 'node:sqlite'"), /基础设施/)
+  assert.throws(() => inspect('backend/src/modules/runtime/kernel.ts', "import 'node:sqlite'"), /基础设施/)
   const dependency = inspect(app, "import type { SessionRepository } from '../domain/session.ts'")
-  assert.ok(dependency.refs.has('backend/modules/employees/domain/session.ts'))
+  assert.ok(dependency.refs.has('backend/src/modules/employees/domain/session.ts'))
   assert.equal(dependency.runtime.size, 0)
 })
 

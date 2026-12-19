@@ -6,11 +6,11 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { storageMode, connectionOptions } from '../backend/infrastructure/storage/config.mjs'
-import { stationPaths } from '../shared/contracts/api.mjs'
-import { createHandler, httpListener } from '../backend/http/gateway.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
+import { storageMode, connectionOptions } from '../backend/dist/infrastructure/storage/config.js'
+import { stationPaths } from '../shared/dist/contracts/api.js'
+import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
 import { probe } from '../deploy/health.mjs'
 
 const read = (name) => readFileSync(name, 'utf8')
@@ -25,9 +25,9 @@ test('独立同步站 · 构建上下文仅含运行代码，注册码和数据�
       '!package.json',
       '!package-lock.json',
       '!Consors.html',
-      '!backend/*.mjs',
-      '!backend/**/*.mjs',
-      '!shared/contracts/*.mjs',
+      '!backend/dist/*.js',
+      '!backend/dist/**/*.js',
+      '!shared/dist/contracts/*.js',
       '!shared/plugins/*.mjs',
       '!shared/fixtures/*.mjs',
       '!server/start.mjs',

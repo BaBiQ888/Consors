@@ -6,13 +6,13 @@
 
 ## 入口与依赖
 
-[M70 通信实现](../../backend/modules/employees/application/messages.ts) 通过 `tools70` 向 M71 提供同事查询和三类通信工具。M68 的 [dispatch](../../backend/modules/employees/application/scheduler.ts) 在私有副本里调用 `interact70`，由 M72 一起保存发件任务和接收任务。
+[M70 通信实现](../../backend/src/modules/employees/application/messages.ts) 通过 `tools70` 向 M71 提供同事查询和三类通信工具。M68 的 [dispatch](../../backend/src/modules/employees/application/scheduler.ts) 在私有副本里调用 `interact70`，由 M72 一起保存发件任务和接收任务。
 
 ## 数据与接口
 
 `list_employees` 返回编号、姓名、岗位、能力及可联系状态。消息含收件人 `to` 和正文 `text`。公司、发件任务及调用编号共同确定子任务编号，子任务保留根单、上级、团队、模式和共同轮次上限。
 
-实现分层见[board.ts](../../backend/modules/employees/adapters/board.ts)。
+实现分层见[board.ts](../../backend/src/modules/employees/adapters/board.ts)。
 
 ## 关键流程与设计取舍
 
@@ -30,12 +30,12 @@
 
 讨论、复核和委派使用接收人的员工会话。发起人等待期间可处理其他工作。回执按原工作单和调用编号归还。
 
-[实现](../../backend/modules/employees/application/scheduler.ts) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
+[实现](../../backend/src/modules/employees/application/scheduler.ts) · [设计与恢复](../../docs/architecture/unified-sessions.md) · [unified-sessions.test.mjs](../../tests/unified-sessions.test.mjs)
 
 ## 0.77.0 多人并行复核
 
-[通信服务](../../backend/modules/employees/application/messages.ts)提供一次向 2 至 4 位同事提问的工具，整组校验后再投递。按调用和收件员工关联回信，收齐后只恢复一次。见[协议](../../docs/architecture/parallel-messages.md)和[消息用例](../../tests/parallel-messages.test.mjs)。详见 [M73 技术设计](../073-m73/plan.md)。
+[通信服务](../../backend/src/modules/employees/application/messages.ts)提供一次向 2 至 4 位同事提问的工具，整组校验后再投递。按调用和收件员工关联回信，收齐后只恢复一次。见[协议](../../docs/architecture/parallel-messages.md)和[消息用例](../../tests/parallel-messages.test.mjs)。详见 [M73 技术设计](../073-m73/plan.md)。
 
 ## 0.78.0 员工自主协商与动态任务拆解
 
-[分工工具](../../backend/modules/employees/application/plan-work.ts)按版本受理同一根单的分项。通信层沿用按人校验的投递和回复机制，增加分项名与版本核对，跨版仅投递新要求。见[协议](../../docs/architecture/negotiation-protocol.md)和[通信测试](../../tests/negotiation-protocol.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
+[分工工具](../../backend/src/modules/employees/application/plan-work.ts)按版本受理同一根单的分项。通信层沿用按人校验的投递和回复机制，增加分项名与版本核对，跨版仅投递新要求。见[协议](../../docs/architecture/negotiation-protocol.md)和[通信测试](../../tests/negotiation-protocol.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。

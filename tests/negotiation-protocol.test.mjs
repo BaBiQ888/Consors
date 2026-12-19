@@ -5,9 +5,9 @@ import {
   planChildId,
   reply70,
   tools70,
-} from '../backend/modules/employees/application/messages.mjs'
-import { planState } from '../backend/modules/employees/application/plan-work.mjs'
-import { consume } from '../backend/modules/employees/domain/turns.mjs'
+} from '../backend/dist/modules/employees/application/messages.js'
+import { planState } from '../backend/dist/modules/employees/application/plan-work.js'
+import { consume } from '../backend/dist/modules/employees/domain/turns.js'
 
 const name = 'plan_work'
 const seats = { part: '名额', to: 'b', text: '核实预约名额' }

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { deliveredSource } from '../../../../shared/contracts/experience.mjs'
+import { deliveredSource } from '../../../../shared/contracts/experience'
 import {
   isMemoryText,
   isMemoryTitle,
   memoryLimit,
   memoryTitleKey,
-} from '../../../../shared/contracts/memory.mjs'
+} from '../../../../shared/contracts/memory'
 import { proposals } from '../hooks/useExperience'
 import type { Job68 } from '../hooks/harnessClient'
 import { type MemoryChange, type MemoryEntry, useMemoryDesk } from '../hooks/useMemoryDesk'

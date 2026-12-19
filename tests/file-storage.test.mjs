@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { apply, quota } from '../backend/generated/workspace.mjs'
-import { accessWorkspace } from '../backend/modules/tools/workspace-store.mjs'
-import { createWorkspace } from '../backend/modules/tools/workspace.mjs'
+import { apply, quota } from '../backend/dist/generated/workspace.js'
+import { accessWorkspace } from '../backend/dist/modules/tools/workspace-store.js'
+import { createWorkspace } from '../backend/dist/modules/tools/workspace.js'
 
 const open = { id: 'main', action: 'open' }
 const client = 'f'.repeat(48)

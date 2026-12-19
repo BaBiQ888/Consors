@@ -7,16 +7,16 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { config } from '../backend/providers/settings.mjs'
-import { options, services } from '../backend/bootstrap/services.mjs'
-import { launchGroup } from '../backend/bootstrap/postgres-services.mjs'
+import { config } from '../backend/dist/providers/settings.js'
+import { options, services } from '../backend/dist/bootstrap/services.js'
+import { launchGroup } from '../backend/dist/bootstrap/postgres-services.js'
 import {
   storageMode,
   connectionOptions,
   schemas,
-} from '../backend/infrastructure/storage/config.mjs'
-import { database, parameters } from '../backend/infrastructure/storage/database.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+} from '../backend/dist/infrastructure/storage/config.js'
+import { database, parameters } from '../backend/dist/infrastructure/storage/database.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
 
 function directory(t) {
   const dir = mkdtempSync(join(tmpdir(), 'consors-config-'))

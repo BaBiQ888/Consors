@@ -6,9 +6,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { createHandler, httpListener } from '../backend/http/gateway.mjs'
-import { options, services } from '../backend/bootstrap/services.mjs'
-import { api } from '../shared/contracts/api.mjs'
+import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
+import { options, services } from '../backend/dist/bootstrap/services.js'
+import { api } from '../shared/dist/contracts/api.js'
 import { call, people } from './work-order-fixture.mjs'
 
 const version = 'e'.repeat(64)

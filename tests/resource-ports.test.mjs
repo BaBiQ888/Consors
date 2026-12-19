@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { openResourcePorts } from '../backend/infrastructure/ports/index.mjs'
+import { openResourcePorts } from '../backend/dist/infrastructure/ports/index.js'
 
 function fixture(t, adapters = {}) {
   let now = 100

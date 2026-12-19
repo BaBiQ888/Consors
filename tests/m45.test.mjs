@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { build } from 'esbuild'
 import { load } from './load.mjs'
-import { handleBrowser } from '../backend/modules/tools/research.mjs'
+import { handleBrowser } from '../backend/dist/modules/tools/research.js'
 import { EventEmitter } from 'node:events'
 
 const m = await load('frontend/modules/tools/application/browser.ts')

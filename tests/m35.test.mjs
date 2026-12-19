@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { watchDigest } from '../backend/modules/workforce/application/schedule.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { watchDigest } from '../backend/dist/modules/workforce/application/schedule.js'
 import { load } from './load.mjs'
 
 const [plan, model, m13, m29, duty, cloud, work] = await Promise.all(

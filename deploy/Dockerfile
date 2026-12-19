@@ -7,6 +7,7 @@ FROM node:22.22.0-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=dependencies /app/node_modules ./node_modules
+COPY package.json ./
 COPY backend ./backend
 COPY server/start.mjs ./server/start.mjs
 COPY shared ./shared

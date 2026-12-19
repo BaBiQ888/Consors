@@ -20,9 +20,9 @@
 [导入器](../../scripts/storage-import.mjs)在空目标库内沿用办公三域单事务、域锁与只读 SQLite 快照。工作单和会话按原顺序与编号复制。大正文逐行从 BLOB 传入 BYTEA，保留原编码、摘要、字节数及空间外键。原员工状态表随基础数据复制，来源摘要不复制。
 
 1. 按 SQLite 行序遍历每一份工作快照，按主键读回对应的目标快照，检查完整文本、空间标识和公司归属。
-2. 复用[正文还原器](../../backend/modules/employees/adapters/work-payloads.ts)分页加载本空间数据，核对引用清单、解压上限、长度和内容摘要，再验证[复核子项引用](../../backend/modules/employees/adapters/review-sources.ts)。不同任务引用同一内容时只计一次。每次仅还原一个空间，不把全部工作历史读入进程。
+2. 复用[正文还原器](../../backend/src/modules/employees/adapters/work-payloads.ts)分页加载本空间数据，核对引用清单、解压上限、长度和内容摘要，再验证[复核子项引用](../../backend/src/modules/employees/adapters/review-sources.ts)。不同任务引用同一内容时只计一次。每次仅还原一个空间，不把全部工作历史读入进程。
 3. 汇总各空间已还原的独立正文数，与目标表总行数比较。缺失、损坏或游离正文均中止整个导入。正文和客户信息不进入迁移报告。此检查用于发现存储不一致，无法鉴别备份来源的真实性。
-4. 成功提交后，[员工存储](../../backend/modules/employees/application/recovery.ts)在首次启动事务内补齐旧版大文本拆分、工作状态与来源摘要。导入脚本不启动调度器或发送模型请求。确认原服务已关闭后方可启动新服务，启动时仍按原规则处理待办与未知回执。
+4. 成功提交后，[员工存储](../../backend/src/modules/employees/application/recovery.ts)在首次启动事务内补齐旧版大文本拆分、工作状态与来源摘要。导入脚本不启动调度器或发送模型请求。确认原服务已关闭后方可启动新服务，启动时仍按原规则处理待办与未知回执。
 
 ## 失败和复验
 

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { build } from 'esbuild'
-import { openCloud } from '../backend/modules/organization/application/station.mjs'
+import { openCloud } from '../backend/dist/modules/organization/application/station.js'
 import { load } from './load.mjs'
 
 const [inbox, model, practice, demo, code] = await Promise.all([

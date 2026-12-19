@@ -20,8 +20,8 @@
 1. **源码和类型**。backend 下全部业务源码以严格 TypeScript 编写，使用有业务含义的名字，里程碑编号只作追踪。显式定义跨模块输入输出、DTO、错误与端口，能区分的状态使用判别联合。外部输入按 unknown 接收，经过运行时校验后再进入用例。禁止以 any、宽泛断言、关闭严格检查或忽略诊断代替建模。平台代码保留版本、授权、幂等、取消与回执校验。
 2. **职责和依赖**。HTTP 层处理协议、身份、字节上限和错误映射。Controller 解析命令并调用应用 Service。Service 协调事务、授权和用例，领域层负责状态变化与业务约束。领域或应用层定义最小 Repository 和外部服务接口，适配器实现。持久化、模型、插件和框架细节不得进入领域逻辑。禁止在 Controller 中直接写库或让内核反向依赖 HTTP、数据库驱动、供应商和 Web 框架。
 3. **对象和函数**。有状态、拥有资源或生命周期的服务优先使用类，封装队列、并发控制和释放行为。校验、映射与确定性计算优先使用纯函数。以组合和接口实现可替换性，依赖在启动入口或模块装配点显式注入。可保留工厂函数以兼容调用者。引入框架须单独说明收益、成本、兼容及回退。
-4. **运行兼容**。backend 内禁止手写 JavaScript 或建立迁移豁免清单。每个常规 .mjs 都由同目录的 .ts 编译生成。backend/generated 仅放共享模块的构建产物及对应声明，禁止在此添加业务逻辑。保留既有 ESM 导入路径、协议、存档与启动方式。脚本、测试、SDK、浏览器宿主和生成的运行文件按各自交付要求管理。生成文件由脚本更新，不手改，不将运行产物计作已迁移源码。
-5. **交付**。先执行 npm run build:types 更新运行文件，再按影响范围执行 npm run check 和单模块回归。变更构建或交付路径时检查源码包与独立运行包。说明变更范围、实际验证、环境限制与回退。遵守本文件的资源与回归约束。
+4. **源码与构建产物**。后端源码和手写声明只放 `backend/src/`。后端 ESM、共享执行包和临时声明分别输出到 `backend/dist/`、`backend/dist/generated/` 和 `backend/dist/types/`。共享契约的 Node 产物放 `shared/dist/contracts/`。禁止在源码旁生成 JavaScript，禁止手改或提交这些产物。Node 以 `type: module` 加载 `.js`。启动、测试和运行包只引用已编译的后端与契约，设计文档和依赖分析指向源码。SDK、维护脚本、测试及网页宿主可保留独立的 `.mjs` 入口。保留外部协议、存档和启动参数。
+5. **交付**。干净检出先执行 `npm ci` 和 `npm run build`。只改后端时可用 `npm run build:backend`，完成后执行 `npm run check` 和受影响模块的单文件回归。交付路径变更须验证源码包与独立运行包。说明实际验证、限制与回退步骤。
 
 ## 提交与推送
 
@@ -66,7 +66,7 @@
 修改员工会话调度时，可在项目根目录执行下列命令。涉及浏览器生成物时先单独构建相应产物。
 
 ```sh
-npm run impact -- backend/modules/employees/application/sessions.mjs
+npm run impact -- backend/src/modules/employees/application/sessions.ts
 node --test --test-concurrency=1 tests/unified-sessions.test.mjs
 ```
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createSessions } from '../backend/modules/employees/application/sessions.mjs'
-import { createKernel, recover } from '../backend/modules/runtime/kernel.mjs'
+import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
+import { createKernel, recover } from '../backend/dist/modules/runtime/kernel.js'
 
 const action = {
   source: 'duty',

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { workStatusReader } from '../backend/modules/employees/application/work-status.mjs'
+import { workStatusReader } from '../backend/dist/modules/employees/application/work-status.js'
 import { fixture, settings, key, people, call } from './work-order-fixture.mjs'
 
 const query = { op: 'workStatus', limit: 1 }

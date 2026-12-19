@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { run, wait } from './browser-fixture.mjs'
 import { load } from './load.mjs'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
 
 const [model, m22, m25] = await Promise.all(
   ['shared/domain/office/model.ts', 'frontend/modules/platform/application/cloud.ts', 'shared/domain/office/industries.ts'].map((k) => load(k)),

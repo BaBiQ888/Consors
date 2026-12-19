@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { api } from '../shared/contracts/api.mjs'
+import { api } from '../shared/dist/contracts/api.js'
 import { load } from './load.mjs'
 
 const [http, employees, execution, connectors, sync, models] = await Promise.all([
@@ -223,4 +223,16 @@ test('传输边界 · 仅轮换值班服务凭证时旧模型确认应立即失�
   meta('duty').dataset.token = 'new'
   assert.equal(models.currentModel(old), false)
   assert.equal(calls.length, 0)
+})
+
+test('传输边界 · 模型响应先核对正文和用量，错误字段只采信字符串', async (t) => {
+  const { answer } = page(t)
+  const { invoke } = await load('frontend/infrastructure/transport/models.ts')
+  const request = () => invoke({}, new AbortController().signal)
+  answer(async () => Response.json({ body: 'fixture', usage: { input: 5, output: -1 } }))
+  assert.deepEqual(await request(), { body: 'fixture', usage: { input: 5, output: null } })
+  answer(async () => Response.json({ body: 123 }))
+  await assert.rejects(request(), /没有返回正文/)
+  answer(async () => Response.json({ error: { detail: 'fixture' } }, { status: 502 }))
+  await assert.rejects(request(), /模型请求未成功/)
 })

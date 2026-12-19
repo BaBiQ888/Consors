@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { validWorkOrigin, workStates } from '../../../../shared/contracts/work-status.mjs'
+import { validWorkOrigin, workStates } from '../../../../shared/contracts/work-status'
 import { callHarness } from '../../platform/application/workspace'
 
 const limit = 20

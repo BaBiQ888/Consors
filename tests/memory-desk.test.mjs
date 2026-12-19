@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { html, run, wait } from './browser-fixture.mjs'
-import { config, gatewayPage } from '../backend/http/gateway.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
 const summary = '先核对确认函，遇到日期不一致时请委托人核实。'
 const title = '日期核对'

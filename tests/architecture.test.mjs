@@ -4,20 +4,20 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { inspect, impact, graph } from '../scripts/architecture.mjs'
-import { api, localPaths, stationPaths } from '../shared/contracts/api.mjs'
-import { config, httpListener, createHandler } from '../backend/http/gateway.mjs'
+import { api, localPaths, stationPaths } from '../shared/dist/contracts/api.js'
+import { config, httpListener, createHandler } from '../backend/dist/http/gateway.js'
 
 test('架构 · 静态、动态、类型和转出路径都不能越层引用', () => {
   for (const [file, example] of [
-    ['sdk/a.mjs', "import '../shared/contracts/api.mjs'"],
-    ['examples/a.mjs', "import '../backend/start.mjs'"],
-    ['frontend/a.ts', "import { start } from '../backend/start.mjs'"],
-    ['frontend/a.ts', "const run = () => import('../backend/start.mjs')"],
+    ['sdk/a.mjs', "import '../shared/dist/contracts/api.js'"],
+    ['examples/a.mjs', "import '../backend/dist/start.js'"],
+    ['frontend/a.ts', "import { start } from '../backend/dist/start.js'"],
+    ['frontend/a.ts', "const run = () => import('../backend/dist/start.js')"],
     [
       'frontend/a.ts',
-      "import type { Receipt } from '../backend/modules/workforce/application/duty.mjs'",
+      "import type { Receipt } from '../backend/dist/modules/workforce/application/duty.js'",
     ],
-    ['backend/a.mjs', "export * from '../frontend/app/main.tsx'"],
+    ['backend/src/a.ts', "export * from '../../frontend/app/main.tsx'"],
     ['shared/a.ts', "const data = require('../frontend/modules/employees/application/pi.ts')"],
     ['shared/a.ts', "type Job = import('../frontend/modules/platform/application/duty').Job"],
   ])
@@ -38,7 +38,7 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
   assert.doesNotThrow(() =>
     inspect(
       'frontend/infrastructure/transport/http.ts',
-      "import { api } from '../../../shared/contracts/api.mjs';fetch(api.duty)",
+      "import { api } from '../../../shared/dist/contracts/api.js';fetch(api.duty)",
     ),
   )
 })
@@ -72,25 +72,28 @@ test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位�
   assert.deepEqual(catalog.modules.M86.criteria, ['A134', 'A135', 'A136'])
   assert.ok(scan.reverse.get('sdk/consors.mjs').has('examples/open-work.mjs'))
   assert.ok(impact('sdk/consors.mjs', scan, catalog).direct.includes('M86'))
-  const runtime = impact('backend/modules/runtime/kernel.mjs', scan, catalog)
+  const runtime = impact('backend/dist/modules/runtime/kernel.js', scan, catalog)
+  assert.deepEqual(runtime, impact('backend/src/modules/runtime/kernel.ts', scan, catalog))
+  assert.deepEqual(runtime, impact('backend/modules/runtime/kernel.mjs', scan, catalog))
+  assert.ok(scan.paths.every((file) => !file.includes('/dist/')))
   assert.ok(runtime.direct.includes('M80'))
   assert.ok(runtime.tests.includes('tests/runtime-parity.test.mjs'))
   const entry = impact('frontend/modules/employees/views/EntryWork.tsx', scan, catalog)
   assert.ok(entry.direct.includes('M81'))
   assert.ok(entry.tests.includes('tests/entry-runtime.test.mjs'))
-  const invites = impact('backend/modules/employees/application/invitations.mjs', scan, catalog)
+  const invites = impact('backend/dist/modules/employees/application/invitations.js', scan, catalog)
   assert.ok(invites.direct.includes('M82'))
   assert.ok(invites.tests.includes('tests/invitation-runtime.test.mjs'))
-  const tools = impact('backend/modules/employees/application/tool-directory.mjs', scan, catalog)
+  const tools = impact('backend/dist/modules/employees/application/tool-directory.js', scan, catalog)
   assert.ok(tools.direct.includes('M83'))
   assert.ok(tools.tests.includes('tests/tool-runtime.test.mjs'))
-  const wake = impact('backend/modules/employees/application/wake-queue.mjs', scan, catalog)
+  const wake = impact('backend/dist/modules/employees/application/wake-queue.js', scan, catalog)
   assert.ok(wake.direct.includes('M84'))
   assert.ok(wake.tests.includes('tests/wake-replay.test.mjs'))
-  const payload = impact('backend/modules/employees/adapters/work-payloads.mjs', scan, catalog)
+  const payload = impact('backend/dist/modules/employees/adapters/work-payloads.js', scan, catalog)
   assert.ok(payload.direct.includes('M85'))
   assert.ok(payload.tests.includes('tests/work-payloads.test.mjs'))
-  const storage = impact('backend/infrastructure/storage/postgres.mjs', scan, catalog)
+  const storage = impact('backend/dist/infrastructure/storage/postgres.js', scan, catalog)
   assert.ok(storage.direct.includes('M79.5'))
   assert.ok(storage.tests.includes('tests/postgres.test.mjs'))
   const r = impact('shared/domain/platform/persistentWorkspace-store.ts', scan, catalog)

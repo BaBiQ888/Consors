@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { html, run, wait } from './browser-fixture.mjs'
 import { load } from './load.mjs'
-import { handleRecipe } from '../backend/modules/tools/recipes.mjs'
-import { config, createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
+import { handleRecipe } from '../backend/dist/modules/tools/recipes.js'
+import { config, createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
 
 const log = await load('frontend/modules/quality/application/trace.ts')
 const recipe = await load('shared/domain/tools/recipe.ts')

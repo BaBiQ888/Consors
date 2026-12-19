@@ -5,8 +5,8 @@ import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomBytes } from 'node:crypto'
 import { load } from '../tests/load.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { config } from '../backend/http/gateway.mjs'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { config } from '../backend/dist/http/gateway.js'
 const { firstSave, backup, restore, uid } = await load('shared/domain/office/model.ts')
 const { roles, cases } = await load('shared/domain/collaboration/project.ts')
 const { prepare, TeamQueue } = await load('frontend/modules/collaboration/application/team.ts')

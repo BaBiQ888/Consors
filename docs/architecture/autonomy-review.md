@@ -34,9 +34,9 @@
 
 ## 共享范围
 
-[办公服务](../../backend/bootstrap/wiring.ts)给值班与自主工作单注入共用的[执行内核](../../backend/modules/runtime/kernel.ts)和[调度器](../../backend/modules/employees/application/sessions.ts)。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.ts)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
+[办公服务](../../backend/src/bootstrap/wiring.ts)给值班与自主工作单注入共用的[执行内核](../../backend/src/modules/runtime/kernel.ts)和[调度器](../../backend/src/modules/employees/application/sessions.ts)。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/src/modules/employees/adapters/sessions.ts)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
 
-旧入口经[派单](../../frontend/modules/platform/application/dispatch.ts)或[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交票据，由[值班服务](../../backend/modules/workforce/application/duty.ts)按执行人进入会话。[本地队列](../../frontend/modules/platform/application/localSessions.ts)仅覆盖离线派单路径，离线存档与服务会话隔离。不能据此推断每个前端计算都占用了员工会话。
+旧入口经[派单](../../frontend/modules/platform/application/dispatch.ts)或[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交票据，由[值班服务](../../backend/src/modules/workforce/application/duty.ts)按执行人进入会话。[本地队列](../../frontend/modules/platform/application/localSessions.ts)仅覆盖离线派单路径，离线存档与服务会话隔离。不能据此推断每个前端计算都占用了员工会话。
 
 ## 入口核对
 
@@ -44,26 +44,26 @@
 | --- | --- | --- |
 | [私聊 M2、智能处理 M8](../../frontend/modules/employees/application/tasks.ts) → [票据执行](../../shared/application/execution.ts) → [runPi](../../shared/domain/employees/pi.ts) | 授权本次资料后按本人入队。普通私聊读取资料后生成一次，智能处理可从限定的内置工具中选一次动作。Pi 内部步骤数与模型请求数分开计算。 | [交付面板](../../frontend/modules/employees/views/Delivery.tsx)显示处理步骤、待授权、补料和结果。 |
 | [目标派工 M7、主管托管 M11](../../shared/application/runDelegation.ts) → [分项执行](../../shared/domain/employees/runMission.ts) | M7 按既定计划执行。M11 可让主管模型调用一次 `assign_team`，随后本地摘录。各阶段按实际员工排队，主管等待时释放执行位。 | [目标任务](../../frontend/modules/employees/views/Mission.tsx)及值班回执记录分工和产出。 |
-| [团队 M13、后台 M29](../../frontend/modules/collaboration/views/TeamworkPanel.tsx) → [团队队列](../../backend/modules/workforce/application/teams.ts) → [协作流程](../../shared/domain/collaboration/teamwork.ts) | 后台模型请求逐人入会话。模型可拆分、指定依赖、按授权读原文或调用本地技能，主管最多两轮复核。流程限定了可选动作，未接通自主单的 MCP 审批。 | 面板显示阶段、请求数、已缓存步骤及预算暂停。中断后核对再继续。 |
+| [团队 M13、后台 M29](../../frontend/modules/collaboration/views/TeamworkPanel.tsx) → [团队队列](../../backend/src/modules/workforce/application/teams.ts) → [协作流程](../../shared/domain/collaboration/teamwork.ts) | 后台模型请求逐人入会话。模型可拆分、指定依赖、按授权读原文或调用本地技能，主管最多两轮复核。流程限定了可选动作，未接通自主单的 MCP 审批。 | 面板显示阶段、请求数、已缓存步骤及预算暂停。中断后核对再继续。 |
 | [项目群聊 M3](../../frontend/modules/collaboration/views/Meeting.tsx) → [TeamQueue.ask](../../frontend/modules/collaboration/application/team.ts) | 单次授权真实发言人回复。点名全体时由负责人回答。群内其他员工不会自动接单。 | 群聊显示准备发言、模型和用量，发言人可查会话。 |
 | [智能会议 M16](../../frontend/modules/collaboration/views/MeetingsPanel.tsx) → [会议轮次](../../shared/domain/collaboration/meetings.ts) → 交互式模型请求 | 模型发言按本人提交 `reply`。连续发言由会议规则推进，逐轮写回。没有开放选工具、改派或 MCP 的权限。 | 显示发言、议题、剩余额度，允许暂停和插话。 |
 | [项目成稿 M3](../../frontend/modules/collaboration/application/team.ts) 与 [返工 M4](../../frontend/modules/projects/application/revisions.ts) → 票据执行 | 成稿保存正文后交给设计师，封面可单独重试。返工按指定版本和批注交给原编辑，模型修改另行确认。 | [返工表单](../../frontend/modules/projects/views/RevisionForm.tsx)和项目记录保留批注、待处理尝试及版本。 |
 | [交付项目 M64](../../frontend/modules/projects/application/execution.ts) | 按已排好的依赖执行，批次内同人串行。模型分项通过交互式请求入会话，本地摘录由页面或 Worker 计算。 | [执行面板](../../frontend/modules/projects/views/ExecutionPanel.tsx)按分项展示执行、失败和重试。 |
 | [本地规划 M43](../../frontend/modules/employees/application/planning.ts) 与 [模型决策 M48](../../frontend/modules/employees/application/decisions.ts) | M43 按审核后的步骤计算。M48 模型按观察选下一步，每次经值班票据入会话，最多 8 轮，工具限查找、核算、摘录、补料和交付。 | M48 可以暂停并再次授权，续跑依赖页面内存。 |
-| [周期任务与巡检](../../backend/modules/workforce/application/schedule.ts) | 定时或手动触发本地 `extract` 票据，按员工入队。日历触发与异常摘要均由规则决定。 | [调度面板](../../frontend/modules/employees/views/SchedulingPanel.tsx)及值班回执展示计划和执行结果。 |
-| [自主工作单 M68–M76](../../frontend/modules/employees/views/HarnessDesk.tsx) → [运行时](../../backend/modules/employees/runtime.ts) → [决策调度](../../backend/modules/employees/application/scheduler.ts) | 单人和多人共用有界循环。模型根据本单观察选动作，[工具](../../backend/modules/employees/application/tools.ts)按授权提供插件、技能说明和 MCP，[协作](../../backend/modules/employees/application/messages.ts)按成员开放。MCP 逐次确认。[个人经验](experience-tools.md)须用户确认并按人授权，是否读取由员工决定。根单与子单共享最多 24 轮。[本地演练](../../backend/modules/employees/domain/rehearsal.ts)走预定策略。 | 工作台展示当前阶段、分工版本、回信、求助、审批、核账和停止入口。 |
+| [周期任务与巡检](../../backend/src/modules/workforce/application/schedule.ts) | 定时或手动触发本地 `extract` 票据，按员工入队。日历触发与异常摘要均由规则决定。 | [调度面板](../../frontend/modules/employees/views/SchedulingPanel.tsx)及值班回执展示计划和执行结果。 |
+| [自主工作单 M68–M76](../../frontend/modules/employees/views/HarnessDesk.tsx) → [运行时](../../backend/src/modules/employees/runtime.ts) → [决策调度](../../backend/src/modules/employees/application/scheduler.ts) | 单人和多人共用有界循环。模型根据本单观察选动作，[工具](../../backend/src/modules/employees/application/tools.ts)按授权提供插件、技能说明和 MCP，[协作](../../backend/src/modules/employees/application/messages.ts)按成员开放。MCP 逐次确认。[个人经验](experience-tools.md)须用户确认并按人授权，是否读取由员工决定。根单与子单共享最多 24 轮。[本地演练](../../backend/src/modules/employees/domain/rehearsal.ts)走预定策略。 | 工作台展示当前阶段、分工版本、回信、求助、审批、核账和停止入口。 |
 
 **脚本发言单独计数。** [项目讨论](../../shared/domain/collaboration/project.ts)与会议本地发言调用 [scriptedSpeech](../../shared/domain/office/sessions.ts)。离线直接登记轮次。连接服务时，先随公司变更保存，再由[发言回执](../../frontend/modules/platform/application/speechReceipts.ts)按发言编号补登，最近 128 个编号按员工去重。只重试登记，不发送发言原文，也不触发模型。群聊已有消息时会话轮次可能仍在等待同步。
 
 ## 底层抽查
 
-- **工具响应释放。** 初查[工具网关](../../backend/modules/tools/registry.ts)时，非法 MCP 会话标识和错误响应类型会在读取正文前抛错，已有响应流缺少清理。若读取器的取消操作迟迟不返回，等待取消完成还会拖住调用。[专项用例](../../tests/tool-stream-cleanup.test.mjs)用受控响应核对这些分支及停止后不重发。
-- **模型协议边界。** 初查[单步规划](../../backend/modules/employees/application/planner.ts)时，应用层直接拼装 Chat Completions 请求，[决策校验](../../backend/modules/employees/domain/decision.ts)读取供应商回复字段。替换框架时应由适配层处理请求格式、流与用量映射，平台保留动作校验、授权和结算。
+- **工具响应释放。** 初查[工具网关](../../backend/src/modules/tools/registry.ts)时，非法 MCP 会话标识和错误响应类型会在读取正文前抛错，已有响应流缺少清理。若读取器的取消操作迟迟不返回，等待取消完成还会拖住调用。[专项用例](../../tests/tool-stream-cleanup.test.mjs)用受控响应核对这些分支及停止后不重发。
+- **模型协议边界。** 初查[单步规划](../../backend/src/modules/employees/application/planner.ts)时，应用层直接拼装 Chat Completions 请求，[决策校验](../../backend/src/modules/employees/domain/decision.ts)读取供应商回复字段。替换框架时应由适配层处理请求格式、流与用量映射，平台保留动作校验、授权和结算。
 
 ## 进展与剩余边界
 
-1. **统一可见状态。** [只读接口](../../backend/modules/employees/application/work-status.ts)按空间与可选员工合并两类回执，按版本和游标取短页。用户在[工作状态](work-status-desk.md)查看当前步骤和下一步，打开原入口再读取详情或批准。原[整块看板](../../backend/modules/employees/adapters/board.ts)在工作变化后仍可能返回完整记录。未登记的页面计算和离线脚本没有服务端状态。
-2. **按工作需要转派。** [六类来源](work-transfer.md)仅用明确选择的资料生成草稿，独立授权后进入 M71 的循环。依据充分时直接交付，冲突时可[局部改派](../../backend/modules/employees/application/plan-work.ts)或求助。[无进展保护](work-loop.md)覆盖同错、内部工具交替报错及三类相同查询。任意外部插件结果的业务价值仍由员工判断，整单限额兜底。
-3. **隔离底层实现并保留失败语义。** [旧 Pi 路径](../../shared/domain/employees/pi.ts)原先直接依赖框架事件流。0.79.0 已引入[短任务驱动](pi-boundary.md)、[模型协议适配](decision-adapters.md)，并修复[工具响应回收](tool-stream-cleanup.md)和旧短任务撤权窗口。升级时通过可替换的单步接口验证超时、取消、错误响应体释放、费用与迟到结果。[异步调用](../../backend/modules/employees/application/calls.ts)先存调用编号再发出，回写前重查身份和授权。若已确认的外部调用在收到回执前中断，[重启恢复](../../backend/modules/employees/application/recovery.ts)须停在待核对，不得自动重发。该情形与可重复登记的脚本发言分开验收。
+1. **统一可见状态。** [只读接口](../../backend/src/modules/employees/application/work-status.ts)按空间与可选员工合并两类回执，按版本和游标取短页。用户在[工作状态](work-status-desk.md)查看当前步骤和下一步，打开原入口再读取详情或批准。原[整块看板](../../backend/src/modules/employees/adapters/board.ts)在工作变化后仍可能返回完整记录。未登记的页面计算和离线脚本没有服务端状态。
+2. **按工作需要转派。** [六类来源](work-transfer.md)仅用明确选择的资料生成草稿，独立授权后进入 M71 的循环。依据充分时直接交付，冲突时可[局部改派](../../backend/src/modules/employees/application/plan-work.ts)或求助。[无进展保护](work-loop.md)覆盖同错、内部工具交替报错及三类相同查询。任意外部插件结果的业务价值仍由员工判断，整单限额兜底。
+3. **隔离底层实现并保留失败语义。** [旧 Pi 路径](../../shared/domain/employees/pi.ts)原先直接依赖框架事件流。0.79.0 已引入[短任务驱动](pi-boundary.md)、[模型协议适配](decision-adapters.md)，并修复[工具响应回收](tool-stream-cleanup.md)和旧短任务撤权窗口。升级时通过可替换的单步接口验证超时、取消、错误响应体释放、费用与迟到结果。[异步调用](../../backend/src/modules/employees/application/calls.ts)先存调用编号再发出，回写前重查身份和授权。若已确认的外部调用在收到回执前中断，[重启恢复](../../backend/src/modules/employees/application/recovery.ts)须停在待核对，不得自动重发。该情形与可重复登记的脚本发言分开验收。
 
 分模块复验时，分别选用[跨入口会话](../../tests/unified-sessions.test.mjs)、[协商与分歧](../../tests/negotiation-planner.test.mjs)和上面的工具响应用例。本记录不代表用例已执行。

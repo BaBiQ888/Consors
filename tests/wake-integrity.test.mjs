@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { workOrders } from '../backend/modules/employees/application/commands.mjs'
-import { automaticWake, bindWake, validBinding, wakeCommand } from '../backend/modules/employees/application/wake-queue.mjs'
-import { validWakeJournal } from '../backend/modules/employees/application/wake-journal.mjs'
-import { chatCompletions } from '../backend/modules/employees/adapters/decision-model.mjs'
+import { workOrders } from '../backend/dist/modules/employees/application/commands.js'
+import { automaticWake, bindWake, validBinding, wakeCommand } from '../backend/dist/modules/employees/application/wake-queue.js'
+import { validWakeJournal } from '../backend/dist/modules/employees/application/wake-journal.js'
+import { chatCompletions } from '../backend/dist/modules/employees/adapters/decision-model.js'
 import { call, fixture, people, settings } from './work-order-fixture.mjs'
 
 const client = 'a'.repeat(48)

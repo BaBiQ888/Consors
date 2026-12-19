@@ -2,7 +2,7 @@ import { isEntry } from './is-entry.mjs'
 // Portable worker. Accept only a station origin; credentials stay out of argv.
 // This process never evaluates the document, opens its paths, or follows links.
 import { setTimeout as sleep } from 'node:timers/promises'
-import { execute60, leaseMs60 } from '../backend/modules/organization/application/workers.mjs'
+import { execute60, leaseMs60 } from '../backend/dist/modules/organization/application/workers.js'
 
 export function workerEndpoint(origin) {
   let parsed

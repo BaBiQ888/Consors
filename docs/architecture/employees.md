@@ -8,11 +8,11 @@
 
 ## 多人复核
 
-[工作台](parallel-desk.md)负责授权、展示每个问题和进度。[规划器](parallel-planner.md)为本地演练分配原文行号，为模型提供可选工具。[通信服务](parallel-messages.md)检查整组权限并按调用和员工核对回信。[存储适配器](../../backend/modules/employees/adapters/review-sources.ts)保存长原文引用，恢复时核对归属。见 [M73 的资源与异常设计](../../specs/073-m73/plan.md)。
+[工作台](parallel-desk.md)负责授权、展示每个问题和进度。[规划器](parallel-planner.md)为本地演练分配原文行号，为模型提供可选工具。[通信服务](parallel-messages.md)检查整组权限并按调用和员工核对回信。[存储适配器](../../backend/src/modules/employees/adapters/review-sources.ts)保存长原文引用，恢复时核对归属。见 [M73 的资源与异常设计](../../specs/073-m73/plan.md)。
 
 ## 分歧和改派
 
-[工作台](negotiation-desk.md)按版本列出分工与旧意见。[负责人](negotiation-planner.md)根据各分项的最新反馈决定是否改派。[通信协议](negotiation-protocol.md)只给调整项创建子单，所有员工沿用原有执行队列。[记录校验](../../backend/modules/employees/application/plan-journal.ts)在交付和恢复时核对分项状态。见 [M74 设计](../../specs/074-m74/plan.md)。
+[工作台](negotiation-desk.md)按版本列出分工与旧意见。[负责人](negotiation-planner.md)根据各分项的最新反馈决定是否改派。[通信协议](negotiation-protocol.md)只给调整项创建子单，所有员工沿用原有执行队列。[记录校验](../../backend/src/modules/employees/application/plan-journal.ts)在交付和恢复时核对分项状态。见 [M74 设计](../../specs/074-m74/plan.md)。
 
 ## 个人经验与平台边界
 
@@ -24,17 +24,17 @@
 
 | 位置 | 职责与主要接口 | 依赖边界 |
 | --- | --- | --- |
-| [服务启动](../../backend/bootstrap/services.ts) | 持有共享连接和[员工调度器](../../backend/modules/employees/application/sessions.ts)，注入工作单和普通值班服务 | 先结束工作，再关闭队列与数据库 |
-| [会话存储](../../backend/modules/employees/adapters/sessions.ts) | 管理员工摘要、发言去重、看板修订与条件查询 | 隔离空间，员工表不保存对话与票据 |
-| [组装入口](../../backend/modules/employees/runtime.ts) | 创建存储、预算适配、工具集和调度器。恢复排队工作，向网关提供 request 与 close | 此处连接具体实现，测试可替换模型请求和持久层 |
-| [工作单命令](../../backend/modules/employees/application/commands.ts) | 校验客户端与公司，处理提交、偏好、撤权、确认、核账和清除 | 同一命令只采用当前客户端、公司对应的快照。展示数据由[读取适配器](../../backend/modules/employees/adapters/board.ts)裁剪 |
-| [准入规则](../../backend/modules/employees/domain/orders.ts) | 计算工作单指纹，核对成员、模型目的地、授权和已有偏好 | 检查完整后才写快照，不执行工具，不发送模型请求 |
-| [调度器](../../backend/modules/employees/application/scheduler.ts) | 选出可以决策的员工，分派模型动作、协作和工具调用 | 依赖同步快照、异步决策与工具端口。由[异步调用管理](../../backend/modules/employees/application/calls.ts)负责先存后发、取消和回执核验 |
-| [会话与轮次](../../backend/modules/employees/domain/turns.ts) | 统一能力判断、授权摘要、员工占用、轮次分配、停单与回执待核对状态 | 仅处理传入的状态，禁止访问数据库和网络 |
-| [工具目录](../../backend/modules/employees/application/tools.ts) | 按员工过滤能力、解析技能、执行插件，按[参数规则](../../backend/modules/employees/domain/schema.ts)检查工具参数 | [MCP 适配](../../backend/modules/employees/adapters/mcp.ts)连接获准的本机工具网关，在每次 RPC 前重新核对工作单和授权 |
-| [同事协作](../../backend/modules/employees/application/messages.ts) | 限制收件范围、委派层数和重复消息，原子提交收发记录 | 只读本单成员和能力，子单不继承发件人的会话、插件权限和历史 |
-| [决策策略](../../backend/modules/employees/application/planner.ts) | 生成只含当前任务记录的上下文和工具目录，采用[决策校验](../../backend/modules/employees/domain/decision.ts)解析单步回复。[本地演练](../../backend/modules/employees/domain/rehearsal.ts)只读取受控观察记录 | [模型计费适配](../../backend/modules/employees/adapters/models.ts)核验接收地址、注入偏好、在发送前预留预算，完成后按调用编号结算 |
-| [快照与恢复](../../backend/modules/employees/application/recovery.ts) | 约束会话唯一、用量去重、重启后区分可重排和待核账状态 | [SQLite 适配](../../backend/modules/employees/adapters/sqlite.ts)独占文件，启动恢复跨空间统一提交，任一空间损坏时全部回滚 |
+| [服务启动](../../backend/src/bootstrap/services.ts) | 持有共享连接和[员工调度器](../../backend/src/modules/employees/application/sessions.ts)，注入工作单和普通值班服务 | 先结束工作，再关闭队列与数据库 |
+| [会话存储](../../backend/src/modules/employees/adapters/sessions.ts) | 管理员工摘要、发言去重、看板修订与条件查询 | 隔离空间，员工表不保存对话与票据 |
+| [组装入口](../../backend/src/modules/employees/runtime.ts) | 创建存储、预算适配、工具集和调度器。恢复排队工作，向网关提供 request 与 close | 此处连接具体实现，测试可替换模型请求和持久层 |
+| [工作单命令](../../backend/src/modules/employees/application/commands.ts) | 校验客户端与公司，处理提交、偏好、撤权、确认、核账和清除 | 同一命令只采用当前客户端、公司对应的快照。展示数据由[读取适配器](../../backend/src/modules/employees/adapters/board.ts)裁剪 |
+| [准入规则](../../backend/src/modules/employees/domain/orders.ts) | 计算工作单指纹，核对成员、模型目的地、授权和已有偏好 | 检查完整后才写快照，不执行工具，不发送模型请求 |
+| [调度器](../../backend/src/modules/employees/application/scheduler.ts) | 选出可以决策的员工，分派模型动作、协作和工具调用 | 依赖同步快照、异步决策与工具端口。由[异步调用管理](../../backend/src/modules/employees/application/calls.ts)负责先存后发、取消和回执核验 |
+| [会话与轮次](../../backend/src/modules/employees/domain/turns.ts) | 统一能力判断、授权摘要、员工占用、轮次分配、停单与回执待核对状态 | 仅处理传入的状态，禁止访问数据库和网络 |
+| [工具目录](../../backend/src/modules/employees/application/tools.ts) | 按员工过滤能力、解析技能、执行插件，按[参数规则](../../backend/src/modules/employees/domain/schema.ts)检查工具参数 | [MCP 适配](../../backend/src/modules/employees/adapters/mcp.ts)连接获准的本机工具网关，在每次 RPC 前重新核对工作单和授权 |
+| [同事协作](../../backend/src/modules/employees/application/messages.ts) | 限制收件范围、委派层数和重复消息，原子提交收发记录 | 只读本单成员和能力，子单不继承发件人的会话、插件权限和历史 |
+| [决策策略](../../backend/src/modules/employees/application/planner.ts) | 生成只含当前任务记录的上下文和工具目录，采用[决策校验](../../backend/src/modules/employees/domain/decision.ts)解析单步回复。[本地演练](../../backend/src/modules/employees/domain/rehearsal.ts)只读取受控观察记录 | [模型计费适配](../../backend/src/modules/employees/adapters/models.ts)核验接收地址、注入偏好、在发送前预留预算，完成后按调用编号结算 |
+| [快照与恢复](../../backend/src/modules/employees/application/recovery.ts) | 约束会话唯一、用量去重、重启后区分可重排和待核账状态 | [SQLite 适配](../../backend/src/modules/employees/adapters/sqlite.ts)独占文件，启动恢复跨空间统一提交，任一空间损坏时全部回滚 |
 
 ## 调用路径
 
@@ -58,7 +58,7 @@ flowchart TD
     E -->|"有工作待处理"| D
 ```
 
-本机服务在[组装入口](../../backend/modules/employees/runtime.ts)注入快照仓库与执行端口。应用层不创建 SQLite 连接。领域规则只处理传入数据，不读取网络、数据库或用户设置。实际请求路径由网关负责，下面的流程从工作单命令开始。
+本机服务在[组装入口](../../backend/src/modules/employees/runtime.ts)注入快照仓库与执行端口。应用层不创建 SQLite 连接。领域规则只处理传入数据，不读取网络、数据库或用户设置。实际请求路径由网关负责，下面的流程从工作单命令开始。
 
 ## 一份工作如何执行
 

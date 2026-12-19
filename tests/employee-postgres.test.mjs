@@ -1,13 +1,13 @@
-import { employeeCommands } from '../backend/modules/employees/application/commands.mjs'
+import { employeeCommands } from '../backend/dist/modules/employees/application/commands.js'
 import assert from 'node:assert/strict'
-import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { interact70, reply70 } from '../backend/modules/employees/application/messages.mjs'
-import { bindWake, wakeCommand } from '../backend/modules/employees/application/wake-queue.mjs'
-import { startWait } from '../backend/modules/employees/application/wake-tools.mjs'
-import { auditTool } from '../backend/modules/employees/domain/tool-audit.mjs'
-import { readEntry } from '../backend/modules/employees/application/entry.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { migrateEmployees } from '../backend/dist/modules/employees/adapters/postgres.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { interact70, reply70 } from '../backend/dist/modules/employees/application/messages.js'
+import { bindWake, wakeCommand } from '../backend/dist/modules/employees/application/wake-queue.js'
+import { startWait } from '../backend/dist/modules/employees/application/wake-tools.js'
+import { auditTool } from '../backend/dist/modules/employees/domain/tool-audit.js'
+import { readEntry } from '../backend/dist/modules/employees/application/entry.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const key = JSON.stringify(['sample', 'workshop'])
 const space = spaceOf(key)

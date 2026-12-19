@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { setImmediate as flush } from 'node:timers/promises'
 import test from 'node:test'
-import * as adapter from '../backend/modules/employees/adapters/mcp.mjs'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
+import * as adapter from '../backend/dist/modules/employees/adapters/mcp.js'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
 
 const definition = {
   type: 'mcp',

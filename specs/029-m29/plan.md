@@ -12,7 +12,7 @@ M13 [团队协作](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)
 
 [共享值班协议](../../shared/application/duty.ts) 定义命令与回执。浏览器提交命令，服务端核对持久化状态。
 
-[backgroundTeams.ts](../../shared/domain/platform/backgroundTeams.ts) 通过 teamTicket 生成 TeamTicket，深复制本次材料、名单、成员配置和流程版本，避免提交前原草稿改动波及已确认内容。prepareTeam 只还原本单所需的执行环境，runTeam 调用 collaborate。[teams.ts](../../backend/modules/workforce/application/teams.ts) 的 openTeams 以工作区和编号为主键，将进度、请求检查点和待领取结果写入 SQLite。
+[backgroundTeams.ts](../../shared/domain/platform/backgroundTeams.ts) 通过 teamTicket 生成 TeamTicket，深复制本次材料、名单、成员配置和流程版本，避免提交前原草稿改动波及已确认内容。prepareTeam 只还原本单所需的执行环境，runTeam 调用 collaborate。[teams.ts](../../backend/src/modules/workforce/application/teams.ts) 的 openTeams 以工作区和编号为主键，将进度、请求检查点和待领取结果写入 SQLite。
 
 ## 关键流程与设计取舍
 
@@ -30,16 +30,16 @@ M13 [团队协作](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)
 
 规划、撰写、复核各自按真实执行人进入员工队列。缓存复用不多记轮次，运行中最多持有四组团队，预算暂停后释放内存对象。
 
-[实现](../../backend/modules/workforce/application/teams.ts) · [设计与恢复](../../docs/architecture/duty-concurrency.md) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
+[实现](../../backend/src/modules/workforce/application/teams.ts) · [设计与恢复](../../docs/architecture/duty-concurrency.md) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
 
 ## 0.76.0 保留团队回执的位置
 
-[团队执行](../../backend/modules/workforce/application/teams.ts)按已有复合主键执行冲突更新，避免记录因状态切换跳过尚未读取的历史页。沿用原有事务与预算触发器，核对预留、实际调用和补账各自只记一次。本次无表结构变更，旧版写入可能重新排序。
+[团队执行](../../backend/src/modules/workforce/application/teams.ts)按已有复合主键执行冲突更新，避免记录因状态切换跳过尚未读取的历史页。沿用原有事务与预算触发器，核对预留、实际调用和补账各自只记一次。本次无表结构变更，旧版写入可能重新排序。
 
 [分页与计量](../../docs/architecture/ledger-history.md) · [ledger-history.test.mjs](../../tests/ledger-history.test.mjs)
 
 ## 与 M76 工作状态的关系
 
-团队步骤以单次执行回执显示，团队计划仍由原模块管理。查询状态不代收结果。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/workforce/persistence/work-status.ts)与[复验用例](../../tests/work-status-duty.test.mjs)。
+团队步骤以单次执行回执显示，团队计划仍由原模块管理。查询状态不代收结果。见[统一设计](../076-m76/plan.md)、[实现](../../backend/src/modules/workforce/persistence/work-status.ts)与[复验用例](../../tests/work-status-duty.test.mjs)。
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/duty-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { validMemoryIndex } from '../../../../shared/contracts/memory.mjs'
+import { validMemoryIndex } from '../../../../shared/contracts/memory'
 import { callHarness } from '../../platform/application/workspace'
 
 type Member = { owner: string; session: string }

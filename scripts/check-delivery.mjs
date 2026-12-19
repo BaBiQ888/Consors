@@ -1,4 +1,4 @@
-import { verifyDelivery } from '../backend/generated/delivery-verification.mjs'
+import { verifyDelivery } from '../backend/dist/generated/delivery-verification.js'
 
 try {
   const { summary, files } = await verifyDelivery((message) => console.log('✓ ' + message))

@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { load } from './load.mjs'
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { execute } from '../backend/generated/worker.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { createSessions, spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { execute } from '../backend/dist/generated/worker.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const settings = config({ CONSORS_MODEL: 'test' })
 const client = 'a'.repeat(48)

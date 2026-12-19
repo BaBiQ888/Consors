@@ -7,15 +7,15 @@
 | 位置 | 预算 | 超限或断连时的处理 |
 | --- | --- | --- |
 | [页面进程](../../frontend/host/bridge.mjs) | 每个代理最多 32 个在途请求，会话 JSON 上限 256 KiB | 饱和时返回 503。会话读取限时 5 秒，POST 透传遵循背压，最多等待 180 秒。超时或断开时关闭上游 |
-| [API 监听器](../../backend/http/listener.ts) | 每个监听器最多 32 个在途请求，按[路由](../../backend/http/routes.ts)原始字节上限累计预留 64 MiB | 不在内存排队。超过并发预算返回 503，单请求超限返回 413，提前拒绝时关闭未读完的连接 |
+| [API 监听器](../../backend/src/http/listener.ts) | 每个监听器最多 32 个在途请求，按[路由](../../backend/src/http/routes.ts)原始字节上限累计预留 64 MiB | 不在内存排队。超过并发预算返回 503，单请求超限返回 413，提前拒绝时关闭未读完的连接 |
 | 网页[模型适配器](../../frontend/infrastructure/transport/models.ts)与[云端适配器](../../frontend/infrastructure/transport/cloud.ts) | 直接模型响应 1 MiB，模型验收的值班快照及云端结果 17 MiB，云端错误 64 KiB | 超限即取消，保留云端错误状态码。8 MiB 存档作为 JSON 字符串传输时可能翻倍 |
-| [员工决策](../../backend/modules/employees/application/planner.ts)和[模型生成](../../backend/providers/chat-completions.ts) | 单次 90 秒，解码后 1 MiB | 超限、格式异常或取消时保留原有用量核对和结果不明语义，不自动重试 |
-| [向量服务](../../backend/modules/tools/embeddings.ts) | 单次 30 秒，解码后 3 MiB | 失败保留本地检索结果 |
-| [支付服务](../../backend/modules/organization/adapters/stripe.ts) | 单次 12 秒，解码后 1 MiB | 返回待核对提示，保持原幂等键与回调验签 |
+| [员工决策](../../backend/src/modules/employees/application/planner.ts)和[模型生成](../../backend/src/providers/chat-completions.ts) | 单次 90 秒，解码后 1 MiB | 超限、格式异常或取消时保留原有用量核对和结果不明语义，不自动重试 |
+| [向量服务](../../backend/src/modules/tools/embeddings.ts) | 单次 30 秒，解码后 3 MiB | 失败保留本地检索结果 |
+| [支付服务](../../backend/src/modules/organization/adapters/stripe.ts) | 单次 12 秒，解码后 1 MiB | 返回待核对提示，保持原幂等键与回调验签 |
 
 64 MiB 是原始字节预留额。即使请求只含一个版本号，拉取快照仍可能返回整份存档，所以每个同步请求按 17 MiB 预留，最多同时接收三个。剩余配额可容纳多名员工的命令。JSON 对象、字符串、数据库页缓存、内核缓冲、其他任务另占内存，进程 RSS 需要独立观测。
 
-[API 进程](../../backend/start.ts)和[网页进程](../../frontend/start.mjs)各允许 128 条 TCP 连接，含尚未发送完整请求头的客户端。接收请求头的时限为 10 秒，完整请求为 30 秒，每秒检查一次。套接字空闲 180 秒即回收。已获受理的异步任务拥有自己的截止时间。
+[API 进程](../../backend/src/start.ts)和[网页进程](../../frontend/start.mjs)各允许 128 条 TCP 连接，含尚未发送完整请求头的客户端。接收请求头的时限为 10 秒，完整请求为 30 秒，每秒检查一次。套接字空闲 180 秒即回收。已获受理的异步任务拥有自己的截止时间。
 
 ## 生命周期
 

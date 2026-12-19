@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { unzipSync } from 'fflate'
 import { load } from './load.mjs'
 import { run, wait } from './browser-fixture.mjs'
-import { verifyDelivery } from '../backend/generated/delivery-verification.mjs'
-import { openCloud } from '../backend/modules/organization/application/station.mjs'
+import { verifyDelivery } from '../backend/dist/generated/delivery-verification.js'
+import { openCloud } from '../backend/dist/modules/organization/application/station.js'
 const [model, core, { example63 }, { run64 }, { approve65 }, { verify66 }, { prepareSnapshot }] =
   await Promise.all(
     ['shared/domain/office/model.ts', 'shared/domain/projects/deliveryProject.ts', 'frontend/modules/projects/application/scheduling.ts', 'frontend/modules/projects/application/execution.ts', 'frontend/modules/projects/application/approval.ts', 'frontend/modules/projects/application/packaging.ts', 'frontend/modules/platform/application/cloud.ts'].map((n) =>

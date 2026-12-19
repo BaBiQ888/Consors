@@ -5,9 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { config, createHandler } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { openLedger } from '../backend/modules/workforce/persistence/ledger.mjs'
+import { config, createHandler } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { openLedger } from '../backend/dist/modules/workforce/persistence/ledger.js'
 import { load } from './load.mjs'
 
 const settings = config({ CONSORS_MODEL: 'test-model' })

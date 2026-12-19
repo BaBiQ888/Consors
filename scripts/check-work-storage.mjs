@@ -4,11 +4,11 @@ import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { workStatusQuery } from '../backend/modules/employees/adapters/work-status.mjs'
-import { readEntry } from '../backend/modules/employees/application/entry.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
-import { workStatusReader } from '../backend/modules/employees/application/work-status.mjs'
+import { workStatusQuery } from '../backend/dist/modules/employees/adapters/work-status.js'
+import { readEntry } from '../backend/dist/modules/employees/application/entry.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
+import { workStatusReader } from '../backend/dist/modules/employees/application/work-status.js'
 import { isEntry } from './is-entry.mjs'
 
 const client = 'a'.repeat(48)
@@ -97,7 +97,7 @@ async function inspect(db) {
     status: explain(workStatusQuery(false, false), space, 21),
     byOwner: explain(workStatusQuery(true, false), space, owner, 21),
   }
-  const module = new URL('../backend/modules/employees/adapters/entry-index.mjs', import.meta.url)
+  const module = new URL('../backend/dist/modules/employees/adapters/entry-index.js', import.meta.url)
   if (existsSync(module)) {
     const { entryQuery } = await import(module.href)
     plans.entry = explain(entryQuery(false), space, origin.kind, origin.id, -1)

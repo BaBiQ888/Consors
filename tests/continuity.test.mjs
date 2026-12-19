@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { run, wait, html } from './browser-fixture.mjs'
-import { config, gatewayPage } from '../backend/http/gateway.mjs'
+import { config, gatewayPage } from '../backend/dist/http/gateway.js'
 import { load } from './load.mjs'
 
 const [model, project, hr, snapshots] = await Promise.all(

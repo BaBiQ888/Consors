@@ -1,4 +1,5 @@
-import { boundedJson } from '../../../shared/contracts/bytes.mjs'
+import { record } from '../../../shared/contracts/agent-runtime'
+import { boundedJson } from '../../../shared/contracts/bytes'
 import { hasCloudService, post } from './http'
 
 export class CloudError extends Error {
@@ -23,7 +24,10 @@ export async function cloudRequest<T>(data: object, signal?: AbortSignal): Promi
   const limit = response.ok ? 17 * 1024 * 1024 : 64 * 1024
   const result = await boundedJson(response, limit, signal).catch(() => null)
   if (!response.ok) {
-    const msg = typeof result?.error === 'string' && result.error.length < 200 ? result.error : ''
+    const msg =
+      record(result) && typeof result.error === 'string' && result.error.length < 200
+        ? result.error
+        : ''
     throw new CloudError(msg || '服务暂时无法完成请求，请刷新页面后重试。', response.status)
   }
   if (!result || typeof result !== 'object') throw new CloudError('服务响应格式不正确。', 0)

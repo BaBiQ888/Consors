@@ -26,7 +26,7 @@ function launch(file, args, env) {
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => stop())
 const backend = launch(
-  '../backend/start.mjs',
+  '../backend/dist/start.js',
   ['--api-only', ...(process.argv.includes('--tools') ? ['--tools'] : [])],
   process.env,
 )

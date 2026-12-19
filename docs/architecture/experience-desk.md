@@ -18,7 +18,7 @@
 
 ## 请求和失效处理
 
-界面通过既有 `callHarness` 传输命令。客户端与公司标识由传输层附加。独立读写均带 `owner` 和 `session`，返回 `entries` 及已遗忘的来源编号 `forgotten`，兼容省略后者的响应。服务端[命令校验](../../backend/modules/employees/application/experience-commands.ts)负责最终核验。
+界面通过既有 `callHarness` 传输命令。客户端与公司标识由传输层附加。独立读写均带 `owner` 和 `session`，返回 `entries` 及已遗忘的来源编号 `forgotten`，兼容省略后者的响应。服务端[命令校验](../../backend/src/modules/employees/application/experience-commands.ts)负责最终核验。
 
 | 操作 | 命令参数和失效处理 |
 | --- | --- |

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { isMainThread, Worker, workerData } from 'node:worker_threads'
-import { database } from '../backend/infrastructure/storage/database.mjs'
-import { leaseDatabases } from '../backend/infrastructure/storage/postgres.mjs'
-import { connectionOptions, schemas } from '../backend/infrastructure/storage/config.mjs'
+import { database } from '../backend/dist/infrastructure/storage/database.js'
+import { leaseDatabases } from '../backend/dist/infrastructure/storage/postgres.js'
+import { connectionOptions, schemas } from '../backend/dist/infrastructure/storage/config.js'
 
 const url = process.env.CONSORS_TEST_DATABASE_URL
 if (isMainThread) {

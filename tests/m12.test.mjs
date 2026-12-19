@@ -4,9 +4,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { calendar } from '../backend/modules/workforce/application/schedule.mjs'
-import { config } from '../backend/http/gateway.mjs'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { calendar } from '../backend/dist/modules/workforce/application/schedule.js'
+import { config } from '../backend/dist/http/gateway.js'
 import { load } from './load.mjs'
 
 const { reconcile } = await load('frontend/modules/platform/application/duty.ts')
@@ -233,7 +233,7 @@ test('M12 动态值班资料只取本人近 24 小时回执状态，排除其他
 test('M12 React 面板经同源网关授权，关页后在数据库执行，重开可验收并撤销', async (t) => {
   const { build } = await import('esbuild')
   const { JSDOM, VirtualConsole } = await import('jsdom')
-  const { createHandler } = await import('../backend/http/gateway.mjs')
+  const { createHandler } = await import('../backend/dist/http/gateway.js')
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),

@@ -4,9 +4,9 @@ import {
   executeExperience,
   experienceTools,
   hasRecalledExperience,
-} from '../backend/modules/employees/application/experience-tools.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
-import { validateExperienceText } from '../backend/modules/employees/domain/experience.mjs'
+} from '../backend/dist/modules/employees/application/experience-tools.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { validateExperienceText } from '../backend/dist/modules/employees/domain/experience.js'
 
 const recall = 'recall_experience'
 const propose = 'propose_experience'

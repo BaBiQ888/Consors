@@ -1,6 +1,6 @@
 # M76 跨入口工作状态界面
 
-[长期会话](session-ui.md) · [工作状态契约](../../shared/contracts/work-status.ts) · [服务端合并](../../backend/modules/employees/application/work-status.ts) · [受控页面用例](../../tests/work-status-desk.test.mjs)
+[长期会话](session-ui.md) · [工作状态契约](../../shared/contracts/work-status.ts) · [服务端合并](../../backend/src/modules/employees/application/work-status.ts) · [受控页面用例](../../tests/work-status-desk.test.mjs)
 
 ## 用户能核对什么
 

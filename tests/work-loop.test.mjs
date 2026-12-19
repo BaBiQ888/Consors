@@ -4,7 +4,7 @@ import {
   loopIssue,
   remainingTurns,
   workState,
-} from '../backend/modules/employees/application/loop-state.mjs'
+} from '../backend/dist/modules/employees/application/loop-state.js'
 import { fixture, people, call, settings } from './work-order-fixture.mjs'
 
 function order(id, limit, size = 1) {

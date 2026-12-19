@@ -6,7 +6,7 @@
 
 ## 入口与依赖
 
-[SchedulingPanel.tsx](../../frontend/modules/employees/views/SchedulingPanel.tsx) 汇集工作单、会议、文章、团队和费用回执。M13 提供成员筛选与分工，M29 [后台团队](../../shared/domain/platform/backgroundTeams.ts) 接单。M12 [周期服务](../../backend/modules/workforce/application/schedule.ts) 负责每日触发和持久化巡检进度。
+[SchedulingPanel.tsx](../../frontend/modules/employees/views/SchedulingPanel.tsx) 汇集工作单、会议、文章、团队和费用回执。M13 提供成员筛选与分工，M29 [后台团队](../../shared/domain/platform/backgroundTeams.ts) 接单。M12 [周期服务](../../backend/src/modules/workforce/application/schedule.ts) 负责每日触发和持久化巡检进度。
 
 ## 数据与接口
 

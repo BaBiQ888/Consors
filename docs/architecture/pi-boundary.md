@@ -4,7 +4,7 @@
 
 M2 单人摘编或写稿、M6 核查、M7 本地分项和 M8 单步工具决策沿用 [runPi](../../shared/domain/employees/pi.ts)。[浏览器](../../frontend/modules/employees/application/pi.ts)和[值班执行](../../shared/application/execution.ts)仍负责注入生成器。[M7 分项](../../shared/domain/employees/runMission.ts)继续复用同一个入口。员工会话、尝试编号、计费和重试由上层维护。一次调用创建的框架对象只活到本次短任务退出。
 
-常规任务先读取授权资料，再交付。核查和单步工具任务中间多一次选择与执行，实际选择可根据资料变化。最多请求一次模型，根据信息不足返回补料。需要同事协商、外部工具或持续判断时，用户另行授权[自主工作单](../../backend/modules/employees/runtime.ts)。替换驱动不会自动把已有私聊、项目或群聊迁入新流程。
+常规任务先读取授权资料，再交付。核查和单步工具任务中间多一次选择与执行，实际选择可根据资料变化。最多请求一次模型，根据信息不足返回补料。需要同事协商、外部工具或持续判断时，用户另行授权[自主工作单](../../backend/src/modules/employees/runtime.ts)。替换驱动不会自动把已有私聊、项目或群聊迁入新流程。
 
 ## 接口与状态
 

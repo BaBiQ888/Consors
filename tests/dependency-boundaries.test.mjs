@@ -14,20 +14,20 @@ test('业务层 · 拦截反向引用、直连页面、冒用回调和运行时�
       'frontend/modules/office/application/store.ts',
       /传输层/,
     ],
-    ['frontend/modules/tools/views/Panel.tsx', 'shared/contracts/api.mjs', /传输层/],
-    ['backend/modules/employees/application/calls.mjs', 'backend/http/gateway.mjs', /HTTP/],
+    ['frontend/modules/tools/views/Panel.tsx', 'shared/contracts/api.ts', /传输层/],
+    ['backend/src/modules/employees/application/calls.ts', 'backend/src/http/gateway.ts', /HTTP/],
     [
-      'backend/modules/organization/domain/a.mjs',
-      'backend/modules/organization/persistence/ledger.mjs',
-      /领域规则/,
+      'backend/src/modules/organization/domain/a.ts',
+      'backend/src/modules/organization/persistence/ledger.ts',
+      /端口/,
     ],
     [
-      'backend/modules/organization/persistence/a.mjs',
-      'backend/modules/organization/application/billing.mjs',
+      'backend/src/modules/organization/persistence/a.ts',
+      'backend/src/modules/organization/application/billing.ts',
       /持久化层/,
     ],
     ['shared/domain/office/scene.ts', 'shared/application/duty.ts', /业务规则/],
-    ['shared/contracts/api.mjs', 'shared/domain/projects/task.ts', /契约层/],
+    ['shared/contracts/api.ts', 'shared/domain/projects/task.ts', /契约层/],
   ]) {
     assert.throws(() => inspect(file, "import './bad'", () => target), problem)
   }
@@ -41,8 +41,8 @@ test('业务层 · 拦截反向引用、直连页面、冒用回调和运行时�
     /凭据/,
   )
   assert.throws(
-    () => inspect('backend/modules/employees/domain/policy.mjs', "import 'node:sqlite'"),
-    /领域规则/,
+    () => inspect('backend/src/modules/employees/domain/policy.ts', "import 'node:sqlite'"),
+    /基础设施/,
   )
   assert.throws(
     () =>

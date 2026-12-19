@@ -11,9 +11,9 @@
 | 分层 | 入口 | 责任 |
 | --- | --- | --- |
 | 前端 | [工作台](../../frontend/modules/employees/views/HarnessDesk.tsx)、[看板客户端](../../frontend/modules/employees/hooks/harnessClient.ts)、[样式](../../frontend/styles/harness.css) | 载入示例、确认名单和额度，按任务、调用和员工显示进度 |
-| 领域 | [准入](../../backend/modules/employees/domain/orders.ts)、[本地演练](../../backend/modules/employees/domain/rehearsal.ts) | 校验人数、模式、决策轮次和重放指纹，分配行号并检查摘录 |
-| 应用 | [运行入口](../../backend/modules/employees/runtime.ts)、[规划器](../../backend/modules/employees/application/planner.ts)、[通信](../../backend/modules/employees/application/messages.ts)、[调度](../../backend/modules/employees/application/scheduler.ts) | 生成本轮可选工具，派发和收回请求，按实际员工决定先后 |
-| 存储与读取 | [恢复](../../backend/modules/employees/application/recovery.ts)、[原文引用](../../backend/modules/employees/adapters/review-sources.ts)、[看板](../../backend/modules/employees/adapters/board.ts) | 在原事务中保存任务和会话，重启核对原文归属，返回裁剪后的工作记录 |
+| 领域 | [准入](../../backend/src/modules/employees/domain/orders.ts)、[本地演练](../../backend/src/modules/employees/domain/rehearsal.ts) | 校验人数、模式、决策轮次和重放指纹，分配行号并检查摘录 |
+| 应用 | [运行入口](../../backend/src/modules/employees/runtime.ts)、[规划器](../../backend/src/modules/employees/application/planner.ts)、[通信](../../backend/src/modules/employees/application/messages.ts)、[调度](../../backend/src/modules/employees/application/scheduler.ts) | 生成本轮可选工具，派发和收回请求，按实际员工决定先后 |
+| 存储与读取 | [恢复](../../backend/src/modules/employees/application/recovery.ts)、[原文引用](../../backend/src/modules/employees/adapters/review-sources.ts)、[看板](../../backend/src/modules/employees/adapters/board.ts) | 在原事务中保存任务和会话，重启核对原文归属，返回裁剪后的工作记录 |
 
 ## 数据与接口
 
@@ -32,7 +32,7 @@
 
 发件人等待同事时不持有持续执行的模型请求，不为每组另建轮询或定时器。模型单次超时 90 秒，历史序列化上限为 32,000 个 UTF-16 代码单元。最新一组各自保留问题及回信的空间。页面沿用修订号查询，无变化只取标记，会话增量沿用原接口。首次读取或任务变化仍可能读取整个公司看板，子单省略原文字段。进度按所选单据计算，无需逐人请求。
 
-沿用 [SQLite 适配器](../../backend/modules/employees/adapters/sqlite.ts) 和 `m72_state(scope PRIMARY KEY, body)`。按客户端和公司组成的键等值读取，命中既有主键索引。启动恢复遍历全部空间。任务位于 JSON 内，没有独立子表或可供外键引用的行，暂不增加索引或附件。会话更新与任务写入同一事务。超过 128 个 UTF-16 代码单元的重复原文字段改存 `sourceFromRoot`，还原时核对根单、直接上级、名单、引擎、收发双方和问题。工具观察与真实回信单独保留。清除已结束工作单时整棵树一并移除。
+沿用 [SQLite 适配器](../../backend/src/modules/employees/adapters/sqlite.ts) 和 `m72_state(scope PRIMARY KEY, body)`。按客户端和公司组成的键等值读取，命中既有主键索引。启动恢复遍历全部空间。任务位于 JSON 内，没有独立子表或可供外键引用的行，暂不增加索引或附件。会话更新与任务写入同一事务。超过 128 个 UTF-16 代码单元的重复原文字段改存 `sourceFromRoot`，还原时核对根单、直接上级、名单、引擎、收发双方和问题。工具观察与真实回信单独保留。清除已结束工作单时整棵树一并移除。
 
 [运行测试](../../tests/parallel-runtime.test.mjs)中，两个复核子单共减少 30,068 字节的序列化快照。该样本不衡量 SQLite 文件大小、进程峰值或长期内存增长。每次任务写入仍需序列化所在空间，积累的长历史会增加读写成本。
 
@@ -49,4 +49,4 @@
 
 ## 0.78.0 员工自主协商与动态任务拆解
 
-多人复核继续按一次调用收齐。与版本化分工混用时，[模型上下文](../../backend/modules/employees/application/planner.ts)同时保留最近一次复核和当前有效的分项。[工作单读取](../../backend/modules/employees/adapters/board.ts)隐藏未转交分支及其后续记录。见[混合上下文](../../tests/negotiation-planner.test.mjs)和[看板隔离](../../tests/negotiation-runtime.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
+多人复核继续按一次调用收齐。与版本化分工混用时，[模型上下文](../../backend/src/modules/employees/application/planner.ts)同时保留最近一次复核和当前有效的分项。[工作单读取](../../backend/src/modules/employees/adapters/board.ts)隐藏未转交分支及其后续记录。见[混合上下文](../../tests/negotiation-planner.test.mjs)和[看板隔离](../../tests/negotiation-runtime.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。

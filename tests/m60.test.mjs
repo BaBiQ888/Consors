@@ -12,9 +12,9 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
-import { open60, execute60, leaseMs60, permission60 } from '../backend/modules/organization/application/workers.mjs'
+import { open60, execute60, leaseMs60, permission60 } from '../backend/dist/modules/organization/application/workers.js'
 import { workerEndpoint, serve60 } from '../scripts/worker60.mjs'
-import { createHandler, httpListener } from '../backend/http/gateway.mjs'
+import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
 const { launchInput } = await load('shared/domain/projects/launch.ts')
 const owner = { tenant: 'tenant-a', user: 'Alice', role: 'owner' }
 const bob = { ...owner, tenant: 'tenant-b', user: 'Bob' }

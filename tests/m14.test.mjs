@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { load } from './load.mjs'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
 const market = await load('shared/domain/tools/skills.ts')
 const company = () => ({
   id: 'office01',
@@ -345,7 +345,7 @@ test('M14 前端实际点击安装、授权、运行、撤销、卸载，并验�
 })
 
 test('M14 同源网关拒绝错误来源与旧令牌，确认后只请求一次网页', async (t) => {
-  const { createHandler, config: settingsFrom } = await import('../backend/http/gateway.mjs')
+  const { createHandler, config: settingsFrom } = await import('../backend/dist/http/gateway.js')
   const old = process.env.CONSORS_CONNECTORS
   t.after(() => {
     if (old === undefined) delete process.env.CONSORS_CONNECTORS

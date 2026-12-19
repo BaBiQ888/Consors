@@ -15,7 +15,7 @@
 
 ## 执行、授权与存储
 
-[共享执行入口](../../shared/application/execution.ts)将同一轮次函数传给[主管规划](../../shared/application/runDelegation.ts)和[多人交付](../../shared/domain/employees/runMission.ts)。旧网关的模型规划同样经过主管会话。离线执行在页面内按公司和员工排队。服务版使用[值班执行器](../../backend/modules/workforce/application/duty.ts)提供的分步调度，统一进入[员工会话](../../backend/modules/employees/application/sessions.ts)。
+[共享执行入口](../../shared/application/execution.ts)将同一轮次函数传给[主管规划](../../shared/application/runDelegation.ts)和[多人交付](../../shared/domain/employees/runMission.ts)。旧网关的模型规划同样经过主管会话。离线执行在页面内按公司和员工排队。服务版使用[值班执行器](../../backend/src/modules/workforce/application/duty.ts)提供的分步调度，统一进入[员工会话](../../backend/src/modules/employees/application/sessions.ts)。
 
 每张任务票据只对应一份交付和一次原有预算预留。回执的 sessionId、sessionTurn 指向这次尝试的首轮负责人。成员各自的轮次计入员工会话表，避免在账本中重复保存成员历史。主管模型至多发送一次，发送前重验偏好与预算，付费状态先落盘。模型回复的候选编号和分工经过范围检查后才开展本地摘录和分项。成员不会继承主管的偏好、模型授权或原始文件。
 

@@ -8,8 +8,24 @@ import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import { backendContracts, frontendFiles } from '../scripts/release-inputs.mjs'
-import { api } from '../shared/contracts/api.mjs'
+import { api } from '../shared/dist/contracts/api.js'
 import { ports } from '../frontend/host/bridge.mjs'
+
+async function copyBackend(root) {
+  await cp('backend/dist', join(root, 'backend/dist'), {
+    recursive: true,
+    async filter(path) {
+      const info = await lstat(path)
+      if (info.isDirectory()) return !['node_modules', 'types'].includes(basename(path))
+      return info.isFile() && path.endsWith('.js') && !path.endsWith('-verification.js')
+    },
+  })
+  for (const file of ['Makefile', 'package.json', ...backendContracts, 'shared/plugins', 'shared/fixtures'])
+    await cp(file, join(root, file), { recursive: true, filter: (path) => !path.endsWith('.ts') && !path.endsWith('.mts') })
+  await assert.rejects(access(join(root, 'backend/src')))
+  await assert.rejects(access(join(root, 'node_modules')))
+  await assert.rejects(access(join(root, 'backend/dist/types')))
+}
 
 async function allocate() {
   const probe = createServer().listen(0, '127.0.0.1')
@@ -44,6 +60,16 @@ test('独立进程 · 端口冲突和非回环地址不得透传', () => {
   assert.throws(() => ports({ CONSORS_API_PORT: '4399' }))
   assert.throws(() => ports({ CONSORS_API_PORT: 'http://example.org' }))
 })
+test('独立前端 · 只携带网页宿主与传输契约即可解析端口', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'consors-host-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  for (const file of frontendFiles) await cp(file, join(root, file))
+  await assert.rejects(access(join(root, 'backend')))
+  await assert.rejects(access(join(root, 'shared/contracts')))
+  const host = await import(pathToFileURL(join(root, 'frontend/host/bridge.mjs')).href)
+  assert.deepEqual(host.ports({}), ports({}))
+})
+
 test(
   '独立进程 · UI、API 各自仅携带运行文件，停机、恢复、凭据轮换和端口隔离',
   { timeout: 30000 },
@@ -57,14 +83,7 @@ test(
     const ui = join(root, 'web'),
       server = join(root, 'service')
     for (const file of frontendFiles) await cp(file, join(ui, file), { recursive: true })
-    for (const file of [
-      'Makefile',
-      'backend',
-      ...backendContracts,
-      'shared/plugins',
-      'shared/fixtures',
-    ])
-      await cp(file, join(server, file), { recursive: true })
+    await copyBackend(server)
     await assert.rejects(access(join(ui, 'backend')))
     await assert.rejects(access(join(server, 'Consors.html')))
     const [a, b] = await Promise.all([allocate(), allocate()])
@@ -84,7 +103,7 @@ test(
     await down.text()
     async function launch() {
       const stop = await start(
-        'backend/start.mjs',
+        'backend/dist/start.js',
         { ...env, CONSORS_API_KEY: 'fixture-key-must-stay-in-backend' },
         server,
         ['--api-only'],
@@ -143,21 +162,10 @@ test(
 test('独立后端 · 仅用 ESM 运行文件即可加载网关、注入供应商并读取会话', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'consors-esm-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  await cp('backend', join(root, 'backend'), {
-    recursive: true,
-    async filter(path) {
-      const info = await lstat(path)
-      if (info.isDirectory()) return basename(path) !== 'node_modules' && !basename(path).startsWith('.')
-      return info.isFile() && path.endsWith('.mjs') && !path.endsWith('-verification.mjs')
-    },
-  })
-  for (const file of [...backendContracts, 'shared/plugins', 'shared/fixtures'])
-    await cp(file, join(root, file), { recursive: true, filter: (path) => !path.endsWith('.ts') })
-  await assert.rejects(access(join(root, 'backend/providers/settings.ts')))
-  await assert.rejects(access(join(root, 'node_modules')))
+  await copyBackend(root)
   const load = (path) => import(pathToFileURL(join(root, path)).href)
-  const { createHandler } = await load('backend/http/gateway.mjs')
-  const { options, services } = await load('backend/bootstrap/services.mjs')
+  const { createHandler } = await load('backend/dist/http/gateway.js')
+  const { options, services } = await load('backend/dist/bootstrap/services.js')
   const env = { CONSORS_MODEL: 'fixture' }
   const config = options(['--api-only'], env)
   const app = await services(config, env, join(root, 'state'))

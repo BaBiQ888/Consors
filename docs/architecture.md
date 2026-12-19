@@ -4,7 +4,7 @@
 
 ## 后端工程
 
-[TypeScript 与分层](development/backend-typescript.md)说明运行时控制器、会话服务、领域接口、持久化适配器和兼容构建。
+[TypeScript 与分层](development/backend-typescript.md)说明运行时控制器、会话服务、领域接口和持久化适配器。`backend/src/` 的目录结构在 `backend/dist/` 里保持一致。前端直接引用契约源码，Node 进程加载 `shared/dist/contracts/`。独立运行包保留各自所需的 ESM，源码包不带这两处产物。
 
 ## M86 开放平台与 SDK
 
@@ -36,7 +36,7 @@
 
 ## M79.5 存储与运行
 
-[启动阶段](../backend/bootstrap/services.ts)选择数据库。[双库设计](../specs/079-m79.5/plan.md)记录工作线程、原子导入、资源上限和失联处理。详细设计按[员工](architecture/employee-postgres.md)、[值班](architecture/duty-postgres.md)、[组织](architecture/organization-postgres.md)、[临时资源](architecture/resource-ports.md)和[浏览器](architecture/browser-storage.md)分开维护。
+[启动阶段](../backend/src/bootstrap/services.ts)选择数据库。[双库设计](../specs/079-m79.5/plan.md)记录工作线程、原子导入、资源上限和失联处理。详细设计按[员工](architecture/employee-postgres.md)、[值班](architecture/duty-postgres.md)、[组织](architecture/organization-postgres.md)、[临时资源](architecture/resource-ports.md)和[浏览器](architecture/browser-storage.md)分开维护。
 
 ## 这次改动从哪里看
 
@@ -61,10 +61,10 @@
 | --- | --- | --- |
 | 页面、路由和公司切换 | [界面与应用控制](architecture/frontend-shell.md) | [九个前端业务域](../frontend/modules)、[工作台注册](../frontend/app/workbench/registry.ts) |
 | 页面凭据、网络超时或旧请求 | [前端传输](architecture/transport.md) | [请求路径](../shared/contracts/api.ts)、[端口桥接](../frontend/host/bridge.mjs) |
-| 服务路由、授权和模型调用 | [网关设计](architecture/gateway.md) | [路由表](../backend/http/routes.ts)、[供应商](../backend/providers) |
-| 员工如何选工具、协作及重启 | [员工运行时](architecture/employees.md) | [执行与回执](../backend/modules/employees/application)、[值班账本](../backend/modules/workforce/persistence/ledger.ts) |
+| 服务路由、授权和模型调用 | [网关设计](architecture/gateway.md) | [路由表](../backend/src/http/routes.ts)、[供应商](../backend/src/providers) |
+| 员工如何选工具、协作及重启 | [员工运行时](architecture/employees.md) | [执行与回执](../backend/src/modules/employees/application)、[值班账本](../backend/src/modules/workforce/persistence/ledger.ts) |
 | 公司状态、任务交接和历史存档 | [共享业务规则](architecture/domain.md) | [公司快照](../shared/domain/office/snapshot.ts)、[工作单](../shared/application) |
-| 跨设备、组织和支付 | [组织与计费](architecture/organization.md) | [应用服务](../backend/modules/organization/application)、[持久化](../backend/modules/organization/persistence) |
+| 跨设备、组织和支付 | [组织与计费](architecture/organization.md) | [应用服务](../backend/src/modules/organization/application)、[持久化](../backend/src/modules/organization/persistence) |
 
 ## ADR 004 · 分开运行，保持浏览器同源与旧存档
 
@@ -91,16 +91,16 @@ flowchart TD
 | --- | --- | --- |
 | 双进程 | `make dev` 或 `node scripts/develop.mjs` | API 就绪后才启动网页进程。只传两个端口给网页进程。任一进程退出时关闭另一个 |
 | 分开启动 | `make backend` 与 `make frontend` | 两份独立运行包可分别解压。先启后端，再启前端。通过环境变量向两个终端传递相同端口设置 |
-| 组合 | `make start` 或 `node backend/start.mjs` | 一个进程承载 HTML 和本机服务，原有端口和数据位置不变 |
-| 工具版 | `make tools` 或 `node backend/start.mjs --tools` | 在本机服务上启用工具，仍需独立授权 |
-| 独立同步站 | `make cloud` 或 `node backend/start.mjs --cloud` | 单独部署和认证，拒绝本机模型、值班和工具请求 |
+| 组合 | `make start` 或 `node backend/dist/start.js` | 一个进程承载 HTML 和本机服务，原有端口和数据位置不变 |
+| 工具版 | `make tools` 或 `node backend/dist/start.js --tools` | 在本机服务上启用工具，仍需独立授权 |
+| 独立同步站 | `make cloud` 或 `node backend/dist/start.js --cloud` | 单独部署和认证，拒绝本机模型、值班和工具请求 |
 | 离线 | 直接打开 Consors.html | 不需要 Node 服务，不能执行联网操作 |
 
 源码在仓库根目录按锁文件安装依赖，然后运行 npm run build。分别构建可执行 npm run build:frontend、npm run build:backend。npm run build:verification 生成本机演练代码。默认使用 Node.js 22.13 或更新版本。端口由 CONSORS_PORT 和 CONSORS_API_PORT 指定。独立网页进程不解析后端的 .env.local，统一启动命令只把解析后的端口传给它。
 
 ### 0.80.1 启动与交付约定
 
-[Makefile](../Makefile) 在四个包中使用同一份内容。独立包根据实际存在的入口显示 `frontend` 或 `backend`，完整包增加组合启动与七项独立验收，源码包再增加构建、单模块回归、静态检查和打包。默认只打印帮助。运行入口直接执行 Node，保持原工作目录、参数和退出行为。无需 Make 时在分包根目录执行 `node frontend/start.mjs` 或 `node backend/start.mjs --api-only`。
+[Makefile](../Makefile) 在四个包中使用同一份内容。独立包根据实际存在的入口显示 `frontend` 或 `backend`，完整包增加组合启动与七项独立验收，源码包再增加构建、单模块回归、静态检查和打包。默认只打印帮助。运行入口直接执行 Node，保持原工作目录、参数和退出行为。无需 Make 时在分包根目录执行 `node frontend/start.mjs` 或 `node backend/dist/start.js --api-only`。
 
 [打包清单](../scripts/release-inputs.mjs)和[分包验证](../tests/split.test.mjs)共用网页文件和服务端契约，避免新增契约后测试漏拷。单模块回归使用[现有参数校验](../scripts/test-module.mjs)，禁止在一次调用里组合多个回归或验收目标。[入口验证](../tests/project-conventions.test.mjs)检查帮助、命令映射及参数传递。此变更不涉及存档、接口、数据库迁移或新依赖。回退启动方式可直接运行对应的 Node 命令，或切回 0.80.0 的整套启动文件。
 

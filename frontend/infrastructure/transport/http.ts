@@ -1,6 +1,6 @@
-import { api } from '../../../shared/contracts/api.mjs'
+import { api } from '../../../shared/contracts/api'
 import { runtimeVersion, type RuntimeSource as Source } from '../../../shared/contracts/agent-runtime'
-import { boundedJson } from '../../../shared/contracts/bytes.mjs'
+import { boundedJson } from '../../../shared/contracts/bytes'
 import type { ModelInfo } from '../../../shared/domain/employees/pi'
 import type { ModelRoute } from '../../../shared/domain/employees/models'
 

@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[retrieval.ts](../../frontend/modules/knowledge/application/retrieval.ts) 的 `hybrid` 返回 `Hybrid`，包含 `Ranked` 命中项和各路计数。`prepareBatch` 生成 `Batch`，含脱敏问题及至多 24 个候选。服务端 [embeddings.ts](../../backend/modules/tools/embeddings.ts) 的 `handleEmbeddings` 仅对配置的本机回环服务发送经预览确认的输入。
+[retrieval.ts](../../frontend/modules/knowledge/application/retrieval.ts) 的 `hybrid` 返回 `Hybrid`，包含 `Ranked` 命中项和各路计数。`prepareBatch` 生成 `Batch`，含脱敏问题及至多 24 个候选。服务端 [embeddings.ts](../../backend/src/modules/tools/embeddings.ts) 的 `handleEmbeddings` 仅对配置的本机回环服务发送经预览确认的输入。
 
 ## 关键流程与设计取舍
 

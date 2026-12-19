@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { consume } from '../backend/modules/employees/domain/turns.mjs'
+import { consume } from '../backend/dist/modules/employees/domain/turns.js'
 import {
   interact70,
   planChildId,
   reply70,
   tools70,
-} from '../backend/modules/employees/application/messages.mjs'
+} from '../backend/dist/modules/employees/application/messages.js'
 import {
   acceptedInvite,
   pendingInvite,
-} from '../backend/modules/employees/application/invitations.mjs'
+} from '../backend/dist/modules/employees/application/invitations.js'
 import {
   invitationState,
   validInvitations,
-} from '../backend/modules/employees/application/invitation-journal.mjs'
+} from '../backend/dist/modules/employees/application/invitation-journal.js'
 
 const time = { part: '日期', to: 'he', text: '核实开放日期' }
 const place = { part: '地点', to: 'yan', text: '确认活动场地' }

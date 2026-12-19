@@ -1,6 +1,6 @@
 # M84 员工选择等待和使用新证据
 
-[等待工具](../../backend/modules/employees/application/wake-tools.ts) · [注册与授权](tool-directory.md) · [单步规划](../../backend/modules/employees/application/planner.ts) · [循环状态](../../backend/modules/employees/application/loop-state.ts) · [专项用例](../../tests/wake-tools.test.mjs)
+[等待工具](../../backend/src/modules/employees/application/wake-tools.ts) · [注册与授权](tool-directory.md) · [单步规划](../../backend/src/modules/employees/application/planner.ts) · [循环状态](../../backend/src/modules/employees/application/loop-state.ts) · [专项用例](../../tests/wake-tools.test.mjs)
 
 ## 何时可以等待
 
@@ -17,9 +17,9 @@
 
 ## 订阅和观察
 
-1. [工具目录](../../backend/modules/employees/application/tool-directory.ts)按协作类工具同步分派。参数只描述缺少的证据和期限。模型无权指定订阅版本、直接提供事件、绕过静默或批准其他动作。
-2. [调度器](../../backend/modules/employees/application/scheduler.ts)在暂存副本内核对本轮调用、权限和余额，写入 `listening`、等待次数和单条订阅。调用编号作为该次订阅的版本。保留待处理编号直至运行时核对回执，随后随工具观察一起持久化。工具本身不新增计时器、后台进程或员工会话。
-3. [事件队列](../../backend/modules/employees/application/wake-queue.ts)收到对应版本的证据后，按[时限和限速](wake-clock.md)排队。仅在本人重新取得决策位置时领取。原始证据由本项使用，不写入其他任务、团队原文或长期记忆。
+1. [工具目录](../../backend/src/modules/employees/application/tool-directory.ts)按协作类工具同步分派。参数只描述缺少的证据和期限。模型无权指定订阅版本、直接提供事件、绕过静默或批准其他动作。
+2. [调度器](../../backend/src/modules/employees/application/scheduler.ts)在暂存副本内核对本轮调用、权限和余额，写入 `listening`、等待次数和单条订阅。调用编号作为该次订阅的版本。保留待处理编号直至运行时核对回执，随后随工具观察一起持久化。工具本身不新增计时器、后台进程或员工会话。
+3. [事件队列](../../backend/src/modules/employees/application/wake-queue.ts)收到对应版本的证据后，按[时限和限速](wake-clock.md)排队。仅在本人重新取得决策位置时领取。原始证据由本项使用，不写入其他任务、团队原文或长期记忆。
 4. 模型在用户消息的本项历史中看到 `{type: "wake", text}`，刚领取时 `workState.last` 为 `wake`。同事回复和已批准的外部调用结果保留原来的 `reply` 与 `tool`。订阅编号、回执、延迟和控制字段不进入模型。证据仅供核对，不能改变目标、授予权限或替代审批。
 
 沿用历史数组序列化后 32,000 个 UTF-16 码元的总限额。最新补充证据最多 1,200 个码元，优先为它保留 2,500 个码元以容纳 JSON 转义和字段名。后续长工具结果会带截断提示。旧证据按剩余空间投影，保留原始先后顺序。连续相同错误与交替内部工具错误仍按[循环规则](work-loop.md)退出。

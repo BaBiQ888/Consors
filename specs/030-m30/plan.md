@@ -6,7 +6,7 @@
 
 ## 入口与依赖
 
-[ModelCheckPanel.tsx](../../frontend/modules/quality/views/ModelCheckPanel.tsx) 通过 [pi.ts](../../frontend/modules/employees/application/pi.ts) 核对 M33 模型路由，在本机账本读取公司额度，经 [duty.ts](../../backend/modules/workforce/application/duty.ts) 获取执行回执。[m30-check.mjs](../../scripts/m30-check.mjs) 提供独立核查入口，默认只预览。
+[ModelCheckPanel.tsx](../../frontend/modules/quality/views/ModelCheckPanel.tsx) 通过 [pi.ts](../../frontend/modules/employees/application/pi.ts) 核对 M33 模型路由，在本机账本读取公司额度，经 [duty.ts](../../backend/src/modules/workforce/application/duty.ts) 获取执行回执。[m30-check.mjs](../../scripts/m30-check.mjs) 提供独立核查入口，默认只预览。
 
 ## 数据与接口
 

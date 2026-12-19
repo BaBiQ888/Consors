@@ -1,6 +1,6 @@
 # M73 一张工作单向多人请求复核
 
-[员工通信](../../specs/070-m70/plan.md) · [自主规划](../../specs/071-m71/plan.md) · [恢复流程](../../specs/072-m72/plan.md) · [通信实现](../../backend/modules/employees/application/messages.ts) · [专项用例](../../tests/parallel-messages.test.mjs)
+[员工通信](../../specs/070-m70/plan.md) · [自主规划](../../specs/071-m71/plan.md) · [恢复流程](../../specs/072-m72/plan.md) · [通信实现](../../backend/src/modules/employees/application/messages.ts) · [专项用例](../../tests/parallel-messages.test.mjs)
 
 ## 谁决定找谁
 
@@ -21,7 +21,7 @@
 
 ## 提交与轮次
 
-[工具目录](../../backend/modules/employees/runtime.ts)只在至少两位同事可联系且剩余轮次满足最低条件时提供多人复核。[调度器](../../backend/modules/employees/application/scheduler.ts)按整棵工作单树累计实际决策轮次。目录在本轮决策前和执行前各读取一次，预算判断会扣除尚未计入的发送轮次，避免重复计数。
+[工具目录](../../backend/src/modules/employees/runtime.ts)只在至少两位同事可联系且剩余轮次满足最低条件时提供多人复核。[调度器](../../backend/src/modules/employees/application/scheduler.ts)按整棵工作单树累计实际决策轮次。目录在本轮决策前和执行前各读取一次，预算判断会扣除尚未计入的发送轮次，避免重复计数。
 
 投递时重查实际请求人数、授权、祖先链、最多四次转交、任务数量和剩余轮次。已计入发送轮次后，剩余额度至少应允许每位收件人一轮并让发件人再汇总一轮。该判断没有冻结后续额度。若同事还需查资料、使用工具或继续求助，仍受整单最多 24 轮、费用和其他原有授权约束。轮次不足时可能转为求助。
 
@@ -39,7 +39,7 @@
 
 父单等待期间释放发件人的执行位置。各分支完成顺序可以不同。每次按最新一组请求核对任务、人员、权限、调用编号、工作单范围和首条收件记录，拒绝串单、重复、越级和过期回复。部分回信保存后仍等待，只有最后一份有效回复到齐才能重新排队汇总。
 
-[工作单存储](../../backend/modules/employees/application/recovery.ts)沿用现有 SQLite 快照事务。发送和创建子单一起提交，回复和更新发件状态一起提交。重启后从工作单历史重建已收人员集合，无需保留长期的等待回调。每次最多核对四个分支，存储仍按客户端与公司写入快照。[原文存储适配器](../../backend/modules/employees/adapters/review-sources.ts)让多人复核子单以根单引用代替超过 128 个 UTF-16 代码单元的重复原文字段。恢复时先核对归属和收发记录。工具观察和回复独立保留，前端看板省略子单原文字段。未增加数据库表、索引或独立文件。旧版服务无法汇合多人回执，回退前需先结束含多人复核的工作单并停服，按[架构回退步骤](../architecture.md)使用匹配的程序及备份。
+[工作单存储](../../backend/src/modules/employees/application/recovery.ts)沿用现有 SQLite 快照事务。发送和创建子单一起提交，回复和更新发件状态一起提交。重启后从工作单历史重建已收人员集合，无需保留长期的等待回调。每次最多核对四个分支，存储仍按客户端与公司写入快照。[原文存储适配器](../../backend/src/modules/employees/adapters/review-sources.ts)让多人复核子单以根单引用代替超过 128 个 UTF-16 代码单元的重复原文字段。恢复时先核对归属和收发记录。工具观察和回复独立保留，前端看板省略子单原文字段。未增加数据库表、索引或独立文件。旧版服务无法汇合多人回执，回退前需先结束含多人复核的工作单并停服，按[架构回退步骤](../architecture.md)使用匹配的程序及备份。
 
 ## 如何复验
 

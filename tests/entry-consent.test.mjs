@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { setTimeout as pause } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { api } from '../shared/contracts/api.mjs'
-import { renderPage } from '../shared/contracts/session.mjs'
+import { api } from '../shared/dist/contracts/api.js'
+import { renderPage } from '../shared/dist/contracts/session.js'
 
 const bundle = await build({
   stdin: {

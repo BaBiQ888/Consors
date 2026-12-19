@@ -68,7 +68,7 @@ export function parseBounded(bytes: Uint8Array): unknown {
   }
 }
 
-export function discard(response: Response) {
+export function discard(response: Pick<Response, 'body'>) {
   void response.body?.cancel().catch(() => {})
 }
 

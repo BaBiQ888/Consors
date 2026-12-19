@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { delivered } from '../../../../shared/contracts/work-order.mjs'
+import { delivered } from '../../../../shared/contracts/work-order'
 import { deliveryIssue, type Job68, type ReworkDraft } from '../hooks/harnessClient'
 
 type ReviewProps = {

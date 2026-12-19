@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { wakeClock, wakeReadiness } from '../backend/modules/employees/application/wake-clock.mjs'
+import { wakeClock, wakeReadiness } from '../backend/dist/modules/employees/application/wake-clock.js'
 
 const start = 10_000
 const ticket = (owner, attrs = {}) => ({

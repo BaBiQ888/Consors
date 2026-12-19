@@ -16,7 +16,7 @@
 }
 ```
 
-[值班入口](../../backend/modules/workforce/application/duty.ts)校验身份后直接进入[历史查询](../../backend/modules/workforce/application/history.ts)。写命令、确认收件、待收编号及同步版本字段均会得到 HTTP 400。查询不改变整账版本、已有授权、预算或未收交付。空公司返回 `{"jobs":[],"nextCursor":null}`。
+[值班入口](../../backend/src/modules/workforce/application/duty.ts)校验身份后直接进入[历史查询](../../backend/src/modules/workforce/application/history.ts)。写命令、确认收件、待收编号及同步版本字段均会得到 HTTP 400。查询不改变整账版本、已有授权、预算或未收交付。空公司返回 `{"jobs":[],"nextCursor":null}`。
 
 ## 响应字段与大小
 
@@ -40,9 +40,9 @@
 
 ## 查询与写入代价
 
-[SQLite 账本](../../backend/modules/workforce/persistence/ledger.ts)用 `runs(space,id)` 复合主键定位上一页的末行。后续查询按 `space = ? AND rowid < ?` 访问既有 `duty_history(space)` 索引。SQLite 普通表的二级索引包含 rowid，可按倒序直接定位。首屏单独准备查询，避免用可空条件影响范围定位。一次最多读取请求条数加一行，额外一行仅用于判断是否还有后续页。只读编号与回执列，逐条构造摘要。票据、检查点、交付正文和授权绑定列均不参与查询。
+[SQLite 账本](../../backend/src/modules/workforce/persistence/ledger.ts)用 `runs(space,id)` 复合主键定位上一页的末行。后续查询按 `space = ? AND rowid < ?` 访问既有 `duty_history(space)` 索引。SQLite 普通表的二级索引包含 rowid，可按倒序直接定位。首屏单独准备查询，避免用可空条件影响范围定位。一次最多读取请求条数加一行，额外一行仅用于判断是否还有后续页。只读编号与回执列，逐条构造摘要。票据、检查点、交付正文和授权绑定列均不参与查询。
 
-[团队更新](../../backend/modules/workforce/application/teams.ts)曾经替换同号回执，SQLite 会给新行分配新位置，使尚未读取的记录跳至已读页。现在按空间和回执编号冲突更新原行。预算更新触发器在原事务内减去旧值并加上新值，预留转调用、估价转实账时均只计一次。已存在的旧记录保留升级时的相对顺序。无需迁移表或为翻页重复创建索引。
+[团队更新](../../backend/src/modules/workforce/application/teams.ts)曾经替换同号回执，SQLite 会给新行分配新位置，使尚未读取的记录跳至已读页。现在按空间和回执编号冲突更新原行。预算更新触发器在原事务内减去旧值并加上新值，预留转调用、估价转实账时均只计一次。已存在的旧记录保留升级时的相对顺序。无需迁移表或为翻页重复创建索引。
 
 分页仅限制历史浏览的请求和响应开销。原有整账首次同步、失效回退、浏览器存档和启动时预算汇总仍受历史规模影响。不会自动删除历史回执或压缩数据库文件。
 

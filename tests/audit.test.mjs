@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-import { execute } from '../backend/generated/worker.mjs'
-import { config, generate } from '../backend/http/gateway.mjs'
+import { execute } from '../backend/dist/generated/worker.js'
+import { config, generate } from '../backend/dist/http/gateway.js'
 
 const { pack, unpack, choice, numberedSource, selectLocal, report } = await load('shared/domain/knowledge/audit.ts')
 const { periodAt, deskSignal } = await load('frontend/modules/office/application/studio.ts')

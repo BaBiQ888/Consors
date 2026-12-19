@@ -11,9 +11,9 @@
 | [frontend/app/main.tsx](../../frontend/app/main.tsx) 和 [frontend/styles/style.css](../../frontend/styles/style.css) | 管理界面、表单、操作和响应式布局 |
 | [frontend/app/Operations.tsx](../../frontend/app/Operations.tsx) 和 [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 经营工作台、跨模块传递与按员工记账的模型请求 |
 | [frontend/modules/platform/application/duty.ts](../../frontend/modules/platform/application/duty.ts) 与 [frontend/modules/platform/views/Briefing.tsx](../../frontend/modules/platform/views/Briefing.tsx) | 本机服务连接、回执确认、秘书简报和用量筛选 |
-| [backend/modules/workforce/application/duty.ts](../../backend/modules/workforce/application/duty.ts) 与 [backend/start.ts](../../backend/start.ts) | 单机 SQLite 队列、预算预留、重启恢复和本机监听 |
-| [backend/http/gateway.ts](../../backend/http/gateway.ts) | 可选的同源模型接口，不在页面保存服务密钥 |
-| [backend/modules/workforce/application/schedule.ts](../../backend/modules/workforce/application/schedule.ts) 和 [backend/modules/tools/registry.ts](../../backend/modules/tools/registry.ts) | 周期执行、外部工具白名单和一次性确认 |
+| [backend/src/modules/workforce/application/duty.ts](../../backend/src/modules/workforce/application/duty.ts) 与 [backend/src/start.ts](../../backend/src/start.ts) | 单机 SQLite 队列、预算预留、重启恢复和本机监听 |
+| [backend/src/http/gateway.ts](../../backend/src/http/gateway.ts) | 可选的同源模型接口，不在页面保存服务密钥 |
+| [backend/src/modules/workforce/application/schedule.ts](../../backend/src/modules/workforce/application/schedule.ts) 和 [backend/src/modules/tools/registry.ts](../../backend/src/modules/tools/registry.ts) | 周期执行、外部工具白名单和一次性确认 |
 | [scripts/build.mjs](../../scripts/build.mjs) | 本地离线版打包与依赖许可 |
 | [tests](../../tests) | 模型单测、打包后界面及场景交互测试 |
 

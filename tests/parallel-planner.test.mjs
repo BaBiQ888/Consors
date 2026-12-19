@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { tools70 } from '../backend/modules/employees/application/messages.mjs'
-import { decide71 } from '../backend/modules/employees/application/planner.mjs'
+import { tools70 } from '../backend/dist/modules/employees/application/messages.js'
+import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
 
 const name = 'request_reviews'
 const read = {

@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { openCloud } from '../backend/modules/organization/application/station.mjs'
+import { openCloud } from '../backend/dist/modules/organization/application/station.js'
 
 const draft = {
   title: '未公开活动',

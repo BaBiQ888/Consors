@@ -1,9 +1,9 @@
 // The web process owns presentation. Send only approved JSON requests to a fixed
 // loopback service. Identity for workers, SDKs and billing callbacks never uses this bridge.
 import { request } from 'node:http'
-import { parseBounded, readBounded } from '../../shared/contracts/bytes.mjs'
-import { api } from '../../shared/contracts/api.mjs'
-import { renderPage } from '../../shared/contracts/session.mjs'
+import { parseBounded, readBounded } from '../../shared/dist/contracts/bytes.js'
+import { api } from '../../shared/dist/contracts/api.js'
+import { renderPage } from '../../shared/dist/contracts/session.js'
 const sessionLimit = 256 * 1024
 const routes = new Set(Object.values(api).filter((p) => p !== api.worker && p !== api.webhook && p !== api.openWork))
 const safe = {

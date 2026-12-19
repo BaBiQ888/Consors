@@ -2,11 +2,11 @@
 
 ## 员工能看到什么
 
-[员工服务](../../backend/modules/employees/runtime.ts)把 `inspect_team` 注册到当前工具目录。模型可以选择查看同事、直接处理或求助。发现同事不触发派工，也不增加可用轮次。是否需要合作、联系谁、如何回应，仍由员工结合目标和最新观察决定。
+[员工服务](../../backend/src/modules/employees/runtime.ts)把 `inspect_team` 注册到当前工具目录。模型可以选择查看同事、直接处理或求助。发现同事不触发派工，也不增加可用轮次。是否需要合作、联系谁、如何回应，仍由员工结合目标和最新观察决定。
 
-[发现工具](../../backend/modules/employees/application/team-discovery.ts)只接受空对象。读操作按当前工作单授权，调用方不能传入公司、项目、员工编号或其他查询条件。仅在模型任务和至少两人已获授权时开放。受邀员工确认接受后才能使用。单人计划、离线演练和未回应的邀请无法通过这个入口读取其他员工信息。
+[发现工具](../../backend/src/modules/employees/application/team-discovery.ts)只接受空对象。读操作按当前工作单授权，调用方不能传入公司、项目、员工编号或其他查询条件。仅在模型任务和至少两人已获授权时开放。受邀员工确认接受后才能使用。单人计划、离线演练和未回应的邀请无法通过这个入口读取其他员工信息。
 
-返回值是按本单授权顺序排列的成员数组。每位成员只含编号、姓名、岗位、部分能力名称、`available` 和 `work`。若能力名称未列全，另有 `moreCapabilities: true`。与[原通信工具](../../backend/modules/employees/application/messages.ts)共用名册和祖先检查。`available` 表示允许联系，同事仍可能正在工作。本人、等待本人回信的上级以及已达协作深度限制时的同事都不可联系。
+返回值是按本单授权顺序排列的成员数组。每位成员只含编号、姓名、岗位、部分能力名称、`available` 和 `work`。若能力名称未列全，另有 `moreCapabilities: true`。与[原通信工具](../../backend/src/modules/employees/application/messages.ts)共用名册和祖先检查。`available` 表示允许联系，同事仍可能正在工作。本人、等待本人回信的上级以及已达协作深度限制时的同事都不可联系。
 
 | 工作数字段 | 范围 |
 | --- | --- |
@@ -21,7 +21,7 @@
 ## 可见性与调用复查
 
 1. 目录生成和执行均按在册员工、模型权限、任务身份及父子关系复核。若人员已离开授权范围，停止提供该工具。执行时校验待处理调用编号，重放同一编号也会根据当前状态重新核对，不复用过期结果。
-2. `visibleWork(company, tasks)` 接收同一根单的任务组。它复用[邀请回执](../../backend/modules/employees/application/invitation-journal.ts)、[原有分工](../../backend/modules/employees/application/plan-journal.ts)及[未转交分支](../../backend/modules/employees/domain/turns.ts)的校验，剔除被替换或未转交的分支及其后代。员工计数与[原入口](../../backend/modules/employees/application/entry.ts)使用同一范围。已产生的轮次和费用仍按全部调用核对。
+2. `visibleWork(company, tasks)` 接收同一根单的任务组。它复用[邀请回执](../../backend/src/modules/employees/application/invitation-journal.ts)、[原有分工](../../backend/src/modules/employees/application/plan-journal.ts)及[未转交分支](../../backend/src/modules/employees/domain/turns.ts)的校验，剔除被替换或未转交的分支及其后代。员工计数与[原入口](../../backend/src/modules/employees/application/entry.ts)使用同一范围。已产生的轮次和费用仍按全部调用核对。
 3. 只投影数字与必要名册字段。任务编号、分项名、目标、原文、他人回信、个人偏好、记忆、模型配置、插件正文与工具参数均不随发现结果交给模型。实际邀请与答复按各自的版本和授权独立核验。
 
 ## 资源与验证

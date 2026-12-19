@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { html, run, wait } from './browser-fixture.mjs'
-import { localHandler } from '../backend/bootstrap/handler.mjs'
-import { config, createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { openCloud } from '../backend/modules/organization/application/station.mjs'
-import { openEnterprise } from '../backend/modules/organization/application/enterprise.mjs'
-import { launchInput } from '../backend/generated/documents.mjs'
+import { localHandler } from '../backend/dist/bootstrap/handler.js'
+import { config, createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openCloud } from '../backend/dist/modules/organization/application/station.js'
+import { openEnterprise } from '../backend/dist/modules/organization/application/enterprise.js'
+import { launchInput } from '../backend/dist/generated/documents.js'
 
 const clock = () => 1800000000000
 const forbid = () => assert.fail('不应连接外部服务')

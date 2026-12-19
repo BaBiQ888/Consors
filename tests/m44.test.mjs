@@ -8,8 +8,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
-import { config, createHandler } from '../backend/http/gateway.mjs'
-import { createRuntime, selfTest } from '../backend/modules/tools/runtime.mjs'
+import { config, createHandler } from '../backend/dist/http/gateway.js'
+import { createRuntime, selfTest } from '../backend/dist/modules/tools/runtime.js'
 
 const m = await load('frontend/modules/tools/application/runtime.ts')
 const base = (language = 'python') => ({ language, ...m.example(language), files: [m.initial] })
@@ -43,7 +43,7 @@ test('M44 · self-test via a symlink reports invalid images instead of silently 
   const dir = await mkdtemp(join(tmpdir(), 'consors-entry44-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const alias = join(dir, 'runtime.mjs')
-  await symlink(new URL('../backend/modules/tools/runtime.mjs', import.meta.url), alias)
+  await symlink(new URL('../backend/dist/modules/tools/runtime.js', import.meta.url), alias)
   // Reject both image names during validation, before any Docker command.
   const child = spawnSync(process.execPath, [alias, '--self-test'], {
     cwd: dir,

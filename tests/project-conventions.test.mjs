@@ -30,10 +30,10 @@ test('维护入口 · 默认仅列出帮助，启动和专项验收映射到独�
   const targets = {
     dev: 'scripts/develop.mjs',
     frontend: 'frontend/start.mjs',
-    backend: 'backend/start.mjs --api-only',
-    start: 'backend/start.mjs --open',
-    tools: 'backend/start.mjs --tools --open',
-    cloud: 'backend/start.mjs --cloud --open',
+    backend: 'backend/dist/start.js --api-only',
+    start: 'backend/dist/start.js --open',
+    tools: 'backend/dist/start.js --tools --open',
+    cloud: 'backend/dist/start.js --cloud --open',
   }
   for (const name of [
     'harness',
@@ -62,8 +62,8 @@ test('维护入口 · 分包只列实际入口，文件和正则原样交给单�
   t.after(() => rmSync(root, { recursive: true, force: true }))
   writeFileSync(join(root, 'Makefile'), read('Makefile'))
   const run = (...args) => make('-C', root, ...args)
-  mkdirSync(join(root, 'backend'))
-  writeFileSync(join(root, 'backend/start.mjs'), '')
+  mkdirSync(join(root, 'backend/dist'), { recursive: true })
+  writeFileSync(join(root, 'backend/dist/start.js'), '')
   const help = run().stdout
   assert.match(help, /backend/)
   assert.doesNotMatch(help, /frontend|check-harness|test|dev/)
@@ -107,7 +107,7 @@ test('协作规范 · 空范围、多个文件、通配符和透传运行参数�
   assert.equal(scripts.pretest, undefined)
   for (const cmd of Object.values(scripts)) {
     for (const [, path] of cmd.matchAll(
-      /\bnode (?:--[\w-]+ )*((?:scripts|server|frontend|backend)\/[\w./-]+\.mjs)/g,
+      /\bnode (?:--[\w-]+ )*((?:scripts|server|frontend|backend)\/[\w./-]+\.m?js)/g,
     ))
       assert.ok(existsSync(path), path)
   }

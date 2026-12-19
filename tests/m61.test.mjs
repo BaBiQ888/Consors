@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { open61, selfTest61 } from '../backend/modules/organization/billing.mjs'
+import { open61, selfTest61 } from '../backend/dist/modules/organization/billing.js'
 import { load } from './load.mjs'
 
 const { csv61, estimate61, hostedURL61 } = await load('frontend/modules/organization/application/billing.ts')

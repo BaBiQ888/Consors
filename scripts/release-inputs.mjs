@@ -3,9 +3,10 @@ import { join } from 'node:path'
 
 // Keep the split-package smoke test on the same file list as the release.
 const transportContracts = [
-  'shared/contracts/api.mjs',
-  'shared/contracts/bytes.mjs',
-  'shared/contracts/session.mjs',
+  'shared/package.json',
+  'shared/dist/contracts/api.js',
+  'shared/dist/contracts/bytes.js',
+  'shared/dist/contracts/session.js',
 ]
 export const frontendFiles = [
   'Makefile',
@@ -16,11 +17,11 @@ export const frontendFiles = [
 ]
 export const backendContracts = [
   ...transportContracts,
-  'shared/contracts/agent-runtime.mjs',
-  'shared/contracts/experience.mjs',
-  'shared/contracts/memory.mjs',
-  'shared/contracts/work-status.mjs',
-  'shared/contracts/work-order.mjs',
+  'shared/dist/contracts/agent-runtime.js',
+  'shared/dist/contracts/experience.js',
+  'shared/dist/contracts/memory.js',
+  'shared/dist/contracts/work-status.js',
+  'shared/dist/contracts/work-order.js',
 ]
 
 // Explicit entries may have a symlinked parent even if the final file is regular.

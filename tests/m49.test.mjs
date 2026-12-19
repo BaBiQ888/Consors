@@ -4,7 +4,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { build } from 'esbuild'
 import { EventEmitter } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createDynamic, selfTest } from '../backend/modules/tools/browser.mjs'
+import { createDynamic, selfTest } from '../backend/dist/modules/tools/browser.js'
 import { load } from './load.mjs'
 
 const api = await load('frontend/modules/tools/application/dynamicBrowser.ts')

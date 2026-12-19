@@ -8,9 +8,9 @@
 
 ## 入口与依赖
 
-- [恢复服务](../../backend/modules/employees/application/recovery.ts)组装[员工行仓库](../../backend/modules/employees/adapters/employee-rows.ts)、[正文存取](../../backend/modules/employees/adapters/work-payloads.ts)、[来源索引](../../backend/modules/employees/adapters/entry-index.ts)和[工作状态](../../backend/modules/employees/adapters/work-status.ts)。驱动差异封装在 [SQLite](../../backend/modules/employees/adapters/sqlite.ts) 及 [PostgreSQL](../../backend/modules/employees/adapters/postgres.ts) 适配器。
-- [来源卡片](../../backend/modules/employees/application/entry.ts)按[分支可见性](../../backend/modules/employees/application/team-discovery.ts)聚合。应用层生成投影，仓库负责差量写和有序读取。旧存储替身仍可使用 M81 查询路径。
-- [文件工作区](../../backend/modules/tools/workspace-store.ts)保留版本及配额规则。[迁移入口](../../scripts/storage-import.mjs)复用[版本检查](../../backend/infrastructure/storage/sqlite-version.ts)与[跨版本事务](../../backend/infrastructure/storage/database.ts)。[探针](../../scripts/check-work-storage.mjs)不接受业务数据库地址。
+- [恢复服务](../../backend/src/modules/employees/application/recovery.ts)组装[员工行仓库](../../backend/src/modules/employees/adapters/employee-rows.ts)、[正文存取](../../backend/src/modules/employees/adapters/work-payloads.ts)、[来源索引](../../backend/src/modules/employees/adapters/entry-index.ts)和[工作状态](../../backend/src/modules/employees/adapters/work-status.ts)。驱动差异封装在 [SQLite](../../backend/src/modules/employees/adapters/sqlite.ts) 及 [PostgreSQL](../../backend/src/modules/employees/adapters/postgres.ts) 适配器。
+- [来源卡片](../../backend/src/modules/employees/application/entry.ts)按[分支可见性](../../backend/src/modules/employees/application/team-discovery.ts)聚合。应用层生成投影，仓库负责差量写和有序读取。旧存储替身仍可使用 M81 查询路径。
+- [文件工作区](../../backend/src/modules/tools/workspace-store.ts)保留版本及配额规则。[迁移入口](../../scripts/storage-import.mjs)复用[版本检查](../../backend/src/infrastructure/storage/sqlite-version.ts)与[跨版本事务](../../backend/src/infrastructure/storage/database.ts)。[探针](../../scripts/check-work-storage.mjs)不接受业务数据库地址。
 
 ## 数据与接口
 
@@ -24,7 +24,7 @@
 
 ## 关键流程与设计取舍
 
-1. 先验证业务状态并折叠[协作原文](../../backend/modules/employees/adapters/review-sources.ts)，然后在同一事务内更新会话、移除标记、正文、快照和两个投影。引用清单绑定空间、根单、任务、员工与字段位置。恢复时先核对正文，再还原协作引用并验证历史与回执。[正文设计](../../docs/architecture/work-payloads.md)列出旧字段兼容和解压上限。
+1. 先验证业务状态并折叠[协作原文](../../backend/src/modules/employees/adapters/review-sources.ts)，然后在同一事务内更新会话、移除标记、正文、快照和两个投影。引用清单绑定空间、根单、任务、员工与字段位置。恢复时先核对正文，再还原协作引用并验证历史与回执。[正文设计](../../docs/architecture/work-payloads.md)列出旧字段兼容和解压上限。
 2. 来源版本未变时只读修订。版本变化后定向查[来源索引](../../docs/architecture/entry-index.md)，不带回私有历史或待审批参数。投影跟随事务更新，启动时逐列复核。仅合计溢出的旧单保留错误标记，命中该单的查询提示核对。单项用量非法仍拒绝持久化。
 3. [文件仓储](../../docs/architecture/file-storage.md)只取目标版本的引用及唯一正文。改变引用时先建立新引用再清理过期版本，避免误删仍共用的内容。授权和逐文件校验保留。
 4. 新索引会增加小库空间和写入成本。当前完整执行仍按空间恢复受限工作树，未新增常驻正文缓存，也未将冷历史独立归档。用[同量基线](../../docs/architecture/storage-probe.md)分别观察完整更新、来源页、状态页、条件命中与收尾资源，不用单个数字外推生产容量。

@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { importStorage } from '../scripts/storage-import.mjs'
-import { options, services } from '../backend/bootstrap/services.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { options, services } from '../backend/dist/bootstrap/services.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 export async function verifyTransfer(db, prefix, serviceDatabase) {
   const directory = mkdtempSync(join(tmpdir(), 'consors-transfer-'))

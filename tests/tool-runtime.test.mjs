@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { setImmediate as tick } from 'node:timers/promises'
-import { toolName69 } from '../backend/modules/employees/application/tools.mjs'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
+import { toolName69 } from '../backend/dist/modules/employees/application/tools.js'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import { call, fixture, people, settings } from './work-order-fixture.mjs'
 
 const grant = (kind, item, owner) => ({ id: kind + ':' + item.id, kind, item, owners: [owner] })

@@ -18,8 +18,7 @@
     "noEmit": true
   },
   "include": [
-    "**/*.ts",
-    "generated/*.d.mts",
+    "src/**/*.ts",
     "../shared/contracts/agent-runtime.ts",
     "../shared/contracts/bytes.ts",
     "../shared/contracts/api.ts",

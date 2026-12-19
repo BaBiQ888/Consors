@@ -11,5 +11,6 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["frontend", "shared"]
+  "include": ["frontend", "shared"],
+  "exclude": ["shared/dist"]
 }

@@ -1,4 +1,5 @@
-import { boundedJson, discard } from '../../../shared/contracts/bytes.mjs'
+import { record } from '../../../shared/contracts/agent-runtime'
+import { boundedJson, discard } from '../../../shared/contracts/bytes'
 import type { Generator, ModelInfo } from '../../../shared/domain/employees/pi'
 import type { checkModel } from '../../../shared/domain/quality/modelCheck'
 import { modelInfo, post } from './http'
@@ -30,9 +31,15 @@ export const invoke: Generator = async (input, signal) => {
     throw Error(signal.aborted ? '执行已停止' : '无法连接本机服务，请确认启动窗口仍在运行。')
   }
   const result = await boundedJson(response, 1024 * 1024, signal)
-  if (!response.ok) throw Error(result.error || '模型请求未成功')
-  if (!result.body?.trim()) throw Error('模型没有返回正文，请重试')
-  return result
+  if (!response.ok) {
+    const error = record(result) && typeof result.error === 'string' && result.error
+    throw Error(error || '模型请求未成功')
+  }
+  if (!record(result) || typeof result.body !== 'string' || !result.body.trim())
+    throw Error('模型没有返回正文，请重试')
+  const usage = record(result.usage) ? result.usage : {}
+  const count = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : null
+  return { body: result.body, usage: { input: count(usage.input), output: count(usage.output) } }
 }
 
 export function modelCheck(

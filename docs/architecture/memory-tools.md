@@ -1,6 +1,6 @@
 # M79 员工怎样使用长期记忆
 
-[模块设计](../../specs/079-m79/plan.md) · [目录与读工具](../../backend/modules/employees/application/memory-tools.ts) · [预算和发送边界](../../backend/modules/employees/adapters/models.ts) · [专项用例](../../tests/memory-tools.test.mjs)
+[模块设计](../../specs/079-m79/plan.md) · [目录与读工具](../../backend/src/modules/employees/application/memory-tools.ts) · [预算和发送边界](../../backend/src/modules/employees/adapters/models.ts) · [专项用例](../../tests/memory-tools.test.mjs)
 
 ## 谁决定查阅
 
@@ -21,11 +21,11 @@
 
 ## 每轮执行、失效与恢复
 
-1. [运行时](../../backend/modules/employees/runtime.ts)在统一工具目录注册只读工具。[调度器](../../backend/modules/employees/application/scheduler.ts)按本人当前会话和[整组剩余轮次](../../backend/modules/employees/application/loop-state.ts)筛选可用工具，从决策副本移除长期记忆授权引用。
+1. [运行时](../../backend/src/modules/employees/runtime.ts)在统一工具目录注册只读工具。[调度器](../../backend/src/modules/employees/application/scheduler.ts)按本人当前会话和[整组剩余轮次](../../backend/src/modules/employees/application/loop-state.ts)筛选可用工具，从决策副本移除长期记忆授权引用。
 2. 预算适配器按客户端和公司派生的空间、员工、会话读取标题索引，校验所授权的版本。只有本任务存在符合格式、编号唯一且序号不重复的成功回执，才按需获取对应摘要。调用号、来源、版本、授权列表和记忆主键不会进入模型输入。
-3. [规划器](../../backend/modules/employees/application/planner.ts)把标题与获准正文当作低信任数据。系统提示只含固定规则，要求依照新证据核对、不得转发隐私或扩大权限。准备好请求后，在计费登记和模型发送前再次核对目录版本及顺序。若权限已变，停止本轮发送。提示无法保证模型不复述已获准的内容。
+3. [规划器](../../backend/src/modules/employees/application/planner.ts)把标题与获准正文当作低信任数据。系统提示只含固定规则，要求依照新证据核对、不得转发隐私或扩大权限。准备好请求后，在计费登记和模型发送前再次核对目录版本及顺序。若权限已变，停止本轮发送。提示无法保证模型不复述已获准的内容。
 4. 员工选择工具时，平台再次校验工具目录、当前调用号、精确参数、共享余量和真实目录范围。读取执行器仅核对标题索引，正文在后续模型决策时读取。工具回执与工作快照一起保存，重启后可据此重建观察。仅有错误、恢复事件、冲突编号或残缺回执时不补读正文，员工仍可根据当前证据继续。
-5. [记忆命令](../../backend/modules/employees/application/memory-commands.ts)先停止受影响的在途工作，再更正或遗忘。已发出的请求无法追回。若外部结果不明，先人工核对，禁止自动重发。
+5. [记忆命令](../../backend/src/modules/employees/application/memory-commands.ts)先停止受影响的在途工作，再更正或遗忘。已发出的请求无法追回。若外部结果不明，先人工核对，禁止自动重发。
 
 ## 资源、回退与验证
 

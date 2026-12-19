@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { renderPage } from '../shared/contracts/session.mjs'
+import { renderPage } from '../shared/dist/contracts/session.js'
 import { load } from './load.mjs'
 
 const { readEntry, verifyAccepted, updateEntry, supportsEntries } = await load(

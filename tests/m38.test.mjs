@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { load } from './load.mjs'
-import { handleEmbeddings } from '../backend/modules/tools/embeddings.mjs'
+import { handleEmbeddings } from '../backend/dist/modules/tools/embeddings.js'
 
 import { run, wait, html } from './browser-fixture.mjs'
-import { config as settings, createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config as settings, createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
 const [m, kb, h, agent] = await Promise.all(
   ['shared/domain/office/model.ts', 'shared/domain/knowledge/library.ts', 'frontend/modules/knowledge/application/retrieval.ts', 'shared/domain/employees/agent.ts'].map((f) => load(f)),

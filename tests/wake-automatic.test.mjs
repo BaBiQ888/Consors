@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { toolName69 } from '../backend/modules/employees/application/tools.mjs'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
+import { toolName69 } from '../backend/dist/modules/employees/application/tools.js'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import { call, fixture, people, replies, settings } from './work-order-fixture.mjs'
 
 function order(id, owner = 'lin', grants = []) {

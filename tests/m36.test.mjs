@@ -5,8 +5,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { load } from './load.mjs'
-import { handleBrowser } from '../backend/modules/tools/research.mjs'
-import { config, createHandler } from '../backend/http/gateway.mjs'
+import { handleBrowser } from '../backend/dist/modules/tools/research.js'
+import { config, createHandler } from '../backend/dist/http/gateway.js'
 
 const origin = 'https://catalog.example.org'
 const env = { CONSORS_BROWSER_ORIGINS: origin }

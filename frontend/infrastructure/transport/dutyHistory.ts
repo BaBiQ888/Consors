@@ -1,4 +1,4 @@
-import { discard } from '../../../shared/contracts/bytes.mjs'
+import { discard } from '../../../shared/contracts/bytes'
 import { identity } from './client'
 import { post } from './http'
 

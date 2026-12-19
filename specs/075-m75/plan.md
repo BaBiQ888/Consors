@@ -11,9 +11,9 @@
 | 层 | 职责与实现 |
 | --- | --- |
 | 工作台 | [会话与授权](../../frontend/modules/employees/views/HarnessDesk.tsx)、[个人经验面板](../../frontend/modules/employees/views/ExperienceDesk.tsx)、[按人加载](../../frontend/modules/employees/hooks/useExperience.ts)、[工作单类型](../../frontend/modules/employees/hooks/harnessClient.ts)消费服务返回的事实，区分有权读取和实际调用。 |
-| 共享契约与领域 | [文字与来源](../../shared/contracts/experience.ts)、[领域校验](../../backend/modules/employees/domain/experience.ts)、[准入](../../backend/modules/employees/domain/orders.ts)与[授权签名](../../backend/modules/employees/domain/turns.ts)处理人员、单据、角色和有效范围。 |
-| 应用 | [命令](../../backend/modules/employees/application/commands.ts)分派到[经验服务](../../backend/modules/employees/application/experience-commands.ts)。[工具](../../backend/modules/employees/application/experience-tools.ts)经[目录](../../backend/modules/employees/application/tool-directory.ts)接入[运行时](../../backend/modules/employees/runtime.ts)。[调度器](../../backend/modules/employees/application/scheduler.ts)控制回合，[规划器](../../backend/modules/employees/application/planner.ts)组织可见观察。 |
-| 适配与持久化 | [模型请求](../../backend/modules/employees/adapters/models.ts)、[请求协议](../../backend/modules/employees/adapters/decision-model.ts)、[看板投影](../../backend/modules/employees/adapters/board.ts)、[恢复](../../backend/modules/employees/application/recovery.ts)、[数据库入口](../../backend/modules/employees/adapters/sqlite.ts)、[经验表](../../backend/modules/employees/adapters/experience.ts)分别处理协议和存储。 |
+| 共享契约与领域 | [文字与来源](../../shared/contracts/experience.ts)、[领域校验](../../backend/src/modules/employees/domain/experience.ts)、[准入](../../backend/src/modules/employees/domain/orders.ts)与[授权签名](../../backend/src/modules/employees/domain/turns.ts)处理人员、单据、角色和有效范围。 |
+| 应用 | [命令](../../backend/src/modules/employees/application/commands.ts)分派到[经验服务](../../backend/src/modules/employees/application/experience-commands.ts)。[工具](../../backend/src/modules/employees/application/experience-tools.ts)经[目录](../../backend/src/modules/employees/application/tool-directory.ts)接入[运行时](../../backend/src/modules/employees/runtime.ts)。[调度器](../../backend/src/modules/employees/application/scheduler.ts)控制回合，[规划器](../../backend/src/modules/employees/application/planner.ts)组织可见观察。 |
+| 适配与持久化 | [模型请求](../../backend/src/modules/employees/adapters/models.ts)、[请求协议](../../backend/src/modules/employees/adapters/decision-model.ts)、[看板投影](../../backend/src/modules/employees/adapters/board.ts)、[恢复](../../backend/src/modules/employees/application/recovery.ts)、[数据库入口](../../backend/src/modules/employees/adapters/sqlite.ts)、[经验表](../../backend/src/modules/employees/adapters/experience.ts)分别处理协议和存储。 |
 
 ## 数据与接口
 
@@ -49,4 +49,4 @@ SQLite 新表以空间、员工和来源为复合主键，外键指向既有员�
 
 ## 与 M76 工作状态的关系
 
-原工作来源不代替经验确认或授权。每轮只读取本人获准的经验，状态列表不携带经验正文。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/planner.ts)与[复验用例](../../tests/experience-runtime.test.mjs)。
+原工作来源不代替经验确认或授权。每轮只读取本人获准的经验，状态列表不携带经验正文。见[统一设计](../076-m76/plan.md)、[实现](../../backend/src/modules/employees/application/planner.ts)与[复验用例](../../tests/experience-runtime.test.mjs)。

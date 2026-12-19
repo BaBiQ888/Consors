@@ -1,6 +1,6 @@
 # M83 员工工具目录与提供方契约
 
-[运行时装配](../../backend/modules/employees/runtime.ts) · [目录](../../backend/modules/employees/application/tool-directory.ts) · [领域规则](../../backend/modules/employees/domain/tool-contract.ts) · [替换测试](../../tests/tool-directory.test.mjs)
+[运行时装配](../../backend/src/modules/employees/runtime.ts) · [目录](../../backend/src/modules/employees/application/tool-directory.ts) · [领域规则](../../backend/src/modules/employees/domain/tool-contract.ts) · [替换测试](../../tests/tool-directory.test.mjs)
 
 员工每轮根据工作目标、当前观察和可用工具选择下一步。目录只负责判断“当前可以做什么”。工作单授权、记忆归属、审批、预算和回执仍由各自的服务检查。受邀员工接受前使用单独的消息目录，只能回应邀请或求助。技能正文与工具返回均为低信任资料，不能登记新工具或扩大权限。
 
@@ -20,13 +20,13 @@
 | experience | read 或 collaboration | none | 读取经验属于 read，提议归 collaboration，需用户另行确认才会保存为经验 |
 | team | read 或 collaboration | none | 查看员工名册和本单工作摘要属于 read，发出请求或回应属于 collaboration |
 
-内置定义默认版本为 `1`。版本为 1 至 64 个 ASCII 字符，以字母或数字开头，其余可包含字母、数字、点、下划线、加号和连字符。[M69](../../backend/modules/employees/application/tools.ts)为插件、技能和 MCP 的工具名加入定义摘要，技能和 MCP 的版本为 `def-` 加摘要。平台按 `validToolVersion` 和 `toolRisk` 生成条目并复核[用量记录](../../backend/modules/employees/domain/tool-audit.ts)。旧平台内置提供方只声明名称和类型时按无参处理。
+内置定义默认版本为 `1`。版本为 1 至 64 个 ASCII 字符，以字母或数字开头，其余可包含字母、数字、点、下划线、加号和连字符。[M69](../../backend/src/modules/employees/application/tools.ts)为插件、技能和 MCP 的工具名加入定义摘要，技能和 MCP 的版本为 `def-` 加摘要。平台按 `validToolVersion` 和 `toolRisk` 生成条目并复核[用量记录](../../backend/src/modules/employees/domain/tool-audit.ts)。旧平台内置提供方只声明名称和类型时按无参处理。
 
 ## 每次调用都要复查
 
 1. 发现时按任务重新列出工具。相同名称、保留名、错误类型或超限会使整个目录不可用。只复制公开字段，重新解析参数定义并移除默认值、示例和外部模式标识。提供方之后修改声明不会改变该轮快照。
-2. 执行时重新解析当前目录，与调度器传入的 `options.expected` 对照。权限、版本、风险、说明或参数有变化都不能继续使用先前的决定。外部动作必须持有调度器校验后的本次 `options.approved`。调用参数里的同名字段无权批准。审批签名、在途撤权及未知回执由[运行时](../../backend/modules/employees/application/scheduler.ts)和传输层负责。
-3. `execute(state, task, call, options)` 可返回字符串或 Promise。普通工具使用[受限参数规则](../../backend/modules/employees/domain/schema.ts)。团队动作使用同步 `interact`，在暂存的工作树内校验收件人、参数及版本，连同回复一次提交。调用路径不可互换。异步团队回执无法提交。
+2. 执行时重新解析当前目录，与调度器传入的 `options.expected` 对照。权限、版本、风险、说明或参数有变化都不能继续使用先前的决定。外部动作必须持有调度器校验后的本次 `options.approved`。调用参数里的同名字段无权批准。审批签名、在途撤权及未知回执由[运行时](../../backend/src/modules/employees/application/scheduler.ts)和传输层负责。
+3. `execute(state, task, call, options)` 可返回字符串或 Promise。普通工具使用[受限参数规则](../../backend/src/modules/employees/domain/schema.ts)。团队动作使用同步 `interact`，在暂存的工作树内校验收件人、参数及版本，连同回复一次提交。调用路径不可互换。异步团队回执无法提交。
 4. 在调用前和取回结果时检查取消信号。调度器按工作修订、调用编号与授权复核回执后才进入下一轮。外部请求发出后结果不明，转人工核账，禁止自动重发。
 
 ## 上限和失败语义

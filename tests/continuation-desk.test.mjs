@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
-import { config, gatewayPage } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { config, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 
 async function until(check) {
   for (let n = 0; n < 250; n++) {

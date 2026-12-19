@@ -213,8 +213,8 @@ test('M13 React 面板经本机 SQLite 值班服务调用不同员工的配置�
     await Promise.all([
       import('jsdom'),
       import('esbuild'),
-      import('../backend/modules/workforce/application/duty.mjs'),
-      import('../backend/http/gateway.mjs'),
+      import('../backend/dist/modules/workforce/application/duty.js'),
+      import('../backend/dist/http/gateway.js'),
     ])
   const { c, editor } = setup()
   editor.agent = { ...a.defaults(), model: 'editor-2', system: '写清负责人' }

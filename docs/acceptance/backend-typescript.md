@@ -4,6 +4,37 @@
 
 本次只修改实现与维护方式，保留 M 和 A 原有验收结论。环境为 macOS ARM64、Node.js 23.8.0、npm 10.4.0，使用临时目录、合成员工与受控服务，未连接真实模型。每次单独执行 npm run test:module -- 加下表的一行参数，文件并发为 1。重跑不重复计数。
 
+## 源码与运行产物分离 · 2026-12-19
+
+`backend/src/` 有 199 个模块和 4 份手写声明。8 个共享契约的源码保留在 `shared/contracts/`。Git 不再跟踪与源码同目录的 214 个 JavaScript 产物。`backend/dist/` 和 `shared/dist/` 均由构建生成。下文“全部后端业务迁移”记录的是目录调整前的验证结果。
+
+### 构建与分包
+
+- 用 `git checkout-index` 导出暂存源码到临时目录，复用已安装的锁定依赖，确认没有两处 dist 后运行 `npm run check`、`npm run build`。严格类型、516 个源模块、18 个接口、87 份计划和依赖索引均通过。单独运行 `npm run build:frontend` 与 `npm run check:package` 也通过，共核对 1,638 项打包输入。
+- 在临时副本执行 `node scripts/release.mjs` 并检查解压目录。前端包只带 3 个共享运行契约，没有后端。后端包带 199 个后端模块、3 个服务包和 8 个共享契约，没有后端源码、临时声明或验收包。完整包另带 4 个验收包。独立网页宿主与后端服务分别从压缩包加载，默认 API 端口匹配。
+- 源码包有 203 个后端 TypeScript 文件，没有后端或共享契约的 dist。解压后用同一组依赖重新执行 `npm run build`。`cmp` 核对页面，`diff -qr` 分别核对两处 dist，结果均一致。验证压缩包仅供临时检查，未发布。
+- 在临时副本改动一份共享契约产物、额外复制一份带生成标记的过期模块。`npm run check:backend` 以非零退出并列出两项，`npm run build:types` 修复契约并移除过期模块。没有改动工作区中的用户数据。
+- 原生递归监听在本机触发 EMFILE。开发入口改为每秒轮询源码元数据，排除 dist 和依赖。用临时的编译及服务进程替身复验首次启动、修改后停服、编译失败后等待、修复后重启和 SIGTERM 清理。未将该验证计为真实 HTTP 联调。
+
+### 分模块回归
+
+单独执行 `npm run test:module --` 加各行参数。42 项通过。双进程网络用例尝试监听 `127.0.0.1` 时收到 EPERM，未能验证真实进程间通信、凭据轮换及重启。未执行全量回归或启动实际部署。
+
+| 文件及可选过滤条件 | 通过 |
+| --- | ---: |
+| `tests/backend-types.test.mjs` | 4 |
+| `tests/architecture.test.mjs '^架构 · (静态\|模块索引)'` | 2 |
+| `tests/dependency-boundaries.test.mjs` | 1 |
+| `tests/project-conventions.test.mjs` | 5 |
+| `tests/design-index.test.mjs` | 3 |
+| `tests/transport-layers.test.mjs` | 9 |
+| `tests/gateway.test.mjs` | 6 |
+| `tests/runtime-gateway.test.mjs` | 4 |
+| `tests/m44.test.mjs '^M44 · self-test via'` | 1 |
+| `tests/team-deploy.test.mjs '^独立同步站 · 构建上下文'` | 1 |
+| `tests/release-inputs.test.mjs` | 3 |
+| `tests/split.test.mjs '^独立(进程 · 端口\|后端\|前端)'` | 3 |
+
 ## 全部后端业务迁移 · 2026-12-19
 
 原清单中的 132 个手写入口均已迁移，旧文件清单与例外逻辑已经删除。后端 199 个 TypeScript 模块和 8 个共享契约共生成 207 个同名 ESM 文件。类型声明不计入运行模块。backend/generated 下由共享入口单独打包的 7 个文件另行管理。原 132 个入口的 371 个导出名称逐一比对，没有缺失。对外路径与启动方式保留，值班内部的排期、周期与团队工厂改由入口注入仓储及模型依赖。

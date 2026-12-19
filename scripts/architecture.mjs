@@ -6,33 +6,37 @@ import { fileURLToPath } from 'node:url'
 import { isBuiltin } from 'node:module'
 import ts from 'typescript'
 import { isEntry } from './is-entry.mjs'
-import { api, localPaths, stationPaths } from '../shared/contracts/api.mjs'
+import { load } from './load-source.mjs'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
 const local = (path) => relative(root, path).split(sep).join('/')
 const read = (path) => readFileSync(resolve(root, path), 'utf8')
 const areas = ['frontend', 'shared', 'backend', 'sdk', 'examples']
+const registry = await load(resolve(root, 'shared/contracts/api.ts'))
+export const { api } = registry
+const { localPaths, stationPaths } = registry
 const routes = new Set(Object.values(api))
 const station = new Set(stationPaths)
 function files(dir) {
   return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((ent) => {
     const path = dir + '/' + ent.name
     if (ent.isSymbolicLink()) throw Error('运行目录不接受链接 ' + path)
-    if (ent.isDirectory()) return path === 'backend/generated' ? [] : files(path)
+    if (ent.isDirectory())
+      return ['backend/dist', 'shared/dist'].includes(path) || ent.name === 'node_modules'
+        ? []
+        : files(path)
     return /\.(?:tsx?|mjs|js)$/.test(path) ? [path] : []
   })
 }
-// Node consumers still import the public .mjs path. Trace the TypeScript source
-// for architecture, cycles and impact so generated mirrors never count twice.
+// Resolve runtime paths back to the files reviewed and indexed in source control.
 function sourcePath(file) {
-  if (file.endsWith('.mjs') && (file.startsWith('backend/') || file.startsWith('shared/contracts/'))) {
-    const source = file.slice(0, -4) + '.ts'
-    if (existsSync(resolve(root, source))) return source
-  }
   return file
+    .replace(/^backend\/dist\/(.+)\.js$/, 'backend/src/$1.ts')
+    .replace(/^shared\/dist\/contracts\/(.+)\.js$/, 'shared/contracts/$1.ts')
+    .replace(/^backend\/src\/generated\/([^/]+)\.(?:js|ts)$/, 'backend/src/generated/$1.d.ts')
 }
 function target(file, request) {
-  const raw = resolve(root, dirname(file), request)
+  const raw = resolve(root, sourcePath(local(resolve(root, dirname(file), request))))
   const path = [raw, raw + '.ts', raw + '.tsx', raw + '.mjs', raw + '.js'].find((p) =>
     existsSync(p),
   )
@@ -90,13 +94,13 @@ export function inspect(file, source, resolvePath = target) {
     if (
       ![tier, 'shared', 'vendor'].includes(targetTier) &&
       !(tier === 'examples' && targetTier === 'sdk') &&
-      !(file === sourcePath('backend/bootstrap/handler.mjs') && dest === 'scripts/check-market.mjs')
+      !(file === 'backend/src/bootstrap/handler.ts' && dest === 'scripts/check-market.mjs')
     )
       error(node, '不允许跨层引用 ' + dest)
     if (browser) {
       if (dest.startsWith('frontend/host/') || dest === 'frontend/start.mjs')
         error(node, '页面不能引用宿主')
-      if (!transport && ['shared/contracts/api.ts', 'shared/contracts/api.mjs'].includes(dest))
+      if (!transport && dest === 'shared/contracts/api.ts')
         error(node, '接口常量仅供 HTTP 传输层使用')
       if (
         file.startsWith('frontend/infrastructure/') &&
@@ -113,10 +117,10 @@ export function inspect(file, source, resolvePath = target) {
       if (core && /\/(?:adapters|persistence|infrastructure|providers|bootstrap)\//.test(dest))
         error(node, '业务规则和用例应通过端口注入适配器 ' + dest)
       if (
-        !file.startsWith('backend/http/') &&
-        !file.startsWith('backend/bootstrap/') &&
-        file !== sourcePath('backend/start.mjs') &&
-        dest.startsWith('backend/http/')
+        !file.startsWith('backend/src/http/') &&
+        !file.startsWith('backend/src/bootstrap/') &&
+        file !== 'backend/src/start.ts' &&
+        dest.startsWith('backend/src/http/')
       )
         error(node, '业务层不能反向导入 HTTP 网关')
       if (policy && !dest.includes('/domain/') && targetTier !== 'shared')
@@ -193,11 +197,11 @@ export function inspect(file, source, resolvePath = target) {
     )
       error(node, '共享模块不能直接读取浏览器存档')
     if (
-      (tier === 'frontend' || file.startsWith('backend/http/')) &&
+      (tier === 'frontend' || file.startsWith('backend/src/http/')) &&
       ts.isStringLiteralLike(node) &&
       node.text.startsWith('/api/')
     )
-      error(node, '请改用 shared/contracts/api.mjs 的接口常量')
+      error(node, '请改用 shared/contracts/api.ts 的接口常量')
     if (
       ts.isPropertyAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -241,7 +245,7 @@ export function graph() {
     runtimeEdges.set(f, runtime)
     for (const v of used) {
       if (f === 'frontend/infrastructure/transport/http.ts') front.add(v)
-      if (f === sourcePath('backend/http/routes.mjs')) gate.add(v)
+      if (f === 'backend/src/http/routes.ts') gate.add(v)
     }
     for (const v of refs) {
       if (!reverse.has(v)) reverse.set(v, new Set())
@@ -263,7 +267,11 @@ export function graph() {
   return { paths, reverse, edges, runtimeEdges }
 }
 export function impact(name, { paths, reverse }, catalog) {
-  const file = sourcePath(local(resolve(root, name)))
+  const requested = local(resolve(root, name))
+  // Accept paths from impact commands in issue reports predating the move.
+  const file = sourcePath(requested
+    .replace(/^backend\/(.+)\.mjs$/, 'backend/src/$1.ts')
+    .replace(/^shared\/contracts\/(.+)\.mjs$/, 'shared/contracts/$1.ts'))
   if (file.startsWith('..')) throw Error('找不到目录内的文件')
   if (!paths.includes(file) && !reverse.has(file) && !existsSync(resolve(root, file)))
     throw Error('找不到文件 ' + file)

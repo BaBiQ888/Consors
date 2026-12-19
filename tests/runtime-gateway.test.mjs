@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { options } from '../backend/bootstrap/services.mjs'
-import { createHandler } from '../backend/http/gateway.mjs'
-import { api } from '../shared/contracts/api.mjs'
+import { options } from '../backend/dist/bootstrap/services.js'
+import { createHandler } from '../backend/dist/http/gateway.js'
+import { api } from '../shared/dist/contracts/api.js'
 
 const identity = { client: 'a'.repeat(48), company: 'shop' }
 const sync = { version: 1, source: 'duty', command: { ...identity, action: 'sync' } }

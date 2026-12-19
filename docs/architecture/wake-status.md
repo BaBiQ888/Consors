@@ -12,11 +12,11 @@
 | 已领取 | 按实际阶段显示决策、工具执行、求助或交稿等状态 | 沿用各阶段原有计数 |
 | 到期求助、人工停止 | 分别按原有 help、stopped 规则处理 | blocked、stopped |
 
-[状态索引](../../backend/modules/employees/adapters/work-status.ts)写入[状态说明](../../backend/modules/employees/domain/work-status.ts)生成的有限内部状态码。工作表仍只向用户提供短字段，隐藏证据、员工填写的等待原因、订阅版本和事件编号。用户在员工后台才能查看等待原因。[同事发现](../../backend/modules/employees/application/team-discovery.ts)沿用原有的团队、分支版本和可见性检查，只统计本单获准的成员。工作数不能代替发起协作的授权检查。
+[状态索引](../../backend/src/modules/employees/adapters/work-status.ts)写入[状态说明](../../backend/src/modules/employees/domain/work-status.ts)生成的有限内部状态码。工作表仍只向用户提供短字段，隐藏证据、员工填写的等待原因、订阅版本和事件编号。用户在员工后台才能查看等待原因。[同事发现](../../backend/src/modules/employees/application/team-discovery.ts)沿用原有的团队、分支版本和可见性检查，只统计本单获准的成员。工作数不能代替发起协作的授权检查。
 
 ## 来源摘要与读取成本
 
-[来源查询](../../backend/modules/employees/application/entry.ts)在每份根单内复用邀请进度的可见分支集合。已改派或因撤权而未转交的分支及其后代不计入唤醒进度，历史费用仍计入整单。保留根单的实际阶段；待核账、待审批仍优先提示。响应按需附以下两项，每种最多一条。
+[来源查询](../../backend/src/modules/employees/application/entry.ts)在每份根单内复用邀请进度的可见分支集合。已改派或因撤权而未转交的分支及其后代不计入唤醒进度，历史费用仍计入整单。保留根单的实际阶段；待核账、待审批仍优先提示。响应按需附以下两项，每种最多一条。
 
 - `wake` 给出最早到期项的执行人 `owner`、事件种类 `kind`、截止时间 `expires`、静默标记 `quiet`、已收件标记 `received`，以及本单待唤醒项总数 `pending`。未收件和静默中的工作都计入总数。
 - `lastWake` 给出最近一次实际领取的 `owner`、`kind`、`at` 和 `delayMs`。耗时从收到事件算到领取，包含静默、排队与冷却时间。开始新一轮决策不等于已交稿。

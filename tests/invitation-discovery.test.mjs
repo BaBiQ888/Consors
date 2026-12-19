@@ -4,8 +4,8 @@ import {
   discoveryTools,
   inspectTeam,
   visibleWork,
-} from '../backend/modules/employees/application/team-discovery.mjs'
-import { interact70, reply70 } from '../backend/modules/employees/application/messages.mjs'
+} from '../backend/dist/modules/employees/application/team-discovery.js'
+import { interact70, reply70 } from '../backend/dist/modules/employees/application/messages.js'
 
 const call = { name: 'inspect_team', id: 'lookup', args: {} }
 const empty = { active: 0, waiting: 0, done: 0, blocked: 0, stopped: 0 }

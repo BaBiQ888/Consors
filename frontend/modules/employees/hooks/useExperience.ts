@@ -1,4 +1,4 @@
-import { isExperienceText, deliveredSource } from '../../../../shared/contracts/experience.mjs'
+import { isExperienceText, deliveredSource } from '../../../../shared/contracts/experience'
 import { useEffect, useRef, useState } from 'react'
 import { callHarness } from '../../platform/application/workspace'
 import type { Job68, Session68 } from './harnessClient'

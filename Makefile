@@ -4,7 +4,7 @@
 
 # Standalone archives carry only the entry points they can run.
 web := $(wildcard frontend/start.mjs)
-api := $(wildcard backend/start.mjs)
+api := $(wildcard backend/dist/start.js backend/src/start.ts)
 full := $(wildcard scripts/develop.mjs)
 source := $(wildcard scripts/test-module.mjs)
 checks := check-harness check-delivery check-market check-aftercare check-workflow check-agents check-collaboration
@@ -38,7 +38,7 @@ ifneq ($(full),)
 		'  check-collaboration  协作'
 endif
 ifneq ($(source),)
-	@printf '%s\n' '源码维护 · 首次使用先执行 npm ci' \
+	@printf '%s\n' '源码维护 · 首次使用先执行 npm ci 和 make build' \
 		'  build       构建网页、后端及验收产物' '  check       静态检查和设计校验' \
 		'  test        单模块回归，如 make test FILE=tests/split.test.mjs PATTERN=端口冲突' \
 		'  check-package  检查发布输入' '  pack        构建并生成本地压缩包'
@@ -60,7 +60,7 @@ migrate-db:
 endif
 .PHONY: backend
 backend:
-	node backend/start.mjs --api-only
+	node backend/dist/start.js --api-only
 endif
 
 ifneq ($(full),)
@@ -68,11 +68,11 @@ ifneq ($(full),)
 dev:
 	node scripts/develop.mjs
 start:
-	node backend/start.mjs --open
+	node backend/dist/start.js --open
 tools:
-	node backend/start.mjs --tools --open
+	node backend/dist/start.js --tools --open
 cloud:
-	node backend/start.mjs --cloud --open
+	node backend/dist/start.js --cloud --open
 $(checks):
 	node scripts/$@.mjs
 endif

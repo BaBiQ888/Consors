@@ -24,4 +24,4 @@ CEO 选择主管和本次可调度人员，由主管安排分工并汇报。跨�
 
 主管模型规划单独占一轮。按候选范围验证规划成功后才分派。每名员工沿用本人的会话，整单只预留一次模型预算。
 
-[实现](../../shared/application/runDelegation.ts) · [设计](../../docs/architecture/mission-turns.md) · [mission-turns.test.mjs](../../tests/mission-turns.test.mjs) · [服务端执行](../../backend/modules/workforce/application/duty.ts)
+[实现](../../shared/application/runDelegation.ts) · [设计](../../docs/architecture/mission-turns.md) · [mission-turns.test.mjs](../../tests/mission-turns.test.mjs) · [服务端执行](../../backend/src/modules/workforce/application/duty.ts)

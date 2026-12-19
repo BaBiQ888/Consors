@@ -1,13 +1,13 @@
 // Dry by default. Only a matching destination and explicit case authorize calls.
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { routeFor } from '../backend/providers/model-routes.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { routeFor } from '../backend/dist/providers/model-routes.js'
 import {
   checkModel,
   m30Steps as steps,
   m30Report as report,
   m30Cases as cases,
-} from '../backend/generated/worker.mjs'
+} from '../backend/dist/generated/worker.js'
 import { randomBytes } from 'node:crypto'
 
 async function main() {

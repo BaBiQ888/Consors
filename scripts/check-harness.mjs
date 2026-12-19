@@ -5,9 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
-import { config } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { config } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'consors-team-'))
 const scope = { client: randomBytes(24).toString('hex'), company: 'review' }

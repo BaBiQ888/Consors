@@ -15,19 +15,19 @@
 | 单人计数已到 JavaScript 安全整数上限 | 该员工不能开启新轮次。已确认的脚本发言可以按原编号去重 |
 | 旧档保留超过 576 个历史身份 | 升级保留原有记录，可继续使用旧会话。超限状态禁止继续增加身份 |
 
-[调度器](../../backend/modules/employees/application/scheduler.ts)在取得员工执行权、重读工作单后核对[容量规则](../../backend/modules/employees/domain/turns.ts)。这样即使等待期间其他入口先使用了最后一个名额，也能正常结束该单。[会话适配器](../../backend/modules/employees/adapters/sessions.ts)在事务内执行同一限制。底层持久化错误仍触发原有停机保护。
+[调度器](../../backend/src/modules/employees/application/scheduler.ts)在取得员工执行权、重读工作单后核对[容量规则](../../backend/src/modules/employees/domain/turns.ts)。这样即使等待期间其他入口先使用了最后一个名额，也能正常结束该单。[会话适配器](../../backend/src/modules/employees/adapters/sessions.ts)在事务内执行同一限制。底层持久化错误仍触发原有停机保护。
 
 ## 清除后的数据归属
 
 用户明确清除已结束的根工作单时，服务移除该单及其子单。保留其他工作单仍引用的执行者和团队成员配置，包括处于等待或待核对状态的工作单。移除已无引用的员工授权配置。长期会话、确认偏好和独立值班账本均保留。
 
-[SQLite 适配器](../../backend/modules/employees/adapters/sqlite.ts)将已清除单号写入 employee_removed。复合主键 (space, id) 同时支撑按空间和工作单编号的精确查询，以及删除整个空间时的级联定位。space 外键指向 employee_spaces，表采用 STRICT 和 WITHOUT ROWID。记录不含员工姓名、工作原文、工具、授权或收费数据。
+[SQLite 适配器](../../backend/src/modules/employees/adapters/sqlite.ts)将已清除单号写入 employee_removed。复合主键 (space, id) 同时支撑按空间和工作单编号的精确查询，以及删除整个空间时的级联定位。space 外键指向 employee_spaces，表采用 STRICT 和 WITHOUT ROWID。记录不含员工姓名、工作原文、工具、授权或收费数据。
 
 提交时只按当前编号做一次主键查找。清除时，工作单快照、单号记录和修订号一起提交。旧请求即使在重启后重放，也不能再次派工。单号按已清除工作单数量增长，仅删除整个对应空间时移除。若将来要设置过期时间，需先约定客户端可以重试旧编号的最长时限，否则裁掉旧编号可能导致重复执行与计费。
 
 ## 迁移与复验
 
-启动时，[恢复用例](../../backend/modules/employees/application/recovery.ts)在原有独占事务内读取旧内联会话或 0.74 已拆分的会话表。同时将旧快照的 removed 数组迁入编号表，压缩员工名单，重写不含数组的快照。迁移需要一次性读取旧数组，日常读取、轮询与执行不再加载这部分历史。任一空间迁移出错按原流程整体回滚。
+启动时，[恢复用例](../../backend/src/modules/employees/application/recovery.ts)在原有独占事务内读取旧内联会话或 0.74 已拆分的会话表。同时将旧快照的 removed 数组迁入编号表，压缩员工名单，重写不含数组的快照。迁移需要一次性读取旧数组，日常读取、轮询与执行不再加载这部分历史。任一空间迁移出错按原流程整体回滚。
 
 升级前停服并保留同一时点的完整数据目录备份。回退前保留本版新增数据，再使用升级前备份与对应程序恢复。旧程序无法识别独立的已清除编号表，切勿直接对升级后的库启动旧版本。
 

@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
-import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
 import { phases68 } from './harnessClient'
 

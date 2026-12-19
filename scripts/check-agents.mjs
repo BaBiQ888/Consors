@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { verifyAgents } from '../backend/generated/agent-verification.mjs'
-import { handleRecipe } from '../backend/modules/tools/recipes.mjs'
+import { verifyAgents } from '../backend/dist/generated/agent-verification.js'
+import { handleRecipe } from '../backend/dist/modules/tools/recipes.js'
 
 const passed = (message) => console.log('✓', message)
 async function calculate(values) {
@@ -15,7 +15,7 @@ async function calculate(values) {
 }
 try {
   await verifyAgents(calculate, passed)
-  console.log('智能体验收通过。自定义代码容器需另行运行 node backend/modules/tools/runtime.mjs --self-test。')
+  console.log('智能体验收通过。自定义代码容器需另行运行 node backend/dist/modules/tools/runtime.js --self-test。')
 } catch (error) {
   console.error('智能体验收未通过。', error.message)
   process.exitCode = 1

@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { fixture, key, people } from './work-order-fixture.mjs'
 import {
   acceptDelivery, deliveryVersion, priorDelivery,
-} from '../backend/modules/employees/domain/delivery-review.mjs'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+} from '../backend/dist/modules/employees/domain/delivery-review.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
 
 const initial = {
   op: 'submit',

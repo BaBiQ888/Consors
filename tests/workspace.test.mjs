@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
 import { run, wait, html } from './browser-fixture.mjs'
-import { config, createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config, createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
 const [model, demo, hr, business] = await Promise.all(
   ['shared/domain/office/model.ts', 'frontend/demos/operationsDemo.ts', 'shared/domain/office/talent.ts', 'shared/domain/organization/finance.ts'].map((k) => load(k)),

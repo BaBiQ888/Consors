@@ -4,7 +4,7 @@
 
 ## 构建与分模块检查
 
-测试入口不会自动构建。涉及单文件页面或 Node 执行模块时先独立运行 `npm run build`。请修改源文件后重建，避免手改生成的 HTML 和 `backend/generated/worker.mjs`。重建后重启服务并刷新页面。
+测试入口不会自动构建。涉及单文件页面或 Node 执行模块时先独立运行 `npm run build`。请修改源文件后重建，避免手改生成的 HTML 和 `backend/dist/generated/worker.js`。重建后重启服务并刷新页面。
 
 安装依赖后，在项目根目录检查类型、分层及设计索引。
 
@@ -29,7 +29,7 @@ make test FILE=tests/unified-sessions.test.mjs PATTERN='实际双端口'
 | `make check-market` 或 `node scripts/check-market.mjs` | 需要 Node.js 22.13 或更高版本。验证 Office 文件、组织隔离、节点接管、用量与模拟支付回调 |
 | `make check-aftercare` 或 `node scripts/check-aftercare.mjs` | 需要 Node.js 22.13 或更高版本。核验售后原句、插件自检、低预算漏项、错误条件、工作流恢复及本机基准对比 |
 | `make check-workflow` 或 `node scripts/check-workflow.mjs` | 使用内置数据和临时数据库验证汇总、改计划、改派与返工。在 Node 命令后追加 `--browser` 可从独立浏览器实测采集开始。需要 Node.js 22.13 或更新版本 |
-| `make check-agents` 或 `node scripts/check-agents.mjs` | 用虚构会展材料验证五个模块。需要 Node.js 22.13 或更新版本和 Python 3。自定义程序的 Docker 环境另用 `node backend/modules/tools/runtime.mjs --self-test` 检查 |
+| `make check-agents` 或 `node scripts/check-agents.mjs` | 用虚构会展材料验证五个模块。需要 Node.js 22.13 或更新版本和 Python 3。自定义程序的 Docker 环境另用 `node backend/dist/modules/tools/runtime.js --self-test` 检查 |
 | `make check-collaboration` 或 `node scripts/check-collaboration.mjs` | 用两个测试账号演练，临时数据库会在结束时清理。无需连接现有站点 |
 
 ## 重建示例

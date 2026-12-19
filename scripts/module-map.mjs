@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { graph } from './architecture.mjs'
+import { api, graph } from './architecture.mjs'
 import { isEntry } from './is-entry.mjs'
-import { api } from '../shared/contracts/api.mjs'
 
 const target = new URL('../docs/architecture/modules.md', import.meta.url)
 const boundaries = [
@@ -13,13 +12,13 @@ const boundaries = [
   ],
   ['frontend/infrastructure', '前端 · 传输', '发起获准的请求，处理会话切换、取消和迟到回执。'],
   ['frontend', '前端 · 宿主与通用逻辑', '托管页面、限制转发路径，组织通用事件和演练。'],
-  ['backend/http', '后端 · 协议', '校验来源、身份、请求体、路由和响应。'],
-  ['backend/modules/runtime', '后端 · 统一运行时', '命令分发、执行权、版本与回执核对。'],
-  ['backend/modules/employees', '后端 · 员工', '成员授权、决策互斥、委派、工具、异步回执及恢复。'],
-  ['backend/modules/workforce', '后端 · 值班', '值班任务、团队、日程、计量和共用账本。'],
-  ['backend/modules/organization', '后端 · 组织', '组织权限、同步、租约、订阅和支付通知。'],
-  ['backend/modules/tools', '后端 · 工具', '连接器、桌面、工作区、浏览器和运行环境。'],
-  ['backend/infrastructure', '后端 · 存储和资源接口', '数据库连接、版本、调度队列、检索与临时对象。'],
+  ['backend/src/http', '后端 · 协议', '校验来源、身份、请求体、路由和响应。'],
+  ['backend/src/modules/runtime', '后端 · 统一运行时', '命令分发、执行权、版本与回执核对。'],
+  ['backend/src/modules/employees', '后端 · 员工', '成员授权、决策互斥、委派、工具、异步回执及恢复。'],
+  ['backend/src/modules/workforce', '后端 · 值班', '值班任务、团队、日程、计量和共用账本。'],
+  ['backend/src/modules/organization', '后端 · 组织', '组织权限、同步、租约、订阅和支付通知。'],
+  ['backend/src/modules/tools', '后端 · 工具', '连接器、桌面、工作区、浏览器和运行环境。'],
+  ['backend/src/infrastructure', '后端 · 存储和资源接口', '数据库连接、版本、调度队列、检索与临时对象。'],
   ['backend', '后端 · 启动与用例装配', '资源生命周期、用例分派及模型适配。'],
   ['shared/contracts', '共享 · 契约', '路径、公开会话、材料、运行记录与引用。'],
   ['shared/domain', '共享 · 业务规则', '状态转换、约束、输入校验和可注入的决策逻辑。'],

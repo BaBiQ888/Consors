@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture, settings, people, call } from './work-order-fixture.mjs'
-import { toolDirectory } from '../backend/modules/employees/application/tool-directory.mjs'
+import { toolDirectory } from '../backend/dist/modules/employees/application/tool-directory.js'
 
 const order = {
   op: 'submit',

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { workOrders } from '../backend/modules/employees/application/commands.mjs'
+import { workOrders } from '../backend/dist/modules/employees/application/commands.js'
 import { call, fixture, people, settings } from './work-order-fixture.mjs'
-import { validMemoryList, validMemoryIndex } from '../shared/contracts/memory.mjs'
+import { validMemoryList, validMemoryIndex } from '../shared/dist/contracts/memory.js'
 
 const order = {
   op: 'submit', id: 'first', approved: true, owner: 'lin', employees: people.slice(0, 1),

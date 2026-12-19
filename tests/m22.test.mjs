@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { build } from 'esbuild'
 import { load } from './load.mjs'
-import { openCloud } from '../backend/modules/organization/application/station.mjs'
-import { openHub } from '../backend/modules/organization/application/hub.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
-import { createHandler } from '../backend/http/gateway.mjs'
+import { openCloud } from '../backend/dist/modules/organization/application/station.js'
+import { openHub } from '../backend/dist/modules/organization/application/hub.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
+import { createHandler } from '../backend/dist/http/gateway.js'
 
 const [m, tools, sync, code] = await Promise.all([
   load('shared/domain/office/model.ts'),

@@ -24,7 +24,7 @@ function Setup({ hosted }: { hosted: boolean }) {
           CONSORS_API_KEY，密钥只放在本机配置中。可同时填写输入、输出单价。
         </li>
         <li>
-          在运行包目录执行 make start，或运行 node backend/start.mjs。服务已启动时请在当前任务结束后重启。用浏览器打开终端显示的地址，在「秘书简报」设置额度。
+          在运行包目录执行 make start，或运行 node backend/dist/start.js。服务已启动时请在当前任务结束后重启。用浏览器打开终端显示的地址，在「秘书简报」设置额度。
         </li>
       </ol>
       <small className="ws-muted">

@@ -1,5 +1,5 @@
 import type { Command, reconcile } from '../../../shared/application/duty'
-import { discard } from '../../../shared/contracts/bytes.mjs'
+import { discard } from '../../../shared/contracts/bytes'
 import { post } from './http'
 import { identity } from './client'
 

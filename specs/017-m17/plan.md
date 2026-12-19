@@ -29,4 +29,4 @@ blockers 同时检查任务参与人、待选人员、项目、会议和值班�
 
 会话容量覆盖 64 名在职和 512 名离岗员工。离岗记录保留原有编号，不能把历史会话分配给新员工。旧存档超限时允许已有身份继续使用。
 
-[实现](../../backend/modules/employees/domain/turns.ts) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs)
+[实现](../../backend/src/modules/employees/domain/turns.ts) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs)

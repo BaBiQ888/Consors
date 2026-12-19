@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import type { Company } from '../../../../shared/domain/office/model'
 import { hosted } from '../../platform/application/duty'
 import { active68 } from '../hooks/harnessClient'

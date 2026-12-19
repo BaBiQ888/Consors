@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
-import { handleTools } from '../backend/modules/tools/registry.mjs'
+import { handleTools } from '../backend/dist/modules/tools/registry.js'
 
 async function client(type, transport, signal) {
   const conn = { id: 'demo', label: '测试', type, url: 'https://example.invalid/' }

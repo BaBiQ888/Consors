@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { handleApps } from '../backend/modules/tools/delivery.mjs'
-import { config, createHandler } from '../backend/http/gateway.mjs'
+import { handleApps } from '../backend/dist/modules/tools/delivery.js'
+import { config, createHandler } from '../backend/dist/http/gateway.js'
 import { load } from './load.mjs'
 
 const m = await load('frontend/modules/tools/application/integrations.ts')

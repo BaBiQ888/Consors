@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
 import { load } from './load.mjs'
-import { config, createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
-import { verifyAftercare } from '../backend/generated/aftercare-verification.mjs'
+import { config, createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { verifyAftercare } from '../backend/dist/generated/aftercare-verification.js'
 
 const [{ rehearse }, { trialInput }, { makeCompany }, { defaultSuite57 }] = await Promise.all(
   ['frontend/modules/quality/application/aftercare.ts', 'frontend/application/pipeline.ts', 'shared/domain/office/model.ts', 'frontend/modules/quality/application/evaluation.ts'].map((mod) => load(mod)),

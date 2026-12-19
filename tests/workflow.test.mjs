@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { run, wait, html } from './browser-fixture.mjs'
 import { load } from './load.mjs'
-import { config, createHandler, gatewayPage } from '../backend/http/gateway.mjs'
-import { cloudSettings } from '../backend/bootstrap/station-settings.mjs'
-import { createWorkspace } from '../backend/modules/tools/workspace.mjs'
-import { verifyWorkflow } from '../backend/generated/workflow-verification.mjs'
+import { config, createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
+import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
+import { createWorkspace } from '../backend/dist/modules/tools/workspace.js'
+import { verifyWorkflow } from '../backend/dist/generated/workflow-verification.js'
 
 const [m, observe] = await Promise.all(['shared/domain/office/model.ts', 'frontend/modules/quality/application/traces.ts'].map((n) => load(n)))
 test('M48–52 · the release self-check exercises all five modules and rejects an incorrect report', async () => {

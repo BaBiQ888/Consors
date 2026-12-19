@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { config, createHandler, httpListener } from '../backend/http/gateway.mjs'
+import { config, createHandler, httpListener } from '../backend/dist/http/gateway.js'
 import { Readable, Writable } from 'node:stream'
 import { readFile } from 'node:fs/promises'
 const env = {

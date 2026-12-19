@@ -3,15 +3,15 @@ import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { deflateSync } from 'node:zlib'
-import { initializeSessionSqlite } from '../backend/modules/employees/adapters/sessions.mjs'
-import { compactReviews, restoreReviews } from '../backend/modules/employees/adapters/review-sources.mjs'
+import { initializeSessionSqlite } from '../backend/dist/modules/employees/adapters/sessions.js'
+import { compactReviews, restoreReviews } from '../backend/dist/modules/employees/adapters/review-sources.js'
 import {
   initializePayloads,
   needsPayloadSplit,
   payloadRef,
   readPayloads,
   workPayloads,
-} from '../backend/modules/employees/adapters/work-payloads.mjs'
+} from '../backend/dist/modules/employees/adapters/work-payloads.js'
 
 const a = 'a'.repeat(64)
 const b = 'b'.repeat(64)

@@ -1,8 +1,8 @@
 import { Worker, workerData, parentPort, isMainThread } from 'node:worker_threads'
 import { once } from 'node:events'
-import { leaseDatabases } from '../backend/infrastructure/storage/postgres.mjs'
-import { database } from '../backend/infrastructure/storage/database.mjs'
-import { storageMode } from '../backend/infrastructure/storage/config.mjs'
+import { leaseDatabases } from '../backend/dist/infrastructure/storage/postgres.js'
+import { database } from '../backend/dist/infrastructure/storage/database.js'
+import { storageMode } from '../backend/dist/infrastructure/storage/config.js'
 import { importStorage } from './storage-import.mjs'
 
 if (isMainThread) {

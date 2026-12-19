@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setImmediate as tick } from 'node:timers/promises'
-import { open72 } from '../backend/modules/employees/application/recovery.mjs'
-import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
-import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 
 const client = 'a'.repeat(48)
 const company = 'workshop'
