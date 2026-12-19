@@ -1,7 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { testArguments } from '../scripts/test-module.mjs'
@@ -105,8 +113,17 @@ test('协作规范 · 空范围、多个文件、通配符和透传运行参数�
   }
 })
 
-test('协作规范 · 全局规则、私下报告、贡献和第三方链接可从源码包独立访问', () => {
+test('协作规范 · 产品首页、分类文档与贡献指南的相对链接有效', () => {
+  const categories = ['docs/development', 'docs/guides', 'docs/history']
   for (const file of [
+    'README.md',
+    'docs/README.md',
+    'docs/architecture/source-map.md',
+    ...categories.flatMap((folder) =>
+      readdirSync(folder)
+        .filter((entry) => entry.endsWith('.md'))
+        .map((entry) => join(folder, entry)),
+    ),
     'AGENTS.md',
     'agent.md',
     'CONTRIBUTING.md',
@@ -118,11 +135,18 @@ test('协作规范 · 全局规则、私下报告、贡献和第三方链接可�
     '.github/ISSUE_TEMPLATE/feature_request.md',
   ]) {
     const doc = read(file)
-    for (const [, link] of doc.matchAll(/\]\(([^)]+)\)/g)) {
+    const links = [
+      ...doc.matchAll(/\]\(([^)]+)\)/g),
+      ...doc.matchAll(/<img\s[^>]*src="([^"]+)"/g),
+    ]
+    for (const [, link] of links) {
       if (/^(https?:|#)/.test(link)) continue
       assert.ok(existsSync(resolve(dirname(file), link.split('#')[0])), file + ' ' + link)
     }
   }
+})
+
+test('协作规范 · 开发和回归规则明确，依赖与锁文件保持一致', () => {
   assert.match(read('AGENTS.md'), /开源项目/)
   assert.match(read('agent.md'), /禁止.*全量/)
   const lock = JSON.parse(read('package-lock.json'))

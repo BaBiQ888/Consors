@@ -1,0 +1,43 @@
+# 按主题查提交
+
+从功能找到相关提交及其说明。完整时间线和每次改动的差异见 [GitHub 提交历史](https://github.com/BaBiQ888/Consors/commits/main/)。要查某次交付的验证范围，请看[验收清单](../acceptance/README.md)。
+
+## 员工与协作
+
+| 提交 | 交付内容 | 参考文档 |
+| --- | --- | --- |
+| [5632667](https://github.com/BaBiQ888/Consors/commit/563266728c10333a2c3b57322ee934453962ff8c) | M76 统一工作状态和自主决策，旧任务可重新授权后转派 | [操作说明](../M76.md) · [复验记录](../acceptance/M76-M76.md) |
+| [cf115e1](https://github.com/BaBiQ888/Consors/commit/cf115e197d6d1ed699829241b49a48e9f9c68038) | 汇总交付到 M75，包含工作台、工具、长期会话、协商和经验 | [里程碑](milestones.md) · [个人经验](../M75.md) |
+| [5cfa5d8](https://github.com/BaBiQ888/Consors/commit/5cfa5d8f5f41a2c539a9ef3fc50247f3f05df2be) | M11 主管分工、跨部门授权与汇报 | [主管托管](../guides/team.md) |
+| [9ed4927](https://github.com/BaBiQ888/Consors/commit/9ed49272e1baa0c8cca062b39e1aa1ef62e3ed4c) | M8 单个员工的模型、工具与权限设置 | [员工设置](../guides/personal.md) |
+| [1d919df](https://github.com/BaBiQ888/Consors/commit/1d919df91893162244c998b05915ec91c7e17804) | M7 目标拆解与员工成长 | [团队派工](../guides/team.md) |
+| [ef02f0b](https://github.com/BaBiQ888/Consors/commit/ef02f0b34aae9d1852a21814ec82484b4a1a6197) | M6 根据来源查证、保留原句和行号 | [资料核查](../guides/personal.md) |
+| [a2f22a2](https://github.com/BaBiQ888/Consors/commit/a2f22a257aa1d2925bb960759a0ad490b347404b) | M2 私聊摘录、文件交付与可选模型 | [私聊交付](../guides/personal.md) |
+
+## 项目与交付
+
+| 提交 | 交付内容 | 参考文档 |
+| --- | --- | --- |
+| [044d03d](https://github.com/BaBiQ888/Consors/commit/044d03d2645cc7725cb28a8788cd4521717e4c6d) | M5 后台队列、预算控制与重启恢复 | [模型与预算](../guides/models.md) |
+| [37368d4](https://github.com/BaBiQ888/Consors/commit/37368d4d2f2bb26f01c98aafc11f391b668e50f5) | M4 文件版本、批注返工与部门偏好 | [审阅文件](../guides/projects.md) |
+| [513db8c](https://github.com/BaBiQ888/Consors/commit/513db8c33dca68d6ada4e6a8c5ee7a1eca077bdf) | M3 召开会议、记录决策并派工 | [主持选题会](../guides/projects.md) |
+
+## 办公室与经营
+
+| 提交 | 交付内容 | 参考文档 |
+| --- | --- | --- |
+| [8ed9532](https://github.com/BaBiQ888/Consors/commit/8ed95325ba0b726b8527423f58cbd3065a9254b1) | M10 扩建、分区与隔断 | [布置办公室](../guides/office.md) |
+| [11547ff](https://github.com/BaBiQ888/Consors/commit/11547ff46c301ad2565ff7965832ec5b6ad972db) | M9 房间导览、员工互动与宠物 | [楼层导览](../guides/office.md) |
+| [5aad2e2](https://github.com/BaBiQ888/Consors/commit/5aad2e2fa6cb202772242627035cbf9af9a7b3dd) | M1 交互式办公室、演示任务与本地存档 | [公司存档](../guides/storage.md) |
+
+## 工程与文档
+
+| 提交 | 交付内容 | 参考文档 |
+| --- | --- | --- |
+| [72e0d7b](https://github.com/BaBiQ888/Consors/commit/72e0d7b7bb52e43326a4d34da3b70b460a0b04d4) | 约定提交、推送和远端核验流程 | [项目规范](../../agent.md) |
+| [a75f435](https://github.com/BaBiQ888/Consors/commit/a75f435ecc22274a6e4f9d663ac67ff8a5ca2f24) | 统一启动和分模块验收命令 | [开发与打包](../development/workflow.md) |
+| [ed9443e](https://github.com/BaBiQ888/Consors/commit/ed9443e786a7825dcea105d3d20ff353e922681a) | 建立产品需求和办公室概念图 | [产品需求](../agent-working-prd.md) |
+
+产品首页、操作指南、开发资料和交付记录已分开维护。查阅[文档目录](../README.md)或[首页变更历史](https://github.com/BaBiQ888/Consors/commits/main/README.md)。
+
+[返回文档目录](../README.md)

@@ -208,6 +208,9 @@ for (const file of [
 for (const folder of [
   'docs/acceptance',
   'docs/architecture',
+  'docs/development',
+  'docs/guides',
+  'docs/history',
   '.specify/templates',
   '.specify/memory',
 ])
