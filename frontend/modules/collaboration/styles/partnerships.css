@@ -1,0 +1,132 @@
+.m23 {
+  line-height: 1.65;
+}
+.m23 h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+}
+.m23 .m23-spread {
+  justify-content: space-between;
+}
+.m23-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.m23-create input {
+  min-width: 0;
+}
+.m23-header {
+  background: linear-gradient(115deg, #153e32, #24604e);
+  color: #f7fcf2;
+  padding: 20px 22px;
+  border-radius: 18px;
+}
+.m23-header h3 {
+  font-size: 21px;
+  font-weight: 620;
+  line-height: 1.35;
+  margin-top: 4px;
+}
+.m23-header small {
+  color: #cce2cc;
+}
+.m23-header p {
+  white-space: pre-wrap;
+  font-size: 14px;
+  color: #eef7ea;
+}
+.m23-header .ws-btn {
+  background: #f2fae9;
+  border-color: #f2fae9;
+}
+.m23-meta {
+  font-variant-numeric: tabular-nums;
+}
+.m23-meta strong {
+  padding: 1px 9px;
+  border-radius: 7px;
+  background: #d4eeb4;
+  color: #194639;
+  font-size: 13px;
+}
+.m23-steps {
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.m23-steps li {
+  list-style: none;
+  border-top: 3px solid #ffffff4d;
+  color: #c6d9cb;
+  font-size: 12px;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.m23-steps .complete {
+  color: #d8f4bb;
+  border-color: #bee598;
+}
+.m23-grant,
+.m23-note,
+.m23-output {
+  border-radius: 12px;
+  background: #eef4eb;
+  color: #315b42;
+  padding: 12px 15px;
+}
+.m23-note {
+  color: #74522a;
+  background: #fbf3e2;
+  font-size: 13px;
+}
+.m23-output {
+  line-height: 1.85;
+  max-height: 360px;
+  overflow: auto;
+}
+.m23-history {
+  display: grid;
+  gap: 7px;
+  padding: 12px 0;
+  border-top: 1px solid #e8ece6;
+}
+.m23-history p {
+  color: #895129;
+}
+.m23-download {
+  margin: 12px 0;
+}
+.m23-log {
+  padding: 0;
+  list-style: none;
+}
+.m23-log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid #e3eae0;
+}
+.m23-log small {
+  font-variant-numeric: tabular-nums;
+  color: #5d7364;
+}
+@media (max-width: 550px) {
+  .m23-header {
+    padding: 14px;
+    gap: 10px;
+  }
+  .m23-header h3 {
+    font-size: 18px;
+  }
+  .m23-meta {
+    font-size: 13px;
+  }
+}

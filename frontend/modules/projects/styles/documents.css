@@ -1,0 +1,276 @@
+.m18-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.m18-tool {
+  --tone: #3a604e;
+  padding: 14px 12px;
+  border: 1px solid #dde6da;
+  border-radius: 14px;
+  background: white;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+  font-weight: 600;
+}
+.m18-tool:hover {
+  border-color: var(--tone);
+}
+.m18-tool .lucide {
+  width: 33px;
+  height: 33px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--tone);
+  color: #fff;
+}
+.m18-tool span {
+  min-width: 0;
+}
+.m18-tool small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.m18-docx {
+  --tone: #48799d;
+}
+.m18-xlsx {
+  --tone: #2c7961;
+}
+.m18-pptx {
+  --tone: #b96c3f;
+}
+.m18 .ws-row > select {
+  min-width: 0;
+}
+.m18-top input {
+  font-weight: 650;
+  font-size: 16px;
+  min-width: 0;
+}
+.m18 .m18-text,
+.m18-paper {
+  white-space: pre-wrap;
+  min-height: 265px;
+  line-height: 1.85;
+  font-size: 15px;
+  border: 1px solid #e5e9df;
+  color: #273c34;
+  overflow-wrap: anywhere;
+}
+.ws-body .m18 textarea.m18-text,
+.m18-paper {
+  background: #fff;
+  padding: 20px 24px;
+  border-radius: 8px;
+}
+.m18-paper h2,
+.m18-paper h3 {
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.m18-paper p,
+.m18-slide p {
+  margin: 0;
+}
+.m18-view,
+.m18-diff {
+  max-height: 410px;
+  overflow: auto;
+}
+.m18-history summary svg {
+  vertical-align: middle;
+  margin: 0 3px;
+}
+.m18-plus,
+.m18-minus {
+  padding: 4px 8px;
+}
+.m18-plus {
+  background: #e2f3dd;
+  color: #225a3b;
+}
+.m18-minus {
+  background: #fce9de;
+  color: #96461f;
+}
+.m18-note p {
+  flex: 1;
+}
+.m18-grid {
+  border-radius: 10px;
+  border: 1px solid #dfe6d9;
+  max-height: 360px;
+  overflow: auto;
+}
+.m18-grid table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.m18-grid h3 {
+  padding: 10px;
+}
+.m18-grid th,
+.m18-grid td {
+  border: 1px solid #e5ece2;
+  text-align: left;
+  white-space: pre-wrap;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.m18-grid th {
+  text-align: center;
+  color: #516353;
+  background: #f3f6ee;
+  font-weight: 500;
+}
+.m18-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.m18-grid tbody th {
+  position: sticky;
+  left: 0;
+  width: 36px;
+}
+.m18-grid tbody tr:first-child td {
+  color: #1c5540;
+  font-weight: 600;
+  background: #eaf5e4;
+}
+.m18-grid td:has(input) {
+  min-width: 116px;
+  padding: 0;
+}
+.ws-body .m18 .m18-grid input[type],
+.ws-body .m18 .m18-grid input:not([type]) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  font-weight: inherit;
+}
+.m18-grid input:focus {
+  outline: 2px solid #699c7f;
+  outline-offset: -2px;
+}
+.m18-slide {
+  min-height: 285px;
+  border-radius: 12px;
+  padding: 5% 6%;
+  color: #304541;
+  background: #f8f6ed;
+  border-top: 5px solid #2a674e;
+  overflow-wrap: anywhere;
+}
+.m18-slide + .m18-slide,
+.m18-grid + .m18-grid {
+  margin-top: 16px;
+}
+.m18-slide small {
+  color: #7d704d;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 1.6px;
+}
+.m18-slide p {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: 16px;
+}
+.ws-body .m18 .m18-slide input:not([type]),
+.m18-slide h2 {
+  color: #1d604d;
+  font-size: 24px;
+  font-weight: 650;
+  margin: 14px 0 20px;
+}
+.ws-body .m18 .m18-slide input:not([type]),
+.ws-body .m18 .m18-slide textarea {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  border-radius: 0;
+  border-bottom: 1px solid #dddfd4;
+}
+.ws-body .m18 .m18-slide textarea {
+  line-height: 1.7;
+  min-height: 135px;
+  font-size: 16px;
+}
+.m18-image {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  overflow: auto;
+  background: #f0f3ec;
+  border-radius: 10px;
+}
+.m18-image img {
+  max-width: 100%;
+  max-height: 360px;
+}
+.m18-print {
+  display: none;
+}
+@container (max-width:710px) {
+  .m18-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  .m18-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .m18-tool {
+    padding: 10px;
+    gap: 6px;
+    font-size: 13px;
+  }
+}
+@media print {
+  html:has(.m18-print),
+  body:has(.m18-print) {
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+  body:has(.m18-print) #root,
+  body:has(.m18-print) dialog.operations {
+    display: none !important;
+  }
+  .m18-print {
+    display: block;
+    color: #183b30;
+    print-color-adjust: exact;
+  }
+  .m18-print .m18-paper {
+    padding: 0;
+    border: none;
+  }
+  .m18-print .m18-grid {
+    max-height: none;
+    overflow: visible;
+  }
+  .m18-print .m18-grid table {
+    table-layout: fixed;
+  }
+  .m18-print .m18-grid td {
+    overflow-wrap: anywhere;
+    padding: 2px;
+    font-size: 10px;
+  }
+  .m18-print .m18-slide + .m18-slide,
+  .m18-print .m18-grid + .m18-grid {
+    break-before: page;
+  }
+  .m18-print .m18-slide {
+    aspect-ratio: 16/9;
+  }
+}

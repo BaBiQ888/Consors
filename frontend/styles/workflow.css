@@ -1,0 +1,176 @@
+.od-home {
+  color: #173e33;
+  background: #e5efdc;
+  border: 1px solid #c9dbc5;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.od-lead,
+.od-lead button,
+.od-path button span,
+.od-route,
+.od-route span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.od-lead {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+.od-lead h3 {
+  color: #183f34;
+  font-size: 18px;
+  margin: 0 0 3px;
+}
+.od-lead p,
+.od-guide p {
+  color: #476155;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+}
+.od-lead button {
+  background: #1d5140;
+  padding: 10px 15px;
+  color: white;
+  white-space: nowrap;
+  flex: none;
+  font-size: 14px;
+  font-weight: 620;
+  border-radius: 10px;
+}
+.od-lead button:hover,
+.od-lead button:focus-visible {
+  background: #15372d;
+}
+.od-path {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+.od-path button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px 13px 9px;
+  background: #fffefa;
+  border-radius: 10px;
+  gap: 5px;
+  border: 1px solid #cfdec9;
+  color: #23483a;
+  font-size: 14px;
+  font-weight: 600;
+}
+.od-path button small {
+  color: #517264;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.od-path button:hover,
+.od-path button:focus-visible {
+  background: #f7fff0;
+  border-color: #699270;
+}
+.od-path button svg {
+  color: #527e56;
+}
+.od-guide {
+  background: #eaf1e5;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  color: #315343;
+  font-size: 13px;
+}
+.od-guide summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.od-guide summary::-webkit-details-marker {
+  display: none;
+}
+.od-guide summary > span:first-child::after {
+  content: ' ＋';
+  color: #4f755d;
+}
+.od-guide[open] summary > span:first-child::after {
+  content: ' －';
+}
+.od-route,
+.od-route span {
+  gap: 4px;
+  color: #587062;
+  font-size: 12px;
+  font-weight: 450;
+}
+.od-route span[aria-current] {
+  color: #14452d;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.od-guide p + p {
+  margin-top: 4px;
+}
+@media (max-width: 1040px) {
+  .od-path button {
+    padding: 9px 2px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .od-path button span {
+    gap: 4px;
+  }
+}
+@media (max-width: 720px) {
+  .od-lead {
+    align-items: flex-start;
+  }
+  .od-lead button {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .od-home {
+    padding: 12px;
+  }
+  .od-path {
+    gap: 3px;
+  }
+  .od-path button {
+    font-size: 11px;
+    line-height: 1.2;
+    padding-inline: 0;
+  }
+  .od-path button span {
+    flex-direction: column;
+    text-align: center;
+    gap: 7px;
+  }
+  .od-path button small {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .od-path {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .od-path button {
+    grid-column: span 2;
+  }
+  .od-path button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .od-route,
+  .od-route span {
+    gap: 1px;
+    font-size: 11px;
+  }
+}

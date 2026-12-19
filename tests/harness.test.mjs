@@ -1,0 +1,316 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { config, httpListener, createHandler } from '../backend/http/gateway.mjs'
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { openHarness } from '../backend/modules/employees/runtime.mjs'
+import { html, run, wait } from './browser-fixture.mjs'
+
+async function bridgeFor(t, model) {
+  const client = 'e'.repeat(48)
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const settings = config(
+    { CONSORS_MODEL: model ? 'controlled-71' : '', CONSORS_PORT: String(server.address().port) },
+    true,
+  )
+  const forbid = () => assert.fail('不应访问其他服务')
+  const duty = openDuty({ path: ':memory:', settings, transport: forbid })
+  const harness = openHarness({
+    path: ':memory:',
+    settings,
+    duty,
+    transport: model || forbid,
+    env: {},
+  })
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+    harness.close()
+    duty.close()
+  })
+  const handle = createHandler(settings, html, forbid, duty, undefined, harness)
+  server.on('request', httpListener(handle, settings))
+  const page = await (await fetch(settings.origin)).text()
+  const calls = []
+  let initialized = false
+  const local = async (path, opts, origin = settings.origin) => {
+    if (!initialized && model && path === '/api/duty') {
+      const { company, client } = JSON.parse(opts.body)
+      duty.request({ company, client, action: 'limit', target: '', calls: 2, usd: null })
+      initialized = true
+    }
+    if (path === '/api/harness') calls.push(JSON.parse(opts.body))
+    return fetch(settings.origin + path, { ...opts, headers: { ...opts.headers, origin } })
+  }
+  return {
+    bridge: { client, html: page, fetch: local },
+    calls,
+    harness,
+    duty,
+    settings,
+  }
+}
+async function enter(t, bridge) {
+  const ui = await run(t, undefined, bridge)
+  await ui.click('经营工作台', 'nav button')
+  const panel = () => ui.d.querySelector('.hr-panel')
+  const field = (label) => ui.d.querySelector('[aria-label="' + label + '"]')
+  const edit = async (el, value) => {
+    Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(el, value)
+    el.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
+    await wait()
+  }
+  async function until(fn) {
+    for (let n = 0; n < 250; n++) {
+      if (fn()) return
+      await wait()
+    }
+    assert.fail(panel()?.textContent.slice(-360) ?? '员工面板未挂载')
+  }
+  await ui.click('自主派工', '.hr-intro button')
+  const press = (name) => ui.click(name, '.hr-panel button')
+  return { ui, panel, field, edit, until, press }
+}
+test('员工工作台 · 两人复核后可下载、查看记录和更新同一会话的偏好', async (t) => {
+  const { bridge, calls, harness } = await bridgeFor(t)
+  // A short rehearsal can finish within a single clock tick.
+  const local = bridge.fetch
+  bridge.fetch = async (url, opts) => {
+    const response = await local(url, opts)
+    if (url !== '/api/harness' || !response.ok) return response
+    const board = await response.json()
+    for (const task of board.tasks ?? []) for (const event of task.history) event.at = 1
+    return Response.json(board)
+  }
+  const { ui, panel, field, edit, until, press } = await enter(t, bridge)
+  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+  const consent = () => field('授权本工作单')
+  const start = () => ui.btn('授权并派工')
+  assert.ok(start().disabled)
+  consent().click()
+  await wait()
+  assert.ok(!start().disabled)
+  await edit(field('授权资料'), '山野书店仅有 39 个名额。')
+  assert.ok(!consent().checked && start().disabled)
+  await press('进入工具授权')
+  await press('回到自主派工')
+  assert.match(field('授权资料').value, /39/)
+  assert.ok(!calls.some((x) => x.op === 'submit'))
+  consent().click()
+  await wait()
+  await press('授权并派工')
+  await until(() => panel()?.textContent.includes('下载 Markdown'))
+  await press('下载 Markdown')
+  assert.match(await ui.downloads.at(-1).blob.text(), /39 个名额[\s\S]*同事回复[\s\S]*39 个名额/)
+  await press('查看同事协作')
+  assert.match(panel().textContent, /复核摘录/)
+  const messages = ui.all('.hr-events li b').map((e) => e.textContent.split(' · ').at(-1))
+  assert.deepEqual(messages, ['发给同事', '收到协作', '同事回复'])
+  await press('进入员工会话')
+  const key = { client: bridge.client, company: ui.company().id, op: 'read' }
+  const original = await harness.request(key)
+  assert.equal(original.sessions.length, 2)
+  assert.equal(original.tasks.length, 2)
+  assert.equal(calls.filter((x) => x.op === 'submit').length, 1)
+  const input = () => panel().querySelector('textarea')
+  await edit(input(), '先给结论，再列证据。')
+  await press('进入员工后台')
+  await press('进入员工会话')
+  assert.equal(input().value, '先给结论，再列证据。')
+  await press('保存到本会话')
+  await until(() => ui.btn('保存到本会话').disabled)
+  const saved = await harness.request(key)
+  assert.equal(
+    saved.sessions.find((s) => s.id === original.tasks[0].session).preference,
+    '先给结论，再列证据。',
+  )
+  assert.deepEqual((await harness.request({ ...key, client: '6'.repeat(48) })).tasks, [])
+  assert.doesNotMatch(JSON.stringify(saved), /"pins"|"fingerprint"|"profile"/)
+  await press('进入自主派工')
+  await press('员工模型')
+  assert.ok(consent().disabled)
+  assert.match(panel().textContent, /配置模型/)
+})
+test('员工工作台 · 单文件入口不冒充已连接，也不发出任务', async (t) => {
+  const { field, panel } = await enter(t)
+  assert.ok(field('授权本工作单').disabled)
+  assert.match(panel().textContent, /本机服务/)
+})
+test('员工网关 · 来源、令牌以及纯云端实例都受检查', async (t) => {
+  const { bridge, settings } = await bridgeFor(t)
+  const body = JSON.stringify({ op: 'read', company: 'book', client: bridge.client })
+  const url = '/api/harness'
+  const headers = { 'content-type': 'application/json', 'x-consors': settings.token }
+  const post = { method: 'POST', headers, body }
+  assert.equal((await bridge.fetch(url, post, 'https://elsewhere.invalid')).status, 403)
+  assert.equal(
+    (await bridge.fetch(url, { ...post, headers: { ...headers, 'x-consors': 'stale' } })).status,
+    403,
+  )
+  assert.equal((await bridge.fetch(url, post)).status, 200)
+  const cloud = createHandler({ ...settings, cloudOnly: true }, html)
+  assert.equal(
+    (
+      await cloud(
+        new Request(settings.origin + url, {
+          ...post,
+          headers: { ...headers, origin: settings.origin, host: new URL(settings.origin).host },
+        }),
+      )
+    ).status,
+    404,
+  )
+})
+test('员工验收命令 · 临时数据库、离线决策、预算与恢复', () => {
+  const result = execFileSync(process.execPath, ['scripts/check-harness.mjs'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  assert.equal(result.match(/通过 ·/g)?.length, 3)
+})
+test('员工工作台 · 模型模式经 HTTP 传入已确认的路由，只在获准后读取材料并计入公司预算', async (t) => {
+  const seen = []
+  const { bridge, calls, duty, settings } = await bridgeFor(t, async (url, options) => {
+    assert.equal(url, settings.endpoint)
+    const data = JSON.parse(options.body)
+    seen.push(data)
+    const [name, args] =
+      seen.length === 1 ? ['read_source', {}] : ['finish', { text: '周六开放 36 个名额。' }]
+    return Response.json({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            tool_calls: [{ type: 'function', function: { name, arguments: JSON.stringify(args) } }],
+          },
+        },
+      ],
+      usage: { prompt_tokens: 15, completion_tokens: 10 },
+    })
+  })
+  const { ui, panel, press, field, until } = await enter(t, bridge)
+  await press('员工模型')
+  const box = () => field('授权本工作单')
+  await until(() => box() && !box().disabled)
+  assert.match(panel().textContent, /controlled-71/)
+  assert.equal(seen.length, 0)
+  box().click()
+  await wait()
+  await press('授权并派工')
+  await until(() => panel()?.textContent.includes('下载 Markdown'))
+  assert.equal(calls.filter((v) => v.op === 'submit').length, 1)
+  assert.equal(seen.length, 2)
+  assert.doesNotMatch(JSON.stringify(seen[0]), /每人可带一本旧书/)
+  assert.match(JSON.stringify(seen[1]), /每人可带一本旧书/)
+  assert.match(panel().textContent, /周六开放 36 个名额/)
+  assert.equal(
+    duty.request({ client: bridge.client, company: ui.company().id, action: 'sync' }).totals.used,
+    2,
+  )
+})
+
+test('员工后台 · 同一 MCP 调用从审批转为待核对时，执行授权不能代替核账确认', async (t) => {
+  const { bridge } = await bridgeFor(t)
+  const local = bridge.fetch
+  const job = {
+    id: 'order',
+    root: 'order',
+    owner: 'editor',
+    team: ['editor'],
+    engine: 'model',
+    goal: '核对摘录',
+    phase: 'approval',
+    attempts: 1,
+    limit: 6,
+    history: [],
+    created: 1,
+    usage: { input: 1, output: 1, unknown: 0 },
+    pending: {
+      id: 'call',
+      name: 'mcp_check',
+      args: {},
+      destination: { origin: 'http://127.0.0.1', label: '本机工具', tool: 'check' },
+    },
+  }
+  const decisions = []
+  bridge.fetch = async (url, opts) => {
+    if (url !== '/api/harness') return local(url, opts)
+    const cmd = JSON.parse(opts.body)
+    if (cmd.op !== 'read') decisions.push(cmd.op)
+    if (cmd.op === 'confirm' && cmd.allow) {
+      job.phase = 'uncertain'
+      delete job.pending.destination
+    }
+    return Response.json({ employees: [], sessions: [], tasks: [job] })
+  }
+  const { ui, press, panel, until } = await enter(t, bridge)
+  await press('进入员工后台')
+  await until(() => panel().textContent.includes('请核对本次 MCP 操作'))
+  const box = () => panel().querySelector('.hr-warn input[type=checkbox]')
+  box().click()
+  await wait()
+  await press('确认执行一次')
+  await until(() => panel().textContent.includes('核对并结束'))
+  assert.equal(box().checked, false)
+  assert.equal(ui.btn('核对并结束').disabled, true)
+  assert.deepEqual(decisions, ['confirm'])
+  box().click()
+  await wait()
+  assert.equal(ui.btn('核对并结束').disabled, false)
+})
+
+test('员工后台 · 空决策且无计量的模型回复在任务和预算账本同时待核对', async (t) => {
+  let calls = 0
+  const { bridge, harness, duty, settings } = await bridgeFor(t, async () => {
+    calls++
+    return Response.json({ choices: [] })
+  })
+  const scope = { client: bridge.client, company: 'bookshop' }
+  duty.request({ ...scope, action: 'limit', target: '', calls: 2, usd: null })
+  const order = {
+    ...scope,
+    op: 'submit',
+    approved: true,
+    id: 'empty',
+    owner: 'editor',
+    engine: 'model',
+    limit: 2,
+    goal: '复核人数',
+    source: '36 人',
+    grants: [],
+    employees: [
+      {
+        id: 'editor',
+        name: '小唐',
+        role: '编辑',
+        profile: { model: '', system: '', tools: ['draft_markdown'] },
+      },
+    ],
+    routes: [
+      {
+        owner: 'editor',
+        model: settings.model,
+        alias: settings.model,
+        destination: new URL(settings.endpoint).origin,
+      },
+    ],
+  }
+  await harness.request(order)
+  for (let n = 0; n < 100; n++) {
+    const { tasks: [task] } = await harness.request({ ...scope, op: 'read' })
+    if (!['queued', 'thinking'].includes(task.phase)) break
+    await wait()
+  }
+  const { tasks: [job] } = await harness.request(order)
+  assert.equal(job.phase, 'uncertain')
+  assert.equal(job.usage.unknown, 1)
+  assert.equal(job.pending.name, 'model')
+  const ledger = duty.request({ ...scope, action: 'sync' })
+  assert.deepEqual(ledger.jobs.map((j) => j.status), ['uncertain'])
+  assert.equal(ledger.totals.used, 1)
+  assert.equal(calls, 1)
+})

@@ -1,0 +1,117 @@
+.m15 {
+  overflow-wrap: anywhere;
+}
+.m15 .m15-tabs .ws-btn[aria-pressed='true'] {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+.m15 .ws-row > select,
+.m15 .ws-row > input {
+  width: auto;
+  max-width: 100%;
+}
+.m15 .m15-question {
+  flex: 1 1 230px;
+}
+.m15 .m15-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  border-radius: 15px;
+  background: #f0f5e9;
+  color: var(--green);
+  padding: 18px;
+}
+.m15-empty > div {
+  flex: 1 1 220px;
+}
+.m15-empty p {
+  font-size: 13px;
+  color: #4a6b5d;
+  line-height: 1.7;
+  margin-top: 4px;
+}
+.m15 .m15-hit,
+.m15 .m15-check {
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.6;
+}
+.m15 .ws-row .m15-check {
+  flex: 1 1 260px;
+}
+.m15 .m15-hit {
+  flex: none;
+  border-left: 3px solid #aec9ae;
+  padding: 11px 14px;
+  background: #f6f8f1;
+  border-radius: 0 10px 10px 0;
+}
+.m15 .m15-check input,
+.m15 .m15-hit input {
+  flex: none;
+  margin: 3px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+}
+.m15-excerpt {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+.m15-answer {
+  padding: 15px;
+  background: #e8f2e9;
+  border-radius: 10px;
+}
+.m15-record summary {
+  list-style-position: inside;
+  cursor: pointer;
+  color: var(--green);
+}
+.m15-tag {
+  display: inline-block;
+  font-size: 12px;
+  background: #e8f3ea;
+  color: #256442;
+  padding: 4px 9px;
+  margin: 0 9px 0 4px;
+  border-radius: 7px;
+}
+.m15-tag.off {
+  color: #795528;
+  background: #fff1da;
+}
+.m15-record p {
+  margin: 12px 0;
+}
+.m15 .m15-source {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f6f8f1;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  line-height: 1.75;
+  max-height: 250px;
+  overflow: auto;
+}
+.m15-warning {
+  font-size: 13px;
+  background: #fff3de;
+  color: #774915;
+  padding: 12px;
+  border-radius: 11px;
+  margin-top: 8px;
+}

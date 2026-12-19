@@ -1,0 +1,70 @@
+.relay-start {
+  padding: 14px 18px;
+  border: 1px solid #cbdccd;
+  background: #f1f7ee;
+  color: #234d38;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+.relay-start span {
+  flex: 1;
+  color: #536758;
+  font-size: 13px;
+}
+.relay-start .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+}
+.relay-links {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 11px;
+}
+.relay-links button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 3px;
+  border-radius: 10px;
+  border: 1px solid #d6e3d5;
+  background: #fffefa;
+  color: #254c36;
+  font-size: 14px;
+  font-weight: 600;
+}
+.relay-links button:is(:hover, :focus-visible) {
+  border-color: #749675;
+  background: #e6f2df;
+}
+@media (max-width: 960px) {
+  .relay-start {
+    padding: 12px;
+  }
+  .relay-links {
+    gap: 4px;
+  }
+  .relay-links button {
+    flex-direction: column;
+    font-size: 12px;
+  }
+}
+@media (max-width: 500px) {
+  .relay-start .ws-row span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .relay-start .link {
+    margin-left: auto;
+  }
+  .relay-links button {
+    padding: 8px 0;
+    font-size: 11px;
+  }
+  .ws-bar .ws-compact-menu {
+    min-width: 0;
+  }
+}

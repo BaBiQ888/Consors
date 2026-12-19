@@ -1,0 +1,32 @@
+# M49 动态浏览器 · 技术设计
+
+## 职责与边界
+
+把动态页面的结果交给员工处理。内置演练、匿名访问及本人操作的专用窗口分别管理会话。演练只用虚构访客，专用窗口内的登录和文件选择留给本人。
+
+## 入口与依赖
+
+[DynamicBrowserPanel.tsx](../../frontend/modules/tools/views/DynamicBrowserPanel.tsx) 负责查询、上传预览和逐次确认，[DynamicBrowserWindow.tsx](../../frontend/modules/tools/views/DynamicBrowserWindow.tsx) 接收专用窗口下载。用户可将已核对的表格送往 M50，演练结果也可交给 M48。
+
+## 数据与接口
+
+[dynamicBrowser.ts](../../frontend/modules/tools/application/dynamicBrowser.ts) 用 Command49 描述请求，View49 区分演练表格与公开页面。local49 在 Shadow DOM 中驱动表单，post49 调用本机服务，inspect49 检查站点和返回结构。
+
+## 关键流程与设计取舍
+
+[createDynamic](../../backend/modules/tools/browser.mjs) 为演练与匿名页面建立独立上下文。演练下载要与页面逐行相符。匿名模式限制同源 GET。[createWindow](../../backend/modules/tools/window.mjs) 单独核对可信站点，最新 CSV 只读一次。
+
+## 异常与验证
+
+切换面板或触发 pagehide 时清空预览并请求关闭会话。关闭请求启用 keepalive，断线后由服务端到期清理。[m49.test.mjs](../../tests/m49.test.mjs) 与 [window.test.mjs](../../tests/window.test.mjs) 覆盖表单事件、刷新、过期和受控传输。独立浏览器及真实站点应分别验证。
+
+## 跨层回归
+
+- [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
+- [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+## 0.74.0 执行与资源约束
+
+浏览器下载由单次操作持有读流。替换或关闭时取消旧流并核对结果归属，避免旧内容滞留或覆盖当前下载。
+
+[实现](../../backend/modules/tools/browser.mjs) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)

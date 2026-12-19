@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { load } from './load.mjs'
-const w = await load('src/work.ts'),
-  p = await load('src/pi.ts'),
-  m = await load('src/model.ts')
+const w = await load('shared/domain/platform/work.ts'),
+  p = await load('frontend/modules/employees/application/pi.ts'),
+  m = await load('shared/domain/office/model.ts')
 const scope = { company: 'c1', task: 't1', owner: 'e1', source: 's1' }
 const material = {
   id: 's1',

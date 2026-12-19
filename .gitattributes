@@ -1,3 +1,10 @@
-# Self-contained browser release, rebuilt from src by scripts/build.mjs.
+# Self-contained browser release, rebuilt from frontend and shared by scripts/build.mjs.
 Consors.html linguist-generated=true -diff
-server/worker.mjs linguist-generated=true -diff
+backend/generated/worker.mjs linguist-generated=true -diff
+backend/generated/agent-verification.mjs linguist-generated=true -diff
+backend/generated/aftercare-verification.mjs linguist-generated=true -diff
+backend/generated/workflow-verification.mjs linguist-generated=true -diff
+backend/generated/documents.mjs linguist-generated=true -diff
+backend/generated/workspace.mjs linguist-generated=true -diff
+vendor/playwright-core/** linguist-vendored=true -diff
+backend/generated/delivery-verification.mjs linguist-generated=true -diff

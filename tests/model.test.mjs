@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from './load.mjs'
-const m = await load('src/model.ts')
+const m = await load('shared/domain/office/model.ts')
 test('templates are independent, each seat is valid and one person gets one seat', () => {
   const a = m.makeCompany('工作室', true),
     b = m.makeCompany('新公司', false)

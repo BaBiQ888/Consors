@@ -3,14 +3,14 @@ import { crc32, deflateSync } from 'node:zlib'
 import { writeFile } from 'node:fs/promises'
 import { load } from '../tests/load.mjs'
 const [{ office }, { makeCompany }, { rooms, visits }] = await Promise.all(
-  ['office', 'model', 'rooms'].map((key) => load('src/' + key + '.ts')),
+  ['office', 'model', 'rooms'].map((key) => load(key + '.ts')),
 )
 const [file = 'docs/assets/office-m10.png', room = 'all', period = 'day', activity] =
   process.argv.slice(2)
 if (
   !Object.hasOwn(rooms, room) ||
   !['day', 'night', 'sunset'].includes(period) ||
-  (activity && activity !== 'build' && !Object.hasOwn(visits, activity))
+  (activity && activity !== 'build' && activity !== 'growth' && !Object.hasOwn(visits, activity))
 )
   throw Error('Invalid room, period or activity')
 let frame, resize, pixels
@@ -48,13 +48,17 @@ const game = office(
   { querySelector: () => null },
   { activity() {}, zoom() {}, message: console.log },
 )
-const c = makeCompany('Consors', true)
+const c =
+  activity === 'growth'
+    ? (await (await load('frontend/modules/organization/application/expansion.ts')).samplePair())[0]
+    : makeCompany('Consors', true)
+if (activity === 'growth') c.m21.ground = 'sea'
 if (activity === 'build' || process.argv.length === 2) {
-  const { sampleLayout } = await load('src/layout.ts')
+  const { sampleLayout } = await load('shared/domain/office/layout.ts')
   Object.assign(c, sampleLayout(c))
 }
 game.update({ c, period, build: false, selected: '', focus: '' })
-if (activity && activity !== 'build') {
+if (activity && activity !== 'build' && activity !== 'growth') {
   game.visit(activity)
   for (let i = 1; i <= 44; i++) frame(250 * i)
 }
@@ -80,7 +84,8 @@ header[8] = 8
 header[9] = 6
 const stride = width * 4
 const rows = Buffer.alloc((stride + 1) * height)
-for (let y = 0; y < height; y++) pixels.copy(rows, (stride + 1) * y + 1, stride * y, stride * (y + 1))
+for (let y = 0; y < height; y++)
+  pixels.copy(rows, (stride + 1) * y + 1, stride * y, stride * (y + 1))
 await writeFile(
   file,
   Buffer.concat([

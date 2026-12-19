@@ -1,0 +1,211 @@
+import { SessionNotice } from '../../employees/views/SessionNotice'
+import { SystemNotice } from '../../employees/views/AgentSettings'
+import { useState, type FormEvent } from 'react'
+import { ArrowLeft, Check, Send } from 'lucide-react'
+import { headline, openings, reviseLocally, type Version, type Feedback } from '../../../../shared/domain/projects/review'
+import { gateway } from '../../employees/application/pi'
+
+type Props = {
+  c: import('../../../../shared/domain/office/model').Company
+  staff: import('../../../../shared/domain/office/model').Staff
+  base: Version
+  editing: boolean
+  earlier?: Feedback
+  error: string
+  back: () => void
+  save: (body: string, note: string) => void
+  send: (feedback: Feedback, authorized: boolean) => void
+}
+export function RevisionForm({ c, staff, base, editing, earlier, error, back, save, send }: Props) {
+  const info = gateway(staff, 'draft_markdown')
+  const [body, setBody] = useState(base.body),
+    [authorized, allow] = useState(false)
+  const [form, setForm] = useState<Feedback>(
+    earlier || { action: 'question', note: '', replacement: '', title: '', line: 0 },
+  )
+  const patch = (change: Partial<Feedback>) => {
+    allow(false)
+    setForm({ ...form, ...change })
+  }
+  const model = form.action === 'model',
+    replace = form.action === 'replace'
+  const lines = base.body.split('\n')
+  let preview = '',
+    issue = ''
+  if (!model && !editing) {
+    try {
+      const updated = reviseLocally(base.body, form)
+      headline(updated)
+      if (updated.trim() === base.body.trim()) issue = '此操作没有改变正文，请换一种改法。'
+      preview = updated.slice(0, 340)
+    } catch (err) {
+      issue = (err as Error).message
+    }
+  }
+  function submit(ev: FormEvent) {
+    ev.preventDefault()
+    if (editing) save(body, form.note)
+    else
+      send(
+        {
+          ...form,
+          note: form.note.trim(),
+          replacement: replace ? form.replacement : '',
+          title: form.title.trim(),
+        },
+        model && authorized,
+      )
+  }
+  return (
+    <form className="rewrite-form" onSubmit={submit}>
+      <div className="line">
+        <button type="button" className="link" onClick={back}>
+          <ArrowLeft size={16} />
+          返回审阅
+        </button>
+        <strong>
+          {editing ? '编辑正文' : '退回给编辑'} · 基于 V{base.number}
+        </strong>
+      </div>
+      {editing ? (
+        <label>
+          Markdown 正文
+          <textarea
+            className="edit-body"
+            aria-label="编辑项目正文"
+            value={body}
+            maxLength={30000}
+            required
+            onChange={(e) => setBody(e.target.value)}
+          />
+        </label>
+      ) : (
+        <>
+          <label>
+            批注位置
+            <select
+              aria-label="批注位置"
+              value={form.line}
+              onChange={(e) => patch({ line: Number(e.target.value) })}
+            >
+              <option value={0}>全文</option>
+              {lines.map(
+                (t, i) =>
+                  t.trim() && (
+                    <option key={i} value={i + 1}>
+                      第 {i + 1} 行 · {t.slice(0, 65)}
+                    </option>
+                  ),
+              )}
+            </select>
+          </label>
+          {!!form.line && <blockquote>{lines[form.line - 1]}</blockquote>}
+        </>
+      )}
+      <label>
+        {editing ? '修改说明（可选）' : '给编辑的批注'}
+        <textarea
+          required={!editing}
+          rows={2}
+          maxLength={editing ? 260 : 500}
+          value={form.note}
+          aria-label={editing ? '修改说明' : '给编辑的批注'}
+          onChange={(e) => patch({ note: e.target.value })}
+          placeholder={editing ? '这次改了什么？' : '例如，开头少讲功能，先写读者查找引语时的困难。'}
+        />
+      </label>
+      {!editing && (
+        <>
+          <div className="rewrite-options">
+            <label>
+              返工方式
+              <select
+                aria-label="返工方式"
+                value={form.action}
+                onChange={(e) => patch({ action: e.target.value as Feedback['action'] })}
+              >
+                <option value="question">本地 · {openings.question}</option>
+                <option value="summary">本地 · {openings.summary}</option>
+                <option value="replace">本地 · 替换指定行</option>
+                {info && <option value="model">模型 · 按批注改写</option>}
+              </select>
+            </label>
+            <label>
+              新标题（可选）
+              <input
+                aria-label="新标题"
+                value={form.title}
+                maxLength={80}
+                onChange={(e) => patch({ title: e.target.value })}
+                placeholder={headline(base.body)}
+              />
+            </label>
+          </div>
+          {replace && (
+            <label>
+              替换内容
+              <textarea
+                rows={3}
+                required
+                aria-label="替换内容"
+                maxLength={5000}
+                value={form.replacement}
+                onChange={(e) => patch({ replacement: e.target.value })}
+              />
+            </label>
+          )}
+          {staff && <SessionNotice c={c} owner={staff.id} kind="revision" />}
+          {model && <SystemNotice system={info?.system} />}
+          {model ? (
+            info ? (
+              <label className="grant">
+                <input type="checkbox" checked={authorized} onChange={(e) => allow(e.target.checked)} />
+                发送 V{base.number} 全文、批注及标题要求至 {info.destination}，仅授权 {info.model}{' '}
+                修改一次，可能产生费用。
+              </label>
+            ) : (
+              <small>模型未连接，可切换为本地操作。</small>
+            )
+          ) : (
+            <>
+              <small>
+                本地编辑会记录批注，按所选方式修改。自由改写需连接模型。标题不变时沿用原封面。
+              </small>
+              {!issue && !replace && (
+                <div className="rewrite-preview">
+                  <strong>开头预览</strong>
+                  <p>{preview}</p>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {(issue || error) && (
+        <p className="error" role="alert">
+          {issue || error}
+        </p>
+      )}
+      <button
+        className="primary wide"
+        disabled={
+          editing
+            ? body.trim() === base.body.trim()
+            : !form.note.trim() || !!issue || (model && !authorized)
+        }
+      >
+        {editing ? (
+          <>
+            <Check size={16} />
+            保存为新版本
+          </>
+        ) : (
+          <>
+            <Send size={16} />
+            提交返工
+          </>
+        )}
+      </button>
+    </form>
+  )
+}

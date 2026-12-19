@@ -1,0 +1,243 @@
+import {
+  FileText,
+  Heart,
+  Maximize,
+  MessagesSquare,
+  Minus,
+  Move,
+  Plus,
+  RotateCw,
+  Tags,
+} from 'lucide-react'
+import { FloorGuide } from '../../modules/office/views/FloorGuide'
+import { type Staff, decor } from '../../../shared/domain/office/model'
+import { deskSignal } from '../../modules/office/application/studio'
+import { type ShellState } from '../hooks/useShell'
+
+export function OfficeStage({
+  areaId,
+  board,
+  c,
+  cameraRoom,
+  canvas,
+  employee,
+  enterProject,
+  go,
+  inPlan,
+  inspect,
+  isBuild,
+  live,
+  occupied,
+  operate,
+  page,
+  pins,
+  projects,
+  selected,
+  setSelected,
+  setTags,
+  staffPage,
+  status,
+  tags,
+  world,
+  zoom,
+}: Pick<
+  ShellState,
+  | 'areaId'
+  | 'board'
+  | 'c'
+  | 'cameraRoom'
+  | 'canvas'
+  | 'employee'
+  | 'enterProject'
+  | 'go'
+  | 'inPlan'
+  | 'inspect'
+  | 'isBuild'
+  | 'live'
+  | 'occupied'
+  | 'operate'
+  | 'page'
+  | 'pins'
+  | 'projects'
+  | 'selected'
+  | 'setSelected'
+  | 'setTags'
+  | 'staffPage'
+  | 'status'
+  | 'tags'
+  | 'world'
+  | 'zoom'
+>) {
+  function pin(e: Staff) {
+    const s = status(e.id)
+    return (
+      <button
+        key={e.id}
+        data-pin={'e' + e.id}
+        onClick={() => staffPage(e.id)}
+        className={
+          'pin ' +
+          (s === '工作中' ? 'busy ' : '') +
+          (page === 'employee' && employee === e.id ? 'chosen' : '')
+        }
+        aria-label={'查看' + e.name}
+      >
+        <i />
+        {e.name}
+        {s !== '在工位' && <span>{s}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <>
+      {!isBuild && (
+        <FloorGuide
+          key={c.id}
+          room={cameraRoom}
+          areas={c.layout?.areas ?? []}
+          areaId={areaId}
+          view={(key, id) => world.current?.view(key, id)}
+          visit={(kind) => world.current?.visit(kind)}
+          live={!!live}
+          floors={1 + (c.m21?.floors.length || 0)}
+          expand={() => operate(21)}
+          meeting={() => (live ? enterProject(live.id) : go('meeting'))}
+        />
+      )}
+      <section className={inPlan ? 'world planning' : 'world'} aria-label="三维办公室">
+        <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
+        <div ref={board} className="plan-host" />
+        <div className="pins" ref={pins}>
+          {tags &&
+            !isBuild &&
+            c.layout?.areas.map((a) => (
+              <button
+                key={a.id}
+                data-pin={'area' + a.id}
+                className="pin area-pin"
+                title={a.dept || a.name}
+                onClick={() => world.current?.view('all', a.id)}
+              >
+                <i />
+                {a.name}
+              </button>
+            ))}
+          {tags && !isBuild && c.staff.map(pin)}
+          {tags && !isBuild && (cameraRoom === 'tea' || cameraRoom === 'ceo') && (
+            <span className="scene-line" data-pin="smalltalk" hidden />
+          )}
+          {!isBuild &&
+            c.staff.map((e) => {
+              const cue = deskSignal(c, e.id)
+              if (!cue) return null
+              const name = e.name + ' · ' + cue.label
+              return (
+                <button
+                  type="button"
+                  className="mail-hit"
+                  data-pin={'mail' + e.id}
+                  key={'mail' + e.id}
+                  aria-label={name}
+                  title={name}
+                  onClick={() => inspect(cue)}
+                />
+              )
+            })}
+          {tags && !isBuild && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (
+            <button
+              className="pin archive-pin"
+              aria-label="打开档案柜"
+              title="打开文件中心"
+              onClick={() => go('library')}
+              data-pin="archive"
+            >
+              <FileText size={14} />
+              档案柜
+            </button>
+          )}
+          {tags && live && !isBuild && (
+            <button
+              key={live.id}
+              data-pin="meeting"
+              aria-label="进入会议室"
+              className="pin conference"
+              onClick={() => enterProject(live.id)}
+            >
+              <MessagesSquare size={14} />4 人 · {live.stage === 'decision' ? '待拍板' : '选题会'}
+            </button>
+          )}
+          {[0, 1].map((i) => (
+            <span hidden key={'pet' + i} className="pet-heart" data-pin={'pet' + i}>
+              <Heart size={21} fill="#f17b5c" stroke="white" />
+            </span>
+          ))}
+          {isBuild &&
+            c.items.map((i) => (
+              <button
+                className={'pin ' + (selected === i.id ? 'chosen' : '')}
+                data-pin={'i' + i.id}
+                key={i.id}
+                onClick={() => setSelected(i.id)}
+              >
+                {i.kind === 'desk'
+                  ? i.id + ' · ' + (occupied(i.id)?.name || '空闲')
+                  : decor[i.kind]}
+              </button>
+            ))}
+        </div>
+        {isBuild && !inPlan && (
+          <span className="build-tip">
+            <Move size={15} />
+            拖动家具摆放，方向键微调
+          </span>
+        )}
+      </section>
+      <div className="camera glass" hidden={inPlan}>
+        <button
+          className="icon"
+          title="放大"
+          aria-label="放大"
+          onClick={() => world.current?.control('plus')}
+        >
+          <Plus />
+        </button>
+        <span>{Math.round(zoom * 100)}%</span>
+        <button
+          className="icon"
+          title="缩小"
+          aria-label="缩小"
+          onClick={() => world.current?.control('minus')}
+        >
+          <Minus />
+        </button>
+        <hr />
+        <button
+          className="icon"
+          title="切换视角"
+          aria-label="切换视角"
+          onClick={() => world.current?.control('rotate')}
+        >
+          <RotateCw />
+        </button>
+        <button
+          className="icon"
+          title="重置视角"
+          aria-label="重置视角"
+          onClick={() => world.current?.control('reset')}
+        >
+          <Maximize />
+        </button>
+        <button
+          className={'icon tag-btn ' + (tags ? '' : 'dim')}
+          title="姓名标签"
+          aria-label="姓名标签"
+          aria-pressed={tags}
+          onClick={() => setTags(!tags)}
+        >
+          <Tags />
+        </button>
+      </div>
+    </>
+  )
+}

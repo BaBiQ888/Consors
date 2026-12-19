@@ -1,0 +1,86 @@
+.m35-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  border-radius: 17px;
+  color: #fffef5;
+  background: #215443;
+}
+.m35-head strong {
+  font-size: 18px;
+}
+.m35-head p {
+  font-size: 13px;
+  color: #d6e6cf;
+}
+.m35-line,
+.m35-signal {
+  border-top: 1px solid #e2eade;
+  padding-top: 12px;
+}
+.m35-signal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.m35-signal label {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 14px;
+}
+.m35-signal label > span {
+  display: grid;
+  gap: 2px;
+}
+.m35-signal label small {
+  color: #94602b;
+  font-size: 12px;
+}
+.m35-signal label span span {
+  color: #4b6455;
+  font-size: 13px;
+}
+.m35-steps {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+.m35-steps li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.m35-steps svg {
+  flex-shrink: 0;
+  color: #4a795a;
+}
+.m35-preview,
+.m35-warn {
+  padding: 12px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+.m35-preview {
+  background: #f2f6ec;
+  line-height: 1.75;
+}
+.m35-warn {
+  color: #81411d;
+  background: #fff0df;
+}
+.m35-current {
+  border-color: #639472;
+}
+.m35 .ws-row select {
+  min-width: 0;
+  max-width: 100%;
+}
+.m35 .ws-row button {
+  white-space: normal;
+}

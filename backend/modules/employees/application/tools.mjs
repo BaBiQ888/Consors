@@ -1,0 +1,199 @@
+import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { definePlugin, runPlugin } from '../../../../shared/plugins/m55-sdk.mjs'
+
+import { authorized, enabled } from '../domain/turns.mjs'
+import {
+  check,
+  object,
+  exact,
+  text,
+  id,
+  mcpSchema,
+  validateArgs69,
+} from '../domain/schema.mjs'
+import { previewDestination, runMcp } from '../adapters/mcp.mjs'
+export { validateArgs69 }
+
+export function validateGrants69(grants, employees) {
+  check(Array.isArray(grants) && grants.length <= 56 && Array.isArray(employees))
+  const roster = new Set(employees.map((e) => e.id))
+  const seen = new Set()
+  for (const g of grants) {
+    check(exact(g, ['id', 'kind', 'item', 'owners']))
+    const { kind, item, owners } = g
+    check(['plugin', 'skill', 'mcp'].includes(kind) && object(item) && text(item.id, 226))
+    check((g.id === item.id || g.id === kind + ':' + item.id) && !seen.has(item.id))
+    seen.add(item.id)
+    check(
+      Array.isArray(owners) &&
+        new Set(owners).size === owners.length &&
+        owners.every((o) => id(o) && roster.has(o)),
+    )
+    if (kind === 'plugin') {
+      const plugin = definePlugin(item)
+      check(plugin.permissions.includes('result.transfer'), '插件需要声明结果转交权限。')
+      continue
+    }
+    const base = ['type', 'id', 'name', 'about']
+    check(item.type === kind && text(item.name, 100) && text(item.about, 360))
+    if (kind === 'skill') {
+      check(
+        exact(item, [...base, 'body']) &&
+          /^skill-[a-z0-9]{1,60}$/.test(item.id) &&
+          text(item.body, 12000),
+      )
+    } else {
+      check(
+        exact(item, [...base, 'connector', 'key', 'tool', 'schema']) &&
+          id(item.connector) &&
+          typeof item.key === 'string' &&
+          /^[a-f0-9]{64}$/.test(item.key) &&
+          typeof item.tool === 'string' &&
+          /^[a-zA-Z0-9_.-]{1,96}$/.test(item.tool) &&
+          item.id === item.connector + '/' + item.tool + '/' + item.key &&
+          text(item.schema, 6000),
+      )
+      mcpSchema(item)
+    }
+  }
+}
+
+// Names include a definition fingerprint. A delayed tool request cannot silently
+// bind to a different plugin version, skill body, server or argument schema.
+export function toolName69({ kind, item }) {
+  const tag = (kind === 'mcp' ? item.tool : item.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 37)
+  const hash = createHash('sha256').update(JSON.stringify(item)).digest('hex').slice(0, 16)
+  return kind + '_' + tag + '_' + hash
+}
+const params = (properties = {}) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+function entry(g) {
+  const { item, kind } = g
+  const description =
+    kind === 'plugin'
+      ? '在本任务原文上运行本地插件「' + item.name + '」' + item.version + '，返回匹配原句。'
+      : kind === 'skill'
+        ? '加载技能「' + item.name + '」的工作指引。' + item.about
+        : '调用需逐次确认的 MCP 工具「' + item.tool + '」。' + item.about
+  return {
+    name: toolName69(g),
+    description,
+    kind,
+    parameters: kind === 'mcp' ? mcpSchema(item) : params(),
+  }
+}
+function registry(state, task) {
+  const employee = state.employees.find((e) => e.id === task.owner)
+  check(employee && task.team.includes(task.owner), '员工已不在任务授权名单中。')
+  check(enabled(employee, task.engine), '员工执行权限已变更。')
+  const tools = [
+    {
+      name: 'read_source',
+      kind: 'builtin',
+      description: '只读取本任务获准的原文，保留原始行号。',
+      parameters: params(),
+    },
+    {
+      name: 'find',
+      kind: 'builtin',
+      description: '在本任务原文中逐行查找包含指定文字的原句。',
+      parameters: params({ query: { type: 'string', minLength: 1, maxLength: 240 } }),
+    },
+  ].map((tool) => ({ tool }))
+  for (const grant of state.grants)
+    if (grant.owners.includes(task.owner)) tools.push({ tool: entry(grant), grant })
+  return tools
+}
+export function tools69(state, task) {
+  return registry(state, task).map((row) => row.tool)
+}
+
+function resolve(state, task, call) {
+  const row = registry(state, task).find((r) => r.tool.name === call?.name)
+  check(row, '工具已变更或未获授权。')
+  validateArgs69(row.tool, call.args)
+  return row
+}
+
+export async function preview69(state, task, call, { env } = {}) {
+  const { grant } = resolve(state, task, call)
+  check(grant?.kind === 'mcp', '仅 MCP 调用需要确认。')
+
+  return previewDestination(grant.item, env)
+}
+
+function sourceLines(source, query) {
+  if (!source.trim()) return '本任务没有提供资料。'
+  const rows = source.split(/\r\n?|\n/)
+  const result = rows.flatMap((s, i) =>
+    !query || s.includes(query) ? ['〔第 ' + (i + 1) + ' 行〕' + s] : [],
+  )
+  if (!result.length) return '本任务资料中没有匹配的原句。'
+  const body = result.join('\n')
+  if (body.length > 30000) return '编号后内容过长，未返回原文。请使用 find 查找更具体的词语。'
+  return body
+}
+
+export async function execute69(
+  state,
+  task,
+  call,
+  { signal, transport = fetch, env, approved = false, current } = {},
+) {
+  signal?.throwIfAborted()
+  const { tool, grant } = resolve(state, task, call)
+  if (tool.kind === 'builtin') {
+    const query = call.args.query
+    if (tool.name === 'find') check(query.trim(), '请提供查找文字。')
+    return sourceLines(task.source, query)
+  }
+  const { item } = grant
+  if (tool.kind === 'skill') return item.body
+  if (tool.kind === 'plugin') {
+    check(item.permissions.includes('result.transfer'), '插件未授权结果转交。')
+    return runPlugin(item, task.source).text || '插件没有匹配到原句。'
+  }
+  check(approved === true, '请先核对并确认本次 MCP 调用。')
+  const snapshot = structuredClone(call)
+  const { id: taskId, owner, root } = task
+  const company = state.company
+
+  const pending = !!task.pending
+  const external = task.pending?.external
+  const access = authorized(state, task)
+  const phase = task.phase
+  const verify = () => {
+    signal?.throwIfAborted()
+    const live = current ? current() : state
+    const target = current ? live?.tasks.find((t) => t.id === taskId) : task
+    check(
+      target &&
+        live.company === company &&
+        target.owner === owner &&
+        target.root === root &&
+        target.phase === phase &&
+        (phase === undefined || phase === 'running') &&
+        authorized(live, target) === access,
+      'MCP 任务或员工授权已变更。',
+    )
+    const p = target.pending
+    check(
+      (!pending && !p && phase === undefined) ||
+        (p &&
+          p.id === snapshot.id &&
+          p.external === external &&
+          (phase === undefined || p.external === true) &&
+          p.name === snapshot.name &&
+          isDeepStrictEqual(p.args, snapshot.args)),
+      'MCP 待确认的调用已变更。',
+    )
+    resolve(live, target, snapshot)
+  }
+
+  return runMcp({ item, company, owner, args: snapshot.args, signal, transport, env, verify })
+}

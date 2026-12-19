@@ -1,0 +1,91 @@
+.m61 h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+.m61 button svg,
+.m61 a svg {
+  vertical-align: -3px;
+}
+.m61-push {
+  margin-left: auto;
+}
+.m61 .ws-field {
+  font-size: 13px;
+}
+.m61 .ws-row:has(input[aria-label='试算任务数']) {
+  align-items: flex-end;
+}
+.m61-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+  color: #23493c;
+}
+.m61-grid div {
+  display: grid;
+  background: #eef5e9;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+}
+.m61-grid div:first-child {
+  background: #204e41;
+  color: #fcfff4;
+}
+.m61-grid span,
+.m61-cycle {
+  font-size: 13px;
+}
+.m61-grid strong {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.m61-grid small {
+  font-size: 12px;
+}
+.m61-cycle .ws-row {
+  justify-content: space-between;
+}
+.m61-cycle progress {
+  width: 100%;
+  accent-color: #216349;
+}
+.m61-confirm,
+.m61-quote {
+  background: #fcf4dc;
+  color: #6f421d;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 14px;
+}
+.m61-confirm a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #1d5341;
+  font-weight: 600;
+  margin-top: 10px;
+}
+.m61-table {
+  overflow: auto;
+}
+.m61-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.m61-table th,
+.m61-table td {
+  border-bottom: 1px solid #dce6d9;
+  padding: 8px;
+  text-align: right;
+}
+.m61-table :is(th, td):first-child {
+  text-align: left;
+}

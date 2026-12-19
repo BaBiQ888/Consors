@@ -5,13 +5,13 @@ import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomBytes } from 'node:crypto'
 import { load } from '../tests/load.mjs'
-import { openDuty } from '../server/duty.mjs'
-import { config } from '../server/gateway.mjs'
-const { firstSave, backup, restore, uid } = await load('src/model.ts')
-const { roles, cases } = await load('src/project.ts')
-const { prepare, TeamQueue } = await load('src/team.ts')
-const { WorkQueue } = await load('src/tasks.ts')
-const { reconcile } = await load('src/duty.ts')
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config } from '../backend/http/gateway.mjs'
+const { firstSave, backup, restore, uid } = await load('shared/domain/office/model.ts')
+const { roles, cases } = await load('shared/domain/collaboration/project.ts')
+const { prepare, TeamQueue } = await load('frontend/modules/collaboration/application/team.ts')
+const { WorkQueue } = await load('frontend/modules/employees/application/tasks.ts')
+const { reconcile } = await load('frontend/modules/platform/application/duty.ts')
 const db = openDuty({ path: ':memory:', settings: config({}, true) })
 const client = randomBytes(24).toString('hex')
 let state = firstSave()

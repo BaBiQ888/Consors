@@ -1,0 +1,25 @@
+[Unit]
+Description=Consors private cloud station and local Pi task queue
+After=local-fs.target
+
+[Service]
+Type=simple
+User=consors
+Group=consors
+StateDirectory=consors
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/consors
+UMask=0077
+EnvironmentFile=/etc/consors/cloud.env
+ExecStart=/usr/bin/node /opt/consors/server/start.mjs --cloud
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/consors
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

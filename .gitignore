@@ -25,3 +25,18 @@ coverage/
 Thumbs.db
 .idea/
 .consors/
+
+# Private keys, local accounts and diagnostic output
+*.key
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.heapsnapshot
+*.cpuprofile
+*.trace
+*.sqlite3
+*.sqlite3-*
+.envrc
+.npmrc
+*.local.*

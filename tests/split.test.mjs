@@ -1,0 +1,139 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, rm, cp, access } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { createServer } from 'node:net'
+import { api } from '../shared/contracts/api.mjs'
+import { ports } from '../frontend/host/bridge.mjs'
+
+async function allocate() {
+  const probe = createServer().listen(0, '127.0.0.1')
+  await once(probe, 'listening')
+  return probe
+}
+async function start(file, env, cwd, args = []) {
+  const p = fork(join(cwd, file), args, { env, cwd, silent: true })
+  let err = ''
+  p.stderr.on('data', (s) => {
+    err += s
+  })
+  p.stdout.resume()
+  const exit = once(p, 'exit')
+  const stop = async () => {
+    if (p.exitCode === null && p.signalCode === null) p.kill('SIGTERM')
+    await exit
+  }
+  try {
+    const ready = await Promise.race([
+      once(p, 'message', { signal: AbortSignal.timeout(10000) }),
+      exit,
+    ])
+    assert.equal(ready[0], 'ready', err)
+  } catch (error) {
+    await stop()
+    throw error
+  }
+  return stop
+}
+test('独立进程 · 端口冲突和非回环地址不得透传', () => {
+  assert.throws(() => ports({ CONSORS_API_PORT: '4399' }))
+  assert.throws(() => ports({ CONSORS_API_PORT: 'http://example.org' }))
+})
+test(
+  '独立进程 · UI、API 各自仅携带运行文件，停机、恢复、凭据轮换和端口隔离',
+  { timeout: 30000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'consors-split-'))
+    const stops = []
+    t.after(async () => {
+      for (const stop of stops.reverse()) await stop()
+      await rm(root, { recursive: true, force: true })
+    })
+    const ui = join(root, 'web'),
+      server = join(root, 'service')
+    for (const file of [
+      'Consors.html',
+      'frontend/start.mjs',
+      'frontend/host',
+      'shared/contracts/api.mjs',
+      'shared/contracts/bytes.mjs',
+      'shared/contracts/session.mjs',
+    ])
+      await cp(file, join(ui, file), { recursive: true })
+    for (const file of [
+      'backend',
+      'shared/contracts/api.mjs',
+      'shared/contracts/bytes.mjs',
+      'shared/contracts/session.mjs',
+      'shared/plugins',
+      'shared/fixtures',
+    ])
+      await cp(file, join(server, file), { recursive: true })
+    await assert.rejects(access(join(ui, 'backend')))
+    await assert.rejects(access(join(server, 'Consors.html')))
+    const [a, b] = await Promise.all([allocate(), allocate()])
+    const env = {
+      CONSORS_PORT: String(a.address().port),
+      CONSORS_API_PORT: String(b.address().port),
+      HOME: root,
+      PATH: process.env.PATH,
+      TMPDIR: root,
+    }
+    const web = 'http://127.0.0.1:' + env.CONSORS_PORT,
+      service = 'http://127.0.0.1:' + env.CONSORS_API_PORT
+    await Promise.all([a, b].map((p) => new Promise((done) => p.close(done))))
+    stops.push(await start('frontend/start.mjs', env, ui))
+    const down = await fetch(web)
+    assert.equal(down.status, 503)
+    await down.text()
+    async function launch() {
+      const stop = await start(
+        'backend/start.mjs',
+        { ...env, CONSORS_API_KEY: 'fixture-key-must-stay-in-backend' },
+        server,
+        ['--api-only'],
+      )
+      stops.push(stop)
+      return stop
+    }
+    const close = await launch()
+    const session = await (await fetch(service)).json()
+    assert.equal(session.duty, true)
+    assert.ok(!JSON.stringify(session).includes('fixture-key-must-stay-in-backend'))
+    const page = await fetch(web)
+    assert.equal(page.status, 200)
+    assert.equal(page.headers.get('cache-control'), 'no-store')
+    const html = await page.text()
+    assert.ok(html.includes('name="consors-duty" data-token="' + session.token + '"'))
+    assert.ok(html.includes("connect-src 'self'"))
+    const post = async (path, token, origin = web) => {
+      const res = await fetch(web + path, {
+        method: 'POST',
+        headers: { origin, 'Content-Type': 'application/json', 'X-Consors': token },
+        body: JSON.stringify({ action: 'station' }),
+      })
+      const data = await res.json()
+      return [res.status, data]
+    }
+    const [status, info] = await post(api.cloud, session.token)
+    assert.equal(status, 200, JSON.stringify(info))
+    assert.match(info.station, /^[a-f0-9]{12}$/)
+    for (const path of [api.worker, api.webhook, api.cloud + '?x=1', '/api/missing'])
+      assert.equal((await post(path, session.token))[0], 404)
+    assert.equal((await post(api.cloud, session.token, 'https://other.invalid'))[0], 403)
+    assert.equal((await post(api.cloud, 'expired'))[0], 403)
+    await close()
+    assert.equal((await post(api.cloud, session.token))[0], 503)
+    await launch()
+    const next = await (await fetch(service)).json()
+    assert.notEqual(session.token, next.token)
+    assert.equal((await post(api.cloud, session.token))[0], 403)
+    const [ready, result] = await post(api.cloud, next.token)
+    assert.equal(ready, 200)
+    assert.match(result.station, /^[a-f0-9]{12}$/)
+    assert.notEqual(result.station, info.station) // station codes identify a process, not a database
+  },
+)

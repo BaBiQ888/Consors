@@ -1,0 +1,10 @@
+{
+  "name": "consors-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix .. run build:frontend",
+    "start": "node start.mjs",
+    "check": "npm --prefix .. run check:types"
+  }
+}

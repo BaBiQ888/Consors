@@ -1,0 +1,25 @@
+# M40 云端任务 · 技术设计
+
+## 职责与边界
+
+独立同步站接单后按约定时间运行本地 Pi 摘录。提交页面退出后，在线主机仍可工作。任务属于登录账号，正文不随公司快照共享，也不会自动交到协作工作单。
+
+## 入口与依赖
+
+[CloudTasksPanel.tsx](../../frontend/modules/platform/views/CloudTasksPanel.tsx) 使用 M22 会话和 `cloudPost` 管理队列。[station.mjs](../../backend/modules/organization/application/station.mjs) 传入已认证账号，调度队列并将终态通知提供给 M42。来自 M41 的请求另经 `assertWorkspaceRef` 核对当前分配和版本。
+
+## 数据与接口
+
+[cloudTasks.ts](../../frontend/modules/platform/application/cloudTasks.ts) 定义 `Draft`、`WorkspaceRef` 和 `Job`。服务端 [jobs.mjs](../../backend/modules/organization/application/jobs.mjs) 的 `openM40` 提供 `request`、`tick`、`notifications` 和 `close`。SQLite 表 `m40_jobs` 用账号与任务号组成主键，保存到期时间、租约及状态。
+
+## 关键流程与设计取舍
+
+提交时核对授权和配额。同号同内容可在断线后取回接单结果。队列原子领取到期或租约过期的任务，完成写回须匹配运行状态和租约。停止清除输入并使旧执行失去写回资格，删除后保留有限期的防重记录。
+
+## 异常与验证
+
+[m40.test.mjs](../../tests/m40.test.mjs) 验证重启恢复、并发领取、停止与账号隔离。独立 HTTP 站验证另一会话可停止本账号任务、其他账号无法停止，实体双机联网尚需验证。
+
+## 跨层回归
+
+- [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)

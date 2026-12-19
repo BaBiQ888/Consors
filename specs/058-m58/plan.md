@@ -1,0 +1,32 @@
+# M58 桌面操作 · 技术设计
+
+## 职责与边界
+
+根据已预览的正文制作可编辑文稿。浏览器下载、本机写入和打开应用分别由用户触发，写入范围限定为当前客户端与公司的交付目录。
+
+## 入口与依赖
+
+[DesktopActionsPanel.tsx](../../frontend/modules/projects/views/DesktopActionsPanel.tsx) 复用 M18 的文稿读写能力。转交 M60 调度或 M63 项目排期时仅带文本、文件名或标题及目标等信息，不上传本机路径与二进制文件。
+
+## 数据与接口
+
+[desktopActions.ts](../../frontend/modules/projects/application/desktopActions.ts) 中 import58 提取可编辑副本，[prepare58](../../shared/domain/projects/desktopActions.ts) 把 Input58 和 Format58 转为 Prepared58。Excel 按制表符拆列并增加原文行号。Word 保留分级标题，纯文本使用 UTF-8。
+
+## 关键流程与设计取舍
+
+[createDesktop](../../backend/modules/tools/desktop.mjs) 从正文重新编码，预览返回大小、摘要和两分钟有效的单次凭证。确认后写入临时文件并以独占方式发布，禁止覆盖同名文件。打开或定位共用另一张单次凭证，操作前重新校验文件。
+
+## 异常与验证
+
+跨公司、重复、过期和文件被替换的请求均会拒绝。[m58.test.mjs](../../tests/m58.test.mjs) 在临时目录写入并读回三种文件，验证并发保存、链接和撤销。打开应用通过替身检查参数，实际 Office 排版与启动需在 Mac 验证。
+
+## 跨层回归
+
+- [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
+- [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+## 0.74.0 执行与资源约束
+
+桌面预览只保留已授权的必要内容。退出、切换窗口或文件时释放旧引用，避免预览持有整个工作区。
+
+[实现](../../backend/modules/tools/desktop.mjs) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)

@@ -1,0 +1,42 @@
+import Avatar from '../../modules/office/views/Avatar'
+import { ChevronRight } from 'lucide-react'
+import { type ShellState } from '../hooks/useShell'
+import { type Staff, type Task } from '../../../shared/domain/office/model'
+import { Status, clock, meter, taskLabel } from './display'
+import { personalities, personality } from '../../../shared/domain/office/people'
+import { staffRecord } from '../../../shared/domain/office/journal'
+
+export const StaffRow = ({
+  p,
+  status,
+  staffPage,
+}: Pick<ShellState, 'status' | 'staffPage'> & { p: Staff }) => (
+  <button key={p.id} className="row" onClick={() => staffPage(p.id)}>
+    <Avatar look={p.look} />
+    <div className="row-text">
+      <strong>{p.name}</strong>
+      <small>
+        {p.role} · {personalities[personality(p)].name}
+      </small>
+    </div>
+    <Status label={status(p.id)} />
+    <ChevronRight size={15} className="faint" />
+  </button>
+)
+export const TaskRow = ({
+  v,
+  c,
+  now,
+  taskPage,
+}: Pick<ShellState, 'c' | 'now' | 'taskPage'> & { v: Task }) => (
+  <button key={v.id} className="task-row" onClick={() => taskPage(v.id)}>
+    <div className="line">
+      <strong>{v.title}</strong>
+      <Status label={taskLabel(v)} />
+    </div>
+    <small>
+      {staffRecord(c, v.owner)?.name} · {v.work?.name || '演示任务'} · {clock(v.created)}
+    </small>
+    {!v.work && v.state !== 'done' && meter(v, now)}
+  </button>
+)

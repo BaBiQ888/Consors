@@ -1,0 +1,104 @@
+.m34 {
+  font-size: 14px;
+}
+.m34-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 19px 22px;
+  border-radius: 17px;
+  color: #fffef6;
+  background: #214f44;
+}
+.m34-top h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.m34-top p,
+.m34-top label {
+  color: #dfefdd;
+  font-size: 13px;
+}
+.m34-top > div {
+  flex: 1 1 290px;
+}
+.m34-top label {
+  flex: 0 1 245px;
+  min-width: 0;
+}
+.m34 select,
+.m34 textarea,
+.m34 input:not([type='checkbox']) {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-size: 14px;
+}
+.m34 .ws-field {
+  min-width: 0;
+}
+.m34-actions .ws-primary {
+  margin-left: auto;
+}
+.m34 small {
+  color: #526b5f;
+  font-size: 12px;
+}
+.m34 article {
+  gap: 10px;
+}
+.m34 h4 {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.m34 .m34-mark {
+  background: #edf1f9;
+  color: #405781;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.m34 .m34-mark.shared {
+  background: #e6f4df;
+  color: #295633;
+}
+.m34 .m34-mark.off,
+.m34-warning {
+  background: #fff2db;
+  color: #794617;
+}
+.m34-find {
+  color: #356351;
+}
+.m34 blockquote,
+.m34-preview,
+.m34-warning {
+  padding: 13px 16px;
+  border-radius: 10px;
+  line-height: 1.75;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.m34 blockquote,
+.m34-preview {
+  color: #284834;
+  background: #f2f7ed;
+  border-left: 3px solid #85ab75;
+}
+.m34 .m34-editor textarea {
+  min-height: 120px;
+  line-height: 1.7;
+}
+@media (max-width: 650px) {
+  .m34-top label {
+    flex-basis: 100%;
+  }
+  .m34-actions .ws-primary {
+    margin-left: 0;
+  }
+}

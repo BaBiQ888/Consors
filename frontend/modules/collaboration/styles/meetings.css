@@ -1,0 +1,160 @@
+.m16 .m16-between {
+  justify-content: space-between;
+}
+.m16-columns,
+.m16-discussion {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.m16-discussion {
+  grid-template-columns: minmax(0, 1.85fr) minmax(236px, 1fr);
+  align-items: start;
+}
+.m16-people,
+.m16-agenda {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 9px;
+}
+.m16-people {
+  margin-top: 8px;
+}
+.m16-member,
+.m16-agenda button {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  gap: 4px;
+  text-align: left;
+  background: #fbfcf9;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid #dce5d9;
+}
+.m16-member b {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.m16-member[aria-pressed='true'] {
+  border-color: #aac8af;
+  background: #eef6e7;
+}
+.m16-member:not(:disabled):hover,
+.m16-agenda button:hover {
+  border-color: #6ba385;
+}
+.m16-member span,
+.m16-agenda span,
+.m16-post span,
+.m16-post time {
+  font-size: 12px;
+  color: #5e746a;
+}
+.m16-agenda button[aria-pressed='true'] {
+  background: #245544;
+  color: #fff;
+  border-color: #245544;
+}
+.m16-agenda button[aria-pressed='true'] span {
+  color: #d6e9ce;
+}
+.m16-tag,
+.m16-details {
+  border-radius: 10px;
+  background: #e9f1e3;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.m16-details p {
+  margin-top: 5px;
+}
+.m16-tag {
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.m16-note {
+  background: #fff4df;
+  color: #895229;
+  font-size: 13px;
+  padding: 11px;
+  border-radius: 11px;
+}
+.m16-note > * + * {
+  margin-top: 6px;
+}
+.m16-note button {
+  text-decoration: underline;
+}
+.m16-consent {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.m16-consent input {
+  flex: none;
+}
+.m16-feed {
+  min-height: 190px;
+  max-height: 355px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.m16-empty {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f4f7f1;
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 13px;
+  color: #43614b;
+  text-align: center;
+}
+.m16-post {
+  padding: 11px 5px;
+  border-bottom: 1px solid #edf0e9;
+}
+.m16-post div {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.m16-post time {
+  margin-left: auto;
+}
+.m16-post p,
+.m16-resolution {
+  white-space: pre-wrap;
+  line-height: 1.72;
+  margin-top: 4px;
+}
+.m16-post .m16-opposition {
+  color: #a65421;
+}
+.m16-ceo {
+  background: #f0f6ec;
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.m16 select,
+.m16 input {
+  min-width: 0;
+}
+.m16 .m16-speaker select,
+.m16 .m16-comment input {
+  flex: 1 1 110px;
+}
+@media (max-width: 980px) and (min-width: 881px), (max-width: 675px) {
+  .m16-discussion,
+  .m16-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m16-agenda,
+  .m16-people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,95 @@
+.m48 {
+  color: #254439;
+  overflow-wrap: anywhere;
+}
+.m48-head h3 {
+  font-size: 18px;
+}
+.m48-head span {
+  margin-left: auto;
+  font-size: 12px;
+  border-radius: 9px;
+  padding: 5px 10px;
+  color: #29593e;
+  background: #e3efdf;
+}
+.m48 .ws-field :where(select, input, textarea) {
+  min-width: 0;
+  width: 100%;
+}
+.m48 .ws-field,
+.m48 .ws-row {
+  min-width: 0;
+}
+.m48 .ws-row > .ws-muted {
+  margin-left: auto;
+}
+.m48 .m48-grant {
+  justify-content: space-between;
+}
+.m48 .m48-grant label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.m48-steps {
+  list-style: none;
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: 7px;
+}
+.m48-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 13px;
+  border-radius: 12px;
+  padding: 12px;
+  background: #f5f8f2;
+  font-size: 14px;
+}
+.m48-steps li > span {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #35634e;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.m48-steps .ws-row small {
+  background: #dfecda;
+  color: #305638;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.m48-notice,
+.m48 .m48-alert {
+  border-radius: 10px;
+  padding: 10px 13px;
+  background: #fff2dc;
+  color: #78451d;
+  font-size: 14px;
+}
+.m48 .m48-result pre,
+.m48-source {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  max-height: 300px;
+  overflow: auto;
+  border-radius: 10px;
+  margin: 0;
+  padding: 13px 16px;
+  background: #f4f7ef;
+}
+.m48-source {
+  padding-left: 48px;
+  margin-top: 8px;
+}
+.m48-source li::marker {
+  color: #637267;
+}

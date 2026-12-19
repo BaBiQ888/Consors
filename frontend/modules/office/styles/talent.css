@@ -1,0 +1,72 @@
+.m17-heading,
+.m17-history,
+.m17-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.m17-tabs {
+  justify-content: flex-start;
+}
+.m17 .m17-card {
+  align-self: stretch;
+}
+.m17-card.chosen {
+  border-color: #6b9869;
+  background: #fbfff6;
+}
+.m17-card > .m17-heading {
+  margin-top: auto;
+}
+.m17-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+}
+.m17-sample,
+.m17-alert,
+.m17-trial {
+  padding: 14px;
+  background: #f2f6ee;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.m17-sample p,
+.m17-alert p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.m17-alert {
+  background: #fff4e4;
+  color: #874020;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.m17-score {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.m17-score select {
+  width: 90px;
+}
+.m17-history {
+  border-top: 1px solid #e6eae0;
+  padding-top: 12px;
+}
+.m17-course {
+  display: grid;
+  align-content: start;
+  text-align: left;
+  justify-content: start;
+  gap: 4px;
+}
+.m17-check {
+  line-height: 1.6;
+}
+.m17 .m17-history > .ws-row {
+  align-items: end;
+}

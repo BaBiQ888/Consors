@@ -1,0 +1,164 @@
+.m50 {
+  font-size: 14px;
+}
+.m50 fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+.m50 fieldset:disabled {
+  opacity: 0.72;
+}
+.m50 .m50-bar {
+  background: #e6edde;
+  border: 1px solid #d8e2cc;
+  border-radius: 13px;
+  padding: 12px 15px;
+}
+.m50-bar > span {
+  color: #48634f;
+  font-size: 13px;
+  margin-left: auto;
+}
+.m50-bar select {
+  max-width: 275px;
+  min-width: 0;
+  font-weight: 600;
+}
+.m50-wide {
+  flex-basis: 100%;
+}
+.m50-layout {
+  display: grid;
+  grid-template-columns: minmax(185px, 26%) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.m50-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.m50-dir small,
+.m50-col small,
+.m50-runtime small {
+  font-weight: 400;
+  font-size: 12px;
+  color: #5b6d5b;
+}
+.m50-dir hr {
+  border: 0;
+  border-top: 1px solid #dfe6db;
+  width: 100%;
+  margin: 5px 0;
+}
+.m50 .m50-file {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  gap: 8px;
+  font-size: 13px;
+  padding: 8px;
+  border-radius: 9px;
+  color: #2e5645;
+  background: #f4f7f1;
+  line-height: 1.4;
+}
+.m50-file svg {
+  margin-top: 2px;
+  flex: none;
+}
+.m50-file small {
+  margin-top: 3px;
+  display: block;
+}
+.m50-file:hover,
+.m50-file[aria-pressed='true'] {
+  background: #e2efd6;
+  box-shadow: inset 0 0 0 1px #b4c9a7;
+}
+.m50-upload {
+  position: relative;
+  display: block;
+  text-align: center;
+  overflow: hidden;
+}
+.m50-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.m50-upload:focus-within {
+  outline: 2px solid #295544;
+}
+.m50-end {
+  margin-left: auto;
+}
+.m50-transfer {
+  border-top: 1px solid #dfe6db;
+  padding-top: 12px;
+}
+.m50 section.ws-stack {
+  gap: 10px;
+}
+.m50-status,
+.m50-confirm {
+  background: #e3efdc;
+  color: #244e34;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.m50 [role='alert'] {
+  background: #fff2db;
+  color: #874413;
+}
+.m50 pre,
+.m50 textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  max-height: 310px;
+  overflow: auto;
+}
+.m50 .m50-runtime summary svg {
+  margin: 0 8px;
+  vertical-align: text-bottom;
+}
+.m50-runtime label {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.m50 .m50-runtime .ws-stack {
+  gap: 12px;
+}
+.m50 fieldset.ws-row {
+  margin-top: 12px;
+}
+.m50 select,
+.m50 textarea,
+.m50 input {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 690px) {
+  .m50-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m50-dir {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .m50-dir :is(.ws-field, .ws-row, hr, p) {
+    grid-column: 1 / -1;
+  }
+  .m50-bar select {
+    max-width: none;
+  }
+  .m50-bar > span {
+    margin-left: 0;
+  }
+}

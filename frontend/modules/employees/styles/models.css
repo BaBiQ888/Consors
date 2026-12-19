@@ -1,0 +1,87 @@
+.m33 .m33-head {
+  background: #eff6e8;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.m33-head > div {
+  flex: 1 1 230px;
+}
+.m33-head p,
+.m33-current small,
+.m33-option small {
+  font-size: 13px;
+  color: #4e685e;
+  font-weight: 400;
+}
+.m33 .m33-current {
+  display: grid;
+  flex: 1 1 190px;
+  gap: 2px;
+}
+.m33 .m33-size {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.m33 .m33-size input {
+  width: 115px;
+  font-variant-numeric: tabular-nums;
+}
+.m33-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 234px), 1fr));
+  gap: 10px;
+}
+.m33 button.m33-option {
+  display: grid;
+  height: auto;
+  text-align: left;
+  justify-content: stretch;
+  align-content: space-between;
+  gap: 5px;
+  padding: 15px;
+  background: #fafbf8;
+  border: 1px solid #dce5da;
+  border-radius: 13px;
+  color: #1f473b;
+  line-height: 1.5;
+  white-space: normal;
+}
+.m33 button.m33-option:hover:not(:disabled),
+.m33 button.m33-option[aria-pressed='true'] {
+  background: #eef7e5;
+  border-color: #52805d;
+}
+.m33-id,
+.m33-cost {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.m33-id small {
+  font-size: 11px;
+  background: #e1edd5;
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: #245640;
+}
+.m33-cost {
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.m33-confirm {
+  background: #f0f5e8;
+  padding: 16px;
+  border-radius: 13px;
+  font-size: 14px;
+}
+.m33-confirm svg,
+.m33 .ws-alert svg {
+  vertical-align: middle;
+}

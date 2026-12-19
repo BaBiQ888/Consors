@@ -1,0 +1,161 @@
+.m60 {
+  container-type: inline-size;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.m60 .ws-card {
+  gap: 12px;
+}
+.m60 .ws-row h3,
+.m60 h3.ws-row {
+  font-size: 17px;
+  margin: 0;
+}
+.m60 .ws-field,
+.m60 .ws-muted {
+  font-size: 13px;
+}
+.m60 button svg {
+  vertical-align: -2px;
+}
+.m60 .m60-right {
+  margin-left: auto;
+}
+.m60 :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.m60 select[aria-label='调度组织'] {
+  width: min(210px, 100%);
+  flex: 0 1 auto;
+}
+.m60 .ws-row > .ws-field {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.m60 .m60-fields,
+.m60-jobs {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+}
+.m60-jobs {
+  grid-template-columns: minmax(156px, 1fr) 2fr;
+  align-items: start;
+}
+.m60 .m60-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #edf3eb;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.m60-summary span {
+  font-size: 13px;
+  color: #426051;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.m60-summary b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  color: #1d513c;
+}
+.m60 .m60-note {
+  color: #1d563b;
+}
+.m60 [role='alert'] {
+  color: #924124;
+}
+.m60-first,
+.m60-key {
+  background: #faf3e4;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #644413;
+}
+.m60-first {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.m60-first button {
+  flex: none;
+}
+.m60-node {
+  padding: 8px 0;
+  border-top: 1px solid #e3e9df;
+}
+.m60-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 315px;
+  overflow: auto;
+  padding: 2px;
+}
+.m60-list .ws-btn {
+  display: flex;
+  align-items: start;
+  text-align: left;
+  flex-direction: column;
+  gap: 3px;
+  min-height: auto;
+}
+.m60-list span {
+  font-size: 12px;
+  color: #4f675a;
+  font-weight: 450;
+}
+.m60 .m60-job {
+  font-size: 13px;
+  gap: 7px;
+  padding: 10px 14px;
+  border-left: 2px solid #bedaac;
+}
+.m60-job h4 {
+  font-size: 15px;
+}
+.m60 .m60-output,
+.m60 details pre {
+  max-height: 275px;
+  overflow: auto;
+  line-height: 1.65;
+  padding: 12px;
+  background: #f1f5ed;
+  color: #204134;
+  border-radius: 10px;
+  margin-block: 5px;
+}
+.m60 details pre {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+@container (max-width:580px) {
+  .m60 .m60-fields,
+  .m60-jobs {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .m60-list {
+    max-height: 180px;
+  }
+  .m60-summary span,
+  .m60-first {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .m60-first {
+    align-items: stretch;
+    gap: 10px;
+  }
+  .m60 .m60-right {
+    margin-left: 0;
+  }
+}

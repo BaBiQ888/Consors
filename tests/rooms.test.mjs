@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Group } from 'three'
 import { load } from './load.mjs'
 const [model, life, { visits, barriers }] = await Promise.all(
-  ['model', 'life', 'rooms'].map((name) => load('src/' + name + '.ts')),
+  ['shared/domain/office/model.ts', 'frontend/modules/office/application/life.ts', 'shared/domain/office/rooms.ts'].map((name) => load(name)),
 )
 function team() {
   const c = model.makeCompany('测试公司', true)
@@ -132,4 +132,18 @@ test('M9 an office briefing reflects only the reporting employee’s own task co
   assert.match(message.line, /1 项已验收，2 项待验收/)
   assert.equal(life.speech(trip, c, 15), undefined)
   assert.equal(JSON.stringify(c), before)
+})
+
+test('A23 a meeting immediately takes priority over a shared tea break', async () => {
+  const { c, actors, people } = team()
+  const { startMeeting, roles } = await load('shared/domain/collaboration/project.ts')
+  life.startVisit(c, actors, 'chat', 0, '')
+  const trip = people[0].trip
+  for (const person of people.slice(0, 2)) life.walk(person.root, person.path, 30)
+  assert.equal(life.finished(trip, actors, c, 5), false)
+  const ids = Object.fromEntries(roles.map((role, i) => [role, c.staff[i].id]))
+  startMeeting(c, { ids, title: '周会', goal: '核对初稿', due: '明早', limit: 2 },
+    'meeting', '周会.md', '- 周五交付。 〔第 1 行〕', Date.now())
+  assert.ok(life.finished(trip, actors, c, 6))
+  assert.match(life.startVisit(c, actors, 'brief', 0, '').error, /空闲/)
 })

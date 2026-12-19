@@ -1,0 +1,38 @@
+# M3 团队协作 · 技术设计
+
+## 职责与边界
+
+用选题会组织秘书、主管、编辑和设计师完成一单正文与封面。四人分工固定，参与人可替换。编辑和设计师须分属不同部门，项目协作不改变汇报关系。
+
+## 入口与依赖
+
+[ProjectForms.tsx](../../frontend/modules/projects/views/ProjectForms.tsx) 收集目标、成员与授权。[Meeting.tsx](../../frontend/modules/collaboration/views/Meeting.tsx) 展示群聊、方案和交接记录。秘书复用 M2 的 Pi 摘编，交付后进入 M4 审阅。M5 可保留后台执行进度。
+
+## 数据与接口
+
+[project.ts](../../shared/domain/collaboration/project.ts) 的 `Project` 保存成员快照、摘录、发言、轮次和决议。编辑任务以项目为输入，设计任务引用编辑任务编号。[team.ts](../../frontend/modules/collaboration/application/team.ts) 的 `prepare` 在摘录前和立项前各核对一次成员，`minutes` 根据项目记录生成纪要。
+
+## 关键流程与设计取舍
+
+`startMeeting` 启动讨论，CEO 可点名、要求反驳或提前结束。`nextRound` 到达上限后暂停，等 CEO 选择功能或故事方案。`dispatch` 仅在未决策且无待回发言时建立一对任务。正文提交后，设计师按正文标题排版。
+
+## 异常与验证
+
+占用、重复角色或未授权材料会阻止立项。故事方案需要案例，取消真实案例要求须明确确认。[project.test.mjs](../../tests/project.test.mjs) 覆盖重复决策、恢复封面和取消释放成员，[interface.test.mjs](../../tests/interface.test.mjs) 覆盖会议室入座与决策后下载。
+
+## 跨层回归
+
+- [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
+- [共享状态和交接](../../docs/architecture/domain.md) · [domain-layers.test.mjs](../../tests/domain-layers.test.mjs)
+
+## 0.74.0 执行与资源约束
+
+项目讨论按实际发言人登记。秘书、编辑、设计师各用自己的会话，正文交接持久化后才运行封面，重试不重写正文。
+
+[实现](../../shared/domain/collaboration/project.ts) · [设计与恢复](../../docs/architecture/duty-concurrency.md) · [duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
+
+## 0.75.0 公司切换与会议发言
+
+切回已到期的选题会时，服务版由在线时钟登记发言，离线版从公司存档继续。审阅示例使用独立状态，不能把员工身份带进当前公司。
+
+[实现](../../frontend/app/hooks/useCompanies.ts) · [设计](../../docs/architecture/local-sessions.md) · [local-sessions.test.mjs](../../tests/local-sessions.test.mjs)

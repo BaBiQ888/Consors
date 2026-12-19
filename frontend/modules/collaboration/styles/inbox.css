@@ -1,0 +1,192 @@
+button.m42-bell {
+  position: relative;
+  overflow: visible;
+  flex-shrink: 0;
+}
+button.m42-compact {
+  width: 31px;
+  height: 31px;
+}
+button.m42-bell > span {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  background: #b53e2c;
+  color: #fff;
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid #fff;
+  border-radius: 20px;
+  font:
+    650 10px/14px system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+.m42 .m42-overview {
+  background: linear-gradient(115deg, #eff6e8, #fffef9);
+  gap: 8px;
+}
+.m42-overview h3 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #29533c;
+  margin-right: auto;
+}
+.m42-overview [role='alert'] {
+  color: #9f3e28;
+}
+.m42-controls select {
+  max-width: 175px;
+}
+.m42-controls button {
+  margin-left: auto;
+}
+.m42-messages {
+  border-radius: 16px;
+  border: 1px solid #dce4d9;
+  background: white;
+  overflow: hidden;
+}
+.m42-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-block: 42px;
+  color: #506d5a;
+  text-align: center;
+}
+.m42-row {
+  --accent: #547360;
+  --shade: #eaf2e9;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 17px 18px;
+}
+.m42-row + .m42-row {
+  border-top: 1px solid #e1e9de;
+}
+.m42-action {
+  --accent: #315e88;
+  --shade: #e8f1f8;
+}
+.m42-warning {
+  --accent: #994521;
+  --shade: #fff0dd;
+}
+.m42-symbol {
+  background: var(--shade);
+  color: var(--accent);
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+}
+.m42-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  font-size: 12px;
+  color: #64746a;
+}
+.m42-meta b {
+  color: var(--accent);
+}
+.m42-row h4 {
+  margin: 5px 0 2px;
+  font-size: 15px;
+  color: #516458;
+  font-weight: 500;
+}
+.m42-unread {
+  background: #fcfef9;
+}
+.m42-unread h4,
+.m42-unread .m42-meta span:first-of-type {
+  color: #203d30;
+  font-weight: 650;
+}
+.m42-unread .m42-meta span:first-of-type::before {
+  content: '';
+  display: inline-block;
+  margin-right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b53e2c;
+}
+.m42-actions {
+  display: grid;
+  gap: 4px;
+}
+.m42-toggle {
+  padding: 6px;
+  font-size: 13px;
+  color: #476452;
+}
+.m42-toggle:hover {
+  text-decoration: underline;
+}
+@media (max-width: 620px) {
+  .m42-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .m42-symbol {
+    display: none;
+  }
+  .m42-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .m42 .m42-controls select {
+    flex: 1 1 90px;
+    max-width: none;
+  }
+  .m42-controls button {
+    margin-left: 0;
+  }
+}
+@media (max-width: 420px) {
+  .ws-bar:has(.m42-compact) {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .ws-bar:has(.m42-compact) .link {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 420px) {
+  .app > header:has(.m42-bell) {
+    gap: 5px;
+  }
+  .app > header:has(.m42-bell) .brand {
+    gap: 4px;
+    padding-inline: 6px;
+    overflow: hidden;
+  }
+  .app > header:has(.m42-bell) .create {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .app > header:has(.m42-bell) .create svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .app > header:has(.m42-bell) .brand > svg:first-child,
+  .app > header:has(.m42-bell) .brand small {
+    display: none;
+  }
+  .app > header:has(.m42-bell) .brand {
+    min-height: 38px;
+  }
+}

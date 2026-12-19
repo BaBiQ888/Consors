@@ -2,18 +2,73 @@
 
 Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办公室、招聘员工、派发任务并验收结果。
 
-**M11 主管托管**让你把一个目标交给主管。你圈定允许调度的员工，主管负责拆解工作、分发摘录和汇总结果。交付或遇到问题时，首页会出现主管汇报。前端和本机服务均已打包，运行成品无需安装 npm 依赖。
+**0.79.0 · 员工长期记忆与经验沉淀** 在「经营工作台 → 员工会话」从已交付工作确认个人经验。模型派工时可逐人选择，员工根据工作状态自行决定是否查阅。升级前停服备份，前后端一并更新。见[操作说明](docs/M75.md)、[模块设计](specs/075-m75/plan.md)、[入口核查](docs/architecture/autonomy-review.md)与[复验记录](docs/acceptance/M75-M75.md)。
+
+**0.78.0 · 员工自主协商与动态任务拆解** 打开「经营工作台 → 自主派工 → 载入协商示例」，查看员工怎样发现名额冲突、提出建议并只改派争议项。模型模式由负责人选择工具。升级前停服备份，前后端一并更新。见[使用说明](docs/M74.md)、[技术设计](specs/074-m74/plan.md)和[验收记录](docs/acceptance/M74-M74.md)。
+
+**0.77.0 · 多人并行复核** 在「经营工作台 → 自主派工」载入三人示例。两位同事分头核对原文，负责人收齐回复后汇总。可用本地演练直接验收，也可在模型模式让员工自行选择协作方式。前后端一起升级，升级前停服并备份。见[使用说明](docs/M73.md)、[技术设计](specs/073-m73/plan.md)和[验证范围](docs/acceptance/M73-M73.md)。
+
+**0.76.0 · 协作与维护** 阅读[项目全局规范](agent.md)、[贡献指南](CONTRIBUTING.md)、[安全报告指南](SECURITY.md)及[第三方声明](THIRD_PARTY_NOTICES.md)。项目级许可证尚未选定。使用「秘书简报 → 历史回执」可按需翻页。详见[本轮复验](docs/acceptance/iteration-076.md)。
+
+**0.75.0 · 员工长期会话与服务性能** 主管等待分项时可以回复私聊。[本轮验收](docs/acceptance/session-075.md)记录首单交付、封面下载与账本实测。在员工详情打开「员工会话」，查看私聊、会议、返工和自主工作共用的编号、轮次和偏好。[设计与复验](docs/architecture/unified-sessions.md)记录调度、授权、数据库升级与性能样本。旧版升级前停服并备份完整数据目录与浏览器存档。
+
+**双进程与业务分层** 先看[架构与模块入口](docs/architecture.md)，再按[代码依赖表](docs/architecture/modules.md)定位调用方和实现。前端见 [frontend](frontend/README.md)，后端见 [backend](backend/README.md)，共享规则见 [shared](shared/README.md)。
+
+- 运行版双击 [启动双进程.command](启动双进程.command)，浏览器访问 http://127.0.0.1:4399。API 默认仅在本机 4398 端口监听。
+- 源码版安装锁定依赖后执行 `npm run build` 与 `npm run dev`。分两个终端时运行 `npm run start:backend` 和 `npm run start:frontend`。同一个数据目录只运行一份后端。
+- [启动Consors.command](启动Consors.command) 保留单进程模式。离线页面不需要服务。上述模式无需同时启动。
+
+**0.72.1 · 模块设计与验收** 进入[模块总表](specs/README.md)查阅 M1 至 M72 的需求、技术设计、代码与验收任务。查看[复验清单](docs/acceptance/README.md)和[架构决策](docs/architecture.md)。源码版运行 `npm run design:index` 生成可离线检索的设计手册。`npm run check` 检查类型、分层和文档一致性，`npm run impact -- shared/domain/office/model.ts` 列出关联设计与建议回归文件。
+
+**0.72.0 · 员工自主工作** 双击 [启动Consors.command](启动Consors.command)，从「经营工作台 → 自主派工」开始。默认用两人演练核对书店开放日，交稿后可查看复核消息和各自的会话。切到「员工模型」后，员工可按目标选择技能、插件、MCP 工具或向同事求助。关页后须保持本机服务运行。详见 [M68-M72-验收.md](docs/M68-M72-验收.md)。
+
+**0.67.0 · 山野书店读书会** 在「经营工作台 → 自主经营」点「读书会示例」。保存排期并授权本地并行执行，退回一份稿件，检查汇编稿是否跟着更新。逐份批准后下载并核验带 Word 和 Markdown 的 ZIP，再回放返工过程。也可以从「桌面操作」把预览文稿转交项目排期。参见 [M63-M67-验收.md](docs/M63-M67-验收.md)。
+
+**0.62.0 · 春日市集交付** 在「经营工作台 → 自主经营」点「制作市集文稿」，核对预约名额后转给组织派单。双击 [验收市集.command](验收市集.command) 可在临时站点验证双进程接管，预期可预约 32 席、只计 1 单。独立 Mac 客户端内置离线页，组织功能需另启本机服务。支付和更新源默认关闭。参见 [M58-M62-验收.md](docs/M58-M62-验收.md)。
+
+**0.57.0 · 售后核验** 在「经营工作台 → 自主经营」点「一键核验」，用虚构的青禾耳机手册验证三条售后承诺。把 7 天改成 17 天，或降低 Token 预算，查看漏项和数字差异。点「逐步体验」可从企业记忆一路转交到评测并回查执行记录。参见 [M53-M57-验收.md](docs/M53-M57-验收.md)。
+
+**0.52.0 · 开放日交付**　从「经营工作台 → 自主经营 → 试跑开放日」进入。采集表格后将文件存入工作区，按目标选择工具、协商分工，再由独立评审核对交稿。可直接打开离线页，演练无需密钥。自检与真实环境分别见 [M48-M52-验收.md](docs/M48-M52-验收.md)。
+
+**0.47.0 · 执行与复盘** 在「经营工作台 → 自主经营」点「试跑会展示例」。核对两场活动的余位，把表格转给代码运行，再让员工把合计 32 席整理成带原文行号的简报。点击「查看执行链路」可回溯采集、核算与交付。另可将复盘意见改成下一单可选的检查规则。详见 [M43-M47-验收.md](docs/M43-M47-验收.md)。
+
+**0.42.0 · 协作与交付** 双击 [验收协作.command](验收协作.command) 在临时站点验证双账号派工、退出后交付、退回修改、验收和撤权。打开工作台的「协作与交付」，从「混合检索」查“怎么退钱”，把带行号的依据交给代码沙箱。登录后可继续转给云端任务，在消息中心取稿。详见 [M38-M42-验收.md](docs/M38-M42-验收.md)。
+
+**0.37.0 · 调研与交付** 在「工作台 → 网页调研 → 提取两页示例」核对来源，点「生成调研简报与 PPT」，再授权本地团队生成一份工作单和两份可编辑的文件。可将提要转成邮件草稿。演示使用虚构材料，离线可用。另有多模型选路、记忆复用、异常巡检和应用连接。入口和边界见 [M33-M37-验收.md](docs/M33-M37-验收.md)。
+
+**0.32.0 · 工作交接** 支持本地存档防覆盖、并行协作与断点恢复、模型验收、双机合并、MCP 行动项核查和应用归档。Mac 上推荐先双击 [启动工具版.command](启动工具版.command)，打开「工作台 → 自主经营 → 运行与连接」。五个入口及实测边界见 [M28-M32-验收.md](docs/M28-M32-验收.md)。
+
+**M25 至 M27 从首单到复用** 打开「工作台 → 行业模板」，用软件公司跑一次上线评审。验收后，把复盘清单保存到研发部，再换一份资料派第二单。两次执行都要单独授权。详见 [M25-M27-验收.md](docs/M25-M27-验收.md)。
+
+**M20 至 M24 公司成长** 首页点「成长示例」进入山雀编辑部。先为同事庆生、参观二层研习中心，再把一份校对订单交给溪谷校对社。两家公司独立保存，订阅和市场不扣真实费用。完整步骤见 [M20-M24-验收.md](docs/M20-M24-验收.md)。
+
+**M12 至 M19 经营工作台** 也保留原有示例。打开底部「工作台 → 自主经营 → 创建示例公司」，可以直接核对团队交付、会议决策、Office 文件和收支。示例独立保存，不需配置密钥。详见 [M12-M19-验收.md](docs/M12-M19-验收.md)。
+
+如已在运行旧版服务，请在原任务结束后重启并刷新浏览器。macOS 启动脚本会在服务就绪后打开浏览器。前端与本机执行模块均已打包，启动成品无需安装 npm 依赖。
 
 | 入口 | 适用场景 |
 | --- | --- |
 | 在仓库根目录执行 `npm start`，macOS 也可双击 [启动Consors.command](启动Consors.command)。打开 [本机办公室](http://127.0.0.1:4399/) | 需要 Node.js 22.13 或更高版本，提供秘书简报、后台交付和预算管理。无需模型密钥，先用内置 Pi 即可。终端可能提示 SQLite 仍为实验功能 |
+| 双击 [启动工具版.command](启动工具版.command)，或运行 `npm run tools` | 与普通服务共用存档。另启回环工具服务，核查行动清单、归档 Markdown、生成日历文件。请勿与普通服务同时启动 |
+| 双击 [验收员工.command](验收员工.command)，或在源码目录运行 `npm run check:harness` | 需要 Node.js 22.13 或更高版本。验证会话复用、跨单隔离、两人复核、额度拦截和重启恢复，使用受控模型响应 |
+| 双击 [验收项目.command](验收项目.command)，或在源码目录运行 `npm run check:delivery` | 需要 Node.js 22.13 或更高版本。在临时公司完成排期、交稿、退回、重算、审批、验包和回放，无需密钥 |
+| 双击 [验收市集.command](验收市集.command)，或在源码目录运行 `npm run check:market` | 需要 Node.js 22.13 或更高版本。验证 Office 文件、组织隔离、节点接管、用量与模拟支付回调 |
+| 双击 [验收售后.command](验收售后.command)，或在源码目录运行 `npm run check:aftercare` | 需要 Node.js 22.13 或更高版本。核验售后原句、插件自检、低预算漏项、错误条件、工作流恢复及本机基准对比 |
+| 双击 [验收开放日.command](验收开放日.command)，或运行 `node scripts/check-workflow.mjs` | 使用内置数据和临时数据库验证汇总、改计划、改派与返工。追加 `--browser` 可从独立浏览器实测采集开始。需要 Node.js 22.13 或更新版本 |
+| 双击 [验收智能体.command](验收智能体.command)，或在源码目录运行 `npm run check:agents` | 用虚构会展材料验证五个模块。需要 Node.js 22.13 或更新版本和 Python 3。自定义程序的 Docker 环境另用 `node backend/modules/tools/runtime.mjs --self-test` 检查 |
+| 双击 [验收协作.command](验收协作.command)，或运行 `npm run check:collaboration` | 用两个测试账号演练，临时数据库会在结束时清理。无需连接现有站点 |
+| 双击 [启动同步站.command](启动同步站.command)，或运行 `npm run cloud` | 按 [M31.md](docs/M31.md) 接续两台设备的快照。独立站的账号库与本机工作台分开 |
 | 双击 [Consors.html](Consors.html)，推荐桌面版 Chrome | 无需启动服务，支持办公室、会议、本地交付、审阅和返工。执行期间请保持页面打开 |
 
-两种入口各自使用独立的浏览器存档。切换前在左上角导出公司，再从另一入口导入副本。请使用同一浏览器、同一地址、一个标签页处理该公司。
+离线单文件、本机工作台与独立同步站各自使用独立的浏览器存档。切换前在左上角导出公司，再从另一入口导入副本。请使用同一浏览器、同一地址、一个标签页处理该公司。
 
-![M10 示范分区，原办公室南侧新增创作室和灵感室，各有一个空工位](docs/assets/office-m10.png)
+![山雀编辑部的潮汐主题办公室，南侧有两间独立工作室](docs/assets/office-m24.png)
 
 这是用游戏自带的软件渲染器生成的场景图。运行时还有姓名标签和操作面板。支持 WebGL 的设备会显示实时阴影。
+
+## 经营工作台
+
+从底部「工作台」或首页「经营工作台」进入。公司菜单还可直接打开「云端同步」和「公司间协作」，楼层导览里可管理楼层与装修。员工、项目、会议和文件中心也有相关入口。新公司可从 [首单验收](docs/M25-M27-验收.md) 开始，已有公司可直接打开「工作复盘」。需要定时运行时请保持执行主机和服务在线。模型与外部应用默认关闭，设置见下文和 [技能市场](docs/M14.md)。
 
 ## 验收 M11
 
@@ -196,9 +251,19 @@ Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办�
 
 ## 本地存档
 
-数据保存在当前浏览器的 localStorage 中。双击版和本机服务版使用不同的存储空间，切换前请导出存档。不同浏览器对本地文件的存储处理可能不同。换浏览器、移动 HTML、清空浏览数据或关闭隐私窗口前，建议先导出存档。存档包含公司名称、员工档案与个人经验、组织关系、布局、任务、团队分工与回执、动态、历次稿件、返工批注、审批记录和部门偏好。旧版已交付的团队项目会从实际交付物恢复 V1。存档会保留任务要求、文件名和含引用的交付稿，不额外保存原始附件或服务密钥。待授权的原文仅保留在当前页面内存中。请避免在多个标签页同时编辑同一份存档。
+公司菜单的「版本备份」按公司手动保存本地版本，可下载 JSON 或恢复成独立副本。启用 Web Locks 时同一站点首个页面可写，其余页面只读。没有 Web Locks 时靠保存前后版本检查识别旧页面，请保持单页编辑。见 [M28.md](docs/M28.md)。
 
-当前是单用户本地应用。公司和项目的隔离针对员工工具的读取范围。同一浏览器的操作者依然可以切换所有公司，不具备面向多租户部署的账号与访问控制。
+数据保存在当前浏览器的 localStorage 中。双击版和本机服务版使用不同的存储空间，切换前请导出存档。不同浏览器对本地文件的存储处理可能不同。换浏览器、移动 HTML、清空浏览数据或关闭隐私窗口前，建议先导出存档。存档包含公司名称、员工档案与个人经验、组织关系、布局、任务、团队分工与回执、动态、历次稿件、返工批注、审批记录和部门偏好。旧版已交付的团队项目会从实际交付物恢复 V1。存档会保留任务要求、文件名、含引用的交付稿、知识库正文、办公文件内容与批注、会议摘录、技能指令、人员记录和手工账目。分享前请检查存档内容。服务密钥、服务端账单与周期执行授权不随公司副本迁移。待授权的原文仅保留在当前页面内存中。请避免在多个标签页同时编辑同一份存档。
+
+本机工作区按浏览器用户配置保存，同一配置中的操作者可以切换所有公司。M23 双方的合同与限时资料只留在该工作区，需另行下载合同。M22 按账号隔离服务端快照，账号切换不会隐藏同一浏览器中的本地公司。
+
+## 多端同步
+
+本机服务内置快照与后台巡检。可另用 `npm run cloud` 启动支持快照、巡检、云端任务、多人协作、消息、组织调度与计费的独立服务，默认地址为 [本机同步站](http://127.0.0.1:4400/)，两个服务分别保存账号和快照。跨设备访问需在受信任主机上部署独立站点。不要将带模型密钥和工具的本机服务对外开放。详细配置见 [M22-server.md](docs/M22-server.md)。
+
+## 版本备份与分发
+
+在源码目录执行 `npm run pack:local` 会先构建，再把便携运行包和带源码、测试的开发备份分别放到 dist。二者均含 SHA256SUMS，排除 .env.local、.consors、浏览器存档、Git 元数据和依赖安装目录。同名归档与现有内容不同会停止写入。解压运行包后直接启动，无需安装 npm 依赖。迁移公司数据时请先导出公司存档。需保留本机服务账本与队列时，停机后另行备份原目录。
 
 ## 开发和测试
 
@@ -208,7 +273,12 @@ Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办�
 
 ```sh
 npm run check
-npm test
+```
+
+当前宿主机只做[分模块回归](agent.md)。先确认改动影响，再单独运行相关用例。以下以员工会话为例。
+
+```sh
+node --test --test-concurrency=1 tests/unified-sessions.test.mjs
 ```
 
 以下命令依次生成示范分区、扩建前的办公室和茶水间近景。脚本通过与游戏相同的 Three.js 场景和软件渲染器输出 PNG，不需要模型密钥。
@@ -219,43 +289,45 @@ node scripts/office-preview.mjs docs/assets/office-m9.png all day
 node scripts/office-preview.mjs docs/assets/office-m9-tea.png tea sunset chat
 ```
 
-测试前会自动构建单文件页面和 Node 执行模块。只需重新打包时运行 `npm run build`。请修改源文件后重建，避免手改生成的 HTML 和 `server/worker.mjs`。重建后重启服务并刷新页面。
+测试入口不会自动构建。涉及单文件页面或 Node 执行模块时先独立运行 `npm run build`。请修改源文件后重建，避免手改生成的 HTML 和 `backend/generated/worker.mjs`。重建后重启服务并刷新页面。
 
 | 位置 | 用途 |
 | --- | --- |
-| [src/app.tsx](src/app.tsx) 和 [src/style.css](src/style.css) | 管理界面、表单、操作和响应式布局 |
-| [src/model.ts](src/model.ts) | 公司与任务状态、存档验证 |
-| [src/layout.ts](src/layout.ts) | 房间、隔断、家具尺寸、示范分区、碰撞与寻路 |
-| [src/Builder.tsx](src/Builder.tsx)、[src/Blueprint.tsx](src/Blueprint.tsx) 和 [src/build.css](src/build.css) | 平面图、绘制交互、属性编辑和分区放大 |
-| [src/layoutArt.ts](src/layoutArt.ts) | 扩建区、地毯、隔断与家具的 3D 模型 |
-| [src/people.ts](src/people.ts) 与 [src/Career.tsx](src/Career.tsx) | 员工风格、职级、验收经历、个人经验与撤销 |
-| [src/AgentSettings.tsx](src/AgentSettings.tsx) 与 [src/agent.ts](src/agent.ts) | 员工模型选择、岗位提示词、工具权限和历史回执校验 |
-| [src/decide.ts](src/decide.ts) | 自主处理的工具定义、规则选择、参数校验与执行 |
-| [src/supervision.ts](src/supervision.ts) 与 [src/runDelegation.ts](src/runDelegation.ts) | 主管候选、权限范围、按专长分工、模型分配校验和本机交接 |
-| [src/SupervisorPanel.tsx](src/SupervisorPanel.tsx) 和 [src/supervision.css](src/supervision.css) | 托管授权、首页汇报和任务详情 |
-| [src/plan.ts](src/plan.ts)、[src/Mission.tsx](src/Mission.tsx) 和 [src/runMission.ts](src/runMission.ts) | 目标拆解、人选推荐、分工授权、Pi 摘录交接和简报汇总 |
-| [src/ProjectForms.tsx](src/ProjectForms.tsx) 与 [src/Meeting.tsx](src/Meeting.tsx) | 立项、选人、决策、群聊与分工展示 |
-| [src/project.ts](src/project.ts) 与 [src/team.ts](src/team.ts) | 会议状态、任务依赖、存档验证、Pi 调度与取消 |
-| [src/FileCenter.tsx](src/FileCenter.tsx) 与 [src/Article.tsx](src/Article.tsx) | 按公司查找文件、正文预览和逐行批注 |
-| [src/review.ts](src/review.ts) 和 [src/revisions.ts](src/revisions.ts) | 版本、审批、偏好、Pi 返工与迟到结果处理 |
-| [src/diff.ts](src/diff.ts) 与 [src/RevisionForm.tsx](src/RevisionForm.tsx) | 逐行对比、编辑和返工表单 |
-| [src/Preferences.tsx](src/Preferences.tsx) 与 [src/demo.ts](src/demo.ts) | 部门写法的提议和撤销、独立示例工作室 |
-| [src/ProjectFiles.tsx](src/ProjectFiles.tsx) 与 [src/cover.ts](src/cover.ts) | 文件预览、下载与本地封面排版 |
-| [src/Delivery.tsx](src/Delivery.tsx) 和 [src/tasks.ts](src/tasks.ts) | 员工私聊、任务调度、稿件编辑与交付 |
-| [src/audit.ts](src/audit.ts) 与 [src/AuditFiles.tsx](src/AuditFiles.tsx) | 选取本公司资料、按行检索、校验工具参数和保存摘引 |
-| [src/studio.ts](src/studio.ts) 与 [src/LightPicker.tsx](src/LightPicker.tsx) | 灯光、时段选择、工位提醒与对应操作 |
-| [src/work.ts](src/work.ts) 和 [src/brief.ts](src/brief.ts) | 资料授权、存档校验、原句摘录与出处 |
-| [src/pi.ts](src/pi.ts) 与 [Pi 运行库](vendor/pi/README.md) | 使用 Pi Agent Core 和 Pi AI 0.80.3 的浏览器子集，按次注入工具及执行方式 |
-| [src/execution.ts](src/execution.ts) 与 [src/dispatch.ts](src/dispatch.ts) | 浏览器与服务共用的 Pi 任务、设计交接、按执行编号收取结果 |
-| [src/duty.ts](src/duty.ts) 与 [src/Briefing.tsx](src/Briefing.tsx) | 本机服务连接、回执确认、秘书简报和用量筛选 |
-| [server/duty.mjs](server/duty.mjs) 与 [server/start.mjs](server/start.mjs) | 单机 SQLite 队列、预算预留、重启恢复和本机监听 |
-| [server/gateway.mjs](server/gateway.mjs) | 可选的同源模型接口，不在页面保存服务密钥 |
-| [src/office.ts](src/office.ts) | 镜头、场景拾取、家具拖动和员工行为 |
-| [src/rooms.ts](src/rooms.ts) 与 [src/FloorGuide.tsx](src/FloorGuide.tsx) | 楼层导览、房间视角、活动点与通道 |
-| [src/life.ts](src/life.ts) | 活动邀请、同行等待、派工中断、汇报与宠物行为 |
-| [src/wing.ts](src/wing.ts) 与 [src/fixtures.ts](src/fixtures.ts) | 新房间、设施与复用的三维模型组件 |
-| [src/art.ts](src/art.ts) 和 [src/shade.ts](src/shade.ts) | 办公室建模、角色动作和接触阴影 |
-| [src/software.ts](src/software.ts) | 无 WebGL 环境的三角形光栅化 |
+| [frontend/app/main.tsx](frontend/app/main.tsx) 和 [frontend/styles/style.css](frontend/styles/style.css) | 管理界面、表单、操作和响应式布局 |
+| [shared/domain/office/model.ts](shared/domain/office/model.ts) | 公司与任务状态、存档验证 |
+| [shared/domain/office/layout.ts](shared/domain/office/layout.ts) | 房间、隔断、家具尺寸、示范分区、碰撞与寻路 |
+| [frontend/modules/office/views/Builder.tsx](frontend/modules/office/views/Builder.tsx)、[frontend/modules/office/views/Blueprint.tsx](frontend/modules/office/views/Blueprint.tsx) 和 [frontend/styles/build.css](frontend/styles/build.css) | 平面图、绘制交互、属性编辑和分区放大 |
+| [frontend/modules/office/application/layoutArt.ts](frontend/modules/office/application/layoutArt.ts) | 扩建区、地毯、隔断与家具的 3D 模型 |
+| [shared/domain/office/people.ts](shared/domain/office/people.ts) 与 [frontend/modules/employees/views/Career.tsx](frontend/modules/employees/views/Career.tsx) | 员工风格、职级、验收经历、个人经验与撤销 |
+| [frontend/modules/employees/views/AgentSettings.tsx](frontend/modules/employees/views/AgentSettings.tsx) 与 [shared/domain/employees/agent.ts](shared/domain/employees/agent.ts) | 员工模型选择、岗位提示词、工具权限和历史回执校验 |
+| [shared/domain/employees/decide.ts](shared/domain/employees/decide.ts) | 自主处理的工具定义、规则选择、参数校验与执行 |
+| [shared/domain/employees/supervision.ts](shared/domain/employees/supervision.ts) 与 [shared/application/runDelegation.ts](shared/application/runDelegation.ts) | 主管候选、权限范围、按专长分工、模型分配校验和本机交接 |
+| [frontend/modules/employees/views/SupervisorPanel.tsx](frontend/modules/employees/views/SupervisorPanel.tsx) 和 [frontend/styles/supervision.css](frontend/styles/supervision.css) | 托管授权、首页汇报和任务详情 |
+| [shared/domain/employees/plan.ts](shared/domain/employees/plan.ts)、[frontend/modules/employees/views/Mission.tsx](frontend/modules/employees/views/Mission.tsx) 和 [shared/domain/employees/runMission.ts](shared/domain/employees/runMission.ts) | 目标拆解、人选推荐、分工授权、Pi 摘录交接和简报汇总 |
+| [frontend/modules/projects/views/ProjectForms.tsx](frontend/modules/projects/views/ProjectForms.tsx) 与 [frontend/modules/collaboration/views/Meeting.tsx](frontend/modules/collaboration/views/Meeting.tsx) | 立项、选人、决策、群聊与分工展示 |
+| [shared/domain/collaboration/project.ts](shared/domain/collaboration/project.ts) 与 [frontend/modules/collaboration/application/team.ts](frontend/modules/collaboration/application/team.ts) | 会议状态、任务依赖、存档验证、Pi 调度与取消 |
+| [frontend/modules/projects/views/FileCenter.tsx](frontend/modules/projects/views/FileCenter.tsx) 与 [frontend/modules/projects/views/Article.tsx](frontend/modules/projects/views/Article.tsx) | 按公司查找文件、正文预览和逐行批注 |
+| [shared/domain/projects/review.ts](shared/domain/projects/review.ts) 和 [frontend/modules/projects/application/revisions.ts](frontend/modules/projects/application/revisions.ts) | 版本、审批、偏好、Pi 返工与迟到结果处理 |
+| [shared/domain/projects/diff.ts](shared/domain/projects/diff.ts) 与 [frontend/modules/projects/views/RevisionForm.tsx](frontend/modules/projects/views/RevisionForm.tsx) | 逐行对比、编辑和返工表单 |
+| [frontend/modules/platform/views/Preferences.tsx](frontend/modules/platform/views/Preferences.tsx) 与 [frontend/demos/demo.ts](frontend/demos/demo.ts) | 部门写法的提议和撤销、独立示例工作室 |
+| [frontend/modules/projects/views/ProjectFiles.tsx](frontend/modules/projects/views/ProjectFiles.tsx) 与 [frontend/modules/projects/application/cover.ts](frontend/modules/projects/application/cover.ts) | 文件预览、下载与本地封面排版 |
+| [frontend/modules/employees/views/Delivery.tsx](frontend/modules/employees/views/Delivery.tsx) 和 [frontend/modules/employees/application/tasks.ts](frontend/modules/employees/application/tasks.ts) | 员工私聊、任务调度、稿件编辑与交付 |
+| [shared/domain/knowledge/audit.ts](shared/domain/knowledge/audit.ts) 与 [frontend/modules/knowledge/views/AuditFiles.tsx](frontend/modules/knowledge/views/AuditFiles.tsx) | 选取本公司资料、按行检索、校验工具参数和保存摘引 |
+| [frontend/modules/office/application/studio.ts](frontend/modules/office/application/studio.ts) 与 [frontend/modules/office/views/LightPicker.tsx](frontend/modules/office/views/LightPicker.tsx) | 灯光、时段选择、工位提醒与对应操作 |
+| [shared/domain/platform/work.ts](shared/domain/platform/work.ts) 和 [shared/domain/platform/brief.ts](shared/domain/platform/brief.ts) | 资料授权、存档校验、原句摘录与出处 |
+| [frontend/modules/employees/application/pi.ts](frontend/modules/employees/application/pi.ts) 与 [Pi 运行库](vendor/pi/README.md) | 使用 Pi Agent Core 和 Pi AI 0.80.3 的浏览器子集，按次注入工具及执行方式 |
+| [shared/application/execution.ts](shared/application/execution.ts) 与 [frontend/modules/platform/application/dispatch.ts](frontend/modules/platform/application/dispatch.ts) | 浏览器与服务共用的 Pi 任务、设计交接、按执行编号收取结果 |
+| [frontend/modules/platform/application/duty.ts](frontend/modules/platform/application/duty.ts) 与 [frontend/modules/platform/views/Briefing.tsx](frontend/modules/platform/views/Briefing.tsx) | 本机服务连接、回执确认、秘书简报和用量筛选 |
+| [backend/modules/workforce/application/duty.mjs](backend/modules/workforce/application/duty.mjs) 与 [backend/start.mjs](backend/start.mjs) | 单机 SQLite 队列、预算预留、重启恢复和本机监听 |
+| [backend/http/gateway.mjs](backend/http/gateway.mjs) | 可选的同源模型接口，不在页面保存服务密钥 |
+| [frontend/modules/office/application/office.ts](frontend/modules/office/application/office.ts) | 镜头、场景拾取、家具拖动和员工行为 |
+| [shared/domain/office/rooms.ts](shared/domain/office/rooms.ts) 与 [frontend/modules/office/views/FloorGuide.tsx](frontend/modules/office/views/FloorGuide.tsx) | 楼层导览、房间视角、活动点与通道 |
+| [frontend/modules/office/application/life.ts](frontend/modules/office/application/life.ts) | 活动邀请、同行等待、派工中断、汇报与宠物行为 |
+| [frontend/modules/office/application/wing.ts](frontend/modules/office/application/wing.ts) 与 [frontend/demos/fixtures.ts](frontend/demos/fixtures.ts) | 新房间、设施与复用的三维模型组件 |
+| [frontend/modules/office/application/art.ts](frontend/modules/office/application/art.ts) 和 [frontend/modules/office/application/shade.ts](frontend/modules/office/application/shade.ts) | 办公室建模、角色动作和接触阴影 |
+| [frontend/modules/tools/application/software.ts](frontend/modules/tools/application/software.ts) | 无 WebGL 环境的三角形光栅化 |
+| [frontend/app/Operations.tsx](frontend/app/Operations.tsx) 和 [frontend/modules/platform/application/workspace.ts](frontend/modules/platform/application/workspace.ts) | 经营工作台、跨模块传递与按员工记账的模型请求 |
+| [backend/modules/workforce/application/schedule.mjs](backend/modules/workforce/application/schedule.mjs) 和 [backend/modules/tools/registry.mjs](backend/modules/tools/registry.mjs) | 周期执行、外部工具白名单和一次性确认 |
 | [scripts/build.mjs](scripts/build.mjs) | 本地离线版打包与依赖许可 |
 | [tests](tests) | 模型单测、打包后界面及场景交互测试 |
 
@@ -276,3 +348,67 @@ node scripts/office-preview.mjs docs/assets/office-m9-tea.png tea sunset chat
 | M9 | 楼层导览、独立办公室、双人茶歇与宠物活动 | 软件渲染和本机交互测试通过，新增房间采用固定布局 |
 | M10 | 南区扩建、部门房间、隔断、门洞、家具与撤销 | 桌面浏览器和自动化测试通过，暂限单层与矩形房间 |
 | M11 | 主管托管、跨部门派工、当面汇报与补资料 | 本地协作已验证，主管模型使用模拟接口验证 |
+| [M12](docs/M12.md) | 自主经营 · 周期计划、员工日报与 CEO 晨报 | SQLite 关页与重启恢复已测，需保持本机服务运行 |
+| [M13](docs/M13.md) | 团队协作 · 主管拆解、逐人推理、依赖交接、工具与返工 | 本机 Pi 及模拟多模型链路已测 |
+| [M14](docs/M14.md) | 技能市场 · 内置工具、指令文件、网页、MCP 与应用 | 内置工具已测，外部连接使用模拟响应 |
+| [M15](docs/M15.md) | 企业知识库 · 知识沉淀、分块检索、回答与引文 | 本机 BM25 与权限已测，模型问答使用模拟响应 |
+| [M16](docs/M16.md) | 智能会议 · 多议题讨论、反驳、决议和派工 | 本机讨论和模拟发言已测 |
+| [M17](docs/M17.md) | 人才管理 · 面试、试岗、录用、培训、晋升与交接 | 本机模拟面试、试岗和组织变更已测 |
+| [M18](docs/M18.md) | 专业办公 · 文档、表格、演示、PDF、图片、版本和批注 | 本机内容往返已测，复杂样式和宏不保留 |
+| [M19](docs/M19.md) | 经营分析 · 收支、模型用量、员工贡献、ROI 与 CSV | 本地账本与模拟模型回执已测 |
+| [M20](docs/M20.md) | 员工生活 · 同事关系、生日、节庆与回忆 | 本地日历、互动与离岗历史已测 |
+| [M21](docs/M21.md) | 公司扩张 · 装修、楼层与功能房间 | 一层三维主题、楼上等距楼层图和来访已测 |
+| [M22](docs/M22.md) | 云端同步 · 账号、版本冲突、后台巡检 | 本机双客户端联调通过，未公网部署 |
+| [M23](docs/M23.md) | 公司间协作 · 外包、报价、限时授权、按版验收 | 同一浏览器工作区内两家公司已测 |
+| [M24](docs/M24.md) | 订阅与市场 · 套餐、用量与模板商店 | 模拟账单、录用与安装已测，不产生真实支付 |
+| [M25](docs/M25.md) | 行业模板 · 团队配置、首单预览和授权 | 五套团队的首单和空白公司已测 |
+| [M26](docs/M26.md) | 工作复盘 · 记录回放、版本对比和改进清单 | 工作单、文章项目、导出及转交已测 |
+| [M27](docs/M27.md) | 部门流程 · 新资料派工、分版自查和停用 | 两次交付、旧版保留和存档往返已测 |
+| [M28](docs/M28.md) | 多窗口存档保护、手动版本和恢复副本 | 模拟多页、空间不足及冲突恢复已测 |
+| [M29](docs/M29.md) | 并行分工、关页继续、断点与预算 | 本机重启、并行和定向返工已测 |
+| [M30](docs/M30.md) | 模型验收、证据核查与费用回执 | 本机协议及独立 Agent 现场作答已测，外部供应商与实账待验 |
+| [M31](docs/M31.md) | 设备会话、历史快照与三方合并 | 本机 HTTP 双客户端已测，实体双机待验 |
+| [M32](docs/M32.md) | MCP 核查、Markdown 归档和日历文件 | 实际本机 HTTP 与文件写入已测，无对外发送 |
+| [M33](docs/M33.md) | 模型中心、员工选路与报价 | 本机与模拟响应已测 |
+| [M34](docs/M34.md) | 长期记忆、复用与撤销 | 本地复用已测 |
+| [M35](docs/M35.md) | 自主调度、优先级与巡检 | Pi 和 SQLite 已测 |
+| [M36](docs/M36.md) | 网页调研、出处核查与报告 | 静态材料与受控响应已测 |
+| [M37](docs/M37.md) | 应用交付、草稿与发送确认 | 文件与受控响应已测 |
+| [M38](docs/M38.md) | 混合检索、向量召回、重排和原文回看 | 离线检索及本机测试接口已测 |
+| [M39](docs/M39.md) | 代码沙箱、虚拟文件和单次授权 | 受限解释器、停止和转交已测 |
+| [M40](docs/M40.md) | 云端任务、延时执行与远程管理 | 独立进程和队列重启已测，未部署远端主机 |
+| [M41](docs/M41.md) | 多人协作、分派与审稿 | 本机多账号、权限和版本冲突已测 |
+| [M42](docs/M42.md) | 消息中心、待处理筛选与定位 | 站内通知已测，系统弹窗待实机验证 |
+| [M43](docs/M43.md) | 自主规划、员工分工、补料与重试 | 本地 Pi 交付、停止与续跑已测 |
+| [M44](docs/M44.md) | 双语言统计与自定义程序隔离运行 | 本机 Python 和 Node.js 固定程序已测，Docker 与第三方离线依赖待实测 |
+| [M45](docs/M45.md) | 静态表单、导航、采集与下载 | 本地会展目录和受控响应已测，公网待实测 |
+| [M46](docs/M46.md) | 反馈预演、规则版本与按单采用 | 本地预演、应用、切换与停用已测 |
+| [M47](docs/M47.md) | 关联链路、耗时、用量与脱敏报告 | 跨模块追踪与回执汇总已测，未接入供应商账单 |
+| [M48](docs/M48.md) | 模型决策、选工具、逐轮调整与补料 | 本地决策和受控的模型队列已测 |
+| [M49](docs/M49.md) | 动态页面、登录状态、站点操作与文件交接 | 内置动态页已实测，独立 Playwright 与外站待验 |
+| [M50](docs/M50.md) | 持久工作区、程序、依赖版本与文件复用 | SQLite、离线存储、版本和冲突已测，容器待验 |
+| [M51](docs/M51.md) | 团队通信、拒绝与协商、求助和改派 | 四人协商和补料已测，模型推荐使用受控响应 |
+| [M52](docs/M52.md) | 独立评审、可解释评分、返工与人工验收 | 示例、负例和交付已测，真实供应商待验 |
+| [M53](docs/M53.md) | 按目标和 Token 预算摘录、缓存复用和原文定位 | 本地估算、权限变化及预算不足已测 |
+| [M54](docs/M54.md) | 员工记忆、向量检索、关系图谱与跨任务召回 | 浏览器本机保存，知识库撤权和自有向量已测 |
+| [M55](docs/M55.md) | 声明式插件 SDK、安装、升级、单次授权及撤回 | 包内自检、导入和跨标签页撤权已测 |
+| [M56](docs/M56.md) | 拖拽编排、条件、并行、限轮去重与失败重试 | 本机文本节点、改线及恢复已测 |
+| [M57](docs/M57.md) | 原句核验、基准对比、成功率、耗时和费用 | 本机策略和受控模型回执已测，真实供应商待验 |
+| [M58](docs/M58.md) | 桌面操作、Office 文件交付与授权 | 读写与原文核对已测，真实 Office 应用待验 |
+| [M59](docs/M59.md) | 企业组织、部门、角色与审计 | 双账号隔离、撤权和重新授权已测 |
+| [M60](docs/M60.md) | 持久队列、独立节点、超时接管 | 同机多进程已测，跨设备待验，站点为单机 |
+| [M61](docs/M61.md) | 组织用量、订阅、支付回调和 CSV | 受控响应与回滚已测，真实支付关闭 |
+| [M62](docs/M62.md) | Mac 客户端、菜单栏、通知与签名更新 | arm64 构建及自检已测，实际通知和在线分发待验 |
+| [M63](docs/M63.md) | 项目排期、依赖、关键任务与人力试算 | 排期保存后单独授权 |
+| [M64](docs/M64.md) | 按依赖并行交稿、停止与重试 | 本地规则已测，员工模型采用模拟响应 |
+| [M65](docs/M65.md) | 按版本审批、退回与下游重算 | 原文行号及版本差异供人工核查 |
+| [M66](docs/M66.md) | Word 和 Markdown 交付包与离线核验 | 下载到本机，完整原文默认关闭 |
+| [M67](docs/M67.md) | 事件回放、返工定位与脱敏报告 | 仅在本机回看已保存的记录 |
+| [M68](docs/M68.md) | 员工会话、并行工具与偏好 | 每名员工每次一轮决策，原文按工作单隔离 |
+| [M69](docs/M69.md) | 技能、插件和 MCP 工具授权 | 按人按单授予，MCP 单次审批 |
+| [M70](docs/M70.md) | 同事讨论、委派与复核 | 仅限本单允许的员工 |
+| [M71](docs/M71.md) | 按目标与工具结果自主决策 | 员工模型受公司额度和整单轮数约束，本地演练流程固定 |
+| [M72](docs/M72.md) | 关页继续、重启恢复与回执核对 | 须保持本机服务运行，结果不明时暂停 |
+| [M73](docs/M73.md) | 多人并行复核与回信进度 | 一次 2 至 4 位复核人，共用整单上限，真实模型选择和计费待复验 |
+| [M74](docs/M74.md) | 员工自主协商与动态任务拆解 | 按反馈调整，最多 3 版、累计 4 项，实际模型效果和费用待复验 |
+| [M75](docs/M75.md) | 员工长期记忆与经验沉淀 | 本人最多 12 条已确认方法，每单每人可选一条，真实模型选择和计费待复验 |

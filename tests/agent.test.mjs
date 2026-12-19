@@ -2,14 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { load } from './load.mjs'
-import { config, gatewayPage } from '../server/gateway.mjs'
-import { openDuty } from '../server/duty.mjs'
-import { execute } from '../server/worker.mjs'
-const { sampleText } = await load('src/work.ts')
-const { makeCompany, backup, restore, transition } = await load('src/model.ts')
-const { defaults, toolNames, validateAccess } = await load('src/agent.ts')
-const { WorkQueue } = await load('src/tasks.ts')
-const { settle } = await load('src/dispatch.ts')
+import { config, gatewayPage } from '../backend/http/gateway.mjs'
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { execute } from '../backend/generated/worker.mjs'
+const { sampleText } = await load('shared/domain/platform/work.ts')
+const { makeCompany, backup, restore, transition } = await load('shared/domain/office/model.ts')
+const { defaults, toolNames, validateAccess } = await load('shared/domain/employees/agent.ts')
+const { WorkQueue } = await load('frontend/modules/employees/application/tasks.ts')
+const { settle } = await load('frontend/modules/platform/application/dispatch.ts')
 const staffProfile = {
   model: 'writer',
   system: '先判断材料是否足够，避免编造。',

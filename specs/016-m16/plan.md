@@ -1,0 +1,37 @@
+# M16 智能会议 · 技术设计
+
+## 职责与边界
+
+主持人按议题组织提案、反驳、回应与补充，可点名、插话、暂停或记录暂缓理由。模型只提供发言，由 CEO 决定是否派工及由谁交付。
+
+## 入口与依赖
+
+[MeetingsPanel.tsx](../../frontend/modules/collaboration/views/MeetingsPanel.tsx) 驱动连续讨论并控制中断。发言遵循 M8 [agent.ts](../../shared/domain/employees/agent.ts) 的员工权限。会议纪要可交给 M13 协作、M15 收录或 M18 编辑。
+
+## 数据与接口
+
+[meetings.ts](../../shared/domain/collaboration/meetings.ts) 用 Agenda 创建 Meeting，按 Issue 保存发言和决议。convene 记录参会人身份及带行号的资料摘录。Turn 带有公司和会议编号、议题序号、发言序列和请求计数。
+
+## 关键流程与设计取舍
+
+remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。beginTurn 先扣本场模型次数，finishTurn 再查人员与序列。暂停会中断等待，已发请求仍可能计费。decide 在同一次公司更新中生成待验收工作单并记录关联编号。
+
+## 异常与验证
+
+每题最多三轮，每场最多十二次模型请求。已决议题拒绝再次派工。[m16.test.mjs](../../tests/m16.test.mjs) 验证发言顺序、插话、配额、迟到答复与决议恢复。
+
+## 跨层回归
+
+- [共享状态和交接](../../docs/architecture/domain.md) · [domain-layers.test.mjs](../../tests/domain-layers.test.mjs)
+
+## 0.74.0 执行与资源约束
+
+模型按发言人进入值班服务。脚本发言在存档成功后按唯一编号登记，离线时写本地摘要。只保存重试所需编号。
+
+[实现](../../frontend/modules/platform/application/speechReceipts.ts) · [设计与恢复](../../docs/architecture/local-sessions.md) · [local-sessions.test.mjs](../../tests/local-sessions.test.mjs)
+
+## 0.75.0 单票回执与写入增量
+
+独立任务可只读取或确认本张票据。公司同步携带有效版本时，补账、停止等写命令在执行后返回变更。首次读取、跨公司或待收编号变化时重建基线。
+
+[实现](../../backend/modules/workforce/application/duty.mjs) · [设计](../../docs/architecture/ledger-performance.md) · [ledger-performance.test.mjs](../../tests/ledger-performance.test.mjs)

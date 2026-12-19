@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { load } from '../tests/load.mjs'
-const { makeDemo } = await load('src/demo.ts')
-const { backup, restore } = await load('src/model.ts')
-const { currentVersion } = await load('src/review.ts')
+const { makeDemo } = await load('frontend/demos/demo.ts')
+const { backup, restore } = await load('shared/domain/office/model.ts')
+const { currentVersion } = await load('shared/domain/projects/review.ts')
 const company = await makeDemo()
 const data = backup(company)
 const copy = restore(data, [])

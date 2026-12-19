@@ -1,0 +1,25 @@
+# M41 多人协作 · 技术设计
+
+## 职责与边界
+
+同站不同账号围绕明确共享的一张工作单协作。发起人负责邀请、分配和验收，协作者可以讨论，只有当前负责人能交稿。只读成员只能查看。入组不授予访问私人任务或整份公司存档的权限。
+
+## 入口与依赖
+
+[CollaborationPanel.tsx](../../frontend/modules/collaboration/views/CollaborationPanel.tsx) 管理邀请列表、新单和稿件。M22 提供登录会话。M40 可接收工作单引用及材料做私人摘录，回填后仍需核对并明确交稿。M42 展示可访问的邀请和工作进展。
+
+## 数据与接口
+
+[collaboration.ts](../../frontend/modules/collaboration/application/collaboration.ts) 定义 `Summary`、`Inbox` 和 `Order`。`collab` 在请求前后核对登录，`refOf` 仅提取单号与版本。服务端 [collaboration.mjs](../../backend/modules/organization/application/collaboration.mjs) 的 `openM41` 按工作单分表保存成员、邀请、事件和历次交付。
+
+## 关键流程与设计取舍
+
+成员接受有效邀请后才能读取材料。修改在事务中核对成员、角色、阶段和版本，讨论也会推进版本。退回后可从旧稿修订，稿次与工作单版本分开。撤权删除成员关系，若移除未结单的负责人则重新等待分配。
+
+## 异常与验证
+
+拒绝越权及过期写入，通知按现有成员关系和加入版本重算。[m41.test.mjs](../../tests/m41.test.mjs) 以多账号验证邀请过期、版本冲突、返工验收、云端转交和撤权。
+
+## 跨层回归
+
+- [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)

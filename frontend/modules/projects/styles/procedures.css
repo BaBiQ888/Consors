@@ -1,0 +1,113 @@
+.m27 .m27-head {
+  background: #e6efdd;
+  color: #284c3e;
+  padding: 15px 18px;
+  border-radius: 15px;
+}
+.m27 .m27-head p {
+  font-size: 13px;
+  margin-top: 3px;
+  color: #486551;
+}
+.m27-grow {
+  flex: 1 1 150px;
+}
+.m27 .m27-steps,
+.m27 .m27-history ol {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+  counter-reset: procedure;
+}
+.m27-steps li,
+.m27-history li {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  font-size: 14px;
+  counter-increment: procedure;
+}
+.m27-steps li::before,
+.m27-history li::before {
+  content: counter(procedure, decimal-leading-zero);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #4e735c;
+  background: #edf5e7;
+  padding: 2px 7px;
+  border-radius: 7px;
+}
+.m27-pill,
+.m27-off {
+  color: #315f48;
+  font-weight: 600;
+  font-size: 13px;
+  background: #eaf4e1;
+  padding: 3px 9px;
+  border-radius: 8px;
+}
+.m27-off,
+.m27-warn {
+  color: #87511d;
+  background: #fff3df;
+}
+.m27-warn {
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.m27 .m27-history {
+  padding: 13px 0;
+  border-top: 1px solid #e5ece0;
+}
+.m27 .m27-history ol {
+  margin-top: 8px;
+}
+.m27 .m27-checks {
+  display: grid;
+  gap: 6px;
+}
+.m27 .m27-checks label {
+  padding: 10px;
+  border-radius: 10px;
+  background: #f7f8f4;
+  font-size: 14px;
+}
+.m27 .m27-checks .m27-checked {
+  background: #e6f2df;
+  color: #245337;
+}
+.m27 .m27-progress {
+  height: 6px;
+  background: #edf1ea;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.m27-progress > div {
+  height: 100%;
+  background: #4a815c;
+}
+.m27 .m27-empty {
+  text-align: center;
+  border: 1px dashed #c3d0c0;
+  border-radius: 13px;
+  padding: 14px;
+}
+.m27 .m27-linked pre {
+  max-height: 310px;
+  overflow: auto;
+  background: #f9f8f1;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.m27 select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.m27 .m27-head .ws-btn {
+  background: #fffdf7;
+}

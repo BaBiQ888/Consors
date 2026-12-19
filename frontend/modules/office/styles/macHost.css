@@ -1,0 +1,55 @@
+.m62 .ws-card {
+  gap: 12px;
+}
+.m62 .m62-title,
+.m62 h4,
+.m62 .ws-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.m62 .m62-title {
+  flex-wrap: wrap;
+}
+.m62 .m62-title h3 {
+  margin: 0;
+}
+.m62 .ws-kicker {
+  margin-left: auto;
+}
+.m62 .m62-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+}
+.m62 .m62-grid .ws-card {
+  align-items: flex-start;
+}
+.m62 .m62-grid .ws-card > div:last-child {
+  margin-top: auto;
+}
+.m62 .m62-title svg,
+.m62 h4 svg {
+  color: #38715b;
+}
+.m62 .ws-card p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #415d50;
+}
+.m62 .ws-card .ws-muted {
+  font-size: 13px;
+}
+.m62 .m62-help {
+  font-size: 13px;
+  gap: 8px;
+}
+.m62 .m62-help pre {
+  padding: 12px 14px;
+  border-radius: 10px;
+  color: #f7faee;
+  background: #204335;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+}

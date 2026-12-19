@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 const res = await build({
   stdin: {
-    contents: "export * from './src/work'; export {runPi} from './src/pi'",
+    contents: "export * from './shared/domain/platform/work'; export {runPi} from './frontend/modules/employees/application/pi'",
     resolveDir: process.cwd(),
   },
   write: false,

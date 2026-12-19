@@ -1,0 +1,130 @@
+.research-start {
+  border: 1px solid #cadbc7;
+  border-radius: 16px;
+  padding: 18px 20px 12px;
+  color: #194c3d;
+  background: linear-gradient(115deg, #f8fbee, #e1efdc);
+  margin-bottom: 14px;
+}
+.research-start .ws-row > div {
+  flex: 1 1 240px;
+}
+.research-start p {
+  color: #486256;
+  font-size: 13px;
+}
+.research-links {
+  border-top: 1px solid #cbdcc6;
+  margin-top: 14px;
+  padding-top: 10px;
+  display: flex;
+  gap: 5px 9px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.research-links button {
+  background: transparent;
+  color: #1b5041;
+  font-size: 13px;
+  font-weight: 620;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 8px;
+}
+.research-links button:hover {
+  background: #fff;
+}
+.research-options,
+.research-preview {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+}
+.research-options {
+  grid-template-columns: minmax(0, 1fr) 110px;
+}
+.research-options input,
+.research-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+.research-form textarea {
+  line-height: 1.7;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 120px;
+}
+.research-form label {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.research-error {
+  color: #a9361e;
+}
+.research-right {
+  margin-left: auto;
+}
+.research-saved,
+.research-plan {
+  background: #e8f2dd;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #234d3b;
+}
+.research-saved button {
+  margin-left: auto;
+}
+.research-preview {
+  grid-template-columns: minmax(0, 1fr) 156px;
+}
+.research-preview .ws-row {
+  justify-content: space-between;
+}
+.research-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  color: #284637;
+  background: #fffcf2;
+  padding: clamp(15px, 3.1vw, 34px);
+  border: 1px solid #e1e0cf;
+  border-left: 7px solid #28644e;
+  box-shadow: 0 6px 20px #223c2c0a;
+  border-radius: 5px;
+  gap: 10px;
+}
+.research-page small {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #51755c;
+}
+.research-page h3 {
+  font-size: clamp(18px, 2.6vw, 28px);
+  color: #1d604d;
+  line-height: 1.4;
+}
+.research-page p {
+  font-size: clamp(13px, 1.45vw, 16px);
+}
+@media (max-width: 720px) {
+  .research-start {
+    padding: 14px;
+  }
+  .research-preview,
+  .research-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .research-right,
+  .research-saved button {
+    margin-left: 0;
+  }
+  .research-page {
+    aspect-ratio: auto;
+    min-height: 225px;
+  }
+  .research-preview .ws-stack {
+    gap: 8px;
+  }
+}

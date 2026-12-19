@@ -1,0 +1,555 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, Download, FileUp, Play, ShieldCheck } from 'lucide-react'
+import { uid } from '../../../../shared/domain/office/journal'
+import type { ModuleProps } from '../../platform/application/workspace'
+import { linkTrace, trace } from '../../quality/application/trace'
+import { trialInput } from '../../../application/pipeline'
+import { validateSource56 } from '../../projects/application/workflow'
+import {
+  example55,
+  key55,
+  maxInputLength,
+  maxPackageBytes,
+  open55,
+  permissions55,
+  status55,
+  type Center55,
+  type Change55,
+} from '../application/plugins'
+
+type Inspection = ReturnType<Center55['inspect']>
+type Permit = ReturnType<Center55['authorize']>
+type Result = ReturnType<Permit> & { run: string }
+
+function load(company: string) {
+  try {
+    return { center: open55(company) }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : '无法读取本机插件记录。' }
+  }
+}
+function download(name: string, text: string) {
+  const a = document.createElement('a')
+  const url = URL.createObjectURL(
+    new Blob([text], {
+      type: name.endsWith('.json') ? 'application/json' : 'text/plain;charset=utf-8',
+    }),
+  )
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function Manifest({
+  plugin,
+  added = [],
+}: Pick<Inspection, 'plugin'> & Partial<Pick<Inspection, 'added'>>) {
+  return (
+    <div className="m55-manifest">
+      <strong>
+        {plugin.name} · v{plugin.version}
+      </strong>
+      <p className="ws-muted">
+        {plugin.id} · API 1 · 已通过 {plugin.tests.length} 项包内自检
+      </p>
+      <ol>
+        {plugin.steps.map((step, i) => (
+          <li key={i}>
+            {step.op === 'unique'
+              ? '去重，保留第一次出现的行'
+              : step.op === 'limit'
+                ? '取前 ' + step.count + ' 行'
+                : (step.op === 'keepAny' ? '保留' : '排除') +
+                  '含任一词的行 · ' +
+                  step.words.join('、')}
+          </li>
+        ))}
+      </ol>
+      {plugin.permissions.map((p) => (
+        <p key={p}>
+          {added.includes(p) && <b>新增 · </b>}
+          {permissions55[p]}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export default function M55Panel(props: ModuleProps) {
+  return <PluginDesk key={props.c.id} {...props} />
+}
+
+function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
+  const [data, setData] = useState(() => load(c.id))
+  const { center } = data
+  const [id, select] = useState('')
+  const active = center?.entries.find((x) => x.plugin.id === id) ?? center?.entries[0]
+  const plugin = active?.plugin
+  const [source, write] = useState('')
+  const [editing, edit] = useState(false)
+  const [review, show] = useState<Inspection>()
+  const [agreed, agree] = useState(false)
+  const [removing, remove] = useState(false)
+  const [permit, authorize] = useState<Permit>()
+  const [result, display] = useState<Result>()
+  const [error, warn] = useState('')
+  const [message, say] = useState('')
+  const [text, setText] = useState(seed?.text ?? trialInput.text)
+  const file = useRef<HTMLInputElement>(null)
+  const reader = useRef<FileReader | null>(null)
+  const [name, setName] = useState(seed?.name ?? trialInput.name)
+  const [goal, setGoal] = useState(seed ? seed.goal : trialInput.goal)
+  const invalidText = !text.trim() || text.length > maxInputLength
+  const transferIssue =
+    result?.text && plugin?.permissions.includes('result.transfer')
+      ? validateSource56({ name, goal, text: result.text })
+      : ''
+
+  function clear() {
+    authorize(undefined)
+    display(undefined)
+    remove(false)
+    warn('')
+    say('')
+  }
+  function draft(value: string) {
+    reader.current?.abort()
+    reader.current = null
+    clear()
+    show(undefined)
+    agree(false)
+    write(value)
+    edit(true)
+  }
+  function sync(next = '', message = '') {
+    draft('')
+    edit(false)
+    setData(load(c.id))
+    select(next)
+    say(message)
+  }
+  useEffect(() => {
+    function invalidate(event: StorageEvent) {
+      if (!event.key || event.key === key55(c.id)) sync('', '插件记录已变更。请重新检查并授权。')
+    }
+    window.addEventListener('storage', invalidate)
+    return () => {
+      window.removeEventListener('storage', invalidate)
+      reader.current?.abort()
+    }
+  }, [c.id])
+  function attempt(action: () => void) {
+    warn('')
+    say('')
+    try {
+      if (canWrite?.() === false) throw Error('当前工作台只读，操作已取消。')
+      action()
+    } catch (e) {
+      clear()
+      agree(false)
+      warn(e instanceof Error ? e.message : '操作未完成。')
+    }
+  }
+  function readFile(f: File) {
+    draft('')
+    if (!/\.json$/i.test(f.name) || f.size > maxPackageBytes)
+      throw Error('请选择不超过 16 KiB 的 JSON 插件。')
+    const task = new FileReader()
+    reader.current = task
+    task.onerror = () => warn('文件读取失败。')
+    task.onload = () => {
+      if (reader.current !== task) return
+      reader.current = null
+      attempt(() => draft(String(task.result)))
+    }
+    task.readAsText(f, 'utf-8')
+  }
+
+  if (!center)
+    return (
+      <section className="ws-stack ws-card">
+        <p role="alert">{data.error}</p>
+        <button className="ws-btn" onClick={() => sync()}>
+          重新读取插件
+        </button>
+      </section>
+    )
+
+  function manage(action: Change55) {
+    if (!plugin || !center) return
+    attempt(() => {
+      center.change(plugin.id, action)
+      sync(
+        plugin.id,
+        {
+          disable: '已停用插件。',
+          enable: '已启用插件。',
+          revoke: '已撤销权限。如需恢复，请重新检查并授权。',
+          remove: '已卸载插件。',
+        }[action],
+      )
+    })
+  }
+  function run() {
+    if (!permit) return
+    authorize(undefined)
+    display(undefined)
+    const run = uid(),
+      start = Date.now()
+    linkTrace(c.id, run, seed?.parentRun)
+    const record = (status: 'done' | 'failed') =>
+      trace(c.id, { module: 55, run, start, end: Date.now(), step: '执行已授权的本地插件', status })
+    try {
+      const output = permit()
+      record('done')
+      display({ ...output, run })
+    } catch (e) {
+      record('failed')
+      throw e
+    }
+  }
+
+  return (
+    <div className="m55 ws-stack">
+      <section className="ws-card ws-stack">
+        <div className="ws-row">
+          <ShieldCheck size={19} />
+          <h3>本地插件</h3>
+          <span className="ws-muted">{center.entries.length} / 24 已安装 · 无需密钥</span>
+        </div>
+        <p className="ws-muted">
+          只在本页按行处理选定文本。插件无法联网、访问本机文件或执行脚本。请核对来源与筛选规则，包内自检无法验证作者身份。
+        </p>
+        <div className="ws-row">
+          <button className="ws-btn" onClick={() => draft(example55)}>
+            载入售后插件
+          </button>
+          <input
+            hidden
+            ref={file}
+            type="file"
+            aria-label="插件 JSON 文件"
+            accept=".json,application/json"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (f) attempt(() => readFile(f))
+            }}
+          />
+          <button className="ws-btn" onClick={() => file.current?.click()}>
+            <FileUp size={15} /> 导入插件
+          </button>
+          <button className="ws-btn" onClick={() => draft('')}>
+            粘贴 JSON
+          </button>
+        </div>
+        {editing && (
+          <>
+            <label className="ws-field">
+              插件清单 · UTF-8，最大 16 KiB
+              <textarea
+                aria-label="插件清单"
+                className="m55-json"
+                spellCheck={false}
+                rows={6}
+                value={source}
+                onChange={(e) => draft(e.target.value)}
+                placeholder="粘贴 API 1 插件，或先载入售后插件查看格式"
+              />
+            </label>
+            <div className="ws-row">
+              <button
+                className="ws-primary"
+                disabled={!source.trim()}
+                onClick={() =>
+                  attempt(() => {
+                    agree(false)
+                    show(center.inspect(source))
+                  })
+                }
+              >
+                检查插件
+              </button>
+              <button
+                className="ws-btn"
+                onClick={() => {
+                  draft('')
+                  edit(false)
+                }}
+              >
+                取消编辑
+              </button>
+            </div>
+            {review && (
+              <>
+                <h4>
+                  {review.mode}
+                  {review.mode === '升级' ? ' · 当前版本 ' + review.previous : ''}
+                </h4>
+                <Manifest plugin={review.plugin} added={review.previous ? review.added : []} />
+                {review.mode !== '已安装' && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label="同意本版权限"
+                      checked={agreed}
+                      onChange={(e) => agree(e.target.checked)}
+                    />
+                    同意本版列明的权限并启用插件
+                  </label>
+                )}
+                <div className="ws-row">
+                  <button
+                    className="ws-primary"
+                    disabled={!agreed && review.mode !== '已安装'}
+                    onClick={() =>
+                      attempt(() =>
+                        sync(
+                          review.confirm(agreed),
+                          review.mode === '已安装'
+                            ? '已定位原有插件，启停状态未更改。'
+                            : '已' + review.mode + '并启用插件。',
+                        ),
+                      )
+                    }
+                  >
+                    {review.mode === '已安装' ? '查看已安装插件' : '确认' + review.mode}
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </section>
+      {error && (
+        <div role="alert" className="m55-error ws-row">
+          {error}
+          <button className="ws-btn" onClick={() => sync(id)}>
+            重新读取插件
+          </button>
+        </div>
+      )}
+      {message && (
+        <p role="status" className="ws-muted">
+          {message}
+        </p>
+      )}
+      <div className="m55-grid">
+        {!editing && plugin && active && (
+          <section className="ws-card ws-stack">
+            <div className="ws-row">
+              <h3>已安装</h3>
+              <span className="ws-kicker">{status55[active.status]}</span>
+            </div>
+            <select
+              aria-label="当前插件"
+              value={plugin.id}
+              onChange={(e) => {
+                clear()
+                select(e.target.value)
+              }}
+            >
+              {center.entries.map((entry) => (
+                <option key={entry.plugin.id} value={entry.plugin.id}>
+                  {entry.plugin.name} · {entry.plugin.id}
+                </option>
+              ))}
+            </select>
+            <Manifest plugin={plugin} />
+            <div className="ws-row">
+              {active.status === 'enabled' && (
+                <button className="ws-btn" onClick={() => manage('disable')}>
+                  停用插件
+                </button>
+              )}
+              {active.status === 'disabled' && (
+                <button className="ws-btn" onClick={() => manage('enable')}>
+                  启用插件
+                </button>
+              )}
+              {active.status === 'revoked' ? (
+                <button
+                  className="ws-btn"
+                  onClick={() => attempt(() => draft(center.exportPlugin(plugin.id)))}
+                >
+                  重新授权
+                </button>
+              ) : (
+                <button className="ws-btn" onClick={() => manage('revoke')}>
+                  撤销权限
+                </button>
+              )}
+              <button
+                className="ws-btn"
+                onClick={() =>
+                  attempt(() => download(plugin.id + '.json', center.exportPlugin(plugin.id)))
+                }
+              >
+                导出插件
+              </button>
+              <button
+                className="ws-btn"
+                onClick={() => {
+                  clear()
+                  remove(true)
+                }}
+              >
+                卸载插件
+              </button>
+            </div>
+            {removing && (
+              <div className="ws-row">
+                <span>卸载 {plugin.id} 并清除授权？</span>
+                <button className="ws-btn" onClick={() => manage('remove')}>
+                  确认卸载
+                </button>
+                <button className="ws-btn" onClick={() => remove(false)}>
+                  取消卸载
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        <section className="ws-card ws-stack">
+          <h3>选定文本</h3>
+          <p className="ws-muted">
+            {name} · {text.length} / {maxInputLength}
+          </p>
+          <details>
+            <summary>资料名与转交目标</summary>
+            <div className="ws-stack">
+              <label className="ws-field">
+                资料名
+                <input
+                  value={name}
+                  onChange={(e) => {
+                    clear()
+                    setName(e.target.value)
+                  }}
+                />
+              </label>
+              <label className="ws-field">
+                目标（可选）
+                <input
+                  value={goal ?? ''}
+                  onChange={(e) => {
+                    clear()
+                    setGoal(e.target.value)
+                  }}
+                />
+              </label>
+              <p className="ws-muted">仅随结果转交给下一步，插件只读取选定文本。</p>
+            </div>
+          </details>
+          <textarea
+            aria-label="选定文本"
+            rows={7}
+            value={text}
+            onChange={(e) => {
+              clear()
+              setText(e.target.value)
+            }}
+          />
+          {invalidText && (
+            <p role="alert" className="m55-error">
+              请提供 1 至 64,000 字的非空文本。
+            </p>
+          )}
+          {!editing && active?.status === 'enabled' && plugin && !removing ? (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="授权本次插件"
+                  disabled={invalidText}
+                  checked={!!permit}
+                  onChange={(e) => {
+                    const checked = e.target.checked
+                    clear()
+                    if (checked)
+                      attempt(() => {
+                        const once = center.authorize(plugin.id, text, true)
+                        authorize(() => once)
+                      })
+                  }}
+                />
+                仅授权「{plugin.name}」本次读取上方文本
+              </label>
+              <div className="ws-row">
+                <button
+                  className="ws-primary"
+                  disabled={!permit || invalidText}
+                  onClick={() => attempt(run)}
+                >
+                  <Play size={14} /> 运行插件
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="ws-muted">
+              {editing
+                ? '检查并确认插件后可运行。'
+                : removing
+                  ? '卸载确认期间暂停运行。'
+                  : '请先安装并启用插件。'}
+            </span>
+          )}
+        </section>
+      </div>
+      {result && plugin && (
+        <section className="ws-card ws-stack">
+          <div className="ws-row">
+            <h3>处理结果</h3>
+            <span className="ws-muted">
+              保留 {result.lines.length} / {result.inputCount} 个非空行
+            </span>
+          </div>
+          {result.text ? (
+            <>
+              <pre className="m55-output">{result.text}</pre>
+              <p className="ws-muted">
+                选定文本原行号 · {result.lines.slice(0, 32).join('、')}
+                {result.lines.length > 32 ? '…' : ''}。请核对条件是否完整。
+              </p>
+            </>
+          ) : (
+            <p>没有符合规则的行，已阻止下载与转交。</p>
+          )}
+          {transferIssue && <p className="m55-error">转交前需调整资料。{transferIssue}</p>}
+          <div className="ws-row">
+            {!!result.text && plugin.permissions.includes('result.transfer') && (
+              <button
+                className="ws-primary"
+                disabled={!!transferIssue}
+                onClick={() =>
+                  attempt(() =>
+                    share(56, name, result.release('result.transfer'), goal, undefined, result.run),
+                  )
+                }
+              >
+                转交可视化工作流 <ArrowRight size={15} />
+              </button>
+            )}
+            {!!result.text && plugin.permissions.includes('result.download') && (
+              <button
+                className="ws-btn"
+                onClick={() =>
+                  attempt(() => download('consors-result.txt', result.release('result.download')))
+                }
+              >
+                <Download size={15} /> 下载结果
+              </button>
+            )}
+            <button
+              className="ws-btn"
+              onClick={() => attempt(() => share(47, '执行链路', result.run))}
+            >
+              查看执行链路
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,21 @@
+{
+  "api": 1,
+  "id": "sample.aftercare",
+  "name": "售后条款筛选",
+  "version": "1.0.0",
+  "permissions": ["selection.read", "result.transfer", "result.download"],
+  "steps": [
+    { "op": "keepAny", "words": ["退货", "退款", "退换", "换货", "原路退回", "刻字定制", "不支持无理由", "保修", "售后"] },
+    { "op": "unique" }
+  ],
+  "tests": [
+    {
+      "input": "试听区每周清洁。\n青禾耳机支持签收后 7 天内无理由退货。\n退款在 3 个工作日内原路退回。\n刻字定制不支持无理由退货。\n退款在 3 个工作日内原路退回。",
+      "expected": "青禾耳机支持签收后 7 天内无理由退货。\n退款在 3 个工作日内原路退回。\n刻字定制不支持无理由退货。"
+    },
+    {
+      "input": "体验店每周更新海报。",
+      "expected": ""
+    }
+  ]
+}

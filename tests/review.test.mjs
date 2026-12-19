@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-const m = await load('src/model.ts'),
-  p = await load('src/project.ts'),
-  q = await load('src/team.ts')
-const r = await load('src/review.ts'),
-  { RevisionQueue } = await load('src/revisions.ts'),
-  { compareLines } = await load('src/diff.ts')
+const m = await load('shared/domain/office/model.ts'),
+  p = await load('shared/domain/collaboration/project.ts'),
+  q = await load('frontend/modules/collaboration/application/team.ts')
+const r = await load('shared/domain/projects/review.ts'),
+  { RevisionQueue } = await load('frontend/modules/projects/application/revisions.ts'),
+  { compareLines } = await load('shared/domain/projects/diff.ts')
 const now = () => Date.now()
 const note = {
   note: '先抛出读者找引语的困难。',

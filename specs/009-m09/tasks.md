@@ -1,0 +1,37 @@
+<!-- 由 scripts/specs.mjs 维护，请修改需求表、模块清单或验收表后重建。技术设计单独维护。 -->
+
+# M9 办公室与员工日常 · 验证任务
+
+[需求规格](spec.md) · [技术设计](plan.md) · [总表](../README.md)
+
+## 验证路径
+
+遵守[分模块回归规范](../../agent.md)。按变更从下列文件中选择相关用例，一次只运行一个模块。构建按需单独执行。大型或跨模块文件须用 `--test-name-pattern` 指定场景。
+
+在仓库根目录执行。将示例中的用例名和文件路径替换为本次复验范围。
+
+```sh
+node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
+```
+
+- [tests/rooms.test.mjs](../../tests/rooms.test.mjs)
+- [tests/interface.test.mjs](../../tests/interface.test.mjs)
+- [tests/shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
+
+## 逐项记录
+
+### A22 楼层导览与布局兼容 · 本机通过
+
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。
+- 验证边界。实机镜头体验
+- [查看原始验收记录](../../docs/acceptance/M01-M11.md)
+
+### A23 员工活动与中断 · 本机通过
+
+- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 两人到齐后才计时，派工或新会议立即打断，汇报只统计本人任务。离线界面活动未触发网络请求。
+- [查看原始验收记录](../../docs/acceptance/M01-M11.md)
+
+### A24 宠物与空间边界 · 本机通过
+
+- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 猫狗可散步、返回垫子、回应点击和员工。人数不足或第二座被挡时无人出发。
+- [查看原始验收记录](../../docs/acceptance/M01-M11.md)

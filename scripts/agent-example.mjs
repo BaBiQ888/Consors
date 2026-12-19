@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { load } from '../tests/load.mjs'
-const { makeCompany, backup, restore, uid, transition } = await load('src/model.ts')
-const { WorkQueue } = await load('src/tasks.ts')
-const { sampleText } = await load('src/work.ts')
-const { auditPrompt } = await load('src/audit.ts')
+const { makeCompany, backup, restore, uid, transition } = await load('shared/domain/office/model.ts')
+const { WorkQueue } = await load('frontend/modules/employees/application/tasks.ts')
+const { sampleText } = await load('shared/domain/platform/work.ts')
+const { auditPrompt } = await load('shared/domain/knowledge/audit.ts')
 const initial = makeCompany('青柠编辑部 · AI 示例', true)
 const editor = initial.staff[2],
   lead = initial.staff[1]

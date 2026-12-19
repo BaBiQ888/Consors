@@ -1,0 +1,93 @@
+.m53 {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.m53 :where(label, select, textarea, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+.m53 .m53-title {
+  justify-content: space-between;
+}
+.m53 .m53-title strong {
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #e8f3dd;
+  color: #285442;
+  font-size: 13px;
+}
+.m53 .m53-goal {
+  min-height: 62px;
+}
+.m53 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.m53 .m53-actions label {
+  margin-left: auto;
+}
+.m53 [role='alert'] {
+  color: #87431a;
+  background: #fff3dd;
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+.m53-count {
+  display: grid;
+  gap: 8px 14px;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.m53-count meter {
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+}
+.m53-count meter::-webkit-meter-optimum-value {
+  background: #378065;
+}
+.m53-count meter:first-of-type::-webkit-meter-optimum-value {
+  background: #aabbb5;
+}
+.m53 .m53-preview {
+  padding: 16px;
+  border-radius: 12px;
+  background: #f2f7ed;
+  line-height: 1.8;
+  max-height: 340px;
+  overflow: auto;
+}
+.m53 .m53-proof {
+  list-style: none;
+  max-height: 365px;
+  overflow: auto;
+  padding: 0;
+}
+.m53-proof li {
+  border-top: 1px solid #e4eae1;
+  padding: 11px 0;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.m53-proof button {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 580px) {
+  .m53 .m53-actions label {
+    margin-left: 0;
+  }
+  .m53-count {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .m53-proof li {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

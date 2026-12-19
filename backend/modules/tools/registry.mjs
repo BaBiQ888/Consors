@@ -1,0 +1,381 @@
+import { randomBytes, createHash } from 'node:crypto'
+import { deadline, discard } from '../../providers/response.mjs'
+import { adaptersFor, checkAdapterInput } from './local-adapters.mjs'
+
+// No URL, HTTP method, credentials or custom header ever comes from a save file
+// or tool output. Only the local operator can set these in .env.local.
+const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
+const tokens = new Map()
+const code = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s)
+const toolName = (s) => typeof s === 'string' && /^[A-Za-z0-9_.-]{1,96}$/.test(s)
+const object = (v) => v && typeof v === 'object' && !Array.isArray(v)
+const only = (v, fields) => object(v) && Object.keys(v).every((k) => fields.includes(k))
+function check(ok, msg = '工具请求无效，请重新检查参数和授权') {
+  if (!ok) throw new Error(msg)
+}
+function connectors(env) {
+  try {
+    const list = JSON.parse(env.CONSORS_CONNECTORS?.trim() || '[]')
+    check(
+      Array.isArray(list) &&
+        list.length <= 16 &&
+        new Set(list.map((v) => v.id)).size === list.length,
+    )
+    const local = adaptersFor(env)
+    check(!local.some((a) => list.some((v) => v.id === a.id)))
+    const configured = list.map((v) => {
+      const { id, label, type, url, tools, tokenEnv } = v
+      check(only(v, ['id', 'label', 'type', 'url', 'tools', 'tokenEnv']) && code(id))
+      check(
+        ['web', 'app', 'mcp'].includes(type) &&
+          typeof label === 'string' &&
+          label.trim() &&
+          label.length <= 50 &&
+          !/[\x00-\x1f]/.test(label),
+      )
+      check(typeof url === 'string' && url.length <= 2048 && !/[?#\\\s]/.test(url))
+      const endpoint = new URL(url)
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)
+      check(
+        !endpoint.username &&
+          !endpoint.password &&
+          endpoint.origin.length <= 300 &&
+          (endpoint.protocol === 'https:' || (local && endpoint.protocol === 'http:')),
+      )
+      if (type === 'mcp')
+        check(
+          Array.isArray(tools) &&
+            tools.length > 0 &&
+            tools.length <= 32 &&
+            tools.every(toolName) &&
+            new Set(tools).size === tools.length,
+        )
+      else check(tools === undefined)
+      const headers = {}
+      if (tokenEnv !== undefined) {
+        check(typeof tokenEnv === 'string' && /^CONSORS_TOOL_[A-Z0-9_]{1,64}$/.test(tokenEnv))
+        check(typeof env[tokenEnv] === 'string' && /^[!-~]{1,4096}$/.test(env[tokenEnv]))
+        headers.authorization = 'Bearer ' + env[tokenEnv]
+      }
+      const key = digest([id, type, label, endpoint.href, tools, tokenEnv])
+      return {
+        meta: { id, label, type, origin: endpoint.origin, key },
+        url: endpoint.href,
+        tools,
+        headers,
+      }
+    })
+    return [
+      ...local.map(({ id, type, label, adapter, url, tools, headers }) => ({
+        meta: {
+          id,
+          label,
+          type,
+          adapter,
+          origin: new URL(url).origin,
+          key: digest([id, type, adapter, url, tools]),
+        },
+        url,
+        tools,
+        headers,
+      })),
+      ...configured,
+    ]
+  } catch {
+    throw Error('请检查 .env.local 中的 CONSORS_CONNECTORS、服务地址和密钥配置')
+  }
+}
+
+function parse(s) {
+  try {
+    return JSON.parse(s)
+  } catch {
+    throw Error('工具服务未返回有效 JSON')
+  }
+}
+const maxResponse = 262144
+const interrupted = '已停止等待或服务超时，请先核对外部执行结果'
+function checkHeader(res, ok, message) {
+  if (ok) return
+  discard(res)
+  throw Error(message)
+}
+async function read(res, signal, eventId) {
+  const declared = Number(res.headers.get('content-length')) || 0
+  checkHeader(res, declared <= maxResponse, '响应超过 256 KiB')
+  const reader = res.body?.getReader()
+  if (!reader) return ''
+  let size = 0,
+    text = ''
+  const decoder = new TextDecoder()
+  // An adapter can ignore the transport signal or leave cancel() pending.
+  const cancel = () => void reader.cancel().catch(() => {})
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    check(!signal.aborted, interrupted)
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => {
+        check(!signal.aborted, interrupted)
+        throw Error('读取外部响应失败，请先核对执行结果')
+      })
+      check(!signal.aborted, interrupted)
+      size += value?.length || 0
+      check(size <= maxResponse, '响应超过 256 KiB')
+      text += decoder.decode(value, { stream: !done })
+      if (eventId !== undefined) {
+        // Each MCP POST may reply with application/json or an SSE response.
+        const frames = text.split(/\r?\n\r?\n/)
+        text = done ? '' : frames.pop()
+        for (const frame of frames) {
+          const payload = frame
+            .split(/\r?\n/)
+            .filter((s) => s.startsWith('data:'))
+            .map((s) => s.slice(5).trimStart())
+            .join('\n')
+          if (payload && parse(payload)?.id === eventId) return payload
+        }
+      }
+      if (done) return text
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    cancel()
+    reader.releaseLock()
+  }
+}
+function safeArgs(value, depth = 0) {
+  check(depth < 14, '参数嵌套层级过多')
+  if (Array.isArray(value)) value.forEach((v) => safeArgs(v, depth + 1))
+  else if (object(value)) {
+    for (const [k, v] of Object.entries(value)) {
+      check(!['__proto__', 'constructor', 'prototype'].includes(k), '不支持该参数名')
+      safeArgs(v, depth + 1)
+    }
+  } else
+    check(value === null || ['string', 'boolean'].includes(typeof value) || Number.isFinite(value))
+}
+function contentType(res) {
+  return (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+}
+function channel(connector, transport, signal) {
+  return async (body, headers = {}, probe = false) => {
+    try {
+      signal.throwIfAborted()
+      const res = await transport(connector.url, {
+        method: probe
+          ? connector.meta.type === 'web'
+            ? 'HEAD'
+            : 'OPTIONS'
+          : body === undefined
+            ? 'GET'
+            : 'POST',
+        signal,
+        redirect: 'error',
+        credentials: 'omit',
+        headers: {
+          ...connector.headers,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...headers,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      if (res.ok && !res.redirected && !signal.aborted) return res
+      discard(res)
+      throw Error()
+    } catch {
+      throw Error(signal.aborted ? interrupted : '工具请求失败，请检查连接，核对结果后再重试')
+    }
+  }
+}
+
+async function mcp(send, signal, allowed, tool, input, schema) {
+  const headers = { accept: 'application/json, text/event-stream' }
+  let seq = 0
+  async function rpc(method, params, notification = false) {
+    const id = notification ? undefined : ++seq
+    const res = await send({ jsonrpc: '2.0', id, method, params }, headers)
+    if (notification) {
+      discard(res)
+      return
+    }
+    if (method === 'initialize') {
+      const session = res.headers.get('mcp-session-id')
+      if (session) {
+        checkHeader(res, /^[!-~]{1,512}$/.test(session), 'MCP 会话标识无效')
+        headers['mcp-session-id'] = session
+      }
+    }
+    const type = contentType(res)
+    checkHeader(
+      res,
+      ['text/event-stream', 'application/json'].includes(type),
+      '需要支持 Streamable HTTP 的 MCP 服务',
+    )
+    const response = parse(await read(res, signal, type === 'text/event-stream' ? id : undefined))
+    check(
+      response?.jsonrpc === '2.0' &&
+        response.id === id &&
+        !response.error &&
+        object(response.result),
+      'MCP 响应无效或工具拒绝了请求，请核对后再重试',
+    )
+    return response.result
+  }
+  const info = await rpc('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'Consors', version: '1.0' },
+  })
+  check(
+    ['2025-06-18', '2025-03-26'].includes(info.protocolVersion) && object(info.capabilities?.tools),
+    'MCP 服务未声明兼容的工具协议',
+  )
+  headers['mcp-protocol-version'] = info.protocolVersion
+  await rpc('notifications/initialized', {}, true)
+  const tools = new Map()
+  let cursor
+  for (let page = 0; page < 4; page++) {
+    const result = await rpc('tools/list', cursor ? { cursor } : {})
+    check(Array.isArray(result.tools), 'MCP 目录无效')
+    for (const spec of result.tools) {
+      if (
+        !allowed.includes(spec?.name) ||
+        !object(spec.inputSchema) ||
+        spec.inputSchema.type !== 'object' ||
+        JSON.stringify(spec.inputSchema, null, 2).length > 6000
+      )
+        continue
+      const description = String(spec.description || '')
+        .trim()
+        .replaceAll('\0', '')
+        .slice(0, 360)
+      tools.set(spec.name, { name: spec.name, description, inputSchema: spec.inputSchema })
+    }
+    cursor = result.nextCursor
+    if (!cursor || tools.size === allowed.length) break
+    check(typeof cursor === 'string' && cursor.length <= 2048)
+  }
+  if (!tool) return { tools: [...tools.values()] }
+  const spec = tools.get(tool)
+  check(spec, '该 MCP 工具已不可用，请刷新目录')
+  if (schema !== undefined)
+    check(
+      JSON.stringify(spec.inputSchema, null, 2) === schema,
+      '工具参数格式已变更，请重新读取 MCP 目录并重新安装',
+    )
+  const { required, properties, additionalProperties } = spec.inputSchema
+  if (Array.isArray(required))
+    check(
+      required.every((k) => Object.hasOwn(input, k)),
+      '缺少工具必填参数',
+    )
+  if (additionalProperties === false)
+    check(
+      Object.keys(input).every((k) => Object.hasOwn(properties || {}, k)),
+      '工具参数包含未知字段',
+    )
+  const result = await rpc('tools/call', { name: tool, arguments: input })
+  check(!result.isError, 'MCP 工具执行报错，请先核对外部结果')
+  const text =
+    (Array.isArray(result.content) ? result.content : [])
+      .filter((v) => v?.type === 'text' && typeof v.text === 'string')
+      .map((v) => v.text)
+      .join('\n') ||
+    (result.structuredContent ? JSON.stringify(result.structuredContent, null, 2) : '')
+  return { text: text || '工具已响应，未返回可显示的文字。' }
+}
+
+export async function handleTools(data, signal, transport = fetch, env = process.env) {
+  const list = connectors(env)
+  if (data?.action === 'catalog') return { connectors: list.map((c) => c.meta) }
+  const conn = list.find((c) => c.meta.id === data?.id && c.meta.key === data?.key)
+  check(conn, '连接配置已变更，请刷新目录并重新安装')
+  const timer = deadline(signal, 18000)
+  try {
+    return await request(data, conn, timer.signal, transport)
+  } finally {
+    timer.close()
+  }
+}
+
+async function request(data, conn, signal, transport) {
+  const { type, origin, adapter } = conn.meta
+  function report(value) {
+    const secret = conn.headers.authorization?.slice('Bearer '.length)
+    if (secret && (JSON.stringify(value).includes(secret) || value?.text?.includes(secret)))
+      throw Error('服务响应包含凭据，已停止显示')
+    return value
+  }
+  const send = channel(conn, transport, signal)
+  if (data.action === 'list') {
+    check(type === 'mcp' && data.confirm === true && only(data, ['action', 'id', 'key', 'confirm']))
+    return report(await mcp(send, signal, conn.tools))
+  }
+  if (data.action === 'probe') {
+    check(type !== 'mcp' && data.confirm === true && only(data, ['action', 'id', 'key', 'confirm']))
+    const res = await send(undefined, {}, true)
+    discard(res)
+    return { status: res.status }
+  }
+  check(
+    only(data, ['action', 'id', 'key', 'tool', 'input', 'owner', 'company', 'nonce', 'schema']) &&
+      code(data.owner) &&
+      code(data.company),
+  )
+  const { input, tool, company, owner, schema } = data
+  check(
+    schema === undefined || (type === 'mcp' && typeof schema === 'string' && schema.length <= 6000),
+  )
+  check(type === 'mcp' ? conn.tools.includes(tool) : tool === '')
+  check(
+    object(input) && Buffer.byteLength(JSON.stringify(input)) <= 24000,
+    '需要 24,000 字节以内的 JSON 对象',
+  )
+  safeArgs(input)
+  if (adapter) checkAdapterInput(adapter, input)
+  if (type === 'web') check(!Object.keys(input).length, '网页读取不接收额外参数')
+  const now = Date.now()
+  for (const [key, value] of tokens) if (value.expires <= now) tokens.delete(key)
+  const hash = digest([data.key, company, owner, tool, input, schema, conn.headers.authorization])
+  if (data.action === 'prepare') {
+    check(tokens.size < 200, '待确认的请求太多，请稍后再试')
+    const nonce = randomBytes(24).toString('hex')
+    tokens.set(nonce, { hash, expires: now + 120000 })
+    return { nonce, origin, label: conn.meta.label, type, adapter }
+  }
+  const token = tokens.get(data.nonce)
+  check(data.action === 'run' && token?.hash === hash, '确认已失效，请重新检查发送内容')
+  tokens.delete(data.nonce)
+  try {
+    if (type === 'mcp') return report(await mcp(send, signal, conn.tools, tool, input, schema))
+    const res = await send(
+      type === 'web' ? undefined : input,
+      adapter ? { 'x-consors-workspace': digest(company) } : {},
+    )
+    const mime = contentType(res)
+    checkHeader(
+      res,
+      ['application/json', 'text/plain', 'text/markdown', 'text/html', ''].includes(mime),
+      '仅支持 HTML、文本和 JSON 响应',
+    )
+    const body = await read(res, signal)
+    if (adapter) {
+      const result = report(parse(body))
+      check(
+        typeof result?.text === 'string' &&
+          result.file?.group === digest(company).slice(0, 24) &&
+          /^[0-9a-f]{32}\.(?:ics|md)$/.test(result.file?.name) &&
+          result.file?.sha256 === createHash('sha256').update(result.text).digest('hex'),
+        '交付回执校验失败，请检查本机目录后再试',
+      )
+      return result
+    }
+    return report({
+      text: body || '已收到服务的成功响应，没有返回正文。',
+      html: mime === 'text/html',
+    })
+  } catch (err) {
+    if (signal.aborted) throw Error('请求已中断，请先核对外部执行结果')
+    throw err
+  }
+}

@@ -1,0 +1,36 @@
+# M22 云端同步 · 技术设计
+
+## 职责与边界
+
+用户按账号手动上传公司快照，另一设备可拉取副本并在已确认版本上更新。巡检针对指定版本统计工作单，关页后由同步站继续处理。
+
+## 入口与依赖
+
+[CloudPanel.tsx](../../frontend/modules/platform/views/CloudPanel.tsx) 管理登录、预览与同步，M31 在此基础上提供历史与合并。[CloudRun.tsx](../../frontend/modules/platform/views/CloudRun.tsx) 控制巡检。M14 员工授权、M5 值班记录与 M23 本机合同不随快照传送。
+
+## 数据与接口
+
+[cloud.ts](../../frontend/modules/platform/application/cloud.ts) 将 CloudSession 保存在页面内存，设备本地 CloudLink 记录远端编号、版本和别名。prepareSnapshot 生成副本，inspectSnapshot 检查受限字段、大小及可恢复性。cloudPost 通过同源接口提交。
+
+实现分层见[sessions.mjs](../../backend/modules/organization/application/sessions.mjs)、[snapshots.mjs](../../backend/modules/organization/application/snapshots.mjs)、[snapshot-store.mjs](../../backend/modules/organization/persistence/snapshot-store.mjs)、[cloud.ts](../../frontend/infrastructure/transport/cloud.ts)。
+
+## 关键流程与设计取舍
+
+pushCommand 使用实际拉取或上传后保存的版本，刷新列表不会推进版本。[station.mjs](../../backend/modules/organization/application/station.mjs) 按账号与版本校验写入，冲突保留本地。[hub.mjs](../../backend/modules/organization/application/hub.mjs) 只保存巡检需要的任务摘要，启动时补跑到期队列。
+
+## 异常与验证
+
+登录失效清除当前会话，旧版本更新返回冲突。[m22.test.mjs](../../tests/m22.test.mjs) 和 [expansion.test.mjs](../../tests/expansion.test.mjs) 核对双客户端、账号隔离、关页巡检及重启恢复。
+
+## 跨层回归
+
+- [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
+- [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+- [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)
+- [双进程运行](../../docs/architecture/iteration.md) · [split.test.mjs](../../tests/split.test.mjs)
+
+## 0.74.0 执行与资源约束
+
+同步请求按路由字节占用预留容量，网页连接与响应读流都有限额。同步版本不携带本机长期会话和待确认发言。
+
+[实现](../../frontend/infrastructure/transport/cloud.ts) · [设计与恢复](../../docs/architecture/service-resources.md) · [service-resources.test.mjs](../../tests/service-resources.test.mjs)

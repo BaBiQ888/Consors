@@ -1,0 +1,85 @@
+import { AgentSettings } from '../../modules/employees/views/AgentSettings'
+import { Compose, Reader } from '../../modules/employees/views/Delivery'
+import { DutyPanel } from '../../modules/platform/views/Briefing'
+import { MissionForm } from '../../modules/employees/views/Mission'
+import { type ShellState } from '../hooks/useShell'
+
+export function EmployeeDialog({
+  assignTo,
+  briefingCommand,
+  c,
+  duty,
+  dutyError,
+  e,
+  error,
+  jumpFromBrief,
+  markSeen,
+  modal,
+  now,
+  retryId,
+  saveAgent,
+  saveBody,
+  sendAssignment,
+  sending,
+  suggestion,
+  t,
+}: Pick<
+  ShellState,
+  | 'assignTo'
+  | 'briefingCommand'
+  | 'c'
+  | 'duty'
+  | 'dutyError'
+  | 'e'
+  | 'error'
+  | 'jumpFromBrief'
+  | 'markSeen'
+  | 'modal'
+  | 'now'
+  | 'retryId'
+  | 'saveAgent'
+  | 'saveBody'
+  | 'sendAssignment'
+  | 'sending'
+  | 'suggestion'
+  | 't'
+>) {
+  return (
+    <>
+      {modal === 'agentSettings' ? (
+        e && <AgentSettings staff={e} error={error} save={saveAgent} />
+      ) : modal === 'brief' ? (
+        duty && (
+          <DutyPanel
+            c={c}
+            error={dutyError}
+            now={now}
+            command={briefingCommand}
+            mark={markSeen}
+            jump={jumpFromBrief}
+          />
+        )
+      ) : modal === 'mission' || modal === 'delegate' ? (
+        <MissionForm
+          supervised={modal === 'delegate'}
+          suggestion={suggestion}
+          c={c}
+          retry={c.tasks.find((y) => y.id === retryId)}
+          send={sendAssignment}
+          error={error}
+        />
+      ) : modal === 'compose' ? (
+        <Compose
+          company={c}
+          owner={assignTo}
+          retry={c.tasks.find((y) => y.id === retryId)}
+          pending={sending}
+          send={sendAssignment}
+          error={error}
+        />
+      ) : modal === 'reader' ? (
+        <Reader task={t!} save={saveBody} />
+      ) : null}
+    </>
+  )
+}

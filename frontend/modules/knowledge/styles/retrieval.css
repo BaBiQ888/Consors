@@ -1,0 +1,60 @@
+.m38 .m38-right {
+  margin-left: auto;
+}
+.m38 .ws-row > input[type='search'] {
+  flex: 3 1 230px;
+  min-width: 0;
+}
+.m38 .m38-hit {
+  padding: 14px 18px;
+}
+.m38 .m38-hit label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m38 .m38-hit small {
+  color: #54715d;
+}
+.m38 blockquote {
+  padding: 2px 0 2px 13px;
+  margin: 12px 0;
+  color: #163d34;
+  border-left: 3px solid #b4d195;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m38 .m38-hit details[open] {
+  flex-basis: 100%;
+}
+.m38 .m38-hit pre,
+.m38 .m38-preview {
+  background: #f3f6ef;
+  padding: 13px;
+  border-radius: 10px;
+  max-height: 250px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.m38 .m38-preview {
+  padding-left: 36px;
+}
+.m38 .m38-preview li + li {
+  margin-top: 10px;
+}
+.m38 .m38-status {
+  background: #e6f0df;
+  color: #22513e;
+  padding: 12px 15px;
+  border-radius: 10px;
+}
+.m38 .m38-error {
+  color: #a63924;
+}
+
+.m38 .m38-hit pre {
+  white-space: pre-wrap;
+}
+.m38 .m38-hit mark {
+  color: #18331c;
+  background-color: #f4e199;
+}

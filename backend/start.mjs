@@ -1,0 +1,67 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { options, services } from './bootstrap/services.mjs'
+import { localHandler } from './bootstrap/handler.mjs'
+import { httpListener } from './http/gateway.mjs'
+import { execFile } from 'node:child_process'
+
+let active
+try {
+  try {
+    process.loadEnvFile('.env.local')
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw Error('无法读取 .env.local')
+  }
+  const opts = options(process.argv.slice(2), process.env)
+  const { settings, only, tools, apiOnly } = opts
+  const html = apiOnly ? null : await readFile(new URL('../Consors.html', import.meta.url), 'utf8')
+  active = await services(opts, process.env, '.consors')
+  const { duty, cloud, harness, close } = active
+  const server = createServer(
+    { headersTimeout: 10000, requestTimeout: 30000, connectionsCheckingInterval: 1000 },
+    httpListener(localHandler(settings, html, fetch, duty, cloud, harness), settings),
+  )
+  server.maxConnections = 128
+  server.timeout = 180000
+  server.once('close', close)
+  const stop = () => {
+    server.close()
+    server.closeAllConnections()
+    close()
+  }
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, stop)
+  server.once('error', (e) => {
+    console.error('本机服务启动失败', e.code)
+    close()
+    process.exitCode = 1
+  })
+  server.listen(settings.port, '127.0.0.1', () => {
+    if (tools) console.log('本机工具已启用。请在工作台打开「技能市场」核对连接并授权。')
+    console.log(
+      apiOnly ? 'Consors API 已启动' : 'Consors 已启动，请打开',
+      settings.origin,
+      only
+        ? '\n独立同步服务 · 监听本机端口 ' + settings.port
+        : settings.model
+          ? '\n模型 ' + settings.model + ' · ' + new URL(settings.endpoint).origin
+          : '\n本机 Pi 值班中 · 未配置模型',
+      '\n按 Ctrl+C 停止',
+    )
+    process.send?.('ready')
+    if (!apiOnly && process.platform === 'darwin' && process.argv.includes('--open')) {
+      execFile('/usr/bin/open', [settings.origin], (e) => {
+        if (e) console.log('请手动打开', settings.origin)
+      })
+    }
+  })
+} catch (err) {
+  active?.close()
+  console.error(
+    err.errcode === 5
+      ? '值班数据库已在使用，请打开已启动的 Consors 服务。'
+      : err.code === 'ERR_INVALID_URL'
+        ? '模型地址格式不正确'
+        : err.message,
+  )
+  process.exitCode = 1
+}

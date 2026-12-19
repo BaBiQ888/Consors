@@ -1,0 +1,78 @@
+dialog[aria-label='版本备份'] {
+  width: min(488px, 94vw);
+}
+.m28,
+.m28-alert,
+.m28 article {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m28-alert,
+.m28 article {
+  background: #f1f4ed;
+  padding: 14px;
+  border-radius: 14px;
+}
+.m28-alert {
+  background: #fff0db;
+  color: #853b16;
+  line-height: 1.65;
+}
+.m28 small,
+.m28 p {
+  font-size: 12px;
+  color: #576b60;
+  margin: 0;
+  line-height: 1.6;
+}
+.m28 p.warn {
+  color: #ab3822;
+}
+.m28 [role='status'] {
+  color: #215c40;
+  font-weight: 600;
+}
+.m28 .line,
+.m28-buttons {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m28-buttons .link {
+  font-size: 13px;
+  min-height: 32px;
+  gap: 4px;
+}
+.m28-buttons svg {
+  width: 15px;
+  height: 15px;
+}
+.m28 select,
+.m28 label {
+  width: 100%;
+  min-width: 0;
+}
+.m28 button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.topright .local.warn {
+  display: flex;
+  border-radius: 9px;
+  background: #fff0db;
+  padding: 6px 9px;
+}
+@media (max-width: 440px) {
+  .m28 .pair {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .topright .local.warn {
+    position: absolute;
+    left: 8px;
+    top: 64px;
+  }
+}

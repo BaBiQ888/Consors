@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
-import { config, createHandler, httpListener } from '../server/gateway.mjs'
-import { openDuty, rates } from '../server/duty.mjs'
-import { execute } from '../server/worker.mjs'
+import { config, createHandler, httpListener } from '../backend/http/gateway.mjs'
+import { openDuty, rates } from '../backend/modules/workforce/application/duty.mjs'
+import { execute } from '../backend/generated/worker.mjs'
 
 const settings = config({ CONSORS_MODEL: 'test-model' })
 const company = 'company1',

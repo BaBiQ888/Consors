@@ -1,0 +1,125 @@
+.auto-start {
+  margin-bottom: 14px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  background: #1d453b;
+  color: #f5faef;
+}
+.auto-start strong {
+  color: inherit;
+  font-size: 16px;
+}
+.auto-start .ws-row {
+  align-items: center;
+  gap: 10px;
+}
+.auto-start .ws-row > span {
+  color: #d3e7da;
+  flex: 1 1 235px;
+  font-size: 13px;
+}
+.auto-start .ws-primary {
+  background: #d9ebbd;
+  color: #15392d;
+  border: 1px solid #d9ebbd;
+}
+.auto-start .ws-primary:hover {
+  background: #f4fcdf;
+  color: #15392d;
+}
+.auto-path {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.auto-path button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 10px 2px;
+  border-radius: 10px;
+  background: #ffffff0c;
+  border: 1px solid #ffffff30;
+  color: inherit;
+}
+.auto-path button:hover,
+.auto-path button:focus-visible {
+  background: #ffffff22;
+  border-color: #cee9c7;
+}
+.auto-path svg,
+.auto-start .ws-row > svg {
+  color: #d9ebbd;
+}
+.recipe {
+  margin-bottom: 14px;
+}
+.recipe summary {
+  font-weight: 650;
+  color: #245944;
+}
+.recipe summary svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.recipe summary small {
+  margin-left: 8px;
+  color: #586d61;
+  font-size: 12px;
+  font-weight: 400;
+}
+.recipe-values,
+.recipe-result pre {
+  max-height: 180px;
+  overflow: auto;
+  padding: 12px;
+  white-space: pre-wrap;
+  background: #f1f6ee;
+  border-radius: 10px;
+  color: #335645;
+  overflow-wrap: anywhere;
+}
+.recipe [role='alert'] {
+  color: #89391d;
+}
+@media (max-width: 970px) {
+  .auto-path button {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .auto-start {
+    padding: 13px;
+  }
+}
+@media (max-width: 545px) {
+  .auto-start .ws-row > span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .auto-start .ws-primary {
+    margin-left: auto;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  .auto-path {
+    gap: 4px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .auto-path button {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .auto-path button:nth-child(3) {
+    grid-column: 1/-1;
+    grid-row: 1;
+    flex-direction: row;
+  }
+  .recipe summary small {
+    display: block;
+    margin-left: 24px;
+  }
+}

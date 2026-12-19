@@ -1,0 +1,78 @@
+# Consors 0.79 · 从入口到数据落点
+
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M75 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## 这次改动从哪里看
+
+1. [员工会话与实测](architecture/unified-sessions.md)串起员工身份、跨入口排队、用量、迁移和恢复。
+2. [会话界面](architecture/session-ui.md)与[离线存档](architecture/local-sessions.md)说明用户如何核对编号、授权偏好和检查脚本发言。
+3. [值班队列](architecture/duty-concurrency.md)与[账本同步](architecture/ledger-performance.md)说明并行上限、交接、预算与变更范围。
+4. [请求与响应上限](architecture/service-resources.md)和[文件与组织库](architecture/storage-performance.md)记录字节预算、连接释放、索引、外键及去重策略。
+5. [主管与成员分工](architecture/mission-turns.md)、[容量与旧单迁移](architecture/session-capacity.md)、[封面导出](architecture/cover-export.md)对应[0.75 复验](acceptance/session-075.md)。
+6. [历史回执接口](architecture/ledger-history.md)、[简报翻页](architecture/ledger-history-ui.md)和[持续运行检查](architecture/session-soak.md)对应[0.76 复验](acceptance/iteration-076.md)。参与维护前先读[全局开发规范](../agent.md)。
+7. [多人复核界面](architecture/parallel-desk.md)、[模型与演练](architecture/parallel-planner.md)、[通信与恢复](architecture/parallel-messages.md)对应 [M73 设计](../specs/073-m73/plan.md) 和 [0.77 复验](acceptance/M73-M73.md)。
+8. [分工协议](architecture/negotiation-protocol.md)、[协商决策](architecture/negotiation-planner.md)和[版本展示](architecture/negotiation-desk.md)对应 [M74 设计](../specs/074-m74/plan.md) 和 [0.78 复验](acceptance/M74-M74.md)。
+9. [M75 设计](../specs/075-m75/plan.md)串起[经验界面](architecture/experience-desk.md)、[经验工具](architecture/experience-tools.md)、[独立存储](architecture/experience-store.md)和[复验记录](acceptance/M75-M75.md)。
+10. [跨入口核查](architecture/autonomy-review.md)记录各模式的授权与状态差异。升级框架时查看[模型与工具边界](architecture/decision-adapters.md)、[Pi 兼容驱动](architecture/pi-boundary.md)与[工具响应回收](architecture/tool-stream-cleanup.md)。
+
+## 先找到要改的代码
+
+| 要改什么 | 首先查看 | 再核对 |
+| --- | --- | --- |
+| 页面、路由和公司切换 | [界面与应用控制](architecture/frontend-shell.md) | [九个前端业务域](../frontend/modules)、[工作台注册](../frontend/app/workbench/registry.ts) |
+| 页面凭据、网络超时或旧请求 | [前端传输](architecture/transport.md) | [请求路径](../shared/contracts/api.mjs)、[端口桥接](../frontend/host/bridge.mjs) |
+| 服务路由、授权和模型调用 | [网关设计](architecture/gateway.md) | [路由表](../backend/http/routes.mjs)、[供应商](../backend/providers) |
+| 员工如何选工具、协作及重启 | [员工运行时](architecture/employees.md) | [执行与回执](../backend/modules/employees/application)、[值班账本](../backend/modules/workforce/persistence/ledger.mjs) |
+| 公司状态、任务交接和历史存档 | [共享业务规则](architecture/domain.md) | [公司快照](../shared/domain/office/snapshot.ts)、[工作单](../shared/application) |
+| 跨设备、组织和支付 | [组织与计费](architecture/organization.md) | [应用服务](../backend/modules/organization/application)、[持久化](../backend/modules/organization/persistence) |
+
+## ADR 004 · 分开运行，保持浏览器同源与旧存档
+
+旧版在后端启动时加载 HTML。现在独立 API 进程可以在没有前端文件时启动，根路径只返回经过筛选的会话字段。网页宿主把会话注入编译好的页面，浏览器从同一地址访问网页与业务接口。这样保留 4399 上的本机浏览器存档，且无需开放跨域读取。代价是多一个网页进程，后端重启后需要刷新页面换取新凭据。
+
+```mermaid
+flowchart TD
+  A["浏览器与本地存档"] --> B["网页宿主 4399"]
+  B -->|读取页面| H["Consors.html"]
+  B -->|同源业务请求| G["本机 API 4398"]
+  G --> R["路由与访问校验"]
+  R --> E["员工运行时"]
+  R --> O["组织与同步"]
+  R --> D["值班与预算"]
+  E --> T["工具与模型适配器"]
+  E --> D
+  O --> S["站点账本"]
+  D --> L["任务账本"]
+```
+
+网页宿主固定使用 127.0.0.1，验证 Host、Origin、请求方法和允许的路径。工作节点和支付回调没有网页代理入口。后端仍校验页面令牌、授权、大小和业务操作。两个本机端口均不可直接暴露到公网。API 停机时页面返回 503，已有请求结果不明时先查记录，不自动重发。
+
+| 模式 | 启动方式 | 资源与权限 |
+| --- | --- | --- |
+| 双进程 | 根目录 npm run dev 或双击启动双进程命令 | API 就绪后才启动网页进程。只传两个端口给网页进程。任一进程退出时关闭另一个 |
+| 分开启动 | npm run start:backend 与 npm run start:frontend | 两份独立运行包可分别解压。先启后端，再启前端。通过环境变量向两个终端传递相同端口设置 |
+| 组合 | npm start 或原启动命令 | 一个进程承载 HTML 和本机服务，原有端口和数据位置不变 |
+| 独立同步站 | npm run cloud | 单独部署和认证，拒绝本机模型、值班和工具请求 |
+| 离线 | 直接打开 Consors.html | 不需要 Node 服务，不能执行联网操作 |
+
+源码在仓库根目录按锁文件安装依赖，然后运行 npm run build。分别构建可执行 npm run build:frontend、npm run build:backend。npm run build:verification 生成本机演练代码。默认使用 Node.js 22.13 或更新版本。端口由 CONSORS_PORT 和 CONSORS_API_PORT 指定。独立网页进程不解析后端的 .env.local，统一启动命令只把解析后的端口传给它。
+
+## ADR 005 · 业务分层与状态归属
+
+前端按 [app、modules、infrastructure](../frontend/README.md) 组织。后端按 [bootstrap、http、application、modules、providers](../backend/README.md) 组织。公共代码放入 [contracts、domain、application](../shared/README.md)。里程碑号保留在产品索引和测试中，源码使用业务名称。跨模块变更先查 [代码依赖表](architecture/modules.md)，静态引用与运行时调用需要结合说明查看。事件、数据库和依赖注入形成的关联不能靠 import 图完整推断。
+
+| 数据 | 写入责任 | 跨模块约束 |
+| --- | --- | --- |
+| 公司、布局和项目正文 | 浏览器存档与公司命令 | 提交成功再跳页，跨公司回调失效。旧版恢复追加新版本 |
+| 自主工作单与员工会话 | .consors/harness.sqlite | 同客户端、公司和员工复用会话，模型决策互斥。异步结果核对任务、尝试号、调用和权限 |
+| 值班任务和额度 | .consors/duty.sqlite | 模型请求先占额度，无法核实的账单保留待确认状态。员工和旧值班路径共用账本 |
+| 组织、协作和计费 | .consors/cloud.sqlite 或 hosted.sqlite | 组织角色、任务租约和支付事件去重。跨进程还依赖持久化事件标识和支付端幂等键 |
+| 工具、原文和外部凭据 | 执行端和单次授权 | 目录只列当前允许的能力，外发前再次核对。页面不接收供应商密钥 |
+
+## 变更与回退
+
+1. 在模块总表查看 spec、plan 与 tasks。调整代码前运行 npm run impact -- shared/domain/office/model.ts 等命令定位引用它的设计和测试。
+2. 更新对应设计、测试与证据，执行 npm run specs:sync 和 npm run architecture。npm run check 核对类型、依赖、设计索引和代码依赖表。[项目 Agent 规范](../agent.md)要求一次仅回归一个受影响模块，明确列出测试文件。
+3. 恢复旧版前关闭进程，保留已停止服务的 .consors 数据目录和离线公司导出。换用原程序与同一时点备份。搬动独立后端运行包会改变默认数据目录，勿将空目录视作原账本被删除。
+4. 0.74.0 启动时迁移旧员工会话，工作区首次访问时迁移文件。旧程序不能直接写入已升级的库。历史任务原文继续按任务授权范围保存。
+5. 0.75.0 启动时将已清除工作单的编号迁入独立表。[迁移说明](architecture/session-capacity.md)列出事务范围及回退步骤。升级前停服并保留完整数据目录与浏览器存档，回退时恢复与程序匹配的备份。

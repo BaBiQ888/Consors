@@ -1,0 +1,75 @@
+.m12 {
+  overflow-wrap: anywhere;
+}
+.m12 .m12-brief {
+  background: linear-gradient(130deg, #eff5e9, #fffdf4);
+}
+.m12 .m12-brief h3,
+.m12 .ws-row h3 {
+  margin-right: auto;
+}
+.m12 .m12-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 45%), 1fr));
+  padding: 14px 0;
+  gap: 12px;
+}
+.m12 .m12-stats b {
+  display: block;
+  color: #215b49;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.m12 .m12-stats small {
+  color: #526357;
+}
+.m12 .m12-entry,
+.m12 .m12-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  line-height: 1.7;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.m12 .m12-entry > span {
+  flex: 1;
+}
+.m12 .m12-line > b {
+  width: 76px;
+  flex-shrink: 0;
+}
+.m12 .m12-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 12px;
+}
+.m12 .m12-fields label,
+.m12 .ws-card > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.m12 .ws-card .m12-consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m12 .m12-consent input {
+  height: 16px;
+  width: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--green);
+}
+.m12 .m12-tabs button[aria-pressed='true'] {
+  background: #dbeadc;
+  border-color: #9ebca7;
+  color: #143f30;
+}
+.m12 .m12-tabs .ws-primary {
+  margin-left: auto;
+}
+.m12 .m12-error {
+  color: #9b3c28;
+}

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-const m = await load('src/model.ts'),
-  p = await load('src/project.ts'),
-  q = await load('src/team.ts')
+const m = await load('shared/domain/office/model.ts'),
+  p = await load('shared/domain/collaboration/project.ts'),
+  q = await load('frontend/modules/collaboration/application/team.ts')
 const team = () => m.makeCompany('小满', true)
 const plan = (c, limit = 2) => ({
   title: p.sampleTitle,
@@ -164,4 +164,25 @@ test('early stop, a missing case, explicit supplement and cancellation preserve 
   assert.equal(ctx.current().stage, 'cancelled')
   assert.deepEqual(ctx.current().tasks, ids)
   assert.ok(m.addTask(ctx.company(), v.members.editor.id, '接新单', Date.now()))
+})
+
+test('A12 explicit lack of a real case or source keeps the meeting waiting for CEO evidence', async () => {
+  const c = team(),
+    cfg = plan(c)
+  cfg.goal = '为平台准备一篇首发文章。要有真实案例，先审核，不发布。'
+  const missing = ['目前无真实用户案例。', '真实案例：无。', '案例来源尚未提供。', '案例缺乏可核实的出处。']
+  cfg.source.text = ['平台能汇总工作回执。', ...missing].join('\n')
+  const project = await open(c, cfg)
+  assert.deepEqual(p.cases(project), [])
+  assert.ok(project.posts.some((post) => post.by === 'secretary' && /请补充/.test(post.text)))
+  for (const evidence of missing) {
+    assert.throws(
+      () => p.dispatch(c, project, { ...choice, route: 'story', evidence }, Date.now()),
+      /真实案例/,
+    )
+    assert.equal(project.tasks, undefined)
+  }
+  const evidence = '实测案例（出处为内部回执）：员工在无网络环境整理出了带行号的正文。'
+  p.dispatch(c, project, { ...choice, route: 'story', evidence }, Date.now())
+  assert.equal(project.decision.evidence, evidence)
 })

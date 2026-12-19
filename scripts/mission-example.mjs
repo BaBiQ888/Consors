@@ -3,11 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { load } from '../tests/load.mjs'
-const { makeCompany, backup, restore, transition, uid } = await load('src/model.ts')
-const { career, learn } = await load('src/people.ts')
-const { sampleText } = await load('src/work.ts')
-const { infer, missionExample, recommend } = await load('src/plan.ts')
-const { WorkQueue } = await load('src/tasks.ts')
+const { makeCompany, backup, restore, transition, uid } = await load('shared/domain/office/model.ts')
+const { career, learn } = await load('shared/domain/office/people.ts')
+const { sampleText } = await load('shared/domain/platform/work.ts')
+const { infer, missionExample, recommend } = await load('shared/domain/employees/plan.ts')
+const { WorkQueue } = await load('frontend/modules/employees/application/tasks.ts')
 const initial = makeCompany('松果编辑部 · 成长示例', true)
 let data = { active: initial.id, companies: [initial] }
 const company = () => data.companies[0]

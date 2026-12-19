@@ -1,0 +1,104 @@
+// Tenant billing is separate from M24's game balance. Only M60 can record a
+// completion, in the same transaction as the durable handoff.
+
+import { createHmac, randomBytes } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { openStripe } from './adapters/stripe.mjs'
+import { openBilling } from './application/billing.mjs'
+import { ledgerStore } from './persistence/ledger-store.mjs'
+import { check } from './domain/billing.mjs'
+const token = () => randomBytes(16).toString('hex')
+export function open61(db, clock = Date.now, options = {}) {
+  const provider = openStripe(options.env ?? {}, options.transport)
+  return openBilling(ledgerStore(db), clock, provider, options.authorize)
+}
+// Portable signature and ledger smoke test with an isolated, disposable order.
+// There is no real merchant account and no fallback to the network.
+export async function selfTest61() {
+  const db = new DatabaseSync(':memory:')
+  const now = 1800000000000
+  const key = 'whsec_' + token()
+  const ctx = { tenant: 'trial', user: 'owner', role: 'owner' }
+  const env = {
+    CONSORS_STRIPE_MODE: 'test',
+    CONSORS_STRIPE_SECRET: 'sk_test_' + token(),
+    CONSORS_STRIPE_WEBHOOK_SECRET: key,
+    CONSORS_STRIPE_PRICE: 'price_Fixed',
+    CONSORS_STRIPE_USAGE_PRICE: 'price_Units',
+    CONSORS_STRIPE_METER: 'demo',
+    CONSORS_STRIPE_RETURN_URL: 'https://example.invalid/',
+  }
+  const order = token()
+  const sub = {
+    id: 'sub_Demo',
+    customer: 'cus_Demo',
+    currency: 'usd',
+    status: 'active',
+    metadata: { consors_order: order },
+    livemode: false,
+    items: {
+      data: ['price_Fixed', 'price_Units'].map((id) => ({
+        current_period_start: now / 1000,
+        current_period_end: now / 1000 + 30 * 86400,
+        price: { id },
+        quantity: 1,
+      })),
+    },
+  }
+  try {
+    let calls = 0
+    const account = open61(db, () => now, {
+      env,
+      transport: async (url) => {
+        check(url === 'https://api.stripe.com/v1/subscriptions/sub_Demo')
+        calls++
+        return Response.json(sub)
+      },
+    })
+    const usage = { tenant: ctx.tenant, user: ctx.user, job: 'example', units: 1 }
+    check(account.record(usage).recorded && !account.record(usage).recorded, '重复任务计量异常。')
+
+    const store = ledgerStore(db)
+    const pending = store.startOrder(ctx.tenant, openStripe(env).profile, order, now, ctx.user)
+    store.attachSession(pending, 'cs_Test')
+    const raw = JSON.stringify({
+      id: 'evt_Demo',
+      type: 'checkout.session.completed',
+      livemode: false,
+      data: {
+        object: {
+          id: 'cs_Test',
+          mode: 'subscription',
+          client_reference_id: order,
+          payment_status: 'paid',
+          subscription: sub.id,
+          customer: sub.customer,
+        },
+      },
+    })
+    const t = now / 1000,
+      sig =
+        't=' +
+        t +
+        ',v1=' +
+        createHmac('sha256', key)
+          .update(t + '.' + raw)
+          .digest('hex')
+    const rejected = await account.webhook(raw + ' ', sig).then(
+      () => false,
+      (e) => e.status === 400,
+    )
+    check(
+      rejected &&
+        (await account.webhook(raw, sig)).received &&
+        (await account.webhook(raw, sig)).duplicate &&
+        calls === 1,
+      '回调校验或去重异常。',
+    )
+    const { units, status } = await account.request(ctx, { tenant: ctx.tenant, op: 'summary' })
+    check(units === 1 && status === 'active', '账单状态不一致。')
+    return { ok: true, units }
+  } finally {
+    db.close()
+  }
+}

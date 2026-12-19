@@ -1,0 +1,254 @@
+.m20 {
+  container-type: inline-size;
+}
+.m20 .m20-split {
+  justify-content: space-between;
+}
+.m20-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e7eddf;
+}
+.m20-tabs button {
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 7px 12px;
+  color: #426450;
+  font-weight: 600;
+}
+.m20-tabs button:hover:not(:disabled),
+.m20-friends button:hover {
+  background: #f1f6e9;
+}
+.m20-tabs button[aria-pressed='true'] {
+  color: #1c4939;
+  background: #fff;
+  box-shadow: 0 1px 3px #20482c19;
+}
+.m20-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(275px, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.m20-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.m20-profile .m20-duo {
+  margin-top: 6px;
+}
+.m20-profile b {
+  font-size: 13px;
+}
+.m20-person,
+.m20-post {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.m20-person {
+  background: #f5f7f2;
+  padding: 10px;
+  border-radius: 12px;
+}
+.m20-person p {
+  color: #52705d;
+  font-size: 12px;
+}
+.m20-scene {
+  border-color: #d4e0bc;
+  background:
+    radial-gradient(ellipse at 99% 0%, #fff1c3 0, transparent 48%),
+    linear-gradient(155deg, #e5f1d7 0%, #fafaf1 77%);
+}
+.m20-party {
+  border-color: #efd8b2;
+  background:
+    radial-gradient(ellipse at 95% 0%, #fbd3c1 0, transparent 48%),
+    linear-gradient(155deg, #fff1c9 0%, #fffbf2 77%);
+}
+.m20-scene .m20-tabs {
+  background: #fff9;
+  border-radius: 10px;
+  padding: 2px;
+}
+.m20-scene .m20-tabs button {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.m20-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #49663b;
+  font-weight: 600;
+  font-size: 13px;
+}
+.m20-post .portrait {
+  background: #fff8;
+  box-shadow: 0 0 0 4px #fffe;
+  transform: rotate(-6deg);
+  margin: 5px;
+}
+.m20-post h2 {
+  margin-bottom: 6px;
+  font-size: 21px;
+}
+.m20-post p {
+  line-height: 1.7;
+  font-size: 14px;
+}
+.m20-quote,
+.m20-note {
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.m20-quote,
+.m20-scene .m20-note {
+  background: #fffd;
+}
+.m20-quote span {
+  color: #547064;
+}
+.m20-quote strong {
+  color: #975329;
+}
+.m20-surprise {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #71512d;
+  font-size: 13px;
+}
+.m20-note {
+  display: grid;
+  gap: 5px;
+  background: #f5f7f1;
+}
+.m20-note small {
+  color: #53685b;
+}
+.m20-note b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #9b4926;
+  font-size: 12px;
+}
+.m20-friends {
+  max-height: 246px;
+  overflow-y: auto;
+}
+.m20-friends button {
+  display: flex;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 11px;
+  border-radius: 12px;
+}
+.m20-friends small {
+  display: block;
+  color: #5b7162;
+}
+.m20-friends b {
+  margin-left: auto;
+  background: #edf3e4;
+  color: #315840;
+  font-weight: 600;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.m20-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.m20-days small {
+  text-align: center;
+}
+.m20-days button {
+  flex-direction: column;
+  border-radius: 11px;
+  gap: 4px;
+  min-height: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.m20-days button:hover {
+  background: #eff5eb;
+}
+.m20-days button[aria-current] {
+  box-shadow: inset 0 0 0 1.5px #669479;
+  font-weight: 650;
+}
+.m20-days button[aria-pressed='true'] {
+  color: #fff;
+  background: #205343;
+}
+.m20-days span,
+.m20-legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 6px;
+  font-size: 12px;
+}
+.m20-days i,
+.m20-legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.m20-birthday {
+  background: #e07d46;
+}
+.m20-holiday {
+  background: #b289cb;
+}
+.m20-memory {
+  background: #68b294;
+}
+@container (max-width: 648px) {
+  .m20-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 380px) {
+  .m20-tabs button {
+    padding: 7px;
+  }
+  .m20-tabs button .lucide {
+    display: none;
+  }
+  .m20-post .portrait {
+    width: 45px;
+    height: 45px;
+  }
+  .m20-post h2 {
+    font-size: 17px;
+  }
+  .m20-days button {
+    min-height: 42px;
+  }
+  .m20-scene .m20-duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m20-friends button {
+    padding: 5px 0;
+    gap: 7px;
+  }
+  .m20-friends b {
+    padding: 3px 5px;
+  }
+}

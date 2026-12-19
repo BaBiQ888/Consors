@@ -1,0 +1,265 @@
+import { useEffect, useRef } from 'react'
+import { profileOf } from '../../../../shared/domain/employees/agent'
+import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
+import { type Company } from '../../../../shared/domain/office/model'
+import { key55, open55 } from '../../tools/application/plugins'
+import { callHarness } from '../../platform/application/workspace'
+import { hosted } from '../../platform/application/duty'
+
+export const phases68 = {
+  queued: '排队中',
+  thinking: '决策中',
+  running: '工具执行中',
+  waiting: '等同事回复',
+  approval: '待确认工具',
+  uncertain: '待核对回执',
+  help: '需要帮助',
+  done: '已交稿',
+  stopped: '已停止',
+}
+export type Session68 = Omit<EmployeeSession, 'lastKind'> & { lastKind?: string }
+export type Event68 = {
+  at: number
+  call?: string
+  type: string
+  name?: string
+  text: string
+  peer?: string
+  version?: number
+  part?: string
+  outcome?: 'done' | 'help' | 'stopped' | 'withheld'
+  args?: object
+}
+export type Job68 = {
+  id: string
+  owner: string
+  root: string
+  parent?: string
+  goal: string
+  source?: string
+  team: string[]
+  engine: 'model' | 'local'
+  parallelReviews?: true
+  negotiation?: true
+  limit: number
+  phase: keyof typeof phases68
+  attempts: number
+  usage: { input: number; output: number; unknown: number }
+  history: Event68[]
+  created: number
+  updated: number
+  result: string
+  session?: string
+  experienceOwners?: string[]
+  tools?: { id: string; name: string; kind: string; owners: string[]; tool: string }[]
+  pending?: {
+    id: string
+    name: string
+    args: object
+    destination?: { origin: string; label: string; tool: string }
+    error?: string
+  }
+}
+// A reply can share a millisecond with its request and the entire child run.
+// Visit that child's journal first so the stable time sort preserves causality.
+export function timeline70(group: Job68[]) {
+  const rows: (Event68 & { owner: string; taskId: string; index: number })[] = []
+  // Parallel children share one call. Their owner disambiguates each reply.
+  const children = new Map<string, Job68>()
+  for (const child of group) {
+    const first = child.history[0]
+    if (child.parent && first?.type === 'received' && first.call)
+      children.set(JSON.stringify([child.parent, first.call, child.owner]), child)
+  }
+  const seen = new Set<string>()
+  // A withheld reply must not reappear in the child log or its descendants.
+  function hide(task: Job68) {
+    if (seen.has(task.id)) return
+    seen.add(task.id)
+    for (const child of group) if (child.parent === task.id) hide(child)
+  }
+  for (const task of group) {
+    for (const e of task.history) {
+      if (e.type !== 'reply' || e.outcome !== 'withheld') continue
+      const child = children.get(JSON.stringify([task.id, e.call, e.peer]))
+      if (child) hide(child)
+    }
+  }
+  function visit(task: Job68) {
+    if (seen.has(task.id)) return
+    seen.add(task.id)
+    for (const [index, event] of task.history.entries()) {
+      if (event.type === 'reply' && event.call) {
+        const child = children.get(JSON.stringify([task.id, event.call, event.peer]))
+        if (child) visit(child)
+      }
+      rows.push({ ...event, owner: task.owner, taskId: task.id, index })
+    }
+  }
+  for (const root of group) if (!root.parent) visit(root)
+  group.forEach(visit) // Also include children still awaiting a result.
+  return rows.sort((a, b) => a.at - b.at)
+}
+type ReviewRequest = { peer: string; question: string; answer?: Event68 }
+type ReviewGroup = { key: string; owner: string; requests: ReviewRequest[] }
+
+// Render only forwarded replies. A child result may have been withheld on
+// revocation, and cannot be substituted for the parent's confirmed message.
+export function reviewGroups73(rows: ReturnType<typeof timeline70>) {
+  const groups = new Map<string, ReviewGroup>()
+  for (const event of rows) {
+    if (event.name !== 'request_reviews' || !event.call || !event.peer) continue
+    const key = JSON.stringify([event.taskId, event.call])
+    if (event.type === 'sent' && !groups.has(key))
+      groups.set(key, { key, owner: event.owner, requests: [] })
+    const group = groups.get(key)
+    if (!group) continue
+    const request = group.requests.find((r) => r.peer === event.peer)
+    if (event.type === 'sent' && !request)
+      group.requests.push({ peer: event.peer, question: event.text })
+    if (event.type === 'reply' && request && !request.answer) request.answer = event
+  }
+  return Array.from(groups.values())
+}
+
+type Assignment = {
+  part: string
+  version: number
+  peer: string
+  previous?: string
+  question: string
+  answer?: Pick<Event68, 'text' | 'outcome'>
+}
+type Plan = { version: number; call: string; reason: string; changes: Assignment[] }
+
+// Replacing a part invalidates its old answer immediately. Unchanged parts
+// keep the exact assignment that produced their last confirmed reply.
+export function workPlan74(history: Event68[]) {
+  const versions: Plan[] = []
+  const current = new Map<string, Assignment>()
+  for (const e of history) {
+    if (e.name !== 'plan_work' || !e.call || !e.version) continue
+    if (e.type === 'plan') {
+      if (e.version === versions.length + 1 && e.version <= 3)
+        versions.push({ version: e.version, call: e.call, reason: e.text, changes: [] })
+      continue
+    }
+    const plan = versions.at(-1)
+    if (!plan || plan.version !== e.version || plan.call !== e.call || !e.part || !e.peer) continue
+    const prior = current.get(e.part)
+    if (e.type === 'sent' && prior?.version !== e.version) {
+      const assignment = {
+        part: e.part,
+        version: e.version,
+        peer: e.peer,
+        previous: prior?.peer,
+        question: e.text,
+      }
+      current.set(e.part, assignment)
+      plan.changes.push(assignment)
+    } else if (
+      e.type === 'reply' &&
+      e.outcome &&
+      prior?.version === e.version &&
+      prior.peer === e.peer &&
+      !prior.answer
+    ) {
+      prior.answer = { outcome: e.outcome, text: e.outcome === 'withheld' ? '' : e.text }
+    }
+  }
+  return { versions, current }
+}
+
+export type Board68 = {
+  revision?: string
+  tasks: Job68[]
+  employees: { id: string; name: string; role: string }[]
+  sessions: Session68[]
+}
+export const finished68 = (t: Job68) => ['done', 'stopped', 'help'].includes(t.phase)
+export const active68 = (c: Company) => c.staff.filter((s) => !c.m17?.suspended.includes(s.id))
+export function person68(s: Company['staff'][number]) {
+  return { id: s.id, name: s.name, role: s.role, profile: profileOf(s) }
+}
+export function imported69(c: Company) {
+  const staff = active68(c).map((s) => s.id)
+  const m14 = (c.m14?.installed ?? []).flatMap((g) => {
+    const kind = g.item.type
+    if (g.issuer !== c.id || !(kind === 'mcp' || kind === 'skill')) return []
+    return [
+      {
+        kind,
+        id: kind + ':' + g.item.id,
+        owners: g.owners.filter((id) => staff.includes(id)),
+        item: g.item,
+        about: g.item.about,
+      },
+    ]
+  })
+  const plugins = open55(c.id)
+    .entries.filter(
+      (e) => e.status === 'enabled' && e.plugin.permissions.includes('result.transfer'),
+    )
+    .map(({ plugin }) => ({
+      kind: 'plugin' as const,
+      id: 'plugin:' + plugin.id,
+      item: plugin,
+      owners: staff,
+      about: 'v' + plugin.version + ' · 对本单原文执行本地文本处理，结果交给员工。',
+    }))
+  return [...m14, ...plugins]
+}
+export const marker68 = (company: string) => 'consors:harness:v1:' + company
+async function hash(value: unknown) {
+  const bytes = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(value)),
+  )
+  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+// Changes in staff permissions, tool ownership or plugin versions may only
+// narrow already-approved work. Never copy unselected documents to the service.
+export function useHarnessRestrictions(c: Company, notify: (s: string) => void) {
+  const prev = useRef('')
+  useEffect(() => {
+    if (!hosted()) return
+    const sync = async () => {
+      if (!localStorage.getItem(marker68(c.id))) return
+      const people = active68(c).map(person68)
+      let permits: ReturnType<typeof imported69> = []
+      try {
+        permits = imported69(c)
+      } catch {
+        /* A damaged directory can no longer authorize calls. */
+      }
+      const current = JSON.stringify([c.id, people, permits])
+      if (prev.current === current) return
+      prev.current = current
+      const command = {
+        op: 'restrict',
+        people: await Promise.all(people.map(async (p) => ({ id: p.id, hash: await hash(p) }))),
+        permits: await Promise.all(
+          permits.map(async (g) => ({ id: g.id, hash: await hash(g.item), owners: g.owners })),
+        ),
+      }
+      if (prev.current === current) await callHarness(c.id, command)
+    }
+    const run = () =>
+      void sync().catch(() => {
+        prev.current = ''
+        notify('未能同步员工权限，请到员工后台检查并停止相关工作单。')
+      })
+    run()
+    const change = (e: StorageEvent) => {
+      if (e.key === key55(c.id) || !e.key) run()
+    }
+    window.addEventListener('storage', change)
+    window.addEventListener('consors:plugin-change', run)
+    window.addEventListener('online', run)
+    return () => {
+      window.removeEventListener('storage', change)
+      window.removeEventListener('consors:plugin-change', run)
+      window.removeEventListener('online', run)
+    }
+  }, [c])
+}

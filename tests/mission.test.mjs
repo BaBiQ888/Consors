@@ -1,15 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-import { execute } from '../server/worker.mjs'
-const { makeCompany, addTask, transition, restore, backup } = await load('src/model.ts')
-const { infer, available, recommend, missionExample, allSkills } = await load('src/plan.ts')
-const { career, participants, validPlan, learn, forget } = await load('src/people.ts')
-const { sampleText } = await load('src/work.ts')
-const { WorkQueue } = await load('src/tasks.ts')
-const { brief } = await load('src/brief.ts')
-const { settle } = await load('src/dispatch.ts')
-const { snapshot } = await load('src/project.ts')
+import { execute } from '../backend/generated/worker.mjs'
+const { makeCompany, addTask, transition, restore, backup } = await load('shared/domain/office/model.ts')
+const { infer, available, recommend, missionExample, allSkills } = await load('shared/domain/employees/plan.ts')
+const { career, participants, validPlan, learn, forget } = await load('shared/domain/office/people.ts')
+const { sampleText } = await load('shared/domain/platform/work.ts')
+const { WorkQueue } = await load('frontend/modules/employees/application/tasks.ts')
+const { brief } = await load('shared/domain/platform/brief.ts')
+const { settle } = await load('frontend/modules/platform/application/dispatch.ts')
+const { snapshot } = await load('shared/domain/collaboration/project.ts')
 const source = { id: 'note', name: '纪要.md', text: sampleText }
 const setup = () => {
   const c = makeCompany('七号工作室', true)

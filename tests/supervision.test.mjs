@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
-import { execute } from '../server/worker.mjs'
-import { openDuty } from '../server/duty.mjs'
-import { config } from '../server/gateway.mjs'
+import { execute } from '../backend/generated/worker.mjs'
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
+import { config } from '../backend/http/gateway.mjs'
 
 const [m, p, team, profile, work, plan, { WorkQueue }, { settle }, life] = await Promise.all(
-  ['model', 'people', 'supervision', 'agent', 'work', 'plan', 'tasks', 'dispatch', 'life'].map((f) =>
-    load('src/' + f + '.ts'),
+  ['shared/domain/office/model.ts', 'shared/domain/office/people.ts', 'shared/domain/employees/supervision.ts', 'shared/domain/employees/agent.ts', 'shared/domain/platform/work.ts', 'shared/domain/employees/plan.ts', 'frontend/modules/employees/application/tasks.ts', 'frontend/modules/platform/application/dispatch.ts', 'frontend/modules/office/application/life.ts'].map((f) =>
+    load(f),
   ),
 )
 
@@ -238,4 +238,20 @@ test('M11 missing evidence is reported in person by the correct supervisor, and 
   assert.equal(life.finished(a.trip, actors, c, 3), true)
   assert.equal(life.speech(a.trip, c, 4), undefined)
   assert.equal(m.restore(m.backup(c), []).tasks[0].state, 'stopped')
+})
+
+test('A29 model planning respects an explicitly excluded deliverable, even with the correct roster', async () => {
+  const { start } = setup()
+  const job = { ...start(), engine: 'model', prompt: '整理要点，不要标题' }
+  const invoke = (prompt) =>
+    execute({ ...job, prompt }, new AbortController().signal, {
+      generate: async () =>
+        answer([
+          { kind: 'facts', candidate: 2 },
+          { kind: 'titles', candidate: 3 },
+        ]),
+    })
+  await assert.rejects(invoke(job.prompt), /排除/)
+  const changed = await invoke('先不要标题，改为整理要点和标题')
+  assert.equal(changed.output.plan.parts.length, 2)
 })

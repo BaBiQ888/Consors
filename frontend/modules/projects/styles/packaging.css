@@ -1,0 +1,163 @@
+.m66 {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.m66 .ws-card,
+.m66-preview,
+.m66-receipt {
+  gap: 12px;
+}
+.m66 :is(h3, button, .m66-ready, strong[role='status']) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.m66 h3 {
+  font-size: 16px;
+  margin: 0 auto 0 0;
+}
+.m66 svg {
+  flex: none;
+}
+.m66 .ws-row > strong {
+  margin-right: auto;
+}
+.m66-count,
+.m66-ready {
+  color: #235c46;
+  background: #e8f3df;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 570;
+  font-variant-numeric: tabular-nums;
+}
+.m66-list {
+  border-block: 1px solid #e3e9df;
+}
+.m66-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 16px;
+  justify-content: space-between;
+  padding: 10px 2px;
+  flex-wrap: wrap;
+}
+.m66-item + .m66-item {
+  border-top: 1px solid #e3e9df;
+}
+.m66-item label {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.m66-item strong {
+  font-size: 14px;
+}
+.m66-item label span {
+  margin-left: auto;
+  color: #577164;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.m66 details {
+  font-size: 13px;
+  color: #315c4a;
+}
+.m66-item details[open] {
+  flex-basis: 100%;
+}
+.m66 details summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+.m66 pre {
+  max-height: 230px;
+  overflow: auto;
+  border-radius: 9px;
+  padding: 12px;
+  background: #fcfbf6;
+  line-height: 1.8;
+  color: #223f34;
+}
+.m66-source {
+  padding: 12px;
+  background: #f5f6f0;
+  border-radius: 10px;
+}
+.m66-source.m66-sensitive {
+  background: #fff2d7;
+}
+.m66-sensitive :is(label, details) {
+  color: #784414;
+}
+.m66-source details {
+  margin-top: 8px;
+}
+.m66-preview,
+.m66-receipt {
+  border: 1px solid #d4e2cd;
+  background: #f4f8ee;
+  padding: 16px;
+  border-radius: 13px;
+}
+.m66-manifest {
+  display: grid;
+  gap: 7px;
+}
+.m66-manifest > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.m66-manifest span {
+  color: #4b6a59;
+}
+.m66-hash {
+  font-size: 12px;
+}
+.m66-hash + .m66-hash {
+  margin-top: 7px;
+}
+.m66 code {
+  display: block;
+  color: #345e4f;
+  font:
+    12px/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.m66 label,
+.m66 label input {
+  min-width: 0;
+  max-width: 100%;
+}
+.m66 input[type='checkbox'] {
+  flex: none;
+}
+.m66 [role='alert'] {
+  color: #a53528;
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .m66 .ws-card,
+  .m66-preview,
+  .m66-receipt {
+    padding: 13px;
+  }
+  .m66-item label {
+    flex-basis: 100%;
+  }
+  .m66-item details {
+    margin-left: 22px;
+  }
+  .m66-manifest > div {
+    flex-direction: column;
+    gap: 1px;
+  }
+}

@@ -1,0 +1,118 @@
+.m54 {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.m54 .m54-head {
+  background: #e6edde;
+  border: 1px solid #d8e2cc;
+  border-radius: 14px;
+  padding: 12px 15px;
+}
+.m54 .m54-head select {
+  max-width: 265px;
+  margin-right: auto;
+}
+.m54-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.m54 :where(.ws-stack, .ws-row, select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.m54 summary {
+  color: #326549;
+  cursor: pointer;
+  font-size: 13px;
+}
+.m54 summary + * {
+  margin-top: 9px;
+}
+.m54 pre {
+  white-space: pre-wrap;
+  font: inherit;
+  max-height: 210px;
+  overflow: auto;
+  background: #f5f7f1;
+  padding: 10px;
+  border-radius: 9px;
+}
+.m54 small {
+  color: #5b6d5b;
+  font-size: 12px;
+  display: block;
+  line-height: 1.65;
+}
+.m54 .m54-hit {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  border: 1px solid #dfe8dd;
+  padding: 12px;
+  border-radius: 11px;
+  cursor: pointer;
+}
+.m54 .m54-hit:has(input:checked) {
+  border-color: #97b599;
+  background: #f4f9ef;
+}
+.m54 .m54-hit strong {
+  display: block;
+  white-space: pre-wrap;
+  font-weight: 500;
+  max-height: 200px;
+  overflow: auto;
+  margin-bottom: 4px;
+}
+.m54 .m54-hit input {
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.m54 .m54-source,
+.m54 .m54-edge {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid #e2eadf;
+  padding-top: 12px;
+}
+.m54 .m54-source button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 5px 10px;
+}
+.m54 .m54-edge > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #627568;
+  font-size: 12px;
+  gap: 5px;
+}
+.m54 .m54-edge button {
+  background: #e9f3e8;
+  color: #285b43;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 13px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.m54 .m54-edge button:hover {
+  background: #d6e9d4;
+}
+.m54 .m54-edge summary {
+  font-size: 12px;
+  color: #627568;
+}
+@container (max-width:690px) {
+  .m54-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m54 .m54-head select {
+    max-width: 100%;
+  }
+}

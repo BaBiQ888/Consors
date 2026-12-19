@@ -1,124 +1,8 @@
-import { openDuty } from '../server/duty.mjs'
-import { readFile } from 'node:fs/promises'
+import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { JSDOM, VirtualConsole } from 'jsdom'
-import { config, gatewayPage, createHandler } from '../server/gateway.mjs'
-const html = await readFile('Consors.html', 'utf8')
-const wait = () => new Promise((r) => setTimeout(r, 16))
-async function run(t, initial, bridge) {
-  const downloads = []
-  const errors = [],
-    requests = [],
-    console = new VirtualConsole()
-  console.on('jsdomError', (e) => errors.push(e.detail?.message || e.message))
-  let time = 1_800_000_000_000,
-    frame,
-    tick
-  const dom = new JSDOM(bridge ? bridge.html : html, {
-    url: 'https://offline.invalid/',
-    runScripts: 'dangerously',
-    virtualConsole: console,
-    pretendToBeVisual: true,
-    beforeParse(w) {
-      if (bridge?.client) w.localStorage.setItem('consors:duty:v1', bridge.client)
-      if (initial) w.localStorage.setItem('consors:workspaces:v1', JSON.stringify(initial))
-      w.structuredClone = structuredClone
-      w.TextEncoder = TextEncoder
-      w.TextDecoder = TextDecoder
-      w.Blob = Blob
-      w.URL.createObjectURL = (blob) => {
-        downloads.push({ blob })
-        return 'blob:local-file'
-      }
-      w.URL.revokeObjectURL = () => {}
-      w.HTMLAnchorElement.prototype.click = function () {
-        downloads.at(-1).name = this.download
-      }
-
-      w.Date.now = () => time
-      w.ResizeObserver = class {
-        observe() {}
-        disconnect() {}
-      }
-      w.HTMLDialogElement.prototype.showModal = function () {
-        this.open = true
-      }
-      w.HTMLDialogElement.prototype.close = function () {
-        this.open = false
-      }
-      w.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({
-        width: 700,
-        height: 540,
-        top: 0,
-        left: 0,
-      })
-      w.HTMLCanvasElement.prototype.setPointerCapture = () => {}
-      w.HTMLCanvasElement.prototype.getContext = (kind) =>
-        kind === '2d'
-          ? {
-              createImageData: (x, y) => ({ data: new Uint8ClampedArray(x * y * 4) }),
-              putImageData() {},
-            }
-          : null
-      w.fetch = bridge ? bridge.fetch : (...args) => requests.push(args)
-      w.XMLHttpRequest.prototype.open = (...args) => requests.push(args)
-      w.requestAnimationFrame = (fn) => {
-        frame = fn
-        return 1
-      }
-      w.setInterval = (fn) => {
-        tick = fn
-        return 1
-      }
-    },
-  })
-  t.after(() => {
-    dom.window.close()
-    assert.deepEqual(errors, [])
-    assert.deepEqual(requests, [])
-  })
-  const w = dom.window,
-    d = w.document
-  const all = (s) => [...d.querySelectorAll(s)]
-  const btn = (name, selector = 'button') => {
-    const b = all(selector).find(
-      (o) => o.textContent.trim() === name || o.getAttribute('aria-label') === name,
-    )
-    assert.ok(
-      b,
-      name +
-        ' not found: ' +
-        all('button')
-          .map((i) => i.textContent.trim())
-          .join(', '),
-    )
-    return b
-  }
-  const click = async (name, selector) => {
-    btn(name, selector).click()
-    await wait()
-  }
-  const val = (key, v) => {
-    const input = d.querySelector('[name="' + key + '"]')
-    assert.ok(input, key)
-    input.value = v
-    input.dispatchEvent(new w.Event('change', { bubbles: true }))
-  }
-  const state = () => JSON.parse(w.localStorage.getItem('consors:workspaces:v1'))
-  const company = () => state().companies.find((c) => c.id === state().active)
-  const advance = async (ms) => {
-    time += ms
-    tick()
-    await wait()
-  }
-  await wait()
-  await wait()
-  assert.deepEqual(errors, [])
-  frame(200)
-  await wait()
-  return { d, w, downloads, btn, all, click, val, state, company, advance, render: (ts) => frame(ts) }
-}
+import { html, run, wait } from './browser-fixture.mjs'
+import { config, gatewayPage, createHandler } from '../backend/http/gateway.mjs'
 test('create a blank company, set up staff, edit and switch without mixing data', async (t) => {
   const { d, click, val, company, all } = await run(t)
   assert.equal(all('.pin').length, 4)
@@ -296,7 +180,10 @@ test('Pi private task: explicit grant, edit the Markdown, download exact bytes, 
   await wait()
   const edit = ui.d.querySelector('[aria-label="Markdown 正文"]')
   const updated = edit.value + '\n\n审核备注：暂不发布。'
-  Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(edit, updated)
+  Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(
+    edit,
+    updated,
+  )
   edit.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
   await wait()
   await ui.click('保存修改')
@@ -432,9 +319,13 @@ test('a file selection clears earlier consent and produces a traceable custom do
   await ui.click('载入示例')
   ui.d.querySelector('.grant input').click()
   await wait()
-  const file = new File(['# 例会\n周五上线。\n小米负责调整图标。\n价格待最终审核确认。'], '例会.txt', {
-    type: 'text/plain',
-  })
+  const file = new File(
+    ['# 例会\n周五上线。\n小米负责调整图标。\n价格待最终审核确认。'],
+    '例会.txt',
+    {
+      type: 'text/plain',
+    },
+  )
   const input = ui.d.querySelector('input[aria-label="参考文件"]')
   Object.defineProperty(input, 'files', { value: [file] })
   input.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
@@ -461,7 +352,11 @@ async function convene(ui) {
   await wait()
   await ui.click('立项并开会')
   await wait()
-  assert.equal(ui.company().projects?.[0]?.stage, 'meeting', ui.d.querySelector('.error')?.textContent)
+  assert.equal(
+    ui.company().projects?.[0]?.stage,
+    'meeting',
+    ui.d.querySelector('.error')?.textContent,
+  )
 }
 
 function typeInto(ui, selector, text) {
@@ -883,7 +778,11 @@ function dutyBridge(t, model = false) {
         new Request(settings.origin + url, {
           ...opts,
           signal: undefined,
-          headers: { ...opts.headers, host: new URL(settings.origin).host, origin: settings.origin },
+          headers: {
+            ...opts.headers,
+            host: new URL(settings.origin).host,
+            origin: settings.origin,
+          },
         }),
       ),
     complete: (idx, text) =>
@@ -907,7 +806,7 @@ test('M5 private model work waits for a budget, completes after page close and r
   await ui.click('保存预算')
   assert.equal(bridge.calls.length, 0)
   await ui.click('继续本次授权')
-  await wait()
+  for (let i = 0; i < 100 && !bridge.calls.length; i++) await wait()
   assert.equal(bridge.calls.length, 1)
   const saved = ui.state()
   assert.equal(ui.company().tasks[0].state, 'doing')
@@ -1004,7 +903,11 @@ test('M5 PRD missing evidence: rejects a fictional example, requests a source an
   ui.d.querySelector('.project-entry').click()
   await wait()
   await ui.click('载入示例')
-  typeInto(ui, '[placeholder="介绍产品和读者，说明希望交付什么。"]', '要有真实案例，先审核，不发布。')
+  typeInto(
+    ui,
+    '[placeholder="介绍产品和读者，说明希望交付什么。"]',
+    '要有真实案例，先审核，不发布。',
+  )
   await wait()
   ui.d.querySelector('.grant input').click()
   await wait()
@@ -1068,7 +971,10 @@ test('M5 a meeting reply survives reload once, delivery shares the project cap, 
   await next.click('确认重试')
   await next.advance(1000)
   assert.equal(next.company().projects[0].stage, 'review')
-  assert.equal(next.company().projects[0].posts.filter((m) => m.text === '需要确认案例。').length, 1)
+  assert.equal(
+    next.company().projects[0].posts.filter((m) => m.text === '需要确认案例。').length,
+    1,
+  )
   assert.equal(bridge.calls.length, 1)
 })
 
@@ -1454,7 +1360,10 @@ test('M8 model chooses an authorized tool once, changing mode resets consent and
           finish_reason: 'tool_calls',
           message: {
             tool_calls: [
-              { type: 'function', function: { name: 'cite_lines', arguments: '{"lines":["1:5"]}' } },
+              {
+                type: 'function',
+                function: { name: 'cite_lines', arguments: '{"lines":["1:5"]}' },
+              },
             ],
           },
         },
@@ -1545,7 +1454,8 @@ test('M8 hosted autonomous choice comes back after a closed page and a fresh gra
   ui.val('calls', '1')
   await ui.click('保存预算')
   await ui.click('继续本次授权')
-  await wait()
+  for (let i = 0; i < 150 && !b.calls.length; i++) await wait()
+  assert.equal(b.calls.length, 1, '后台收到且只收到一份本次授权')
   const save = ui.state()
   ui.w.close()
   b.calls[0].resolve(
@@ -1713,6 +1623,12 @@ test('M10 free drawing, department assignment, enclosing walls, resizing, confli
   const room = () => ui.company().layout.areas[0]
   assert.equal(room().w, 6)
   assert.equal(room().d, 5)
+  const name = ui.d.querySelector('[aria-label="房间名称"]')
+  name.focus()
+  name.value = '  编辑一室  '
+  name.blur()
+  await wait()
+  assert.equal(room().name, '编辑一室')
   await ui.select('所属部门', '内容部')
   await ui.select('围墙与入口', 'n')
   await ui.click('绿植矮墙')
@@ -1827,14 +1743,27 @@ test('M11 supervisor assigns selected departments, briefs the CEO in person and 
   await ui.click('允许调度阿禾')
   assert.ok(ui.btn('交给主管').disabled)
   await ui.click('允许调度小满')
+  ui.d.querySelector('.plan-confirm input').click()
+  await wait()
+  const goal = ui.d.querySelector('[aria-label="团队目标"]').value
+  typeInto(ui, '[aria-label="团队目标"]', goal + '请标明行号。')
+  await wait()
+  assert.ok(ui.btn('交给主管').disabled)
   await startDelegation(ui)
   const task = ui.company().tasks[0]
-  assert.equal(task?.state, 'review', task?.work.message ?? ui.d.querySelector('dialog')?.textContent)
+  assert.equal(
+    task?.state,
+    'review',
+    task?.work.message ?? ui.d.querySelector('dialog')?.textContent,
+  )
   assert.equal(task.work.plan.parts[0].member.name, '阿言')
   assert.equal(task.work.plan.parts[1].member.name, '小满')
   assert.equal(task.work.plan.parts[2].member.name, '阿言')
   assert.equal(task.work.plan.parts[3].member.name, '阿禾')
-  assert.match(ui.d.querySelector('.supervisor-message').textContent, /林夏.*4\/4.*3 个部门.*2 条风险/)
+  assert.match(
+    ui.d.querySelector('.supervisor-message').textContent,
+    /林夏.*4\/4.*3 个部门.*2 条风险/,
+  )
   assert.equal(ui.all('.mail-hit').length, 1)
   ui.render(450)
   await wait()
@@ -1945,4 +1874,54 @@ test('M11 model planning reserves a single call, excludes attachment and identit
   assert.equal(back.company().duty.ledger.totals.used, 1)
   assert.equal(back.all('.supervisor-inbox').length, 1)
   assert.equal(b.calls.length, 1)
+})
+
+test('A08 approved cover uses the selected title, version and PNG export callback', async (t) => {
+  const ui = await run(t)
+  await briefAndDeliver(ui)
+  const first = ui.company().projects[0].tasks.designer.output
+  await ui.click('正文', 'dialog button')
+  await ui.click('编辑正文')
+  typeInto(ui, '[aria-label="编辑项目正文"]', '# 未获批准的标题\n\n只供讨论。')
+  await wait()
+  await ui.click('保存为新版本')
+  await choose(ui, '选择正文版本', '1')
+  await ui.click('验收并归档')
+  // Record drawing operations and the encoder handoff. jsdom has no PNG encoder.
+  const drawn = []
+  const context = {
+    save() {},
+    restore() {},
+    fillRect() {},
+    beginPath() {},
+    fill() {},
+    arc() {},
+    translate() {},
+    rotate() {},
+    roundRect() {},
+    lineTo() {},
+    closePath() {},
+    measureText: (text) => ({ width: Array.from(text).length * 30 }),
+    fillText(text, x) {
+      if (x === 67) drawn.push(text)
+    },
+  }
+  const prototype = ui.w.HTMLCanvasElement.prototype
+  const original = prototype.getContext
+  prototype.getContext = function (kind) {
+    return kind === '2d' && this.closest('dialog') ? context : original.call(this, kind)
+  }
+  await ui.click('封面', 'dialog button')
+  const canvas = ui.d.querySelector('dialog canvas')
+  assert.deepEqual([canvas.width, canvas.height], [1200, 512])
+  assert.equal(drawn.join(''), first.replace(' · ', ''))
+  const encoded = new Blob([], { type: 'image/png' })
+  canvas.toBlob = (callback, type) => {
+    assert.equal(type, encoded.type)
+    callback(encoded)
+  }
+  await ui.click('下载封面.png')
+  assert.equal(ui.downloads.length, 1)
+  assert.equal(ui.downloads[0].blob, encoded)
+  assert.match(ui.downloads[0].name, /^封面-V1-已批准-.*\.png$/)
 })

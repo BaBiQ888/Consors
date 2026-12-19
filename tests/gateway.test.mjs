@@ -1,8 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { config, createHandler, httpListener } from '../server/gateway.mjs'
-import { Readable } from 'node:stream'
-import { EventEmitter } from 'node:events'
+import { config, createHandler, httpListener } from '../backend/http/gateway.mjs'
+import { Readable, Writable } from 'node:stream'
 import { readFile } from 'node:fs/promises'
 const env = {
   CONSORS_MODEL: 'fixture-llm',
@@ -100,16 +99,18 @@ test('the Node request listener passes exactly one authorized POST, fixed model 
     url: '/api/generate',
     method: 'POST',
   })
-  let response
-  const res = Object.assign(new EventEmitter(), {
-    writeHead(status) {
-      this.status = status
-    },
-    end(body) {
-      response = JSON.parse(body.toString())
+  const chunks = []
+  const res = new Writable({
+    write(chunk, encoding, done) {
+      chunks.push(chunk)
+      done()
     },
   })
+  res.writeHead = (status) => {
+    res.status = status
+  }
   await httpListener(handle, settings)(req, res)
+  const response = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   assert.equal(calls, 1)
   assert.equal(res.status, 200)
   assert.deepEqual(response, { body: '已经整理完成。', usage: { input: 99, output: 25 } })

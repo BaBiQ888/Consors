@@ -1,0 +1,111 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { inspect, impact, graph } from '../scripts/architecture.mjs'
+import { api, localPaths, stationPaths } from '../shared/contracts/api.mjs'
+import { config, httpListener, createHandler } from '../backend/http/gateway.mjs'
+
+test('架构 · 静态、动态、类型和转出路径都不能越层引用', () => {
+  for (const [file, example] of [
+    ['frontend/a.ts', "import { start } from '../backend/start.mjs'"],
+    ['frontend/a.ts', "const run = () => import('../backend/start.mjs')"],
+    [
+      'frontend/a.ts',
+      "import type { Receipt } from '../backend/modules/workforce/application/duty.mjs'",
+    ],
+    ['backend/a.mjs', "export * from '../frontend/app/main.tsx'"],
+    ['shared/a.ts', "const data = require('../frontend/modules/employees/application/pi.ts')"],
+    ['shared/a.ts', "type Job = import('../frontend/modules/platform/application/duty').Job"],
+  ])
+    assert.throws(() => inspect(file, example), /跨层引用/)
+  assert.throws(
+    () => inspect('shared/domain/employees/a.ts', "import {Agent} from '../../../vendor/pi/agent.js'"),
+    /框架依赖/,
+  )
+  assert.doesNotThrow(() => inspect('shared/adapters/a.ts', "import '../../vendor/pi/agent.js'"))
+  assert.throws(() => inspect('shared/a.ts', "import {createElement} from 'react'"), /界面库/)
+  assert.throws(
+    () => inspect('frontend/a.ts', "import { readFile } from 'fs/promises'"),
+    /Node 模块/,
+  )
+  assert.throws(() => inspect('shared/a.ts', "localStorage.getItem('test')"), /浏览器存档/)
+  assert.throws(() => inspect('shared/a.ts', "fetch('example')"), /网络请求/)
+  assert.throws(() => inspect('frontend/a.ts', "fetch('/api/duty')"), /接口常量/)
+  assert.doesNotThrow(() =>
+    inspect(
+      'frontend/infrastructure/transport/http.ts',
+      "import { api } from '../../../shared/contracts/api.mjs';fetch(api.duty)",
+    ),
+  )
+})
+test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
+  const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
+  const entries = Object.entries(catalog.modules)
+  assert.ok(entries.length >= 75)
+  assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
+  assert.deepEqual(catalog.modules.M74.criteria, ['A95', 'A96', 'A97'])
+  assert.deepEqual(catalog.modules.M73.criteria, ['A92', 'A93', 'A94'])
+  assert.equal(
+    new Set(entries.flatMap(([, m]) => m.criteria)).size,
+    Object.keys(catalog.evidence).length,
+  )
+  for (const [id, m] of entries) {
+    assert.ok(m.tests.length > 0 && m.files.length > 0, id)
+    for (const a of m.criteria) assert.equal(catalog.evidence[a].id, id)
+  }
+  const scan = graph()
+  const r = impact('shared/domain/platform/persistentWorkspace-store.ts', scan, catalog)
+  assert.ok(r.direct.includes('M50'))
+  assert.ok(r.tests.includes('tests/m50.test.mjs'))
+  assert.throws(() => impact('shared/non-existent-file.ts', scan, catalog), /找不到/)
+})
+async function listen(t, cloudOnly, basic = false) {
+  const settings = config({}, true)
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  settings.origin = 'http://127.0.0.1:' + server.address().port
+  settings.cloudOnly = cloudOnly
+  const fake = {
+    request: () => {
+      throw Error('未授权时不得进入业务层')
+    },
+  }
+  const handler = createHandler(
+    settings,
+    '<head></head>',
+    undefined,
+    cloudOnly || basic ? undefined : fake,
+    fake,
+    cloudOnly || basic ? undefined : fake,
+  )
+  server.on('request', httpListener(handler, settings))
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  return (path) =>
+    fetch(settings.origin + path, {
+      method: 'POST',
+      headers: { origin: settings.origin, 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+}
+test('架构 · 实际 HTTP 监听覆盖页面接口，独立站拒绝本机工作与不明路径', async (t) => {
+  const office = await listen(t, false),
+    station = await listen(t, true),
+    basic = await listen(t, false, true)
+  assert.equal(localPaths.length, Object.keys(api).length + 1)
+  assert.deepEqual([...stationPaths].sort(), ['/', api.cloud, api.worker, api.webhook].sort())
+  for (const path of Object.values(api)) {
+    if ([api.worker, api.webhook].includes(path)) continue
+    assert.equal((await office(path)).status, path === api.generate ? 404 : 403, path)
+    if (path === api.generate || path === api.duty) {
+      assert.equal((await basic(path)).status, path === api.generate ? 403 : 404, path)
+    }
+    assert.equal((await station(path)).status, path === api.cloud ? 403 : 404, path)
+  }
+  assert.equal((await office('/api/unknown')).status, 404)
+  assert.equal((await station('/api/unknown')).status, 404)
+})

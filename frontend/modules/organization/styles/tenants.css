@@ -1,0 +1,143 @@
+.m59 .m59-board {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+.m59 h3,
+.m59 .ws-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.m59 h3 {
+  margin: 0 auto 0 0;
+  font-size: 17px;
+}
+.m59 :is(.ws-row, .ws-field) > :is(input, select),
+.m59 .ws-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.m59 .ws-row > .ws-field {
+  flex-basis: 130px;
+}
+.m59 .ws-field {
+  font-size: 13px;
+}
+.m59 [role='alert'] {
+  font-size: 13px;
+  color: #9a4826;
+}
+.m59 [role='status'],
+.m59 .link {
+  font-size: 13px;
+  color: #1c674d;
+}
+.m59-lead,
+.m59-invite {
+  background: #e7f0e0;
+  border-radius: 14px;
+  padding: 12px 17px;
+}
+.m59-lead > div,
+.m59-invite > div {
+  margin-right: auto;
+}
+.m59-lead b {
+  color: #214b3a;
+  font-size: 18px;
+}
+.m59 small {
+  display: block;
+  font-size: 12px;
+  color: #4b675b;
+}
+.m59-access table {
+  font-size: 13px;
+  text-align: center;
+  line-height: 2.1;
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+.m59-access th {
+  font-weight: 580;
+}
+.m59-access tbody tr {
+  border-top: 1px solid #e4e9df;
+}
+.m59-access tbody [data-current='true'] {
+  background: #ebf4e4;
+}
+.m59-access svg {
+  vertical-align: middle;
+  color: #246047;
+}
+.m59-tree > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.m59-tree > div > span:nth-child(2) {
+  margin-left: auto;
+  font-size: 12px;
+  color: #5b7566;
+  white-space: nowrap;
+}
+.m59-tree .link {
+  margin: 0;
+  flex: none;
+}
+.m59-grant {
+  background: #f4f6ee;
+  padding: 14px;
+  border-radius: 13px;
+}
+.m59-confirm {
+  font-size: 13px;
+  color: #8c4828;
+}
+.m59-person,
+.m59-audit li {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(120px, 1.4fr);
+  padding: 12px 0;
+  border-bottom: 1px solid #e3e9de;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.m59-audit {
+  padding: 0;
+  list-style: none;
+}
+.m59-audit li {
+  grid-template-columns: 155px minmax(0, 1fr) 150px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.m59-audit time,
+.m59-audit li > span:last-child {
+  color: #4d6b59;
+  font-size: 12px;
+}
+@media (max-width: 960px) {
+  .m59 .ws-grid {
+    grid-template-columns: 1fr;
+  }
+  .m59 .m59-person,
+  .m59 .m59-audit li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .m59-person .ws-row,
+  .m59-audit li > span:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .m59 .ws-card {
+    padding: 14px;
+  }
+}

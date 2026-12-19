@@ -1,0 +1,66 @@
+.m37-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m37 .m37-options button {
+  flex: 1 0 auto;
+  gap: 7px;
+}
+.m37-kind {
+  font-size: 12px;
+  padding: 4px 9px;
+  background: #edf3e5;
+  color: #416244;
+  border-radius: 12px;
+}
+.m37 .ws-field,
+.m37 .ws-field > input,
+.m37 .ws-row > select,
+.m37 textarea {
+  min-width: 0;
+  width: 100%;
+}
+.m37 textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+.m37-check {
+  background: #f7f9f0;
+  padding: 16px;
+  border: 1px solid #dce7cb;
+  border-radius: 13px;
+}
+.m37-check pre {
+  border-block: 1px solid #dbe3d5;
+  padding-block: 14px;
+  font-size: 14px;
+  color: #1e3a2e;
+  line-height: 1.7;
+}
+.m37-issue {
+  padding: 10px 0;
+  border-bottom: 1px solid #edf1e5;
+}
+.m37-issue b {
+  color: #427356;
+  margin-right: 5px;
+}
+.m37-info,
+.m37-error {
+  border-radius: 9px;
+  padding: 10px 13px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.m37-info {
+  background: #edf5e7;
+  color: #23583b;
+}
+.m37-info svg {
+  vertical-align: middle;
+}
+.m37-error {
+  background: #fff0dd;
+  color: #91420f;
+}

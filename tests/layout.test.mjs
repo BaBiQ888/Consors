@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
 const [m, l, { visits }] = await Promise.all(
-  ['model', 'layout', 'rooms'].map((file) => load('src/' + file + '.ts')),
+  ['shared/domain/office/model.ts', 'shared/domain/office/layout.ts', 'shared/domain/office/rooms.ts'].map((file) => load(file)),
 )
 function expanded() {
   const c = m.makeCompany('测试部门', true)
@@ -131,4 +131,35 @@ test('M10 import rejects unknown styles, orphaned departments, bad doors, blocke
     tamper(c)
     assert.throws(() => m.restore(m.backup(c), []), /存档格式/, String(tamper))
   }
+})
+
+test('A26 furniture cannot cover the meeting entrance before expansion, while old saves remain repairable', () => {
+  for (const plan of [undefined, structuredClone(l.emptyLayout)]) {
+    const c = m.makeCompany('原始楼层', true)
+    c.layout = plan
+    const before = m.backup(c)
+    const stool = l.freshItem(c.items, 'stool', { x: -0.75, z: -3.25 })
+    assert.ok(l.allowed(c.items, stool, plan))
+    const blocked = l.updatePart(c, stool)
+    assert.match(l.designError(blocked, c), /会议室门口/)
+    assert.equal(m.backup(c), before)
+    const legacy = m.restore(m.backup({ ...c, ...blocked }), [])
+    assert.equal(l.designError(l.updatePart(legacy, stool, true), legacy), '')
+  }
+})
+
+test('A27 one round trip keeps the room, partition, rotated desk and named occupant together', () => {
+  const c = expanded()
+  c.layout.walls.push({ ...wall, x: -1.5, z: 5.25, length: 3, door: true })
+  c.items[1].rotation = 1
+  c.staff[2].seat = 'D5'
+  assert.equal(l.designError(c, c), '')
+  const restored = m.restore(m.backup(c), [c])
+  assert.deepEqual(restored.layout, c.layout)
+  assert.deepEqual(restored.items, c.items)
+  assert.deepEqual(restored.staff, c.staff)
+  const assigned = restored.staff[2]
+  const desk = restored.items.find((i) => i.id === assigned.seat)
+  assert.equal(l.areaAt(restored.layout, desk).dept, assigned.dept)
+  assert.ok(l.route(restored.items, l.seatPoint(desk), l.doorway, false, restored.layout).length)
 })

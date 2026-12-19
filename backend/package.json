@@ -1,0 +1,10 @@
+{
+  "name": "consors-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix .. run build:backend",
+    "start": "cd .. && node backend/start.mjs --api-only",
+    "check": "npm --prefix .. run check:architecture"
+  }
+}

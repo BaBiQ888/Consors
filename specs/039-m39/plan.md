@@ -1,0 +1,25 @@
+# M39 代码沙箱 · 技术设计
+
+## 职责与边界
+
+仅在当前页面解释执行专用语法，输入是用户挂载的文本副本。程序无法访问网络、宿主路径或公司存档。需要通用 Python 或 JavaScript 的工作交给 M44 独立授权。
+
+## 入口与依赖
+
+[SandboxPanel.tsx](../../frontend/modules/tools/views/SandboxPanel.tsx) 接收 M38 摘录、用户输入或选择的 UTF-8 文件。复用 M18 [documentsRead.ts](../../frontend/modules/projects/application/documentsRead.ts) 的 `delimited` 解析 CSV。选中的产物可下载或交给 M13、M40、M43、M44。
+
+## 数据与接口
+
+[sandbox.ts](../../frontend/modules/tools/application/sandbox.ts) 以 `VirtualFile` 表达文件名和文本。`Job` 绑定公司、员工、源码和输入。`inspect` 调用 `compile` 校验权限、文件名和语法，返回列出可写文件的 `Preview`。`execute` 成功后返回包含文件、步数和字符数的 `Result`。
+
+## 关键流程与设计取舍
+
+授权只消费一次，执行前重新编译并比较完整预览。每次运行独立维护变量、分组及输出。解释器定期让出控制权以便停止，同时限制处理量、六万步、五秒和三万输出字符。模型可另行起草源码，草稿仍须复核。
+
+## 异常与验证
+
+停止、超限或解释错误时不交付半成品。下载和转交前再次核查员工权限。[m39.test.mjs](../../tests/m39.test.mjs) 验证隔离、计算、取消、授权消费及面板文件转交。
+
+## 跨层回归
+
+- [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)

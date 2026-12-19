@@ -1,0 +1,161 @@
+.m19 {
+  font-variant-numeric: tabular-nums;
+}
+.m19-filter > div,
+.m19 h3 {
+  margin-right: auto;
+}
+.m19-filter > div,
+.m19-tabs {
+  gap: 5px;
+}
+.m19-filter .ws-btn,
+.m19-tabs .ws-btn {
+  padding: 8px 12px;
+}
+.m19-edit .ws-row:last-child {
+  justify-content: space-between;
+}
+.m19 .m19-warn {
+  color: #a24021;
+}
+.m19-summary {
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: #204f41;
+  color: #fcfff8;
+}
+.m19-summary h3 {
+  color: inherit;
+}
+.m19-summary p,
+.m19-summary span {
+  font-size: 12px;
+  color: #d4e8d9;
+}
+.m19-summary p {
+  padding-top: 12px;
+  border-top: 1px solid #ffffff28;
+}
+.m19-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.m19-stats b {
+  display: block;
+  font-size: clamp(18px, 1.85vw, 25px);
+  line-height: 1.35;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+.m19-summary .m19-stats {
+  padding: 18px 0;
+}
+.m19-summary .m19-stats b {
+  color: #e8fbc9;
+}
+.m19-metrics > div {
+  border: 1px solid #e2e8dd;
+  border-radius: 15px;
+  background: white;
+  padding: 13px;
+}
+.m19-metrics b {
+  margin: 3px 0;
+  color: #204f41;
+}
+.m19-metrics span {
+  font-size: 13px;
+  color: #536e5d;
+}
+.m19-scroll {
+  overflow: auto;
+}
+.m19 table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.m19 th,
+.m19 td {
+  padding: 11px 7px;
+  border-bottom: 1px solid #ecf0ea;
+  white-space: nowrap;
+  text-align: right;
+}
+.m19 td:first-child,
+.m19 th:first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 110px;
+  max-width: 340px;
+}
+.m19 td button.link {
+  text-align: left;
+  line-height: 1.4;
+}
+.m19 th {
+  font-weight: 550;
+  font-size: 12px;
+  color: #667869;
+  background: #f6f8f4;
+}
+.m19 td small,
+.m19-entry small {
+  display: block;
+}
+.m19-meter {
+  width: 100%;
+  height: 5px;
+  position: relative;
+  background: #eff3ec;
+  border-radius: 5px;
+  margin-top: 4px;
+}
+.m19-meter span,
+.m19-meter b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+  background: #b9d8ab;
+}
+.m19-meter b {
+  background: #27715b;
+}
+.m19-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #edf1eb;
+}
+.m19-entry > div:first-child {
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.m19 details p + p {
+  margin-top: 8px;
+}
+@media (max-width: 980px) {
+  .m19-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .m19-filter > div {
+    width: 100%;
+  }
+}
+@media (max-width: 500px) {
+  .m19-summary {
+    padding: 14px;
+  }
+  .m19-filter .ws-btn,
+  .m19-tabs .ws-btn {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .m19-stats {
+    gap: 7px;
+  }
+}
