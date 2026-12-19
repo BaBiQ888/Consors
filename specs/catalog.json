@@ -3405,6 +3405,264 @@
         "A154",
         "A155"
       ]
+    },
+    "M94": {
+      "domain": "质量与观测",
+      "related": [
+        "M87",
+        "M90",
+        "M93"
+      ],
+      "story": "面对两种模型和缓存策略，我希望用同一组材料比较效果和费用，在本人确认的隐私范围内选择下一次试跑的接收方。",
+      "boundary": "限定临时评测办公室。分别显示估算、供应商用量和管理员录入的账单。更换路由须核对接收方，不改员工默认模型。",
+      "title": "Token 成本、上下文缓存与模型路由优化",
+      "folder": "specs/094-m94/",
+      "scope": "评测集比较、缓存观测与预算选路",
+      "state": "部分验证",
+      "files": [
+        "scripts/route-evaluation.mjs",
+        "backend/src/modules/evaluation/route-controller.ts",
+        "backend/src/providers/model-routes.ts",
+        "backend/src/modules/evaluation/controller.ts",
+        "backend/src/modules/evaluation/adapters/office.ts",
+        "backend/src/modules/evaluation/adapters/cache.ts",
+        "backend/src/modules/employees/adapters/decision-model.ts",
+        "backend/src/modules/employees/adapters/models.ts",
+        "backend/src/modules/workforce/application/duty-service.ts",
+        "backend/src/modules/evaluation/application/evidence.ts",
+        "backend/src/modules/evaluation/domain/comparison.ts"
+      ],
+      "tests": [
+        "tests/route-evaluation.test.mjs",
+        "tests/evaluation-service.test.mjs"
+      ],
+      "criteria": [
+        "A156",
+        "A157",
+        "A158"
+      ]
+    },
+    "M95": {
+      "domain": "工具与插件",
+      "related": [
+        "M83",
+        "M86"
+      ],
+      "story": "我想开发一个依赖已有插件的工具，先在本地验证，再让获准员工使用。升级失败、版本冲突和撤销都应有明确处置。",
+      "boundary": "本地市场只接受有界声明式包与精确依赖，费用限定免费。分发、下载、脚本执行和收费另行立项与授权。",
+      "title": "插件开发框架、生命周期与插件市场",
+      "folder": "specs/095-m95/",
+      "scope": "本地市场、依赖、回退和员工撤权",
+      "state": "本机通过",
+      "files": [
+        "frontend/modules/tools/views/PluginsPanel.tsx",
+        "frontend/modules/tools/application/plugins.ts",
+        "shared/plugins/review-deadlines.json",
+        "shared/plugins/m55-aftercare.json",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "frontend/modules/employees/views/EntryConsent.tsx",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "backend/src/modules/employees/tool-runtime.ts",
+        "backend/src/modules/employees/application/grant-tools.ts",
+        "shared/plugins/m55-sdk.mjs",
+        "shared/plugins/m55-sdk.d.mts"
+      ],
+      "tests": [
+        "tests/plugin-market.test.mjs",
+        "tests/m55.test.mjs",
+        "tests/tool-install.test.mjs",
+        "tests/tool-runtime.test.mjs"
+      ],
+      "criteria": [
+        "A159",
+        "A160",
+        "A161"
+      ]
+    },
+    "M96": {
+      "domain": "工具与插件",
+      "related": [
+        "M44",
+        "M49",
+        "M50",
+        "M95"
+      ],
+      "story": "我希望员工按单查看允许的公开网页、生成受限的本机文件或调用隔离运算，遇到敏感页面由我接管。",
+      "boundary": "沙箱默认关闭，复用逐次审批。只开放受限网页、文本和统计操作，用户凭据、通用命令与宿主目录不作为工具参数。",
+      "title": "浏览器自主操作、桌面控制与安全沙箱",
+      "folder": "specs/096-m96/",
+      "scope": "公开网页接管、受限桌面和隔离运算",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "shared/contracts/sandbox.ts",
+        "backend/src/modules/employees/runtime.ts",
+        "backend/src/modules/employees/application/grant-tools.ts",
+        "backend/src/modules/employees/adapters/mcp.ts",
+        "backend/src/modules/tools/sandbox.ts",
+        "backend/src/modules/tools/browser.ts",
+        "backend/src/modules/tools/runtime.ts",
+        "backend/src/modules/tools/desktop.ts",
+        "backend/src/modules/employees/application/scheduler.ts"
+      ],
+      "tests": [
+        "tests/m96.test.mjs"
+      ],
+      "criteria": [
+        "A162",
+        "A163",
+        "A164"
+      ]
+    },
+    "M97": {
+      "domain": "工具与插件",
+      "related": [
+        "M37",
+        "M58",
+        "M95"
+      ],
+      "story": "我想先预览员工产出的邮件和日程，确认接收方后再提交，并能下载可编辑的办公文稿。",
+      "boundary": "测试公司及邮箱由本机管理员预设，审批仅限单次。外发未知不重试。GitHub 保持只读，真实账号与原生办公排版独立验证。",
+      "title": "企业应用连接器与办公能力深化",
+      "folder": "specs/097-m97/",
+      "scope": "限定测试账号、去重回执与 Office 交付",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/tools/views/IntegrationsPanel.tsx",
+        "frontend/modules/tools/application/integrations.ts",
+        "shared/domain/projects/desktopActions.ts",
+        "frontend/infrastructure/transport/connectors.ts",
+        "backend/src/modules/tools/delivery.ts",
+        "backend/src/modules/tools/enterprise.ts",
+        "backend/src/modules/tools/application/delivery.ts",
+        "backend/src/modules/tools/delivery-store.ts"
+      ],
+      "tests": [
+        "tests/m97.test.mjs",
+        "tests/m37.test.mjs"
+      ],
+      "criteria": [
+        "A165",
+        "A166",
+        "A167"
+      ]
+    },
+    "M98": {
+      "domain": "知识与证据",
+      "related": [
+        "M90",
+        "M95"
+      ],
+      "story": "员工核对项目规则时应能找到我授权的原文和版本。我更正、删除或撤销后，旧引用不能作为下轮证据。",
+      "boundary": "管理员显式录入本机独立知识库，按空间、公司、员工会话与项目版本授权。检索调用只保存引用，每次发送前读取有效原文。",
+      "title": "企业知识库、RAG 与组织知识共享",
+      "folder": "specs/098-m98/",
+      "scope": "版本化知识、授权检索与出处核对",
+      "state": "本机通过",
+      "files": [
+        "backend/src/modules/knowledge/cli.ts",
+        "backend/src/modules/knowledge/application/catalog.ts",
+        "backend/src/modules/knowledge/adapters/sqlite.ts",
+        "backend/src/bootstrap/postgres-services.ts",
+        "backend/src/modules/employees/runtime.ts",
+        "backend/src/modules/employees/application/knowledge-tools.ts",
+        "backend/src/modules/employees/model-ports.ts",
+        "backend/src/modules/employees/adapters/models.ts",
+        "backend/src/modules/employees/application/plan-turn.ts",
+        "backend/src/modules/employees/application/scheduler.ts",
+        "backend/src/modules/employees/application/loop-state.ts",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "backend/src/modules/knowledge/domain/retrieval.ts",
+        "frontend/modules/knowledge/application/retrieval.ts",
+        "shared/contracts/knowledge.ts"
+      ],
+      "tests": [
+        "tests/knowledge.test.mjs",
+        "tests/m38.test.mjs"
+      ],
+      "criteria": [
+        "A168",
+        "A169",
+        "A170"
+      ]
+    },
+    "M99": {
+      "domain": "平台与存储",
+      "related": [
+        "M22",
+        "M31",
+        "M40",
+        "M62",
+        "M92"
+      ],
+      "story": "我希望原设备离线后，仍可从另一台设备查看授权工单，补充材料或批准一次操作。状态变化时我可以比较并恢复草稿。",
+      "boundary": "原服务须持续运行，完整服务短期授予同账号单工单权限，复用原员工执行。独立同步站不承担员工执行，不自动开放公网端口。",
+      "title": "多设备工作台、远程运行与统一账号体验",
+      "folder": "specs/099-m99/",
+      "scope": "跨设备接续、补料审批与撤销",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/platform/views/CloudPanel.tsx",
+        "frontend/modules/platform/views/DeviceWork.tsx",
+        "frontend/modules/platform/application/deviceWork.ts",
+        "backend/src/application/command-handlers.ts",
+        "backend/src/application/device-work.ts",
+        "backend/src/modules/organization/controllers/station.ts",
+        "shared/contracts/agent-runtime.ts",
+        "backend/src/modules/employees/application/commands.ts",
+        "backend/src/modules/employees/application/device-work.ts",
+        "backend/src/modules/employees/application/wake-queue.ts",
+        "backend/src/modules/employees/application/scheduler.ts"
+      ],
+      "tests": [
+        "tests/device-work.test.mjs",
+        "tests/m68.test.mjs",
+        "tests/m31.test.mjs"
+      ],
+      "criteria": [
+        "A171",
+        "A172",
+        "A173"
+      ]
+    },
+    "M100": {
+      "domain": "平台基础设施",
+      "related": [
+        "M86",
+        "M88",
+        "M95",
+        "M99"
+      ],
+      "story": "两个本机应用都要向同一员工派单，我需要分别授权、订阅与核查操作，并能单独轮换凭据且保留旧版应用。",
+      "boundary": "仅回环机器接口，网关按应用绑定员工与操作，按单观察，沿用原调度、审批、预算及存储。审计为有界进程内记录。",
+      "title": "开放平台 SDK 2.0、多应用授权与开发者生态",
+      "folder": "specs/100-m100/",
+      "scope": "多应用授权、轮换、订阅与 v1 兼容",
+      "state": "本机通过",
+      "files": [
+        "sdk/consors.mjs",
+        "backend/src/http/routes.ts",
+        "backend/src/http/listener.ts",
+        "backend/src/http/handler.ts",
+        "backend/src/bootstrap/services.ts",
+        "backend/src/bootstrap/open-apps.ts",
+        "backend/src/application/open-apps.ts",
+        "backend/src/application/open-work.ts",
+        "backend/src/modules/employees/application/open-work.ts",
+        "backend/src/start.ts"
+      ],
+      "tests": [
+        "tests/open-apps.test.mjs",
+        "tests/open-api.test.mjs",
+        "tests/sdk-integration.test.mjs",
+        "tests/split.test.mjs"
+      ],
+      "criteria": [
+        "A174",
+        "A175",
+        "A176"
+      ]
     }
   },
   "evidence": {
@@ -4802,6 +5060,195 @@
       "gap": "尚无连续七天无缺口的完整数据和趋势复核",
       "scenario": "连续七天趋势",
       "condition": "在隔离环境获得七天连续采样，核对资源增长和告警变化，运行中止、时钟异常或缺采不得记作完整通过"
+    },
+    "A156": {
+      "file": "M94-M94.md",
+      "id": "M94",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/route-evaluation.test.mjs)通过回环模型和受控账单对照。缺例、重复与错配账单被拒，未知金额保持空值。",
+      "gap": "尚无获准真实模型和独立实扣凭证",
+      "scenario": "同集评测与账单核对",
+      "condition": "仅比较相同场景，分列时延、质量、用量、估算和独立账单，未提供金额不视为零"
+    },
+    "A157": {
+      "file": "M94-M94.md",
+      "id": "M94",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/route-evaluation.test.mjs)中，不同临时办公室使用不同的键，同一员工和前缀可复用提示，冲突用量标未知。",
+      "gap": "供应商真实命中率、数据留存、隔离与成本收益待验证",
+      "scenario": "缓存范围与命中观测",
+      "condition": "同员工与模型的评测前缀独立标识，工作空间之间不复用。按供应商有效回执区分命中、未命中和未知"
+    },
+    "A158": {
+      "file": "M94-M94.md",
+      "id": "M94",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/route-evaluation.test.mjs)验证更换端点、审批、凭据或超出预算均在发出前停止，比较命令不请求模型。",
+      "gap": "限评测办公室，不改生产模型",
+      "scenario": "模型选择与接收方复核",
+      "condition": "按隐私、质量和预算筛选路由，无适合候选时停止。更换接收方或价格后旧授权失效"
+    },
+    "A159": {
+      "file": "M95-M95.md",
+      "id": "M95",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/plugin-market.test.mjs)复用 API 1 与 2 的解析入口，检查精确依赖、权限、自测、收费限制及市场逐包确认。",
+      "gap": "仅支持免费、本地、声明式包",
+      "scenario": "插件开发与市场检查",
+      "condition": "保留旧包，检查新版依赖、权限、自测和费用。拒绝循环依赖、未支持收费或无效声明"
+    },
+    "A160": {
+      "file": "M95-M95.md",
+      "id": "M95",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/plugin-market.test.mjs)验证升级失败保留旧版，回退需重新授权。依赖停用沿链生效，独立包仍能运行。",
+      "gap": "未验证远程分发，离线撤权需连接原服务核对",
+      "scenario": "升级、回退和故障隔离",
+      "condition": "升级失败不覆盖可用版本，支持回退和联动停用。损坏项可以隔离处置，其他独立插件仍可用"
+    },
+    "A161": {
+      "file": "M95-M95.md",
+      "id": "M95",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/plugin-market.test.mjs)验证按人及工单复核版本和依赖，跨员工借用、模型决策后撤权和换版均不能执行。",
+      "gap": "管理员主动授权，模型不能赋权",
+      "scenario": "按员工和工单复核",
+      "condition": "同一员工须同时具备插件及其依赖的有效授权，派工及执行前复核。依赖失效后拒绝旧调用"
+    },
+    "A162": {
+      "file": "M96-M96.md",
+      "id": "M96",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/m96.test.mjs)通过受控域名和浏览器端口核对同源、敏感输入框交还本人、取消及撤权时清理。",
+      "gap": "真实 Chromium 登录接管尚待隔离实机复验",
+      "scenario": "匿名浏览与人工接管",
+      "condition": "逐次确认限定来源和路径，遇敏感步骤关闭匿名窗口并请求本人处理，实机核对登录接管"
+    },
+    "A163": {
+      "file": "M96-M96.md",
+      "id": "M96",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/m96.test.mjs)通过临时目录核对文本隔离及同名保护，合成容器执行验证数字列、结果和清理请求。",
+      "gap": "未启动真实 Docker 或访达，尚待确认文件边界与容器回收",
+      "scenario": "桌面与容器隔离",
+      "condition": "按工作单隔离文本文件，禁止自定宿主路径或注入命令，在受限容器核对计算结果与清理"
+    },
+    "A164": {
+      "file": "M96-M96.md",
+      "id": "M96",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/m96.test.mjs)覆盖受控取消、撤权、超时和关闭失败。对应流程会清理资源或暂停，旧确认不能复用。",
+      "gap": "待实机中断后确认无浏览器进程、容器及资源残留",
+      "scenario": "取消、撤权与不明回执",
+      "condition": "执行前复核，撤权、取消和超时释放资源。未知副作用暂停等待核对，不自动重发"
+    },
+    "A165": {
+      "file": "M97-M97.md",
+      "id": "M97",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/m97.test.mjs)核对受控邮件与全天日程请求是否绑定预设邮箱、公司、内容和日期，界面修改预览后撤销确认。",
+      "gap": "真实 Microsoft 365 测试账号收发与日程仍待复验",
+      "scenario": "邮件日历目标与审批",
+      "condition": "限定测试公司、邮箱和接收人，核对邮件或日程预览，任何目标或内容变化都不能沿用旧确认"
+    },
+    "A166": {
+      "file": "M97-M97.md",
+      "id": "M97",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/m97.test.mjs)验证重复回调只提交一次，取消、并发、重开数据库和令牌轮换后均不得重发未知投递。",
+      "gap": "验证内部适配器回调，不对外开放 webhook",
+      "scenario": "回执去重和故障恢复",
+      "condition": "多次回调只提交一次状态，发送超时、取消或重启后未核对的投递不得重发"
+    },
+    "A167": {
+      "file": "M97-M97.md",
+      "id": "M97",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。",
+      "gap": "真实仓库、群聊及 Word 和 Excel 原生编辑、分页和字体待复验",
+      "scenario": "仓库、群聊与办公交付",
+      "condition": "仅限预设仓库和已确认群聊，核对 Word 与 Excel 下载内容并在原生应用验证编辑和排版"
+    },
+    "A168": {
+      "file": "M98-M98.md",
+      "id": "M98",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/knowledge.test.mjs)覆盖授权维护命令，核对旧版本写入、撤销和删除，查询按空间、公司、员工会话及项目版本裁剪。",
+      "gap": "单机 SQLite 旁库，独立备份和恢复",
+      "scenario": "原文版本与授权维护",
+      "condition": "原文按工作空间和公司隔离，员工会话和项目约束生效。支持更新、查源、删除和撤权"
+    },
+    "A169": {
+      "file": "M98-M98.md",
+      "id": "M98",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/knowledge.test.mjs)验证员工按需查证，历史只留引用，发送前与在途撤权均阻止采用过期决策，已发请求保留用量。",
+      "gap": "无法撤回之前已发送给模型或已交付的内容",
+      "scenario": "检索工具和引用复核",
+      "condition": "员工按需查询，证据含出处，历史不保存检索原文。更新、撤权或删除时旧引用失效，过期回执不能推动决策"
+    },
+    "A170": {
+      "file": "M98-M98.md",
+      "id": "M98",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/knowledge.test.mjs)使用三条合成问答前 24 条候选召回 3/3，首位命中从 0/3 提升到 3/3。核对跨语言检索、配额、长行和故障隔离。",
+      "gap": "小样本不代表真实企业资料的效果或生产吞吐量",
+      "scenario": "召回、重排与资源约束",
+      "condition": "用固定合成语料比较召回和重排结果，限定候选、内容与查询范围，核查删除后索引及缓存不可命中"
+    },
+    "A171": {
+      "file": "M99-M99.md",
+      "id": "M99",
+      "state": "部分验证",
+      "proof": "[模块测试](../../tests/device-work.test.mjs)使用两个独立的模拟浏览器页面，从云端同步面板授权、查看并撤回原单。临时员工服务在补料后沿用原会话，未获授权的访问被拒。",
+      "gap": "仍需两台实体设备通过受控跨网络连接验证原页退出和恢复",
+      "scenario": "原单跨设备查看与继续",
+      "condition": "同一账号在另一台设备按授权读取指定工单的状态，原服务持续执行，不复制上下文。两台实机跨网络复验"
+    },
+    "A172": {
+      "file": "M99-M99.md",
+      "id": "M99",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/device-work.test.mjs)验证过期补料版本不能覆盖新状态，草稿须重核。审批经受限端口，M68 另验签名和单次确认。",
+      "gap": "草稿只保留在当前页面，基础联测使用受控审批端口",
+      "scenario": "补料审批与离线冲突",
+      "condition": "补料及单次审批绑定工单版本，拒绝过时或替换的请求，允许用户核对离线草稿并重新决定"
+    },
+    "A173": {
+      "file": "M99-M99.md",
+      "id": "M99",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/device-work.test.mjs)验证撤销登录、撤销交接和过期均失效。静默不提醒，同版本请求只读修订索引。",
+      "gap": "只提供页面可见时的可选提醒，未接系统推送",
+      "scenario": "会话撤销与通知",
+      "condition": "非本人、撤销或到期会话不可继续读写，用户可控制通知，状态未变化时返回增量回执"
+    },
+    "A174": {
+      "file": "M100-M100.md",
+      "id": "M100",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/open-apps.test.mjs)通过真实回环 HTTP 和临时员工库验证两个应用同单号、一个会话、不同交付与订阅，禁止冒用员工和跨应用验收。",
+      "gap": "模型端为合成回执，未访问真实供应商",
+      "scenario": "多应用授权与订阅隔离",
+      "condition": "两个应用使用相同员工和外部工单号时共享一个员工会话，各自只能读取或订阅自己的工单，禁止越权验收"
+    },
+    "A175": {
+      "file": "M100-M100.md",
+      "id": "M100",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/open-apps.test.mjs)覆盖运行中独立 API 通过 SIGHUP 轮换，旧凭据被拒，另一应用仍可读，坏配置保留原授权。检查审计隔离与 64 条上限。",
+      "gap": "仅进程内观察，非持久合规审计",
+      "scenario": "独立轮换与操作审计",
+      "condition": "替换单个凭据后旧令牌失效，另一应用继续访问。拒绝错误配置，审计按应用有界保留且不含正文、路径和令牌"
+    },
+    "A176": {
+      "file": "M100-M100.md",
+      "id": "M100",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/open-apps.test.mjs)核验 v1 并存、凭据隔离、版本及身份检查、只读示例和页面代理拒绝。重开同一临时库，依次回退至 v1 并迁回 v2，交付修订号不变，模型未被重复调用。",
+      "gap": "仅限回环 API，无第三方发布或公网部署",
+      "scenario": "v1 兼容与迁移",
+      "condition": "v1 与 v2 并行运行，禁止凭据混用、页面代理或协议降级，提供可执行示例、迁移和回退说明"
     }
   }
 }

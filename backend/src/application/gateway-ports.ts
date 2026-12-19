@@ -1,3 +1,4 @@
+import type { ApplicationGrant, OpenApplications } from './open-apps.ts'
 import type { RuntimeSource } from '../../../shared/contracts/agent-runtime.ts'
 import type { api } from '../../../shared/contracts/api.ts'
 import type { CommandService } from '../modules/runtime/commands.ts'
@@ -18,13 +19,14 @@ export interface GatewaySettings extends ModelTarget {
   cloudOnly?: boolean
   runtimeEntries?: readonly RuntimeSource[]
   openWork?: OpenWorkBinding
+  openApps?: OpenApplications
 }
 export interface CloudService extends CommandService {
   worker(command: unknown): unknown
   webhook(raw: Buffer, signature: string): unknown
 }
 export type Harness = CommandService & OpenWorkPort
-export type Handler = (data: unknown, signal: AbortSignal) => unknown
+export type Handler = (data: unknown, signal: AbortSignal, grant?: ApplicationGrant) => unknown
 export type ActionName = keyof typeof api
 export type Actions = Partial<Record<ActionName, Handler>>
 export interface ActionSet {

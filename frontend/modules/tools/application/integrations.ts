@@ -1,5 +1,8 @@
+import { formats58, prepare58, type Prepared58 } from '../../../../shared/domain/projects/desktopActions'
+
 export type App = 'mail' | 'calendar' | 'feishu' | 'wecom' | 'github'
-export type OnlineApp = Exclude<App, 'mail' | 'calendar'>
+  | 'outlook-mail' | 'outlook-event' | 'docx' | 'xlsx'
+export type OnlineApp = Exclude<App, 'mail' | 'calendar' | 'docx' | 'xlsx'>
 export type Issue = { number: number; title: string }
 export type Preview = {
   app: OnlineApp
@@ -9,6 +12,7 @@ export type Preview = {
   endpoint: string
   auth: string
   text: string
+  day?: string
 }
 export type Draft = { title: string; body: string }
 export function byteCount(value: string) {
@@ -137,9 +141,22 @@ export function downloadDraft(draft: Draft, app: 'mail' | 'calendar', to: string
   const blob = new Blob([mail ? mailDraft(draft, to) : calendarDraft(draft, day)], {
     type: mail ? 'message/rfc822' : 'text/calendar;charset=utf-8',
   })
-  const a = document.createElement('a')
   const title = [...draft.title.replace(/[\\/:*?"<>|]/g, '-').trim()].slice(0, 48).join('')
-  a.download = 'Consors-' + title + (mail ? '.eml' : '.ics')
+  download(blob, 'Consors-' + title + (mail ? '.eml' : '.ics'))
+}
+
+export function officeDraft(draft: Draft, format: 'docx' | 'xlsx') {
+  return prepare58({ name: draft.title, text: draft.body }, format)
+}
+
+export function downloadOffice(prepared: Prepared58) {
+  const blob = new Blob([new Uint8Array(prepared.bytes)], { type: formats58[prepared.format].mime })
+  download(blob, prepared.name)
+}
+
+function download(blob: Blob, name: string) {
+  const a = document.createElement('a')
+  a.download = name
   a.href = URL.createObjectURL(blob)
   try {
     a.click()

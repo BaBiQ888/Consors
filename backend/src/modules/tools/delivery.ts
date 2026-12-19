@@ -2,9 +2,11 @@ import { PreviewTickets } from './preview-tickets.ts'
 import { type Environment, exact, integer, list, record, type Transport } from './input.ts'
 // Only the local office gateway can reach this endpoint. No browser-supplied
 // URLs, headers, recipient IDs, tokens or commands are accepted.
-import { types } from 'node:util'
+import { boundedJson, discard } from '../../../../shared/contracts/bytes.ts'
+import { deadline } from '../../providers/response.ts'
+import { outlookTarget, postOutlook } from './enterprise.ts'
 import { createHash, createHmac } from 'node:crypto'
-import type { DeliveryRepository, DeliveryState } from './application/delivery.ts'
+import { sendOnce, type DeliveryRepository } from './application/delivery.ts'
 import { SqliteDeliveries } from './delivery-store.ts'
 
 type Message = { app: 'feishu' | 'wecom'; text: string; client: string; company: string }
@@ -18,18 +20,17 @@ const validText = (s: unknown): s is string =>
   s.isWellFormed() &&
   !/[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(s)
 const issueQuery = '?state=open&sort=updated&direction=desc&per_page=20'
-const noEvidence = '平台未确认是否收到消息。请先核对群记录，系统已拦截同一消息的重发。'
-const already = '这个群已接收过相同内容，未重复发送。'
-
 // A misconfigured label must not expose another configured integration's secret.
 function privateLabel(label: string, env: Environment) {
   const secrets = [
     env.CONSORS_GITHUB_TOKEN,
+    env.CONSORS_GRAPH_MAIL_TOKEN,
+    env.CONSORS_GRAPH_CALENDAR_TOKEN,
     env.CONSORS_FEISHU_SECRET,
     env.CONSORS_FEISHU_WEBHOOK?.split('/').at(-1),
     env.CONSORS_WECOM_WEBHOOK?.split('=').at(-1),
   ]
-  return secrets.some((s) => s?.trim() && label.includes(s.trim()))
+  return secrets.some((s) => s?.trim() && label.toLowerCase().includes(s.trim().toLowerCase()))
 }
 
 function destination(app: Message['app'] | 'github', env: Environment) {
@@ -46,6 +47,7 @@ function destination(app: Message['app'] | 'github', env: Environment) {
     }
     const url = 'https://api.github.com/repos/' + repo + '/issues' + issueQuery
     return {
+      adapter: 'github' as const,
       url,
       token,
       preview: {
@@ -75,38 +77,22 @@ function destination(app: Message['app'] | 'github', env: Environment) {
     throw Error('请在本机核对 ' + key + 'WEBHOOK 和 ' + key + 'GROUP 等应用配置。')
   }
   return {
+    adapter: 'chat' as const,
     url,
     token,
     preview: { label, endpoint: new URL(url).origin, auth: token ? '群机器人 · 签名' : '群机器人' },
   }
 }
 
-async function readReply(res: Response, limit: number): Promise<unknown> {
-  if (res.status !== 200 || Number(res.headers.get('content-length')) > limit || !res.body) {
-    await res.body?.cancel().catch(() => {})
+async function readReply(response: Response, limit: number, signal: AbortSignal) {
+  if (response.status !== 200 || signal.aborted || response.redirected) {
+    discard(response)
     throw Error()
   }
-  const body: ReadableStream<unknown> = res.body
-  const reader = body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    for (;;) {
-      const part = await reader.read()
-      if (part.done) break
-      const { value } = part
-      if (!types.isUint8Array(value)) throw Error()
-      total += value.byteLength
-      if (total > limit) throw Error()
-      chunks.push(value)
-    }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } finally {
-    await reader.cancel().catch(() => {})
-  }
+  return boundedJson(response, limit, signal)
 }
 
-async function issues(target: Destination, options: RequestInit, transport: Transport) {
+async function issues(target: Destination, options: RequestInit & { signal: AbortSignal }, transport: Transport) {
   try {
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -115,7 +101,7 @@ async function issues(target: Destination, options: RequestInit, transport: Tran
     }
     if (target.token) headers.Authorization = 'Bearer ' + target.token
     const response = await transport(target.url, { ...options, method: 'GET', headers })
-    const data = await readReply(response, 2 * 1024 * 1024)
+    const data = await readReply(response, 2 * 1024 * 1024, options.signal)
     if (!list(data) || data.length > 20) throw Error()
     const rows = []
     for (const row of data) {
@@ -144,7 +130,7 @@ async function issues(target: Destination, options: RequestInit, transport: Tran
 async function deliver(
   data: Message,
   target: Destination,
-  options: RequestInit,
+  options: RequestInit & { signal: AbortSignal },
   transport: Transport,
   deliveries: DeliveryRepository,
 ) {
@@ -160,19 +146,14 @@ async function deliver(
     payload.sign = createHmac('sha256', payload.timestamp + '\n' + target.token).digest('base64')
   }
   const id = digest([client, company, app, target.url, text])
-  const reservation = deliveries.reserve(id)
-  if ('duplicate' in reservation) {
-    throw Error(reservation.duplicate === 'sent' ? already : noEvidence)
-  }
-  let result: DeliveryState = 'unknown'
-  try {
+  return sendOnce(deliveries, id, options.signal, async (acknowledge) => {
     const response = await transport(target.url, {
       ...options,
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
       body: JSON.stringify(payload),
     })
-    const body = await readReply(response, 65536)
+    const body = await readReply(response, 65536, options.signal)
     if (!record(body)) throw Error()
     // Contradictory legacy/current fields cannot establish a definite rejection.
     if (
@@ -184,22 +165,9 @@ async function deliver(
       throw Error()
     }
     const code = feishu ? (body?.code ?? body?.StatusCode) : body?.errcode
-    if (code === 0) result = 'sent'
-    else if (integer(code) && code > 0) result = 'refused'
-  } catch {
-    // Never forward webhook URLs, authentication errors or response bodies.
-  } finally {
-    try {
-      reservation.finish(result)
-    } catch {
-      result = 'unknown'
-    }
-  }
-  if (result === 'unknown') throw Error(noEvidence)
-  if (result === 'refused') {
-    throw Error('平台明确拒绝了消息，请检查机器人、关键词或签名后重新核对。')
-  }
-  return { accepted: true, receipt: id.slice(0, 12) }
+    if (code === 0) acknowledge('sent')
+    else if (integer(code) && code > 0) acknowledge('refused')
+  })
 }
 
 export async function handleApps(
@@ -210,6 +178,7 @@ export async function handleApps(
   directory = '.consors',
 ) {
   const fields = ['action', 'app', 'client', 'company', 'text']
+  if (record(data) && data.app === 'outlook-event') fields.push('day')
   const preview = record(data) && data.action === 'preview'
   if (
     !record(data) || (!preview && data.action !== 'run') ||
@@ -222,26 +191,30 @@ export async function handleApps(
     throw Error('应用请求无效，请返回原公司重新核对。')
   }
   const { app, text, client, company } = data
-  if (app !== 'github' && app !== 'feishu' && app !== 'wecom') throw Error('请选择受支持的应用。')
-  const target = destination(app, env)
+  const outlook = app === 'outlook-mail' || app === 'outlook-event'
+  if (!outlook && app !== 'github' && app !== 'feishu' && app !== 'wecom') {
+    throw Error('请选择受支持的应用。')
+  }
+  if (typeof text !== 'string') throw Error('消息格式有误。')
   if (app === 'github') {
     if (text !== '') throw Error('GitHub 只读查询不能携带公司资料。')
   } else {
-    const limit = app === 'feishu' ? 8192 : 2048
-    if (typeof text !== 'string') throw Error('消息格式有误。')
+    const limit = outlook ? 32768 : app === 'feishu' ? 8192 : 2048
     if (
-      /https?:\/\/(?:open\.feishu\.cn\/open-apis\/bot|qyapi\.weixin\.qq\.com\/cgi-bin\/webhook)\/|github_pat_[a-z0-9_]{16,}|gh[pousr]_[a-z0-9]{16,}/i
-        .test(
-          text,
-        )
+      privateLabel(text, env) ||
+      /https?:\/\/(?:open\.feishu\.cn\/open-apis\/bot|qyapi\.weixin\.qq\.com\/cgi-bin\/webhook)\/|github_pat_[a-z0-9_]{16,}|gh[pousr]_[a-z0-9]{16,}/i.test(text)
     ) {
-      throw Error('检测到可能的机器人地址或 GitHub 凭据，请先从正文移除。')
+      throw Error('检测到可能的机器人地址或凭据，请先从正文移除。')
     }
     if (!validText(text) || Buffer.byteLength(text) > limit || /<\s*at\b/i.test(text)) {
       throw Error('请核对消息，限 ' + limit + ' 个 UTF-8 字节，不能含提醒标签或控制字符。')
     }
   }
   if (signal?.aborted) throw Error('本次操作已取消。')
+  const target = outlook
+    ? outlookTarget(app, company, text, data.day, env)
+    : destination(app, env)
+  if (privateLabel(target.preview.label, env)) throw Error('请核对目标配置。')
   const key = digest([app, client, company, text, target])
   const now = Date.now()
   tickets.expire(now)
@@ -249,18 +222,22 @@ export async function handleApps(
   if (tickets.take(data.nonce) !== key || data.confirmed !== true) {
     throw Error('授权失效或内容、公司、目的地已经改变，请重新核对。')
   }
-  const timeout = AbortSignal.timeout(15000)
-  const options: RequestInit = {
-    redirect: 'error',
-    credentials: 'omit',
-    cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  const timer = deadline(signal, 15000)
+  const options = {
+    redirect: 'error', credentials: 'omit', cache: 'no-store', signal: timer.signal,
+  } as const
+  try {
+    if (target.adapter === 'outlook') {
+      // Token rotation invalidates approval but must never bypass the duplicate barrier.
+      const id = digest([client, company, app, target.url, target.recipient, target.dates?.day, text])
+      return await sendOnce(new SqliteDeliveries(directory), id, timer.signal, async (acknowledge) => {
+        acknowledge(await postOutlook(target, id, transport, timer.signal))
+      })
+    }
+    if (app === 'github') return await issues(target, options, transport)
+    if (app !== 'feishu' && app !== 'wecom') throw Error('请选择受支持的应用。')
+    return await deliver({ app, client, company, text }, target, options, transport, new SqliteDeliveries(directory))
+  } finally {
+    timer.close()
   }
-  return app === 'github' ? issues(target, options, transport) : deliver(
-    { app, client, company, text },
-    target,
-    options,
-    transport,
-    new SqliteDeliveries(directory),
-  )
 }

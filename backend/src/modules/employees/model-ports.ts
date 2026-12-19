@@ -1,6 +1,7 @@
 import type { EmployeeDutyPort as DutyPort } from '../workforce/contracts.ts'
 import type { Decision, DecisionTask, Employee, ToolDefinition, WorkState, WorkTask } from './domain/types.ts'
 import type { MemoryObservation } from './application/ports.ts'
+import type { KnowledgeObservation } from './application/knowledge-tools.ts'
 import type { catalog } from './domain/decision.ts'
 import type { ToolTransport } from '../tools/registry.ts'
 import type { routeFor } from '../../providers/model-routes.ts'
@@ -52,6 +53,7 @@ export interface ChooseInput {
   modelAdapter?: DecisionModelAdapter
   experienceText?: string
   memory?: MemoryObservation
+  knowledge?: KnowledgeObservation
 }
 
 export interface BudgetedDecisionInput {
@@ -73,6 +75,10 @@ export interface DecisionDependencies {
   readExperience?(input: { key: string; root: WorkTask; task: DecisionTask }): string | undefined
   readMemory?(input: { key: string; state: WorkState; task: DecisionTask }): {
     input: MemoryObservation
+    verify(): void
+  } | undefined
+  readKnowledge?(input: { key: string; state: WorkState; task: DecisionTask }): {
+    input: KnowledgeObservation
     verify(): void
   } | undefined
 }

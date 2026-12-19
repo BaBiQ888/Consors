@@ -29,7 +29,7 @@ export async function launchGroup(env: Environment, domains: StorageDomain[], se
   const period = monitorPeriod(env)
   if (office) queueLimits(env)
   const allow = office
-    ? /^CONSORS_(?:MONITOR_MS$|QUEUE_(?:ACTIVE|WAITING|OWNER|SPACE|WAIT_MS)$|TOOL_|CONNECTORS$|INPUT_PER_MILLION$|OUTPUT_PER_MILLION$)/
+    ? /^CONSORS_(?:MONITOR_MS$|KNOWLEDGE_DB$|QUEUE_(?:ACTIVE|WAITING|OWNER|SPACE|WAIT_MS)$|TOOL_|CONNECTORS$|INPUT_PER_MILLION$|OUTPUT_PER_MILLION$)/
     : /^CONSORS_(?:CLOUD_INVITE$|STRIPE_)/
   const workerEnv = Object.fromEntries(Object.entries(env).filter(([name]) => allow.test(name)))
   const active = new Map<number, { finish(error?: Error, result?: unknown): void }>()
@@ -80,7 +80,7 @@ export async function launchGroup(env: Environment, domains: StorageDomain[], se
     worker = new Worker(new URL('./service-worker.js', import.meta.url), {
       workerData: {
         domain,
-        settings: office ? { ...settings, openWork: undefined } : undefined,
+        settings: office ? { ...settings, openWork: undefined, openApps: undefined } : undefined,
         handles,
         adapters: office ? adaptersFor(env) : [],
       },

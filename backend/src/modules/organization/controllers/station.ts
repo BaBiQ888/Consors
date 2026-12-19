@@ -61,6 +61,8 @@ export function stationController({
       if (data.action === 'register' || data.action === 'login')
         return await sessions.authenticate(data)
       const owner = sessions.authorize(data.session)
+      // Internal gateway call only, never returned by the public cloud handler.
+      if (data.action === 'handoffOwner') return { owner }
       if (data.action === 'enterprise') return await enterprise.request(owner, data)
       if (data.action === 'jobs') return jobs.request(data, owner)
       if (data.action === 'collab') return collaboration.request(data, owner)

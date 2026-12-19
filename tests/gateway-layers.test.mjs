@@ -68,6 +68,7 @@ test('网关分层 · 全部接口都声明模式、身份和原始字节上限'
     embeddings: 160000,
     recipe: 160000,
     runtime: 160000,
+    openApps: 64 * 1024,
     openWork: 64 * 1024,
     harness: 1024 ** 2,
     agentRuntime: 1024 ** 2 + 128,
@@ -87,7 +88,7 @@ test('网关分层 · 全部接口都声明模式、身份和原始字节上限'
   for (const [name, path] of Object.entries(api)) {
     const route = local.get(path)
     assert.equal(route.run(), name)
-    assert.equal(route.audience, ['worker', 'webhook', 'openWork'].includes(name) ? name : 'page')
+    assert.equal(route.audience, ['worker', 'webhook', 'openWork', 'openApps'].includes(name) ? name : 'page')
     assert.equal(route.limit, budgets[name])
     assert.equal(byteLimit(path), budgets[name])
     assert.equal(allowsRequest('GET', path, false), false)

@@ -5,7 +5,7 @@ import { parseBounded, readBounded } from '../../shared/dist/contracts/bytes.js'
 import { api } from '../../shared/dist/contracts/api.js'
 import { renderPage } from '../../shared/dist/contracts/session.js'
 const sessionLimit = 256 * 1024
-const routes = new Set(Object.values(api).filter((p) => p !== api.worker && p !== api.webhook && p !== api.openWork))
+const routes = new Set(Object.values(api).filter((p) => p !== api.worker && p !== api.webhook && p !== api.openWork && p !== api.openApps))
 const safe = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',

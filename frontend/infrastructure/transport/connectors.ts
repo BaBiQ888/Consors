@@ -36,7 +36,7 @@ export async function appsRequest(data: object, signal: AbortSignal) {
     response = await post('apps', data, signal, offline)
     result = await response.json()
   } catch {
-    throw Error('未收到本机服务回执。若已确认发送，请先查看群记录，勿重复操作。')
+    throw Error('未收到本机服务回执。若已确认发送，请先核对外部应用记录，勿重复操作。')
   }
   if (!response.ok) throw Error(result?.error || '应用连接失败，请检查本机服务。')
   return result

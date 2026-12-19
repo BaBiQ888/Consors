@@ -20,7 +20,7 @@ const error = (status: number, message: string) => Response.json({ error: messag
 const rejectOpen = (status: number) => Response.json(openError(status), { status, headers })
 const cloudStatuses = new Set([400, 401, 403, 404, 409, 413, 429, 502, 503])
 
-function deny(req: Request, audience: Policy['audience'], { origin, token, openWork }: GatewaySettings) {
+function deny(req: Request, audience: Policy['audience'], { origin, token, openWork }: GatewaySettings, authorizedApp: boolean) {
   const json = /^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type') || '')
   if (audience === 'page') {
     if (
@@ -33,6 +33,10 @@ function deny(req: Request, audience: Policy['audience'], { origin, token, openW
     return
   }
   const browser = ['origin', 'x-consors', 'sec-fetch-site'].some((key) => req.headers.has(key))
+  if (audience === 'openApps') {
+    if (browser || !authorizedApp) return rejectOpen(403)
+    return json ? undefined : rejectOpen(400)
+  }
   if (audience === 'openWork') {
     if (browser || !validBearer(openWork, req.headers.get('authorization'))) return rejectOpen(403)
     return json ? undefined : rejectOpen(400)
@@ -93,7 +97,7 @@ export class GatewayController {
     const routes = bindRoutes(handlers, settings.cloudOnly)
     this.handle = async (req) => {
       const url = new URL(req.url)
-      const reject = url.pathname === api.openWork ? rejectOpen : error
+      const reject = url.pathname === api.openWork || url.pathname === api.openApps ? rejectOpen : error
       if (url.origin !== origin || req.headers.get('host') !== url.host) return reject(403, '拒绝访问')
       if (url.search || url.hash) return reject(404, '接口不存在')
       if (req.method === 'GET' && url.pathname === '/') {
@@ -104,7 +108,8 @@ export class GatewayController {
       }
       const route = routes.get(url.pathname)
       if (req.method !== 'POST' || !route) return reject(404, '接口不存在')
-      const rejection = deny(req, route.audience, settings)
+      const grant = route.audience === 'openApps' ? settings.openApps?.authorize(req.headers.get('authorization')) : undefined
+      const rejection = deny(req, route.audience, settings, !!grant)
       if (rejection) return rejection
       if (route.name === 'generate' && generating?.())
         return error(409, '已有模型任务执行中，请等它结束后再试')
@@ -124,9 +129,9 @@ export class GatewayController {
         }
       }
       try {
-        return Response.json(await route.run(command, req.signal), { headers })
+        return Response.json(await route.run(command, req.signal, grant), { headers })
       } catch (cause) {
-        if (route.name === 'openWork') return rejectOpen(openStatus(cause))
+        if (route.name === 'openWork' || route.name === 'openApps') return rejectOpen(openStatus(cause))
         if (route.name === 'agentRuntime') {
           if (cause instanceof CommandError) return error(cause.status, cause.message)
           return failure({ name: record(command) && command.source === 'duty' ? 'duty' : 'harness' }, cause)

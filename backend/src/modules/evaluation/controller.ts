@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { config } from '../../providers/settings.ts'
 import { routeFor, type Environment } from '../../providers/model-routes.ts'
-import type { Transport } from '../employees/model-ports.ts'
+import type { DecisionModelAdapter, Transport } from '../employees/model-ports.ts'
 import { controlled } from './adapters/controlled.ts'
 import { runOffice } from './adapters/office.ts'
 import { EvaluationService } from './application/service.ts'
@@ -43,6 +43,7 @@ function options(argv: readonly string[]) {
 // platform fetch implementation. No live setting can enable a dry run to send.
 export async function evaluateCommand(
   argv: readonly string[], env: Environment, signal?: AbortSignal, send: Transport = fetch,
+  modelAdapter?: DecisionModelAdapter,
 ) {
   if (argv.length === 0) {
     return { version: 1, mode: 'dry-run', configured: !!env.CONSORS_MODEL?.trim(),
@@ -76,6 +77,6 @@ export async function evaluateCommand(
     }
   }
   const service = new EvaluationService((scenario) =>
-    runOffice({ scenario, settings, transport, maxCalls, maxMicros, timeoutMs, signal }))
+    runOffice({ scenario, settings, transport, modelAdapter, maxCalls, maxMicros, timeoutMs, signal }))
   return service.run({ mode, selection, maxMicros, routeId }, signal)
 }

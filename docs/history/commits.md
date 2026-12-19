@@ -6,6 +6,13 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M100 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/100-m100) | 多应用授权、轮换、订阅与 v1 兼容 | [设计](../../specs/100-m100/plan.md) · [复验](../acceptance/M100-M100.md) |
+| [M99 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/099-m99) | 跨设备接续、补料审批与撤销 | [设计](../../specs/099-m99/plan.md) · [复验](../acceptance/M99-M99.md) |
+| [M98 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/098-m98) | 版本化知识、授权检索与出处核对 | [设计](../../specs/098-m98/plan.md) · [复验](../acceptance/M98-M98.md) |
+| [M97 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/097-m97) | 限定测试账号、去重回执与 Office 交付 | [设计](../../specs/097-m97/plan.md) · [复验](../acceptance/M97-M97.md) |
+| [M96 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/096-m96) | 公开网页接管、受限桌面和隔离运算 | [设计](../../specs/096-m96/plan.md) · [复验](../acceptance/M96-M96.md) |
+| [M95 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/095-m95) | 本地市场、依赖、回退和员工撤权 | [设计](../../specs/095-m95/plan.md) · [复验](../acceptance/M95-M95.md) |
+| [M94 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/094-m94) | 评测集比较、缓存观测与预算选路 | [设计](../../specs/094-m94/plan.md) · [复验](../acceptance/M94-M94.md) |
 | [M93 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/093-m93) | 工单定位、资源告警与隔离观测 | [设计](../../specs/093-m93/plan.md) · [复验](../acceptance/M93-M93.md) |
 | [M92 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/092-m92) | 公平调度和排队租约 | [设计](../../specs/092-m92/plan.md) · [复验](../acceptance/M92-M92.md) |
 | [M91 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/091-m91) | 数据库连接上限与故障恢复 | [设计](../../specs/091-m91/plan.md) · [复验](../acceptance/M91-M91.md) |

@@ -1,6 +1,12 @@
-# Consors 0.95 · 从入口到数据落点
+# Consors 0.96 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M93 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M100 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M94–M100 员工工具、知识和开放接口
+
+[路由评测](M94.md)使用隔离的合成工单。实际发送要求另行确认。[插件](M95.md)、[沙箱](M96.md)和[知识检索](M98.md)进入员工工具目录，受同一次派工与每轮决策约束。[企业投递](M97.md)由办公面板逐次审批，未知回执保留待核对状态。
+
+[设备交接](M99.md)从同账号的短期授权定位原单。[开放应用](M100.md)从应用授权定位本应用的根单。两者在网关分开鉴权，均经原员工服务读写。设备不能借交接管理 SDK 工单，应用也不能索取工作台快照。
 
 ## M91–M93 运行基础设施
 

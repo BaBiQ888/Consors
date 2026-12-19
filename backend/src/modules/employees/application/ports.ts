@@ -78,6 +78,7 @@ export interface ToolOptions {
   expected?: ToolDefinition
   approved?: boolean
   onTruncate?(): void
+  requestTakeover?(): void
   current?(): WorkState | undefined
   space?: string
   now?: number

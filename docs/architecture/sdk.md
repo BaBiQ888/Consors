@@ -1,5 +1,7 @@
 # M86 Node SDK 的边界与恢复
 
+本文保留 v1 契约。多应用分权、独立轮换和审计请参阅 [SDK 2.0 与迁移](../M100.md)。
+
 [SDK 源码](../../sdk/consors.mjs) · [独立示例](../../examples/open-work.mjs) · [契约测试](../../tests/sdk.test.mjs) · [本机集成](../../tests/sdk-integration.test.mjs)
 
 ## 调用与信任关系

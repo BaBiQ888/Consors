@@ -94,6 +94,7 @@ const internalErrors = new Set([
   'read_source',
   'read_previous_draft',
   'recall_memory',
+  'search_knowledge',
   'list_employees',
   'inspect_team',
   'wait_for_event',

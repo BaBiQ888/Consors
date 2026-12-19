@@ -196,6 +196,13 @@ export function inspect(file, source, resolvePath = target) {
       ['localStorage', 'sessionStorage', 'indexedDB'].includes(node.text)
     )
       error(node, '共享模块不能直接读取浏览器存档')
+    // Standalone SDKs cannot import the repository's contract module.
+    // Check their literal endpoints against it during the architecture scan.
+    if (tier === 'sdk' && ts.isStringLiteralLike(node) && node.text.startsWith('/api/')) {
+      const key = node.text === api.openApps ? 'openApps' : node.text === api.openWork ? 'openWork' : null
+      if (!key) error(node, 'SDK 只能调用开放工作接口')
+      else used.add(key)
+    }
     if (
       (tier === 'frontend' || file.startsWith('backend/src/http/')) &&
       ts.isStringLiteralLike(node) &&
@@ -237,6 +244,7 @@ export function graph() {
     runtimeEdges = new Map(),
     reverse = new Map(),
     front = new Set(),
+    sdk = new Set(),
     gate = new Set()
   const paths = areas.flatMap(files).filter((path) => sourcePath(path) === path).sort()
   for (const f of paths) {
@@ -245,6 +253,7 @@ export function graph() {
     runtimeEdges.set(f, runtime)
     for (const v of used) {
       if (f === 'frontend/infrastructure/transport/http.ts') front.add(v)
+      if (f === 'sdk/consors.mjs') sdk.add(v)
       if (f === 'backend/src/http/routes.ts') gate.add(v)
     }
     for (const v of refs) {
@@ -261,7 +270,9 @@ export function graph() {
     throw Error('接口路径有重复或监听范围不一致')
   assertAcyclic(runtimeEdges)
   for (const [key, path] of Object.entries(api)) {
-    if (!gate.has(key) || (!front.has(key) && !['worker', 'webhook', 'openWork'].includes(key)))
+    const machine = key === 'openWork' || key === 'openApps'
+    const present = machine ? sdk.has(key) && !front.has(key) : front.has(key) || ['worker', 'webhook'].includes(key)
+    if (!gate.has(key) || !present)
       throw Error('接口缺少调用或处理路径 ' + path)
   }
   return { paths, reverse, edges, runtimeEdges }

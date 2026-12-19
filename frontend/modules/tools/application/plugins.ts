@@ -1,5 +1,7 @@
 import example from '../../../../shared/plugins/m55-aftercare.json'
+import deadlines from '../../../../shared/plugins/review-deadlines.json'
 import {
+  blockedPlugins,
   definePlugin,
   formatPlugin,
   parsePlugin,
@@ -9,9 +11,13 @@ import {
 } from '../../../../shared/plugins/m55-sdk.mjs'
 import { uid } from '../../../../shared/domain/office/journal'
 
-export { maxInputLength, maxPackageBytes } from '../../../../shared/plugins/m55-sdk.mjs'
+export { maxInputLength, maxPackageBytes, pluginSelectionIssue } from '../../../../shared/plugins/m55-sdk.mjs'
 const bundled = definePlugin(example)
 export const example55 = formatPlugin(bundled)
+export const pluginMarket = [bundled, definePlugin(deadlines)].map((plugin) => ({
+  plugin,
+  source: formatPlugin(plugin),
+}))
 export function transform55(text: string): string {
   return runPlugin(bundled, text).text
 }
@@ -43,8 +49,17 @@ function validOwners(ids: unknown): ids is string[] {
   )
 }
 
-function restore(raw: string | null): Entry[] {
-  if (raw === null) return []
+function isQuarantined(item: unknown) {
+  return (
+    !!item && typeof item === 'object' &&
+    Object.hasOwn(item, 'quarantined') && Object.keys(item).length === 1
+  )
+}
+
+function restore(raw: string | null) {
+  const entries: Entry[] = []
+  const isolated: unknown[] = []
+  if (raw === null) return { entries, isolated }
   try {
     if (raw.length > maxStorage) throw Error()
     const record = JSON.parse(raw)
@@ -58,36 +73,60 @@ function restore(raw: string | null): Entry[] {
     )
       throw Error()
     const legacy = !revision.startsWith('2.')
-    const ids = new Set<string>()
-    return items.map((item) => {
-      const plugin = definePlugin(item.plugin)
-      if (
-        ids.has(plugin.id) ||
-        typeof item.status !== 'string' ||
-        !Object.hasOwn(status55, item.status)
-      )
-        throw Error()
-      const previous = Object.hasOwn(item, 'previous') ? definePlugin(item.previous) : undefined
-      if (
-        Object.keys(item).length !== (legacy ? 2 : previous ? 4 : 3) ||
-        (previous &&
-          (previous.id !== plugin.id || compareVersion(previous.version, plugin.version) >= 0))
-      )
-        throw Error()
-      const eligible = item.status !== 'revoked' && plugin.permissions.includes('result.transfer')
-      const owners = legacy ? (eligible ? 'legacy' : []) : item.owners
-      if (
-        !(owners === 'legacy' || validOwners(owners)) ||
-        (!eligible && owners.length) ||
-        (previous && owners === 'legacy')
-      )
-        throw Error()
-      ids.add(plugin.id)
-      return { plugin, status: item.status, owners, previous }
-    })
+    const count = new Map<string, number>()
+    for (const item of items) {
+      const id = item?.plugin?.id
+      if (typeof id === 'string') count.set(id, (count.get(id) ?? 0) + 1)
+    }
+    for (const item of items) {
+      try {
+        const plugin = definePlugin(item.plugin)
+        if (
+          count.get(plugin.id) !== 1 ||
+          (legacy && plugin.api !== 1) ||
+          typeof item.status !== 'string' ||
+          !Object.hasOwn(status55, item.status)
+        )
+          throw Error()
+        const previous = Object.hasOwn(item, 'previous') ? definePlugin(item.previous) : undefined
+        if (
+          Object.keys(item).length !== (legacy ? 2 : previous ? 4 : 3) ||
+          (previous &&
+            (previous.id !== plugin.id || compareVersion(previous.version, plugin.version) >= 0))
+        )
+          throw Error()
+        const eligible = item.status !== 'revoked' && plugin.permissions.includes('result.transfer')
+        const owners = legacy ? (eligible ? 'legacy' : []) : item.owners
+        if (
+          !(owners === 'legacy' || validOwners(owners)) ||
+          (!eligible && owners.length) ||
+          ((previous || plugin.api === 2) && owners === 'legacy')
+        )
+          throw Error()
+        entries.push({ plugin, status: item.status, owners, previous })
+      } catch {
+        // Keep corrupt entries inert even if a legacy record is rewritten.
+        isolated.push(isQuarantined(item) ? item : { quarantined: item })
+      }
+    }
+    if (!entries.length && !items.every(isQuarantined)) throw Error()
+    return { entries, isolated }
   } catch {
     throw Error('插件记录损坏，已阻止加载。请检查本机备份。')
   }
+}
+
+function enabledPlugins(entries: Entry[], owner?: string) {
+  return entries.flatMap(({ plugin, status, owners }) => {
+    if (status !== 'enabled') return []
+    if (owner === undefined) return [plugin]
+    if (!plugin.permissions.includes('result.transfer')) return []
+    return owners === 'legacy' || owners.includes(owner) ? [plugin] : []
+  })
+}
+
+function unavailable(entries: Entry[], owner?: string) {
+  return blockedPlugins(enabledPlugins(entries, owner))
 }
 
 function compareVersion(a: string, b: string) {
@@ -107,7 +146,16 @@ export function open55(
   if (!company.trim()) throw Error('请选择公司。')
   const key = key55(company)
   const snapshot = storage.getItem(key)
-  const entries = restore(snapshot)
+  const { entries, isolated } = restore(snapshot)
+  const blocked = unavailable(entries)
+  function checkEnabled(next: Entry[], id: string) {
+    const failures = unavailable(next)
+    const reason = failures.get(id)
+    if (reason) throw Error(reason + '。请先检查依赖。')
+    for (const [dependent, issue] of failures)
+      if (!blocked.has(dependent))
+        throw Error('变更将使 ' + dependent + ' 不可用。' + issue + '，请先停用关联插件。')
+  }
   function fresh() {
     if (storage.getItem(key) !== snapshot) throw Error('插件状态已变更，请刷新并重新授权。')
   }
@@ -117,22 +165,28 @@ export function open55(
     if (!entry) throw Error('插件未安装。')
     return entry
   }
-  function save(next: Entry[]) {
-    if (next.length > maxItems) throw Error('每家公司最多安装 24 个插件。')
+  function save(next: Entry[], keep = isolated) {
+    if (next.length + keep.length > maxItems) throw Error('每家公司最多安装 24 个插件。')
     // Older clients must reject this revision instead of granting the tool
     // to every employee when they encounter the new allow-list.
-    const value = JSON.stringify({ revision: '2.' + uid(), items: next })
+    const value = JSON.stringify({ revision: '2.' + uid(), items: [...next, ...keep] })
     if (value.length > maxStorage) throw Error('插件与回退记录过多，请先卸载不用的插件。')
     fresh()
     try {
       storage.setItem(key, value)
-      if (typeof window !== 'undefined' && storage === window.localStorage)
-        window.dispatchEvent(new Event('consors:plugin-change'))
     } catch {
       throw Error('插件状态未保存，请检查本机存储空间和浏览器权限。')
     }
+    if (typeof window !== 'undefined' && storage === window.localStorage)
+      window.dispatchEvent(new Event('consors:plugin-change'))
   }
   function review(mode: Review, plugin: Plugin, old?: Entry) {
+    const previous = mode === '升级' ? old?.plugin : mode === '重新授权' ? old?.previous : undefined
+    const next: Entry[] = [
+      ...entries.filter((item) => item !== old),
+      { plugin, status: 'enabled', owners: [], previous },
+    ]
+    if (mode !== '已安装') checkEnabled(next, plugin.id)
     return {
       mode,
       plugin: definePlugin(plugin),
@@ -143,11 +197,7 @@ export function open55(
         fresh()
         if (mode === '已安装') return plugin.id
         if (approved !== true) throw Error('请先同意本版权限。')
-        const previous = mode === '升级' ? old?.plugin : mode === '重新授权' ? old?.previous : undefined
-        save([
-          ...entries.filter((item) => item !== old),
-          { plugin, status: 'enabled', owners: [], previous },
-        ])
+        save(next)
         return plugin.id
       },
     }
@@ -174,11 +224,15 @@ export function open55(
       throw Error('仅已启用且允许转交结果的插件可分配给员工。')
     if (!validOwners(roster) || !validOwners(owners) || owners.some((id) => !roster.includes(id)))
       throw Error('员工名单无效，请核对当前公司的在职员工。')
-    save(entries.map((item) => (item === current ? { ...item, owners: [...owners] } : item)))
+    const next = entries.map((item) => (item === current ? { ...item, owners: [...owners] } : item))
+    for (const owner of owners) {
+      const issue = unavailable(next, owner).get(id)
+      if (issue) throw Error('请先为相同员工授权依赖。' + issue)
+    }
+    save(next)
   }
   function change(id: string, action: Change55) {
     const current = get(id)
-    if (action === 'remove') return save(entries.filter((item) => item !== current))
     const status =
       action === 'revoke'
         ? 'revoked'
@@ -187,13 +241,24 @@ export function open55(
           : action === 'enable' && current.status === 'disabled'
             ? 'enabled'
             : undefined
-    if (!status) throw Error('无法切换当前状态。撤销授权后需重新检查并授权。')
-    const owners = status === 'revoked' ? [] : current.owners
-    save(entries.map((item) => (item === current ? { ...item, status, owners } : item)))
+    let next = entries.filter((item) => item !== current)
+    if (action !== 'remove') {
+      if (!status) throw Error('无法切换当前状态。撤销授权后需重新检查并授权。')
+      const owners = status === 'revoked' ? [] : current.owners
+      const changed: Entry = { ...current, status, owners }
+      next = entries.map((item) => item === current ? changed : item)
+    }
+    if (action === 'enable') checkEnabled(next, id)
+    const failed = unavailable(next)
+    save(next.map((item) => {
+      if (!failed.has(item.plugin.id) || blocked.has(item.plugin.id)) return item
+      return { ...item, status: 'disabled', owners: [] }
+    }))
   }
   function authorize(id: string, text: string, approved: boolean) {
     const { plugin, status } = get(id)
     if (status !== 'enabled') throw Error('插件已停用或撤权。')
+    if (blocked.has(id)) throw Error(blocked.get(id))
     if (approved !== true) throw Error('请先授权本次运行。')
     let used = false
     return function execute() {
@@ -223,7 +288,18 @@ export function open55(
       status,
       owners: owners === 'legacy' ? undefined : [...owners],
       previous: previous?.version,
+      blocked: blocked.get(plugin.id),
     })),
+    isolated: isolated.length,
+    clearIsolated(approved: boolean) {
+      if (approved !== true) throw Error('请先确认清除隔离记录。')
+      save(entries, [])
+    },
+    availableFor(owner: string) {
+      const eligible = enabledPlugins(entries, owner)
+      const failed = blockedPlugins(eligible)
+      return new Set(eligible.filter((plugin) => !failed.has(plugin.id)).map((plugin) => plugin.id))
+    },
     inspect,
     rollback,
     setOwners,

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { reloadApplications } from './bootstrap/open-apps.ts'
 import { options, services } from './bootstrap/services.ts'
 import { localHandler } from './bootstrap/handler.ts'
 import { httpListener } from './http/gateway.ts'
@@ -15,6 +16,8 @@ try {
   const opts = options(process.argv.slice(2), process.env)
   // This machine credential belongs to the gateway alone. Keep process.env
   // identity intact for local adapters, but never pass it to child processes.
+  const appsFile = process.env.CONSORS_OPEN_WORK_APPS_FILE
+  delete process.env.CONSORS_OPEN_WORK_APPS_FILE
   delete process.env.CONSORS_OPEN_WORK
   const { settings, only, tools, apiOnly } = opts
   const html = apiOnly ? null : await readFile(new URL('../../Consors.html', import.meta.url), 'utf8')
@@ -24,6 +27,19 @@ try {
     { headersTimeout: 10000, requestTimeout: 30000, connectionsCheckingInterval: 1000 },
     httpListener(localHandler(settings, html, fetch, duty, cloud, harness), settings),
   )
+  const apps = settings.openApps
+  if (apps && appsFile) {
+    const reload = () => {
+      try {
+        reloadApplications(apps, appsFile)
+        console.log('开放应用授权已更新。')
+      } catch {
+        console.error('开放应用授权更新失败，原授权仍有效。')
+      }
+    }
+    process.on('SIGHUP', reload)
+    server.once('close', () => process.off('SIGHUP', reload))
+  }
   server.maxConnections = 128
   server.timeout = 180000
   server.once('close', close)

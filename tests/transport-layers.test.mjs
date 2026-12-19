@@ -58,7 +58,7 @@ test('传输边界 · 只开放网页接口，禁止任意地址、节点和回�
     credentials: 'include',
   }
   for (const [key, path] of Object.entries(api)) {
-    if (['worker', 'webhook', 'openWork', 'agentRuntime'].includes(key)) continue
+    if (['worker', 'webhook', 'openWork', 'openApps', 'agentRuntime'].includes(key)) continue
     await http.post(key, payload, signal, '离线')
     const call = calls.at(-1)
     assert.equal(call.path, path)
@@ -79,7 +79,7 @@ test('传输边界 · 只开放网页接口，禁止任意地址、节点和回�
   for (const other of [
     'worker',
     'webhook',
-    'openWork',
+    'openWork', 'openApps',
     'agentRuntime',
     'constructor',
     '__proto__',

@@ -1,4 +1,5 @@
-import type { WorkState, WorkTask, ToolCall, ToolDefinition } from './domain/types.ts'
+import type { WorkState, WorkTask, ToolCall, ToolDefinition, Employee, Grant } from './domain/types.ts'
+import { sandboxConnector } from '../../../../shared/contracts/sandbox.ts'
 import type { EmployeeKernel, Sessions, ToolProvider } from './application/ports.ts'
 import type { Transport, DecisionModelAdapter, ModelSettings, DutyPort } from './model-ports.ts'
 import type { EmployeeStore } from './application/employee-store.ts'
@@ -24,6 +25,8 @@ import { experienceScope, readExperience } from './application/experience-comman
 import { experienceTools, executeExperience } from './application/experience-tools.ts'
 import { executeRework, reworkTools } from './application/rework-tools.ts'
 import { executeMemory, memoryTools, readMemory } from './application/memory-tools.ts'
+import { knowledgeProvider, readKnowledge } from './application/knowledge-tools.ts'
+import { knowledgeReader } from '../knowledge/adapters/sqlite.ts'
 import { toolDirectory } from './application/tool-directory.ts'
 import { decideTurn } from './planner.ts'
 import { openEmployeeRepository } from './repository.ts'
@@ -50,7 +53,7 @@ export interface HarnessOptions {
   correlate?: Parameters<typeof workStatusReader>[2]
 }
 
-const view = (s: WorkState, t: WorkTask) => ({ ...s, grants: rootOf(s, t)?.grants ?? [] })
+const checkGrants: (items: unknown, members: Employee[]) => asserts items is Grant[] = validateGrants
 export function openHarness({
   path,
   settings,
@@ -64,6 +67,17 @@ export function openHarness({
   kernel,
   correlate,
 }: HarnessOptions) {
+  function eligible(grant: Grant) {
+    if (grant.kind !== 'mcp' || grant.item.connector !== sandboxConnector) return true
+    try {
+      mcpBinding(grant.item, env)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const view = (s: WorkState, t: WorkTask) =>
+    ({ ...s, grants: rootOf(s, t)?.grants?.filter(eligible) ?? [] })
   const store = providedStore ?? openStore(path)
   const sessions = providedSessions ?? (store.sessionStore && createSessions(store.sessionStore))
   let closed = false,
@@ -75,7 +89,9 @@ export function openHarness({
   // Before acceptance even registration must not open memory, employee
   // experience, other assignments or extension definitions.
   const incoming = toolDirectory([messages])
+  const library = env.CONSORS_KNOWLEDGE_DB ? knowledgeReader(env.CONSORS_KNOWLEDGE_DB) : undefined
   const directory = toolDirectory([
+    ...(library ? [knowledgeProvider(library)] : []),
     {
       list: (s, t) => grantedTools(view(s, t), t),
       execute: (s, t, call, opts) =>
@@ -124,7 +140,7 @@ export function openHarness({
       (g) => g.kind === 'mcp' && g.owners.includes(task.owner) && grantedToolName(g) === tool.name,
     )
     if (grant?.kind !== 'mcp') throw Error('授权已失效。')
-    return hash([value, mcpBinding(grant.item, env)])
+    return hash([value, mcpBinding(grant.item, env, call.args)])
   }
   const decide = budgetedDecision({
     store,
@@ -134,6 +150,7 @@ export function openHarness({
     choose: (input) => decideTurn({ ...input, modelAdapter }),
     readExperience: (input) => readExperience(store.experience, input),
     readMemory: (input) => readMemory(store.memory, input),
+    readKnowledge: library && ((input) => readKnowledge(library, input)),
   })
   const runtime = createEmployeeScheduler({
     store,
@@ -164,7 +181,10 @@ export function openHarness({
     available: () => !closed && !failed,
     policy: {
       validAgent,
-      validateGrants,
+      validateGrants(items: unknown, members: Employee[]): asserts items is Grant[] {
+        checkGrants(items, members)
+        if (!items.every(eligible)) throw Error('请先由管理员启用员工沙箱并核对工具版本和允许站点。')
+      },
       route: (e) => routeBinding(settings, e),
     },
     snapshot: (s, key) =>

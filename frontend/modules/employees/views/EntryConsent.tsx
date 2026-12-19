@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import type { Company } from '../../../../shared/domain/office/model'
 import { uid } from '../../../../shared/domain/office/journal'
+import { pluginSelectionIssue } from '../../tools/application/plugins'
 import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
@@ -134,6 +135,8 @@ function Consent(props: Props & { scope: string }) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 24)
       return '决策上限应为 1 至 24 的整数。'
     if (grants.length > 16) return '每单最多选择 16 项工具。'
+    const dependencyIssue = pluginSelectionIssue(grants)
+    if (dependencyIssue) return dependencyIssue
     const target = ['chat', 'meeting', 'revision', 'schedule'].includes(origin.kind)
       ? origin.id
       : undefined

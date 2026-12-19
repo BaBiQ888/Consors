@@ -7,6 +7,7 @@ import {
   orderEnded,
 } from '../../../../shared/contracts/work-order'
 import { profileOf } from '../../../../shared/domain/employees/agent'
+import { sandboxConnector, sandboxItems } from '../../../../shared/contracts/sandbox'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'
 import { key55, open55 } from '../../tools/application/plugins'
@@ -342,11 +343,12 @@ export const active68 = (c: Company) => c.staff.filter((s) => !c.m17?.suspended.
 export function person68(s: Company['staff'][number]) {
   return { id: s.id, name: s.name, role: s.role, profile: profileOf(s) }
 }
-export function imported69(c: Company) {
+export function imported69(c: Company, sandbox = false) {
   const staff = active68(c).map((s) => s.id)
   const m14 = (c.m14?.installed ?? []).flatMap((g) => {
     const kind = g.item.type
     if (g.issuer !== c.id || !(kind === 'mcp' || kind === 'skill')) return []
+    if (g.item.type === 'mcp' && g.item.connector === sandboxConnector) return []
     return [
       {
         kind,
@@ -357,20 +359,34 @@ export function imported69(c: Company) {
       },
     ]
   })
-  const plugins = open55(c.id)
-    .entries.filter(
-      (e) => e.status === 'enabled' && e.plugin.permissions.includes('result.transfer'),
-    )
-    .map(({ plugin, owners }) => ({
+  const local = sandbox ? sandboxItems.map((item) => ({
+    kind: item.type,
+    id: 'mcp:' + item.id,
+    owners: staff,
+    item,
+    about: item.about,
+  })) : []
+  let center: ReturnType<typeof open55>
+  try {
+    center = open55(c.id)
+  } catch {
+    // An unreadable local plugin shelf must not suppress unrelated grants.
+    return [...m14, ...local]
+  }
+  const available = new Map(staff.map((id) => [id, center.availableFor(id)]))
+  const plugins = center.entries
+    .filter((e) => e.status === 'enabled' && !e.blocked && e.plugin.permissions.includes('result.transfer'))
+    .map(({ plugin }) => ({
       kind: 'plugin' as const,
       id: 'plugin:' + plugin.id,
       item: plugin,
-      // Legacy installations let the user pick any active employee on each
-      // order. An explicitly empty list on a newer installation grants nobody.
-      owners: owners === undefined ? staff : staff.filter((id) => owners.includes(id)),
-      about: 'v' + plugin.version + ' · 对本单原文执行本地文本处理，结果交给员工。',
+      owners: staff.filter((id) => available.get(id)?.has(plugin.id)),
+      about: 'v' + plugin.version + ' · 对本单原文执行本地文本处理，结果交给员工。' +
+        (plugin.api === 2 && plugin.dependencies.length
+          ? '请为该员工一并勾选依赖 ' + plugin.dependencies.map((d) => d.id + ' v' + d.version).join('、')
+          : ''),
     }))
-  return [...m14, ...plugins.filter((g) => g.owners.length > 0)]
+  return [...m14, ...plugins.filter((g) => g.owners.length > 0), ...local]
 }
 // Only for in-memory comparison. Definition text never enters a DOM key.
 export function toolSelectionKey(tools: ReturnType<typeof imported69>) {

@@ -4,6 +4,7 @@ import { record } from '../../../../../shared/contracts/agent-runtime.ts'
 import { openWorkCommands } from './open-work.ts'
 import { acceptDelivery } from '../domain/delivery-review.ts'
 import { checkEntryStop, readEntry } from './entry.ts'
+import { deviceWork, type CardVersions } from './device-work.ts'
 import { entryFeedback } from './entry-feedback.ts'
 import { wakeCommand } from './wake-queue.ts'
 import { memoryCommand } from './memory-commands.ts'
@@ -28,6 +29,7 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
   readonly openWork: ReturnType<typeof openWorkCommands>
 
   readonly #services: CommandServices
+  readonly #deviceVersions: CardVersions = new Map()
 
   constructor(services: CommandServices) {
     this.#services = services
@@ -54,6 +56,8 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
     const submitting = ['submit', 'continue', 'rework'].includes(raw.op)
     const d = submitting || raw.op === 'restrict' ? structuredClone(raw) : raw
     const key = JSON.stringify([d.client, d.company])
+    if (['deviceCandidates', 'deviceCheck', 'deviceCard', 'deviceConfirm', 'deviceEvidence'].includes(d.op))
+      return deviceWork(this.#services, this.#persist, this.#deviceVersions, key, d)
     if (d.op === 'workStatus') return readStatus(key, d)
     if (d.op === 'entry') return readEntry(store, key, d)
     if (d.op === 'entryWait' || d.op === 'entryEvidence')

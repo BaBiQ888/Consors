@@ -7,6 +7,7 @@ export type RuntimeSource = typeof runtimeSources[number]
 const operations = {
   duty: ['sync', 'submit', 'stop', 'resume', 'bill', 'limit', 'schedule', 'team'],
   harness: [
+    'deviceCandidates', 'deviceShare',
     'workStatus', 'entry', 'entryWait', 'entryEvidence', 'read', 'sessions', 'record', 'preference', 'memory', 'memoryIndex',
     'saveMemory', 'forgetMemory', 'experience', 'remember', 'forget', 'submit', 'continue',
     'rework', 'acceptDelivery', 'restrict', 'stop', 'confirm', 'wake', 'revoke', 'resolve', 'remove',

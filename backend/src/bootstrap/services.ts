@@ -1,6 +1,7 @@
 import type { Environment } from '../providers/model-routes.ts'
 import type { CommandService } from '../modules/runtime/commands.ts'
 import type { GatewaySettings, CloudService, Harness } from '../application/gateway-ports.ts'
+import { openApplications } from './open-apps.ts'
 import { openWorkSettings } from '../application/open-work.ts'
 import { runtimeEntries } from '../modules/runtime/commands.ts'
 import { config } from '../providers/settings.ts'
@@ -22,6 +23,8 @@ export function options(argv: string[], env: Environment) {
   if (!only) settings.runtimeEntries = runtimeEntries(env.CONSORS_RUNTIME_ENTRIES)
   if (!only && env.CONSORS_OPEN_WORK)
     settings.openWork = openWorkSettings(env.CONSORS_OPEN_WORK, settings.model)
+  if (!only && env.CONSORS_OPEN_WORK_APPS_FILE)
+    settings.openApps = openApplications(settings, env.CONSORS_OPEN_WORK_APPS_FILE)
   settings.localAdapters = tools
   return { only, apiOnly, tools, settings }
 }
@@ -29,13 +32,15 @@ export function options(argv: string[], env: Environment) {
 export async function services({ only, tools, settings }: ReturnType<typeof options>, env: NodeJS.ProcessEnv, dir: string) {
   // Embedders can supply their own environment. Do not mutate it or retain
   // the gateway grant in tools, billing or employee service closures.
-  if (Object.hasOwn(env, 'CONSORS_OPEN_WORK')) {
+  if (Object.hasOwn(env, 'CONSORS_OPEN_WORK') || Object.hasOwn(env, 'CONSORS_OPEN_WORK_APPS_FILE')) {
     env = { ...env }
     delete env.CONSORS_OPEN_WORK
+    delete env.CONSORS_OPEN_WORK_APPS_FILE
   }
-  if (settings.openWork) {
+  if (settings.openWork || settings.openApps) {
     settings = { ...settings }
     delete settings.openWork
+    delete settings.openApps
   }
   const { own, close } = lifecycle()
   const domain = only ? 'hosted' : 'cloud'

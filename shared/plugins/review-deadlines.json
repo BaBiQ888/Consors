@@ -1,0 +1,20 @@
+{
+  "api": 2,
+  "id": "sample.deadlines",
+  "name": "售后时限复核",
+  "version": "1.0.0",
+  "dependencies": [{ "id": "sample.aftercare", "version": "1.0.0" }],
+  "cost": { "currency": "USD", "perRunMicros": 0 },
+  "permissions": ["selection.read", "result.transfer"],
+  "steps": [
+    { "op": "keepAny", "words": ["退货", "退款", "保修", "换货"] },
+    { "op": "keepAny", "words": ["天", "日", "小时", "年", "月"] },
+    { "op": "unique" }
+  ],
+  "tests": [
+    {
+      "input": "下周一发货。\n签收后七天可退货。\n定制商品不退款。\n保修一年。",
+      "expected": "签收后七天可退货。\n保修一年。"
+    }
+  ]
+}

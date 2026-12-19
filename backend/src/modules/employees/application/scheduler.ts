@@ -191,6 +191,7 @@ export class EmployeeScheduler implements SchedulerPort {
     const approved = !external || (signed && task.phase === 'approval' && task.pending?.signature === signed)
     if (!approved) throw Error('工具、授权或参数已变化，无法执行。')
     let truncated = false
+    let takeover = false
     task.phase = 'running'
     task.updated = Math.max(task.updated, Date.now())
     task.pending = external ? { ...call, external: true } : call
@@ -207,7 +208,9 @@ export class EmployeeScheduler implements SchedulerPort {
           onTruncate: () => { truncated = true },
           approved: external && approved,
           current: () => current(),
-          ...(call.name === recallMemory ? { space: spaceOf(key) } : {}),
+          ...(external ? { requestTakeover: () => { takeover = true } } : {}),
+          ...(external || call.name === recallMemory || call.name === 'search_knowledge'
+            ? { space: spaceOf(key) } : {}),
         })
       },
       (fresh, liveTask, value, err, valid) => {
@@ -220,7 +223,9 @@ export class EmployeeScheduler implements SchedulerPort {
             err ? toolErrorCode(err) : 'TOOL_OUTPUT')
         else {
           this.#observe(liveTask, call, value, tool, 'OK', truncated)
-          if (external) automaticWake(fresh, liveTask, 'approval')
+          if (takeover) this.#complete(fresh, liveTask,
+            '已关闭匿名浏览器。请本人在动态浏览器的专用窗口完成敏感步骤，仅将核对后的非敏感资料用于续办。')
+          else if (external) automaticWake(fresh, liveTask, 'approval')
         }
         this.#save(key, fresh)
       },

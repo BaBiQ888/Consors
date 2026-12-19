@@ -11,7 +11,7 @@ const maxActive = 32
 const maxReserved = 64 * 1024 * 1024
 
 function reject(res: ServerResponse, status: number, error: string) {
-  const open = res.req?.url === api.openWork
+  const open = res.req?.url === api.openWork || res.req?.url === api.openApps
   if (open && status === 500) status = 503
   res.writeHead(status, {
     Connection: 'close',
@@ -29,7 +29,7 @@ export function httpListener(handler: (req: Request) => Promise<Response>, setti
     if (!req.url || !allowsRequest(req.method, req.url, settings.cloudOnly))
       return reject(res, 404, '接口不存在')
     // Node coalesces or discards duplicate credentials when building headers.
-    if (req.url === api.openWork && (req.headersDistinct?.authorization?.length ?? 0) > 1)
+    if ((req.url === api.openWork || req.url === api.openApps) && (req.headersDistinct?.authorization?.length ?? 0) > 1)
       return reject(res, 403, '此请求未获授权。')
     const limit = byteLimit(req.url)
     if (!limit) return reject(res, 404, '接口不存在')

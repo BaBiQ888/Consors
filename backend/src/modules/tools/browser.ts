@@ -349,7 +349,7 @@ async function setupRoute(
   })
 }
 
-async function snapshot(s: Session) {
+async function snapshot(s: Session, employee = false) {
   const page = s.page
   ensure(page)
   if (s.site === 'demo') {
@@ -363,6 +363,12 @@ async function snapshot(s: Session) {
   }
   const url = approved(page.url(), [new URL(s.site).origin])
   ensure(url, '页面离开允许范围，已结束会话。')
+  if (employee && await page.locator(
+    'input[type=password],input[autocomplete="one-time-code"],input[autocomplete^="cc-"]',
+  ).count() > 0) {
+    return { kind: 'web' as const, origin: url.origin, url: url.href,
+      title: '', text: '', labels: [], takeover: true }
+  }
   s.address = url.href
   const choices: Control[] = []
   const labels = []
@@ -519,10 +525,11 @@ class DynamicBrowserService {
       clearTimeout(s.timer)
       if (s.ticket) this.#sessions.delete(s.ticket)
       s.lifecycle.abort()
-      if (s.browser) await s.browser.close().catch(() => {})
+      if (s.browser) return s.browser.close().then(() => true, () => false)
     }
+    return true
   }
-  async #start(s: Session, signal: AbortSignal) {
+  async #start(s: Session, signal: AbortSignal, employee: boolean) {
     const { load, env, dns, request } = this.#options
     const { chromium, path } = load(env)
     // Playwright starts a temporary profile. No system browser data, host
@@ -572,9 +579,9 @@ class DynamicBrowserService {
       waitUntil: 'domcontentloaded',
       timeout: 9800,
     })
-    return snapshot(s)
+    return snapshot(s, employee)
   }
-  async handle(cmd: unknown, abort?: AbortSignal) {
+  async handle(cmd: unknown, abort?: AbortSignal, employee = false) {
     const { load, env, ttl } = this.#options
     validate(cmd)
     if (cmd.action === 'status') {
@@ -616,7 +623,8 @@ class DynamicBrowserService {
       clearTimeout(s.timer)
       this.#sessions.delete(cmd.session)
       if (cmd.action === 'close') {
-        await this.#dispose(s)
+        const closed = await this.#dispose(s)
+        ensure(closed, '无法确认浏览器已关闭，请本人核对。')
         return { closed: true }
       }
     }
@@ -628,7 +636,7 @@ class DynamicBrowserService {
         cancel = () => reject(new Problem('浏览器已停止或等待超时，会话已关闭。'))
         signal.addEventListener('abort', cancel, { once: true })
       })
-      const view = await Promise.race([open ? this.#start(s, signal) : interact(s, cmd), stopped])
+      const view = await Promise.race([open ? this.#start(s, signal, employee) : interact(s, cmd), stopped])
       signal.throwIfAborted()
       s.ticket = randomBytes(24).toString('hex')
       this.#sessions.set(s.ticket, s)

@@ -11,6 +11,7 @@ import {
   maxInputLength,
   maxPackageBytes,
   open55,
+  pluginMarket,
   permissions55,
   status55,
   type Center55,
@@ -51,8 +52,14 @@ function Manifest({
         {plugin.name} · v{plugin.version}
       </strong>
       <p className="ws-muted">
-        {plugin.id} · API 1 · 已通过 {plugin.tests.length} 项包内自检
+        {plugin.id} · API {plugin.api} · 已通过 {plugin.tests.length} 项包内自检 · 本地免费
       </p>
+      {plugin.api === 2 && (
+        <p className="ws-muted">
+          每次 {plugin.cost.perRunMicros} 微美元 · 依赖
+          {plugin.dependencies.map((d) => d.id + ' v' + d.version).join('、') || '无'}
+        </p>
+      )}
       <ol>
         {plugin.steps.map((step, i) => (
           <li key={i}>
@@ -134,6 +141,10 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   const plugin = active?.plugin
   const roster = (c.staff ?? []).filter((p) => !c.m17?.suspended.includes(p.id))
   const [source, write] = useState('')
+  const [query, search] = useState('')
+  const [discard, confirmDiscard] = useState(false)
+  const offers = pluginMarket.filter(({ plugin }) =>
+    (plugin.name + ' ' + plugin.id).includes(query.trim().toLowerCase()))
   const [editing, edit] = useState(false)
   const [review, show] = useState<Inspection>()
   const [agreed, agree] = useState(false)
@@ -156,6 +167,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   function clear() {
     authorize(undefined)
     display(undefined)
+    confirmDiscard(false)
     remove(false)
     warn('')
     say('')
@@ -268,6 +280,55 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
         <p className="ws-muted">
           本地按行处理选定文本或获准的工作单资料。插件无法联网、访问本机文件或执行脚本。请核对来源与筛选规则，包内自检无法验证作者身份。
         </p>
+        {center.isolated > 0 && (
+          <div className="ws-row">
+            <span role="alert">已隔离 {center.isolated} 条损坏或重名记录。清除前请确认有本机备份。</span>
+            <label>
+              <input type="checkbox" checked={discard} onChange={(e) => confirmDiscard(e.target.checked)} />
+              确认永久移除隔离记录
+            </label>
+            <button className="ws-btn" disabled={!discard} onClick={() => attempt(() => {
+              center.clearIsolated(discard)
+              sync(id, '已清除隔离记录。')
+            })}>清除隔离记录</button>
+          </div>
+        )}
+        <details>
+          <summary>本地插件市场 · {pluginMarket.length} 个内置示例</summary>
+          <div className="ws-stack">
+            <label className="ws-field">
+              搜索插件
+              <input value={query} placeholder="名称或标识" onChange={(e) => search(e.target.value)} />
+            </label>
+            <p className="ws-muted">
+              所有插件均在本机免费执行。模型费用另计。依赖须逐个安装并授权，插件不能自动调用其他工具。
+            </p>
+            {!offers.length && <span role="status">没有匹配的插件。</span>}
+            {offers.map(({ plugin: offer, source: manifest }) => {
+              const installed = center.entries.find((item) => item.plugin.id === offer.id)
+              return (
+                <div className="ws-stack" key={offer.id}>
+                  <strong>{offer.name} · v{offer.version} · API {offer.api}</strong>
+                  <span className="ws-muted">
+                    {offer.id} · {offer.permissions.map((p) => permissions55[p]).join('、')}
+                    {offer.api === 2 && offer.dependencies.map((d) => ' · 依赖 ' + d.id + ' v' + d.version).join('')}
+                  </span>
+                  <div className="ws-row">
+                    <button className="ws-btn" onClick={() => attempt(() => {
+                      draft(manifest)
+                      show(center.inspect(manifest))
+                    })}>
+                      检查「{offer.name}」
+                    </button>
+                    <span className="ws-muted">
+                      {installed ? status55[installed.status] + ' v' + installed.plugin.version : '未安装'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </details>
         <div className="ws-row">
           <button className="ws-btn" onClick={() => draft(example55)}>
             载入售后插件
@@ -303,7 +364,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                   rows={6}
                   value={source}
                   onChange={(e) => draft(e.target.value)}
-                  placeholder="粘贴 API 1 插件，或先载入售后插件查看格式"
+                  placeholder="粘贴 API 1 或 2 插件，或在本地市场选择示例"
                 />
               </label>
             )}
@@ -423,7 +484,12 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
               ))}
             </select>
             <Manifest plugin={plugin} />
-            {active.status === 'enabled' && plugin.permissions.includes('result.transfer') && !removing && (
+            {active.blocked && <p role="alert">{active.blocked}。此插件暂不可用。</p>}
+            {center.entries.some((e) => e.status === 'enabled' && e.plugin.api === 2 &&
+              e.plugin.dependencies.some((dep) => dep.id === plugin.id)) && (
+              <p className="ws-muted">停用、撤权或卸载将同步停用依赖此版本的插件并清空关联插件员工名单。</p>
+            )}
+            {active.status === 'enabled' && !active.blocked && plugin.permissions.includes('result.transfer') && !removing && (
               <WorkAccess
                 key={JSON.stringify([plugin.id, plugin.version, active.owners, roster.map((p) => p.id)])}
                 roster={roster}
@@ -549,7 +615,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
               请提供 1 至 64,000 字的非空文本。
             </p>
           )}
-          {!editing && active?.status === 'enabled' && plugin && !removing ? (
+          {!editing && active?.status === 'enabled' && !active.blocked && plugin && !removing ? (
             <>
               <label>
                 <input

@@ -1,6 +1,7 @@
 import { record } from '../../../shared/contracts/agent-runtime.ts'
 import type { Actions, ActionSet, GatewayDependencies } from './gateway-ports.ts'
 import { openWorkAction } from './open-work.ts'
+import { deviceWorkGateway } from './device-work.ts'
 import { runtimeCommands } from '../modules/runtime/commands.ts'
 
 // Assemble only operations the process actually owns. A cloud-only instance
@@ -18,8 +19,9 @@ export function bindActions(
   { directGenerator, localTools }: Adapters,
 ): ActionSet {
   const handlers: Actions = {}
-  if (cloud) {
-    handlers.cloud = (data) => cloud.request(data)
+  const devices = cloud && deviceWorkGateway(cloud, settings.cloudOnly || !duty ? undefined : harness)
+  if (cloud && devices) {
+    handlers.cloud = devices.cloud
     if (typeof cloud.worker === 'function') handlers.worker = (data) => cloud.worker(data)
     if (typeof cloud.webhook === 'function')
       handlers.webhook = async (data) => {
@@ -36,9 +38,12 @@ export function bindActions(
     handlers.generate = direct.run
     return { handlers, generating: direct.isBusy }
   }
+  const apps = settings.openApps
+  if (apps && typeof harness?.openWork === 'function')
+    handlers.openApps = (data, signal, grant) => apps.run(harness, data, signal, grant)
   if (settings.openWork && typeof harness?.openWork === 'function')
     handlers.openWork = openWorkAction(settings.openWork, harness)
-  Object.assign(handlers, runtimeCommands(duty, harness, settings.runtimeEntries),
+  Object.assign(handlers, runtimeCommands(duty, devices?.local ?? harness, settings.runtimeEntries),
     localTools(transport), { market: verifyMarket })
   return { handlers }
 }

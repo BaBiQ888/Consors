@@ -1,3 +1,4 @@
+import { knowledgeConcepts as concepts } from '../../../../shared/contracts/knowledge'
 import type { Company } from '../../../../shared/domain/office/model'
 import { profileOf, validateAccess } from '../../../../shared/domain/employees/agent'
 import {
@@ -13,63 +14,6 @@ import {
   type Excerpt,
   type Search,
 } from '../../../../shared/domain/knowledge/library'
-
-// Offline concept dimensions. These names are exposed in the result inspector.
-// Phrases augment, but never replace, the original literal text and its offsets.
-const dictionary: string[][] = [
-  ['退款', '退钱', '退费', '退回款项', '返还货款', '退还费用', 'refund', 'reimbursement'],
-  ['退货', '退换货', '商品退回', '退回商品', 'return goods'],
-  ['发货', '出库', '寄出', '发出货物', '配送', '快递', '寄送', '物流', 'shipping', 'delivery'],
-  [
-    '费用',
-    '开支',
-    '花费',
-    '成本',
-    '资费',
-    '计价',
-    '收费',
-    '价格',
-    '报价',
-    '定价',
-    '多少钱',
-    'price',
-    'cost',
-    'pricing',
-  ],
-  ['折扣', '优惠', '打折', '满减', '减免', 'discount'],
-  ['客户', '客人', '顾客', '买家', '消费者', 'customer', 'client'],
-  ['审批', '批准', '同意', '核准', '审核', '审查', '复核', '签字', 'approval', 'review'],
-  ['授权', '许可', '允许', '权限', '准许', 'permission', 'consent'],
-  ['公开', '发布', '上线', '刊登', '对外披露', '发表', 'publish', 'release'],
-  ['故障', '异常', '报错', '宕机', '出错', '不可用', '中断', 'outage', 'failure', 'error'],
-  ['回滚', '回退', '恢复旧版', '恢复上一版', '撤回版本', 'rollback', 'revert'],
-  ['期限', '截止', '到期', '最晚', '交期', '最后期限', 'deadline', 'due date'],
-  ['取消', '终止', '撤销', '关闭订阅', '退订', 'cancel', 'unsubscribe'],
-  ['合同', '协议', '合约', '契约', 'agreement', 'contract'],
-  ['差旅', '出差', '商务旅行', 'business trip'],
-  ['报销', '费用报支', '核销费用', '报账', 'expense claim'],
-  ['发票', '开票', '票据', 'invoice'],
-  ['假期', '休假', '请假', '年假', '调休', 'vacation', 'leave'],
-  ['入职', '新人报到', '新员工', '新同事', 'onboarding'],
-  ['薪资', '薪水', '工资', '薪酬', 'salary', 'payroll'],
-  ['会议', '开会', '例会', '讨论会', 'meeting'],
-  ['备份', '副本', '存档', '归档', 'backup', 'archive'],
-  ['保密', '隐私', '敏感信息', '机密', 'privacy', 'confidential'],
-  ['账号', '账户', '登录名', '用户名', 'account'],
-  ['密码', '口令', '密钥', 'password', 'credential'],
-  ['引语', '引述', '引用', '原话', 'quote'],
-  ['维护', '保修', '维修', '售后', '修理', 'warranty'],
-  ['库存', '存货', '余量', '备货', 'inventory', 'stock'],
-  ['培训', '训练', '学习课程', '训练营', 'training'],
-  ['负责人', '对接人', '联系人', '经办人', '联络人', 'contact', 'owner'],
-]
-const concepts = dictionary.map(([label, ...rest]) => ({
-  label,
-  pattern: new RegExp(
-    [label, ...rest].map((t) => (/^[a-z]/.test(t) ? '\\b' + t + '\\b' : t)).join('|'),
-    'i',
-  ),
-}))
 
 type Sparse = Map<string, number>
 function features(text: string, terms?: string[]) {

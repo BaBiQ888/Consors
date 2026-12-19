@@ -13,6 +13,8 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import CloudRun from './CloudRun'
+import DeviceWork from './DeviceWork'
+import { hosted } from '../application/duty'
 import M31Merge, { type Compare } from './SyncMerge'
 import { planMerge } from '../application/sync'
 import type { Company } from '../../../../shared/domain/office/model'
@@ -596,6 +598,10 @@ export default function M22Panel({ c, importSnapshot, notify, canWrite }: Module
         <p role="status" className="m22-status">
           {message}
         </p>
+      )}
+      {account && hosted() && (
+        <DeviceWork key={account.session + c.id} account={account} company={c.id}
+          disabled={locked} canWrite={canWrite} />
       )}
       {account && devices && (
         <section className="ws-card ws-stack" aria-label="账号登录记录">

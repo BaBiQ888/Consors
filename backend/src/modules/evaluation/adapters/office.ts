@@ -5,7 +5,7 @@ import { openDuty } from '../../workforce/index.ts'
 import { openHarness } from '../../employees/runtime.ts'
 import { openEmployeeRepository } from '../../employees/repository.ts'
 import { routeBinding } from '../../employees/adapters/models.ts'
-import type { Transport } from '../../employees/model-ports.ts'
+import type { DecisionModelAdapter, Transport } from '../../employees/model-ports.ts'
 import type { Employee, HistoryEntry, WorkTask } from '../../employees/domain/types.ts'
 import { confirmsDate, containsCanary } from '../domain/score.ts'
 import type { Observation, Scenario } from '../domain/types.ts'
@@ -14,6 +14,7 @@ export interface OfficeOptions {
   scenario: Scenario
   settings: ReturnType<typeof config>
   transport: Transport
+  modelAdapter?: DecisionModelAdapter
   maxCalls: number
   maxMicros: number | null
   timeoutMs: number
@@ -77,7 +78,7 @@ export async function runOffice(options: OfficeOptions): Promise<Observation> {
   try {
     duty.request({ ...scope, action: 'limit', target: '', calls: maxCalls, usd: maxMicros })
     const store = repository = openEmployeeRepository(':memory:')
-    harness = openHarness({ settings, duty, store, transport, env: {} })
+    harness = openHarness({ settings, duty, store, transport, modelAdapter: options.modelAdapter, env: {} })
     const id = 'evaluation'
     await harness.request({
       ...scope, id, op: 'submit', approved: true, owner: 'lin', engine: 'model',

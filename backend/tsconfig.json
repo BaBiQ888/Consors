@@ -25,7 +25,9 @@
     "../shared/contracts/work-status.ts",
     "../shared/contracts/experience.ts",
     "../shared/contracts/session.ts",
+    "../shared/contracts/sandbox.ts",
     "../shared/contracts/memory.ts",
+    "../shared/contracts/knowledge.ts",
     "../shared/contracts/work-order.ts"
   ],
   "exclude": [

@@ -35,6 +35,8 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
   assert.throws(() => inspect('shared/a.ts', "localStorage.getItem('test')"), /浏览器存档/)
   assert.throws(() => inspect('shared/a.ts', "fetch('example')"), /网络请求/)
   assert.throws(() => inspect('frontend/a.ts', "fetch('/api/duty')"), /接口常量/)
+  assert.throws(() => inspect('sdk/app.mjs', "fetch('/api/duty')"), /开放工作接口/)
+  assert.deepEqual([...inspect('sdk/app.mjs', "fetch('/api/v2/work')").used], ['openApps'])
   assert.doesNotThrow(() =>
     inspect(
       'frontend/infrastructure/transport/http.ts',
@@ -45,7 +47,7 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
 test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
   const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
   const entries = Object.entries(catalog.modules)
-  assert.ok(entries.length >= 94)
+  assert.ok(entries.length >= 101)
   assert.deepEqual(catalog.modules['M79.5'].criteria, ['A113', 'A114', 'A115'])
   assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
   assert.deepEqual(catalog.modules.M76.criteria, ['A101', 'A102', 'A103'])
@@ -69,6 +71,13 @@ test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位�
     for (const a of m.criteria) assert.equal(catalog.evidence[a].id, id)
   }
   const scan = graph()
+  assert.deepEqual(catalog.modules.M100.criteria, ['A174', 'A175', 'A176'])
+  assert.deepEqual(catalog.modules.M99.criteria, ['A171', 'A172', 'A173'])
+  assert.deepEqual(catalog.modules.M98.criteria, ['A168', 'A169', 'A170'])
+  assert.deepEqual(catalog.modules.M97.criteria, ['A165', 'A166', 'A167'])
+  assert.deepEqual(catalog.modules.M96.criteria, ['A162', 'A163', 'A164'])
+  assert.deepEqual(catalog.modules.M95.criteria, ['A159', 'A160', 'A161'])
+  assert.deepEqual(catalog.modules.M94.criteria, ['A156', 'A157', 'A158'])
   assert.deepEqual(catalog.modules.M93.criteria, ['A153', 'A154', 'A155'])
   assert.deepEqual(catalog.modules.M92.criteria, ['A151', 'A152'])
   assert.deepEqual(catalog.modules.M91.criteria, ['A149', 'A150'])
@@ -147,7 +156,7 @@ test('架构 · 实际 HTTP 监听覆盖页面接口，独立站拒绝本机工�
   assert.deepEqual([...stationPaths].sort(), ['/', api.cloud, api.worker, api.webhook].sort())
   for (const path of Object.values(api)) {
     if ([api.worker, api.webhook].includes(path)) continue
-    assert.equal((await office(path)).status, [api.generate, api.openWork].includes(path) ? 404 : 403, path)
+    assert.equal((await office(path)).status, [api.generate, api.openWork, api.openApps].includes(path) ? 404 : 403, path)
     if (path === api.generate || path === api.duty) {
       assert.equal((await basic(path)).status, path === api.generate ? 403 : 404, path)
     }

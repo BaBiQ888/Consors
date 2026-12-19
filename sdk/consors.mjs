@@ -1,4 +1,4 @@
-// Node ESM v1. No dependency on the platform's source tree or model provider.
+// Node ESM v1 and v2. No dependency on the platform's source tree or model provider.
 import { setTimeout as delay } from 'node:timers/promises'
 
 const fields = {
@@ -55,10 +55,26 @@ function command(op, params) {
   return data
 }
 
-function unpack(data, { op, id: task, ifRevision }) {
+function unpack(data, { op, id: task, ifRevision }, identity) {
   const r = data?.receipt
   const check = (ok) => valid(ok, 'INVALID_RESPONSE')
-  check(data?.version === 1 && record(r))
+  check(data?.version === (identity ? 2 : 1) && record(r))
+  if (identity) {
+    check(data.app === identity.app && data.owner === identity.owner)
+    if (op === 'capabilities') check(r.app === identity.app && r.owner === identity.owner)
+    if (op === 'status' && !r.unchanged) check(r.owner === identity.owner)
+    if (op === 'audit') {
+      check(Array.isArray(r.entries) && r.entries.length <= 64)
+      for (const entry of r.entries) {
+        check(record(entry) && Object.keys(entry).every(k => ['at', 'work', 'op', 'outcome'].includes(k)) &&
+          (entry.work === undefined || (typeof entry.work === 'string' && /^[0-9a-f]{16}$/.test(entry.work))) &&
+          typeof entry.op === 'string' && integer(entry.at, 0, Number.MAX_SAFE_INTEGER) &&
+          (Object.hasOwn(fields, entry.op) || ['invalid', 'audit'].includes(entry.op)) &&
+          ['accepted', 'denied', 'failed'].includes(entry.outcome))
+      }
+      return r
+    }
+  }
   if (op === 'capabilities') {
     check(id(r.app) && id(r.owner) && Array.isArray(r.operations) && r.operations.every(id))
     return r
@@ -143,7 +159,16 @@ async function receive(response, signal) {
   }
 }
 
-export function createConsors({ origin, token, fetch: send = globalThis.fetch, timeoutMs = 10000, logger } = {}) {
+export function createConsors(options = {}) {
+  return client(options)
+}
+
+export function createConsorsV2({ app, owner, ...options } = {}) {
+  valid(id(app) && id(owner))
+  return client(options, { app, owner })
+}
+
+function client({ origin, token, fetch: send = globalThis.fetch, timeoutMs = 10000, logger }, identity) {
   valid(typeof origin === 'string' && /^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(origin) &&
     integer(Number(origin.split(':').at(-1)), 1024, 65535))
   valid(digest(token) && typeof send === 'function' && integer(timeoutMs, 1, 120000))
@@ -158,7 +183,7 @@ export function createConsors({ origin, token, fetch: send = globalThis.fetch, t
 
   async function request(data, signal) {
     const { op } = data
-    const body = JSON.stringify(data)
+    const body = JSON.stringify(identity ? { ...data, version: 2, app: identity.app, owner: identity.owner } : data)
     valid(Buffer.byteLength(body) <= 65536, 'TOO_LARGE')
     valid(signal === undefined || signal instanceof AbortSignal)
     valid(!signal?.aborted, 'ABORTED')
@@ -168,11 +193,11 @@ export function createConsors({ origin, token, fetch: send = globalThis.fetch, t
     signal?.addEventListener('abort', stop, { once: true })
     const timeout = setTimeout(stop, timeoutMs)
     try {
-      const response = await dispatch(send, origin + '/api/v1/work', {
+      const response = await dispatch(send, origin + (identity ? '/api/v2/work' : '/api/v1/work'), {
         method: 'POST', signal: active, body, redirect: 'error', credentials: 'omit', cache: 'no-store',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       })
-      const result = unpack(await receive(response, active), data)
+      const result = unpack(await receive(response, active), data, identity)
       active.throwIfAborted()
       report(op, 200, 'OK')
       return result
@@ -208,5 +233,6 @@ export function createConsors({ origin, token, fetch: send = globalThis.fetch, t
   const methods = Object.fromEntries(Object.keys(fields).map((op) => [
     op, async (params = {}, { signal } = {}) => request(command(op, params), signal),
   ]))
+  if (identity) methods.audit = async ({ signal } = {}) => request({ op: 'audit' }, signal)
   return Object.freeze({ ...methods, subscribe })
 }

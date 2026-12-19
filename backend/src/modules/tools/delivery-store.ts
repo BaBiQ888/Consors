@@ -11,21 +11,25 @@ export class SqliteDeliveries implements DeliveryRepository {
     this.#directory = directory
   }
 
-  // Reserve *before* starting the POST. The durable default remains uncertain
-  // even if the process crashes or the database cannot be updated afterwards.
-  reserve(id: string): Reservation {
+  #open() {
     const directory = this.#directory
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    if (!lstatSync(directory).isDirectory()) throw Error()
+    const path = join(directory, 'apps.sqlite')
+    const file = lstatSync(path, { throwIfNoEntry: false })
+    if (file && !file.isFile()) throw Error()
+    return new DatabaseSync(path)
+  }
+
+  // Close SQLite before crossing the network. A crash at any point after
+  // INSERT leaves the operation uncertain and prevents another submission.
+  reserve(id: string): Reservation {
     let db: DatabaseSync | undefined
     try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      if (!lstatSync(directory).isDirectory()) throw Error()
-      const path = join(directory, 'apps.sqlite')
-      const file = lstatSync(path, { throwIfNoEntry: false })
-      if (file && !file.isFile()) throw Error()
-      db = new DatabaseSync(path)
+      db = this.#open()
       db.exec(`CREATE TABLE IF NOT EXISTS deliveries (
-      digest TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL
-    )`)
+        digest TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL
+      )`)
       const first = db
         .prepare("INSERT OR IGNORE INTO deliveries VALUES (?, 'unknown', ?)")
         .run(id, Date.now())
@@ -33,17 +37,18 @@ export class SqliteDeliveries implements DeliveryRepository {
         const old = db.prepare('SELECT state FROM deliveries WHERE digest=?').get(id)
         return { duplicate: old?.state === 'sent' ? 'sent' : 'unknown' }
       }
-      const connection = db
-      db = undefined
+      let finished = false
       return {
-        finish(result: DeliveryState) {
+        finish: (result: DeliveryState) => {
+          if (finished) return
+          finished = true
+          if (result === 'unknown') return
+          const connection = this.#open()
           try {
-            if (result === 'sent') {
-              connection.prepare("UPDATE deliveries SET state='sent' WHERE digest=?").run(id)
-            }
-            if (result === 'refused') {
-              connection.prepare('DELETE FROM deliveries WHERE digest=?').run(id)
-            }
+            const sql = result === 'sent'
+              ? "UPDATE deliveries SET state='sent' WHERE digest=? AND state='unknown'"
+              : "DELETE FROM deliveries WHERE digest=? AND state='unknown'"
+            if (!connection.prepare(sql).run(id).changes) throw Error()
           } finally {
             connection.close()
           }

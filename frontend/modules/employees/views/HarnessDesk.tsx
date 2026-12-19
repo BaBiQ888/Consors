@@ -32,6 +32,7 @@ import { ExperienceChoice, ExperienceDesk } from './ExperienceDesk'
 import type { ExperienceGrant } from '../hooks/useExperience'
 import { employeeSession, setEmployeePreference } from '../../../../shared/domain/office/sessions'
 import { uid } from '../../../../shared/domain/office/journal'
+import { pluginSelectionIssue } from '../../tools/application/plugins'
 import { remaining } from '../../platform/application/duty'
 import { callHarness, type ModuleProps } from '../../platform/application/workspace'
 import {
@@ -338,6 +339,7 @@ const toolLabels: Record<string, string> = {
   propose_experience: '提议工作经验 · propose_experience',
   recall_experience: '查阅个人经验 · recall_experience',
   recall_memory: '查阅长期记忆 · recall_memory',
+  search_knowledge: '核对组织知识出处 · search_knowledge',
   delegate_task: '委派任务',
   send_message: '发送消息',
   wait_for_event: '等待补充证据',
@@ -676,6 +678,7 @@ export function HarnessDesk({
   const [owner, lead] = useState(leader ?? active[0]?.id ?? '')
   const [team, choose] = useState(() => (leader ? [leader] : active.slice(0, 2).map((s) => s.id)))
   const [permissions, allow] = useState<string[]>([])
+  const [sandbox, showSandbox] = useState(false)
   const [access, setAccess] = useState<{ scope: string; grants: ExperienceGrant[] }>()
   const seq = useRef(0),
     lock = useRef(false)
@@ -709,7 +712,7 @@ export function HarnessDesk({
   let registry: ReturnType<typeof imported69> = []
   let problem = ''
   try {
-    registry = imported69(c)
+    registry = imported69(c, sandbox)
   } catch {
     problem = '插件目录不可读，请在插件中心检查本机记录。'
   }
@@ -852,7 +855,7 @@ export function HarnessDesk({
                       ? '请为演练参与人开启私聊摘录权限。'
                       : grants.length > 16
                         ? '每单最多选择 16 项工具。'
-                        : '')
+                        : pluginSelectionIssue(grants))
   useEffect(() => {
     if ((paid || followUp) && (page !== 71 || issue || consent !== signature)) grant('')
   }, [paid, followUp, page, issue, consent, signature])
@@ -1061,7 +1064,7 @@ export function HarnessDesk({
       // A write in another tab can precede delivery of the storage event.
       let latest
       try {
-        latest = toolSelectionKey(imported69(c))
+        latest = toolSelectionKey(imported69(c, sandbox))
       } catch {
         // The previous directory cannot authorize a run if reading failed.
       }
@@ -1184,6 +1187,16 @@ export function HarnessDesk({
           默认可读取和查找本单资料、查看参与人、请求复核、委派和发送消息。模型可加载选中的技能说明，调用本地插件或向你申请一次
           MCP 操作。
         </p>
+        <label>
+          <input type="checkbox" checked={sandbox} disabled={!paid || busy}
+            onChange={(e) => showSandbox(e.target.checked)} />
+          显示服务所在机器的沙箱工具。需管理员启用，每项按人授权、逐次确认。切换后请重选工具。
+        </label>
+        {sandbox && (
+          <p className="ws-muted">
+            只用公开网页和可转交给模型的资料。遇到敏感步骤请在「动态浏览器」的专用窗口自行操作，切勿填写密码或验证码。
+          </p>
+        )}
         {problem && <p className="ws-alert">{problem}</p>}
         {registry.length === 0 && (
           <p>

@@ -5,6 +5,7 @@ export const api = Object.freeze({
   duty: '/api/duty',
   agentRuntime: '/api/agent-runtime',
   openWork: '/api/v1/work',
+  openApps: '/api/v2/work',
   harness: '/api/harness',
   tools: '/api/tools',
   browser: '/api/browser',

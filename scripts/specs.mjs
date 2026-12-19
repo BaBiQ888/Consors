@@ -259,7 +259,7 @@ const intro = [
   '[设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)',
   '先读模块的需求规格，再查技术设计中的实现和接口。验收编号链接到复验命令与剩余问题。关联列列出变更时要一起核对的业务模块，允许双向引用。代码的实际依赖以构建结果为准。',
   '## 维护流程',
-  '1. 在需求文档第 6、7 节分配稳定的 A 与 M 编号，在 [模块清单](modules.json) 编辑使用情境、边界和关联。\n2. 按[技术设计模板](../.specify/templates/plan-template.md) 维护对应模块的 plan.md，链接实现和测试。新模块沿用三位序号与两位 M 号的目录格式。跨模块补充工作可紧随原编号使用 .5，目录如 079-m79.5。\n3. 先运行对应回归并更新 [验收表](../docs/acceptance)。每行记录 A、M、状态、证据和边界。部分验证或未通过时必须写清剩余工作。\n4. 执行 `npm run specs:sync`，再执行 `npm run architecture` 更新代码依赖，检查差异，提交前执行 `npm run check:specs`。这两条命令不替代执行产品测试。规格、任务及索引从上述来源生成，直接改生成页会被同步覆盖。',
+  '1. 在需求文档第 6、7 节分配稳定的 A 与 M 编号，在 [模块清单](modules.json) 编辑使用情境、边界和关联。\n2. 按[技术设计模板](../.specify/templates/plan-template.md) 维护对应模块的 plan.md，链接实现和测试。新模块沿用三位序号与至少两位 M 号的目录格式。跨模块补充工作可紧随原编号使用 .5，目录如 079-m79.5。\n3. 先运行对应回归并更新 [验收表](../docs/acceptance)。每行记录 A、M、状态、证据和边界。部分验证或未通过时必须写清剩余工作。\n4. 执行 `npm run specs:sync`，再执行 `npm run architecture` 更新代码依赖，检查差异，提交前执行 `npm run check:specs`。这两条命令不替代执行产品测试。规格、任务及索引从上述来源生成，直接改生成页会被同步覆盖。',
 ]
 for (const [name, lines] of groups)
   intro.push(

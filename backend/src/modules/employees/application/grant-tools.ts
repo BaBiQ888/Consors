@@ -26,6 +26,8 @@ interface ExecutionOptions extends ToolOptions {
 }
 interface ToolPorts {
   transport: Transport
+  blockedPlugins(plugins: readonly Plugin[]): Map<string, string>
+  pluginSelectionIssue(grants: Pick<Grant, 'kind' | 'item' | 'owners'>[]): string
   definePlugin(value: unknown): Plugin
   runPlugin(item: Plugin, source: string): { text: string }
   previewDestination(item: McpItem, env?: NodeJS.ProcessEnv): Promise<Destination>
@@ -33,6 +35,10 @@ interface ToolPorts {
     item: McpItem
     company: string
     owner: string
+    space?: string
+    taskId: string
+    root: string
+    requestTakeover?(): void
     args: ToolCall['args']
     signal?: AbortSignal
     transport: Transport
@@ -42,13 +48,15 @@ interface ToolPorts {
 }
 
 export function createGrantedTools({
-  definePlugin, runPlugin, previewDestination, runMcp, transport: defaultTransport,
+  blockedPlugins, definePlugin, pluginSelectionIssue, runPlugin,
+  previewDestination, runMcp, transport: defaultTransport,
 }: ToolPorts) {
   function validateGrants(grants: unknown, employees: Employee[]): asserts grants is Grant[] {
     check(Array.isArray(grants) && grants.length <= 56 && Array.isArray(employees))
     const roster = new Set(employees.map((e) => e.id))
     const seen = new Set<string>()
     const supplied: unknown[] = grants
+    const plugins: Pick<Grant, 'kind' | 'item' | 'owners'>[] = []
     for (const g of supplied) {
       check(exact(g, ['id', 'kind', 'item', 'owners']))
       const { kind, item, owners } = g
@@ -63,6 +71,7 @@ export function createGrantedTools({
       if (kind === 'plugin') {
         const plugin = definePlugin(item)
         check(plugin.permissions.includes('result.transfer'), '插件需要声明结果转交权限。')
+        plugins.push({ kind, item: plugin, owners })
         continue
       }
       const base = ['type', 'id', 'name', 'about']
@@ -87,6 +96,8 @@ export function createGrantedTools({
         mcpSchema({ schema: item.schema })
       }
     }
+    const issue = pluginSelectionIssue(plugins)
+    check(!issue, issue)
   }
 
   // Names include a definition fingerprint. A delayed tool request cannot silently
@@ -138,8 +149,19 @@ export function createGrantedTools({
       },
     ]
     const tools: { tool: ToolDefinition; grant?: Grant }[] = builtins.map((tool) => ({ tool }))
-    for (const grant of state.grants)
-      if (grant.owners.includes(task.owner)) tools.push({ tool: entry(grant), grant })
+    const allowed = state.grants.filter((g) => g.owners.includes(task.owner))
+    // Grant validation checked shapes on ingress. Re-evaluate transitive pins
+    // against this employee's remaining approvals each time the AI observes.
+    const blocked = blockedPlugins(allowed.flatMap((g) =>
+      g.kind === 'plugin' && g.item.permissions.includes('result.transfer') ? [g.item] : [],
+    ))
+    for (const grant of allowed) {
+      if (
+        grant.kind === 'plugin' &&
+        (blocked.has(grant.item.id) || !grant.item.permissions.includes('result.transfer'))
+      ) continue
+      tools.push({ tool: entry(grant), grant })
+    }
     return tools
   }
   function grantedTools(state: Scope, task: WorkTask) {
@@ -176,7 +198,7 @@ export function createGrantedTools({
     state: Scope,
     task: WorkTask,
     call: ToolCall,
-    { signal, transport = defaultTransport, env, approved = false, current }: ExecutionOptions = {},
+    { signal, transport = defaultTransport, env, approved = false, current, space, requestTakeover }: ExecutionOptions = {},
   ) {
     signal?.throwIfAborted()
     const { tool, grant } = resolve(state, task, call)
@@ -190,6 +212,16 @@ export function createGrantedTools({
     const { kind, item } = grant
     if (kind === 'skill') return item.body
     if (kind === 'plugin') {
+      if (current) {
+        const live = current()
+        const target = live?.tasks.find((t) => t.id === task.id)
+        check(
+          live && target && target.owner === task.owner &&
+            authorized(live, target) === authorized(state, task),
+          '插件工作授权已变更。',
+        )
+        resolve(live, target, call)
+      }
       check(item.permissions.includes('result.transfer'), '插件未授权结果转交。')
       return runPlugin(item, task.source).text || '插件没有匹配到原句。'
     }
@@ -230,7 +262,10 @@ export function createGrantedTools({
       resolve(live, target, snapshot)
     }
 
-    return runMcp({ item, company, owner, args: snapshot.args, signal, transport, env, verify })
+    return runMcp({
+      item, company, owner, taskId, root, space, requestTakeover,
+      args: snapshot.args, signal, transport, env, verify,
+    })
   }
 
   return { validateGrants, validateToolArguments, grantedTools, grantedToolName, executeTool, previewTool }

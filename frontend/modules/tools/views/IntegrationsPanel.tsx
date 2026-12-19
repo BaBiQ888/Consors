@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { CalendarDays, Check, Github, Mail, MessageSquare, Send } from 'lucide-react'
+import { CalendarDays, Check, FileText, Github, Mail, MessageSquare, Send, Sheet } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { identity } from '../../platform/application/duty'
 import { asText } from '../../../../shared/domain/projects/documents'
@@ -7,6 +7,8 @@ import {
   appsRequest,
   byteCount,
   downloadDraft,
+  downloadOffice,
+  officeDraft,
   message,
   nextDay,
   sample,
@@ -19,6 +21,10 @@ import {
 const channels = [
   { id: 'mail', name: '邮件草稿', Icon: Mail },
   { id: 'calendar', name: '日历文件', Icon: CalendarDays },
+  { id: 'docx', name: 'Word', Icon: FileText },
+  { id: 'xlsx', name: 'Excel', Icon: Sheet },
+  { id: 'outlook-mail', name: '发送测试邮件', Icon: Mail },
+  { id: 'outlook-event', name: '写入测试日历', Icon: CalendarDays },
   { id: 'github', name: 'GitHub', Icon: Github },
   { id: 'feishu', name: '飞书', Icon: Send },
   { id: 'wecom', name: '企业微信', Icon: MessageSquare },
@@ -33,6 +39,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
   const [draft, update] = useState<Draft>({ title: seed?.name || '', body: seed?.text || '' })
   const [to, recipient] = useState('')
   const [day, schedule] = useState(nextDay)
+  const [office, prepare] = useState<ReturnType<typeof officeDraft>>()
   const [preview, review] = useState<Preview>()
   const [approved, approve] = useState(false)
   const [error, warn] = useState('')
@@ -58,10 +65,15 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
   }, [preview])
 
   const github = channel === 'github'
-  const local = channel === 'mail' || channel === 'calendar'
+  const officeMode = channel === 'docx' || channel === 'xlsx'
+  const local = officeMode || channel === 'mail' || channel === 'calendar'
+  const event = channel === 'outlook-event'
+  const outlook = event || channel === 'outlook-mail'
+  const verify = github ? '核对仓库' : event ? '核对日历和日期' : outlook ? '核对邮箱和邮件' : '核对群和消息'
+  const confirm = github ? '确认读取议题' : event ? '确认写入日历' : outlook ? '确认发送邮件' : '确认发送到群'
   const title = channels.find((x) => x.id === channel)!.name
   const text = github ? '' : message(draft)
-  const limit = channel === 'wecom' ? 2048 : 8192
+  const limit = outlook ? 32768 : channel === 'wecom' ? 2048 : 8192
   const bytes = byteCount(text)
   const sources = [
     ...(seed
@@ -86,6 +98,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
     }),
   ]
   function reset() {
+    prepare(undefined)
     review(undefined)
     approve(false)
     info('')
@@ -101,6 +114,11 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
   function save() {
     reset()
     try {
+      if (officeMode) {
+        if (office && office.format === channel) downloadOffice(office)
+        else prepare(officeDraft(draft, channel))
+        return
+      }
       if (channel !== 'calendar' && channel !== 'mail') return
       downloadDraft(draft, channel, to, day)
       info(
@@ -126,7 +144,8 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
       if (
         preview &&
         run &&
-        (preview.expires <= Date.now() || preview.app !== channel || preview.text !== text)
+        (preview.expires <= Date.now() || preview.app !== channel || preview.text !== text ||
+            (event && preview.day !== day))
       )
         throw Error('核对内容已变化或过期，请重新预览。')
       const result = await appsRequest(
@@ -136,6 +155,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
           client: identity(),
           company: c.id,
           text,
+          ...(event ? { day } : {}),
           ...(run ? { nonce: preview!.nonce, confirmed: true } : {}),
         },
         controller.signal,
@@ -144,7 +164,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
       if (canWrite && !canWrite())
         throw Error(
           run && !github
-            ? '本页已过期。请先核对群记录，勿重复发送。'
+            ? '本页已过期。请先核对外部应用记录，勿重复发送。'
             : '本页已过期，已忽略返回结果。',
         )
       if (!run) {
@@ -155,13 +175,14 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
           !Number.isSafeInteger(result.expires)
         )
           throw Error('核对信息有误，请重新预览。')
-        review({ ...result, text })
+        review({ ...result, text, day: event ? day : undefined })
       } else if (github) {
         if (!Array.isArray(result?.issues)) throw Error('未收到可用的议题列表。')
         loaded({ repo: preview!.label, rows: result.issues })
       } else if (result?.accepted === true) {
-        info(title + ' · ' + preview!.label + ' 已受理消息。记录号 ' + result.receipt)
-      } else throw Error('未收到明确回执。请先核对群记录，勿重复操作。')
+        const status = event ? '已创建日程' : outlook ? '已受理邮件，送达情况请另行核对' : '已受理消息'
+        info(preview!.label + ' · ' + status + '。记录号 ' + result.receipt)
+      } else throw Error('未收到明确回执。请先核对外部应用记录，勿重复操作。')
     } catch (e) {
       if (!controller.signal.aborted) warn((e as Error).message)
     } finally {
@@ -214,8 +235,8 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
       </div>
       <section className="ws-card ws-stack">
         <div className="ws-row">
-          <h3>{local ? title : github ? '读取仓库议题' : title + '群消息'}</h3>
-          <span className="m37-kind">{local ? '本机下载' : github ? '只读' : '确认后发送'}</span>
+          <h3>{local || outlook ? title : github ? '读取仓库议题' : title + '群消息'}</h3>
+          <span className="m37-kind">{local ? '本机下载' : github ? '只读' : event ? '确认后写入' : '确认后发送'}</span>
         </div>
         {github ? (
           <p className="ws-muted">
@@ -270,11 +291,12 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
                   />
                 </label>
               )}
-              {channel === 'calendar' && (
+              {(channel === 'calendar' || event) && (
                 <label className="ws-field">
                   全天日程
                   <input
                     type="date"
+                    disabled={busy}
                     value={day}
                     onChange={(e) => {
                       reset()
@@ -294,7 +316,26 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
                 onChange={(e) => edit({ ...draft, body: e.target.value })}
               />
             </label>
-            {local ? (
+            {officeMode ? (
+              <>
+                <p className="ws-muted">
+                  标题用作文件名。{channel === 'xlsx' ? '按行和制表符分列，公式以文本交付。' : '行首一至三个井号加空格表示标题层级。'}
+                  文件只在浏览器中生成。
+                </p>
+                {office && (
+                  <div className="m37-check">
+                    <b>{office.name} · {office.bytes.length} 字节</b>
+                    <pre>{office.rows?.map((row) => row.join('\t')).join('\n') ?? office.text}</pre>
+                  </div>
+                )}
+                <div className="ws-row">
+                  <button className="ws-primary" onClick={save}>
+                    {office ? '下载 ' + title : '预览 ' + title}
+                  </button>
+                  {office && <button className="ws-btn" onClick={reset}>取消预览</button>}
+                </div>
+              </>
+            ) : local ? (
               <div className="ws-row">
                 <button className="ws-primary" onClick={save}>
                   {channel === 'mail' ? '下载 .eml 草稿' : '下载 .ics 日程'}
@@ -309,13 +350,15 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
               <p className="ws-muted">
                 {bytes} / {limit} UTF-8 字节 · 标题与正文以空行连接。
                 {channel === 'wecom' && '企业微信仅支持群机器人，不连接个人微信。'}
+                {outlook && '只使用服务端配置的测试账号。'}
+                {event && '按 UTC 全天写入，无参会人和提醒。'}
               </p>
             )}
           </>
         )}
         {!local && !duty && (
           <p className="m37-info">
-            请启动本机服务并在 .env.local 配置{github ? '只读仓库' : '群机器人和群名'}
+            请启动本机服务并在 .env.local 配置{github ? '只读仓库' : outlook ? '测试公司和邮箱' : '群机器人和群名'}
             。离线可生成邮件草稿与日历文件。
           </p>
         )}
@@ -328,7 +371,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
               }
               onClick={() => void request(false)}
             >
-              {busy ? '请稍候…' : github ? '核对仓库' : '核对群和消息'}
+              {busy ? '请稍候…' : verify}
             </button>
             <small className="ws-muted">预览只访问本机服务。密钥由服务端管理。</small>
           </div>
@@ -345,7 +388,9 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
               <>
                 <pre>{preview.text}</pre>
                 <p className="ws-muted">
-                  群名来自本机配置。请核实机器人所属群及内容，发出后无法通过此处撤回。
+                  {outlook
+                    ? '请核对测试账号、目标和内容。提交后无法通过此处撤回。'
+                    : '群名来自本机配置。请核实机器人所属群及内容，发出后无法通过此处撤回。'}
                 </p>
               </>
             )}
@@ -355,7 +400,10 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
                 checked={approved}
                 onChange={(e) => approve(e.target.checked)}
               />
-              {github ? '仅授权本次读取上述仓库' : '仅授权向上述群发送这条消息一次'}
+              {github ? '仅授权本次读取上述仓库'
+                : event ? '仅授权向上述日历写入这条日程一次'
+                : outlook ? '仅授权向上述收件人发送这封邮件一次'
+                : '仅授权向上述群发送这条消息一次'}
             </label>
             <div className="ws-row">
               <button
@@ -363,7 +411,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
                 disabled={!approved || busy}
                 onClick={() => void request(true)}
               >
-                {github ? '确认读取议题' : '确认发送到群'}
+                {confirm}
               </button>
               <button className="ws-btn" onClick={reset}>
                 取消

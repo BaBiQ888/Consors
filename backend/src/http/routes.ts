@@ -4,7 +4,7 @@ import { api, stationPaths, localPaths } from '../../../shared/contracts/api.ts'
 
 export interface Policy {
   limit: number
-  audience: 'page' | 'webhook' | 'worker' | 'openWork'
+  audience: 'page' | 'webhook' | 'worker' | 'openWork' | 'openApps'
   fallback?: string
 }
 export interface Route extends Policy {
@@ -31,6 +31,7 @@ const definitions = new Map<string, Policy>([
   ],
   [api.runtime, { limit: standard, audience: 'page', fallback: '程序未完成，请检查运行环境。' }],
   [api.recipe, { limit: standard, audience: 'page', fallback: '程序未完成，请检查运行环境。' }],
+  [api.openApps, { limit: 64 * KiB, audience: 'openApps' }],
   [api.openWork, { limit: 64 * KiB, audience: 'openWork' }],
   [api.harness, { limit: commandLimits.harness, audience: 'page' }],
   [api.desktop, { limit: 2 * MiB, audience: 'page' }],

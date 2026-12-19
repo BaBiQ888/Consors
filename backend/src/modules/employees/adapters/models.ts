@@ -30,6 +30,7 @@ export function budgetedDecision({
   choose,
   readExperience,
   readMemory,
+  readKnowledge,
 }: DecisionDependencies) {
   // Release the company snapshot before awaiting the provider. An unchanged
   // indexed version lets transport reuse this check without a second full read.
@@ -57,7 +58,8 @@ export function budgetedDecision({
     const target = origin?.version && ['chat', 'revision', 'meeting', 'schedule'].includes(origin.kind)
       ? origin.id
       : task.root
-    return { revision, pin: grant.value, memory, experienceText, target }
+    const knowledge = task.inviteDeadline ? undefined : readKnowledge?.({ key, state, task })
+    return { revision, pin: grant.value, memory, knowledge, experienceText, target }
   }
   return async function decide({
     key, employee, task, tools, signal, verify, wakeDeadline,
@@ -72,7 +74,7 @@ export function budgetedDecision({
     let denial: string | undefined
     let decision: Decision
     try {
-      const { revision, pin, memory, experienceText, target } = prepare(key, employee, task, verify)
+      const { revision, pin, memory, knowledge, experienceText, target } = prepare(key, employee, task, verify)
       decision = await choose({
         employee,
         task,
@@ -80,6 +82,7 @@ export function budgetedDecision({
         settings,
         experienceText,
         memory: memory?.input,
+        knowledge: knowledge?.input,
         signal,
         transport: async (url, options) => {
           signal.throwIfAborted()
@@ -94,6 +97,11 @@ export function budgetedDecision({
           if (task.inviteDeadline && Date.now() >= task.inviteDeadline)
             throw unsent('协作邀请已超时。')
           if (memory) checkedMemory(memory.verify)
+          try {
+            knowledge?.verify()
+          } catch {
+            throw unsent('知识库或授权已变化，本轮未发送。请重新核对出处。')
+          }
           try {
             if (!duty || !task.pending || typeof options.body !== 'string') throw Error()
             const register = duty.beginTurn({
@@ -121,6 +129,13 @@ export function budgetedDecision({
           }
         },
       })
+      // An in-flight request cannot be recalled. Do not dispatch its
+      // dependent decision after a simultaneous document revocation.
+      try {
+        knowledge?.verify()
+      } catch {
+        throw Object.assign(Error('知识授权已变化。'), { usage: decision.usage })
+      }
     } catch (e) {
       if (!settle) {
         const message = record(e) && e.unsent && typeof e.message === 'string'

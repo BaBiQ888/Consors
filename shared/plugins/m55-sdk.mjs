@@ -1,4 +1,4 @@
-// Consors plugin API 1. This file has no imports, host I/O or code-loading hooks.
+// Consors plugin APIs 1 and 2. No imports, host I/O or code-loading hooks.
 export const maxPackageBytes = 16384
 export const maxInputLength = 64000
 const permissions = ['selection.read', 'result.transfer', 'result.download']
@@ -107,20 +107,103 @@ function transform(steps, text) {
   }
 }
 
-export function definePlugin(value) {
-  record(value, ['api', 'id', 'name', 'version', 'permissions', 'steps', 'tests'])
-  check(value.api === 1, '只支持插件 API 1。')
-  const id = string(value.id, 64)
+function pluginId(value) {
+  const id = string(value, 64)
   check(
     /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u.test(id),
     '标识应使用小写命名空间，如 studio.terms。',
   )
-  const name = string(value.name, 48)
-  const version = string(value.version, 17)
+  return id
+}
+function release(value) {
+  const version = string(value, 17)
   check(
     /^(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}$/u.test(version),
     '版本应为三段整数，如 1.0.0。',
   )
+  return version
+}
+function extension(value, id) {
+  if (value.api === 1) return {}
+  record(value.cost, ['currency', 'perRunMicros'])
+  check(
+    value.cost.currency === 'USD' && value.cost.perRunMicros === 0,
+    '本地市场只支持免费的插件，每次费用请声明为 0 微美元。',
+  )
+  const deps = value.dependencies
+  check(
+    Array.isArray(deps) && deps.length <= 8 && Object.keys(deps).length === deps.length,
+    '请声明至多 8 项精确版本依赖。',
+  )
+  const seen = new Set([id])
+  const dependencies = Array.from(deps, (dep) => {
+    record(dep, ['id', 'version'])
+    const key = pluginId(dep.id)
+    check(!seen.has(key), '插件不能依赖自身或重复声明依赖。')
+    seen.add(key)
+    return { id: key, version: release(dep.version) }
+  })
+  return { dependencies, cost: { currency: 'USD', perRunMicros: 0 } }
+}
+
+// Pass only validated, enabled packages for one scope. A dependency is a
+// compatibility constraint, never implied consent to execute another package.
+export function blockedPlugins(enabled) {
+  check(Array.isArray(enabled) && enabled.length <= 56, '插件目录超过工作单容量。')
+  const byId = new Map(enabled.map((item) => [item.id, item]))
+  check(byId.size === enabled.length, '插件标识重复。')
+  const blocked = new Map()
+  const checked = new Set()
+  const visiting = new Set()
+  function visit(item) {
+    if (checked.has(item.id)) return blocked.get(item.id)
+    if (visiting.has(item.id)) return '循环依赖 ' + item.id
+    visiting.add(item.id)
+    for (const dep of item.dependencies ?? []) {
+      const target = byId.get(dep.id)
+      const reason = target?.version === dep.version
+        ? visit(target)
+        : '缺少可用依赖 ' + dep.id + ' v' + dep.version
+      if (reason) {
+        blocked.set(item.id, reason)
+        break
+      }
+    }
+    visiting.delete(item.id)
+    checked.add(item.id)
+    return blocked.get(item.id)
+  }
+  for (const item of enabled) visit(item)
+  return blocked
+}
+
+// Both dispatch screens and admission use the same rule. Only inspect
+// prevalidated manifests, never try to fill gaps by granting extra tools.
+export function pluginSelectionIssue(grants) {
+  const byOwner = new Map()
+  for (const { kind, item, owners } of grants) {
+    if (kind !== 'plugin') continue
+    for (const owner of owners) {
+      if (!byOwner.has(owner)) byOwner.set(owner, [])
+      byOwner.get(owner).push(item)
+    }
+  }
+  for (const plugins of byOwner.values()) {
+    const failures = blockedPlugins(plugins)
+    for (const [id, issue] of failures)
+      return id + ' ' + issue + '。请为同一员工一并选择依赖，或取消勾选此插件。'
+  }
+  return ''
+}
+
+export function definePlugin(value) {
+  const keys = ['api', 'id', 'name', 'version', 'permissions', 'steps', 'tests']
+  record(value, value?.api === 2 ? [...keys, 'dependencies', 'cost'] : keys)
+  check(value.api === 1 || value.api === 2, '只支持插件 API 1 或 2。')
+  const id = pluginId(value.id)
+  const name = string(value.name, 48)
+  const version = release(value.version)
+  const metadata = extension(value, id)
   const requested = list(value.permissions, permissions.length)
   const grants = permissions.filter((item) => requested.includes(item))
   check(
@@ -138,7 +221,7 @@ export function definePlugin(value) {
     )
     return { input, expected }
   })
-  const plugin = { api: 1, id, name, version, permissions: grants, steps, tests }
+  const plugin = { api: value.api, id, name, version, permissions: grants, steps, tests, ...metadata }
   size(JSON.stringify(plugin, null, 2))
   return plugin
 }
