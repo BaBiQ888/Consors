@@ -1,3 +1,4 @@
+import { createKernel } from '../modules/runtime/kernel.mjs'
 import { join } from 'node:path'
 import { openDuty, rates } from '../modules/workforce/application/duty.mjs'
 import { openHub } from '../modules/organization/application/hub.mjs'
@@ -10,16 +11,18 @@ import { openHarness } from '../modules/employees/runtime.mjs'
 export function openOffice({ own, env, settings, dir = '', databases = {} }) {
   const store = own(open72(join(dir, 'harness.sqlite'), databases.employees))
   const sessions = own(createSessions(store.sessionStore))
+  const kernel = createKernel(sessions)
   const duty = own(
     openDuty({
       path: join(dir, 'duty.sqlite'),
       database: databases.duty,
       sessions,
+      kernel,
       settings,
       prices: rates(env),
     }),
   )
-  const harness = own(openHarness({ store, sessions, settings, duty, env }))
+  const harness = own(openHarness({ store, sessions, kernel, settings, duty, env }))
   return { duty, harness }
 }
 

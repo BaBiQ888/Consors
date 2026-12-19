@@ -16,6 +16,7 @@ export const frontendFiles = [
 ]
 export const backendContracts = [
   ...transportContracts,
+  'shared/contracts/agent-runtime.mjs',
   'shared/contracts/experience.mjs',
   'shared/contracts/memory.mjs',
   'shared/contracts/work-status.mjs',

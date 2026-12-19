@@ -89,11 +89,18 @@ export async function verifyDuty(database) {
   ledger.store(space, pending, {}, 'fixture')
   ledger.record(space, receipt('autonomous', { harness: true, status: 'calling', called: at }))
   let now = new Date(2026, 11, 14, 8, 59, 59).getTime()
+  let sent = 0
   const duty = openDuty({
     database,
     settings,
     clock: () => now,
-    transport: async () => assert.fail('No live model calls'),
+    transport: async () => {
+      sent++
+      return Response.json({
+        choices: [{ message: { content: '周五完成核对。' } }],
+        usage: { prompt_tokens: 8, completion_tokens: 3 },
+      })
+    },
   })
   const send = (args = {}) => duty.request({ ...scope, action: 'sync', ...args })
   try {
@@ -190,6 +197,32 @@ export async function verifyDuty(database) {
     assert.equal(full.deltaFrom, undefined)
     assert.equal(full.jobs.length, baseline.jobs.length + 513)
     assert.equal(send({ view: 'history', limit: 1 }).jobs[0].id, 'extra513')
+    assert.equal(sent, 0)
+
+    // M80 also needs the two-key lookup and the composite binding after ACK.
+    const company = 'runtime'
+    const ticket = {
+      id: 'private',
+      kind: 'private',
+      target: 'private',
+      engine: 'model',
+      name: settings.model,
+      role: '编辑',
+      prompt: '提取时间',
+      source: { id: 'doc', name: '资料.md', text: '周五完成核对。' },
+      scope: { company, owner: 'writer', task: 'private', source: 'doc' },
+    }
+    send({ company, action: 'limit', target: '', calls: 2, usd: null })
+    send({ company, action: 'submit', ticket })
+    for (let n = 0; n < 50 && send({ company }).jobs[0].status !== 'done'; n++)
+      await anotherTurn()
+    assert.equal(send({ company, ack: [ticket.id] }).jobs[0].status, 'done')
+    assert.equal(send({ company, action: 'submit', ticket }).totals.used, 1)
+    assert.throws(
+      () => send({ company, action: 'submit', ticket: { ...ticket, prompt: '改写' } }),
+      /授权资料已更改/,
+    )
+    assert.equal(sent, 1)
   } finally {
     duty.close()
   }

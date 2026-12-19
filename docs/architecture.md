@@ -1,6 +1,10 @@
-# Consors 0.84 · 从入口到数据落点
+# Consors 0.85 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M79 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M80 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M80 统一员工运行时
+
+[模块设计](../specs/080-m80/plan.md)说明工作命令、决策位和回执的边界。按调用顺序查看[页面协商](architecture/runtime-client.md)、[值班与团队](architecture/runtime-duty.md)、[自主单与工具](architecture/runtime-harness.md)。[配置和回退](M80.md)可按入口切换，员工会话和账本保持不变。
 
 ## M79.5 存储与运行
 

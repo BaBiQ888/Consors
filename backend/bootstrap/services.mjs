@@ -1,3 +1,4 @@
+import { runtimeEntries } from '../modules/runtime/commands.mjs'
 import { config } from '../providers/settings.mjs'
 import { cloudSettings } from './station-settings.mjs'
 import { mkdir } from 'node:fs/promises'
@@ -14,6 +15,7 @@ export function options(argv, env) {
   const settings = only
     ? cloudSettings(env)
     : config(apiOnly ? { ...env, CONSORS_PORT: env.CONSORS_API_PORT || '4398' } : env, true)
+  if (!only) settings.runtimeEntries = runtimeEntries(env.CONSORS_RUNTIME_ENTRIES)
   settings.localAdapters = tools
   return { only, apiOnly, tools, settings }
 }

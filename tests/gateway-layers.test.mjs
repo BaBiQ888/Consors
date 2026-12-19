@@ -69,6 +69,7 @@ test('网关分层 · 全部接口都声明模式、身份和原始字节上限'
     recipe: 160000,
     runtime: 160000,
     harness: 1024 ** 2,
+    agentRuntime: 1024 ** 2 + 128,
     desktop: 2 * 1024 ** 2,
     market: 1024,
     dynamic: 512 * 1024,

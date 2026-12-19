@@ -7,6 +7,7 @@ import { openSqlite } from '../adapters/sqlite.mjs'
 import { openEmployeePostgres } from '../adapters/postgres.mjs'
 import { compactReviews, restoreReviews } from '../adapters/review-sources.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { recover as recoverAction } from '../../runtime/kernel.mjs'
 
 const phases = new Set([
   'queued',
@@ -90,7 +91,18 @@ function recover(state) {
   for (const task of state.tasks) {
     if (task.phase !== 'thinking' && task.phase !== 'running') continue
     const model = task.phase === 'thinking' && task.engine === 'model'
-    const uncertain = model || task.pending?.external === true
+    // Losing the external marker alone cannot turn a confirmed MCP request
+    // into a retryable local call. Its approval is the last durable event.
+    const approval = task.phase === 'running' && task.history.at(-1)?.type === 'approval'
+    const external = task.pending?.external === true || approval
+    // The only resumable action here is re-queuing a local decision, never
+    // resending a tool. The scheduler reacquires the lane and checks grants.
+    const policy = recoverAction({
+      sent: model || external,
+      settled: false,
+      approved: !model && !external,
+    })
+    const uncertain = policy === 'reconcile'
 
     // Even incomplete descriptors need a stable identifier for the operator
     // to close this task. Never invent an authorization or retry the call.
@@ -99,7 +111,9 @@ function recover(state) {
         name: model ? 'model' : 'mcp',
         args: {},
         ...task.pending,
-        id: 'interrupted-' + task.attempts,
+        id: approval && id(task.history.at(-1).call)
+          ? task.history.at(-1).call
+          : 'interrupted-' + task.attempts,
       }
     }
     if (model) charge72(task, task.pending.id)

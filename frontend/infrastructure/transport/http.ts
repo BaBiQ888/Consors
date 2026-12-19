@@ -1,4 +1,6 @@
 import { api } from '../../../shared/contracts/api.mjs'
+import { runtimeVersion } from '../../../shared/contracts/agent-runtime.mjs'
+import { boundedJson } from '../../../shared/contracts/bytes.mjs'
 import type { ModelInfo } from '../../../shared/domain/employees/pi'
 import type { ModelRoute } from '../../../shared/domain/employees/models'
 
@@ -98,13 +100,65 @@ export function localApproval() {
   return () => !!token && page === globalThis.document && token === dutyCredential()
 }
 
-export async function post(
-  name: PageRoute,
+type Source = 'duty' | 'harness'
+type PostArgs = [
   payload: unknown,
   signal: AbortSignal | undefined,
   offline: string,
   approval?: ModelInfo,
+]
+
+function runtimeAction(source: Source, command: unknown) {
+  const field = source === 'duty' ? 'action' : 'op'
+  const action = (command as Record<string, unknown> | null)?.[field]
+  if (typeof action !== 'string' || !action) throw Error('员工命令缺少动作。')
+  return { source, action }
+}
+
+// The body is read exactly once, under the caller's original byte and abort
+// policy. Rebuilding a Response here would re-encode the full company ledger.
+function employeeReply(
+  response: Response,
+  signal?: AbortSignal,
+  expected?: ReturnType<typeof runtimeAction>,
 ) {
+  const { ok, status, body } = response
+  return {
+    ok,
+    status,
+    body,
+    async json(limit?: number) {
+      // A protocol error contains one message, never a ledger or model result.
+      const budget = expected && !ok ? 64 * 1024 : limit
+      const value =
+        budget === undefined
+          ? await response.json()
+          : await boundedJson(response, budget + (expected && ok ? 128 : 0), signal)
+      signal?.throwIfAborted()
+      if (!expected) return value
+      if (!ok) {
+        if (typeof value?.error === 'string' && value.error && Object.keys(value).length === 1)
+          return value
+      } else if (
+        value?.version === runtimeVersion &&
+        value.source === expected.source &&
+        value.action === expected.action &&
+        Object.keys(value).length === 4 &&
+        value.receipt &&
+        typeof value.receipt === 'object' &&
+        !Array.isArray(value.receipt) &&
+        !Object.hasOwn(value.receipt, 'error')
+      ) {
+        return value.receipt
+      }
+      throw Error('员工服务回执不匹配，操作结果未知，请先核对记录。')
+    },
+  }
+}
+
+export function post(name: Exclude<PageRoute, Source>, ...args: PostArgs): Promise<Response>
+export function post(name: PageRoute, ...args: PostArgs): Promise<ReturnType<typeof employeeReply>>
+export async function post(name: PageRoute, ...[payload, signal, offline, approval]: PostArgs) {
   if (typeof name !== 'string' || !Object.hasOwn(paths, name)) throw Error('此接口不接受页面请求。')
   signal?.throwIfAborted()
   const credential =
@@ -122,7 +176,12 @@ export async function post(
     typeof payload === 'object' &&
     (('action' in payload && payload.action === 'close') ||
       ('op' in payload && payload.op === 'close'))
-  return fetch(paths[name], {
+  const source = name === 'duty' || name === 'harness' ? name : undefined
+  const expected =
+    source && meta('duty')?.agentRuntime?.split(' ').includes(source)
+      ? runtimeAction(source, payload)
+      : undefined
+  const response = await fetch(expected ? api.agentRuntime : paths[name], {
     method: 'POST',
     mode: 'same-origin',
     credentials: 'omit',
@@ -131,6 +190,7 @@ export async function post(
     headers: { 'Content-Type': 'application/json', 'X-Consors': credential },
     signal,
     keepalive: close,
-    body: JSON.stringify(payload),
+    body: JSON.stringify(expected ? { version: runtimeVersion, source, command: payload } : payload),
   })
+  return source ? employeeReply(response, signal, expected) : response
 }

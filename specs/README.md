@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-80 个里程碑，115 条验收条件。按条件计，本机通过 93 条，部分验证 22 条，未通过 0 条。每个模块显示其中进度最低的一项。
+81 个里程碑，118 条验收条件。按条件计，本机通过 95 条，部分验证 23 条，未通过 0 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 
@@ -50,6 +50,7 @@
 | [M77 求助补料与续办](077-m77/spec.md) | [设计](077-m77/plan.md) | [A104–A106](077-m77/tasks.md) | 部分验证 | M68、M69、M71、M72、M74、M75、M76 |
 | [M78 自主工作单验收与返工](078-m78/spec.md) | [设计](078-m78/plan.md) | [A107–A109](078-m78/tasks.md) | 部分验证 | M68、M69、M71、M72、M74、M75、M76、M77 |
 | [M79 员工长期上下文与记忆系统](079-m79/spec.md) | [设计](079-m79/plan.md) | [A110–A112](079-m79/tasks.md) | 部分验证 | M68、M69、M71、M72、M75、M76、M77、M78 |
+| [M80 统一 Agent Runtime](080-m80/spec.md) | [设计](080-m80/plan.md) | [A116–A118](080-m80/tasks.md) | 部分验证 | M12、M29、M68、M69、M70、M71、M72、M76、M79、M79.5 |
 
 ## 协作与消息
 

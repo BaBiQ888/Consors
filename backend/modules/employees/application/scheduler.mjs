@@ -1,6 +1,7 @@
 // One decision lane per employee. The durable task stores that lane's current
 // work and observations. An outstanding tool never occupies the decision lane.
 import { randomUUID } from 'node:crypto'
+import { createKernel } from '../../runtime/kernel.mjs'
 import {
   hash,
   find,
@@ -30,6 +31,7 @@ const validText = (s) =>
 export function create68({
   store,
   sessions,
+  kernel = createKernel(sessions),
   decide,
   tools,
   execute,
@@ -42,7 +44,16 @@ export function create68({
   const scheduled = new Set()
   const waiting = new Map()
   const retry = new Map()
-  const calls = trackCalls({ store, kick, onError })
+  const calls = trackCalls({
+    store,
+    kernel,
+    kick,
+    onError,
+    onDenied(key, state, task) {
+      complete(state, task, '本次执行的授权、版本或额度已变化，请重新核对。')
+      save(key, state)
+    },
+  })
   const { launch } = calls
   let closed = false
 
@@ -99,6 +110,7 @@ export function create68({
   function startTool(key, state, task, call, tool) {
     const external = tool.kind === 'mcp'
     const signed = signature(state, task, tool, call)
+    const approved = !external || (task.phase === 'approval' && task.pending?.signature === signed)
     task.phase = 'running'
     task.updated = Math.max(task.updated, Date.now())
     task.pending = external ? { ...call, external: true } : call
@@ -106,11 +118,11 @@ export function create68({
       key,
       state,
       task,
-      (signal) =>
+      (signal, current) =>
         execute(state, task, call, {
           signal,
-          approved: external,
-          current: () => store.read(key),
+          approved: external && approved,
+          current: () => current(),
           ...(call.name === recallMemory ? { space: spaceOf(key) } : {}),
         }),
       (fresh, liveTask, value, err, valid) => {
@@ -123,6 +135,7 @@ export function create68({
         else observe(liveTask, call, value)
         save(key, fresh)
       },
+      approved,
     )
   }
   function dispatch(key, state, task, catalog, answer) {
@@ -137,7 +150,7 @@ export function create68({
       const copy = { ...state, tasks: state.tasks.map((t) => (t === task ? parent : t)) }
       let value
       try {
-        value = interact(copy, parent, call)
+        value = calls.stage(key, copy, parent, () => interact(copy, parent, call))
       } catch {
         observe(task, call, '协作请求未送达。请核对成员、权限及是否存在循环委派。', true)
         return save(key, state)
@@ -209,11 +222,13 @@ export function create68({
       if (reworkOf) Object.assign(context, reworkContext(task))
     }
     const input = structuredClone({ employee: current(state, task), task: context, tools: catalog })
+    const paid = task.engine === 'model'
     return launch(
       key,
       state,
       task,
-      (signal) => decide({ ...input, signal, key }),
+      (signal, current) =>
+        decide({ ...input, signal, key, verify: (snapshot) => !!current(snapshot) }),
       (fresh, target, answer, err, valid) => {
         if (err?.unsent === true) {
           complete(
@@ -223,7 +238,7 @@ export function create68({
           )
           return save(key, fresh)
         }
-        if (target.engine === 'model') {
+        if (paid) {
           const usage = err ? err.usage : answer?.usage
           charge(target, target.pending.id, usage)
           if ((err || !answer) && !usage) {
@@ -256,16 +271,20 @@ export function create68({
         if (closed) return
         const fresh = store.read(key)
         const task = fresh && find(fresh, id)
-        if (task?.phase === 'queued' && task.owner === owner) return think(key, fresh, task)
-      }
-      if (!sessions) {
-        start()
-        continue
+        if (task?.phase === 'queued' && task.owner === owner && task.root === root)
+          return think(key, fresh, task)
       }
       const controller = new AbortController()
       waiting.set(controller, { key, owner, root })
-      sessions
-        .withLane({ space: spaceOf(key), owner, signal: controller.signal }, start)
+      const turn = {
+        source: 'harness',
+        space: spaceOf(key),
+        owner,
+        id,
+        kind: 'harness',
+        signal: controller.signal,
+      }
+      Promise.resolve(kernel.turn(turn, start))
         .catch((error) => {
           if (closed || controller.signal.aborted) return
           if (error.code !== 'LANE_BUSY') return onError(error)

@@ -37,6 +37,7 @@ export function openHarness({
   openStore = open72,
   store: providedStore,
   sessions: providedSessions,
+  kernel,
 }) {
   const store = providedStore ?? openStore(path)
   const sessions = providedSessions ?? (store.sessionStore && createSessions(store.sessionStore))
@@ -86,6 +87,7 @@ export function openHarness({
   const runtime = create68({
     store,
     sessions,
+    kernel,
     decide,
     tools: directory.list,
     validate: validateArgs69,

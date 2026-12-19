@@ -1,4 +1,5 @@
 import type { Command, reconcile } from '../../../shared/application/duty'
+import { discard } from '../../../shared/contracts/bytes.mjs'
 import { post } from './http'
 import { identity } from './client'
 
@@ -24,7 +25,10 @@ export async function syncDuty(
     AbortSignal.timeout(10000),
     '请刷新页面，重新连接本机服务',
   )
-  if (res.status === 413) return { accepted: false, message: '资料过长，请精简后再提交。' }
+  if (res.status === 413) {
+    discard(res)
+    return { accepted: false, message: '资料过长，请精简后再提交。' }
+  }
   const body = await res.json()
   if (res.status === 400) return { accepted: false, message: body.error }
   if (!res.ok)
@@ -50,10 +54,18 @@ export async function syncDuty(
 }
 async function request(route: 'harness' | 'tools' | 'duty', data: unknown, signal?: AbortSignal) {
   const response = await post(route, data, signal, '请先启动本机服务，在服务版工作台中使用此功能。')
-  if (response.status === 413) throw Error('资料过大，请精简后再试。')
-  if (response.status === 403) throw Error('页面授权已失效，请刷新页面重新连接。')
-  if (response.status === 404 && route === 'harness')
+  if (response.status === 413) {
+    discard(response)
+    throw Error('资料过大，请精简后再试。')
+  }
+  if (response.status === 403) {
+    discard(response)
+    throw Error('页面授权已失效，请刷新页面重新连接。')
+  }
+  if (response.status === 404 && route === 'harness') {
+    discard(response)
     throw Error('本机服务缺少员工后台，请从新版运行包重新启动服务。')
+  }
   const result = await response.json()
   if (!response.ok) throw Error(result.error || '本机服务未完成请求。')
   return result

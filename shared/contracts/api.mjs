@@ -3,6 +3,7 @@
 export const api = Object.freeze({
   generate: '/api/generate',
   duty: '/api/duty',
+  agentRuntime: '/api/agent-runtime',
   harness: '/api/harness',
   tools: '/api/tools',
   browser: '/api/browser',

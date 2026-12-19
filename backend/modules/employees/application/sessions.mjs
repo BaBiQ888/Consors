@@ -67,9 +67,12 @@ export function createSessions(rows, { maxActive = 8, maxWaiting = 256, perOwner
       drain()
     })
   }
-  function run(input, work) {
+  function run(input, work, guard) {
     const { space, owner, kind } = input
-    return withLane(input, () => work(rows.advance(space, owner, kind)))
+    return withLane(input, () => {
+      guard?.()
+      return work(rows.advance(space, owner, kind))
+    })
   }
   function record(input) {
     const { space, owner, kind, id } = input

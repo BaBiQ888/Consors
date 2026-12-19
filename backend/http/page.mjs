@@ -1,9 +1,10 @@
+import { runtimeSources } from '../../shared/contracts/agent-runtime.mjs'
 import { renderPage } from '../../shared/contracts/session.mjs'
 import { publicRoutes } from '../providers/model-routes.mjs'
 
 // A synchronization host cannot advertise local tools even if accidentally
 // started with a local provider or a duty service in its configuration.
-export function publicSession(settings, duty = false, cloud = false) {
+export function publicSession(settings, duty = false, cloud = false, runtime = false) {
   const local = !settings.cloudOnly
   // A mixed installation must not pass the M31 station health check by
   // hiding the local flags and presenting a normal station credential.
@@ -17,9 +18,10 @@ export function publicSession(settings, duty = false, cloud = false) {
     localAdapters: !!(local && duty && settings.localAdapters),
     cloud: !!cloud && !mixed,
     duty: !!(local && duty),
+    ...(local && duty && runtime ? { agentRuntime: settings.runtimeEntries ?? runtimeSources } : {}),
   }
 }
 
-export function gatewayPage(html, settings, duty = false, cloud = false) {
-  return renderPage(html, publicSession(settings, duty, cloud))
+export function gatewayPage(html, settings, duty = false, cloud = false, runtime = false) {
+  return renderPage(html, publicSession(settings, duty, cloud, runtime))
 }

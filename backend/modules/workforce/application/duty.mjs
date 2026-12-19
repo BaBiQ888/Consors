@@ -3,7 +3,9 @@ import { openTeams } from './teams.mjs'
 import { openDispatch } from './dispatch.mjs'
 import { openHistory } from './history.mjs'
 import { openWorkStatus } from './work-status.mjs'
-import { preferenceOf, preferenceDigest, verifyPreference, withSession } from './session-grant.mjs'
+import { preferenceOf, preferenceDigest, verifyPreference } from './session-grant.mjs'
+import { bindTicket, checkReplay, modelGate, routeBinding } from './runtime.mjs'
+import { createKernel } from '../../runtime/kernel.mjs'
 import { createHash } from 'node:crypto'
 import { generate } from '../../../application/generation.mjs'
 import { routeFor } from '../../../providers/model-routes.mjs'
@@ -13,6 +15,11 @@ import { openLedger } from '../persistence/ledger.mjs'
 import { cost, defaultLimit } from '../domain/budget.mjs'
 import { validId, terminal, check, validate, allocation } from './validation.mjs'
 const digest = (s) => createHash('sha256').update(s).digest('hex')
+const publicTicket = (ticket) => ({
+  ...ticket,
+  sessionPreference: undefined,
+  preferenceDigest: undefined,
+})
 const incremental = new Set(['sync', 'limit', 'bill', 'resume', 'stop', 'submit'])
 export function openDuty({
   path,
@@ -21,6 +28,7 @@ export function openDuty({
   prices = settings.prices ?? null,
   transport = fetch,
   sessions,
+  kernel = createKernel(sessions),
   worker = execute,
   clock = Date.now,
 }) {
@@ -28,32 +36,43 @@ export function openDuty({
   const history = openHistory(ledger)
   const { db, one, list, limits, save, finish } = ledger
   const pricesFor = (name) => (name === settings.model ? prices : routeFor(settings, name).prices)
-  const binding = digest(
-    JSON.stringify([
-      settings.model,
-      settings.endpoint,
-      prices,
-      ...(settings.models.length > 1 ? [settings.models, settings.extraRates] : []),
-      // Bind queued calls and team checkpoints to the original provider, remote
-      // model, price and credentials. Only this digest is persisted.
-      ...(settings.routes?.length ? [settings.routes, settings.key] : []),
-    ]),
+  const active = db.prepare(
+    'SELECT receipt,binding FROM runs WHERE space=? AND id=? AND ticket IS NOT NULL',
   )
+  const existingGrant = db.prepare(`SELECT receipt,binding,
+    CASE WHEN binding LIKE '%:%' THEN NULL ELSE ticket END AS ticket
+    FROM runs WHERE space=? AND id=?`)
+  const currentBinding = () =>
+    digest(
+      JSON.stringify([
+        settings.model,
+        settings.endpoint,
+        prices,
+        ...(settings.models.length > 1 ? [settings.models, settings.extraRates] : []),
+        // Bind queued calls and team checkpoints to the original provider, remote
+        // model, price and credentials. Only this digest is persisted.
+        ...(settings.routes?.length ? [settings.routes, settings.key] : []),
+      ]),
+    )
 
-  function reserve(space, r) {
+  function budgetIssue(space, r) {
     for (const target of ['', r.target]) {
       const cap = ledger.limitFor(space, target) ?? (target ? null : defaultLimit)
       if (!cap) continue
       const t = ledger.totals(space, target)
-      if (t.used + t.held >= cap.calls)
+      if (t.used + t.held + (r.reserved ? 0 : 1) > cap.calls)
         return (target ? '项目' : '公司') + '调用额度已用完，尚未发送资料。'
       if (cap.usd !== null) {
         if (r.reserveUSD == null || t.unknown) return '有未知费用或单价未配置，无法预估本次金额。'
-        if (t.amount + r.reserveUSD > cap.usd)
+        if (t.amount + (r.reserved ? 0 : r.reserveUSD) > cap.usd)
           return (target ? '项目' : '公司') + '剩余预算不足以预留本次费用。'
       }
     }
-    r.reserved = true
+  }
+  function reserve(space, r) {
+    const issue = budgetIssue(space, r)
+    if (!issue) r.reserved = true
+    return issue
   }
   let closed = false
   const dispatch = openDispatch(
@@ -88,6 +107,36 @@ export function openDuty({
       verifyPreference(j.preferenceDigest, text)
       return text
     }
+    const read = () => active.get(space, r.id)
+    const gate =
+      model &&
+      modelGate({
+        kernel,
+        space,
+        r,
+        binding: row.binding,
+        currentBinding,
+        read,
+        preference: approvedPreference,
+        budgetIssue,
+        save,
+        signal,
+      })
+    function guard() {
+      attempt.throwIfAborted()
+      if (model && !r.called) return gate.guard()
+      const current = read()
+      const live = current && JSON.parse(current.receipt)
+      // Delegation executes local specialist steps after the lead's one call.
+      // An article checkpoint is independent of the route used by the author.
+      check(
+        current &&
+          current.binding === row.binding &&
+          live.status === (cover ? 'designing' : r.called ? 'calling' : 'running') &&
+          (cover ? live.designer : live.owner) === owner,
+        '本次执行已变更或停止。',
+      )
+    }
     let failure
     function recordStart(context) {
       signal.throwIfAborted()
@@ -110,15 +159,19 @@ export function openDuty({
     function step(member, type, run) {
       if (type !== kind || !r.team?.includes(member) || (!started && member !== owner))
         throw Error('分工执行员工与本次授权不一致。')
-      const request = { space, owner: member, kind, id: r.id, signal: attempt }
-      return withSession(sessions, request, (context) => {
-        attempt.throwIfAborted()
-        if (!started) {
-          recordStart(context)
-          started = true
-        }
-        return run()
-      })
+      const request = { source: 'duty', space, owner: member, kind, id: r.id, signal: attempt }
+      return kernel.turn(
+        request,
+        (context) => {
+          attempt.throwIfAborted()
+          if (!started) {
+            recordStart(context)
+            started = true
+          }
+          return run()
+        },
+        guard,
+      )
     }
     async function work(context) {
       if (!phased) recordStart(context)
@@ -135,14 +188,16 @@ export function openDuty({
           },
           async generate(data) {
             signal.throwIfAborted()
-            if (!model || !r.reserved || r.called || row.binding !== binding)
+            if (!model || !r.reserved || r.called)
               throw Error('模型授权无效，请重新提交。')
-            const sessionPreference = approvedPreference()
-            Object.assign(r, { status: 'calling', reserved: false, called: Date.now() })
-            // Commit the irreversible boundary before opening the connection.
-            save(space, r)
+            const { accept, sessionPreference } = gate.begin(() => {
+              Object.assign(r, { status: 'calling', reserved: false, called: Date.now() })
+              // Commit the irreversible boundary before opening the connection.
+              save(space, r)
+            })
+            let out
             try {
-              const out = await generate(
+              out = await generate(
                 settings,
                 {
                   ...data,
@@ -156,15 +211,17 @@ export function openDuty({
                 signal,
                 transport,
               )
-              r.usage = out.usage
-              r.estimate = cost(pricesFor(j.name), r.usage)
-              return out
             } catch (e) {
               failure = e
               r.usage = e.usage
               r.estimate = cost(pricesFor(j.name), e.usage)
               throw e
+            } finally {
+              accept()
             }
+            r.usage = out.usage
+            r.estimate = cost(pricesFor(j.name), r.usage)
+            return out
           },
         })
       } catch (error) {
@@ -176,10 +233,14 @@ export function openDuty({
       }
     }
     try {
-      if (model) approvedPreference()
+      checkReplay(row.binding, publicTicket(j))
+      check(
+        (cover ? j.designer?.owner : j.scope?.owner) === owner,
+        '执行员工与本次授权不一致。',
+      )
       const result = phased
         ? await work()
-        : await withSession(sessions, { space, owner, kind, id: r.id, signal }, work)
+        : await kernel.turn({ source: 'duty', space, owner, kind, id: r.id, signal }, work, guard)
       if (signal.aborted) return
       if (result === handoff) {
         // Release the author before competing for the designer. A restart
@@ -198,18 +259,31 @@ export function openDuty({
         result,
       )
     } catch (e) {
-      if (!signal.aborted)
+      if (!signal.aborted && r.status !== 'budget')
         finish(
           space,
           r,
-          failure?.uncertain ? 'uncertain' : 'failed',
+          failure?.uncertain || e.uncertain ? 'uncertain' : 'failed',
           String(failure?.message || e.message || '执行中断').slice(0, 420),
         )
     }
   }
   function enqueue(space, company, ticket, cycle) {
     validate(ticket, company, settings)
-    if (!one(space, ticket.id)) {
+    const previous = existingGrant.get(space, ticket.id)
+    if (previous) {
+      const existing = JSON.parse(previous.receipt)
+      // Repeated previews of the same immutable plan/run keep their original
+      // activity snapshot even after new ledger entries have been recorded.
+      if (cycle && existing.cycle?.id === cycle.id) return
+      check(!existing.teamRun && !existing.harness, '该编号已登记其他工作。')
+      checkReplay(
+        previous.binding,
+        publicTicket(ticket),
+        previous.ticket && publicTicket(JSON.parse(previous.ticket)),
+      )
+    } else {
+      check(!teams.has(space, ticket.id), '该编号已登记团队协作。')
       const { id, kind, scope, target, name, engine } = ticket
       const preference =
         engine === 'model' && ticket.omitPreference !== true
@@ -245,7 +319,7 @@ export function openDuty({
           sessionPreference: undefined,
           preferenceDigest: preferenceDigest(preference),
         },
-        binding,
+        bindTicket(currentBinding(), publicTicket(ticket)),
       )
       dispatch.wake()
     }
@@ -431,12 +505,31 @@ export function openDuty({
   try {
     for (const row of ledger.pending()) {
       const r = JSON.parse(row.receipt)
-      if (r.called && !row.checkpoint)
+      const recovery = kernel.recover({
+        sent: (!!r.called || r.status === 'calling') && !row.checkpoint,
+        settled: terminal.has(r.status),
+        approved:
+          !!row.checkpoint || r.engine !== 'model' || routeBinding(row.binding) === currentBinding(),
+      })
+      if (recovery === 'reconcile')
         finish(row.space, r, 'uncertain', '服务中断，模型请求结果待核对。请先检查账单，未自动重发。')
-      else if (!row.checkpoint && r.engine === 'model' && row.binding !== binding)
+      else if (recovery === 'block')
         finish(row.space, r, 'failed', '模型、接口或单价发生变化，请重新授权。')
-      else if (r.status !== 'budget') {
-        r.status = 'queued'
+      else if (recovery === 'resume') {
+        // Some pre-session receipts only name the employee on the ticket.
+        // Restore that identity before dispatch excludes occupied employees.
+        const missing = !r.owner || (r.kind === 'article' && !r.designer)
+        if (missing) {
+          const ticket = JSON.parse(one(row.space, r.id).ticket)
+          r.owner ||= ticket.scope?.owner
+          if (ticket.kind === 'article') r.designer ||= ticket.designer?.owner
+          if (!validId(r.owner) || (row.checkpoint && !validId(r.designer))) {
+            finish(row.space, r, 'failed', '原始授权缺少执行员工，请重新提交。')
+            continue
+          }
+        }
+        if (r.status === 'budget' && !missing) continue
+        if (r.status !== 'budget') r.status = 'queued'
         save(row.space, r)
       }
     }
@@ -455,9 +548,11 @@ export function openDuty({
     })
     teams = openTeams({
       sessions,
+      kernel,
       db,
       settings,
-      binding,
+      currentBinding,
+      budgetIssue,
       transport,
       pricesFor,
       cost,

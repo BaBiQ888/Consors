@@ -1,12 +1,16 @@
 # 员工自主执行与跨入口审查
 
-2026-12-19 · 以 0.78.0 主要入口为基线，补记 0.79.0 与 0.80.0 · [全局规范](../../agent.md) · [会话边界](unified-sessions.md) · [员工运行时](employees.md)
+2026-12-19 · 以 0.78.0 主要入口为基线，补记至 0.85.0 · [全局规范](../../agent.md) · [会话边界](unified-sessions.md) · [员工运行时](employees.md)
 
 **同一员工跨入口沿用会话。本机服务现可统一查询已登记工作，旧工作经新授权进入自主循环。** 以下保留各入口原有执行方式。M76 实测范围见[验收记录](../acceptance/M76-M76.md)。未调用真实外部模型。
 
+## M80 集成复核
+
+[运行时](../../specs/080-m80/plan.md)统一工作命令、员工决策位、调用登记和重启分流。模型在自主单中选择下一步。旧团队保留检查点，旧私聊、会议和返工沿用各自操作。直接从这些入口发起完整自主循环属于 M81。抽查记录与未覆盖项见[验收记录](../acceptance/M80-M80.md)。
+
 ## 共享范围
 
-[服务启动](../../backend/bootstrap/services.mjs)把一个[调度器](../../backend/modules/employees/application/sessions.mjs)交给值班与自主工作单。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.mjs)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
+[办公服务](../../backend/bootstrap/wiring.mjs)给值班与自主工作单注入共用的[执行内核](../../backend/modules/runtime/kernel.mjs)和[调度器](../../backend/modules/employees/application/sessions.mjs)。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.mjs)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
 
 旧入口经[派单](../../frontend/modules/platform/application/dispatch.ts)或[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交票据，由[值班服务](../../backend/modules/workforce/application/duty.mjs)按执行人进入会话。[本地队列](../../frontend/modules/platform/application/localSessions.ts)仅覆盖离线派单路径，离线存档与服务会话隔离。不能据此推断每个前端计算都占用了员工会话。
 

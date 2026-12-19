@@ -6,7 +6,8 @@ import { chosenModel, generate } from '../../../application/generation.mjs'
 import * as runner from '../../../generated/worker.mjs'
 import { beginWork, teamRows } from '../persistence/rows.mjs'
 import { openPool } from './dispatch.mjs'
-import { preferenceOf, preferenceDigest, verifyPreference, withSession } from './session-grant.mjs'
+import { preferenceOf, preferenceDigest, verifyPreference } from './session-grant.mjs'
+import { bindTicket, checkReplay, modelGate, routeBinding } from './runtime.mjs'
 
 const uid = () => randomBytes(16).toString('hex')
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -19,9 +20,11 @@ function unpack(input) {
 
 export function openTeams({
   sessions,
+  kernel,
   db,
   settings,
-  binding,
+  currentBinding,
+  budgetIssue,
   transport,
   pricesFor,
   cost,
@@ -46,11 +49,19 @@ export function openTeams({
   const call = db.prepare(`INSERT INTO runs(space,id,receipt) VALUES(?,?,?)
     ON CONFLICT(space,id) DO UPDATE SET receipt=excluded.receipt`)
   const getTeam = db.prepare('SELECT * FROM team_runs WHERE space=? AND id=? AND input IS NOT NULL')
+  const exists = db.prepare('SELECT 1 FROM team_runs WHERE space=? AND id=?')
+  const existingGrant = db.prepare(`SELECT binding,
+    CASE WHEN binding LIKE '%:%' THEN NULL ELSE input END AS input
+    FROM team_runs WHERE space=? AND id=?`)
+  const active = db.prepare(`SELECT r.receipt,t.binding FROM runs r
+    JOIN team_runs t ON t.space=r.space AND t.id=?
+    WHERE r.space=? AND r.id=? AND t.input IS NOT NULL`)
   function restore(row) {
     if (!row) return
     return {
       id: row.id,
       space: row.space,
+      binding: row.binding,
       summary: JSON.parse(row.summary),
       slots: JSON.parse(row.slots),
       ...unpack(row.input),
@@ -159,6 +170,7 @@ export function openTeams({
     }
     const preference = approvedPreference()
     const previous = saved && receipt(space, saved.id)
+    check(previous?.status !== 'done', '已完成的协作步骤缺少检查点，请核对原记录。')
     const r =
       previous?.status === 'budget' || previous?.status === 'queued'
         ? previous
@@ -195,25 +207,37 @@ export function openTeams({
       })
       if (r.message) throw Error(r.message)
     }
-    return withSession(
-      sessions,
-      { space, owner, kind: 'team', id: r.id, signal },
+    const gate = modelGate({
+      kernel,
+      space,
+      r,
+      binding: team.binding,
+      currentBinding,
+      read: () => active.get(s.id, space, r.id),
+      preference: approvedPreference,
+      budgetIssue,
+      save: saveCall,
+      signal,
+    })
+    return kernel.turn(
+      { source: 'duty', space, owner, kind: 'team', id: r.id, signal },
       async (context) => {
         signal.throwIfAborted()
-        const sessionPreference = approvedPreference()
         check(s.calls < 15, '本次协作已到 15 次请求上限。')
         if (context) {
           r.sessionId = context.id
           r.sessionTurn = context.turns
         }
-        r.reserved = false
-        r.status = 'calling'
-        r.called = Date.now()
-        r.started = r.called
-        s.calls++
-        atomic(() => {
-          saveCall(space, r)
-          persist(team)
+        const { accept, sessionPreference } = gate.begin(() => {
+          r.reserved = false
+          r.status = 'calling'
+          r.called = Date.now()
+          r.started = r.called
+          s.calls++
+          atomic(() => {
+            saveCall(space, r)
+            persist(team)
+          })
         })
         let response
         try {
@@ -224,7 +248,7 @@ export function openTeams({
             transport,
           )
         } catch (e) {
-          signal.throwIfAborted()
+          accept()
           r.usage = e.usage
           r.estimate = cost(pricesFor(name), e.usage)
           r.status = e.uncertain ? 'uncertain' : 'failed'
@@ -232,7 +256,7 @@ export function openTeams({
           saveCall(space, r)
           throw e
         }
-        signal.throwIfAborted()
+        accept()
         r.usage = response.usage
         r.estimate = cost(pricesFor(name), r.usage)
         r.status = 'done'
@@ -244,10 +268,16 @@ export function openTeams({
         })
         return response.body
       },
+      gate.guard,
     )
   }
   async function executeTeam(team, signal) {
     const { ticket, summary: s } = team
+    try {
+      checkReplay(team.binding, ticket)
+    } catch (error) {
+      return terminal(team, 'failed', error.message)
+    }
     const out = await runner
       .runTeam(
         ticket,
@@ -278,14 +308,13 @@ export function openTeams({
       check(false, e instanceof TypeError ? '请核对后台协作授权。' : e.message)
     }
     const { id, order, profiles } = ticket
-    const existing = db.prepare('SELECT input FROM team_runs WHERE space=? AND id=?').get(space, id)
+    const existing = existingGrant.get(space, id)
     if (existing) {
-      check(
-        !existing.input || hash(unpack(existing.input).ticket) === hash(ticket),
-        '同一协作的授权资料已更改，请核对原记录。',
-      )
+      checkReplay(existing.binding, ticket, existing.input && unpack(existing.input).ticket)
       return
     }
+    // The compatibility API acknowledges both deliveries with a single id.
+    check(!one(space, id), '该编号已登记值班任务。')
     const members = profiles.map((p) => p.id)
     for (const row of summaries(space)) {
       check(
@@ -315,7 +344,14 @@ export function openTeams({
           )
         : undefined
     const input = { ticket, preferences }
-    insert.run(space, id, JSON.stringify(input), JSON.stringify(summary), '{}', binding)
+    insert.run(
+      space,
+      id,
+      JSON.stringify(input),
+      JSON.stringify(summary),
+      '{}',
+      bindTicket(currentBinding(), ticket),
+    )
     pool.wake()
   }
   function command(space, company, data) {
@@ -354,15 +390,24 @@ export function openTeams({
     for (const { space, id } of rows) {
       const row = getTeam.get(space, id)
       const team = restore(row)
-      if (team.summary.engine === 'model' && row.binding !== binding) {
+      if (team.summary.engine === 'model' && routeBinding(row.binding) !== currentBinding()) {
         terminal(team, 'failed', '模型、接口或单价已更改，请重新授权。')
         continue
       }
       for (const slot of Object.values(team.slots)) {
         const r = receipt(space, slot.id)
-        if (r.status === 'calling') {
+        const recovery = kernel.recover({
+          sent: !!r.called || r.status === 'calling',
+          settled: !['budget', 'queued', 'calling'].includes(r.status),
+          approved: r.reserved === true,
+        })
+        if (recovery === 'reconcile') {
           r.status = 'uncertain'
           r.message = '服务中断，未自动重发。请核对账单后在团队协作中决定是否重试。'
+          saveCall(space, r)
+        } else if (recovery === 'block' && r.status === 'queued') {
+          r.status = 'budget'
+          r.message = '预留额度失效，请核对预算后继续。'
           saveCall(space, r)
         }
       }
@@ -373,6 +418,7 @@ export function openTeams({
   pool.wake()
   return {
     command,
+    has: (space, id) => !!exists.get(space, id),
     snapshot(space, ack) {
       for (const id of ack) receive.run(space, id)
       const teams = Array.from(summaries(space), (row) => JSON.parse(row.summary))

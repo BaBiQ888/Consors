@@ -357,12 +357,24 @@ test('资源 · 多轮请求回收连接和计时器，记录垃圾回收后的�
       return result
     },
   }
-  server.on('request', httpListener(createHandler(settings, null, undefined, duty), settings))
+  const handler = createHandler(settings, null, undefined, duty, undefined, { request: assert.fail })
+  server.on('request', httpListener(handler, settings))
+  const command = { client: 'c'.repeat(48), company: 'shop', action: 'sync' }
+  const legacy = JSON.stringify(command)
+  const current = JSON.stringify({ version: 1, source: 'duty', command })
   const samples = []
   for (let round = 0; round < 4; round++) {
     for (let i = 0; i < 16; i++) {
-      const batch = await Promise.all(Array.from({ length: 8 }, () => post(api.duty)))
-      assert.ok(batch.every((r) => r.status === 200 && JSON.parse(r.body).body === '收到'))
+      const batch = await Promise.all(
+        Array.from({ length: 8 }, (_, n) =>
+          n % 2 ? post(api.agentRuntime, current) : post(api.duty, legacy),
+        ),
+      )
+      for (const [n, result] of batch.entries()) {
+        assert.equal(result.status, 200)
+        const value = JSON.parse(result.body)
+        assert.equal((n % 2 ? value.receipt : value).body, '收到')
+      }
     }
     await setImmediate()
     await setImmediate()

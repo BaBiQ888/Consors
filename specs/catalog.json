@@ -2592,6 +2592,71 @@
         "A114",
         "A115"
       ]
+    },
+    "M80": {
+      "domain": "员工与决策",
+      "related": [
+        "M12",
+        "M29",
+        "M68",
+        "M69",
+        "M70",
+        "M71",
+        "M72",
+        "M76",
+        "M79",
+        "M79.5"
+      ],
+      "story": "同一位员工在等待同事或工具时，还能处理其他工作。我能从旧入口或工作台查看一致的进度，重启后也能核对已发出的请求与费用。",
+      "boundary": "工作命令按入口协商，平台统一控制员工决策位、授权检查、回执和恢复。保留原有工作单、值班账本、人工确认和离线演练。旧业务改由模型自主决策属于 M81。",
+      "title": "统一 Agent Runtime",
+      "folder": "specs/080-m80/",
+      "scope": "同一员工跨入口接单并核对进度，等待期间释放决策位，切换和重启保留账本",
+      "state": "部分验证",
+      "files": [
+        "frontend/infrastructure/transport/http.ts",
+        "shared/contracts/session.mjs",
+        "frontend/infrastructure/transport/employees.ts",
+        "frontend/infrastructure/transport/dutyHistory.ts",
+        "frontend/infrastructure/transport/models.ts",
+        "backend/bootstrap/services.mjs",
+        "backend/http/routes.mjs",
+        "backend/http/handler.mjs",
+        "backend/application/actions.mjs",
+        "backend/modules/runtime/commands.mjs",
+        "backend/bootstrap/wiring.mjs",
+        "backend/modules/runtime/kernel.mjs",
+        "backend/modules/employees/application/sessions.mjs",
+        "backend/modules/workforce/application/duty.mjs",
+        "backend/modules/workforce/application/teams.mjs",
+        "backend/modules/employees/runtime.mjs",
+        "shared/contracts/agent-runtime.mjs",
+        "backend/modules/employees/application/work-status.mjs",
+        "backend/modules/workforce/application/runtime.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/application/calls.mjs",
+        "backend/modules/employees/adapters/models.mjs",
+        "backend/modules/employees/application/recovery.mjs"
+      ],
+      "tests": [
+        "tests/runtime-gateway.test.mjs",
+        "tests/runtime-client.test.mjs",
+        "tests/split.test.mjs",
+        "tests/harness.test.mjs",
+        "tests/runtime-kernel.test.mjs",
+        "tests/runtime-duty.test.mjs",
+        "tests/runtime-harness.test.mjs",
+        "tests/unified-sessions.test.mjs",
+        "tests/runtime-parity.test.mjs",
+        "tests/m72.test.mjs",
+        "tests/ledger-performance.test.mjs",
+        "tests/postgres.test.mjs"
+      ],
+      "criteria": [
+        "A116",
+        "A117",
+        "A118"
+      ]
     }
   },
   "evidence": {
@@ -3629,6 +3694,33 @@
       "gap": "Docker 守护进程未运行，容器启动、卷恢复、生产网络与长期压力待测",
       "scenario": "部署与运行",
       "condition": "独立站容器与数据库隔离，探针不领取工作。执行站点与办公线程验证，检查连接上限、超时、恢复、内存与备份回退"
+    },
+    "A116": {
+      "file": "M80-M80.md",
+      "id": "M80",
+      "state": "本机通过",
+      "proof": "[网关](../../tests/runtime-gateway.test.mjs)、[网页](../../tests/runtime-client.test.mjs)和[分端](../../tests/split.test.mjs)验证版本、独立开关、响应校验、令牌轮换、旧入口、禁用和限额。[工作台](../../tests/harness.test.mjs)验证状态、续办、返工与记忆。",
+      "gap": "不涵盖未来公共 SDK",
+      "scenario": "命令与状态兼容",
+      "condition": "工作命令、动作、观察、回执与状态有版本。新旧路径按入口切换，同一工作可查相同进度。错误版本、身份、过大输入和跨入口操作必须拒绝"
+    },
+    "A117": {
+      "file": "M80-M80.md",
+      "id": "M80",
+      "state": "本机通过",
+      "proof": "[内核](../../tests/runtime-kernel.test.mjs)、[值班](../../tests/runtime-duty.test.mjs)、[自主单](../../tests/runtime-harness.test.mjs)及[并行调度](../../tests/duty-concurrency.test.mjs)核对跨入口串行、解除等待、临时降额、撤权与迟到结果。",
+      "gap": "受控决策和工具，未评估真实模型质量",
+      "scenario": "员工执行和授权",
+      "condition": "同人跨入口串行、异人并行，等待同事、工具和确认时释放决策位。出队与执行前复核工作版本、权限、审批和额度，失效结果不得改变交付"
+    },
+    "A118": {
+      "file": "M80-M80.md",
+      "id": "M80",
+      "state": "部分验证",
+      "proof": "[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。",
+      "gap": "原生 PostgreSQL 多进程故障、真实外部工具和供应商账单待复验",
+      "scenario": "重放与恢复",
+      "condition": "相同输入切换入口、重启后不重复发送、计费或追加事件。旧票据兼容，已发未知停下核对，验证两种存储和外部链路故障恢复"
     }
   }
 }

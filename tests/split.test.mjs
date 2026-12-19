@@ -94,6 +94,7 @@ test(
     const close = await launch()
     const session = await (await fetch(service)).json()
     assert.equal(session.duty, true)
+    assert.deepEqual(session.agentRuntime, ['duty', 'harness'])
     assert.ok(!JSON.stringify(session).includes('fixture-key-must-stay-in-backend'))
     const page = await fetch(web)
     assert.equal(page.status, 200)
@@ -101,15 +102,23 @@ test(
     const html = await page.text()
     assert.ok(html.includes('name="consors-duty" data-token="' + session.token + '"'))
     assert.ok(html.includes("connect-src 'self'"))
-    const post = async (path, token, origin = web) => {
+    assert.ok(html.includes('data-agent-runtime="duty harness"'))
+    const post = async (path, token, origin = web, body = { action: 'station' }) => {
       const res = await fetch(web + path, {
         method: 'POST',
         headers: { origin, 'Content-Type': 'application/json', 'X-Consors': token },
-        body: JSON.stringify({ action: 'station' }),
+        body: JSON.stringify(body),
       })
       const data = await res.json()
       return [res.status, data]
     }
+    const command = { client: 'a'.repeat(48), company: 'demo', op: 'sessions' }
+    const [code, reply] = await post(api.agentRuntime, session.token, web, {
+      source: 'harness', version: 1, command,
+    })
+    assert.equal(code, 200)
+    assert.equal(reply.action, 'sessions')
+    assert.deepEqual(reply.receipt, (await post(api.harness, session.token, web, command))[1])
     const [status, info] = await post(api.cloud, session.token)
     assert.equal(status, 200, JSON.stringify(info))
     assert.match(info.station, /^[a-f0-9]{12}$/)

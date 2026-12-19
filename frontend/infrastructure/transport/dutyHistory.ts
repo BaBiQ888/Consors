@@ -1,4 +1,4 @@
-import { boundedJson, discard } from '../../../shared/contracts/bytes.mjs'
+import { discard } from '../../../shared/contracts/bytes.mjs'
 import { identity } from './client'
 import { post } from './http'
 
@@ -23,5 +23,5 @@ export async function requestDutyHistory(
     throw Error('无法读取历史回执，请检查本机服务后刷新。')
   }
   // An older server may ignore the view and return its entire company ledger.
-  return boundedJson(response, 64 * 1024, signal)
+  return response.json(64 * 1024)
 }

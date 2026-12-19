@@ -27,7 +27,14 @@ export function renderPage(html, session) {
   }
   if (duty && localAdapters) tags.push('<meta name="consors-local-tools" content="enabled">')
   if (cloud) tags.push('<meta name="consors-cloud" data-token="' + token + '">')
-  if (duty) tags.push('<meta name="consors-duty" data-token="' + token + '">')
+  if (duty) {
+    // Publish only known, explicitly advertised sources on the local credential.
+    const sources = Array.isArray(session.agentRuntime)
+      ? ['duty', 'harness'].filter((name) => session.agentRuntime.includes(name))
+      : []
+    const runtime = sources.length ? ' data-agent-runtime="' + sources.join(' ') + '"' : ''
+    tags.push('<meta name="consors-duty" data-token="' + token + '"' + runtime + '>')
+  }
   return html
     .replace("connect-src 'none'", "connect-src 'self'")
     .replace('</head>', () => tags.join('') + '</head>')

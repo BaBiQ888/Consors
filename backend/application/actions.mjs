@@ -1,3 +1,4 @@
+import { runtimeCommands } from '../modules/runtime/commands.mjs'
 import { directGenerator } from './generation.mjs'
 
 // Assemble only operations the process actually owns. A cloud-only instance
@@ -19,10 +20,7 @@ export function createActions({ settings, transport, duty, cloud, harness, verif
     handlers.generate = direct.run
     return { handlers, generating: direct.isBusy }
   }
-  if (typeof harness?.request === 'function')
-    handlers.harness = (data, signal) => harness.request(data, signal)
-  Object.assign(handlers, {
-    duty: (data) => duty.request(data),
+  Object.assign(handlers, runtimeCommands(duty, harness, settings.runtimeEntries), {
     tools: async (data, signal) =>
       (await import('../modules/tools/registry.mjs')).handleTools(data, signal, transport),
     browser: async (data, signal) => (await import('../modules/tools/research.mjs')).handleBrowser(data, signal),

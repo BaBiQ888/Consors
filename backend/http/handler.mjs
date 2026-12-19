@@ -1,4 +1,5 @@
 import { parseBounded } from '../../shared/contracts/bytes.mjs'
+import { CommandError } from '../modules/runtime/commands.mjs'
 import { GenerationError } from '../application/generation.mjs'
 import { bindRoutes } from './routes.mjs'
 import { readBounded } from './body.mjs'
@@ -63,14 +64,15 @@ function failure(route, cause) {
 
 export function requestHandler(settings, html, { handlers, generating }, duty, cloud) {
   const { origin, token } = settings
+  const runtime = !!handlers.agentRuntime
   const routes = bindRoutes(handlers, settings.cloudOnly)
   return async function handle(req) {
     const url = new URL(req.url)
     if (url.origin !== origin || req.headers.get('host') !== url.host) return error(403, '拒绝访问')
     if (url.search || url.hash) return error(404, '接口不存在')
     if (req.method === 'GET' && url.pathname === '/') {
-      if (html === null) return Response.json(publicSession(settings, duty, cloud), { headers })
-      return new Response(gatewayPage(html, settings, duty, cloud), {
+      if (html === null) return Response.json(publicSession(settings, duty, cloud, runtime), { headers })
+      return new Response(gatewayPage(html, settings, duty, cloud, runtime), {
         headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
       })
     }
@@ -98,6 +100,10 @@ export function requestHandler(settings, html, { handlers, generating }, duty, c
     try {
       return Response.json(await route.run(command, req.signal), { headers })
     } catch (cause) {
+      if (route.name === 'agentRuntime') {
+        if (cause instanceof CommandError) return error(cause.status, cause.message)
+        return failure({ name: command?.source === 'duty' ? 'duty' : 'harness' }, cause)
+      }
       return failure(route, cause)
     }
   }

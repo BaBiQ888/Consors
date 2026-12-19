@@ -1,3 +1,4 @@
+import { api } from '../shared/contracts/api.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -8,6 +9,13 @@ import { openDuty } from '../backend/modules/workforce/application/duty.mjs'
 import { openHarness } from '../backend/modules/employees/runtime.mjs'
 import { call } from './work-order-fixture.mjs'
 import { html, run, wait } from './browser-fixture.mjs'
+
+function runtimeCommand(url, opts, source = 'harness') {
+  if (url !== api.agentRuntime) return
+  const envelope = JSON.parse(opts.body)
+  assert.equal(envelope.version, 1)
+  if (envelope.source === source) return envelope.command
+}
 
 async function bridgeFor(t, model, allowed = 2) {
   const client = 'e'.repeat(48)
@@ -39,12 +47,14 @@ async function bridgeFor(t, model, allowed = 2) {
   const calls = []
   let initialized = false
   const local = async (path, opts, origin = settings.origin) => {
-    if (!initialized && model && path === '/api/duty') {
-      const { company, client } = JSON.parse(opts.body)
+    const ticket = runtimeCommand(path, opts, 'duty')
+    if (!initialized && model && ticket) {
+      const { company, client } = ticket
       duty.request({ company, client, action: 'limit', target: '', calls: allowed, usd: null })
       initialized = true
     }
-    if (path === '/api/harness') calls.push(JSON.parse(opts.body))
+    const command = runtimeCommand(path, opts)
+    if (command) calls.push(command)
     return fetch(settings.origin + path, { ...opts, headers: { ...opts.headers, origin } })
   }
   return {
@@ -82,10 +92,10 @@ test('员工工作台 · 两人复核后可下载、查看记录和更新同一�
   const local = bridge.fetch
   bridge.fetch = async (url, opts) => {
     const response = await local(url, opts)
-    if (url !== '/api/harness' || !response.ok) return response
-    const board = await response.json()
-    for (const task of board.tasks ?? []) for (const event of task.history) event.at = 1
-    return Response.json(board)
+    if (!runtimeCommand(url, opts) || !response.ok) return response
+    const envelope = await response.json()
+    for (const task of envelope.receipt.tasks ?? []) for (const event of task.history) event.at = 1
+    return Response.json(envelope)
   }
   const { ui, panel, field, edit, until, press } = await enter(t, bridge)
   await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
@@ -142,7 +152,8 @@ test('M76 工作台通过分项定位旧根单，已清除时不跳到更新的�
   const statusCalls = []
   let mounted = () => false
   bridge.fetch = (url, opts) => {
-    if (url === '/api/harness' && mounted()) statusCalls.push(JSON.parse(opts.body).op)
+    const command = runtimeCommand(url, opts)
+    if (command && mounted()) statusCalls.push(command.op)
     return local(url, opts)
   }
   const { ui, panel, field, until, press } = await enter(t, bridge)
@@ -279,8 +290,8 @@ test('M77 模型续办在 HTTP 接单回执丢失后仍可找回且不自动重�
   let receipt
   bridge.fetch = async (url, opts) => {
     const res = await local(url, opts)
-    if (url !== '/api/harness' || JSON.parse(opts.body).op !== 'continue') return res
-    receipt = await res.json()
+    if (runtimeCommand(url, opts)?.op !== 'continue') return res
+    receipt = (await res.json()).receipt
     throw new Error('模拟回执丢失')
   }
   const { ui, panel, press, field, edit, until } = await enter(t, bridge)
@@ -339,14 +350,19 @@ test('员工后台 · 同一 MCP 调用从审批转为待核对时，执行授�
   }
   const decisions = []
   bridge.fetch = async (url, opts) => {
-    if (url !== '/api/harness') return local(url, opts)
-    const cmd = JSON.parse(opts.body)
+    const cmd = runtimeCommand(url, opts)
+    if (!cmd) return local(url, opts)
     if (cmd.op !== 'read') decisions.push(cmd.op)
     if (cmd.op === 'confirm' && cmd.allow) {
       job.phase = 'uncertain'
       delete job.pending.destination
     }
-    return Response.json({ employees: [], sessions: [], tasks: [job] })
+    return Response.json({
+      version: 1,
+      source: 'harness',
+      action: cmd.op,
+      receipt: { employees: [], sessions: [], tasks: [job] },
+    })
   }
   const { ui, press, panel, until } = await enter(t, bridge)
   await press('进入员工后台')

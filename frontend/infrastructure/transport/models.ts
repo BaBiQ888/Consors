@@ -53,7 +53,7 @@ export function modelCheck(
       discard(response)
       throw Error(changed)
     }
-    const data = await boundedJson(response, 17 * 1024 * 1024, signal)
+    const data = await response.json(17 * 1024 * 1024)
     if (!response.ok) throw Error(data.error || '本机服务未完成请求，请先核对秘书简报。')
     return data
   }

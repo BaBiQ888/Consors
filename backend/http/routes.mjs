@@ -1,3 +1,4 @@
+import { commandLimits } from '../../shared/contracts/agent-runtime.mjs'
 import { api, stationPaths, localPaths } from '../../shared/contracts/api.mjs'
 
 const KiB = 1024
@@ -8,7 +9,8 @@ const standard = 160000
 // Only two endpoints have a machine caller. Neither accepts browser credentials.
 const definitions = new Map([
   [api.generate, { limit: standard, audience: 'page' }],
-  [api.duty, { limit: standard, audience: 'page' }],
+  [api.duty, { limit: commandLimits.duty, audience: 'page' }],
+  [api.agentRuntime, { limit: commandLimits.harness + 128, audience: 'page' }],
   [api.tools, { limit: standard, audience: 'page', fallback: '工具执行失败' }],
   [api.browser, { limit: standard, audience: 'page', fallback: '连接失败，请检查本机设置' }],
   [api.apps, { limit: standard, audience: 'page', fallback: '连接失败，请检查本机设置' }],
@@ -18,7 +20,7 @@ const definitions = new Map([
   ],
   [api.runtime, { limit: standard, audience: 'page', fallback: '程序未完成，请检查运行环境。' }],
   [api.recipe, { limit: standard, audience: 'page', fallback: '程序未完成，请检查运行环境。' }],
-  [api.harness, { limit: MiB, audience: 'page' }],
+  [api.harness, { limit: commandLimits.harness, audience: 'page' }],
   [api.desktop, { limit: 2 * MiB, audience: 'page' }],
   [api.market, { limit: KiB, audience: 'page' }],
   [api.dynamic, { limit: 512 * KiB, audience: 'page' }],

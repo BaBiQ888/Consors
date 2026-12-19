@@ -57,10 +57,13 @@ export function uncertain(task) {
   task.result = unknown
   event(task, 'uncertain', unknown, { call: task.pending.id, name: task.pending.name })
 }
-export function consume(state, task) {
+export function withinBudget(state, task, additional = 0) {
   const root = find(state, task.root)
   const used = state.tasks.reduce((n, t) => n + (t.root === task.root ? t.attempts : 0), 0)
-  if (!root || !Number.isSafeInteger(root.limit) || used >= Math.min(root.limit, 24)) return false
+  return Number.isSafeInteger(root?.limit) && used + additional <= Math.min(root.limit, 24)
+}
+export function consume(state, task) {
+  if (!withinBudget(state, task, 1)) return false
   const at = Date.now()
   let session = sessionOf(state, task.owner)
   if (!session) {

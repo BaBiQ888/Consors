@@ -25,25 +25,34 @@ export function budgetedDecision({
   readExperience,
   readMemory,
 }) {
-  return async function decide({ key, employee, task, tools, signal }) {
-    if (task.engine === 'local') return choose({ employee, task, tools, signal })
-    const [client, company] = JSON.parse(key)
+  // Release the company snapshot before awaiting the provider. An unchanged
+  // indexed version lets transport reuse this check without a second full read.
+  function prepare(key, employee, task, verify) {
+    const revision = verify && store.revision?.(key)
     const state = store.read(key)
+    if (verify && !verify(state)) throw unsent('本单授权已变化，本次请求未发送。')
     const root = rootOf(state, task)
     const preference = sessionOf(state, employee.id)?.preference
     if (preference) employee.profile.system += '\n已确认的跨任务工作偏好\n' + preference
+    const grant = root.pins.find((p) => p.owner === employee.id)
+    if (!grant || grant.value !== routeBinding(settings, employee).pin)
+      throw unsent('模型路由或费用配置已变化，未发送。请重新授权。')
+    const memory = checkedMemory(() => readMemory?.({ key, state, task }))
+    const experienceText = readExperience?.({ key, root, task })
+    return { revision, pin: grant.value, memory, experienceText }
+  }
+  return async function decide({ key, employee, task, tools, signal, verify }) {
+    if (task.engine === 'local') return choose({ employee, task, tools, signal })
+    const [client, company] = JSON.parse(key)
     let settle, denial, decision
     try {
-      const grant = root.pins.find((p) => p.owner === employee.id)
-      if (!grant || grant.value !== routeBinding(settings, employee).pin)
-        throw unsent('模型路由或费用配置已变化，未发送。请重新授权。')
-      const memory = checkedMemory(() => readMemory?.({ key, state, task }))
+      const { revision, pin, memory, experienceText } = prepare(key, employee, task, verify)
       decision = await choose({
         employee,
         task,
         tools,
         settings,
-        experienceText: readExperience?.({ key, root, task }),
+        experienceText,
         memory: memory?.input,
         signal,
         transport: async (url, options) => {
@@ -51,6 +60,9 @@ export function budgetedDecision({
           if (settle) throw Error('模型请求已登记。')
           // A codec may take time to prepare a request. Recheck before
           // registering usage or sending any approved title or observation.
+          const changed = !revision || revision !== store.revision(key)
+          if ((verify && changed && !verify()) || pin !== routeBinding(settings, employee).pin)
+            throw unsent('员工授权、工作单或模型配置已变化，本次请求未发送。')
           if (memory) checkedMemory(memory.verify)
           try {
             const register = duty.beginTurn({
