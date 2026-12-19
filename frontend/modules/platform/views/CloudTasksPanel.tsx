@@ -38,7 +38,7 @@ export default function M40Panel(props: ModuleProps) {
             ? '本次登录已失效，请重新登录。'
             : cloudToken()
               ? '请在云端同步中登录本账号。'
-              : '请在常开的电脑或服务器启动「启动同步站.command」，再打开站点登录。'}
+              : '请在常开的电脑或服务器上进入运行包目录，执行 make cloud，再打开站点登录。'}
         </p>
         <p className="ws-muted">
           任务在你连接的主机执行。若想让当前电脑关机后仍能交稿，请连接另一台保持在线的主机。仅从网页打开的离线版不能提交。

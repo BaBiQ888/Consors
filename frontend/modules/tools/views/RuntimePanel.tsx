@@ -310,7 +310,7 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
         </p>
         {!online && (
           <p className="m44-notice">
-            请用「启动Consors.command」或工具版打开。自定义代码需要
+            请在运行包目录执行 make start 或 make tools。自定义代码需要
             Docker，也可在本页用内置程序验证数据。
           </p>
         )}

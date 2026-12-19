@@ -1,6 +1,25 @@
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+// Keep the split-package smoke test on the same file list as the release.
+const transportContracts = [
+  'shared/contracts/api.mjs',
+  'shared/contracts/bytes.mjs',
+  'shared/contracts/session.mjs',
+]
+export const frontendFiles = [
+  'Makefile',
+  'Consors.html',
+  'frontend/start.mjs',
+  'frontend/host/bridge.mjs',
+  ...transportContracts,
+]
+export const backendContracts = [
+  ...transportContracts,
+  'shared/contracts/experience.mjs',
+  'shared/contracts/work-status.mjs',
+]
+
 // Explicit entries may have a symlinked parent even if the final file is regular.
 export async function releasePath(root, file, directory = false) {
   const parts = file.split('/')

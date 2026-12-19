@@ -191,7 +191,7 @@ export default function M62Panel({ navigate }: ModuleProps) {
         <p>
           {station
             ? '服务端任务由本机服务处理，关闭窗口不会停止独立的 Node 进程。'
-            : '需要本机文件写入和组织调度时，先运行「启动Consors.command」。在客户端选择「连接本机服务」，确认连接的是自己的 127.0.0.1:4399 服务。'}
+            : '需要本机文件写入和组织调度时，先在完整运行包目录执行 make start。在客户端选择「连接本机服务」，确认连接的是自己的 127.0.0.1:4399 服务。'}
         </p>
         {!station && (
           <p className="ws-muted">

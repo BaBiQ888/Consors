@@ -9,4 +9,4 @@
 | [organization](modules/organization) | 站点会话、同步、租户权限、调度、用量和订阅 |
 | [tools](modules/tools) | 工具调用、桌面、浏览器、代码执行及工作区的受限适配 |
 
-在本目录执行 npm run build 与 npm start，运行时工作目录固定在仓库根。独立服务读取 CONSORS_API_PORT，默认 4398，仅监听 127.0.0.1。没有 Web 页面时根地址返回本机页面会话，包含短期令牌，禁止对外代理或记录。公网同步站保留独立入口及不同授权边界。生成的执行模块位于 [generated](generated)，改源文件后重建，不能直接编辑生成代码。
+在仓库或后端运行包根目录用 `make backend` 或 `node backend/start.mjs --api-only` 启动 API。源码也可在本目录执行 npm run build 与 npm start，运行时工作目录固定在仓库根。独立服务读取 CONSORS_API_PORT，默认 4398，仅监听 127.0.0.1。没有 Web 页面时根地址返回本机页面会话，包含短期令牌，禁止对外代理或记录。公网同步站保留独立入口及不同授权边界。生成的执行模块位于 [generated](generated)，改源文件后重建，不能直接编辑生成代码。

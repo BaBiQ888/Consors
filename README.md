@@ -2,6 +2,17 @@
 
 Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办公室、招聘员工、派发任务并验收结果。
 
+## 快速开始
+
+0.80.1 将 6 个启动入口和 7 个专项验收入口合并到 [Makefile](Makefile)。在仓库或解压目录执行 `make help`，只会列出当前包支持的命令。直接执行 `make` 也只显示帮助。
+
+- **完整运行包**　安装 Node.js 22.13 或更高版本，执行 `make dev`，打开[本机办公室](http://127.0.0.1:4399/)。按 Ctrl+C 停止。
+- **首次源码开发**　依次执行 `npm ci`、`make build`、`make dev`。仅前后端分开启动时，在两个终端先后执行 `make backend` 和 `make frontend`。
+- **没有 GNU Make**　双进程用 `node scripts/develop.mjs`，单进程用 `node backend/start.mjs`。源码版原有 npm 命令继续可用。
+- **离线体验**　双击 [Consors.html](Consors.html)，无需安装 Node 或 Make。
+
+## 版本与功能
+
 **0.80.0 · 统一工作状态与自主决策运行时** 启动本机服务，进入「经营工作台 → 工作状态」，按员工核对当前步骤、等待原因和下一步。旧私聊回执、群聊、返工和智能会议可打开自主派工草稿。确认新单后，员工根据证据和剩余轮次自行选择行动。升级前停服备份，前后端一起更新。见[操作说明](docs/M76.md)、[模块设计](specs/076-m76/plan.md)和[复验记录](docs/acceptance/M76-M76.md)。
 
 **0.79.0 · 员工长期记忆与经验沉淀** 在「经营工作台 → 员工会话」从已交付工作确认个人经验。模型派工时可逐人选择，员工根据工作状态自行决定是否查阅。升级前停服备份，前后端一并更新。见[操作说明](docs/M75.md)、[模块设计](specs/075-m75/plan.md)、[入口核查](docs/architecture/autonomy-review.md)与[复验记录](docs/acceptance/M75-M75.md)。
@@ -16,17 +27,13 @@ Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办�
 
 **双进程与业务分层** 先看[架构与模块入口](docs/architecture.md)，再按[代码依赖表](docs/architecture/modules.md)定位调用方和实现。前端见 [frontend](frontend/README.md)，后端见 [backend](backend/README.md)，共享规则见 [shared](shared/README.md)。
 
-- 运行版双击 [启动双进程.command](启动双进程.command)，浏览器访问 http://127.0.0.1:4399。API 默认仅在本机 4398 端口监听。
-- 源码版安装锁定依赖后执行 `npm run build` 与 `npm run dev`。分两个终端时运行 `npm run start:backend` 和 `npm run start:frontend`。同一个数据目录只运行一份后端。
-- [启动Consors.command](启动Consors.command) 保留单进程模式。离线页面不需要服务。上述模式无需同时启动。
-
 **0.72.1 · 模块设计与验收** 进入[模块总表](specs/README.md)查阅 M1 至 M72 的需求、技术设计、代码与验收任务。查看[复验清单](docs/acceptance/README.md)和[架构决策](docs/architecture.md)。源码版运行 `npm run design:index` 生成可离线检索的设计手册。`npm run check` 检查类型、分层和文档一致性，`npm run impact -- shared/domain/office/model.ts` 列出关联设计与建议回归文件。
 
-**0.72.0 · 员工自主工作** 双击 [启动Consors.command](启动Consors.command)，从「经营工作台 → 自主派工」开始。默认用两人演练核对书店开放日，交稿后可查看复核消息和各自的会话。切到「员工模型」后，员工可按目标选择技能、插件、MCP 工具或向同事求助。关页后须保持本机服务运行。详见 [M68-M72-验收.md](docs/M68-M72-验收.md)。
+**0.72.0 · 员工自主工作** 运行 `make start`，从「经营工作台 → 自主派工」开始。默认用两人演练核对书店开放日，交稿后可查看复核消息和各自的会话。切到「员工模型」后，员工可按目标选择技能、插件、MCP 工具或向同事求助。关页后须保持本机服务运行。详见 [M68-M72-验收.md](docs/M68-M72-验收.md)。
 
 **0.67.0 · 山野书店读书会** 在「经营工作台 → 自主经营」点「读书会示例」。保存排期并授权本地并行执行，退回一份稿件，检查汇编稿是否跟着更新。逐份批准后下载并核验带 Word 和 Markdown 的 ZIP，再回放返工过程。也可以从「桌面操作」把预览文稿转交项目排期。参见 [M63-M67-验收.md](docs/M63-M67-验收.md)。
 
-**0.62.0 · 春日市集交付** 在「经营工作台 → 自主经营」点「制作市集文稿」，核对预约名额后转给组织派单。双击 [验收市集.command](验收市集.command) 可在临时站点验证双进程接管，预期可预约 32 席、只计 1 单。独立 Mac 客户端内置离线页，组织功能需另启本机服务。支付和更新源默认关闭。参见 [M58-M62-验收.md](docs/M58-M62-验收.md)。
+**0.62.0 · 春日市集交付** 在「经营工作台 → 自主经营」点「制作市集文稿」，核对预约名额后转给组织派单。运行 `make check-market` 可在临时站点验证双进程接管，预期可预约 32 席、只计 1 单。独立 Mac 客户端内置离线页，组织功能需另启本机服务。支付和更新源默认关闭。参见 [M58-M62-验收.md](docs/M58-M62-验收.md)。
 
 **0.57.0 · 售后核验** 在「经营工作台 → 自主经营」点「一键核验」，用虚构的青禾耳机手册验证三条售后承诺。把 7 天改成 17 天，或降低 Token 预算，查看漏项和数字差异。点「逐步体验」可从企业记忆一路转交到评测并回查执行记录。参见 [M53-M57-验收.md](docs/M53-M57-验收.md)。
 
@@ -34,11 +41,11 @@ Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办�
 
 **0.47.0 · 执行与复盘** 在「经营工作台 → 自主经营」点「试跑会展示例」。核对两场活动的余位，把表格转给代码运行，再让员工把合计 32 席整理成带原文行号的简报。点击「查看执行链路」可回溯采集、核算与交付。另可将复盘意见改成下一单可选的检查规则。详见 [M43-M47-验收.md](docs/M43-M47-验收.md)。
 
-**0.42.0 · 协作与交付** 双击 [验收协作.command](验收协作.command) 在临时站点验证双账号派工、退出后交付、退回修改、验收和撤权。打开工作台的「协作与交付」，从「混合检索」查“怎么退钱”，把带行号的依据交给代码沙箱。登录后可继续转给云端任务，在消息中心取稿。详见 [M38-M42-验收.md](docs/M38-M42-验收.md)。
+**0.42.0 · 协作与交付** 运行 `make check-collaboration` 在临时站点验证双账号派工、退出后交付、退回修改、验收和撤权。打开工作台的「协作与交付」，从「混合检索」查“怎么退钱”，把带行号的依据交给代码沙箱。登录后可继续转给云端任务，在消息中心取稿。详见 [M38-M42-验收.md](docs/M38-M42-验收.md)。
 
 **0.37.0 · 调研与交付** 在「工作台 → 网页调研 → 提取两页示例」核对来源，点「生成调研简报与 PPT」，再授权本地团队生成一份工作单和两份可编辑的文件。可将提要转成邮件草稿。演示使用虚构材料，离线可用。另有多模型选路、记忆复用、异常巡检和应用连接。入口和边界见 [M33-M37-验收.md](docs/M33-M37-验收.md)。
 
-**0.32.0 · 工作交接** 支持本地存档防覆盖、并行协作与断点恢复、模型验收、双机合并、MCP 行动项核查和应用归档。Mac 上推荐先双击 [启动工具版.command](启动工具版.command)，打开「工作台 → 自主经营 → 运行与连接」。五个入口及实测边界见 [M28-M32-验收.md](docs/M28-M32-验收.md)。
+**0.32.0 · 工作交接** 支持本地存档防覆盖、并行协作与断点恢复、模型验收、双机合并、MCP 行动项核查和应用归档。Mac 上推荐先运行 `make tools`，打开「工作台 → 自主经营 → 运行与连接」。五个入口及实测边界见 [M28-M32-验收.md](docs/M28-M32-验收.md)。
 
 **M25 至 M27 从首单到复用** 打开「工作台 → 行业模板」，用软件公司跑一次上线评审。验收后，把复盘清单保存到研发部，再换一份资料派第二单。两次执行都要单独授权。详见 [M25-M27-验收.md](docs/M25-M27-验收.md)。
 
@@ -46,20 +53,22 @@ Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办�
 
 **M12 至 M19 经营工作台** 也保留原有示例。打开底部「工作台 → 自主经营 → 创建示例公司」，可以直接核对团队交付、会议决策、Office 文件和收支。示例独立保存，不需配置密钥。详见 [M12-M19-验收.md](docs/M12-M19-验收.md)。
 
-如已在运行旧版服务，请在原任务结束后重启并刷新浏览器。macOS 启动脚本会在服务就绪后打开浏览器。前端与本机执行模块均已打包，启动成品无需安装 npm 依赖。
+## 启动与专项验收
+
+以下命令在完整运行包或源码根目录执行，运行包无需安装 npm 依赖。选择一种服务模式，勿让两个进程同时写入同一账本。macOS 上 `make start`、`make tools` 和 `make cloud` 就绪后会打开浏览器。每次只运行一项专项验收。
 
 | 入口 | 适用场景 |
 | --- | --- |
-| 在仓库根目录执行 `npm start`，macOS 也可双击 [启动Consors.command](启动Consors.command)。打开 [本机办公室](http://127.0.0.1:4399/) | 需要 Node.js 22.13 或更高版本，提供秘书简报、后台交付和预算管理。无需模型密钥，先用内置 Pi 即可。终端可能提示 SQLite 仍为实验功能 |
-| 双击 [启动工具版.command](启动工具版.command)，或运行 `npm run tools` | 与普通服务共用存档。另启回环工具服务，核查行动清单、归档 Markdown、生成日历文件。请勿与普通服务同时启动 |
-| 双击 [验收员工.command](验收员工.command)，或在源码目录运行 `npm run check:harness` | 需要 Node.js 22.13 或更高版本。验证会话复用、跨单隔离、两人复核、额度拦截和重启恢复，使用受控模型响应 |
-| 双击 [验收项目.command](验收项目.command)，或在源码目录运行 `npm run check:delivery` | 需要 Node.js 22.13 或更高版本。在临时公司完成排期、交稿、退回、重算、审批、验包和回放，无需密钥 |
-| 双击 [验收市集.command](验收市集.command)，或在源码目录运行 `npm run check:market` | 需要 Node.js 22.13 或更高版本。验证 Office 文件、组织隔离、节点接管、用量与模拟支付回调 |
-| 双击 [验收售后.command](验收售后.command)，或在源码目录运行 `npm run check:aftercare` | 需要 Node.js 22.13 或更高版本。核验售后原句、插件自检、低预算漏项、错误条件、工作流恢复及本机基准对比 |
-| 双击 [验收开放日.command](验收开放日.command)，或运行 `node scripts/check-workflow.mjs` | 使用内置数据和临时数据库验证汇总、改计划、改派与返工。追加 `--browser` 可从独立浏览器实测采集开始。需要 Node.js 22.13 或更新版本 |
-| 双击 [验收智能体.command](验收智能体.command)，或在源码目录运行 `npm run check:agents` | 用虚构会展材料验证五个模块。需要 Node.js 22.13 或更新版本和 Python 3。自定义程序的 Docker 环境另用 `node backend/modules/tools/runtime.mjs --self-test` 检查 |
-| 双击 [验收协作.command](验收协作.command)，或运行 `npm run check:collaboration` | 用两个测试账号演练，临时数据库会在结束时清理。无需连接现有站点 |
-| 双击 [启动同步站.command](启动同步站.command)，或运行 `npm run cloud` | 按 [M31.md](docs/M31.md) 接续两台设备的快照。独立站的账号库与本机工作台分开 |
+| `make start` 或 `node backend/start.mjs`。打开 [本机办公室](http://127.0.0.1:4399/) | 需要 Node.js 22.13 或更高版本，提供秘书简报、后台交付和预算管理。无需模型密钥，先用内置 Pi 即可。终端可能提示 SQLite 仍为实验功能 |
+| `make tools` 或 `node backend/start.mjs --tools` | 与普通服务共用存档。另启回环工具服务，核查行动清单、归档 Markdown、生成日历文件。请勿与普通服务同时启动 |
+| `make check-harness` 或 `node scripts/check-harness.mjs` | 需要 Node.js 22.13 或更高版本。验证会话复用、跨单隔离、两人复核、额度拦截和重启恢复，使用受控模型响应 |
+| `make check-delivery` 或 `node scripts/check-delivery.mjs` | 需要 Node.js 22.13 或更高版本。在临时公司完成排期、交稿、退回、重算、审批、验包和回放，无需密钥 |
+| `make check-market` 或 `node scripts/check-market.mjs` | 需要 Node.js 22.13 或更高版本。验证 Office 文件、组织隔离、节点接管、用量与模拟支付回调 |
+| `make check-aftercare` 或 `node scripts/check-aftercare.mjs` | 需要 Node.js 22.13 或更高版本。核验售后原句、插件自检、低预算漏项、错误条件、工作流恢复及本机基准对比 |
+| `make check-workflow` 或 `node scripts/check-workflow.mjs` | 使用内置数据和临时数据库验证汇总、改计划、改派与返工。在 Node 命令后追加 `--browser` 可从独立浏览器实测采集开始。需要 Node.js 22.13 或更新版本 |
+| `make check-agents` 或 `node scripts/check-agents.mjs` | 用虚构会展材料验证五个模块。需要 Node.js 22.13 或更新版本和 Python 3。自定义程序的 Docker 环境另用 `node backend/modules/tools/runtime.mjs --self-test` 检查 |
+| `make check-collaboration` 或 `node scripts/check-collaboration.mjs` | 用两个测试账号演练，临时数据库会在结束时清理。无需连接现有站点 |
+| `make cloud` 或 `node backend/start.mjs --cloud` | 按 [M31.md](docs/M31.md) 接续两台设备的快照。独立站的账号库与本机工作台分开 |
 | 双击 [Consors.html](Consors.html)，推荐桌面版 Chrome | 无需启动服务，支持办公室、会议、本地交付、审阅和返工。执行期间请保持页面打开 |
 
 离线单文件、本机工作台与独立同步站各自使用独立的浏览器存档。切换前在左上角导出公司，再从另一入口导入副本。请使用同一浏览器、同一地址、一个标签页处理该公司。
@@ -265,22 +274,22 @@ Consors 是一款多智能体公司经营游戏。玩家担任 CEO，布置办�
 
 ## 版本备份与分发
 
-在源码目录执行 `npm run pack:local` 会先构建，再把便携运行包和带源码、测试的开发备份分别放到 dist。二者均含 SHA256SUMS，排除 .env.local、.consors、浏览器存档、Git 元数据和依赖安装目录。同名归档与现有内容不同会停止写入。解压运行包后直接启动，无需安装 npm 依赖。迁移公司数据时请先导出公司存档。需保留本机服务账本与队列时，停机后另行备份原目录。
+在源码目录运行 `make check-package` 先检查打包输入，`make pack` 构建并在 dist 生成前端、后端、完整运行包和源码包。四个包均含 Makefile 和 SHA256SUMS，排除 .env.local、.consors、浏览器存档、Git 元数据和依赖安装目录。同名归档与现有内容不同会停止写入。解压运行包后直接启动，无需安装 npm 依赖。迁移公司数据时请先导出公司存档。需保留本机服务账本与队列时，停机后另行备份原目录。
 
 ## 开发和测试
 
 使用 React、TypeScript、Three.js 和 esbuild。角色与家具由几何体建模，WebGL 2 不可用时切换到同一场景的软件渲染器。软件渲染的帧率较低。
 
-已有依赖时，在项目根目录执行以下命令。全新检出需要先用 Node.js 22.13 或更高版本运行 `npm ci` 安装依赖。
+安装依赖后，在项目根目录检查类型、分层及设计索引。
 
 ```sh
-npm run check
+make check
 ```
 
 当前宿主机只做[分模块回归](agent.md)。先确认改动影响，再单独运行相关用例。以下以员工会话为例。
 
 ```sh
-node --test --test-concurrency=1 tests/unified-sessions.test.mjs
+make test FILE=tests/unified-sessions.test.mjs PATTERN='实际双端口'
 ```
 
 以下命令依次生成示范分区、扩建前的办公室和茶水间近景。脚本通过与游戏相同的 Three.js 场景和软件渲染器输出 PNG，不需要模型密钥。

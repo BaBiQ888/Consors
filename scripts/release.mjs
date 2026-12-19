@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash, randomUUID } from 'node:crypto'
 import { zipSync, unzipSync } from 'fflate'
-import { releaseFile, releasePath } from './release-inputs.mjs'
+import { backendContracts, frontendFiles, releaseFile, releasePath } from './release-inputs.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -16,21 +16,10 @@ const dest = join(root, 'dist')
 await mkdir(dest, { recursive: true })
 if (!(await lstat(dest)).isDirectory()) throw Error('输出目录不应为链接。')
 const required = [
-  '启动双进程.command',
-  '启动前端.command',
-  '启动后端.command',
+  ...frontendFiles,
+  ...backendContracts,
   'server/start.mjs',
-  'frontend/start.mjs',
-  'frontend/host/bridge.mjs',
   'scripts/develop.mjs',
-  'shared/contracts/session.mjs',
-  'shared/contracts/experience.mjs',
-  'shared/contracts/work-status.mjs',
-  'shared/contracts/bytes.mjs',
-  'Consors.html',
-  '启动Consors.command',
-  '启动工具版.command',
-  '启动同步站.command',
   '.env.example',
   'scripts/m30-check.mjs',
   'docs/examples/M29-上线评审.md',
@@ -41,7 +30,6 @@ const required = [
   'scripts/m32-check.mjs',
   'scripts/m40-check.mjs',
   'scripts/check-collaboration.mjs',
-  '验收协作.command',
   'deploy/consors-cloud.service',
   'docs/M38-M42-验收.md',
   'docs/M15.md',
@@ -54,7 +42,6 @@ const required = [
   'docs/M22.md',
   'docs/M13.md',
   'scripts/check-agents.mjs',
-  '验收智能体.command',
   'docs/M43-M47-验收.md',
   'docs/M48-M52-验收.md',
   'docs/M58-M62-验收.md',
@@ -63,11 +50,8 @@ const required = [
   'mac/Consors.swift',
   'mac/Updates.swift',
   'scripts/build-mac.mjs',
-  '验收市集.command',
-  '验收员工.command',
   'scripts/check-harness.mjs',
   'docs/M68-M72-验收.md',
-  '验收项目.command',
   'scripts/check-delivery.mjs',
   'docs/M63-M67-验收.md',
   'docs/M53-M57-验收.md',
@@ -75,14 +59,12 @@ const required = [
   'shared/plugins/m55-sdk.d.mts',
   'shared/plugins/m55-aftercare.json',
   'scripts/check-aftercare.mjs',
-  '验收售后.command',
   'shared/fixtures/browser-site.mjs',
-  'shared/contracts/api.mjs',
   'scripts/check-workflow.mjs',
-  '验收开放日.command',
   ...[
     28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
-    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
+    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75,
+    76,
   ].map((n) => 'docs/M' + n + '.md'),
 ]
 const extra = [
@@ -121,9 +103,8 @@ async function collect(folder, pattern, recursive = false) {
     if (entry.isFile() && pattern.test(entry.name)) await include(folder + '/' + entry.name)
   }
 }
-function metadataFor(file) {
-  const mode = file.endsWith('.command') ? 0o100755 : 0o100644
-  return { mtime: new Date(2000, 0, 1), os: 3, attrs: mode << 16 }
+function metadataFor() {
+  return { mtime: new Date(2000, 0, 1), os: 3, attrs: 0o100644 << 16 }
 }
 async function publish(suffix = '', filter = () => true) {
   const folder = name + suffix
@@ -131,10 +112,10 @@ async function publish(suffix = '', filter = () => true) {
   let sums = ''
   for (const file of [...files.keys()].filter(filter).sort()) {
     const bytes = files.get(file)
-    archive[folder + '/' + file] = [bytes, metadataFor(file)]
+    archive[folder + '/' + file] = [bytes, metadataFor()]
     sums += sha(bytes) + '  ' + file + '\n'
   }
-  archive[folder + '/SHA256SUMS'] = [new TextEncoder().encode(sums), metadataFor('SHA256SUMS')]
+  archive[folder + '/SHA256SUMS'] = [new TextEncoder().encode(sums), metadataFor()]
   const bytes = zipSync(archive, { level: 6 })
   const extracted = unzipSync(bytes)
   for (const [file, content] of files) {
@@ -168,17 +149,9 @@ for (const [file, hash] of Object.entries(playwrightFiles)) {
 }
 await include('vendor/playwright-checksums.json')
 await collect('backend', /\.mjs$/, true)
-const client = new Set([
-  'Consors.html',
-  '启动前端.command',
-  'frontend/start.mjs',
-  'frontend/host/bridge.mjs',
-  'shared/contracts/api.mjs',
-  'shared/contracts/bytes.mjs',
-  'shared/contracts/session.mjs',
-])
+const client = new Set(frontendFiles)
 const service = new Set([
-  '启动后端.command',
+  'Makefile',
   '.env.example',
   'scripts/worker60.mjs',
   'scripts/check-market.mjs',

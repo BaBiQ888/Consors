@@ -52,7 +52,7 @@ export function MarketHome({ local, change }: Props) {
       const result = await verifyMarket(live.signal)
       if (!live.signal.aborted) show(result)
     } catch {
-      if (!live.signal.aborted) warn('联测未通过。请双击「验收市集.command」查看具体步骤。')
+      if (!live.signal.aborted) warn('联测未通过。请在完整运行包目录执行 make check-market 查看具体步骤。')
     } finally {
       if (controller.current === live) {
         controller.current = null
@@ -142,7 +142,7 @@ export function MarketHome({ local, change }: Props) {
         ) : (
           <p>
             当前可以制作、预览和下载 Word 或
-            Excel。要在临时环境验收两个工作进程，请解压运行包，双击「验收市集.command」，需 Node.js
+            Excel。要在临时环境验收两个工作进程，请在完整运行包目录执行 make check-market，需 Node.js
             22.13 或更高版本。
           </p>
         )}

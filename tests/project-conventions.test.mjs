@@ -1,10 +1,78 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { testArguments } from '../scripts/test-module.mjs'
 
 const read = (file) => readFileSync(file, 'utf8')
+const make = (...args) =>
+  spawnSync('make', ['-s', ...args], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH },
+    timeout: 5000,
+  })
+const optional = { skip: !make('--version').stdout?.includes('GNU Make') }
+
+test('维护入口 · 默认仅列出帮助，启动和专项验收映射到独立 Node 入口', optional, () => {
+  const help = make()
+  assert.equal(help.status, 0, help.stderr)
+  assert.equal(help.stdout, make('help').stdout)
+  const targets = {
+    dev: 'scripts/develop.mjs',
+    frontend: 'frontend/start.mjs',
+    backend: 'backend/start.mjs --api-only',
+    start: 'backend/start.mjs --open',
+    tools: 'backend/start.mjs --tools --open',
+    cloud: 'backend/start.mjs --cloud --open',
+  }
+  for (const name of [
+    'harness',
+    'delivery',
+    'market',
+    'aftercare',
+    'workflow',
+    'agents',
+    'collaboration',
+  ])
+    targets['check-' + name] = 'scripts/check-' + name + '.mjs'
+  for (const [target, command] of Object.entries(targets)) {
+    assert.ok(help.stdout.includes('  ' + target + ' '), target)
+    assert.ok(existsSync(command.split(' ')[0]), command)
+    // Dry run only. Do not start any services or other module checks.
+    const listed = make('-n', target)
+    assert.equal(listed.status, 0, listed.stderr)
+    assert.equal(listed.stdout.trim(), 'node ' + command)
+  }
+  assert.notEqual(make('-n', '-j4', 'test', 'check-harness').status, 0)
+  assert.notEqual(make('-n', 'check-harness', 'check-delivery').status, 0)
+})
+
+test('维护入口 · 分包只列实际入口，文件和正则原样交给单模块校验器', optional, (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'consors make '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(join(root, 'Makefile'), read('Makefile'))
+  const run = (...args) => make('-C', root, ...args)
+  mkdirSync(join(root, 'backend'))
+  writeFileSync(join(root, 'backend/start.mjs'), '')
+  const help = run().stdout
+  assert.match(help, /backend/)
+  assert.doesNotMatch(help, /frontend|check-harness|test|dev/)
+  assert.notEqual(run('-n', 'frontend').status, 0)
+  mkdirSync(join(root, 'scripts'))
+  writeFileSync(
+    join(root, 'scripts/test-module.mjs'),
+    'console.log(JSON.stringify(process.argv.slice(2)))',
+  )
+  const file = 'tests/split.test.mjs'
+  const pattern = '^独立进程 (UI|API) [$] "字符" $'
+  assert.deepEqual(JSON.parse(run('test', 'FILE=' + file).stdout), [file])
+  const result = run('test', 'FILE=' + file, 'PATTERN=' + pattern)
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout), [file, pattern])
+})
+
 test('协作规范 · 空范围、多个文件、通配符和透传运行参数都无法启动测试', () => {
   const file = 'tests/mission-turns.test.mjs'
   for (const args of [

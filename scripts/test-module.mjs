@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { isEntry } from './is-entry.mjs'
 
 const root = new URL('../', import.meta.url)
-const help = "请指定单个模块。示例 npm run test:module -- tests/mission-turns.test.mjs '^M7 '"
+const help =
+  "请指定单个模块。例如 make test FILE=tests/mission-turns.test.mjs PATTERN='^M7 ' 或 npm run test:module -- tests/mission-turns.test.mjs '^M7 '"
 
 export function testArguments(args) {
   const [file, pattern] = args

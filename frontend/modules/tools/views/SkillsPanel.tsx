@@ -237,7 +237,7 @@ export default function M14(props: ModuleProps) {
               <button className="ws-btn" disabled={locked || !duty} onClick={() => discover()}>
                 {pending ? '正在读取…' : '读取本机配置'}
               </button>
-              {!duty && <small>请双击「启动工具版.command」打开本机工具服务。</small>}
+              {!duty && <small>请在完整运行包目录执行 make tools 启动本机工具服务。</small>}
               {duty && !connectors?.some((x) => x.adapter) && (
                 <small>试用本机工具可用 npm run tools 启动服务。自定义连接见 docs/M14.md。</small>
               )}

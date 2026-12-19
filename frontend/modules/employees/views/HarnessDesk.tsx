@@ -1303,8 +1303,8 @@ export function HarnessDesk({
         <div className="hr-warn ws-stack">
           <b>后台执行需要本机服务</b>
           <p>
-            请解压完整运行包，双击「启动Consors.command」，然后在打开的页面进入「经营工作台 →
-            自主派工」。Mac 应用可选择「连接本机服务」。需要 MCP 示例时改用「启动工具版.command」。
+            请在完整运行包目录执行 make start，打开终端显示的网址，进入「经营工作台 →
+            自主派工」。Mac 应用可选择「连接本机服务」。需要 MCP 示例时改用 make tools。
           </p>
           <p>当前页面仅供查看。离线公司和本机服务的浏览器存档相互独立。</p>
         </div>

@@ -50,13 +50,31 @@ flowchart TD
 
 | 模式 | 启动方式 | 资源与权限 |
 | --- | --- | --- |
-| 双进程 | 根目录 npm run dev 或双击启动双进程命令 | API 就绪后才启动网页进程。只传两个端口给网页进程。任一进程退出时关闭另一个 |
-| 分开启动 | npm run start:backend 与 npm run start:frontend | 两份独立运行包可分别解压。先启后端，再启前端。通过环境变量向两个终端传递相同端口设置 |
-| 组合 | npm start 或原启动命令 | 一个进程承载 HTML 和本机服务，原有端口和数据位置不变 |
-| 独立同步站 | npm run cloud | 单独部署和认证，拒绝本机模型、值班和工具请求 |
+| 双进程 | `make dev` 或 `node scripts/develop.mjs` | API 就绪后才启动网页进程。只传两个端口给网页进程。任一进程退出时关闭另一个 |
+| 分开启动 | `make backend` 与 `make frontend` | 两份独立运行包可分别解压。先启后端，再启前端。通过环境变量向两个终端传递相同端口设置 |
+| 组合 | `make start` 或 `node backend/start.mjs` | 一个进程承载 HTML 和本机服务，原有端口和数据位置不变 |
+| 工具版 | `make tools` 或 `node backend/start.mjs --tools` | 在本机服务上启用工具，仍需独立授权 |
+| 独立同步站 | `make cloud` 或 `node backend/start.mjs --cloud` | 单独部署和认证，拒绝本机模型、值班和工具请求 |
 | 离线 | 直接打开 Consors.html | 不需要 Node 服务，不能执行联网操作 |
 
 源码在仓库根目录按锁文件安装依赖，然后运行 npm run build。分别构建可执行 npm run build:frontend、npm run build:backend。npm run build:verification 生成本机演练代码。默认使用 Node.js 22.13 或更新版本。端口由 CONSORS_PORT 和 CONSORS_API_PORT 指定。独立网页进程不解析后端的 .env.local，统一启动命令只把解析后的端口传给它。
+
+### 0.80.1 启动与交付约定
+
+[Makefile](../Makefile) 在四个包中使用同一份内容。独立包根据实际存在的入口显示 `frontend` 或 `backend`，完整包增加组合启动与七项独立验收，源码包再增加构建、单模块回归、静态检查和打包。默认只打印帮助。运行入口直接执行 Node，保持原工作目录、参数和退出行为。无需 Make 时在分包根目录执行 `node frontend/start.mjs` 或 `node backend/start.mjs --api-only`。
+
+[打包清单](../scripts/release-inputs.mjs)和[分包验证](../tests/split.test.mjs)共用网页文件和服务端契约，避免新增契约后测试漏拷。单模块回归使用[现有参数校验](../scripts/test-module.mjs)，禁止在一次调用里组合多个回归或验收目标。[入口验证](../tests/project-conventions.test.mjs)检查帮助、命令映射及参数传递。此变更不涉及存档、接口、数据库迁移或新依赖。回退启动方式可直接运行对应的 Node 命令，或切回 0.80.0 的整套启动文件。
+
+2026-12-19 在 macOS、GNU Make 3.81、Node.js 23.8.0 上分模块复验。使用 `make test FILE=tests/文件名.test.mjs`，按表中条件单独执行。未运行全量回归。启动指令采用预演检查，前后端进程另用临时目录和隔离端口验证。原独立运行测试漏拷员工经验与工作状态契约，复现缺少模块后修复，并复测独立进程恢复。
+
+| 文件名 | 选择条件 | 覆盖 | 通过 |
+| --- | --- | --- | --- |
+| project-conventions | 文件内全部 | 入口映射、参数、帮助、回归约束和链接 | 4 |
+| split | 文件内全部 | 独立运行、端口、停止与恢复 | 2 |
+| release-inputs | 文件内全部 | 隔离配置、链接与敏感信息 | 3 |
+| m62 | `PATTERN='runtime-only build\|local service\|version mismatch'` | 桌面启动与服务边界 | 3 |
+| harness | `PATTERN='单文件入口'` | 未连接时的页面提示 | 1 |
+| market | `PATTERN='^市集 · 离线制作'` | 离线状态和验收入口 | 1 |
 
 ## ADR 005 · 业务分层与状态归属
 

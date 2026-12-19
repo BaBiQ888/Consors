@@ -1,0 +1,86 @@
+# GNU Make 3.81+ (including macOS). The same file ships in all four archives.
+.DEFAULT_GOAL := help
+.NOTPARALLEL:
+
+# Standalone archives carry only the entry points they can run.
+web := $(wildcard frontend/start.mjs)
+api := $(wildcard backend/start.mjs)
+full := $(wildcard scripts/develop.mjs)
+source := $(wildcard scripts/test-module.mjs)
+checks := check-harness check-delivery check-market check-aftercare check-workflow check-agents check-collaboration
+
+ifneq ($(word 2,$(filter test $(checks),$(MAKECMDGOALS))),)
+$(error 每次只运行一个模块的测试或验收，请分开执行)
+endif
+
+.PHONY: help
+help:
+	@printf '%s\n' 'Consors · Node.js 22.13+ · 在当前目录运行 make <目标>'
+ifneq ($(full),)
+	@printf '%s\n' '  dev         双进程启动网页和 API（默认 4399 / 4398）' \
+		'  start       单进程本机服务' '  tools       本机服务并启用工具' \
+		'  cloud       独立同步站（默认 4400）'
+endif
+ifneq ($(api),)
+	@printf '%s\n' '  backend     仅启动 API'
+endif
+ifneq ($(web),)
+	@printf '%s\n' '  frontend    仅启动网页，需先启动 API'
+endif
+ifneq ($(full),)
+	@printf '%s\n' '专项验收 · 每次选择一项' \
+		'  check-harness        员工' '  check-delivery       项目' \
+		'  check-market         市集' '  check-aftercare      售后' \
+		'  check-workflow       开放日' '  check-agents         智能体' \
+		'  check-collaboration  协作'
+endif
+ifneq ($(source),)
+	@printf '%s\n' '源码维护 · 首次使用先执行 npm ci' \
+		'  build       构建网页、后端及验收产物' '  check       静态检查和设计校验' \
+		'  test        单模块回归，如 make test FILE=tests/split.test.mjs PATTERN=端口冲突' \
+		'  check-package  检查发布输入' '  pack        构建并生成本地压缩包'
+endif
+
+ifneq ($(web),)
+.PHONY: frontend
+frontend:
+	node frontend/start.mjs
+endif
+
+ifneq ($(api),)
+.PHONY: backend
+backend:
+	node backend/start.mjs --api-only
+endif
+
+ifneq ($(full),)
+.PHONY: dev start tools cloud $(checks)
+dev:
+	node scripts/develop.mjs
+start:
+	node backend/start.mjs --open
+tools:
+	node backend/start.mjs --tools --open
+cloud:
+	node backend/start.mjs --cloud --open
+$(checks):
+	node scripts/$@.mjs
+endif
+
+ifneq ($(source),)
+.PHONY: build check test check-package pack
+build check:
+	npm run $@
+check-package:
+	npm run check:package
+pack:
+	npm run pack:local
+
+# Pass literal values through the environment. Do not evaluate regexes as
+# make expressions or interpolate user input into the shell command.
+override FILE := $(value FILE)
+override PATTERN := $(value PATTERN)
+export FILE PATTERN
+test:
+	@node scripts/test-module.mjs "$$FILE" $${PATTERN:+"$$PATTERN"}
+endif

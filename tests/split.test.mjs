@@ -6,6 +6,7 @@ import { mkdtemp, rm, cp, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
+import { backendContracts, frontendFiles } from '../scripts/release-inputs.mjs'
 import { api } from '../shared/contracts/api.mjs'
 import { ports } from '../frontend/host/bridge.mjs'
 
@@ -54,20 +55,11 @@ test(
     })
     const ui = join(root, 'web'),
       server = join(root, 'service')
+    for (const file of frontendFiles) await cp(file, join(ui, file), { recursive: true })
     for (const file of [
-      'Consors.html',
-      'frontend/start.mjs',
-      'frontend/host',
-      'shared/contracts/api.mjs',
-      'shared/contracts/bytes.mjs',
-      'shared/contracts/session.mjs',
-    ])
-      await cp(file, join(ui, file), { recursive: true })
-    for (const file of [
+      'Makefile',
       'backend',
-      'shared/contracts/api.mjs',
-      'shared/contracts/bytes.mjs',
-      'shared/contracts/session.mjs',
+      ...backendContracts,
       'shared/plugins',
       'shared/fixtures',
     ])

@@ -738,7 +738,7 @@ export default function M22Panel({ c, importSnapshot, notify, canWrite }: Module
         <section className="ws-card ws-stack">
           <h3>启用跨设备同步</h3>
           <p>
-            双击「启动Consors.command」打开本机服务，或在受信任的设备上打开同一台已部署的服务。登录后可上传快照、拉取副本。
+            在运行包目录执行 make start 启动本机服务，或在受信任的设备上打开同一台已部署的服务。登录后可上传快照、拉取副本。
           </p>
           <p className="ws-muted">
             单文件版与服务版使用不同的浏览器存储。需要迁移时，先导出

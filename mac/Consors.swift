@@ -240,7 +240,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     station?.orderOut(nil)
     station = nil
     service = nil
-    prompt("本机服务未连接", "请先运行安装包里的「启动Consors.command」，再从菜单栏重新连接。")
+    prompt("本机服务未连接", "请先在完整运行包目录执行 make start，再从菜单栏重新连接。")
   }
   func webView(
     _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

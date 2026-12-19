@@ -269,7 +269,7 @@ export default function M12({
             ? '下一项 · ' + stamp(next.next!) + '　' + name(next.owner) + ' · ' + next.title
             : duty
               ? '当前没有启用的周期计划。保存后可关闭页面，请保持电脑唤醒且本机服务运行。'
-              : '单文件版可查看日报并试跑一次。双击「启动Consors.command」并在服务页创建计划，才能关页定时执行。'}
+              : '单文件版可查看日报并试跑一次。在运行包目录执行 make start，并在服务页创建计划，才能关页定时执行。'}
         </p>
       </div>
       <div className="ws-row m12-tabs">
