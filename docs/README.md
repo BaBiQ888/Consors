@@ -18,6 +18,7 @@
 | 升级工作存储、备份与复测读取开销 | [存储与运行性能治理](M85.md) |
 | 从本机应用派单、跟踪进度和验收交稿 | [开放平台与 SDK](M86.md) · [接入指南与示例](guides/sdk.md) |
 | 验证模型会不会在缺料时停下、按需复核或交稿 | [员工自主行为评测](M87.md) · [评测指南](guides/evaluation.md) |
+| 让员工自主派工，回到原入口补证、查进度和验收 | [全入口自主执行](M88.md) · [跨入口设计](../specs/088-m88/plan.md) |
 | 导出公司、换设备、恢复备份 | [存档与同步](guides/storage.md) |
 | 配置集中数据库、迁移和部署 | [数据库选择与迁移](guides/postgres.md) · [部署独立同步站](guides/team-deploy.md) · [浏览器数据归属](architecture/browser-storage.md) |
 

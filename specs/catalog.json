@@ -3124,6 +3124,73 @@
         "A138",
         "A139"
       ]
+    },
+    "M88": {
+      "domain": "员工与决策",
+      "related": [
+        "M7",
+        "M11",
+        "M68",
+        "M76",
+        "M80",
+        "M81",
+        "M84",
+        "M85",
+        "M86",
+        "M87"
+      ],
+      "story": "我在会议上请员工核对日期，他等我补充确认函时还能处理另一份应用工作。补证后我希望他沿用原会话独立判断，且两单的资料和用量各自可查。",
+      "boundary": "自主派工和按单补证沿用员工运行时、工具目录和预算。来源不能授予新权限。固定流程仍可显式选择，分项等待、工具审批和未知回执交给员工后台。受控验证不推断真实模型质量或实扣费用。",
+      "title": "全入口自主执行与统一决策循环深化",
+      "folder": "specs/088-m88/",
+      "scope": "统一自主派工、原入口补证与跨单状态核对",
+      "state": "本机通过",
+      "files": [
+        "backend/src/http/page.ts",
+        "shared/contracts/session.ts",
+        "frontend/infrastructure/transport/http.ts",
+        "frontend/modules/employees/views/EntryMode.tsx",
+        "frontend/modules/employees/views/Delivery.tsx",
+        "frontend/modules/collaboration/views/TeamworkPanel.tsx",
+        "frontend/modules/collaboration/views/Meeting.tsx",
+        "frontend/modules/collaboration/views/MeetingsPanel.tsx",
+        "frontend/modules/projects/views/RevisionForm.tsx",
+        "frontend/modules/employees/views/Mission.tsx",
+        "frontend/modules/employees/views/SupervisorPanel.tsx",
+        "frontend/modules/employees/application/goalScope.ts",
+        "frontend/modules/employees/views/EntryArchive.tsx",
+        "frontend/modules/employees/views/EntryConsent.tsx",
+        "frontend/modules/employees/views/AutonomousSchedules.tsx",
+        "backend/src/modules/workforce/application/recurring.ts",
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "frontend/modules/employees/views/EntryFeedback.tsx",
+        "frontend/modules/employees/hooks/entryFeedback.ts",
+        "shared/contracts/agent-runtime.ts",
+        "backend/src/modules/employees/application/commands.ts",
+        "backend/src/modules/employees/application/entry-feedback.ts",
+        "backend/src/modules/employees/application/open-work.ts",
+        "backend/src/modules/employees/application/wake-queue.ts",
+        "shared/contracts/handoff.ts",
+        "shared/contracts/work-status.ts",
+        "backend/src/modules/employees/domain/orders.ts",
+        "backend/src/modules/employees/application/entry.ts",
+        "backend/src/modules/employees/application/scheduler.ts",
+        "backend/src/modules/employees/application/recovery-policy.ts"
+      ],
+      "tests": [
+        "tests/entry-mode.test.mjs",
+        "tests/entry-goals.test.mjs",
+        "tests/entry-feedback-ui.test.mjs",
+        "tests/entry-feedback.test.mjs",
+        "tests/entry-runtime.test.mjs",
+        "tests/loop-parity.test.mjs",
+        "tests/sdk-integration.test.mjs"
+      ],
+      "criteria": [
+        "A140",
+        "A141",
+        "A142"
+      ]
     }
   },
   "evidence": {
@@ -4377,6 +4444,33 @@
       "gap": "内存 SQLite 与 JSDOM，未覆盖真实浏览器兼容性和长期并发压力",
       "scenario": "脱敏报告与资源治理",
       "condition": "区分受控与真实调用，报告状态、行为、用量、预估费用与耗时，避免泄露材料和凭据。离线按场景比较一至两份报告。验证隔离、预算、超时、取消和清理，不自动重发结果不明的请求"
+    },
+    "A140": {
+      "file": "M88-M88.md",
+      "id": "M88",
+      "state": "本机通过",
+      "proof": "[方式切换](../../tests/entry-mode.test.mjs)与[目标及主管](../../tests/entry-goals.test.mjs)覆盖自主首选、独立授权、人员资格及旧版降级。",
+      "gap": "JSDOM 与受控模型，未实机跨浏览器验证",
+      "scenario": "自主优先入口与目标、主管接入",
+      "condition": "新服务提供自主执行和明确标注的兼容流程。目标派工和主管托管按负责人核对资格、资料与授权，切换方式不触发派单或模型请求，旧服务和离线入口保持可用"
+    },
+    "A141": {
+      "file": "M88-M88.md",
+      "id": "M88",
+      "state": "本机通过",
+      "proof": "[服务端](../../tests/entry-feedback.test.mjs)、[界面](../../tests/entry-feedback-ui.test.mjs)与[协议](../../tests/entry-runtime.test.mjs)核对补证确认、失效、重启及跨协议重放。",
+      "gap": "来源内补证限定为主动等待的根单，子单仍由员工后台处理",
+      "scenario": "来源补证与授权隔离",
+      "condition": "仅按需读取匹配来源、议题、版本和负责人的等待问题。明确确认后按等待版本补证，重复收件不重复唤醒，过期、错单和撤权后拒绝新证据"
+    },
+    "A142": {
+      "file": "M88-M88.md",
+      "id": "M88",
+      "state": "本机通过",
+      "proof": "[十种来源和应用](../../tests/loop-parity.test.mjs)与[SDK](../../tests/sdk-integration.test.mjs)覆盖会话、定向唤醒、计量、停止与撤权。",
+      "gap": "未验证真实模型选择、供应商实扣、原生 PostgreSQL 故障或长期负载",
+      "scenario": "跨入口会话、状态与计量一致性",
+      "condition": "用受控模型验证页面派工、计划和 SDK 对同一员工复用长期会话。不同证据可引出交付或求助，停止、撤权和重复请求按单处理，核对状态、调用次数及用量"
     }
   }
 }

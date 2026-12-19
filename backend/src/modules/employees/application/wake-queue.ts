@@ -24,6 +24,17 @@ export function validBinding(state: WorkState, task: WorkTask) {
     binding(state, task) === task.wake.binding
 }
 
+// Read-only ticket for an authorized root. Neither a summary card nor a
+// cached SDK revision can make an expired or revoked wait actionable.
+export function pendingEvidence(state: WorkState, task: WorkTask, now = Date.now()) {
+  const w = task.wake
+  if (task.parent || task.id !== task.root || task.phase !== 'listening' ||
+    w?.kind !== 'evidence' || w.receivedAt !== undefined || w.expires <= now ||
+    !validBinding(state, task)) return
+  const { version, revision, reason, expires, quiet } = w
+  return { version, revision, reason, expires, quiet }
+}
+
 // Only the scheduler can link an already verified final reply or settled
 // external call. Neither an approval request nor a partial batch is a signal.
 export function automaticWake(state: WorkState, task: WorkTask, kind: Exclude<Wake['kind'], 'evidence'>) {

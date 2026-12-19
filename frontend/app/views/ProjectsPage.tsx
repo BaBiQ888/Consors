@@ -82,9 +82,7 @@ export function ProjectsPage({
             团队协作
             <ChevronRight />
           </button>
-          {c.staff.length >= 2 && (
-            <MissionEntry start={() => mission()} delegate={() => delegate()} />
-          )}
+          <MissionEntry c={c} start={() => mission()} delegate={() => delegate()} />
           <ProjectEntry p={live} start={startProject} open={enterProject} />
           <button className="link shelf-link" onClick={() => go('library')}>
             <FileText />

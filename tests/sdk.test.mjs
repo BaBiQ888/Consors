@@ -78,6 +78,8 @@ test('M86 SDK does not replay uncertain writes or reflect server and transport t
 test('M86 SDK rejects mismatched receipts and cancels an oversized stream without trusting headers', async () => {
   for (const reply of [
     Response.json({ version: 2, receipt: status }), ok({ ...status, id: 'other' }),
+    ok({ ...status, usage: { input: -1, output: 2, unknown: 0 } }),
+    ok({ ...status, wake: { version: 'v', revision: 0, reason: 'x', expires: 0 } }),
     ok({ ...status, revision: 'wrong' }), ok({ id, revision, unchanged: true }), new Response('{'),
   ]) await assert.rejects(client(() => reply).status({ id }), { code: 'INVALID_RESPONSE' })
   await assert.rejects(client(() => ok({ id, accepted: false })).submit(submit), { code: 'INVALID_RESPONSE' })

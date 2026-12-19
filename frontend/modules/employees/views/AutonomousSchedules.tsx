@@ -267,6 +267,11 @@ function Plan({
         mutate={mutate}
         origin={{ kind: 'schedule', id: plan.id, version: plan.version }}
         versionKey={plan.version}
+        blocked={
+          !employee || expired || plan.locked || (paused && plan.remaining > 0)
+            ? '请核对计划授权和员工状态。'
+            : undefined
+        }
         owner={plan.owner}
         goal={plan.title}
         readOnly

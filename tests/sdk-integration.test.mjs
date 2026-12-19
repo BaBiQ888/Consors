@@ -88,6 +88,9 @@ test('M86 独立 SDK 提交、断线重连、补料、验收，共用员工后�
   const waiting = await runExample(client, 'submit', id, approve, ignore, polls)
   assert.equal(waiting.phase, 'listening')
   assert.equal(waiting.wake.reason, '请确认日期')
+  assert.equal(waiting.wake.quiet, false)
+  assert.ok(waiting.wake.expires > Date.now())
+  assert.deepEqual(waiting.usage, { input: 7, output: 4, unknown: 0 })
   const before = await board()
   assert.equal(before.tasks.length, 1)
   assert.equal(before.tasks[0].phase, waiting.phase)
@@ -105,6 +108,8 @@ test('M86 独立 SDK 提交、断线重连、补料、验收，共用员工后�
   await assert.rejects(resumed.evidence({ ...evidence, revision: evidence.revision + 1 }), conflict)
   const delivered = await runExample(resumed, 'evidence', id, approve, ignore, polls)
   assert.equal(delivered.phase, 'done')
+  assert.equal(delivered.wake, undefined)
+  assert.deepEqual(delivered.usage, { input: 14, output: 8, unknown: 0 })
   assert.equal(delivered.result, '周三开馆。')
   const replay = await observe(resumed, checkpoint, ignore, polls)
   assert.equal(replay.revision, delivered.revision)
@@ -181,4 +186,20 @@ test('M86 平台与 SDK 共享状态，撤权后旧订阅和未核准偏好不�
   await assert.rejects(runExample(client, 'submit', 'another', approve, ignore, polls), conflict)
   assert.equal((await board()).tasks.length, 1)
   assert.equal(seen.length, 1)
+})
+
+test('M88 SDK 等待到期即刷新状态，即使存储版本没有变化', async (t) => {
+  const { client } = await office(t)
+  const id = 'expiry'
+  const waiting = await runExample(client, 'submit', id, approve, ignore, polls)
+  const query = { id, ifRevision: waiting.revision }
+  assert.equal((await client.status(query)).unchanged, true)
+  const clock = t.mock.method(Date, 'now', () => waiting.wake.expires + 1)
+  try {
+    const expired = await client.status(query)
+    assert.equal(expired.wake, undefined)
+    assert.notEqual(expired.revision, waiting.revision)
+  } finally {
+    clock.mock.restore()
+  }
 })

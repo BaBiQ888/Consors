@@ -76,7 +76,12 @@ function unpack(data, { op, id: task, ifRevision }) {
   check(r.unchanged === undefined && id(r.owner) && id(r.phase))
   if (r.wake !== undefined)
     check(id(r.wake?.version) && integer(r.wake.revision, 0, Number.MAX_SAFE_INTEGER) &&
-      typeof r.wake.reason === 'string')
+      typeof r.wake.reason === 'string' &&
+      (r.wake.quiet === undefined || typeof r.wake.quiet === 'boolean') &&
+      (r.wake.expires === undefined || integer(r.wake.expires, 1, Number.MAX_SAFE_INTEGER)))
+  if (r.usage !== undefined)
+    check(record(r.usage) && ['input', 'output', 'unknown'].every(
+      (key) => integer(r.usage[key], 0, Number.MAX_SAFE_INTEGER)))
   if (r.result !== undefined) check(typeof r.result === 'string')
   if (r.deliveryVersion !== undefined) check(digest(r.deliveryVersion))
   if (r.accepted !== undefined) check(typeof r.accepted === 'boolean')

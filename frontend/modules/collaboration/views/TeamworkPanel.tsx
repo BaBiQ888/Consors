@@ -1,3 +1,4 @@
+import { useEntryMode } from '../../employees/views/EntryMode'
 import { researchRoute } from '../../../contracts/navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -187,6 +188,11 @@ export default function M13({
   const first = firstOrder(c)
   const [authorized, authorize] = useState(false)
   const [error, setError] = useState('')
+  const mode = useEntryMode('本地演练或分步协作', () => {
+    authorize(false)
+    allowSkills(false)
+    chooseModel(false)
+  }, { enabled: !routine })
   const teams = c.duty?.ledger?.teams ?? []
   const [current, view] = useState((!seed && teams[0]?.id) || '')
   const active = teams.find((j) => j.id === current)
@@ -231,7 +237,7 @@ export default function M13({
   )
 
   async function start() {
-    if (!possible || !authorized || session.current) return
+    if (mode.autonomous || !possible || !authorized || session.current) return
     const control = new AbortController()
     session.current = control
     setError('')
@@ -306,7 +312,7 @@ export default function M13({
     select(first ? preferred(c, lead) : pool.slice(0, 3).map((v) => v.member.id))
   }
 
-  const limit = useModel ? 12000 : 30000
+  const limit = useModel || mode.autonomous ? 12000 : 30000
   return (
     <div className="m13 ws-stack" ref={top}>
       {!phase &&
@@ -505,6 +511,7 @@ export default function M13({
               行业首单示例 · 资料可修改。勾选本次授权并开始协作，交付验收后可复盘。
             </p>
           ) : null}
+          {mode.choice}
           <div className="m13-compose">
             <section className="ws-card ws-stack">
               <div className="ws-row">
@@ -591,10 +598,13 @@ export default function M13({
               {!manager ? (
                 <p className="ws-muted">需要一名已开启「建议分工」的空闲主管或有直属下属的员工。</p>
               ) : !pool.length ? (
-                <p className="ws-muted">请至少安排一名空闲且开启「私聊摘录」的员工。</p>
+                <p className="ws-muted">
+                  {mode.autonomous ? '主管可独立执行本单。' : '请至少安排一名空闲且开启「私聊摘录」的员工。'}
+                </p>
               ) : (
                 <>
-                  <small>候选人 · 最多 {maxWorkers} 人。主管只会选派勾选的成员。</small>
+                  <small>候选人 · 最多 {maxWorkers} 人。{mode.autonomous
+                    ? '仅设置候选范围，参与本单仍需逐人授权。' : '主管只会选派勾选的成员。'}</small>
                   <div className="m13-team">
                     {pool.map((p) => {
                       const s = c.staff.find((s) => s.id === p.member.id)!
@@ -625,7 +635,9 @@ export default function M13({
               )}
             </section>
           </div>
+          {mode.autonomous && error && <p role="alert" className="m13-alert">{error}</p>}
           <EntryArchive
+            readOnly={mode.followOnly}
             c={c}
             mutate={mutate}
             origin={{ kind: 'team', id: 'collaboration' }}
@@ -642,119 +654,121 @@ export default function M13({
                   : undefined
             }
           />
-          <section className="ws-card ws-stack">
-            <div className="ws-row">
-              <label className="m13-check">
-                <input
-                  type="radio"
-                  name="m13-mode"
-                  checked={!useModel}
-                  onChange={() => {
-                    update()
-                    chooseModel(false)
-                  }}
-                />
-                本地 Pi
-              </label>
-              <label className="m13-check">
-                <input
-                  type="radio"
-                  name="m13-mode"
-                  checked={useModel}
-                  disabled={!available}
-                  onChange={() => {
-                    update()
-                    chooseModel(true)
-                  }}
-                />
-                多员工模型协作
-              </label>
-              {useModel && (
-                <button className="ws-btn m13-right" onClick={openBudget}>
-                  剩余 {remaining(c)} 次 · 查看预算
-                </button>
-              )}
-            </div>
-            {useModel ? (
-              <>
-                <p className="ws-muted">
-                  主管规划 1 至 4
-                  项工作，不同员工可并行处理独立项。退回时只重做受影响的工作。本轮最多 {maxCalls}{' '}
-                  次请求，额度不足{duty ? '会暂停等待确认。' : '会停止。'}
-                </p>
-                <small>
-                  {team
-                    .map((s) => {
-                      const route = gateway(s, 'draft_markdown')
-                      return (
-                        s.name +
-                        ' · ' +
-                        (route ? route.model + ' · ' + route.destination : '模型不可用')
-                      )
-                    })
-                    .join('，')}
-                </small>
-                {!!tools.length && (
-                  <label className="m13-check">
-                    <input
-                      type="checkbox"
-                      checked={skills}
-                      onChange={(e) => {
-                        update()
-                        allowSkills(e.target.checked)
-                      }}
-                    />
-                    允许员工调用已授权的本地技能（{tools.join('，')}）
-                  </label>
+          {!mode.autonomous && (
+            <section className="ws-card ws-stack">
+              <div className="ws-row">
+                <label className="m13-check">
+                  <input
+                    type="radio"
+                    name="m13-mode"
+                    checked={!useModel}
+                    onChange={() => {
+                      update()
+                      chooseModel(false)
+                    }}
+                  />
+                  本地 Pi
+                </label>
+                <label className="m13-check">
+                  <input
+                    type="radio"
+                    name="m13-mode"
+                    checked={useModel}
+                    disabled={!available}
+                    onChange={() => {
+                      update()
+                      chooseModel(true)
+                    }}
+                  />
+                  多员工模型协作
+                </label>
+                {useModel && (
+                  <button className="ws-btn m13-right" onClick={openBudget}>
+                    剩余 {remaining(c)} 次 · 查看预算
+                  </button>
                 )}
-                {missing && (
-                  <p className="m13-alert">
-                    {missing.name} 的模型或「模型写稿与返工」权限不可用，请调整 AI 设置。
+              </div>
+              {useModel ? (
+                <>
+                  <p className="ws-muted">
+                    主管规划 1 至 4
+                    项工作，不同员工可并行处理独立项。退回时只重做受影响的工作。本轮最多 {maxCalls}{' '}
+                    次请求，额度不足{duty ? '会暂停等待确认。' : '会停止。'}
                   </p>
-                )}
-              </>
-            ) : (
-              <p className="ws-muted">
-                依据岗位和经历分工，按原文摘编要点、行动、风险和标题，不调用模型。
-                {!available && '启用独立推理与修订需通过已配置模型的本机服务打开。'}
-              </p>
-            )}
-            {duty && (
-              <p className="ws-muted">
-                本机服务将在后台使用本次授权快照，资料和员工配置暂存至本轮结束。改动权限前，请先停止执行。
-              </p>
-            )}
-            <label className="m13-check">
-              <input
-                type="checkbox"
-                checked={authorized}
-                onChange={(e) => authorize(e.target.checked)}
-              />
-              {useModel
-                ? '授权本次将目标、资料、岗位、员工提示词及各轮交付发往 ' +
-                  [...new Set(team.map((s) => gateway(s)?.destination).filter(Boolean))].join(
-                    '、',
-                  ) +
-                  '。主管读取全文，员工可收到指定行、上游成果与复核意见，可能产生费用。'
-                : '仅授权本次主管读取原文，并向选中的员工分发相关摘录。'}
-            </label>
-            {error && (
-              <p role="alert" className="m13-alert">
-                {error}
-              </p>
-            )}
-            <div className="ws-row">
-              <button className="ws-primary" disabled={!possible || !authorized} onClick={start}>
-                <GitBranch size={16} />
-                开始协作
-              </button>
-              <small>
-                {duty
-                  ? '确认接单后可关闭页面。交付后由 CEO 验收。'
-                  : '运行中请保持此页打开。交付后由 CEO 验收。'}
-              </small>
-            </div>
-          </section>
+                  <small>
+                    {team
+                      .map((s) => {
+                        const route = gateway(s, 'draft_markdown')
+                        return (
+                          s.name +
+                          ' · ' +
+                          (route ? route.model + ' · ' + route.destination : '模型不可用')
+                        )
+                      })
+                      .join('，')}
+                  </small>
+                  {!!tools.length && (
+                    <label className="m13-check">
+                      <input
+                        type="checkbox"
+                        checked={skills}
+                        onChange={(e) => {
+                          update()
+                          allowSkills(e.target.checked)
+                        }}
+                      />
+                      允许员工调用已授权的本地技能（{tools.join('，')}）
+                    </label>
+                  )}
+                  {missing && (
+                    <p className="m13-alert">
+                      {missing.name} 的模型或「模型写稿与返工」权限不可用，请调整 AI 设置。
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="ws-muted">
+                  依据岗位和经历分工，按原文摘编要点、行动、风险和标题，不调用模型。
+                  {!available && '启用独立推理与修订需通过已配置模型的本机服务打开。'}
+                </p>
+              )}
+              {duty && (
+                <p className="ws-muted">
+                  本机服务将在后台使用本次授权快照，资料和员工配置暂存至本轮结束。改动权限前，请先停止执行。
+                </p>
+              )}
+              <label className="m13-check">
+                <input
+                  type="checkbox"
+                  checked={authorized}
+                  onChange={(e) => authorize(e.target.checked)}
+                />
+                {useModel
+                  ? '授权本次将目标、资料、岗位、员工提示词及各轮交付发往 ' +
+                    [...new Set(team.map((s) => gateway(s)?.destination).filter(Boolean))].join(
+                      '、',
+                    ) +
+                    '。主管读取全文，员工可收到指定行、上游成果与复核意见，可能产生费用。'
+                  : '仅授权本次主管读取原文，并向选中的员工分发相关摘录。'}
+              </label>
+              {error && (
+                <p role="alert" className="m13-alert">
+                  {error}
+                </p>
+              )}
+              <div className="ws-row">
+                <button className="ws-primary" disabled={!possible || !authorized} onClick={start}>
+                  <GitBranch size={16} />
+                  开始协作
+                </button>
+                <small>
+                  {duty
+                    ? '确认接单后可关闭页面。交付后由 CEO 验收。'
+                    : '运行中请保持此页打开。交付后由 CEO 验收。'}
+                </small>
+              </div>
+            </section>
+          )}
         </>
       )}
       {!phase && !!runs.length && (

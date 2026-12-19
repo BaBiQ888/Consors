@@ -5,7 +5,7 @@ import { admit } from '../domain/orders.ts'
 import { acceptDelivery, deliveryVersion } from '../domain/delivery-review.ts'
 import { describeWork, displayStatus } from '../domain/work-status.ts'
 import { ended, find, hash } from '../domain/turns.ts'
-import { wakeCommand } from './wake-queue.ts'
+import { pendingEvidence, wakeCommand } from './wake-queue.ts'
 
 function reject(code: 'UNAVAILABLE' | 'CONFLICT' | 'FORBIDDEN' | 'NOT_FOUND'): never {
   throw Object.assign(Error(code), { code })
@@ -22,22 +22,22 @@ function validate<T>(change: () => T) {
   }
 }
 
-function project(key: string, id: string, task: WorkTask) {
-  const { owner, phase, wake, result, review } = task
+function project(key: string, id: string, task: WorkTask, ticket: ReturnType<typeof pendingEvidence>) {
+  const { owner, phase, result, review } = task
   const version = deliveryVersion(key, task)
   const { state, step, reason, next, progress } = describeWork('harness', {
     ...task, kind: 'harness', status: displayStatus(task), used: task.attempts ?? 0,
     waiting: 0, delivery: review?.decision ?? (version ? 'pending' : undefined),
   })
-  const base = { id, owner, phase, state, step, reason, next, progress }
+  const { input, output, unknown } = task.usage
+  const base = { id, owner, phase, state, step, reason, next, progress, usage: { input, output, unknown } }
   const card: typeof base & {
-    wake?: { version: string; revision: number; reason: string }
+    wake?: NonNullable<ReturnType<typeof pendingEvidence>>
     result?: string
     deliveryVersion?: string
     accepted?: boolean
   } = base
-  if (phase === 'listening' && wake?.kind === 'evidence')
-    card.wake = { version: wake.version, revision: wake.revision, reason: wake.reason }
+  if (ticket) card.wake = ticket
   if (version) {
     card.result = result
     if (review?.decision !== 'returned') card.deliveryVersion = version
@@ -50,7 +50,7 @@ function project(key: string, id: string, task: WorkTask) {
 // Authorization, validation and commit are synchronous on the employee lane.
 // There is no second scheduler, session store or queue of external callbacks.
 export function openWorkCommands({ store, available, runtime, policy, persist }: OpenWorkServices) {
-  let last: { id: string; stamp: string | undefined; revision: string } | undefined
+  let last: { id: string; stamp: string | undefined; revision: string; expires?: number } | undefined
   return function openWork(
     { client, company, app, employee }: OpenWorkScope, d: OpenWorkCommand, signal?: AbortSignal,
   ) {
@@ -62,7 +62,8 @@ export function openWorkCommands({ store, available, runtime, policy, persist }:
     const ack = { id: d.id, accepted: true }
     const stamp = d.op === 'status' ? store.revision?.(key) : undefined
     const unchanged = { id: d.id, revision: d.ifRevision, unchanged: true }
-    if (stamp && last?.id === id && last.stamp === stamp && last.revision === d.ifRevision)
+    if (stamp && last?.id === id && last.stamp === stamp && last.revision === d.ifRevision &&
+      (last.expires === undefined || last.expires > Date.now()))
       return unchanged
     const s = store.read(key) ?? { company, sessions: [], employees: [], grants: [], tasks: [] }
     const base = { client, company, id, approved: true }
@@ -84,9 +85,9 @@ export function openWorkCommands({ store, available, runtime, policy, persist }:
     if (!task) reject('NOT_FOUND')
     switch (d.op) {
       case 'status': {
-        const card = project(key, d.id, task)
+        const card = project(key, d.id, task, pendingEvidence(s, task))
         const revision = hash([id, card])
-        last = { id, stamp, revision }
+        last = { id, stamp, revision, expires: card.wake?.expires }
         return d.ifRevision === revision ? unchanged : { ...card, revision }
       }
       case 'evidence': {

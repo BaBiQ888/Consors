@@ -63,6 +63,8 @@ export function EmployeeDialog({
         )
       ) : modal === 'mission' || modal === 'delegate' ? (
         <MissionForm
+          key={JSON.stringify([c.id, modal, retryId, suggestion?.id])}
+          mutate={mutate}
           supervised={modal === 'delegate'}
           suggestion={suggestion}
           c={c}

@@ -1,6 +1,10 @@
-# Consors 0.92 · 从入口到数据落点
+# Consors 0.93 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M87 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M88 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M88 全入口自主执行与统一决策循环深化
+
+[入口选择](architecture/entry-mode.md)和[目标授权](architecture/entry-goals.md)将工作交给同一员工调度器。[来源界面](architecture/entry-feedback-ui.md)按需查询等待问题，[服务端](architecture/entry-feedback.md)核对原单再提交证据。见[跨入口联调](architecture/loop-parity.md)与[使用指南](M88.md)。
 
 ## M87 真实模型接入验证与自主行为评测平台
 

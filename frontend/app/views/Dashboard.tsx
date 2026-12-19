@@ -127,9 +127,7 @@ export function Dashboard({
           <NextOrder c={c} open={operate} taskPage={taskPage} />
           {duty && <BriefButton c={c} error={dutyError} open={showBrief} />}
           <SupervisorInbox c={c} open={taskPage} />
-          {c.staff.length >= 2 && (
-            <MissionEntry start={() => mission()} delegate={() => delegate()} />
-          )}
+          <MissionEntry c={c} start={() => mission()} delegate={() => delegate()} />
           {c.staff.length >= 4 && (
             <ProjectEntry p={featured} start={startProject} open={enterProject} />
           )}

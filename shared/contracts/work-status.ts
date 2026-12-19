@@ -22,6 +22,8 @@ export const workOrigins = Object.freeze({
   chat: '项目群聊',
   meeting: '智能会议',
   team: '团队协作',
+  mission: '目标派工',
+  delegate: '主管托管',
   schedule: '周期任务',
 })
 const record = (value: unknown): value is Record<string, unknown> =>

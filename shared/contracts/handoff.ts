@@ -1,6 +1,6 @@
 export type RoutineRef = { id: string; version: number }
 export type WorkOrigin = {
-  kind: 'private' | 'agent' | 'audit' | 'revision' | 'chat' | 'meeting' | 'team' | 'schedule'
+  kind: 'private' | 'agent' | 'audit' | 'revision' | 'chat' | 'meeting' | 'team' | 'schedule' | 'mission' | 'delegate'
   id: string
   // Optional source revision for direct work. It never grants permission to write.
   version?: string

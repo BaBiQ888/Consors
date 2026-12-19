@@ -19,7 +19,7 @@ export function publicSession(settings: GatewaySettings, duty = false, cloud = f
     localAdapters: !!(local && duty && settings.localAdapters),
     cloud: !!cloud && !mixed,
     duty: !!(local && duty),
-    ...(local && duty && entries ? { entryWork: 1 } : {}),
+    ...(local && duty && entries ? { entryWork: 1, entryFeedback: 1 } : {}),
     ...(local && duty && runtime ? { agentRuntime: settings.runtimeEntries ?? runtimeSources } : {}),
   }
 }

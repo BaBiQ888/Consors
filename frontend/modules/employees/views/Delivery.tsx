@@ -1,3 +1,4 @@
+import { useEntryMode } from './EntryMode'
 import { SupervisorMessage } from './SupervisorPanel'
 import { actions, profileOf, toolNames, validateAccess } from '../../../../shared/domain/employees/agent'
 import { SystemNotice } from './AgentSettings'
@@ -84,6 +85,11 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
   const [issue, setIssue] = useState('')
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const mode = useEntryMode('本地演练或单次模型', () => {
+    authorize(false)
+    shareStyle(false)
+    setEngine('extract')
+  }, { initialLegacy: !!retry })
   const allowed = toolNames(profile, engine)
   let denied = ''
   try {
@@ -118,6 +124,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
   }
   function submit(ev: FormEvent) {
     ev.preventDefault()
+    if (mode.autonomous) return
     try {
       if (busy) throw Error('这名员工已有任务，请选择其他员工或等待任务完成')
       if (!prompt.trim()) throw Error('请写下工作要求')
@@ -169,6 +176,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
         </div>
         <span className="local-badge">Pi · 单人任务</span>
       </div>
+      {mode.choice}
       <div className="engines">
         <button
           type="button"
@@ -182,7 +190,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
           }}
         >
           <BookOpen />
-          本地摘录
+          {mode.autonomous ? '私聊' : '本地摘录'}
         </button>
         <button
           type="button"
@@ -199,19 +207,21 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
           <FileSearch />
           资料核查
         </button>
-        <button
-          type="button"
-          aria-pressed={!auto && !audit && engine === 'model'}
-          onClick={() => {
-            setAuto(false)
-            setAudit(false)
-            setEngine('model')
-            authorize(false)
-          }}
-        >
-          <Cloud />
-          模型写作
-        </button>
+        {!mode.autonomous && (
+          <button
+            type="button"
+            aria-pressed={!auto && !audit && engine === 'model'}
+            onClick={() => {
+              setAuto(false)
+              setAudit(false)
+              setEngine('model')
+              authorize(false)
+            }}
+          >
+            <Cloud />
+            模型写作
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={auto}
@@ -228,9 +238,9 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
           自主处理
         </button>
       </div>
-      {denied && !auto ? (
+      {!mode.autonomous && denied && !auto ? (
         <p className="intro">{denied}</p>
-      ) : engine === 'model' && !info ? (
+      ) : !mode.autonomous && engine === 'model' && !info ? (
         profile.model ? (
           <p className="intro">员工指定的模型当前不可用，请检查 AI 设置。</p>
         ) : (
@@ -252,7 +262,9 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
           <div className="chat-hint">
             <MessageCircle size={17} />
             <span>
-              {auto ? (
+              {mode.autonomous ? (
+                '员工可依据资料选择工具、请求协作或等待补充证据。'
+              ) : auto ? (
                 <>
                   {engine === 'model' ? '模型' : '本地规则'}从已授权工具中选一项。
                   <br />
@@ -402,7 +414,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
               )}
             </div>
           )}
-          {auto && info && (
+          {!mode.autonomous && auto && info && (
             <label>
               决策方式
               <select
@@ -419,7 +431,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
               </select>
             </label>
           )}
-          {audit && info && (
+          {!mode.autonomous && audit && info && (
             <label>
               核查方式
               <select
@@ -435,70 +447,76 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
               </select>
             </label>
           )}
-          <SessionNotice
-            c={company}
-            owner={person}
-            kind={auto ? 'agent' : audit ? 'audit' : 'private'}
-          />
-          {engine === 'model' && <SystemNotice system={info?.system} />}
-          {!audit && engine === 'model' && (
-            <label className="style-share">
-              <input
-                type="checkbox"
-                aria-label="附上工作风格与经验"
-                checked={share}
-                onChange={(ev) => {
-                  shareStyle(ev.target.checked)
-                  authorize(false)
-                }}
+          {!mode.autonomous && (
+            <>
+              <SessionNotice
+                c={company}
+                owner={person}
+                kind={auto ? 'agent' : audit ? 'audit' : 'private'}
               />
-              <span>
-                本次附上工作风格与经验<small>{styleInstruction(e)}</small>
-              </span>
-            </label>
+              {engine === 'model' && <SystemNotice system={info?.system} />}
+              {!audit && engine === 'model' && (
+                <label className="style-share">
+                  <input
+                    type="checkbox"
+                    aria-label="附上工作风格与经验"
+                    checked={share}
+                    onChange={(ev) => {
+                      shareStyle(ev.target.checked)
+                      authorize(false)
+                    }}
+                  />
+                  <span>
+                    本次附上工作风格与经验<small>{styleInstruction(e)}</small>
+                  </span>
+                </label>
+              )}
+              {hosted() && <BudgetNote c={company} target={retry?.id} />}
+              <label className="grant">
+                <input
+                  type="checkbox"
+                  checked={authorized}
+                  onChange={(ev) => authorize(ev.target.checked)}
+                />
+                <span>
+                  {engine === 'model'
+                    ? (audit
+                        ? '授权本次将职位、问题、所选文件名及全文发到 '
+                        : share
+                          ? '授权本次将职位、要求、资料及上述风格说明发到 '
+                          : '授权本次将职位、要求和资料发到 ') +
+                      info!.destination +
+                      ' 使用 ' +
+                      info!.model +
+                      '，可能产生费用。'
+                    : audit
+                      ? '仅授权' + e.name + '在本次任务中核查所选资料。'
+                      : '仅授权' + e.name + '在本次任务中读取这份资料。'}
+                </span>
+              </label>
+              <small className="privacy">
+                <ShieldCheck size={15} />
+                {auto
+                  ? '一次只选一个工具。分工建议需你另外确认，原文不会自动转交团队。'
+                  : audit
+                    ? '回执保存摘引和出处，任务结束后清理输入快照。未授权时不执行。'
+                    : hosted()
+                      ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
+                      : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
+              </small>
+            </>
           )}
-          {hosted() && <BudgetNote c={company} target={retry?.id} />}
-          <label className="grant">
-            <input
-              type="checkbox"
-              checked={authorized}
-              onChange={(ev) => authorize(ev.target.checked)}
-            />
-            <span>
-              {engine === 'model'
-                ? (audit
-                    ? '授权本次将职位、问题、所选文件名及全文发到 '
-                    : share
-                      ? '授权本次将职位、要求、资料及上述风格说明发到 '
-                      : '授权本次将职位、要求和资料发到 ') +
-                  info!.destination +
-                  ' 使用 ' +
-                  info!.model +
-                  '，可能产生费用。'
-                : audit
-                  ? '仅授权' + e.name + '在本次任务中核查所选资料。'
-                  : '仅授权' + e.name + '在本次任务中读取这份资料。'}
-            </span>
-          </label>
-          <small className="privacy">
-            <ShieldCheck size={15} />
-            {auto
-              ? '一次只选一个工具。分工建议需你另外确认，原文不会自动转交团队。'
-              : audit
-                ? '回执保存摘引和出处，任务结束后清理输入快照。未授权时不执行。'
-                : hosted()
-                  ? '本机后台暂存本次授权资料，任务结束后清理原文。未勾选时只建待授权任务。'
-                  : '保存要求与交付稿，原文仅临时使用。未勾选时只建待授权任务。'}
-          </small>
-          {(issue || error || busy || denied) && (
+          {(issue || error || (!mode.autonomous && (busy || denied))) && (
             <p className="error" role="alert">
-              {busy ? '这名员工还有未完成的任务。' : denied || issue || error}
+              {mode.autonomous ? issue || error : busy ? '这名员工还有未完成的任务。' : denied || issue || error}
             </p>
           )}
-          <button type="submit" className="primary wide" disabled={loading || busy || !!denied}>
-            <Send />
-            {authorized ? '发送并执行' : '保存为待授权'}
-          </button>
+          {!mode.autonomous && (
+            <button type="submit" className="primary wide" disabled={loading || busy || !!denied}>
+              <Send />
+              {authorized ? '发送并执行' : '保存为待授权'}
+            </button>
+          )}
         </>
       )}
     </form>
@@ -522,6 +540,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
     <>
       {legacy}
       <EntryArchive
+        readOnly={mode.followOnly}
         c={company}
         mutate={mutate}
         owner={person}

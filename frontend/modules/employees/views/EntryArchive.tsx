@@ -43,17 +43,23 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
           plan.version !== item.origin.version
         )
           throw Error('计划已变化，请刷新后核对。')
-      } else if (['private', 'agent', 'audit'].includes(origin.kind)) {
-        if (origin.id !== item.owner) throw Error('仅可归档本人私聊交稿。')
+      } else if (
+        origin.kind === 'private' || origin.kind === 'agent' || origin.kind === 'audit' ||
+        origin.kind === 'mission' || origin.kind === 'delegate'
+      ) {
+        if (origin.id !== item.owner) throw Error('仅可归档本人的交稿。')
       } else if (origin.kind !== 'team') throw Error('此入口不支持归档。')
       if (live.tasks.length >= 10000 || live.tasks.some((t) => t.work?.attempt === item.id))
         throw Error('文件已存在或工作记录达到上限，请检查文件中心。')
-      const label =
-        origin.kind === 'team'
-          ? '团队自主交付'
-          : origin.kind === 'schedule'
-            ? '周期自主交付'
-            : '私聊自主交稿'
+      const label = {
+        team: '团队自主交付',
+        schedule: '周期自主交付',
+        mission: '目标派工自主交付',
+        delegate: '主管托管自主交付',
+        private: '私聊自主交稿',
+        agent: '私聊自主交稿',
+        audit: '私聊自主交稿',
+      }[origin.kind]
       const work = {
         engine: 'model' as const,
         name: label,

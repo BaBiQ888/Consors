@@ -9,6 +9,7 @@ export interface PublicSession {
   duty: boolean
   agentRuntime?: readonly string[]
   entryWork?: number
+  entryFeedback?: number
 }
 
 // Only the public session DTO may cross into this renderer. No Node dependencies.
@@ -47,7 +48,8 @@ export function renderPage(html: string, session: PublicSession) {
       : []
     const runtime = sources.length ? ' data-agent-runtime="' + sources.join(' ') + '"' : ''
     const entries = session.entryWork === 1 ? ' data-entry-work="1"' : ''
-    tags.push('<meta name="consors-duty" data-token="' + token + '"' + runtime + entries + '>')
+    const feedback = entries && session.entryFeedback === 1 ? ' data-entry-feedback="1"' : ''
+    tags.push('<meta name="consors-duty" data-token="' + token + '"' + runtime + entries + feedback + '>')
   }
   return html
     .replace("connect-src 'none'", "connect-src 'self'")

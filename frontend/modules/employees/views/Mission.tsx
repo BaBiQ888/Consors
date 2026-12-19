@@ -1,3 +1,6 @@
+import { supportsEntryFeedback, type ModuleProps } from '../../platform/application/workspace'
+import { goalScope, goalVersion, type GoalKind } from '../application/goalScope'
+import { EntryArchive } from './EntryArchive'
 import { SupervisorCard, useScope } from './SupervisorPanel'
 import { relations } from '../../../../shared/domain/employees/supervision'
 import { useState, useRef, type FormEvent } from 'react'
@@ -43,12 +46,14 @@ const icons = {
 const labels = { lead: '项目负责人', ...skills }
 export function MissionForm({
   supervised,
+  mutate,
   suggestion,
   c,
   retry,
   send,
   error,
 }: {
+  mutate: ModuleProps['mutate']
   supervised?: boolean
   c: Company
   suggestion?: Task
@@ -56,6 +61,10 @@ export function MissionForm({
   send: (input: Assignment) => void
   error: string
 }) {
+  // Retrying a fixed assignment must keep its original task and authorization path.
+  const canChoose = supportsEntryFeedback() && !retry
+  const [fixed, setFixed] = useState(!!suggestion && c.staff.length >= 2)
+  const autonomous = canChoose && !fixed
   const prev = retry?.work?.plan
   const pool = available(c)
   const [goal, setGoal] = useState(retry?.work?.prompt ?? suggestion?.work?.prompt.slice(0, 600) ?? '')
@@ -80,9 +89,9 @@ export function MissionForm({
   const scope = useScope(c, retry, reset)
   const stamp = supervised ? scope.stamp : 'manual'
   const consent = confirmed === stamp
-  const ready = supervised
+  const ready = !autonomous && (supervised
     ? !!scope.d?.pool.length && !!goal.trim() && (!!scope.model || !!infer(goal).length)
-    : !!draft?.parts.length
+    : !!draft?.parts.length)
   const files = library(c)
   function reset() {
     authorize('')
@@ -95,7 +104,7 @@ export function MissionForm({
   function propose(next: string) {
     reset()
     setGoal(next)
-    if (!supervised) setDraft(recommend(c, infer(next)))
+    if (!supervised && !autonomous) setDraft(recommend(c, infer(next)))
   }
   function toggle(kind: Skill) {
     reset()
@@ -184,6 +193,7 @@ export function MissionForm({
   }
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (autonomous) return
     if (!goal.trim()) return report('请写下团队目标')
     if (!ready) return report(supervised ? '请检查主管、目标和调度范围' : '至少选择一项分工')
     if (!doc.text.trim()) return report('请提供一份原始资料')
@@ -198,99 +208,132 @@ export function MissionForm({
       authorized: true,
     })
   }
-  if (supervised && !scope.leads.length)
-    return (
-      <div className="intro">
-        暂无可用主管。请到「员工」为一位空闲员工设置主管或总监职级，或为其安排直属下属，并开启「建议分工」权限。
+  const switcher = canChoose && c.staff.length >= 2 && (
+    <div className="plan-options" role="group" aria-label="执行方式">
+      <button type="button" aria-pressed={autonomous} disabled={loading} onClick={() => {
+        if (autonomous) return
+        reset()
+        setFixed(false)
+      }}>自主执行</button>
+      <button type="button" aria-pressed={!autonomous} disabled={loading} onClick={() => {
+        if (!autonomous) return
+        reset()
+        if (!supervised) setDraft(recommend(c, infer(goal)))
+        setFixed(true)
+      }}>固定分工</button>
+    </div>
+  )
+  const inputs = (
+    <div className="mission-inputs">
+      <div className="line">
+        <h3>要交付什么？</h3>
+        <button
+          className="link"
+          disabled={loading}
+          type="button"
+          onClick={() => {
+            propose(missionExample)
+            source({ name: '选题会记录.md', text: sampleText })
+          }}
+        >
+          载入示例 <ArrowRight size={15} />
+        </button>
       </div>
+      {supervised && retry && <small>上次授权已结束，请重新提供完整资料并核对人选。</small>}
+      {suggestion && <small>已采用员工建议。原授权已结束，请重新选择资料并核对人选。</small>}
+      <textarea
+        aria-label="团队目标"
+        rows={3}
+        value={goal}
+        onChange={(e) => propose(e.target.value)}
+        maxLength={600}
+        placeholder="比如，整理会议要点，列出分工和风险。"
+      />
+      <div className="line">
+        <h3>参考资料</h3>
+        <button
+          className="link"
+          disabled={loading}
+          type="button"
+          onClick={() => input.current?.click()}
+        >
+          <Paperclip />
+          选择文件
+        </button>
+        <input
+          type="file"
+          ref={input}
+          hidden
+          accept=".md,.markdown,.txt"
+          aria-label="团队附件"
+          onChange={(e) => {
+            attach(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </div>
+      {files.length > 0 && (
+        <select
+          aria-label="选用公司文件"
+          disabled={loading}
+          value=""
+          onChange={(e) => source({ ...files[Number(e.target.value)] })}
+        >
+          <option disabled value="">
+            从文件中心选用…
+          </option>
+          {files.map((f, i) => (
+            <option key={i} value={i}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <textarea
+        aria-label="派工资料"
+        disabled={loading}
+        rows={6}
+        value={doc.text}
+        onChange={(e) => source({ name: '', text: e.target.value })}
+        placeholder="粘贴原始记录，或选用一份 TXT / Markdown 文件。"
+      />
+      <div className="line">
+        <small>{doc.name || '粘贴文本'}</small>
+        <small>{doc.text.length.toLocaleString()} / 30,000{autonomous && ' · 本单最多发送 12,000 字'}</small>
+      </div>
+    </div>
+  )
+  if (autonomous)
+    return (
+      <section className="mission-form ws-stack">
+        {switcher}
+        {inputs}
+        {issue && <p className="error" role="alert">{issue}</p>}
+        <GoalOrder
+          c={c}
+          mutate={mutate}
+          kind={supervised ? 'delegate' : 'mission'}
+          goal={goal}
+          material={doc.text}
+          loading={loading}
+        />
+      </section>
     )
-  if (pool.length < 2)
+  if ((supervised && !scope.leads.length) || pool.length < 2)
     return (
       <div className="intro">
-        至少需要两位空闲员工分别负责统筹和执行。请先完成当前任务，或到「员工」招聘。
+        {switcher}
+        {supervised && !scope.leads.length
+          ? '暂无可用主管。请到「员工」为一位空闲员工设置主管或总监职级，或为其安排直属下属，并开启「建议分工」权限。'
+          : '固定分工至少需要两位空闲员工分别负责统筹和执行。请先完成当前任务，或到「员工」招聘。'}
       </div>
     )
   return (
     <form className="mission-form" onSubmit={submit}>
+      {switcher}
+      <small>固定分工 · {supervised ? '主管按规则或一次模型调用分配摘录。' : '按关键词推荐，由你确定分工，本地摘录并汇总。'}</small>
       <div className="mission-grid">
-        <div className="mission-inputs">
-          <div className="line">
-            <h3>要交付什么？</h3>
-            <button
-              className="link"
-              disabled={loading}
-              type="button"
-              onClick={() => {
-                propose(missionExample)
-                source({ name: '选题会记录.md', text: sampleText })
-              }}
-            >
-              载入示例 <ArrowRight size={15} />
-            </button>
-          </div>
-          {supervised && retry && <small>上次授权已结束，请重新提供完整资料并核对人选。</small>}
-          {suggestion && <small>已采用员工建议。原授权已结束，请重新选择资料并核对人选。</small>}
-          <textarea
-            aria-label="团队目标"
-            rows={3}
-            value={goal}
-            onChange={(e) => propose(e.target.value)}
-            maxLength={600}
-            placeholder="比如，整理会议要点，列出分工和风险。"
-          />
-          <div className="line">
-            <h3>参考资料</h3>
-            <button
-              className="link"
-              disabled={loading}
-              type="button"
-              onClick={() => input.current?.click()}
-            >
-              <Paperclip />
-              选择文件
-            </button>
-            <input
-              type="file"
-              ref={input}
-              hidden
-              accept=".md,.markdown,.txt"
-              aria-label="团队附件"
-              onChange={(e) => {
-                attach(e.target.files?.[0])
-                e.target.value = ''
-              }}
-            />
-          </div>
-          {files.length > 0 && (
-            <select
-              aria-label="选用公司文件"
-              disabled={loading}
-              value=""
-              onChange={(e) => source({ ...files[Number(e.target.value)] })}
-            >
-              <option disabled value="">
-                从文件中心选用…
-              </option>
-              {files.map((f, i) => (
-                <option key={i} value={i}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <textarea
-            aria-label="派工资料"
-            disabled={loading}
-            rows={6}
-            value={doc.text}
-            onChange={(e) => source({ name: '', text: e.target.value })}
-            placeholder="粘贴原始记录，或选用一份 TXT / Markdown 文件。"
-          />
-          <div className="line">
-            <small>{doc.name || '粘贴文本'}</small>
-            <small>{doc.text.length.toLocaleString()} / 30,000</small>
-          </div>
-        </div>
+        {inputs}
         {supervised ? (
           <SupervisorCard c={c} scope={scope} goal={goal} retry={retry} />
         ) : (
@@ -366,6 +409,49 @@ export function MissionForm({
         </p>
       )}
     </form>
+  )
+}
+
+function GoalOrder({ c, mutate, kind, goal, material, loading }: Pick<ModuleProps, 'c' | 'mutate'> & {
+  kind: GoalKind
+  goal: string
+  material: string
+  loading: boolean
+}) {
+  const { leads, members } = goalScope(c, kind)
+  const [owner, choose] = useState(leads[0]?.id ?? '')
+  const lead = leads.find((s) => s.id === owner)
+  const versionKey = goalVersion(c, owner, kind)
+  return (
+    <section className="ws-stack">
+      <label className="ws-field">
+        {kind === 'delegate' ? '自主托管主管' : '自主派工负责人'}
+        <select value={lead?.id ?? ''} onChange={(e) => choose(e.target.value)}>
+          {!lead && <option value="" disabled>请选择负责人</option>}
+          {leads.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.role}</option>)}
+        </select>
+      </label>
+      {!lead ? (
+        <p role="status">请核对{kind === 'delegate' ? '空闲主管的建议分工和' : '员工的'}模型写稿权限。</p>
+      ) : (
+        <>
+          <small>展开后核对目标并单独授权资料和同事。负责人可独立完成，也可按实际需要请求协作。</small>
+          <EntryArchive
+            key={owner}
+            c={c}
+            mutate={mutate}
+            owner={owner}
+            origin={{ kind, id: owner }}
+            members={members}
+            goal={goal.trim()}
+            material={material}
+            blocked={loading ? '请等资料读取完成。' : undefined}
+            versionKey={versionKey}
+            verifyCurrent={(live) => !!versionKey && goalVersion(live, owner, kind) === versionKey}
+          />
+        </>
+      )}
+    </section>
   )
 }
 

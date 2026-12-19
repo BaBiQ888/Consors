@@ -105,6 +105,12 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
         (origin.topic === undefined || origin.version),
       '请核对自主工作来源，并重新授权员工模型。',
     )
+    if (origin.kind === 'mission' || origin.kind === 'delegate') {
+      check(origin.version && origin.id === owner, '请重新核对目标负责人和来源版本。')
+      if (origin.kind === 'delegate')
+        check(members.some((p) => p.id === owner && p.profile.tools.includes('plan_team')),
+          '请核对主管的建议分工权限。')
+    }
   }
   if (experience !== undefined)
     check(validExperienceRefs(s, team, engine, experience), '请核对经验授权和员工会话。')

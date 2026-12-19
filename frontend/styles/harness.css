@@ -539,6 +539,20 @@
 }
 
 /* Entry panels also appear outside the workbench, including compact dialogs. */
+.entry-mode {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin-block: 8px;
+}
+.entry-mode select {
+  max-width: 100%;
+  min-width: 0;
+}
+.entry-mode small {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .entry-work {
   min-width: 0;
   width: 100%;

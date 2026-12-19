@@ -16,7 +16,7 @@ const company = 'library'
 const client = 'b'.repeat(48)
 const model = 'review'
 
-async function office(t) {
+async function office(t, choose) {
   const dir = await mkdtemp(join(tmpdir(), 'consors-entry-'))
   const seen = []
   const provider = createServer(async (req, res) => {
@@ -24,7 +24,7 @@ async function office(t) {
     for await (const chunk of req) body += chunk
     const data = JSON.parse(JSON.parse(body).messages.at(-1).content)
     seen.push(data.employee)
-    const reply =
+    const reply = choose ? choose(data) :
       data.employee === people[1].name
         ? call('finish', { text: '周五开馆' })
         : data.history.some((e) => e.type === 'reply')
@@ -65,6 +65,7 @@ async function office(t) {
     page.on('request', listener)
     const session = await (await fetch(settings.origin)).json()
     assert.equal(session.entryWork, 1)
+    assert.equal(session.entryFeedback, 1)
     assert.equal(!!session.agentRuntime, !legacy)
     return async (params, status = 200) => {
       const command = { client, company, ...params }
@@ -169,4 +170,38 @@ test('M81 两种网页协议都不能以即时派工登记周期计划的工作'
   assert.deepEqual((await legacy({ op: 'entry', origin })).items, [])
   assert.equal((await legacy({ action: 'sync' })).totals.used, 0)
   assert.deepEqual(seen, [])
+})
+
+test('M88 统一协议补证后重启，旧协议重放不会再次唤醒或计费', async (t) => {
+  const { post, start, order, seen } = await office(t, ({ history }) => {
+    const evidence = history.find((e) => e.type === 'wake')
+    return evidence ? call('finish', { text: evidence.text }) :
+      call('wait_for_event', { reason: '日期？', timeoutSeconds: 60 })
+  })
+  const id = 'report'
+  const source = { kind: 'meeting', id: 'venue', topic: 1 }
+  const origin = { ...source, version }
+  await post({ ...order, id, origin })
+  for (let i = 0; i < 150; i++) {
+    const page = await post({ op: 'entry', origin: source })
+    if (page.items[0]?.phase === 'listening') {
+      assert.ok(!JSON.stringify(page).includes('日期？'))
+      break
+    }
+    await delay(10)
+  }
+  const wait = await post({ op: 'entryWait', id, origin })
+  assert.equal(wait.reason, '日期？')
+  const command = {
+    op: 'entryEvidence', origin, id, version: wait.version, revision: wait.revision,
+    eventId: 'evidence', approved: true, text: '周六开馆',
+  }
+  await post({ ...command, origin: { ...origin, topic: 0 } }, 400)
+  assert.equal((await post(command)).duplicate, false)
+  const item = await final(post, source)
+  assert.equal(item.result, command.text)
+  const legacy = await start(true)
+  assert.equal((await legacy(command)).duplicate, true)
+  assert.equal((await legacy({ action: 'sync' })).totals.used, 2)
+  assert.equal(seen.length, 2)
 })

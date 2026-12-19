@@ -1,3 +1,4 @@
+import { useEntryMode } from '../../employees/views/EntryMode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Download, MessageSquareText, Plus } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
@@ -268,6 +269,11 @@ function Topic({
   const [format, setFormat] = useState<Format>('执行清单')
   const [paid, setPaid] = useState(false)
   const [busy, setBusy] = useState(false)
+  const entry = topicSource(c, m, index)
+  const mode = useEntryMode('逐轮讨论 · 本地或模型发言', () => {
+    setPaid(false)
+    setBy('')
+  }, { enabled: !d && !!entry.members.length, busy })
   const [error, setError] = useState('')
   const controller = useRef<AbortController | undefined>(undefined)
   const room = useRef<HTMLDivElement>(null)
@@ -293,7 +299,7 @@ function Topic({
     setBusy(false)
   }
   async function speak(auto: boolean) {
-    if (controller.current || (paid && !model)) return
+    if (mode.autonomous || controller.current || (paid && !model)) return
     const runner = new AbortController()
     controller.current = runner
     setBusy(true)
@@ -365,8 +371,8 @@ function Topic({
   }
   const nameOf = (id: string) => m.members.find((x) => x.id === id)?.name || 'CEO'
   const capped = paid && m.calls >= m.limit
-  const entry = topicSource(c, m, index)
-  const lead = d?.owner || by || owner || entry.members[0] || ''
+  const lead = d?.owner || by || (mode.autonomous
+    ? entry.members[0] : owner || entry.members[0]) || ''
   const inProgress = busy ? '请先暂停讨论或等待本轮发言结束。' : undefined
   return (
     <div className="m16-discussion">
@@ -381,12 +387,19 @@ function Topic({
                 : '等待决策'}
           </span>
         </div>
+        {mode.choice}
         <div ref={room} className="m16-feed" role="log" aria-label="发言记录">
           {!issue.posts.length && (
             <div className="m16-empty">
               <MessageSquareText size={23} />
-              <b>先听听团队的提案</b>
-              <span>自动讨论会让每人每轮发言一次。你可以随时插话或提前决定。</span>
+              {mode.autonomous ? (
+                <span>选一名参会人负责本题，员工可按需要向获准的同事咨询。</span>
+              ) : (
+                <>
+                  <b>先听听团队的提案</b>
+                  <span>自动讨论会让每人每轮发言一次。你可以随时插话或提前决定。</span>
+                </>
+              )}
             </div>
           )}
           {issue.posts.map((p, n) => (
@@ -409,7 +422,17 @@ function Topic({
             </div>
           ))}
         </div>
-        {!d && !!remaining.length && (
+        {mode.autonomous && (
+          <label>
+            议题负责人
+            <select aria-label="点名发言" value={lead} onChange={(e) => setBy(e.target.value)}>
+              {m.members.filter((person) => entry.members.includes(person.id)).map((person) => (
+                <option key={person.id} value={person.id}>{person.name} · {person.role}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!d && (!mode.autonomous || busy) && !!remaining.length && (
           <>
             <div className="ws-row m16-speaker">
               <select
@@ -525,6 +548,7 @@ function Topic({
         )}
         <EntryWork
           {...entry}
+          readOnly={mode.followOnly}
           c={c}
           owner={lead}
           goal={comment.trim() ? issue.title + ' · ' + comment.trim() : issue.title}

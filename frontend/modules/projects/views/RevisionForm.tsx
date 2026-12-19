@@ -1,3 +1,4 @@
+import { useEntryMode } from '../../employees/views/EntryMode'
 import { SessionNotice } from '../../employees/views/SessionNotice'
 import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import { EntryWork, type EntryResult } from '../../employees/views/EntryWork'
@@ -41,12 +42,16 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
     allow(false)
     setForm({ ...form, ...change })
   }
+  const mode = useEntryMode('本地修改或单次模型返工', () => allow(false), {
+    enabled: !!entry && !!info,
+    initialLegacy: !!earlier,
+  })
   const model = form.action === 'model',
     replace = form.action === 'replace'
   const lines = base.body.split('\n')
   let preview = '',
     issue = ''
-  if (!model && !editing) {
+  if (!mode.autonomous && !model && !editing) {
     try {
       const updated = reviseLocally(base.body, form)
       headline(updated)
@@ -58,6 +63,7 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
   }
   function submit(ev: FormEvent) {
     ev.preventDefault()
+    if (mode.autonomous) return
     if (editing) save(body, form.note)
     else
       send(
@@ -81,6 +87,7 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
           {editing ? '编辑正文' : '退回给编辑'} · 基于 V{base.number}
         </strong>
       </div>
+      {mode.choice}
       {editing ? (
         <label>
           Markdown 正文
@@ -131,19 +138,21 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
       {!editing && (
         <>
           <div className="rewrite-options">
-            <label>
-              返工方式
-              <select
-                aria-label="返工方式"
-                value={form.action}
-                onChange={(e) => patch({ action: e.target.value as Feedback['action'] })}
-              >
-                <option value="question">本地 · {openings.question}</option>
-                <option value="summary">本地 · {openings.summary}</option>
-                <option value="replace">本地 · 替换指定行</option>
-                {info && <option value="model">模型 · 按批注改写</option>}
-              </select>
-            </label>
+            {!mode.autonomous && (
+              <label>
+                返工方式
+                <select
+                  aria-label="返工方式"
+                  value={form.action}
+                  onChange={(e) => patch({ action: e.target.value as Feedback['action'] })}
+                >
+                  <option value="question">本地 · {openings.question}</option>
+                  <option value="summary">本地 · {openings.summary}</option>
+                  <option value="replace">本地 · 替换指定行</option>
+                  {info && <option value="model">模型 · 按批注改写</option>}
+                </select>
+              </label>
+            )}
             <label>
               新标题（可选）
               <input
@@ -155,7 +164,7 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
               />
             </label>
           </div>
-          {replace && (
+          {!mode.autonomous && replace && (
             <label>
               替换内容
               <textarea
@@ -180,27 +189,31 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
               material={form.line ? lines[form.line - 1] : undefined}
             />
           )}
-          {model && <SystemNotice system={info?.system} />}
-          {model ? (
-            info ? (
-              <label className="grant">
-                <input type="checkbox" checked={authorized} onChange={(e) => allow(e.target.checked)} />
-                发送 V{base.number} 全文、批注及标题要求至 {info.destination}，仅授权 {info.model}{' '}
-                修改一次，可能产生费用。
-              </label>
-            ) : (
-              <small>模型未连接，可切换为本地操作。</small>
-            )
-          ) : (
+          {!mode.autonomous && (
             <>
-              <small>
-                本地编辑会记录批注，按所选方式修改。自由改写需连接模型。标题不变时沿用原封面。
-              </small>
-              {!issue && !replace && (
-                <div className="rewrite-preview">
-                  <strong>开头预览</strong>
-                  <p>{preview}</p>
-                </div>
+              {model && <SystemNotice system={info?.system} />}
+              {model ? (
+                info ? (
+                  <label className="grant">
+                    <input type="checkbox" checked={authorized} onChange={(e) => allow(e.target.checked)} />
+                    发送 V{base.number} 全文、批注及标题要求至 {info.destination}，仅授权 {info.model}{' '}
+                    修改一次，可能产生费用。
+                  </label>
+                ) : (
+                  <small>模型未连接，可切换为本地操作。</small>
+                )
+              ) : (
+                <>
+                  <small>
+                    本地编辑会记录批注，按所选方式修改。自由改写需连接模型。标题不变时沿用原封面。
+                  </small>
+                  {!issue && !replace && (
+                    <div className="rewrite-preview">
+                      <strong>开头预览</strong>
+                      <p>{preview}</p>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -211,26 +224,28 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
           {issue || error}
         </p>
       )}
-      <button
-        className="primary wide"
-        disabled={
-          editing
-            ? body.trim() === base.body.trim()
-            : !form.note.trim() || !!issue || (model && !authorized)
-        }
-      >
-        {editing ? (
-          <>
-            <Check size={16} />
-            保存为新版本
-          </>
-        ) : (
-          <>
-            <Send size={16} />
-            提交返工
-          </>
-        )}
-      </button>
+      {!mode.autonomous && (
+        <button
+          className="primary wide"
+          disabled={
+            editing
+              ? body.trim() === base.body.trim()
+              : !form.note.trim() || !!issue || (model && !authorized)
+          }
+        >
+          {editing ? (
+            <>
+              <Check size={16} />
+              保存为新版本
+            </>
+          ) : (
+            <>
+              <Send size={16} />
+              提交返工
+            </>
+          )}
+        </button>
+      )}
     </form>
   )
   if (!entry) return legacy
@@ -246,6 +261,7 @@ export function RevisionForm({ c, project, staff, base, editing, earlier, error,
     <>
       {legacy}
       <EntryWork
+        readOnly={mode.followOnly}
         c={c}
         owner={staff.id}
         members={members}

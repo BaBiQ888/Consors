@@ -4,6 +4,7 @@ import { record } from '../../../../../shared/contracts/agent-runtime.ts'
 import { openWorkCommands } from './open-work.ts'
 import { acceptDelivery } from '../domain/delivery-review.ts'
 import { checkEntryStop, readEntry } from './entry.ts'
+import { entryFeedback } from './entry-feedback.ts'
 import { wakeCommand } from './wake-queue.ts'
 import { memoryCommand } from './memory-commands.ts'
 import { experienceCommand } from './experience-commands.ts'
@@ -55,6 +56,8 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
     const key = JSON.stringify([d.client, d.company])
     if (d.op === 'workStatus') return readStatus(key, d)
     if (d.op === 'entry') return readEntry(store, key, d)
+    if (d.op === 'entryWait' || d.op === 'entryEvidence')
+      return entryFeedback({ store, persist: this.#persist }, key, d)
     const space = spaceOf(key)
     if (['memory', 'memoryIndex', 'saveMemory', 'forgetMemory'].includes(d.op))
       return memoryCommand({ store, runtime, key, space, d })

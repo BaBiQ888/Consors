@@ -3,6 +3,7 @@ import type { Company } from '../../../../shared/domain/office/model'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { EntryConsent } from './EntryConsent'
+import { EntryFeedback } from './EntryFeedback'
 import { phases68, workLabel } from '../hooks/harnessClient'
 import { wakeElapsed } from './WakeControl'
 import {
@@ -48,7 +49,10 @@ export function EntryWork(props: Props) {
         if (e.target === e.currentTarget) expand(e.currentTarget.open)
       }}
     >
-      <summary>自主执行与验收</summary>
+      <summary>
+        自主执行与验收 · {!props.readOnly ? '由员工按进度选择下一步' :
+          origin.kind === 'schedule' ? '跟进计划工作' : '跟进已派工作'}
+      </summary>
       {expanded && <EntryBody key={scope} {...props} scope={scope} />}
     </details>
   )
@@ -272,6 +276,9 @@ function EntryBody(props: Props & { scope: string }) {
                 </small>
               )}
               <p>{item.next}</p>
+              {valid && !disabled && !blocked && (!members || members.includes(item.owner)) && (
+                <EntryFeedback c={c} item={item} refresh={refresh} notify={notify} />
+              )}
               {item.result && <div className="entry-result">{item.result}</div>}
               {item.truncated && phase === 'done' && <small>请到员工后台核对完整交稿。</small>}
               {!item.origin.version && <small>原转派单，请在员工后台处理。</small>}

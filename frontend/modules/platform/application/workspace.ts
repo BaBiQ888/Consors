@@ -56,7 +56,7 @@ export type ModuleProps = {
   createPartner?: (name: string) => string | undefined
 }
 
-export { supportsEntryWork } from '../../../infrastructure/transport/http'
+export { supportsEntryWork, supportsEntryFeedback } from '../../../infrastructure/transport/http'
 export { callHarness, callTools } from '../../../infrastructure/transport/employees'
 
 // Each interactive turn has a unique execution ID but shares the meeting or

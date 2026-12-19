@@ -5,22 +5,31 @@ import { member, skills } from '../../../../shared/domain/office/people'
 import { infer } from '../../../../shared/domain/employees/plan'
 import { candidates, relations, supervisorReport, supervisors } from '../../../../shared/domain/employees/supervision'
 import { gateway } from '../application/pi'
+import { supportsEntryFeedback } from '../../platform/application/workspace'
 import { hosted } from '../../platform/application/duty'
 import { BudgetNote } from '../../platform/views/Briefing'
 import { SystemNotice } from './AgentSettings'
 import type { Company, Task } from '../../../../shared/domain/office/model'
 import Avatar from '../../office/views/Avatar'
 
-export function MissionEntry({ start, delegate }: { start: () => void; delegate: () => void }) {
+export function MissionEntry({ c, start, delegate }: {
+  c: Company
+  start: () => void
+  delegate: () => void
+}) {
+  const solo = c.staff.length === 1
+  if (!c.staff.length || (solo && !supportsEntryFeedback())) return null
   return (
     <div className="assignment-actions">
-      <button className="mission-entry" onClick={delegate} aria-label="主管托管">
-        <span>
-          <Network size={18} />
-        </span>
-        <strong>主管托管</strong>
-        <ArrowRight size={15} />
-      </button>
+      {(!solo || supervisors(c).length > 0) && (
+        <button className="mission-entry" onClick={delegate} aria-label="主管托管">
+          <span>
+            <Network size={18} />
+          </span>
+          <strong>主管托管</strong>
+          <ArrowRight size={15} />
+        </button>
+      )}
       <button className="secondary" onClick={start} aria-label="目标派工">
         目标派工
         <ChevronRight size={15} />
@@ -91,7 +100,7 @@ export function SupervisorCard({
           <Network size={16} />
           交给哪位主管？
         </h3>
-        <small>{model ? '模型分工' : '本地分工'}</small>
+        <small>{model ? '模型分工一次 · 本地摘录' : '本地规则演练'}</small>
       </div>
       <div className="supervisor-select">
         {lead && <Avatar look={lead.look} size={34} />}
@@ -167,7 +176,7 @@ export function SupervisorCard({
           </>
         ) : (
           <>
-            <b>{requested.length ? '将拆成 ' + requested.length + ' 项工作' : '按目标自动拆解'}</b>
+            <b>{requested.length ? '将拆成 ' + requested.length + ' 项工作' : '按关键词推荐分工'}</b>
             <p>
               {requested.length
                 ? requested.map((k) => skills[k]).join(' · ')

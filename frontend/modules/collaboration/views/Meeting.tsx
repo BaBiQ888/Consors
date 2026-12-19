@@ -1,3 +1,4 @@
+import { useEntryMode } from '../../employees/views/EntryMode'
 import { SessionNotice } from '../../employees/views/SessionNotice'
 import { EntryWork } from '../../employees/views/EntryWork'
 import { chatSource, quoteChat, quoted } from '../application/entryNotes'
@@ -217,12 +218,15 @@ export function ProjectRoom({
     'meeting',
   )
   const [useModel, setModel] = useState(false)
+  const mode = useEntryMode('群聊留言或单次发言', () => setModel(false), {
+    enabled: isMeeting && !!entry.members.length,
+  })
   useLayoutEffect(() => {
     if (tab === '群聊' && feed.current) feed.current.scrollTop = feed.current.scrollHeight
   }, [tab, p.posts.length])
   function send(ev: FormEvent) {
     ev.preventDefault()
-    if (p.reply) return
+    if (mode.autonomous || p.reply) return
     const call = useModel && p.stage === 'meeting'
     if (
       call
@@ -327,6 +331,7 @@ export function ProjectRoom({
       )}
       {isMeeting && !p.reply && tab === '群聊' && (
         <form className="chat-input" onSubmit={send}>
+          {mode.choice}
           {p.stage === 'meeting' ? (
             <div className="line">
               <select
@@ -337,7 +342,7 @@ export function ProjectRoom({
                   setModel(false)
                 }}
               >
-                <option value="all">全体</option>
+                <option value="all">{mode.autonomous ? '由主持人负责' : '全体'}</option>
                 {roles.map((k) => (
                   <option key={k} value={k}>
                     @{p.members[k].name}
@@ -354,13 +359,15 @@ export function ProjectRoom({
               >
                 请反驳
               </button>
-              <button type="button" onClick={() => change((c, v) => nextRound(c, v, Date.now()))}>
-                <Play size={12} />
-                下一轮
-              </button>
+              {!mode.autonomous && (
+                <button type="button" onClick={() => change((c, v) => nextRound(c, v, Date.now()))}>
+                  <Play size={12} />
+                  下一轮
+                </button>
+              )}
             </div>
           ) : (
-            <small>讨论已暂停。可补充留言，或直接拍板。</small>
+            <small>{mode.autonomous ? '由主持人接单，拍板仍由你决定。' : '讨论已暂停。可补充留言，或直接拍板。'}</small>
           )}
           <div className="line">
             <input
@@ -371,15 +378,18 @@ export function ProjectRoom({
                 setMsg(e.target.value)
                 setModel(false)
               }}
-              placeholder={p.stage === 'meeting' ? '发言将使用一轮讨论…' : '留言写入会议纪要…'}
+              placeholder={mode.autonomous ? '写下工作目标，留空则沿用项目目标' :
+                p.stage === 'meeting' ? '发言将使用一轮讨论…' : '留言写入会议纪要…'}
             />
-            <button className="primary" aria-label="发送消息" disabled={!msg.trim()}>
-              <ArrowUp size={17} />
-            </button>
+            {!mode.autonomous && (
+              <button className="primary" aria-label="发送消息" disabled={!msg.trim()}>
+                <ArrowUp size={17} />
+              </button>
+            )}
           </div>
-          {p.stage === 'meeting' && <SessionNotice c={c} owner={speaker} kind="reply" />}
-          {p.stage === 'meeting' && <SystemNotice system={info?.system} />}
-          {info && p.stage === 'meeting' && (
+          {!mode.autonomous && p.stage === 'meeting' && <SessionNotice c={c} owner={speaker} kind="reply" />}
+          {!mode.autonomous && p.stage === 'meeting' && <SystemNotice system={info?.system} />}
+          {!mode.autonomous && info && p.stage === 'meeting' && (
             <label className="grant reply-consent">
               <input
                 type="checkbox"
@@ -395,6 +405,7 @@ export function ProjectRoom({
       {tab === '群聊' && (
         <EntryWork
           {...entry}
+          readOnly={mode.followOnly}
           c={c}
           owner={owner}
           goal={
