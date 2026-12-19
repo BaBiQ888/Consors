@@ -38,6 +38,12 @@ try {
       const result = await services[service][action](...args)
       if (!closing) parentPort.postMessage({ id, result })
     } catch (error) {
+      if (op === 'harness.openWork') {
+        const code = ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT'].includes(error?.code)
+          ? error.code : 'UNAVAILABLE'
+        if (!closing) parentPort.postMessage({ id, error: { code, message: '请求未完成。' } })
+        return
+      }
       const known = ['DutyError', 'CloudError'].includes(error?.name)
       const message =
         !error?.code && typeof error?.message === 'string' && /^[^\r\n]{1,250}$/.test(error.message)

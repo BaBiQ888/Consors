@@ -1,3 +1,4 @@
+import { employeeCommands } from '../backend/modules/employees/application/commands.mjs'
 import assert from 'node:assert/strict'
 import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
 import { open72 } from '../backend/modules/employees/application/recovery.mjs'
@@ -257,7 +258,36 @@ export async function verifyEmployee(database) {
       'SELECT COUNT(*) AS n FROM employee_memory_versions WHERE space=?',
     )
     assert.equal(versions.get(space).n, 0)
+
+    verifyOpenWork(store)
   } finally {
     store.close()
   }
+}
+
+function verifyOpenWork(store) {
+  // Verify v1 admission and scoped reads across the actual row adapter.
+  const scope = {
+    client: 'a'.repeat(48), company: 'library', app: 'books',
+    employee: { id: 'editor', name: '小编', role: '编辑',
+      profile: { model: '', system: '', tools: ['draft_markdown'] } },
+  }
+  let scheduled = 0
+  const { openWork } = employeeCommands({
+    store, runtime: { kick() { scheduled++ } }, available: () => true,
+    policy: {
+      validAgent: () => true, validateGrants: (g) => assert.deepEqual(g, []),
+      route: ({ id }) => ({ publicRoute: { owner: id }, pin: 'test' }),
+    },
+  })
+  const order = { id: 'opening', op: 'submit', approved: true, goal: '核对开放日', source: '', limit: 4 }
+  openWork(scope, order)
+  openWork(scope, order)
+  assert.equal(scheduled, 1)
+  const query = { id: order.id, op: 'status' }
+  const card = openWork(scope, query)
+  assert.equal(card.phase, 'queued')
+  assert.equal(openWork(scope, { ...query, ifRevision: card.revision }).unchanged, true)
+  assert.throws(() => openWork({ ...scope, app: 'other' }, query), { code: 'NOT_FOUND' })
+  store.remove(JSON.stringify([scope.client, scope.company]))
 }

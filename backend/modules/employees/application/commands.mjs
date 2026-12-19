@@ -1,3 +1,4 @@
+import { openWorkCommands } from './open-work.mjs'
 import { acceptDelivery } from '../domain/delivery-review.mjs'
 import { checkEntryStop, readEntry } from './entry.mjs'
 import { wakeCommand } from './wake-queue.mjs'
@@ -9,7 +10,11 @@ import { hash, ended, sessionOf, sessionCapacity, rootOf, find, event } from '..
 
 // Mutations commit synchronously. Scripted receipts may queue before reading
 // any work orders. Previewing an already chosen snapshot can await I/O.
-export function workOrders({
+export function workOrders(options) {
+  return employeeCommands(options).request
+}
+
+export function employeeCommands({
   store, sessions, runtime, snapshot, policy, available, readStatus, restrictSchedules,
 }) {
   // One digest, one short receipt per service. Replays in a delivery burst
@@ -182,5 +187,5 @@ export function workOrders({
     return render(store.read(key) ?? s, store.revision?.(key))
   }
 
-  return request
+  return { request, openWork: openWorkCommands({ store, available, runtime, policy, persist }) }
 }

@@ -6,7 +6,7 @@ const MiB = 1024 * KiB
 const standard = 160000
 
 // Keep byte budgets attached to the same identity policy for both transports.
-// Only two endpoints have a machine caller. Neither accepts browser credentials.
+// Machine endpoints do not accept browser credentials.
 const definitions = new Map([
   [api.generate, { limit: standard, audience: 'page' }],
   [api.duty, { limit: commandLimits.duty, audience: 'page' }],
@@ -20,6 +20,7 @@ const definitions = new Map([
   ],
   [api.runtime, { limit: standard, audience: 'page', fallback: '程序未完成，请检查运行环境。' }],
   [api.recipe, { limit: standard, audience: 'page', fallback: '程序未完成，请检查运行环境。' }],
+  [api.openWork, { limit: 64 * KiB, audience: 'openWork' }],
   [api.harness, { limit: commandLimits.harness, audience: 'page' }],
   [api.desktop, { limit: 2 * MiB, audience: 'page' }],
   [api.market, { limit: KiB, audience: 'page' }],

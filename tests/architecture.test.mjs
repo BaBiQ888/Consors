@@ -9,6 +9,8 @@ import { config, httpListener, createHandler } from '../backend/http/gateway.mjs
 
 test('架构 · 静态、动态、类型和转出路径都不能越层引用', () => {
   for (const [file, example] of [
+    ['sdk/a.mjs', "import '../shared/contracts/api.mjs'"],
+    ['examples/a.mjs', "import '../backend/start.mjs'"],
     ['frontend/a.ts', "import { start } from '../backend/start.mjs'"],
     ['frontend/a.ts', "const run = () => import('../backend/start.mjs')"],
     [
@@ -43,7 +45,7 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
 test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
   const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
   const entries = Object.entries(catalog.modules)
-  assert.ok(entries.length >= 86)
+  assert.ok(entries.length >= 87)
   assert.deepEqual(catalog.modules['M79.5'].criteria, ['A113', 'A114', 'A115'])
   assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
   assert.deepEqual(catalog.modules.M76.criteria, ['A101', 'A102', 'A103'])
@@ -67,6 +69,9 @@ test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位�
     for (const a of m.criteria) assert.equal(catalog.evidence[a].id, id)
   }
   const scan = graph()
+  assert.deepEqual(catalog.modules.M86.criteria, ['A134', 'A135', 'A136'])
+  assert.ok(scan.reverse.get('sdk/consors.mjs').has('examples/open-work.mjs'))
+  assert.ok(impact('sdk/consors.mjs', scan, catalog).direct.includes('M86'))
   const runtime = impact('backend/modules/runtime/kernel.mjs', scan, catalog)
   assert.ok(runtime.direct.includes('M80'))
   assert.ok(runtime.tests.includes('tests/runtime-parity.test.mjs'))
@@ -132,7 +137,7 @@ test('架构 · 实际 HTTP 监听覆盖页面接口，独立站拒绝本机工�
   assert.deepEqual([...stationPaths].sort(), ['/', api.cloud, api.worker, api.webhook].sort())
   for (const path of Object.values(api)) {
     if ([api.worker, api.webhook].includes(path)) continue
-    assert.equal((await office(path)).status, path === api.generate ? 404 : 403, path)
+    assert.equal((await office(path)).status, [api.generate, api.openWork].includes(path) ? 404 : 403, path)
     if (path === api.generate || path === api.duty) {
       assert.equal((await basic(path)).status, path === api.generate ? 403 : 404, path)
     }

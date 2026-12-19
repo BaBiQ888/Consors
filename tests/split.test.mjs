@@ -122,7 +122,7 @@ test(
     const [status, info] = await post(api.cloud, session.token)
     assert.equal(status, 200, JSON.stringify(info))
     assert.match(info.station, /^[a-f0-9]{12}$/)
-    for (const path of [api.worker, api.webhook, api.cloud + '?x=1', '/api/missing'])
+    for (const path of [api.worker, api.webhook, api.openWork, api.cloud + '?x=1', '/api/missing'])
       assert.equal((await post(path, session.token))[0], 404)
     assert.equal((await post(api.cloud, session.token, 'https://other.invalid'))[0], 403)
     assert.equal((await post(api.cloud, 'expired'))[0], 403)

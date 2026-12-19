@@ -26,7 +26,7 @@ import { open72, charge72 } from './application/recovery.mjs'
 import { hash, rootOf, signature } from './domain/turns.mjs'
 import { mcpBinding } from './adapters/mcp.mjs'
 import { workStatusReader } from './application/work-status.mjs'
-import { workOrders } from './application/commands.mjs'
+import { employeeCommands } from './application/commands.mjs'
 import { board } from './adapters/board.mjs'
 import { budgetedDecision, routeBinding } from './adapters/models.mjs'
 
@@ -134,7 +134,7 @@ export function openHarness({
   })
   for (const key of store.keys()) runtime.kick(key)
 
-  const request = workOrders({
+  const { request, openWork } = employeeCommands({
     readStatus: workStatusReader(store, duty),
     restrictSchedules: duty?.restrictSchedules,
     store,
@@ -160,6 +160,7 @@ export function openHarness({
   })
   return {
     request,
+    openWork,
     close() {
       if (closed) return
       closed = true

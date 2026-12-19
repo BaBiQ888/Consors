@@ -1,3 +1,4 @@
+import { openWorkSettings } from '../application/open-work.mjs'
 import { runtimeEntries } from '../modules/runtime/commands.mjs'
 import { config } from '../providers/settings.mjs'
 import { cloudSettings } from './station-settings.mjs'
@@ -16,11 +17,23 @@ export function options(argv, env) {
     ? cloudSettings(env)
     : config(apiOnly ? { ...env, CONSORS_PORT: env.CONSORS_API_PORT || '4398' } : env, true)
   if (!only) settings.runtimeEntries = runtimeEntries(env.CONSORS_RUNTIME_ENTRIES)
+  if (!only && env.CONSORS_OPEN_WORK)
+    settings.openWork = openWorkSettings(env.CONSORS_OPEN_WORK, settings.model)
   settings.localAdapters = tools
   return { only, apiOnly, tools, settings }
 }
 
 export async function services({ only, tools, settings }, env, dir) {
+  // Embedders can supply their own environment. Do not mutate it or retain
+  // the gateway grant in tools, billing or employee service closures.
+  if (Object.hasOwn(env, 'CONSORS_OPEN_WORK')) {
+    env = { ...env }
+    delete env.CONSORS_OPEN_WORK
+  }
+  if (settings.openWork) {
+    settings = { ...settings }
+    delete settings.openWork
+  }
   const { own, close } = lifecycle()
   const domain = only ? 'hosted' : 'cloud'
   const postgres = storageMode(env) === 'postgres'

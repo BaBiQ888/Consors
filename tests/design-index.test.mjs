@@ -95,6 +95,13 @@ test('离线手册 · 按分层查源码、反向引用、跳转设计并返回�
   get('#architecture').click()
   get('#list .layer:nth-child(2)').click()
   assert.match(get('#detail').textContent, /应用外壳/)
+  const sdk = [...window.document.querySelectorAll('#list .layer')]
+    .find((button) => button.textContent.includes('开放平台 · 客户端'))
+  sdk.click()
+  assert.ok(get('#detail').textContent.includes('sdk/consors.mjs'))
+  get('#detail .codeLink').click()
+  assert.ok(get('#detail').textContent.includes('examples/open-work.mjs'))
+  assert.match(get('#detail').textContent, /M86/)
   assert.deepEqual(failures, [])
 })
 
@@ -123,7 +130,7 @@ test('离线手册 · 会话与服务性能可切换样本并跳转到模块和�
   assert.match(guide().textContent, /965801 B/)
   assert.match(guide().textContent, /docs\/architecture\/unified-sessions\.md/)
   assert.match(guide().textContent, /不自动同步到服务版/)
-  for (const id of ['M2', 'M3', 'M4', 'M16', 'M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80', 'M81', 'M82', 'M83', 'M84', 'M85', 'M50']) {
+  for (const id of ['M2', 'M3', 'M4', 'M16', 'M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80', 'M81', 'M82', 'M83', 'M84', 'M85', 'M86', 'M50']) {
     guide().querySelector('summary').click()
     const link = [...guide().querySelectorAll('.jump')].find((b) =>
       b.textContent.startsWith(id + ' '),

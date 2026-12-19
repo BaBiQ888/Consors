@@ -2991,6 +2991,59 @@
         "A132",
         "A133"
       ]
+    },
+    "M86": {
+      "domain": "平台基础设施",
+      "related": [
+        "M68",
+        "M72",
+        "M76",
+        "M78",
+        "M80",
+        "M81",
+        "M83",
+        "M84",
+        "M85"
+      ],
+      "story": "我想在自己的应用里给员工提交目标。当员工需要证据时，我能补充材料。应用重连后可继续查看同一份工作并核对交稿。",
+      "boundary": "本机服务按应用绑定客户端、公司和一名员工。SDK 只传目标、材料和用户决定，平台持有任务、工具授权和会话。订阅提供当前状态，可能合并中间变化。外部调用结果不明时先核对。",
+      "title": "开放平台与 SDK",
+      "folder": "specs/086-m86/",
+      "scope": "按授权提交目标、观察单项状态、补证和验收交稿",
+      "state": "本机通过",
+      "files": [
+        "backend/bootstrap/services.mjs",
+        "shared/contracts/api.mjs",
+        "backend/http/routes.mjs",
+        "backend/http/handler.mjs",
+        "backend/application/open-work.mjs",
+        "backend/modules/employees/application/open-work.mjs",
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/application/sessions.mjs",
+        "backend/modules/employees/application/tool-directory.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/bootstrap/postgres-services.mjs",
+        "examples/open-work.mjs",
+        "sdk/consors.mjs",
+        "backend/modules/employees/domain/orders.mjs",
+        "backend/modules/employees/domain/work-status.mjs",
+        "backend/modules/employees/application/wake-queue.mjs",
+        "backend/modules/employees/domain/delivery-review.mjs"
+      ],
+      "tests": [
+        "tests/open-api.test.mjs",
+        "tests/gateway-layers.test.mjs",
+        "tests/architecture.test.mjs",
+        "tests/open-work.test.mjs",
+        "tests/sdk-integration.test.mjs",
+        "tests/sdk.test.mjs"
+      ],
+      "criteria": [
+        "A134",
+        "A135",
+        "A136"
+      ]
     }
   },
   "evidence": {
@@ -4190,6 +4243,33 @@
       "gap": "原生 PostgreSQL 故障切换、生产连接池和长期内存走势待实测",
       "scenario": "升级与故障恢复",
       "condition": "验证旧库升级、异常回滚、备份恢复、跨库迁移以及正文损坏时的拒绝行为。检查原生 PostgreSQL 故障恢复及长时间运行表现"
+    },
+    "A134": {
+      "file": "M86-M86.md",
+      "id": "M86",
+      "state": "本机通过",
+      "proof": "[网关](../../tests/open-api.test.mjs)验证版本、管理员绑定、拒绝页面凭据、额外字段、跨范围请求、超限和脱敏错误。[传输](../../tests/transport-layers.test.mjs)核对页面调用边界。",
+      "gap": "单应用本机委托，未验证公网或多租户身份提供方",
+      "scenario": "API 身份范围与兼容",
+      "condition": "接口默认关闭。仅经授权的应用可核对版本和操作范围。拒绝无效身份、越权字段、超限输入及不支持的版本，保持原页面和独立同步站边界"
+    },
+    "A135": {
+      "file": "M86-M86.md",
+      "id": "M86",
+      "state": "本机通过",
+      "proof": "[员工命令](../../tests/open-work.test.mjs)验证旧单隔离、版本缓存和重复提交。[本机联调](../../tests/sdk-integration.test.mjs)覆盖原会话、同一状态、审批、撤权、补料及账本。[员工库](../../tests/employee-postgres.test.mjs)在 PGlite 兼容引擎上验证同号重放、状态与跨应用隔离。",
+      "gap": "人工确认由受信应用采集。未在原生 PostgreSQL 运行本轮新增命令",
+      "scenario": "工作生命周期与隔离",
+      "condition": "复用原员工会话、工具目录和预算。验证同编号提交幂等、按版本补证、观察变化后自主选择、取消和人工验收。拒绝跨应用读取及过期写入"
+    },
+    "A136": {
+      "file": "M86-M86.md",
+      "id": "M86",
+      "state": "本机通过",
+      "proof": "[SDK](../../tests/sdk.test.mjs)验证有限轮询、中止、读写上限和日志。[独立应用](../../examples/open-work.mjs)经本机联调验证断线恢复与更换受控模型。",
+      "gap": "两个模型别名使用同一受控提供方。未验证真实模型质量或生产长时间负载",
+      "scenario": "SDK 恢复与替换",
+      "condition": "用独立 Node 客户端展示有界订阅、断线恢复、脱敏错误及中止。更换受控模型后沿用相同调用契约。提供兼容矩阵和适配指南"
     }
   }
 }

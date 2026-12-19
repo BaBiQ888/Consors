@@ -1,3 +1,5 @@
+import { api } from '../../shared/contracts/api.mjs'
+import { openError } from './open-errors.mjs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { allowsRequest, byteLimit } from './routes.mjs'
@@ -7,13 +9,15 @@ const maxActive = 32
 const maxReserved = 64 * 1024 * 1024
 
 function reject(res, status, error) {
+  const open = res.req?.url === api.openWork
+  if (open && status === 500) status = 503
   res.writeHead(status, {
     Connection: 'close',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     ...(status === 503 ? { 'Retry-After': '1' } : {}),
   })
-  res.end(JSON.stringify({ error }))
+  res.end(JSON.stringify(open ? openError(status) : { error }))
 }
 
 export function httpListener(handler, settings) {
@@ -22,6 +26,9 @@ export function httpListener(handler, settings) {
   return async (req, res) => {
     if (!allowsRequest(req.method, req.url, settings.cloudOnly))
       return reject(res, 404, '接口不存在')
+    // Node coalesces or discards duplicate credentials when building headers.
+    if (req.url === api.openWork && req.headersDistinct?.authorization?.length > 1)
+      return reject(res, 403, '此请求未获授权。')
     const limit = byteLimit(req.url)
     if (Number(req.headers['content-length']) > limit)
       return reject(res, 413, '资料太长，请精简后再试。')

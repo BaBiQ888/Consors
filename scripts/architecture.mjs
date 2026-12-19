@@ -11,7 +11,7 @@ import { api, localPaths, stationPaths } from '../shared/contracts/api.mjs'
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
 const local = (path) => relative(root, path).split(sep).join('/')
 const read = (path) => readFileSync(resolve(root, path), 'utf8')
-const areas = ['frontend', 'shared', 'backend']
+const areas = ['frontend', 'shared', 'backend', 'sdk', 'examples']
 const routes = new Set(Object.values(api))
 const station = new Set(stationPaths)
 function files(dir) {
@@ -50,6 +50,8 @@ export function inspect(file, source, resolvePath = target) {
     const spec = node.text
     if (!spec.startsWith('.')) {
       if (spec.startsWith('/') || spec.startsWith('file:')) error(node, '禁止跨层引用绝对路径')
+      if (['sdk', 'examples'].includes(tier) && !isBuiltin(spec))
+        error(node, '独立客户端只能引用 Node 内置模块和 SDK')
       if (policy && isBuiltin(spec) && !['node:crypto', 'crypto'].includes(spec))
         error(node, '领域规则不得访问基础设施')
       if (
@@ -67,10 +69,13 @@ export function inspect(file, source, resolvePath = target) {
     }
     const dest = resolvePath(file, spec)
     const targetTier = dest.split('/')[0]
+    if (['sdk', 'examples'].includes(tier) && targetTier !== 'sdk')
+      error(node, '独立客户端不能跨层引用 ' + dest)
     if (targetTier === 'vendor' && /\/(domain|application|contracts)\//.test(file))
       error(node, '框架依赖应由适配器隔离 ' + dest)
     if (
       ![tier, 'shared', 'vendor'].includes(targetTier) &&
+      !(tier === 'examples' && targetTier === 'sdk') &&
       !(file === 'backend/bootstrap/handler.mjs' && dest === 'scripts/check-market.mjs')
     )
       error(node, '不允许跨层引用 ' + dest)
@@ -234,7 +239,7 @@ export function graph() {
     throw Error('接口路径有重复或监听范围不一致')
   assertAcyclic(runtimeEdges)
   for (const [key, path] of Object.entries(api)) {
-    if (!gate.has(key) || (!front.has(key) && !['worker', 'webhook'].includes(key)))
+    if (!gate.has(key) || (!front.has(key) && !['worker', 'webhook', 'openWork'].includes(key)))
       throw Error('接口缺少调用或处理路径 ' + path)
   }
   return { paths, reverse, edges, runtimeEdges }

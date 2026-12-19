@@ -25,6 +25,8 @@ const boundaries = [
   ['shared/application', '共享 · 执行', '组合规则、交接、回执和任务执行。'],
   ['shared/adapters', '共享 · 框架适配', '转换框架事件、工具回执与取消，保留平台的授权和步骤边界。'],
   ['shared', '共享 · SDK 与样例', '插件格式与演练数据。'],
+  ['sdk', '开放平台 · 客户端', '封装 v1 请求、订阅、中止和错误，与平台内部模块隔离。'],
+  ['examples', '开放平台 · 独立示例', '从应用侧调用 SDK，展示人工确认和单项观察。'],
 ]
 export function moduleMap(catalog) {
   const { paths, edges, reverse, runtimeEdges } = graph()

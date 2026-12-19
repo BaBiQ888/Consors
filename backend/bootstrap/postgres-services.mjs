@@ -57,7 +57,7 @@ export async function launchGroup(env, domains, settings, prefix) {
     worker = new Worker(new URL('./service-worker.mjs', import.meta.url), {
       workerData: {
         domain,
-        settings: office ? settings : undefined,
+        settings: office ? { ...settings, openWork: undefined } : undefined,
         handles,
         adapters: office ? adaptersFor(env) : [],
       },
@@ -127,7 +127,10 @@ export async function launchGroup(env, domains, settings, prefix) {
     return {
       close,
       duty: { request: (data) => invoke('duty.request', [data]) },
-      harness: { request: (data, signal) => invoke('harness.request', [data], signal) },
+      harness: {
+        request: (data, signal) => invoke('harness.request', [data], signal),
+        openWork: (scope, command, signal) => invoke('harness.openWork', [scope, command], signal),
+      },
     }
   return {
     close,

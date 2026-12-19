@@ -1,3 +1,4 @@
+import { openWorkAction } from './open-work.mjs'
 import { runtimeCommands } from '../modules/runtime/commands.mjs'
 import { directGenerator } from './generation.mjs'
 
@@ -20,6 +21,8 @@ export function createActions({ settings, transport, duty, cloud, harness, verif
     handlers.generate = direct.run
     return { handlers, generating: direct.isBusy }
   }
+  if (settings.openWork && typeof harness?.openWork === 'function')
+    handlers.openWork = openWorkAction(settings.openWork, harness)
   Object.assign(handlers, runtimeCommands(duty, harness, settings.runtimeEntries), {
     tools: async (data, signal) =>
       (await import('../modules/tools/registry.mjs')).handleTools(data, signal, transport),

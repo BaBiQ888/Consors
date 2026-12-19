@@ -26,7 +26,7 @@ export async function board(s, { toolName, preview, key }) {
     s.tasks.map(async (t) => {
       const {
         grants, pins, fingerprint, receipts, experience, memories, pending, priorDraft, reworkSeal,
-        wake, lastWake, waitCount,
+        wake, lastWake, waitCount, openVersion,
         ...data
       } = t
       const version = deliveryVersion(key, t)

@@ -13,6 +13,9 @@ try {
     if (e.code !== 'ENOENT') throw Error('无法读取 .env.local')
   }
   const opts = options(process.argv.slice(2), process.env)
+  // This machine credential belongs to the gateway alone. Keep process.env
+  // identity intact for local adapters, but never pass it to child processes.
+  delete process.env.CONSORS_OPEN_WORK
   const { settings, only, tools, apiOnly } = opts
   const html = apiOnly ? null : await readFile(new URL('../Consors.html', import.meta.url), 'utf8')
   active = await services(opts, process.env, '.consors')

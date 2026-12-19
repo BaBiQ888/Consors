@@ -116,6 +116,8 @@ export function admit(s, d, policy, removed = false) {
     ...(continuedFrom ? [{ continuedFrom }] : []),
     ...(rework ? [{ rework }] : []),
   ])
+  // The v1 namespace can only be populated by the authenticated adapter.
+  check(policy.openWork || !/^ow1_[0-9a-f]{60}$/.test(id), '该编号为外部应用保留。')
   const prev = s.tasks.find((t) => t.id === id)
   if (prev) {
     check(prev.fingerprint === fingerprint, '同编号的任务已改变，请重新核对。')
@@ -182,6 +184,7 @@ export function admit(s, d, policy, removed = false) {
   const task = {
     id,
     root: id,
+    ...(policy.openWork ? { openVersion: 1 } : {}),
     owner,
     goal,
     source,

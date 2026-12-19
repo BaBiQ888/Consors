@@ -1,6 +1,10 @@
-# Consors 0.90 · 从入口到数据落点
+# Consors 0.91 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M85 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M86 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M86 开放平台与 SDK
+
+[独立客户端](architecture/sdk.md)通过[本机版本化接口](architecture/open-api.md)连接员工工作单。管理员限定应用和员工，平台负责授权、调度、恢复与费用。订阅按版本返回单项状态。见[设计与回退](../specs/086-m86/plan.md)。
 
 ## M85 存储与运行性能治理
 

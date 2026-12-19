@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M86 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/086-m86) | 版本化工作接口、员工范围、Node SDK 和独立示例 | [使用](../M86.md) · [设计](../../specs/086-m86/plan.md) · [复验](../acceptance/M86-M86.md) |
 | [M85 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/085-m85) | 工作存储、按来源查阅、附件与迁移 | [使用](../M85.md) · [设计](../../specs/085-m85/plan.md) · [复验](../acceptance/M85-M85.md) |
 | [M84 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/084-m84) | 事件订阅、按版本唤醒与人工介入 | [使用](../M84.md) · [设计](../../specs/084-m84/plan.md) · [复验](../acceptance/M84-M84.md) |
 | [M83 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/083-m83) | 工具契约、扩展版本与名单、逐次审批和用量 | [使用](../M83.md) · [设计](../../specs/083-m83/plan.md) · [复验](../acceptance/M83-M83.md) |

@@ -1,3 +1,6 @@
+import { api } from '../../shared/contracts/api.mjs'
+import { validBearer } from '../application/open-work.mjs'
+import { openError, openStatus } from './open-errors.mjs'
 import { parseBounded } from '../../shared/contracts/bytes.mjs'
 import { CommandError } from '../modules/runtime/commands.mjs'
 import { GenerationError } from '../application/generation.mjs'
@@ -12,9 +15,10 @@ const headers = {
   'Referrer-Policy': 'no-referrer',
 }
 const error = (status, message) => Response.json({ error: message }, { status, headers })
+const rejectOpen = (status) => Response.json(openError(status), { status, headers })
 const cloudStatuses = new Set([400, 401, 403, 404, 409, 413, 429, 502, 503])
 
-function deny(req, audience, origin, token) {
+function deny(req, audience, { origin, token, openWork }) {
   const json = /^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type') || '')
   if (audience === 'page') {
     if (
@@ -26,7 +30,12 @@ function deny(req, audience, origin, token) {
       return error(403, '页面授权已失效，请刷新后重新授权')
     return
   }
-  if (['origin', 'x-consors', 'sec-fetch-site'].some((key) => req.headers.has(key)))
+  const browser = ['origin', 'x-consors', 'sec-fetch-site'].some((key) => req.headers.has(key))
+  if (audience === 'openWork') {
+    if (browser || !validBearer(openWork, req.headers.get('authorization'))) return rejectOpen(403)
+    return json ? undefined : rejectOpen(400)
+  }
+  if (browser)
     return error(403, '此入口仅供工作节点或支付回调使用。')
   if (!json) return error(415, '请发送 JSON。')
 }
@@ -63,14 +72,15 @@ function failure(route, cause) {
 }
 
 export function requestHandler(settings, html, { handlers, generating }, duty, cloud) {
-  const { origin, token } = settings
+  const { origin } = settings
   const runtime = !!handlers.agentRuntime
   const entries = !!handlers.harness
   const routes = bindRoutes(handlers, settings.cloudOnly)
   return async function handle(req) {
     const url = new URL(req.url)
-    if (url.origin !== origin || req.headers.get('host') !== url.host) return error(403, '拒绝访问')
-    if (url.search || url.hash) return error(404, '接口不存在')
+    const reject = url.pathname === api.openWork ? rejectOpen : error
+    if (url.origin !== origin || req.headers.get('host') !== url.host) return reject(403, '拒绝访问')
+    if (url.search || url.hash) return reject(404, '接口不存在')
     if (req.method === 'GET' && url.pathname === '/') {
       if (html === null) return Response.json(publicSession(settings, duty, cloud, runtime, entries), { headers })
       return new Response(gatewayPage(html, settings, duty, cloud, runtime, entries), {
@@ -78,13 +88,13 @@ export function requestHandler(settings, html, { handlers, generating }, duty, c
       })
     }
     const route = routes.get(url.pathname)
-    if (req.method !== 'POST' || !route) return error(404, '接口不存在')
-    const rejection = deny(req, route.audience, origin, token)
+    if (req.method !== 'POST' || !route) return reject(404, '接口不存在')
+    const rejection = deny(req, route.audience, settings)
     if (rejection) return rejection
     if (route.name === 'generate' && generating?.())
       return error(409, '已有模型任务执行中，请等它结束后再试')
     const raw = await readBounded(req.body, route.limit, req.signal)
-    if (raw === null) return error(413, route.audience === 'page' ? '资料太长' : '请求过大。')
+    if (raw === null) return reject(413, route.audience === 'page' ? '资料太长' : '请求过大。')
 
     let command
     if (route.audience === 'webhook') {
@@ -95,12 +105,13 @@ export function requestHandler(settings, html, { handlers, generating }, duty, c
       try {
         command = parseBounded(raw)
       } catch {
-        return error(400, route.audience === 'worker' ? '请检查节点请求。' : '请求格式有误')
+        return reject(400, route.audience === 'worker' ? '请检查节点请求。' : '请求格式有误')
       }
     }
     try {
       return Response.json(await route.run(command, req.signal), { headers })
     } catch (cause) {
+      if (route.name === 'openWork') return rejectOpen(openStatus(cause))
       if (route.name === 'agentRuntime') {
         if (cause instanceof CommandError) return error(cause.status, cause.message)
         return failure({ name: command?.source === 'duty' ? 'duty' : 'harness' }, cause)
