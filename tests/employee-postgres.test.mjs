@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
 import { open72 } from '../backend/modules/employees/application/recovery.mjs'
+import { interact70, reply70 } from '../backend/modules/employees/application/messages.mjs'
+import { readEntry } from '../backend/modules/employees/application/entry.mjs'
 import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
 
 const key = JSON.stringify(['sample', 'workshop'])
@@ -109,6 +111,65 @@ export async function verifyEmployee(database) {
     )
     assert.equal(tail.items[0].used, 2)
 
+    // Persist an invitation, restore the source from the root and update
+    // source counts and the indexed per-employee projection together.
+    const grant = store.read(key)
+    const team = [initial.owner, colleague.owner]
+    grant.employees = team.map((id) => ({
+      id,
+      name: id,
+      role: '编辑',
+      profile: { model: '', tools: ['draft_markdown'] },
+    }))
+    const main = task('invite', { team, source: '待核对的稿件。'.repeat(40), limit: 6, origin })
+    grant.tasks.push(main)
+    interact70(
+      grant,
+      main,
+      {
+        id: 'request',
+        name: 'invite_work',
+        args: {
+          base: 0,
+          reason: '确认信息',
+          requests: [{ to: colleague.owner, part: '日期', text: '哪天开馆？' }],
+        },
+      },
+      at + 1,
+    )
+    store.write(key, grant)
+    const lookup = () =>
+      readEntry(store, key, {
+        op: 'entry',
+        company: grant.company,
+        origin: { kind: 'meeting', id: 'weekly', topic: 1 },
+        id: main.id,
+      }).items[0]
+    assert.equal(lookup().invitations.waiting, 1)
+    const restored = store.read(key)
+    const child = restored.tasks.find((t) => t.parent === main.id)
+    assert.equal(child.source, main.source)
+    const text = '建议先查核对函。'
+    interact70(
+      restored,
+      child,
+      {
+        id: 'reply',
+        name: 'respond_invite',
+        args: { version: 1, decision: 'counter', text },
+      },
+      at + 2,
+    )
+    Object.assign(child, { phase: 'help', result: text })
+    assert.equal(reply70(restored, child, at + 3), true)
+    store.write(key, restored)
+    assert.equal(lookup().invitations.counter, 1)
+    assert.ok(!JSON.stringify(lookup()).includes(text))
+    const row = store
+      .workStatus(key, { limit: 8, owner: colleague.owner })
+      .items.find((item) => item.id === child.id)
+    assert.equal(row.status, 'reported')
+    assert.equal(row.delivery, 'counter')
     store.remove(key)
     assert.equal(store.read(key), undefined)
     assert.deepEqual(sessions.list(space), [])

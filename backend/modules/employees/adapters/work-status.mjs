@@ -1,5 +1,5 @@
 import { deliveryBlocker, openDeliveryRoots } from '../../../../shared/contracts/work-order.mjs'
-import { ended } from '../domain/turns.mjs'
+import { ended, withheldBranches } from '../domain/turns.mjs'
 import { check, id } from '../domain/schema.mjs'
 
 // Summaries are derived from the committed task tree. Keep shared progress
@@ -25,9 +25,22 @@ function project(tasks, superseded) {
   }
   // Preserve the actual phase in the journal. Old replies remain available
   // without asking the user to resolve work that the lead has replaced.
+  // Answering an invitation completes that employee's response. The sender
+  // decides how to proceed. Do not present a decline as an operator request.
+  const hidden = tasks.some((t) => t.history?.[0]?.name === 'invite_work')
+    ? withheldBranches(tasks)
+    : undefined
+  const answers = new Map()
+  for (const task of tasks) {
+    if (hidden?.has(task.id) || task.history?.[0]?.name !== 'invite_work') continue
+    const decision = task.history.find((e) => e.type === 'answer')?.decision
+    if (['decline', 'counter', 'expired'].includes(decision)) answers.set(task.id, decision)
+    else if (!decision && ['queued', 'thinking'].includes(task.phase)) answers.set(task.id, 'invited')
+  }
   function status(task) {
     if (superseded.has(task.id)) return 'superseded'
-    if (task.phase === 'help' && closedRoots.has(rootOf(task))) return 'reported'
+    if (task.phase === 'help' && (closedRoots.has(rootOf(task)) || answers.has(task.id)))
+      return 'reported'
     return task.phase
   }
   // A finished turn is not an acceptance. Keep both the decision and the
@@ -55,7 +68,7 @@ function project(tasks, superseded) {
     quota: task.parent ? null : (task.limit ?? 0),
     origin_kind: task.origin?.kind ?? null,
     origin_id: task.origin?.id ?? null,
-    delivery: delivery(task),
+    delivery: answers.get(task.id) ?? delivery(task),
     rework: !task.parent && id(task.reworkOf) ? 1 : null,
   }))
 }

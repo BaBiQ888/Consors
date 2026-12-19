@@ -21,6 +21,8 @@ import { SessionSummary } from './SessionNotice'
 import { ContinuationActions, ContinuationNotice } from './Continuation'
 import { DeliveryReview, ReworkNotice } from './DeliveryReview'
 import { NegotiationProgress } from './NegotiationProgress'
+import { InvitationProgress } from './InvitationProgress'
+import { decisionLabels, invitationThreads } from '../hooks/invitations'
 import { MemoryDesk } from './MemoryDesk'
 import { MemoryChoice } from './MemoryChoice'
 import { useMemoryIndex } from '../hooks/useMemoryIndex'
@@ -100,12 +102,12 @@ export function HarnessHome({ open, online }: { open: (id: number) => void; onli
     <section className="hr-intro" aria-label="员工自主工作">
       <div>
         <small>
-          <Network size={16} /> 员工自主工作 · M68–M76
+          <Network size={16} /> 员工自主工作
         </small>
         <h3>给团队一个目标</h3>
         <p>
           {online
-            ? '员工可以查资料、选工具、找同事复核。关页后由本机服务继续处理。'
+            ? '员工可以查资料、选工具、找同事复核或发起协商。关页后由本机服务继续处理。'
             : '从本机服务进入，体验员工自主决策和关页后交付。'}
         </p>
       </div>
@@ -291,6 +293,8 @@ function Intervention({ job, busy, send }: { job: Job68; busy: boolean; send: Ac
 const events: Record<string, string> = {
   create: '已接单',
   plan: '制定计划',
+  invitation: '发起协作邀请',
+  answer: '回应邀请',
   sent: '发给同事',
   received: '收到协作',
   reply: '同事回复',
@@ -307,6 +311,9 @@ const events: Record<string, string> = {
 }
 const toolLabels: Record<string, string> = {
   list_employees: '查看同事',
+  inspect_team: '查看本单同事与工作摘要',
+  invite_work: '邀请协作',
+  respond_invite: '回应协作',
   read_source: '读取原文',
   read_previous_draft: '查阅旧稿 · read_previous_draft',
   find: '查找资料',
@@ -388,8 +395,10 @@ function History({
   children: ReactNode
 }) {
   const [ask, confirm] = useState('')
-  const timeline = timeline70(group).filter(
-    (e) => !conversation || ['sent', 'received', 'reply'].includes(e.type),
+  const rows = useMemo(() => timeline70(group), [group])
+  const threads = useMemo(() => invitationThreads(group, rows), [group, rows])
+  const timeline = rows.filter(
+    (e) => !conversation || ['sent', 'received', 'reply', 'invitation', 'answer'].includes(e.type),
   )
   const reviews = reviewGroups73(timeline)
   const used = group.reduce((n, t) => n + t.attempts, 0)
@@ -541,6 +550,7 @@ function History({
         )}
       </div>
       <NegotiationProgress root={root} names={names} />
+      <InvitationProgress threads={threads} names={names} stamp={stamp} />
       <ReviewProgress groups={reviews} names={names} stopped={root.phase === 'stopped'} />
       <div className="ws-card ws-stack">
         <h3>
@@ -564,7 +574,21 @@ function History({
                       root.tools?.find((g) => g.tool === e.name)?.name ||
                       e.name)
                   : ''}
-                {e.name === 'plan_work' && (e.version || e.type === 'tool') ? (
+                {(e.name === 'invite_work' || e.name === 'respond_invite') && e.type !== 'error' ? (
+                  <div className="hr-meta">
+                    {e.version && '第 ' + e.version + ' 版'}
+                    {e.part && ' · ' + e.part}
+                    {e.decision && ' · ' + decisionLabels[e.decision]}
+                    {e.outcome && (!e.decision || e.decision === 'accept') &&
+                      ' · ' + reviewLabels[e.outcome]}
+                    {e.type === 'answer' && e.decision === 'accept' && (
+                      <details>
+                        <summary>查看回应</summary>
+                        <pre>{e.text}</pre>
+                      </details>
+                    )}
+                  </div>
+                ) : e.name === 'plan_work' && (e.version || e.type === 'tool') ? (
                   <span className="hr-meta">
                     {e.version ? '第 ' + e.version + ' 版' : '已派工'}
                     {e.part && ' · ' + e.part}
@@ -650,6 +674,10 @@ export function HarnessDesk({
     .slice()
     .reverse()
   const selected = roots.find((t) => t.id === selection) || (selection ? undefined : roots[0])
+  const selectedGroup = useMemo(
+    () => (selected ? board.tasks.filter((t) => t.root === selected.id) : []),
+    [board.tasks, selected],
+  )
   const priorId = continuedFrom ?? rework?.reworkOf
   const previous = priorId ? roots.find((t) => t.id === priorId) : undefined
   const successor = previous?.continuedBy
@@ -1259,7 +1287,7 @@ export function HarnessDesk({
         )}
         <p className="ws-muted">
           {paid
-            ? '模型可自行拆分任务、按反馈调整分工，或同时请 2 至 4 位同事复核。每位同事可读取本单原文和发给自己的问题。'
+            ? '员工可查看本单同事的工作摘要、拆分任务、邀请协作或同时请 2 至 4 位同事复核。收到邀请的同事可接受、拒绝或提出其他方案。接受后才能在该分项读取本单原文。'
             : followUp
               ? '本地演练使用原单的固定步骤，不调用模型。可重新选择参与的同事。'
               : '本地演练使用固定步骤，不调用模型。默认由一位同事复核，也可任选下列一种模式。'}
@@ -1698,7 +1726,7 @@ export function HarnessDesk({
               <History
                 key={selected.id}
                 root={selected}
-                group={board.tasks.filter((t) => t.root === selected.id)}
+                group={selectedGroup}
                 names={names}
                 busy={busy}
                 send={send}

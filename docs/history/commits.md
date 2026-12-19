@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M82 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/082-m82) | 同事发现、邀请意愿、按分项改派和超时恢复 | [使用](../M82.md) · [设计](../../specs/082-m82/plan.md) · [复验](../acceptance/M82-M82.md) |
 | [M81 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/081-m81) | 六类来源派工、按版本采用与周期授权 | [使用](../M81.md) · [设计](../../specs/081-m81/plan.md) · [复验](../acceptance/M81-M81.md) |
 | [M80 提交记录](https://github.com/BaBiQ888/Consors/commits/main/backend/modules/runtime) | 统一命令、员工执行、调用核对与恢复 | [操作](../M80.md) · [设计](../../specs/080-m80/plan.md) · [复验](../acceptance/M80-M80.md) |
 | [M79.5 提交记录](https://github.com/BaBiQ888/Consors/commits/main/backend/infrastructure/storage) | 双库、迁移、资源接口和团队部署 | [数据库指南](../guides/postgres.md) · [设计](../../specs/079-m79.5/plan.md) · [复验](../acceptance/M79.5-M79.5.md) |

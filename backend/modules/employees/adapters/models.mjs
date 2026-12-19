@@ -37,8 +37,9 @@ export function budgetedDecision({
     const grant = root.pins.find((p) => p.owner === employee.id)
     if (!grant || grant.value !== routeBinding(settings, employee).pin)
       throw unsent('模型路由或费用配置已变化，未发送。请重新授权。')
-    const memory = checkedMemory(() => readMemory?.({ key, state, task }))
-    const experienceText = readExperience?.({ key, root, task })
+    // An invitation is a separate decision, before material or memory access.
+    const memory = task.inviteDeadline ? undefined : checkedMemory(() => readMemory?.({ key, state, task }))
+    const experienceText = task.inviteDeadline ? undefined : readExperience?.({ key, root, task })
     // A child decision belongs to the same project/meeting budget as the
     // root. Keep the root order id for deduplication across all its steps.
     const origin = root.origin
@@ -69,6 +70,8 @@ export function budgetedDecision({
           const changed = !revision || revision !== store.revision(key)
           if ((verify && changed && !verify()) || pin !== routeBinding(settings, employee).pin)
             throw unsent('员工授权、工作单或模型配置已变化，本次请求未发送。')
+          if (task.inviteDeadline && Date.now() >= task.inviteDeadline)
+            throw unsent('协作邀请已超时。')
           if (memory) checkedMemory(memory.verify)
           try {
             const register = duty.beginTurn({

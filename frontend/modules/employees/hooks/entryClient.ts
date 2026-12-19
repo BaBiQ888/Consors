@@ -19,7 +19,25 @@ export type EntryResult = {
   created: number
   updated: number
 }
+const invitationFields = [
+  'waiting',
+  'accepted',
+  'done',
+  'decline',
+  'counter',
+  'expired',
+  'blocked',
+] as const
+type InvitationCounts = Record<(typeof invitationFields)[number], number>
+function validCounts(value: InvitationCounts) {
+  if (!value || Object.keys(value).length !== invitationFields.length) return false
+  if (!invitationFields.every((key) => count(value[key]))) return false
+  const total = invitationFields.reduce((sum, key) => sum + value[key], 0)
+  return total > 0 && total < 24
+}
+
 export type EntryItem = EntryResult & {
+  invitations?: InvitationCounts
   phase: keyof typeof phases68
   next: string
   used: number
@@ -65,6 +83,7 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     used,
     limit,
     next,
+    invitations,
     usage,
     attention,
     review,
@@ -88,6 +107,7 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     !short(goal, 1200) ||
     !short(result, 30000) ||
     !short(next, 400) ||
+    (invitations !== undefined && !validCounts(invitations)) ||
     (continuedBy !== undefined && !identifier(continuedBy)) ||
     (truncated !== undefined && truncated !== true) ||
     (review !== undefined &&
@@ -125,6 +145,7 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     used,
     limit,
     next,
+    invitations,
     usage: { input: usage.input, output: usage.output, unknown: usage.unknown },
     deliveryVersion,
     continuedBy,

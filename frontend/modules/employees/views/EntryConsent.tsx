@@ -297,6 +297,11 @@ function Consent(props: Props & { scope: string }) {
                 ))}
             </div>
           )}
+          {!schedule && selected.length > 1 && (
+            <small>
+              员工可查看本单成员和工作进度。直接委派或复核会共享本单资料。若先发协作邀请，对方可拒绝或另提建议，接受后才能在该分项查阅资料。回应也会占用本单轮次并可能计费。
+            </small>
+          )}
           {employees.map((e, i) => (
             <div key={e.id} className="ws-stack">
               <strong>

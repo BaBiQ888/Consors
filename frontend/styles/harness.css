@@ -360,6 +360,7 @@
 }
 
 .hr-review-mode,
+.hr-invites,
 .hr-plan,
 .hr-review {
   min-width: 0;
@@ -377,41 +378,52 @@
   border-top: 1px solid #dbe3d4;
 }
 .hr-review-mode p,
+.hr-invites .hr-meta,
 .hr-plan .hr-meta,
 .hr-review .hr-meta {
   margin: 6px 0 0;
   white-space: pre-wrap;
 }
 .hr-review progress,
+.hr-invites progress,
 .hr-plan progress {
   width: 100%;
   height: 8px;
   accent-color: #315d4b;
 }
 .hr-review article,
+.hr-invites article,
 .hr-plan article {
   min-width: 0;
 }
 .hr-review article pre,
+.hr-invites pre,
 .hr-plan pre {
   margin: 8px 0 0;
   overflow-wrap: anywhere;
   max-height: 14em;
 }
+.hr-invite-past summary,
 .hr-plan-past summary {
   cursor: pointer;
   color: #315d4b;
   font-weight: 600;
 }
+.hr-invite-past > div,
 .hr-plan-past > div {
   border-left: 2px solid #bdcbb7;
   margin-top: 12px;
   padding-left: 12px;
 }
+.hr-invite-past pre,
 .hr-plan-past pre {
   white-space: pre-wrap;
   overflow: auto;
   font-size: 13px;
+}
+.hr-invites :is(summary, pre):focus-visible {
+  outline: 2px solid #315d4b;
+  outline-offset: 3px;
 }
 
 .hr-status,

@@ -1,6 +1,17 @@
 // A message belongs to a task tree. It never carries another employee's
 // session, model settings, tool grants or unrelated conversation history.
-import { createHash } from 'node:crypto'
+import { childId, invitationGoal, replyText } from './message-links.mjs'
+import {
+  answerInvitation,
+  checkInvitation,
+  invitationTool,
+  inviteRequests,
+  inviteWork,
+  pendingInvite,
+  responseTool,
+  respondInvite,
+} from './invitations.mjs'
+import { invitationState, inviteTTL, validInvitationReply } from './invitation-journal.mjs'
 import { enabled, ended } from '../domain/turns.mjs'
 import {
   checkRevision,
@@ -43,19 +54,41 @@ function messageSchema() {
   }
 }
 
+function remainingWork(task) {
+  if (task.phase === 'queued') return pendingInvite(task) ? 2 : 1
+  if (task.phase === 'thinking') return pendingInvite(task) ? 1 : 0
+  return ['waiting', 'running', 'approval'].includes(task.phase) ? 1 : 0
+}
+
 // Before a decision the scheduler has not charged the sender's turn yet.
 // On dispatch the same turn is already included in attempts.
-function batchCapacity(state, task) {
+function batchCapacity(state, task, inviting = false) {
   const tree = state.tasks.filter((t) => t.root === task.root)
   const used = tree.reduce((sum, t) => sum + t.attempts, 0)
   const sender = task.phase === 'queued' ? 1 : 0
+  // Invitations need a response and a separate decision. Leave room for
+  // outstanding siblings and every waiting sender on the way back up.
+  const other = inviting
+    ? tree.reduce((sum, t) => sum + (t.id === task.id ? 0 : remainingWork(t)), 0)
+    : 0
   return Math.min(
     Math.min(task.limit, maxChildren + 1) - tree.length,
-    Math.min(task.limit, 24) - used - sender - 1,
+    Math.floor((Math.min(task.limit, 24) - used - sender - 1 - other) / (inviting ? 2 : 1)),
   )
 }
 
 export function tools70(state, task) {
+  const pending = task && pendingInvite(task)
+  if (pending)
+    return state &&
+      task.engine === 'model' &&
+      ['queued', 'thinking'].includes(task.phase) &&
+      enabled(
+        state.employees.find((p) => p.id === task.owner),
+        task.engine,
+      )
+      ? [responseTool(pending)]
+      : []
   const tools = [
     {
       name: 'list_employees',
@@ -74,7 +107,7 @@ export function tools70(state, task) {
   if (
     !state ||
     !task ||
-    task.team.length < 3 ||
+    task.team.length < 2 ||
     !['queued', 'thinking'].includes(task.phase) ||
     !enabled(
       state.employees.find((p) => p.id === task.owner),
@@ -84,7 +117,12 @@ export function tools70(state, task) {
     return tools
   const plan = nextPlan(task)
   if (!plan && !canRequestReviews(task)) return tools
-  const available = roster(state, task, ancestors(state, task)).filter((p) => p.available).length
+  const available = contactRoster(state, task).filter((p) => p.available).length
+  if (available && batchCapacity(state, task, true) >= 1) {
+    const invite = invitationTool(task, messageSchema())
+    if (invite) tools.push(invite)
+  }
+  if (task.team.length < 3) return tools
   const capacity = Math.min(available, batchCapacity(state, task))
   if (canRequestReviews(task) && capacity >= 2) {
     tools.push({
@@ -177,13 +215,11 @@ function roster(state, task, seen) {
     })
 }
 
-function childId(state, parent, callId, peer) {
-  // Existing single-recipient requests keep their original IDs across upgrades.
-  const parts = [state.company, parent.id, callId]
-  if (peer !== undefined) parts.push(peer)
-  return 'msg_' + createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32)
+export { childId as planChildId, replyText }
+
+export function contactRoster(state, task) {
+  return roster(state, task, ancestors(state, task))
 }
-export { childId as planChildId }
 
 function parseRequests(name, args) {
   if (name === planWork) return planRequests(args)
@@ -223,29 +259,40 @@ export function interact70(state, task, call, now = Date.now()) {
   )
   const { id, name, args } = call ?? {}
   check(validText(id, 256) && args && typeof args === 'object' && !Array.isArray(args))
-  const requests = parseRequests(name, args)
   const sender = state.employees.find((s) => s.id === task.owner)
   check(sender && enabled(sender, task.engine), '发起人已离岗或无本单执行权限。')
   const seen = ancestors(state, task)
+  if (name === respondInvite) return answerInvitation(state, task, call, now)
+  check(!pendingInvite(task), '请先回应收到的邀请。')
+  const inviting = name === inviteWork
+  const requests = inviting ? inviteRequests(task, args) : parseRequests(name, args)
   const members = roster(state, task, seen)
   const planning = name === planWork
-  const version = planning ? args.base + 1 : undefined
-  const batch = planning || name === parallel
-  const action = planning ? '安排分项工作' : batch ? '请求并行复核' : actions.get(name)
+  const versioned = planning || inviting
+  const version = versioned ? args.base + 1 : undefined
+  const batch = versioned || name === parallel
+  const action = inviting
+    ? '协作邀请'
+    : planning
+      ? '安排分项工作'
+      : batch
+        ? '请求并行复核'
+        : actions.get(name)
   const delivered = action + '已送达，等待同事回复。'
   const previous = task.history.filter((e) => e.type === 'sent' && e.call === id)
   if (previous.length) {
-    const plan = planning && task.history.find((e) => e.type === 'plan' && e.call === id)
+    const type = inviting ? 'invitation' : 'plan'
+    const plan = versioned && task.history.find((e) => e.type === type && e.call === id)
     check(
       previous.length === requests.length &&
-        (!planning ||
+        (!versioned ||
           (plan?.name === name && plan.version === version && plan.text === args.reason)) &&
         previous.every(
           (e, i) =>
             e.name === name &&
             e.peer === requests[i].to &&
             e.text === requests[i].text &&
-            (!planning || (e.part === requests[i].part && e.version === version)),
+            (!versioned || (e.part === requests[i].part && e.version === version)),
         ),
       '该消息编号已用于其他请求。',
     )
@@ -258,9 +305,15 @@ export function interact70(state, task, call, now = Date.now()) {
   if (name === 'list_employees') return JSON.stringify(members)
   check(seen.size <= maxHops, '已达到协作层数上限，请直接回复。')
   if (batch) {
-    if (planning) checkRevision(task, args)
+    if (inviting) {
+      checkInvitation(task, args.base, requests)
+      if (!requests.length) return '本次请求与已完成分项重复，已沿用原回信，未另发邀请。'
+    } else if (planning) checkRevision(task, args)
     else check(canRequestReviews(task), '本次演练未开启并行复核。')
-    check(batchCapacity(state, task) >= requests.length, '本单剩余轮次不足以安排分工和汇总。')
+    check(
+      batchCapacity(state, task, inviting) >= requests.length,
+      '本单剩余轮次不足以安排分工和汇总。',
+    )
   } else {
     const tree = state.tasks.filter((q) => q.root === task.root)
     check(tree.length - 1 < maxChildren && tree.length < task.limit, '已达到本单协作数量上限。')
@@ -276,14 +329,17 @@ export function interact70(state, task, call, now = Date.now()) {
     const next = childId(state, task, id, batch ? to : undefined)
     check(!state.tasks.some((q) => q.id === next), '协作任务编号冲突。')
     const received = { type: 'received', name, call: id, peer: task.owner, text, at }
-    if (planning) Object.assign(received, { part, version })
+    if (versioned) Object.assign(received, { part, version })
+    if (inviting) received.expires = at + inviteTTL
     const subject = planning ? action + '「' + part + '」' : action
     return {
       id: next,
       root: task.root,
       parent: task.id,
       owner: to,
-      goal: sender.name + '向你' + subject + '。请结合本单原文回复。\n' + text,
+      goal: inviting
+        ? invitationGoal(task.owner, part, text)
+        : sender.name + '向你' + subject + '。请结合本单原文回复。\n' + text,
       source: task.source,
       team: [...task.team],
       engine: task.engine,
@@ -298,23 +354,25 @@ export function interact70(state, task, call, now = Date.now()) {
     }
   })
   state.tasks.push(...children)
-  if (planning) task.history.push({ type: 'plan', name, call: id, version, text: args.reason, at })
+  if (versioned)
+    task.history.push({
+      type: inviting ? 'invitation' : 'plan',
+      name,
+      call: id,
+      version,
+      text: args.reason,
+      at,
+    })
   for (const { to, text, part } of requests) {
     const sent = { type: 'sent', name, call: id, peer: to, text, at }
-    if (planning) Object.assign(sent, { part, version })
+    if (versioned) Object.assign(sent, { part, version })
+    if (inviting) sent.expires = at + inviteTTL
     if (batch) sent.batchSize = requests.length
     task.history.push(sent)
   }
   task.phase = 'waiting'
   task.updated = at
   return delivered
-}
-
-export function replyText(task, active) {
-  if (!active) return '成员权限已变化，未转交回复内容。'
-  const prefix =
-    task.phase === 'help' ? '同事需要帮助。' : task.phase === 'stopped' ? '同事已停止任务。' : ''
-  return prefix + task.result
 }
 
 // Match each receipt to its original request. A partial reply is committed
@@ -326,16 +384,21 @@ export function reply70(state, task, now = Date.now()) {
   if (!sameScope(parent, task)) return false
   const last = parent.history.findLast((e) => e.type === 'sent')
   const planning = last?.name === planWork
-  const batch = planning || last?.name === parallel
+  const inviting = last?.name === inviteWork
+  const batch = planning || inviting || last?.name === parallel
   if (!last || (!batch && !actions.has(last.name))) return false
   const { call, name } = last
   if (planning && planState(parent)?.call !== call) return false
+  if (inviting && (invitationState(parent)?.call !== call || !validInvitationReply(task)))
+    return false
   const sent = parent.history.filter((e) => e.type === 'sent' && e.call === call)
   const replies = parent.history.filter((e) => e.type === 'reply' && e.call === call)
   const received = new Set(replies.map((e) => e.peer))
   const peers = new Set(sent.map((e) => e.peer))
   if (
-    (!planning && (batch ? sent.length < 2 || sent.length > maxReviewers : sent.length !== 1)) ||
+    (!planning &&
+      !inviting &&
+      (batch ? sent.length < 2 || sent.length > maxReviewers : sent.length !== 1)) ||
     peers.size !== sent.length ||
     !peers.has(task.owner) ||
     received.has(task.owner) ||
@@ -360,7 +423,9 @@ export function reply70(state, task, now = Date.now()) {
       first.peer !== parent.owner ||
       first.name !== name ||
       first.text !== request.text ||
-      (planning && (first.part !== request.part || first.version !== request.version)) ||
+      ((planning || inviting) &&
+        (first.part !== request.part || first.version !== request.version)) ||
+      (inviting && (first.at !== request.at || first.expires !== request.expires)) ||
       first.call !== call
     )
       return false
@@ -374,9 +439,13 @@ export function reply70(state, task, now = Date.now()) {
   const text = replyText(task, active)
   const reply = { type: 'reply', name, call, peer: task.owner, text, at }
   if (batch) reply.outcome = active ? task.phase : 'withheld'
-  if (planning) {
+  if (planning || inviting) {
     reply.part = task.history[0].part
     reply.version = task.history[0].version
+  }
+  if (inviting && active) {
+    const answer = task.history.find((e) => e.type === 'answer')
+    if (answer) reply.decision = answer.decision
   }
   parent.history.push(reply)
   if (received.size + 1 === sent.length) parent.phase = 'queued'

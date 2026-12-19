@@ -2,8 +2,9 @@
 // their ordinary per-task contract, including the exact authorized source.
 const review = (task) => {
   const name = task.history?.[0]?.name
-  return name === 'request_reviews' || name === 'plan_work'
+  return name === 'request_reviews' || name === 'plan_work' || name === 'invite_work'
 }
+const sharesRead = (task) => ['plan_work', 'invite_work'].includes(task.history[0].name)
 function scope(tasks, task) {
   const root = tasks.get(task.root)
   const parent = tasks.get(task.parent)
@@ -64,7 +65,7 @@ export function compactReviews(tasks) {
     const root = scope(byId, t)
     if (t.source !== root.source) throw Error('复核原文已变化。')
     const { source, ...record } = t
-    if (t.history[0].name === 'plan_work') {
+    if (sharesRead(t)) {
       const original = sharedRead(root)
       if (original)
         record.history = t.history.map((e) => {
@@ -85,7 +86,7 @@ export function restoreReviews(tasks) {
     const root = scope(byId, t)
     if (Object.hasOwn(t, 'source') || t.sourceFromRoot !== root.id)
       throw Error('复核原文引用无效。')
-    if (t.history[0].name === 'plan_work') {
+    if (sharesRead(t)) {
       const original = sharedRead(root)
       for (const event of t.history) {
         if (!Object.hasOwn(event, 'readFromRoot')) continue

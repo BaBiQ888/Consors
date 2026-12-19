@@ -3,6 +3,7 @@ import { checkDeliveries } from '../domain/delivery-review.mjs'
 import { checkContinuations } from '../domain/continuation.mjs'
 import { spaceOf } from './sessions.mjs'
 import { validPlans } from './plan-journal.mjs'
+import { validInvitations } from './invitation-journal.mjs'
 import { openSqlite } from '../adapters/sqlite.mjs'
 import { openEmployeePostgres } from '../adapters/postgres.mjs'
 import { compactReviews, restoreReviews } from '../adapters/review-sources.mjs'
@@ -84,6 +85,7 @@ function validate(key, state, superseded, wasRemoved) {
   checkContinuations(state.tasks, wasRemoved)
   checkDeliveries(state.tasks, key, wasRemoved)
   check(validPlans(state, superseded))
+  check(validInvitations(state, superseded))
   return state
 }
 

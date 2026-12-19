@@ -43,6 +43,11 @@ const harness = {
   reported: ['history', '根单已结束', '本项曾求助', '到员工后台查看处理结果'],
   stopped: ['stopped', '已停止', '', '到员工后台查看记录'],
 }
+const invitationSteps = {
+  decline: '已拒绝邀请',
+  counter: '已提出其他方案',
+  expired: '邀请已超时',
+}
 const deliveries = {
   pending: ['已交稿，待验收', '到员工后台查看交稿，验收或退回返工'],
   accepted: ['已验收', '到员工后台查看交稿和验收记录'],
@@ -86,8 +91,17 @@ export function describeWork(source, row) {
     item.origin = { kind: origin.kind, id: origin.id }
     item.label = workOrigins[origin.kind] + ' · 自主派工'
   }
-  if (row.root !== id) item.label += ' · 分项'
-  else {
+  if (row.root !== id) {
+    item.label += ' · 分项'
+    if (row.delivery === 'invited') {
+      item.step = '邀请待回应'
+      item.reason = '同事尚未决定是否接受'
+    } else if (status === 'reported' && Object.hasOwn(invitationSteps, row.delivery)) {
+      item.step = invitationSteps[row.delivery]
+      item.reason = '已通知发起人'
+      item.next = '到员工后台查看协商记录'
+    }
+  } else {
     if (row.rework) item.label += ' · 返工单'
     if (status === 'done') {
       const [deliveryStep, action] = Object.hasOwn(deliveries, row.delivery)

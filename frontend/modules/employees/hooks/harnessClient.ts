@@ -35,6 +35,8 @@ export type Event68 = {
   version?: number
   part?: string
   outcome?: 'done' | 'help' | 'stopped' | 'withheld'
+  decision?: 'accept' | 'decline' | 'counter' | 'expired'
+  expires?: number
   args?: object
 }
 export type Job68 = {
@@ -104,12 +106,22 @@ export function timeline70(group: Job68[]) {
   function visit(task: Job68) {
     if (seen.has(task.id)) return
     seen.add(task.id)
+    const response = task.history[0]?.name === 'invite_work'
+      ? task.history.find((e) => e.type === 'answer')
+      : undefined
     for (const [index, event] of task.history.entries()) {
+      // The terminal help event enforces the delivery gate. A decline,
+      // counterproposal or expiry already has its own visible response.
+      if (event.type === 'help' && response && response.decision !== 'accept') continue
       if (event.type === 'reply' && event.call) {
         const child = children.get(JSON.stringify([task.id, event.call, event.peer]))
         if (child) visit(child)
       }
-      rows.push({ ...event, owner: task.owner, taskId: task.id, index })
+      const visible =
+        event.outcome === 'withheld'
+          ? { ...event, text: '', args: undefined, decision: undefined }
+          : event
+      rows.push({ ...visible, owner: task.owner, taskId: task.id, index })
     }
   }
   for (const root of group) if (!root.parent) visit(root)

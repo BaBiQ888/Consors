@@ -20,6 +20,9 @@ import { spaceOf } from './sessions.mjs'
 import { trackCalls } from './calls.mjs'
 import { loopIssue, remainingTurns } from './loop-state.mjs'
 import { planWork } from './plan-work.mjs'
+import { pendingInvite } from './invitations.mjs'
+import { expireInvitation, invitationDeadlines } from './invitation-deadlines.mjs'
+import { unfinishedInvitations } from './invitation-journal.mjs'
 import { unfinishedPlan } from './plan-journal.mjs'
 import { recallMemory } from './memory-tools.mjs'
 import { reworkContext } from './rework-tools.mjs'
@@ -41,6 +44,7 @@ export function create68({
   validate,
   onError = () => {},
 }) {
+  const deadlines = invitationDeadlines(kick)
   const scheduled = new Set()
   const waiting = new Map()
   const retry = new Map()
@@ -86,7 +90,8 @@ export function create68({
     delete task.pending
     const detail = { call: call.id, name: call.name }
     // The plan and its individual assignments are already durable events.
-    if (!error && call.name !== planWork) detail.args = call.args
+    if (!error && ![planWork, 'invite_work', 'respond_invite'].includes(call.name))
+      detail.args = call.args
     event(task, error ? 'error' : 'tool', text, detail)
   }
 
@@ -155,7 +160,12 @@ export function create68({
         observe(task, call, '协作请求未送达。请核对成员、权限及是否存在循环委派。', true)
         return save(key, state)
       }
+      const response = call.name === 'respond_invite' ? parent.history.at(-1) : undefined
       observe(parent, call, value)
+      // Publish the answer and its correlated reply in a single store write,
+      // only after the platform has committed the staged tool transition.
+      if (response?.type === 'answer' && ['decline', 'counter'].includes(response.decision))
+        complete(copy, parent, response.text)
       state.tasks = copy.tasks
       return save(key, state)
     } else if (tool.kind === 'mcp') {
@@ -166,6 +176,7 @@ export function create68({
     save(key, state)
   }
   function think(key, state, task) {
+    if (expireInvitation(state, task, complete)) return save(key, state)
     if (!granted(state, task)) {
       complete(state, task, changed)
       return save(key, state)
@@ -217,6 +228,11 @@ export function create68({
       ...context
     } = task
     if (task.engine === 'model') {
+      const request = pendingInvite(task)
+      if (request) {
+        delete context.source
+        context.inviteDeadline = request.expires
+      }
       context.remaining = remainingTurns(state, task)
       if (continuedFrom) context.revisedSource = true
       if (reworkOf) Object.assign(context, reworkContext(task))
@@ -231,6 +247,7 @@ export function create68({
         decide({ ...input, signal, key, verify: (snapshot) => !!current(snapshot) }),
       (fresh, target, answer, err, valid) => {
         if (err?.unsent === true) {
+          if (valid && expireInvitation(fresh, target, complete)) return save(key, fresh)
           complete(
             fresh,
             target,
@@ -247,10 +264,14 @@ export function create68({
           }
         }
         if (!valid) complete(fresh, target, changed)
+        else if (expireInvitation(fresh, target, complete)) return save(key, fresh)
         else if (err) complete(fresh, target, '本轮决策未完成，请核对请求、回执与可用工具。')
         else if (answer?.action === 'tool') return dispatch(key, fresh, target, catalog, answer)
         else if (['finish', 'help'].includes(answer?.action) && validText(answer.text)) {
-          const blocked = answer.action === 'finish' && unfinishedPlan(target)
+          const blocked = answer.action === 'finish' && (
+            (pendingInvite(target) && '尚未接受协作邀请，未采用交稿。') ||
+            unfinishedInvitations(target) || unfinishedPlan(target)
+          )
           if (blocked) complete(fresh, target, blocked)
           else complete(fresh, target, answer.text, answer.action === 'finish')
         } else complete(fresh, target, '本轮未收到可用决策，请核对任务要求。')
@@ -261,8 +282,19 @@ export function create68({
 
   function drain(key) {
     const state = store.read(key)
-    if (!state) return
-
+    const now = Date.now()
+    if (!state) return deadlines.schedule(key, [], now)
+    const expired = new Set()
+    for (const task of state.tasks) {
+      if (task.phase === 'queued' && expireInvitation(state, task, complete, now))
+        expired.add(task.id)
+    }
+    if (expired.size) {
+      store.write(key, state)
+      for (const [controller, entry] of waiting)
+        if (entry.key === key && expired.has(entry.id)) controller.abort()
+    }
+    deadlines.schedule(key, state.tasks, now)
     const occupied = calls.occupied(key)
     for (const entry of waiting.values()) if (entry.key === key) occupied.add(entry.owner)
     for (const { id, owner, root } of selectReady(state, occupied)) {
@@ -275,7 +307,7 @@ export function create68({
           return think(key, fresh, task)
       }
       const controller = new AbortController()
-      waiting.set(controller, { key, owner, root })
+      waiting.set(controller, { key, owner, root, id })
       const turn = {
         source: 'harness',
         space: spaceOf(key),
@@ -360,6 +392,7 @@ export function create68({
     waiting.clear()
     for (const timer of retry.values()) clearTimeout(timer)
     retry.clear()
+    deadlines.close()
     calls.close()
   }
   return { kick, confirm, stop, stopMany, close }

@@ -23,8 +23,8 @@ export async function board(s, { toolName, preview, key }) {
       // on read, leaving full observations available to the executing employee.
       if (
         t.negotiation ||
-        t.history?.[0]?.name === 'plan_work' ||
-        t.history?.some((e) => e.type === 'plan')
+        ['plan_work', 'invite_work'].includes(t.history?.[0]?.name) ||
+        t.history?.some((e) => e.type === 'plan' || e.type === 'invitation')
       )
         data.history = t.history.map((e) =>
           e.type === 'tool' &&

@@ -1,0 +1,161 @@
+import type { Event68, Job68, timeline70 } from './harnessClient'
+
+export const decisionLabels = {
+  accept: '已接受',
+  decline: '已拒绝',
+  counter: '提出其他方案',
+  expired: '邀请已超时',
+}
+
+type Received = Pick<Job68, 'phase'> & { accepted: boolean }
+export type Invitation = {
+  part: string
+  peer: string
+  version: number
+  request: string
+  previous?: string
+  expires?: number
+  received?: Received
+  reply?: Pick<Event68, 'outcome' | 'decision' | 'text'>
+}
+type Round = { version: number; call: string; reason: string; changes: Invitation[] }
+type Thread = Pick<Job68, 'id' | 'owner' | 'phase'> & {
+  rounds: Round[]
+  current: Map<string, Invitation>
+  subject?: string
+  historical: boolean
+}
+
+// An invitation can originate below a revised M74 plan or another
+// invitation. Keep that branch for audit without presenting it as active.
+function historical(task: Job68, tasks: Map<string, Job68>) {
+  for (let i = 0; task.parent && i < tasks.size; i++) {
+    const parent = tasks.get(task.parent)
+    if (!parent) break
+    const first = task.history[0]
+    if (
+      first?.type === 'received' &&
+      (first.name === 'invite_work' || first.name === 'plan_work') &&
+      parent.history.some(
+        (e) =>
+          e.type === 'sent' &&
+          e.name === first.name &&
+          e.part === first.part &&
+          (e.version ?? 0) > (first.version ?? 0),
+      )
+    )
+      return true
+    task = parent
+  }
+  return false
+}
+
+// The child can show acceptance while work is still in progress. Only its
+// sender's matching, forwarded reply can supply a result or count as done.
+function received(group: Job68[], sender: Job68, sent: Event68) {
+  const child = group.find((task) => {
+    const first = task.history[0]
+    return (
+      task.parent === sender.id &&
+      task.root === sender.root &&
+      task.owner === sent.peer &&
+      first?.type === 'received' &&
+      first.name === 'invite_work' &&
+      first.call === sent.call &&
+      first.version === sent.version &&
+      first.part === sent.part &&
+      first.peer === sender.owner &&
+      first.text === sent.text &&
+      first.at === sent.at &&
+      first.expires === sent.expires
+    )
+  })
+  if (!child) return
+  const answer = child.history.find((e) => e.type === 'answer' && e.name === 'respond_invite')
+  const accepted =
+    !!answer &&
+    answer.decision === 'accept' &&
+    answer.peer === sender.owner &&
+    answer.call === sent.call &&
+    answer.version === sent.version &&
+    answer.part === sent.part &&
+    answer.at >= sent.at &&
+    sent.expires !== undefined &&
+    answer.at < sent.expires
+  return { phase: child.phase, accepted }
+}
+
+export function invitationThreads(group: Job68[], timeline: ReturnType<typeof timeline70>) {
+  const tasks = new Map(group.map((task) => [task.id, task]))
+  const threads = new Map<string, Thread>()
+  // Start from the same filtered timeline as the conversation, so a withheld
+  // branch cannot surface its own nested invitations in a separate panel.
+  for (const e of timeline) {
+    if (e.name !== 'invite_work' || !e.call || !e.version) continue
+    const sender = tasks.get(e.taskId)
+    if (!sender || sender.engine !== 'model') continue
+    let thread = threads.get(sender.id)
+    if (e.type === 'invitation') {
+      if (!thread) {
+        if (e.version !== 1) continue
+        const { id, owner, phase } = sender
+        const first = sender.history[0]
+        const subject = first?.type === 'received' ? first.part : undefined
+        thread = {
+          id,
+          owner,
+          phase,
+          subject,
+          historical: historical(sender, tasks),
+          rounds: [],
+          current: new Map(),
+        }
+        threads.set(id, thread)
+      }
+      if (
+        e.version === thread.rounds.length + 1 &&
+        e.version <= 3 &&
+        !thread.rounds.some((r) => r.call === e.call)
+      )
+        thread.rounds.push({ version: e.version, call: e.call, reason: e.text, changes: [] })
+      continue
+    }
+    const round = thread?.rounds.at(-1)
+    if (!thread || !round || round.version !== e.version || round.call !== e.call) continue
+    if (!e.part || !e.peer || e.peer === sender.owner || !sender.team.includes(e.peer)) continue
+    const prior = thread.current.get(e.part)
+    if (e.type === 'sent') {
+      if (
+        prior?.version === e.version ||
+        prior?.reply?.outcome === 'done' ||
+        (!prior && thread.current.size >= 4) ||
+        round.changes.some((a) => a.peer === e.peer)
+      )
+        continue
+      const item = {
+        part: e.part,
+        peer: e.peer,
+        version: e.version,
+        request: e.text,
+        previous: prior?.peer,
+        expires: e.expires,
+        received: received(group, sender, e),
+      }
+      round.changes.push(item)
+      thread.current.set(e.part, item)
+    } else if (e.type === 'reply' && prior?.version === e.version && prior.peer === e.peer) {
+      if (e.outcome === 'withheld') {
+        delete prior.received
+        prior.reply = { outcome: 'withheld', text: '' }
+      } else if (
+        !prior.reply &&
+        ((e.outcome === 'done' && e.decision === 'accept') ||
+          e.outcome === 'help' ||
+          e.outcome === 'stopped')
+      ) {
+        prior.reply = { outcome: e.outcome, text: e.text, decision: e.decision }
+      }
+    }
+  }
+  return Array.from(threads.values()).filter((thread) => thread.current.size)
+}

@@ -4,6 +4,7 @@ import { deliveryVersion } from '../domain/delivery-review.mjs'
 import { check, code } from '../domain/orders.mjs'
 import { exact } from '../domain/schema.mjs'
 import { ended, hash } from '../domain/turns.mjs'
+import { visibleWork } from './team-discovery.mjs'
 import { describeWork } from '../domain/work-status.mjs'
 
 const allowed = new Set(['op', 'client', 'company', 'origin', 'id', 'ifRevision'])
@@ -28,7 +29,36 @@ export function checkEntryStop(task, d) {
   )
 }
 
-function summary(key, root, group, open) {
+// Aggregate only the current, visible branches. No request, answer,
+// material or colleague configuration belongs in the source card.
+function invitationSummary(company, group) {
+  if (!group.some((task) => task.history?.[0]?.name === 'invite_work')) return
+  const counts = {
+    waiting: 0,
+    accepted: 0,
+    done: 0,
+    decline: 0,
+    counter: 0,
+    expired: 0,
+    blocked: 0,
+  }
+  let total = 0
+  for (const task of visibleWork(company, group)) {
+    const first = task.history[0]
+    if (first?.type !== 'received' || first.name !== 'invite_work') continue
+    total++
+    const decision = task.history.find((e) => e.type === 'answer')?.decision
+    if (task.phase === 'done') counts.done++
+    else if (['decline', 'counter', 'expired'].includes(decision)) counts[decision]++
+    else if (ended(task) || task.phase === 'uncertain') counts.blocked++
+    else if (decision === 'accept') counts.accepted++
+    else counts.waiting++
+  }
+  if (total) return counts
+}
+
+function summary(key, root, group, open, company) {
+  const invitations = invitationSummary(company, group)
   const { id, owner, phase, goal, created, origin, limit, continuedBy, review } = root
   let used = 0
   let updated = Math.max(root.updated, review?.at ?? 0)
@@ -81,6 +111,7 @@ function summary(key, root, group, open) {
     limit,
     open,
     next: token && !review ? '核对交稿后验收，或到员工后台退回返工' : next,
+    ...(invitations ? { invitations } : {}),
     ...(truncated ? { truncated: true } : {}),
     ...(pending
       ? { attention: { id: pending.id, owner: pending.owner, phase: pending.phase } }
@@ -117,6 +148,8 @@ export function readEntry(store, key, d) {
   const groups = new Map(page.map((root) => [root.id, []]))
   for (const task of tasks) groups.get(task.root)?.push(task)
   const open = openDeliveryRoots(tasks)
-  const items = page.map((root) => summary(key, root, groups.get(root.id), open.has(root.id)))
+  const items = page.map((root) =>
+    summary(key, root, groups.get(root.id), open.has(root.id), d.company),
+  )
   return { ...header, items, more: roots.length > page.length }
 }

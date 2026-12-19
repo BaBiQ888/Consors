@@ -14,7 +14,7 @@ const office = await load('shared/domain/office/model.ts')
 const material = '图书室周五开门。'
 const result = '已核对，周五可以前往。'
 
-async function hosted(t, panel) {
+async function hosted(t, panel, decide) {
   const initial = office.firstSave()
   const identity = { company: initial.active, client: 'e'.repeat(48) }
   const settings = config({ CONSORS_MODEL: 'controlled-81' })
@@ -42,6 +42,7 @@ async function hosted(t, panel) {
       assert.equal(url, settings.endpoint)
       const input = JSON.parse(JSON.parse(options.body).messages.at(-1).content)
       seen.push(input)
+      if (decide) return decide(input)
       if (!input.history.length) return call('read_source')
       return input.history.some((e) => e.text?.includes(material))
         ? call('finish', { text: result })
@@ -110,7 +111,7 @@ async function hosted(t, panel) {
   }
 }
 
-async function archive(ui, id) {
+async function archive(ui, id, used = 2) {
   const record = () => ui.d.querySelector('[data-entry-order="' + id + '"]')
   await ui.until(() => record()?.querySelector('[aria-label="确认验收本单"]'))
   assert.equal(record().querySelector('.entry-result').textContent, result)
@@ -129,7 +130,7 @@ async function archive(ui, id) {
   assert.doesNotMatch(JSON.stringify(saved), /图书室周五开门/)
   assert.equal(office.restore(office.backup(ui.company()), []).tasks.length, 1)
   assert.match(record().textContent, /已采用/)
-  assert.equal(ui.ledger().totals.used, 2)
+  assert.equal(ui.ledger().totals.used, used)
 }
 
 test('M81 团队仅授权选定员工和资料，主管可自行核对交稿，另存不创建旧流程和额外费用', async (t) => {
@@ -231,4 +232,48 @@ test('M81 周期授权与试跑分开确认，跨面板保留计划、暂停、�
   await ui.until(() => !ui.field('自主计划 · 每日核对'))
   assert.equal(plan(), undefined)
   assert.equal(ui.company().tasks[0].work.attempt, order)
+})
+
+test('M82 团队从原入口邀请，先回应再取资料，交稿采用后不再计费', async (t) => {
+  const privateReply = '仅供主管核对的同事回信'
+  const ui = await hosted(t, 13, ({ history }) => {
+    const request = history.find((e) => e.type === 'received')
+    if (request) {
+      if (!history.some((e) => e.type === 'answer'))
+        return call('respond_invite', { version: request.version, decision: 'accept', text: '可以查证' })
+      if (!history.some((e) => e.name === 'read_source')) return call('read_source')
+      return call('finish', { text: privateReply })
+    }
+    if (history.some((e) => e.type === 'reply' && e.text === privateReply))
+      return call('finish', { text: result })
+    if (!history.length) return call('inspect_team')
+    const peer = JSON.parse(history.at(-1).text).find((m) => m.available)
+    return call('invite_work', {
+      base: 0, reason: '征询核查意愿',
+      requests: [{ to: peer.id, part: '日期', text: '请确认开门日。' }],
+    })
+  })
+  await ui.edit('协作目标', '确认开门日')
+  await ui.edit('协作原文', material)
+  if (!ui.d.querySelector('.m13-team input:checked')) {
+    ui.d.querySelector('.m13-team input').click()
+    await wait()
+  }
+  ui.d.querySelector('[data-entry-kind="team"] > summary').click()
+  await ui.until(() => ui.field('附带本次资料'))
+  ui.d.querySelector('[aria-label^="允许"][aria-label$="参与本单"]').click()
+  await wait()
+  ui.field('附带本次资料').click()
+  await wait()
+  await ui.authorize()
+  await ui.click('授权并自主执行')
+  await ui.until(() => ui.field('确认验收本单'))
+  const progress = ui.field('当前邀请进度')
+  assert.match(progress.textContent, /已完成 1/)
+  assert.ok(!progress.closest('article').textContent.includes(privateReply))
+  const recipient = ui.seen.filter((input) => input.history[0]?.type === 'received')
+  assert.equal(recipient.length, 3)
+  assert.ok(!JSON.stringify(recipient[0]).includes(material))
+  assert.ok(JSON.stringify(recipient.at(-1)).includes(material))
+  await archive(ui, ui.commands.find((c) => c.op === 'submit').id, 6)
 })

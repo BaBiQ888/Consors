@@ -22,7 +22,9 @@ function terminal(name, description) {
 export function catalog(tools) {
   const entries = [
     ...tools,
-    terminal('finish', '交付最终成果，text 为交付正文。'),
+    ...(tools.some((tool) => tool.kind === 'team' && tool.name === 'respond_invite')
+      ? []
+      : [terminal('finish', '交付最终成果，text 为交付正文。')]),
     terminal('help', '遇到阻塞，text 为需要负责人补充的具体内容。'),
   ]
   const seen = new Set()

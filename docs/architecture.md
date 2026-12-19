@@ -1,6 +1,10 @@
-# Consors 0.86 · 从入口到数据落点
+# Consors 0.87 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M81 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M82 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M82 员工自主通信与协商
+
+[模块设计](../specs/082-m82/plan.md)串起[同事发现](architecture/invitation-discovery.md)、[邀请协议](architecture/invitation-protocol.md)、[单步决策](architecture/invitation-planner.md)、[恢复校验](architecture/invitation-journal.md)与[后台展示](architecture/invitation-desk.md)。[运行时复验](architecture/invitation-runtime.md)记录同一员工收到两个项目邀请时的会话与预算边界。见[操作和回退](M82.md)。
 
 ## M81 全业务入口自主化
 

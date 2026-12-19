@@ -24,7 +24,7 @@ function counts(replies) {
 
 // Construct from known fields alone. A whole task, a peer transcript, an
 // origin, and a model-supplied observation must never become control data.
-export function workState(task, plan) {
+export function workState(task, plan, invitations) {
   const { remaining, attempts, history } = task
   if (
     !Number.isSafeInteger(remaining) ||
@@ -40,6 +40,14 @@ export function workState(task, plan) {
     turn: attempts,
     remaining,
     last: observations.has(type) ? type : 'start',
+  }
+  // An invited colleague can open their own round. Count its current
+  // assignments only, never the parent invitation or a sibling's replies.
+  if (invitations?.version) {
+    state.invitations = {
+      version: invitations.version,
+      ...counts(Array.from(invitations.parts.values(), (item) => item.reply)),
+    }
   }
   if (task.parent) return state
   if (task.revisedSource === true) state.revisedSource = true
@@ -67,6 +75,9 @@ const internalErrors = new Set([
   'read_previous_draft',
   'recall_memory',
   'list_employees',
+  'inspect_team',
+  'invite_work',
+  'respond_invite',
   'request_review',
   'request_reviews',
   'delegate_task',
@@ -84,7 +95,7 @@ function sameRead(a, b) {
     !b.args
   )
     return false
-  // Only the three known read-only schemas qualify. No comparison of
+  // Only the known read-only schemas qualify. No comparison of
   // arbitrary plugin arguments, role names, model output phrases or credentials.
   if (a.name === 'find')
     return (
@@ -94,7 +105,7 @@ function sameRead(a, b) {
       Object.keys(b.args).length === 1
     )
   return (
-    (a.name === 'read_source' || a.name === 'list_employees') &&
+    (a.name === 'read_source' || a.name === 'list_employees' || a.name === 'inspect_team') &&
     !Object.keys(a.args).length &&
     !Object.keys(b.args).length
   )
@@ -119,4 +130,8 @@ export function loopIssue(task) {
     return '连续四次出现交替的工具错误，请核对授权、协作对象或工作要求。'
   if (sameRead(a, b) && sameRead(a, c))
     return '连续三次重复同一查询并得到相同结果，请补充证据或调整工作要求。'
+  // A real invitation appends a sent event and wakes only after replies.
+  // Consecutive identical receipts without either event made no progress.
+  if ([a, b, c].every((e) => e.type === 'tool' && e.name === 'invite_work' && e.text === a.text))
+    return '连续三次邀请都未新增工作，请核对原回复或调整分工。'
 }

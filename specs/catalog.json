@@ -2728,6 +2728,74 @@
         "A120",
         "A121"
       ]
+    },
+    "M82": {
+      "domain": "员工与决策",
+      "related": [
+        "M68",
+        "M69",
+        "M70",
+        "M71",
+        "M72",
+        "M73",
+        "M74",
+        "M76",
+        "M78",
+        "M79",
+        "M79.5",
+        "M80",
+        "M81"
+      ],
+      "story": "我希望员工先征询协作意愿。对方可以拒绝或提出替代建议，发起人依据回信调整工作。我能看到哪一项还在等待、哪一项已经完成。",
+      "boundary": "模型在本单授权名单内发现同事并选择是否协商。接受后才能使用该分项的工作工具。记录版本、回执和费用，已完成项独立保留。直接委派和固定演练沿用原有路径。跨项目资料和新预算另行授权。",
+      "title": "员工自主通信与协商",
+      "folder": "specs/082-m82/",
+      "scope": "模型选择同事、邀请与回应，按最新分项改派或求助，跨项目保持授权隔离",
+      "state": "部分验证",
+      "files": [
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/team-discovery.mjs",
+        "backend/modules/employees/application/invitations.mjs",
+        "backend/modules/employees/application/messages.mjs",
+        "backend/modules/employees/application/message-links.mjs",
+        "backend/modules/employees/application/planner.mjs",
+        "backend/modules/employees/application/loop-state.mjs",
+        "backend/modules/employees/domain/decision.mjs",
+        "backend/modules/employees/adapters/models.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/application/invitation-deadlines.mjs",
+        "backend/modules/employees/application/recovery.mjs",
+        "backend/modules/employees/application/invitation-journal.mjs",
+        "frontend/modules/employees/views/EntryConsent.tsx",
+        "backend/modules/employees/application/entry.mjs",
+        "frontend/modules/employees/hooks/entryClient.ts",
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/hooks/invitations.ts",
+        "frontend/modules/employees/views/InvitationProgress.tsx",
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/domain/work-status.mjs",
+        "backend/modules/employees/adapters/review-sources.mjs"
+      ],
+      "tests": [
+        "tests/invitation-discovery.test.mjs",
+        "tests/invitation-planner.test.mjs",
+        "tests/entry-team.test.mjs",
+        "tests/invitation-protocol.test.mjs",
+        "tests/invitation-runtime.test.mjs",
+        "tests/work-loop.test.mjs",
+        "tests/negotiation-runtime.test.mjs",
+        "tests/invitation-deadlines.test.mjs",
+        "tests/invitation-journal.test.mjs",
+        "tests/invitation-desk.test.mjs",
+        "tests/entry-client.test.mjs",
+        "tests/postgres.test.mjs"
+      ],
+      "criteria": [
+        "A122",
+        "A123",
+        "A124"
+      ]
     }
   },
   "evidence": {
@@ -3819,6 +3887,33 @@
       "gap": "原生 PostgreSQL 多进程故障、连续七天实跑和真实供应商对账仍待验证",
       "scenario": "周期授权和恢复",
       "condition": "次数、期限、试跑和实际发送受约束，暂停或撤销阻止新调用，未决不重发。核对双库恢复、跨日执行和真实外部计费"
+    },
+    "A122": {
+      "file": "M82-M82.md",
+      "id": "M82",
+      "state": "本机通过",
+      "proof": "[同事发现](../../tests/invitation-discovery.test.mjs)、[模型输入](../../tests/invitation-planner.test.mjs)和[团队入口](../../tests/entry-team.test.mjs)验证授权内发现、接单前资料隔离、按状态选择独立交稿或邀请。",
+      "gap": "受控响应能验证可选动作与执行边界，真实模型选人效果另测",
+      "scenario": "发现与自主回应",
+      "condition": "只发现本单获准同事和可见工作摘要。受邀人能接受、拒绝、另提建议或求助。接受前不自动附带原文、个人记忆和执行工具。跨项目和新额度需另行授权"
+    },
+    "A123": {
+      "file": "M82-M82.md",
+      "id": "M82",
+      "state": "本机通过",
+      "proof": "[协议](../../tests/invitation-protocol.test.mjs)和[运行时](../../tests/invitation-runtime.test.mjs)验证并发回应、重复合并、拒绝、提出另案、局部改派、循环拦截与跨项目同人串行。",
+      "gap": "跨项目仅核对同一人分别接单，跨单授权转移不在本期范围",
+      "scenario": "协商、合并与改派",
+      "condition": "多名同事可并行接单，同一员工决策串行。重复工作合并，按版本关联请求、回应与结果。拒绝循环委派，保留已完成分项，未解决时改派或升级，不能强行交稿"
+    },
+    "A124": {
+      "file": "M82-M82.md",
+      "id": "M82",
+      "state": "部分验证",
+      "proof": "[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。",
+      "gap": "真实供应商计费、原生 PostgreSQL 多进程故障和长期负载仍待验证",
+      "scenario": "时限、恢复和跨入口进度",
+      "condition": "邀请超时、撤权、迟到回信及重启不重复执行或计费。已发未知回执由用户核账。原入口、员工后台和统一状态可追溯。验证双库恢复及真实供应商故障"
     }
   }
 }

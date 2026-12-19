@@ -285,7 +285,7 @@ function handbook() {
       ),
     )
     links(more, '工作入口', ['M2', 'M3', 'M4', 'M5', 'M16', 'M29'])
-    links(more, '调度与存储', ['M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M79.5', 'M80', 'M81', 'M50'])
+    links(more, '调度与存储', ['M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M79.5', 'M80', 'M81', 'M82', 'M50'])
     const source = el('p', '源码包中的设计说明　')
     source.append(el('code', 'docs/architecture/unified-sessions.md'))
     more.append(source)
@@ -342,7 +342,7 @@ function handbook() {
         el('b', '本机双进程'),
         el('div', '浏览器 → 网页宿主 4399 → API 4398 → 业务用例 → 账本与工具'),
       )
-      links(overview, '员工自主工作', ['M68', 'M69', 'M70', 'M71', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80', 'M81'])
+      links(overview, '员工自主工作', ['M68', 'M69', 'M70', 'M71', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80', 'M81', 'M82'])
       links(overview, '组织派单与计费', ['M59', 'M60', 'M61'])
       links(overview, '交付与回放', ['M63', 'M64', 'M65', 'M66', 'M67'])
       detail.append(overview)

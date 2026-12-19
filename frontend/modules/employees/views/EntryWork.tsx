@@ -238,6 +238,16 @@ function EntryBody(props: Props & { scope: string }) {
                 {usage.output} Token
                 {usage.unknown ? ' · ' + usage.unknown + ' 笔用量待核对' : ''}
               </small>
+              {item.invitations && (
+                <p aria-label="当前邀请进度">
+                  协作邀请 · 待回应 {item.invitations.waiting} · 已接手 {item.invitations.accepted} ·
+                  已完成 {item.invitations.done}
+                  {item.invitations.decline > 0 && ' · 已拒绝 ' + item.invitations.decline}
+                  {item.invitations.counter > 0 && ' · 另有建议 ' + item.invitations.counter}
+                  {item.invitations.expired > 0 && ' · 已超时 ' + item.invitations.expired}
+                  {item.invitations.blocked > 0 && ' · 受阻或停止 ' + item.invitations.blocked}
+                </p>
+              )}
               {attention && (
                 <p>
                   {c.staff.find((p) => p.id === attention.owner)?.name || attention.owner} ·{' '}

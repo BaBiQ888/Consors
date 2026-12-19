@@ -12,6 +12,8 @@ import {
   toolName69,
 } from './application/tools.mjs'
 import { interact70, reply70, tools70 } from './application/messages.mjs'
+import { pendingInvite } from './application/invitations.mjs'
+import { discoveryTools, inspectTeam } from './application/team-discovery.mjs'
 import { experienceScope, readExperience } from './application/experience-commands.mjs'
 import { experienceTools, executeExperience } from './application/experience-tools.mjs'
 import { executeRework, reworkTools } from './application/rework-tools.mjs'
@@ -58,6 +60,7 @@ export function openHarness({
         }),
     },
     { list: (s, t) => tools70(view(s, t), t) },
+    { list: (s, t) => discoveryTools(view(s, t), t) },
     { list: reworkTools, execute: executeRework },
     {
       list: memoryTools,
@@ -89,11 +92,17 @@ export function openHarness({
     sessions,
     kernel,
     decide,
-    tools: directory.list,
+    tools: (s, t) =>
+      pendingInvite(t)
+        ? tools70(view(s, t), t).filter((tool) => tool.name === 'respond_invite')
+        : directory.list(s, t),
     validate: validateArgs69,
     reply: reply70,
     charge: charge72,
-    interact: (s, t, call) => interact70(view(s, t), t, call),
+    interact: (s, t, call) =>
+      call.name === 'inspect_team'
+        ? inspectTeam(view(s, t), t, call)
+        : interact70(view(s, t), t, call),
     execute: directory.execute,
     onError: () => {
       console.error('员工后台写入失败，请先检查磁盘和服务状态。')

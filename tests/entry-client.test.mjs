@@ -103,3 +103,22 @@ test('M81 验收核对短回执，采用前重读指定单号、来源版本、�
   assert.equal((await verifyAccepted('office', item, ctx.signal)).result, item.result)
   assert.ok(ctx.calls.slice(1).every((req) => req.op === 'entry' && req.id === item.id))
 })
+
+test('M82 来源只接收有界的当前邀请计数，拒绝多余字段、负数或超量', async (t) => {
+  const ctx = browser(t)
+  const invitations = {
+    waiting: 0,
+    accepted: 0,
+    done: 2,
+    decline: 0,
+    counter: 0,
+    expired: 0,
+    blocked: 0,
+  }
+  ctx.reply = page({ ...item, invitations })
+  assert.deepEqual((await readEntry('office', origin)).items[0].invitations, invitations)
+  for (const patch of [{ text: '私有建议' }, { done: -1 }, { waiting: 24 }, { accepted: 0.5 }]) {
+    ctx.reply = page({ ...item, invitations: { ...invitations, ...patch } })
+    await assert.rejects(readEntry('office', origin), /不匹配/)
+  }
+})
