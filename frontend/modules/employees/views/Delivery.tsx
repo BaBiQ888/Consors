@@ -2,6 +2,7 @@ import { SupervisorMessage } from './SupervisorPanel'
 import { actions, profileOf, toolNames, validateAccess } from '../../../../shared/domain/employees/agent'
 import { SystemNotice } from './AgentSettings'
 import { SessionNotice } from './SessionNotice'
+import { WorkTransfer } from './WorkTransfer'
 import { Waypoints } from 'lucide-react'
 import {
   occupiedBy,
@@ -559,6 +560,13 @@ export function Receipt({
   const w = task.work!
   const duty = task.state === 'doing' ? runStatus(company, w.attempt) : undefined
   const time = w.finished ? Math.max(0, (w.finished - task.started) / 1000) : null
+  // Meeting resolutions, schedules and team runs also have receipts. Only
+  // private work has these markers, including local receipts predating style.
+  const privateReceipt =
+    !w.plan &&
+    !w.delegation &&
+    !w.collaboration &&
+    (w.auto || w.audit || w.style || w.engine === 'model' || w.name === '本地摘录')
   return (
     <>
       <div className="chat-title">
@@ -611,6 +619,19 @@ export function Receipt({
         </p>
       )}
       {Array.isArray(w.citations) && <Citations quotes={w.citations} />}
+      {privateReceipt &&
+        (task.state === 'review' ||
+          task.state === 'done' ||
+          (task.state === 'blocked' && w.step === '待补资料')) && (
+          <WorkTransfer
+            c={company}
+            owner={task.owner}
+            origin={{ kind: w.auto ? 'agent' : w.audit ? 'audit' : 'private', id: task.id }}
+            goal={w.prompt}
+            label="当前交付稿"
+            material={w.body}
+          />
+        )}
       {w.body && (
         <button className="file-card" onClick={openFile}>
           <div>

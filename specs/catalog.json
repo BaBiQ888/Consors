@@ -64,7 +64,8 @@
         "tests/interface.test.mjs",
         "tests/shell-layers.test.mjs",
         "tests/local-sessions.test.mjs",
-        "tests/pi-boundary.test.mjs"
+        "tests/pi-boundary.test.mjs",
+        "tests/work-transfer.test.mjs"
       ],
       "criteria": [
         "A04",
@@ -98,7 +99,8 @@
         "tests/shell-layers.test.mjs",
         "tests/domain-layers.test.mjs",
         "tests/duty-concurrency.test.mjs",
-        "tests/local-sessions.test.mjs"
+        "tests/local-sessions.test.mjs",
+        "tests/work-transfer.test.mjs"
       ],
       "criteria": [
         "A06",
@@ -135,7 +137,8 @@
         "tests/shell-layers.test.mjs",
         "tests/domain-layers.test.mjs",
         "tests/session-ui.test.mjs",
-        "tests/cover-export.test.mjs"
+        "tests/cover-export.test.mjs",
+        "tests/work-transfer.test.mjs"
       ],
       "criteria": [
         "A08",
@@ -283,14 +286,16 @@
         "frontend/modules/employees/views/SessionNotice.tsx",
         "shared/domain/employees/pi.ts",
         "shared/contracts/runtime/step-driver.ts",
-        "shared/adapters/pi.ts"
+        "shared/adapters/pi.ts",
+        "frontend/modules/employees/views/WorkTransfer.tsx"
       ],
       "tests": [
         "tests/agent.test.mjs",
         "tests/interface.test.mjs",
         "tests/shell-layers.test.mjs",
         "tests/session-ui.test.mjs",
-        "tests/pi-boundary.test.mjs"
+        "tests/pi-boundary.test.mjs",
+        "tests/work-transfer.test.mjs"
       ],
       "criteria": [
         "A19",
@@ -524,7 +529,8 @@
         "tests/m16.test.mjs",
         "tests/domain-layers.test.mjs",
         "tests/local-sessions.test.mjs",
-        "tests/ledger-performance.test.mjs"
+        "tests/ledger-performance.test.mjs",
+        "tests/work-transfer.test.mjs"
       ],
       "criteria": [
         "A35"
@@ -883,13 +889,15 @@
         "frontend/modules/platform/application/duty.ts",
         "shared/application/duty.ts",
         "shared/domain/platform/backgroundTeams.ts",
-        "backend/modules/workforce/application/teams.mjs"
+        "backend/modules/workforce/application/teams.mjs",
+        "backend/modules/workforce/persistence/work-status.mjs"
       ],
       "tests": [
         "tests/m29.test.mjs",
         "tests/domain-layers.test.mjs",
         "tests/duty-concurrency.test.mjs",
-        "tests/ledger-history.test.mjs"
+        "tests/ledger-history.test.mjs",
+        "tests/work-status-duty.test.mjs"
       ],
       "criteria": [
         "A48"
@@ -1971,7 +1979,8 @@
         "backend/modules/employees/application/calls.mjs",
         "backend/modules/employees/application/sessions.mjs",
         "scripts/check-sessions.mjs",
-        "scripts/session-soak.mjs"
+        "scripts/session-soak.mjs",
+        "frontend/modules/employees/views/SessionNotice.tsx"
       ],
       "tests": [
         "tests/m68.test.mjs",
@@ -2016,14 +2025,16 @@
         "backend/modules/employees/adapters/mcp.mjs",
         "shared/plugins/m55-sdk.mjs",
         "backend/modules/tools/registry.mjs",
-        "backend/modules/employees/application/tool-directory.mjs"
+        "backend/modules/employees/application/tool-directory.mjs",
+        "backend/modules/employees/application/loop-state.mjs"
       ],
       "tests": [
         "tests/m69.test.mjs",
         "tests/employee-layers.test.mjs",
         "tests/tool-stream-cleanup.test.mjs",
         "tests/decision-adapter.test.mjs",
-        "tests/experience-runtime.test.mjs"
+        "tests/experience-runtime.test.mjs",
+        "tests/work-loop.test.mjs"
       ],
       "criteria": [
         "A88"
@@ -2091,7 +2102,8 @@
         "tests/parallel-planner.test.mjs",
         "tests/negotiation-planner.test.mjs",
         "tests/decision-adapter.test.mjs",
-        "tests/experience-runtime.test.mjs"
+        "tests/experience-runtime.test.mjs",
+        "tests/work-loop.test.mjs"
       ],
       "criteria": [
         "A90"
@@ -2121,7 +2133,8 @@
         "scripts/session-soak.mjs",
         "backend/modules/employees/adapters/review-sources.mjs",
         "backend/modules/employees/application/plan-journal.mjs",
-        "backend/modules/employees/adapters/experience.mjs"
+        "backend/modules/employees/adapters/experience.mjs",
+        "backend/modules/employees/adapters/work-status.mjs"
       ],
       "tests": [
         "tests/m72.test.mjs",
@@ -2135,7 +2148,8 @@
         "tests/negotiation-runtime.test.mjs",
         "tests/experience-store.test.mjs",
         "tests/decision-adapter.test.mjs",
-        "tests/experience-runtime.test.mjs"
+        "tests/experience-runtime.test.mjs",
+        "tests/work-status-harness.test.mjs"
       ],
       "criteria": [
         "A91"
@@ -2219,7 +2233,8 @@
         "backend/modules/employees/adapters/review-sources.mjs",
         "backend/modules/employees/adapters/board.mjs",
         "backend/modules/employees/adapters/sqlite.mjs",
-        "backend/modules/employees/application/commands.mjs"
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/application/loop-state.mjs"
       ],
       "tests": [
         "tests/negotiation-protocol.test.mjs",
@@ -2227,7 +2242,8 @@
         "tests/negotiation-runtime.test.mjs",
         "tests/negotiation-desk.test.mjs",
         "tests/decision-adapter.test.mjs",
-        "tests/experience-runtime.test.mjs"
+        "tests/experience-runtime.test.mjs",
+        "tests/work-loop.test.mjs"
       ],
       "criteria": [
         "A95",
@@ -2286,6 +2302,72 @@
         "A98",
         "A99",
         "A100"
+      ]
+    },
+    "M76": {
+      "domain": "员工与决策",
+      "related": [
+        "M2",
+        "M3",
+        "M4",
+        "M8",
+        "M16",
+        "M29",
+        "M68",
+        "M69",
+        "M71",
+        "M72",
+        "M74",
+        "M75"
+      ],
+      "story": "用户查看同一员工在私聊、项目和自主工作中的进度，选择一项需要深入核对的旧工作重新授权。员工根据证据和同事回信自主决定下一步。",
+      "boundary": "统一读取本机服务的值班回执和自主工作单。旧授权、原文与审批互不继承。查询不触发执行，模型只看到本项获准观察及共享余量。",
+      "title": "统一工作状态与自主决策运行时",
+      "folder": "specs/076-m76/",
+      "scope": "按员工查看进度，从旧工作授权转派，按当前证据调整行动并在空转时求助",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/employees/views/WorkStatusPanel.tsx",
+        "frontend/modules/employees/views/WorkStatus.tsx",
+        "frontend/modules/employees/views/SessionNotice.tsx",
+        "frontend/modules/employees/hooks/useWorkStatus.ts",
+        "frontend/modules/employees/views/WorkTransfer.tsx",
+        "frontend/modules/employees/hooks/workTransfer.ts",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/app/OfficeShell.tsx",
+        "frontend/app/Operations.tsx",
+        "shared/contracts/work-status.mjs",
+        "shared/contracts/handoff.ts",
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/application/work-status.mjs",
+        "backend/modules/employees/domain/work-status.mjs",
+        "backend/modules/workforce/application/work-status.mjs",
+        "backend/modules/workforce/persistence/work-status.mjs",
+        "backend/modules/employees/application/recovery.mjs",
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/application/loop-state.mjs",
+        "backend/modules/employees/application/planner.mjs",
+        "backend/modules/employees/domain/orders.mjs",
+        "backend/modules/employees/domain/turns.mjs",
+        "backend/modules/employees/application/plan-journal.mjs"
+      ],
+      "tests": [
+        "tests/work-loop.test.mjs",
+        "tests/negotiation-runtime.test.mjs",
+        "tests/work-status.test.mjs",
+        "tests/unified-sessions.test.mjs",
+        "tests/work-status-duty.test.mjs",
+        "tests/work-status-harness.test.mjs",
+        "tests/work-status-desk.test.mjs",
+        "tests/harness.test.mjs",
+        "tests/work-transfer.test.mjs"
+      ],
+      "criteria": [
+        "A101",
+        "A102",
+        "A103"
       ]
     }
   },
@@ -3189,6 +3271,33 @@
       "gap": "无",
       "scenario": "隔离、遗忘与恢复",
       "condition": "不同身份与会话隔离，容量受限，已确认经验清单可独立读取。遗忘停止关联工作，重启不重发，不得靠重放恢复已遗忘内容"
+    },
+    "A101": {
+      "file": "M76-M76.md",
+      "id": "M76",
+      "state": "本机通过",
+      "proof": "[两库归并](../../tests/work-status.test.mjs)、[双端口](../../tests/unified-sessions.test.mjs)和[工作台定位](../../tests/harness.test.mjs)验证同号分离、计费排除、按执行人查看与根单消失时的提示。",
+      "gap": "无",
+      "scenario": "跨入口工作状态",
+      "condition": "在本机服务按公司或员工查看两类工作，核对执行人、来源、步骤、等待原因、可采取动作与结果去向。分项可回到根单，计费不重复展示，状态查询不代收或审批"
+    },
+    "A102": {
+      "file": "M76-M76.md",
+      "id": "M76",
+      "state": "部分验证",
+      "proof": "[转派](../../tests/work-transfer.test.mjs)覆盖六类来源与独立授权。[决策](../../tests/work-loop.test.mjs)证明不同观察可触发直接交付、改派和求助，受控调用按轮记账。",
+      "gap": "真实模型的行动选择、生成内容是否复述敏感资料及供应商账单需另验",
+      "scenario": "授权转派与自主行动",
+      "condition": "旧入口只按明确选择生成草稿，重新确认人员、目标、工具、资料和轮次。员工根据本轮证据与回复自主交付、查证、改派或求助。核对真实模型选择、资料披露与供应商计费"
+    },
+    "A103": {
+      "file": "M76-M76.md",
+      "id": "M76",
+      "state": "本机通过",
+      "proof": "[值班索引](../../tests/work-status-duty.test.mjs)、[自主存储](../../tests/work-status-harness.test.mjs)、[读取清理](../../tests/work-status-desk.test.mjs)及[决策循环](../../tests/work-loop.test.mjs)验证翻页失效、隔离、回滚、取消与停止重复调用。",
+      "gap": "无",
+      "scenario": "有界读取和决策",
+      "condition": "分页及未变快路径不加载完整工作单，拒绝串页与过期回执。验证同人串行、异人并行、停用与重启隔离，反复无进展时不再扣下一轮，收到新证据可继续"
     }
   }
 }

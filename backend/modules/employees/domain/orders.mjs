@@ -1,4 +1,5 @@
 import { hash as digest, sessionOf, ended, enabled } from './turns.mjs'
+import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 import { exact } from './schema.mjs'
 
 export function validExperienceRefs(state, team, engine, refs) {
@@ -67,7 +68,10 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     const required = 4 + 2 * (team.length - 1)
     check(limit >= required, '本次多人演练至少需要 ' + required + ' 轮。')
   }
-  const { experience } = d
+  const { experience, origin } = d
+  if (origin !== undefined) {
+    check(engine === 'model' && validWorkOrigin(origin), '请核对自主工作来源，并重新授权员工模型。')
+  }
   if (experience !== undefined)
     check(validExperienceRefs(s, team, engine, experience), '请核对经验授权和员工会话。')
   const fingerprint = digest([
@@ -85,6 +89,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     ...(parallel ? [{ parallelReviews: true }] : []),
     ...(negotiation ? [{ negotiation: true }] : []),
     ...(experience ? [{ experience }] : []),
+    ...(origin ? [{ origin }] : []),
   ])
   const prev = s.tasks.find((t) => t.id === id)
   if (prev) {
@@ -154,6 +159,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     ...(parallel ? { parallelReviews: true } : {}),
     ...(negotiation ? { negotiation: true } : {}),
     ...(experience ? { experience } : {}),
+    ...(origin ? { origin } : {}),
     fingerprint,
     phase: 'queued',
     created: now,

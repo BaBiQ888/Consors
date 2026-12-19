@@ -37,3 +37,7 @@
 ## 0.79.0 短任务运行时
 
 [短任务](../../shared/domain/employees/pi.ts)通过[驱动契约](../../shared/contracts/runtime/step-driver.ts)委托[Pi 适配器](../../shared/adapters/pi.ts)转换事件，平台控制调用顺序、授权、输入和结果。模型请求发出和返回时均核对资料授权。保留每次最多一次模型调用的兼容行为。见[替换和补丁记录](../../docs/architecture/pi-boundary.md)与[契约测试](../../tests/pi-boundary.test.mjs)。
+
+## 与 M76 工作状态的关系
+
+私聊回执保留原授权。合格回执可选择当前稿件，重新授权后由同一员工继续工作。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/employees/views/Delivery.tsx)与[复验用例](../../tests/work-transfer.test.mjs)。

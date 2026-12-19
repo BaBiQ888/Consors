@@ -33,3 +33,7 @@
 ## 个人经验与决策循环
 
 [工具目录](../../backend/modules/employees/application/tool-directory.mjs)按工作状态注册工具，重名即拒绝，执行前再次解析。协作、MCP 和经验分别沿用对应审批及执行路径。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+
+## 与 M76 工作状态的关系
+
+状态与来源均不增加能力。只对明确的无副作用内置读取识别重复结果，插件和 MCP 仍走按次检查。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/loop-state.mjs)与[复验用例](../../tests/work-loop.test.mjs)。

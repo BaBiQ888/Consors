@@ -1,5 +1,11 @@
 export type RoutineRef = { id: string; version: number }
+export type WorkOrigin = {
+  kind: 'private' | 'agent' | 'audit' | 'revision' | 'chat' | 'meeting'
+  id: string
+}
 export type Seed = {
+  transfer?: { company: string; origin: WorkOrigin }
+  workRoot?: string
   name: string
   text: string
   goal?: string

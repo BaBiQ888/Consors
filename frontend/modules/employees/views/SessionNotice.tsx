@@ -3,6 +3,7 @@ import type { Company } from '../../../../shared/domain/office/model'
 import { hosted } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
 import type { Session68 } from '../hooks/harnessClient'
+import { WorkStatus } from './WorkStatus'
 
 const origins = {
   private: '私聊',
@@ -38,6 +39,30 @@ export function SessionSummary({ session }: { session?: Session68 }) {
 }
 
 type Person = Pick<Company['staff'][number], 'id' | 'name'>
+
+// This notice also appears inside the group-message and revision forms.
+// Reading status must never submit a message, grant, or pending revision.
+function StatusPicker({ c, people }: { c: Company; people: Person[] }) {
+  const [owner, choose] = useState('')
+  return (
+    <>
+      <div className="hr-status-picker">
+        {people.map(({ id, name }) => (
+          <button
+            key={id}
+            type="button"
+            aria-expanded={owner === id}
+            onClick={() => choose(owner === id ? '' : id)}
+          >
+            {owner === id ? '收起' : '查看'}
+            {people.length > 1 && name + '的'}工作状态
+          </button>
+        ))}
+      </div>
+      {owner && <WorkStatus c={c} owner={owner} />}
+    </>
+  )
+}
 
 function Summaries({ people, rows }: { people: Person[]; rows?: Session68[] }) {
   return (
@@ -97,7 +122,14 @@ export function SessionNotice({ c, owner, kind }: NoticeProps) {
         </summary>
         {expanded &&
           (remote ? (
-            <RemoteSummary key={JSON.stringify([c.id, ...ids])} company={c.id} people={people} />
+            <>
+              <RemoteSummary key={JSON.stringify([c.id, ...ids])} company={c.id} people={people} />
+              <StatusPicker
+                key={JSON.stringify([c.id, kind, people.map((p) => p.id)])}
+                c={c}
+                people={people}
+              />
+            </>
           ) : (
             <Summaries people={people} rows={c.employeeSessions} />
           ))}

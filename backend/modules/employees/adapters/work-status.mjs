@@ -1,0 +1,137 @@
+import { ended } from '../domain/turns.mjs'
+import { check, id } from '../domain/schema.mjs'
+
+// Summaries are derived from the committed task tree. Keep shared progress
+// and origin on the root so a child taking a turn never rewrites its peers.
+function project(tasks, superseded) {
+  const closedRoots = new Set()
+  const used = new Map()
+  const waiting = new Map()
+  // Early snapshots can omit a root's self-reference or counters. Defaults
+  // are presentation-only and must never change the executable snapshot.
+  const rootOf = (task) => task.root ?? (task.parent ? undefined : task.id)
+  for (const task of tasks) {
+    const root = rootOf(task)
+    if (!task.parent && ['done', 'stopped'].includes(task.phase)) closedRoots.add(root)
+    check(id(task.id) && id(task.owner) && id(root), '工作单或员工编号无效。')
+    used.set(root, (used.get(root) ?? 0) + (task.attempts ?? 0))
+    if (task.parent && !ended(task)) waiting.set(task.parent, (waiting.get(task.parent) ?? 0) + 1)
+  }
+  // Preserve the actual phase in the journal. Old replies remain available
+  // without asking the user to resolve work that the lead has replaced.
+  function status(task) {
+    if (superseded.has(task.id)) return 'superseded'
+    if (task.parent && task.phase === 'help' && closedRoots.has(task.root)) return 'reported'
+    return task.phase
+  }
+  return tasks.map((task) => ({
+    id: task.id,
+    root: rootOf(task),
+    owner: task.owner,
+    status: status(task),
+    updated: task.updated ?? task.created ?? 0,
+    engine: task.engine,
+    attempts: task.attempts ?? 0,
+    waiting: waiting.get(task.id) ?? 0,
+    used: task.parent ? null : used.get(task.id),
+    quota: task.parent ? null : (task.limit ?? 0),
+    origin_kind: task.origin?.kind ?? null,
+    origin_id: task.origin?.id ?? null,
+  }))
+}
+
+// Generated columns make all three parts of the seek key ascending, including
+// IDs tied at one timestamp. Never scan earlier pages to find a cursor.
+export function workStatusQuery(byOwner, paged) {
+  return `SELECT w.id,w.root,w.owner,w.status,w.updated,w.engine,w.attempts,w.waiting,
+    r.used,r.quota,r.origin_kind,r.origin_id
+    FROM employee_work_status w
+    JOIN employee_work_status r ON r.space=w.space AND r.id=w.root
+    WHERE w.space=?${byOwner ? ' AND w.owner=?' : ''}
+    ${paged ? 'AND (w.closed,w.reverse_time,w.id) > (?,?,?)' : ''}
+    ORDER BY w.closed,w.reverse_time,w.id LIMIT ?`
+}
+
+export function workStatusRows(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS employee_work_status(
+      space TEXT NOT NULL REFERENCES employee_spaces(space) ON DELETE CASCADE,
+      id TEXT NOT NULL, root TEXT NOT NULL, owner TEXT NOT NULL,
+      status TEXT NOT NULL, updated INTEGER NOT NULL CHECK(updated>=0),
+      engine TEXT NOT NULL, attempts INTEGER NOT NULL CHECK(attempts>=0),
+      waiting INTEGER NOT NULL CHECK(waiting>=0),
+      used INTEGER, quota INTEGER, origin_kind TEXT, origin_id TEXT,
+      closed INTEGER GENERATED ALWAYS AS (status IN ('done','stopped','superseded','reported')) VIRTUAL,
+      reverse_time INTEGER GENERATED ALWAYS AS (-updated) VIRTUAL,
+      PRIMARY KEY(space,id),
+      FOREIGN KEY(space,root) REFERENCES employee_work_status(space,id) DEFERRABLE INITIALLY DEFERRED
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS employee_work_recent
+      ON employee_work_status(space,closed,reverse_time,id);
+    CREATE INDEX IF NOT EXISTS employee_work_owner
+      ON employee_work_status(space,owner,closed,reverse_time,id);
+    CREATE INDEX IF NOT EXISTS employee_work_root ON employee_work_status(space,root);
+  `)
+  const fields = [
+    'id',
+    'root',
+    'owner',
+    'status',
+    'updated',
+    'engine',
+    'attempts',
+    'waiting',
+    'used',
+    'quota',
+    'origin_kind',
+    'origin_id',
+  ]
+  const existing = db.prepare(`SELECT ${fields.join(',')} FROM employee_work_status WHERE space=?`)
+  const write = db.prepare(`INSERT INTO employee_work_status(space,${fields.join(',')})
+    VALUES(?,${fields.map(() => '?').join(',')})
+    ON CONFLICT(space,id) DO UPDATE SET ${fields
+      .slice(1)
+      .map((key) => key + '=excluded.' + key)
+      .join(',')}`)
+  const remove = db.prepare('DELETE FROM employee_work_status WHERE space=? AND id=?')
+
+  // Called inside the same transaction as the snapshot, including migration.
+  // No cache survives rollback. Compare only the short rows from this space.
+  function save(space, tasks, superseded) {
+    const old = new Map(existing.all(space).map((row) => [row.id, row]))
+    for (const row of project(tasks, superseded)) {
+      const previous = old.get(row.id)
+      old.delete(row.id)
+      if (previous && fields.every((field) => previous[field] === row[field])) continue
+      write.run(space, ...fields.map((field) => row[field]))
+    }
+    for (const key of old.keys()) remove.run(space, key)
+  }
+
+  const prepare = (owner, paged) => db.prepare(workStatusQuery(owner, paged))
+  const all = [prepare(false, false), prepare(false, true)]
+  const one = [prepare(true, false), prepare(true, true)]
+  function list(space, { owner, limit, before }) {
+    check(Number.isInteger(limit) && limit >= 1 && limit <= 51, '请核对工作状态查询上限。')
+    check(owner === undefined || id(owner), '请核对工作状态员工编号。')
+    const args = owner === undefined ? [space] : [space, owner]
+    if (before !== undefined) {
+      check(
+        (before?.active === 0 || before?.active === 1) &&
+          Number.isSafeInteger(before.updated) &&
+          before.updated >= 0 &&
+          id(before.id),
+        '请核对工作状态游标。',
+      )
+      args.push(1 - before.active, -before.updated, before.id)
+    }
+    const query = (owner === undefined ? all : one)[before === undefined ? 0 : 1]
+    return query.all(...args, limit).map(({ quota, origin_kind, origin_id, ...row }) => ({
+      ...row,
+      kind: 'harness',
+      limit: quota,
+      ...(origin_kind ? { origin: { kind: origin_kind, id: origin_id } } : {}),
+    }))
+  }
+  return { save, list }
+}

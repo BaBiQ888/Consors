@@ -43,3 +43,7 @@
 ## 个人经验与决策循环
 
 [模型适配器](../../backend/modules/employees/adapters/decision-model.mjs)负责协议转换。[决策规则](../../backend/modules/employees/domain/decision.mjs)只接收统一的单步输出。规划器按当前授权和成功工具回执决定是否在用户观察中提供方法。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+
+## 与 M76 工作状态的关系
+
+模型每轮看到本人进度和当前协作统计，自己决定是否查证或交付。重复无进展时在扣下一轮前求助。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/planner.mjs)与[复验用例](../../tests/work-loop.test.mjs)。

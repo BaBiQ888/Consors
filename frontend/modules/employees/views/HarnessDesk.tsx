@@ -15,6 +15,7 @@ import {
   Settings2,
   Users,
 } from 'lucide-react'
+import { workOrigins } from '../../../../shared/contracts/work-status.mjs'
 import { gateway } from '../application/pi'
 import { SessionSummary } from './SessionNotice'
 import { NegotiationProgress } from './NegotiationProgress'
@@ -89,7 +90,7 @@ export function HarnessHome({ open, online }: { open: (id: number) => void; onli
     <section className="hr-intro" aria-label="员工自主工作">
       <div>
         <small>
-          <Network size={16} /> 员工自主工作 · M68–M75
+          <Network size={16} /> 员工自主工作 · M68–M76
         </small>
         <h3>给团队一个目标</h3>
         <p>
@@ -380,6 +381,12 @@ function History({
           <b className={'hr-tag ' + state.phase}>{phases68[state.phase]}</b>
         </div>
         <h3>{root.goal}</h3>
+        {root.origin && (
+          <p className="ws-muted">
+            转派来源 · {workOrigins[root.origin.kind]} · <code>{root.origin.id}</code>
+            。原任务与本单分别处理。
+          </p>
+        )}
         <div className="hr-metrics">
           <span>
             <b>
@@ -562,23 +569,29 @@ export function HarnessDesk({
   const error = writeError || readError
   // A staff link selects the employee tab only. It carries no order material.
   const fromEmployee = page === 68 && seed?.name === '员工编号'
-  const material = fromEmployee ? undefined : seed
+  const directRoot = page === 72 ? seed?.workRoot : undefined
+  const material =
+    fromEmployee || directRoot || (seed?.transfer && seed.transfer.company !== c.id)
+      ? undefined
+      : seed
+  const [origin, link] = useState(() => material?.transfer?.origin)
+  const leader = origin ? material?.lead : undefined
   const [goal, setGoal] = useState(material?.goal || (!material ? sample.goal : '')),
     [source, setSource] = useState(material?.text ?? sample.source)
-  const [engine, mode] = useState<'model' | 'local'>('local')
+  const [engine, mode] = useState<'model' | 'local'>(origin ? 'model' : 'local')
   const [limit, setLimit] = useState(12)
   const [demo, setDemo] = useState<Demo['id']>()
   const [pendingSample, askReplace] = useState<Demo>()
   const replaceSample = !!pendingSample
   const [drafts, setDrafts] = useState<Record<string, PreferenceDraft>>({})
   const [edited, mark] = useState(!!material)
-  const [selection, pick] = useState(''),
+  const [selection, pick] = useState(directRoot ?? ''),
     [employee, select] = useState(fromEmployee ? seed.text : '')
   const [consent, grant] = useState('')
   const [id, renew] = useState(uid)
   const active = active68(c)
-  const [owner, lead] = useState(active[0]?.id || '')
-  const [team, choose] = useState(() => active.slice(0, 2).map((s) => s.id))
+  const [owner, lead] = useState(leader ?? active[0]?.id ?? '')
+  const [team, choose] = useState(() => (leader ? [leader] : active.slice(0, 2).map((s) => s.id)))
   const [permissions, allow] = useState<string[]>([])
   const [access, setAccess] = useState<{ scope: string; grants: ExperienceGrant[] }>()
   const seq = useRef(0),
@@ -592,7 +605,7 @@ export function HarnessDesk({
     .filter((t) => !t.parent)
     .slice()
     .reverse()
-  const selected = roots.find((t) => t.id === selection) || roots[0]
+  const selected = roots.find((t) => t.id === selection) || (selection ? undefined : roots[0])
   const unclosed = roots.filter((t) => !finished68(t))
   const waiting = board.tasks.filter((t) => ['approval', 'uncertain'].includes(t.phase))
   const connected = !!duty
@@ -689,6 +702,7 @@ export function HarnessDesk({
     routes: paid ? aliases : [],
     preferences: paid ? prefs : [],
     ...(experience.length ? { experience } : {}),
+    ...(origin ? { origin } : {}),
   }
   const signature = JSON.stringify(order)
   const issue = !connected
@@ -847,6 +861,11 @@ export function HarnessDesk({
     if (issue || replaceSample || consent !== signature) return
     send({ ...order, approved: true, op: 'submit' }, () => {
       pick(id)
+      if (origin) {
+        link(undefined)
+        setGoal('')
+        setSource('')
+      }
       renew(uid())
       mark(false)
       grant('')
@@ -991,7 +1010,7 @@ export function HarnessDesk({
           key={m}
           className="ws-btn"
           aria-pressed={engine === m}
-          disabled={busy}
+          disabled={busy || (!!origin && m === 'local')}
           onClick={() => {
             if (engine !== m) {
               mode(m)
@@ -1016,6 +1035,25 @@ export function HarnessDesk({
           </h3>
           {enginePicker}
         </div>
+        {origin && (
+          <div className="hr-capability">
+            <b>{workOrigins[origin.kind]}转自主派工 · 待授权</b>
+            <p>
+              来源 <code>{origin.id}</code>
+              。本单独立执行，原任务与审批保持不变。请核对负责人、材料、可联系的同事、工具和整单轮次。
+            </p>
+            <button
+              className="ws-btn"
+              disabled={busy}
+              onClick={() => {
+                link(undefined)
+                edit()
+              }}
+            >
+              解除来源关联，保留草稿
+            </button>
+          </div>
+        )}
         <p className="ws-muted">
           {paid
             ? '模型可自行拆分任务、按反馈调整分工，或同时请 2 至 4 位同事复核。每位同事可读取本单原文和发给自己的问题。'
@@ -1315,6 +1353,11 @@ export function HarnessDesk({
             私聊、会议、项目返工{connected ? '和自主派工' : ''}沿用同一员工的长期会话。
             同一员工依次决策，不同员工可以并行工作。
           </p>
+          {connected && (
+            <button className="ws-btn" onClick={() => navigate?.(76)}>
+              查看跨入口工作状态
+            </button>
+          )}
           <div className="hr-people">
             {active.map((s, i) => {
               const ses = sessions.get(s.id)
@@ -1444,6 +1487,13 @@ export function HarnessDesk({
                 share={share}
               />
             </>
+          ) : selection && loaded ? (
+            <div className="ws-card ws-stack">
+              <p role="status">所选工作单已清除或当前不可见。</p>
+              <button className="ws-btn" onClick={() => pick('')}>
+                返回工作单列表
+              </button>
+            </div>
           ) : (
             <div className="ws-card ws-stack">
               <h3>

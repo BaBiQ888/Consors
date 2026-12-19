@@ -1,3 +1,8 @@
+import {
+  WorkTransferContext,
+  transferSeed,
+  type WorkTransferDraft,
+} from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
 import { NavigationBar } from './views/NavigationBar'
 import { OfficeStage } from './views/OfficeStage'
@@ -11,19 +16,28 @@ import { useShell } from './hooks/useShell'
 export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
   const state = useShell(storage)
   const { hidden, period, notice, workbench, c } = state
+  function prepare(draft: WorkTransferDraft) {
+    const seed = transferSeed(c, draft)
+    if (!seed || workbench || !state.canWrite())
+      return state.toast('当前公司或人员已变化，请重新核对。')
+    // Keep the source mounted under the modal. No ticket or draft is changed.
+    state.operate(71, seed)
+  }
   return (
-    <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
-      <TopBar {...state} />
-      <OfficeStage {...state} />
-      <NavigationBar {...state} />
-      {!hidden && <SidePanel {...state} />}
-      <div className={'toast ' + (notice ? 'show' : '')} role="status">
-        {notice}
-      </div>
+    <WorkTransferContext.Provider value={workbench ? null : prepare}>
+      <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
+        <TopBar {...state} />
+        <OfficeStage {...state} />
+        <NavigationBar {...state} />
+        {!hidden && <SidePanel {...state} />}
+        <div className={'toast ' + (notice ? 'show' : '')} role="status">
+          {notice}
+        </div>
 
-      {workbench && <Operations key={c.id} {...workbench} />}
-      <ActiveDialog {...state} />
-      <VersionDialog {...state} />
-    </main>
+        {workbench && <Operations key={c.id} {...workbench} />}
+        <ActiveDialog {...state} />
+        <VersionDialog {...state} />
+      </main>
+    </WorkTransferContext.Provider>
   )
 }

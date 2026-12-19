@@ -35,3 +35,7 @@ remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。begi
 独立任务可只读取或确认本张票据。公司同步携带有效版本时，补账、停止等写命令在执行后返回变更。首次读取、跨公司或待收编号变化时重建基线。
 
 [实现](../../backend/modules/workforce/application/duty.mjs) · [设计](../../docs/architecture/ledger-performance.md) · [ledger-performance.test.mjs](../../tests/ledger-performance.test.mjs)
+
+## 与 M76 工作状态的关系
+
+先处理会议中未提交的意见，再按议题生成草稿。保留原发言登记，派工不代表拍板。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/collaboration/views/MeetingsPanel.tsx)与[复验用例](../../tests/work-transfer.test.mjs)。

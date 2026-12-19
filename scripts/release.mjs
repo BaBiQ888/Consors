@@ -25,6 +25,7 @@ const required = [
   'scripts/develop.mjs',
   'shared/contracts/session.mjs',
   'shared/contracts/experience.mjs',
+  'shared/contracts/work-status.mjs',
   'shared/contracts/bytes.mjs',
   'Consors.html',
   '启动Consors.command',
@@ -81,7 +82,7 @@ const required = [
   '验收开放日.command',
   ...[
     28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
-    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75,
+    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76,
   ].map((n) => 'docs/M' + n + '.md'),
 ]
 const extra = [

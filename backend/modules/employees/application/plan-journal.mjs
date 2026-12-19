@@ -43,7 +43,7 @@ function sameAssignment(root, child, sent) {
 
 // Snapshots contain nested records, not relational rows. Check both directions
 // of the link, including superseded versions. A stopped tree may lack replies.
-export function validPlans(state) {
+export function validPlans(state, superseded) {
   const roots = []
   const branches = new Map()
   for (const task of state.tasks) {
@@ -69,6 +69,9 @@ export function validPlans(state) {
         const id = planChildId(state, root, e.call, e.peer)
         const child = branches.get(id)
         if (!sameAssignment(root, child, e)) return false
+        // Compare per part. An unchanged first-version assignment may
+        // still be current after another part has been reassigned.
+        if (plan.parts.get(e.part)?.sent !== e) superseded?.add(id)
         branches.delete(id)
         // planState already matched each reply to its version, peer and call.
         pending.set(e.part, child)

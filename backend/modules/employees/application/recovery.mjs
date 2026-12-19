@@ -3,6 +3,7 @@ import { spaceOf } from './sessions.mjs'
 import { validPlans } from './plan-journal.mjs'
 import { openSqlite } from '../adapters/sqlite.mjs'
 import { compactReviews, restoreReviews } from '../adapters/review-sources.mjs'
+import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 
 const phases = new Set([
   'queued',
@@ -43,7 +44,7 @@ export function charge72(task, receiptId, usage) {
   return true
 }
 
-function validate(key, state) {
+function validate(key, state, superseded) {
   let scope
   try {
     scope = JSON.parse(key)
@@ -64,12 +65,13 @@ function validate(key, state) {
   for (const t of state.tasks) {
     check(phases.has(t.phase) && ['model', 'local'].includes(t.engine) && Array.isArray(t.history))
     if (t.session !== undefined) check(owners.get(t.owner) === t.session)
+    if (t.origin !== undefined) check(!t.parent && t.engine === 'model' && validWorkOrigin(t.origin))
     if (t.experience !== undefined)
       check(!t.parent && validExperienceRefs(state, t.team, t.engine, t.experience))
     if (t.receipts !== undefined) check(Array.isArray(t.receipts) && unique(t.receipts))
     check(count(t.usage?.input) && count(t.usage.output) && count(t.usage.unknown))
   }
-  check(validPlans(state))
+  check(validPlans(state, superseded))
   return state
 }
 
@@ -119,7 +121,7 @@ export function open72(path) {
   return openSqlite(path, (db) => {
     const { keys, close, sessions, atomic } = db
     const originals = new WeakMap()
-    function read(key) {
+    function read(key, superseded) {
       check(id(key))
       const body = db.read(key)
       try {
@@ -142,13 +144,14 @@ export function open72(path) {
           originals.set(state, new Map(state.sessions.map((s) => [s.owner, JSON.stringify(s)])))
         }
         restoreReviews(state.tasks)
-        return validate(key, state)
+        return validate(key, state, superseded)
       } catch {
         throw Error('员工运行记录无效。请核对本机数据库或恢复备份。')
       }
     }
     function commit(key, state, migrating) {
-      validate(key, state)
+      const superseded = new Set()
+      validate(key, state, superseded)
       const { removed = [], ...snapshot } = state
       check(Array.isArray(removed) && removed.every(code))
       const space = spaceOf(key)
@@ -162,11 +165,22 @@ export function open72(path) {
         sessions.save(space, state.sessions, originals.get(state), migrating)
         for (const id of removed) db.markRemoved(space, id)
         db.write(key, body)
+        db.workStatus.save(space, state.tasks, superseded)
       })
       originals.delete(state)
     }
     function write(key, state) {
       commit(key, state, false)
+    }
+    // Exclude the session-only suffix. A scripted reply or a preference edit
+    // cannot invalidate a stable page of work orders.
+    function workStatusRevision(key) {
+      const revision = sessions.revision(spaceOf(key))
+      return revision.slice(0, revision.lastIndexOf('.'))
+    }
+    function workStatus(key, query) {
+      const revision = workStatusRevision(key)
+      return { revision, items: db.workStatus.list(spaceOf(key), query) }
     }
     function remove(key) {
       check(id(key))
@@ -176,17 +190,21 @@ export function open72(path) {
       })
     }
     for (const key of keys()) {
-      const state = read(key)
+      const superseded = new Set()
+      const state = read(key, superseded)
       // Old stores retained every removed order in the hot snapshot. Upgrade
       // both old inline sessions and 0.74 split sessions atomically.
       const inline = !originals.has(state)
       if (state.removed !== undefined) pruneRoster(state)
       if (recover(state) || inline || state.removed !== undefined) commit(key, state, inline)
+      else db.workStatus.save(spaceOf(key), state.tasks, superseded)
     }
     return {
       keys,
-      read,
+      read: (key) => read(key),
       write,
+      workStatus,
+      workStatusRevision,
       remove,
       close,
       sessionStore: sessions,

@@ -26,6 +26,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/experience-store.test.mjs](../../tests/experience-store.test.mjs)
 - [tests/decision-adapter.test.mjs](../../tests/decision-adapter.test.mjs)
 - [tests/experience-runtime.test.mjs](../../tests/experience-runtime.test.mjs)
+- [tests/work-status-harness.test.mjs](../../tests/work-status-harness.test.mjs)
 
 ## 逐项记录
 

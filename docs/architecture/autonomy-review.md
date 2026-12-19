@@ -1,12 +1,12 @@
 # 员工自主执行与跨入口审查
 
-2026-12-19 · 以 0.78.0 主要入口为基线，补记 0.79.0 · [全局规范](../../agent.md) · [会话边界](unified-sessions.md) · [员工运行时](employees.md)
+2026-12-19 · 以 0.78.0 主要入口为基线，补记 0.79.0 与 0.80.0 · [全局规范](../../agent.md) · [会话边界](unified-sessions.md) · [员工运行时](employees.md)
 
-**同一员工已能在多个入口沿用会话。工作进度和决策方式仍由各入口分别管理。** 本次按源码追踪，未调用模型、外部工具或真实工作区。后续扩展自主工作单的工具目录时，应单独核对旧入口是否获得了同样的能力。
+**同一员工跨入口沿用会话。本机服务现可统一查询已登记工作，旧工作经新授权进入自主循环。** 以下保留各入口原有执行方式。M76 实测范围见[验收记录](../acceptance/M76-M76.md)。未调用真实外部模型。
 
 ## 共享范围
 
-[服务启动](../../backend/bootstrap/services.mjs)把一个[调度器](../../backend/modules/employees/application/sessions.mjs)交给值班与自主工作单。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.mjs)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)只能回答会话身份和历史轮次，当前工作要查对应任务。
+[服务启动](../../backend/bootstrap/services.mjs)把一个[调度器](../../backend/modules/employees/application/sessions.mjs)交给值班与自主工作单。按客户端、公司、员工串行决策，其他员工可并行。进程默认最多 8 人执行、256 项等待，每人最多 32 项等待。[会话表](../../backend/modules/employees/adapters/sessions.mjs)按空间和员工唯一，保留编号、轮次、最近入口及确认偏好。任务材料、发言原文、工具授权和费用各有归属。[会话摘要](../../frontend/modules/employees/views/SessionNotice.tsx)显示会话身份和历史轮次，展开工作状态可按本人查询服务端记录。离线脚本和纯页面计算没有相应回执。
 
 旧入口经[派单](../../frontend/modules/platform/application/dispatch.ts)或[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交票据，由[值班服务](../../backend/modules/workforce/application/duty.mjs)按执行人进入会话。[本地队列](../../frontend/modules/platform/application/localSessions.ts)仅覆盖离线派单路径，离线存档与服务会话隔离。不能据此推断每个前端计算都占用了员工会话。
 
@@ -23,7 +23,7 @@
 | [交付项目 M64](../../frontend/modules/projects/application/execution.ts) | 按已排好的依赖执行，批次内同人串行。模型分项通过交互式请求入会话，本地摘录由页面或 Worker 计算。 | [执行面板](../../frontend/modules/projects/views/ExecutionPanel.tsx)按分项展示执行、失败和重试。 |
 | [本地规划 M43](../../frontend/modules/employees/application/planning.ts) 与 [模型决策 M48](../../frontend/modules/employees/application/decisions.ts) | M43 按审核后的步骤计算。M48 模型按观察选下一步，每次经值班票据入会话，最多 8 轮，工具限查找、核算、摘录、补料和交付。 | M48 可以暂停并再次授权，续跑依赖页面内存。 |
 | [周期任务与巡检](../../backend/modules/workforce/application/schedule.mjs) | 定时或手动触发本地 `extract` 票据，按员工入队。日历触发与异常摘要均由规则决定。 | [调度面板](../../frontend/modules/employees/views/SchedulingPanel.tsx)及值班回执展示计划和执行结果。 |
-| [自主工作单 M68–M75](../../frontend/modules/employees/views/HarnessDesk.tsx) → [运行时](../../backend/modules/employees/runtime.mjs) → [决策调度](../../backend/modules/employees/application/scheduler.mjs) | 单人和多人共用有界循环。模型根据本单观察选动作，[工具](../../backend/modules/employees/application/tools.mjs)按授权提供插件、技能说明和 MCP，[协作](../../backend/modules/employees/application/messages.mjs)按成员开放。MCP 逐次确认。[个人经验](experience-tools.md)须用户确认并按人授权，是否读取由员工决定。根单与子单共享最多 24 轮。[本地演练](../../backend/modules/employees/domain/rehearsal.mjs)走预定策略。 | 工作台展示当前阶段、分工版本、回信、求助、审批、核账和停止入口。 |
+| [自主工作单 M68–M76](../../frontend/modules/employees/views/HarnessDesk.tsx) → [运行时](../../backend/modules/employees/runtime.mjs) → [决策调度](../../backend/modules/employees/application/scheduler.mjs) | 单人和多人共用有界循环。模型根据本单观察选动作，[工具](../../backend/modules/employees/application/tools.mjs)按授权提供插件、技能说明和 MCP，[协作](../../backend/modules/employees/application/messages.mjs)按成员开放。MCP 逐次确认。[个人经验](experience-tools.md)须用户确认并按人授权，是否读取由员工决定。根单与子单共享最多 24 轮。[本地演练](../../backend/modules/employees/domain/rehearsal.mjs)走预定策略。 | 工作台展示当前阶段、分工版本、回信、求助、审批、核账和停止入口。 |
 
 **脚本发言单独计数。** [项目讨论](../../shared/domain/collaboration/project.ts)与会议本地发言调用 [scriptedSpeech](../../shared/domain/office/sessions.ts)。离线直接登记轮次。连接服务时，先随公司变更保存，再由[发言回执](../../frontend/modules/platform/application/speechReceipts.ts)按发言编号补登，最近 128 个编号按员工去重。只重试登记，不发送发言原文，也不触发模型。群聊已有消息时会话轮次可能仍在等待同步。
 
@@ -32,10 +32,10 @@
 - **工具响应释放。** 初查[工具网关](../../backend/modules/tools/registry.mjs)时，非法 MCP 会话标识和错误响应类型会在读取正文前抛错，已有响应流缺少清理。若读取器的取消操作迟迟不返回，等待取消完成还会拖住调用。[专项用例](../../tests/tool-stream-cleanup.test.mjs)用受控响应核对这些分支及停止后不重发。
 - **模型协议边界。** 初查[单步规划](../../backend/modules/employees/application/planner.mjs)时，应用层直接拼装 Chat Completions 请求，[决策校验](../../backend/modules/employees/domain/decision.mjs)读取供应商回复字段。替换框架时应由适配层处理请求格式、流与用量映射，平台保留动作校验、授权和结算。
 
-## 优先顺序
+## 进展与剩余边界
 
-1. **先统一可见状态。** 以同一员工同时接到私聊、返工和自主单为例，分别核对执行人、工作编号、步骤、等待原因、下一步操作和结果。优先从值班回执与工作单生成共同摘要，保留各自的详情和审批命令。[工作单读取](../../backend/modules/employees/application/commands.mjs)已有未变化和仅会话变化的快路径，工作变化仍会投影[整块看板](../../backend/modules/employees/adapters/board.mjs)。新增列表应按工作编号和修订增量读取，原文及历史按需打开。
-2. **再迁移自主决策。** 从 M8 需要继续查证的场景开始，保留原有单次授权，另经用户确认目标、成员、工具和轮次后进入共享工作单。对照“证据充分”和“同事指出冲突”两种输入，核对是否允许直接交付、继续查证、[局部改派](../../backend/modules/employees/application/plan-work.mjs)或求助。0.79.0 已验证连续三次同名工具报同一错误时转求助。仍须核对多种错误交替出现或反复返回无用结果的情形。
+1. **统一可见状态。** [只读接口](../../backend/modules/employees/application/work-status.mjs)按空间与可选员工合并两类回执，按版本和游标取短页。用户在[工作状态](work-status-desk.md)查看当前步骤和下一步，打开原入口再读取详情或批准。原[整块看板](../../backend/modules/employees/adapters/board.mjs)在工作变化后仍可能返回完整记录。未登记的页面计算和离线脚本没有服务端状态。
+2. **按工作需要转派。** [六类来源](work-transfer.md)仅用明确选择的资料生成草稿，独立授权后进入 M71 的循环。依据充分时直接交付，冲突时可[局部改派](../../backend/modules/employees/application/plan-work.mjs)或求助。[无进展保护](work-loop.md)覆盖同错、内部工具交替报错及三类相同查询。任意外部插件结果的业务价值仍由员工判断，整单限额兜底。
 3. **隔离底层实现并保留失败语义。** [旧 Pi 路径](../../shared/domain/employees/pi.ts)原先直接依赖框架事件流。0.79.0 已引入[短任务驱动](pi-boundary.md)、[模型协议适配](decision-adapters.md)，并修复[工具响应回收](tool-stream-cleanup.md)和旧短任务撤权窗口。升级时通过可替换的单步接口验证超时、取消、错误响应体释放、费用与迟到结果。[异步调用](../../backend/modules/employees/application/calls.mjs)先存调用编号再发出，回写前重查身份和授权。若已确认的外部调用在收到回执前中断，[重启恢复](../../backend/modules/employees/application/recovery.mjs)须停在待核对，不得自动重发。该情形与可重复登记的脚本发言分开验收。
 
 分模块复验时，分别选用[跨入口会话](../../tests/unified-sessions.test.mjs)、[协商与分歧](../../tests/negotiation-planner.test.mjs)和上面的工具响应用例。本记录不代表用例已执行。

@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-75 个里程碑，100 条验收条件。按条件计，本机通过 84 条，部分验证 16 条，未通过 0 条。每个模块显示其中进度最低的一项。
+76 个里程碑，103 条验收条件。按条件计，本机通过 86 条，部分验证 17 条，未通过 0 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 
@@ -46,6 +46,7 @@
 | [M73 多人并行复核](073-m73/spec.md) | [设计](073-m73/plan.md) | [A92–A94](073-m73/tasks.md) | 部分验证 | M68、M69、M70、M71、M72 |
 | [M74 员工自主协商与动态任务拆解](074-m74/spec.md) | [设计](074-m74/plan.md) | [A95–A97](074-m74/tasks.md) | 部分验证 | M68、M69、M70、M71、M72、M73 |
 | [M75 员工长期记忆与经验沉淀](075-m75/spec.md) | [设计](075-m75/plan.md) | [A98–A100](075-m75/tasks.md) | 部分验证 | M34、M54、M68、M69、M71、M72、M74 |
+| [M76 统一工作状态与自主决策运行时](076-m76/spec.md) | [设计](076-m76/plan.md) | [A101–A103](076-m76/tasks.md) | 部分验证 | M2、M3、M4、M8、M16、M29、M68、M69、M71、M72、M74、M75 |
 
 ## 协作与消息
 

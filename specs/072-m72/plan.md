@@ -56,3 +56,7 @@
 ## 个人经验与决策循环
 
 [经验表](../../backend/modules/employees/adapters/experience.mjs)复用员工会话键。恢复时验证根单引用与会话关系，已遗忘方法不能凭历史回执读回。见[存储回归](../../tests/experience-store.test.mjs)。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+
+## 与 M76 工作状态的关系
+
+保存工作单的同一事务维护可重建的分页摘要。启动先恢复再投影，旧记录缺省值不回写至执行快照。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/adapters/work-status.mjs)与[复验用例](../../tests/work-status-harness.test.mjs)。

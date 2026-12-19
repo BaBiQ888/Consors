@@ -162,6 +162,19 @@ test('实际双端口 · 私聊暂停时其他员工可以交稿，同员工会�
   await send(ticket('meeting', 'reply'))
   await send(ticket('redo', 'revision'))
   assert.equal(inputs.length, 2)
+  const status = (filter = {}) => call({ op: 'workStatus', ...filter })
+  const pending = await status({ owner })
+  assert.deepEqual(Object.fromEntries(pending.items.map(({ id, state }) => [id, state])), {
+    private1: 'running',
+    autonomous: 'queued',
+    meeting: 'queued',
+    redo: 'queued',
+    willstop: 'stopped',
+  })
+  assert.equal(pending.items.length, 5)
+  assert.equal((await status({ owner, ifRevision: pending.revision })).unchanged, true)
+  assert.equal((await status({ owner: 'mei' })).items[0].state, 'done')
+  assert.doesNotMatch(JSON.stringify(pending), /名额|原文|整理/)
   gate.resolve()
   const privateJob = await done('private1')
   const meeting = await done('meeting')
@@ -171,6 +184,9 @@ test('实际双端口 · 私聊暂停时其他员工可以交稿，同员工会�
     const b = await call({ op: 'read' })
     return b.tasks[0].phase === 'done' && b
   })
+  const completed = await status({ owner, ifRevision: pending.revision })
+  assert.notEqual(completed.revision, pending.revision)
+  assert.equal(completed.items.filter((item) => item.state === 'done').length, 4)
   assert.equal(board.tasks[0].session, first.id)
   assert.equal(board.tasks[1].phase, 'stopped')
   const employee = board.sessions.find((s) => s.owner === owner)

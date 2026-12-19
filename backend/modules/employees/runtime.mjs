@@ -1,4 +1,4 @@
-// One protected local endpoint for M68–75. Models never receive the ledger,
+// One protected local endpoint for M68–76. Models never receive the ledger,
 // grant documents, client identifier, or another assignment's transcript.
 import { validAgent } from '../../generated/worker.mjs'
 import { createSessions } from './application/sessions.mjs'
@@ -19,6 +19,7 @@ import { decide71 } from './application/planner.mjs'
 import { open72, charge72 } from './application/recovery.mjs'
 
 import { rootOf } from './domain/turns.mjs'
+import { workStatusReader } from './application/work-status.mjs'
 import { workOrders } from './application/commands.mjs'
 import { board } from './adapters/board.mjs'
 import { budgetedDecision, routeBinding } from './adapters/models.mjs'
@@ -93,6 +94,7 @@ export function openHarness({
   for (const key of store.keys()) runtime.kick(key)
 
   const request = workOrders({
+    readStatus: workStatusReader(store, duty),
     store,
     sessions,
     runtime,

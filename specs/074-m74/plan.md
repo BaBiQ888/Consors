@@ -51,3 +51,7 @@
 ## 个人经验与决策循环
 
 分项交付后仅允许从本人可见的子单提炼方法。分项读取经验需要根单为该员工单独授权，其他同事只接收其正常工作答复。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+
+## 与 M76 工作状态的关系
+
+当前分工统计使用最新版本，已被改派的旧回复不能充当现行证据。保留同事回信以便重新决策。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/loop-state.mjs)与[复验用例](../../tests/work-loop.test.mjs)。

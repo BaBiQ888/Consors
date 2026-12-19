@@ -1,4 +1,5 @@
 import { SessionNotice } from '../../employees/views/SessionNotice'
+import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import { SystemNotice } from '../../employees/views/AgentSettings'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Check, Send } from 'lucide-react'
@@ -6,6 +7,7 @@ import { headline, openings, reviseLocally, type Version, type Feedback } from '
 import { gateway } from '../../employees/application/pi'
 
 type Props = {
+  project: string
   c: import('../../../../shared/domain/office/model').Company
   staff: import('../../../../shared/domain/office/model').Staff
   base: Version
@@ -16,7 +18,7 @@ type Props = {
   save: (body: string, note: string) => void
   send: (feedback: Feedback, authorized: boolean) => void
 }
-export function RevisionForm({ c, staff, base, editing, earlier, error, back, save, send }: Props) {
+export function RevisionForm({ c, project, staff, base, editing, earlier, error, back, save, send }: Props) {
   const info = gateway(staff, 'draft_markdown')
   const [body, setBody] = useState(base.body),
     [authorized, allow] = useState(false)
@@ -155,6 +157,17 @@ export function RevisionForm({ c, staff, base, editing, earlier, error, back, sa
             </label>
           )}
           {staff && <SessionNotice c={c} owner={staff.id} kind="revision" />}
+          {staff && (
+            <WorkTransfer
+              c={c}
+              owner={staff.id}
+              origin={{ kind: 'revision', id: project }}
+              goal={'复核 V' + base.number + ' 的返工要求 · ' + form.note.trim()}
+              blocked={!form.note.trim() ? '请先写下给编辑的批注。' : undefined}
+              label={'第 ' + form.line + ' 行'}
+              material={form.line ? lines[form.line - 1] : undefined}
+            />
+          )}
           {model && <SystemNotice system={info?.system} />}
           {model ? (
             info ? (

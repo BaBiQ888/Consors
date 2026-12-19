@@ -135,6 +135,56 @@ test('员工工作台 · 两人复核后可下载、查看记录和更新同一�
   assert.ok(consent().disabled)
   assert.match(panel().textContent, /配置模型/)
 })
+test('M76 工作台通过分项定位旧根单，已清除时不跳到更新的工作单', async (t) => {
+  const { bridge, calls, harness } = await bridgeFor(t)
+  const local = bridge.fetch
+  const statusCalls = []
+  let mounted = () => false
+  bridge.fetch = (url, opts) => {
+    if (url === '/api/harness' && mounted()) statusCalls.push(JSON.parse(opts.body).op)
+    return local(url, opts)
+  }
+  const { ui, panel, field, until, press } = await enter(t, bridge)
+  // The old detail panel may still finish a conditional refresh before
+  // navigation commits. Attribute reads to the view that made them.
+  mounted = () => !!ui.d.querySelector('.hr-status')
+  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+  await press('载入协商示例')
+  field('授权本工作单').click()
+  await wait()
+  await press('授权并派工')
+  await until(() => panel()?.textContent.includes('下载 Markdown'))
+  const order = calls.find((q) => q.op === 'submit')
+  const scope = { company: order.company, client: order.client }
+  await harness.request({ ...order, id: 'newer', goal: '更新的工作单' })
+  await harness.request({ ...scope, op: 'stop', id: 'newer' })
+  const child = () =>
+    ui
+      .all('.hr-status-list li')
+      .find((row) => row.textContent.includes('根单') && row.textContent.includes(order.id))
+  async function overview() {
+    const start = statusCalls.length
+    await ui.click('工作状态', '.ws-menu button')
+    await until(child)
+    const rows = ui.all('.hr-status-list li').filter((row) => row.textContent.includes(order.id))
+    assert.equal(rows.length, 4)
+    assert.equal(rows.filter((row) => row.textContent.includes('历史分项')).length, 1)
+    assert.equal(rows.filter((row) => row.textContent.includes('已改派')).length, 1)
+    assert.ok(rows.every((row) => !row.textContent.includes('需帮助')))
+    assert.deepEqual(statusCalls.slice(start), ['workStatus'])
+  }
+  await overview()
+  child().querySelector('button').click()
+  await until(() => field('选择后台工作单'))
+  assert.equal(field('选择后台工作单').value, order.id)
+  await overview()
+  await harness.request({ ...scope, op: 'remove', approved: true, id: order.id })
+  child().querySelector('button').click()
+  await until(() => panel()?.textContent.includes('所选工作单已清除'))
+  assert.equal(field('选择后台工作单'), null)
+  await press('返回工作单列表')
+  assert.equal(field('选择后台工作单').value, 'newer')
+})
 test('员工工作台 · 单文件入口不冒充已连接，也不发出任务', async (t) => {
   const { field, panel } = await enter(t)
   assert.ok(field('授权本工作单').disabled)

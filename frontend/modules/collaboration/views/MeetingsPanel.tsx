@@ -5,6 +5,7 @@ import { fileName, sampleText } from '../../../../shared/domain/platform/work'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { gateway } from '../../employees/application/pi'
 import { SessionNotice } from '../../employees/views/SessionNotice'
+import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import {
   beginTurn,
   convene,
@@ -510,6 +511,21 @@ function Topic({
       </section>
       <section className="ws-card ws-stack">
         <h3>{d ? (d.task ? '已拍板' : '已暂缓') : 'CEO 决策'}</h3>
+        <WorkTransfer
+          c={c}
+          owner={d?.owner || by || owner}
+          origin={{ kind: 'meeting', id: m.id }}
+          goal={issue.title}
+          label="本议题最后一条发言"
+          material={issue.posts.at(-1)?.text}
+          blocked={
+            busy
+              ? '请先暂停讨论或等待本轮发言结束。'
+              : !d && (comment || note || due)
+                ? '离开会议会丢失未提交的文字。请先处理插话、决定或期限。'
+                : undefined
+          }
+        />
         {d ? (
           <>
             <p className="m16-resolution">{d.note}</p>

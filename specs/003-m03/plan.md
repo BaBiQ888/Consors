@@ -36,3 +36,7 @@
 切回已到期的选题会时，服务版由在线时钟登记发言，离线版从公司存档继续。审阅示例使用独立状态，不能把员工身份带进当前公司。
 
 [实现](../../frontend/app/hooks/useCompanies.ts) · [设计](../../docs/architecture/local-sessions.md) · [local-sessions.test.mjs](../../tests/local-sessions.test.mjs)
+
+## 与 M76 工作状态的关系
+
+群聊转派使用项目编号，点名变化清除资料选择。旧发言回执不推测会议渠道。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/collaboration/views/Meeting.tsx)与[复验用例](../../tests/work-transfer.test.mjs)。

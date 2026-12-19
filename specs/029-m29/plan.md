@@ -37,3 +37,7 @@ M13 [团队协作](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)
 [团队执行](../../backend/modules/workforce/application/teams.mjs)按已有复合主键执行冲突更新，避免记录因状态切换跳过尚未读取的历史页。沿用原有事务与预算触发器，核对预留、实际调用和补账各自只记一次。本次无表结构变更，旧版写入可能重新排序。
 
 [分页与计量](../../docs/architecture/ledger-history.md) · [ledger-history.test.mjs](../../tests/ledger-history.test.mjs)
+
+## 与 M76 工作状态的关系
+
+团队步骤以单次执行回执显示，团队计划仍由原模块管理。查询状态不代收结果。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/workforce/persistence/work-status.mjs)与[复验用例](../../tests/work-status-duty.test.mjs)。

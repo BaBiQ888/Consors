@@ -1,4 +1,5 @@
 import { SessionNotice } from '../../employees/views/SessionNotice'
+import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import { SystemNotice } from '../../employees/views/AgentSettings'
 import { currentVersion, headline } from '../../../../shared/domain/projects/review'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -386,6 +387,16 @@ export function ProjectRoom({
             </label>
           )}
         </form>
+      )}
+      {tab === '群聊' && isMeeting && !p.reply && (
+        <WorkTransfer
+          c={c}
+          owner={p.stage === 'meeting' ? speaker : p.members.lead.id}
+          origin={{ kind: 'chat', id: p.id }}
+          goal={p.goal}
+          label="最后一条群聊消息"
+          material={p.posts.at(-1)?.text}
+        />
       )}
       <div className="pair room-actions">
         {p.stage === 'meeting' && (

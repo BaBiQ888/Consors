@@ -38,3 +38,7 @@
 下载取批准正文对应的封面版本。切换版本时废弃过期回调，空结果、异常和超时允许重试。Chrome 下载的 V1 封面与批准正文 V2 同标题。
 
 [实现](../../frontend/modules/projects/views/usePngDownload.ts) · [设计](../../docs/architecture/cover-export.md) · [cover-export.test.mjs](../../tests/cover-export.test.mjs) · [实测样本](../../docs/acceptance/session-075.md)
+
+## 与 M76 工作状态的关系
+
+返工草稿保留当前批注，可再选目标行。派工不自动修改项目稿，也不触发返工提交。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/projects/views/RevisionForm.tsx)与[复验用例](../../tests/work-transfer.test.mjs)。

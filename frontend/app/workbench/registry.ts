@@ -52,6 +52,7 @@ import {
   UsersRound,
   Workflow,
 } from 'lucide-react'
+import { WorkStatusPanel } from '../../modules/employees/views/WorkStatusPanel'
 import { HarnessDesk } from '../../modules/employees/views/HarnessDesk'
 import M12 from '../../modules/employees/views/OperationsPanel'
 import M13 from '../../modules/collaboration/views/TeamworkPanel'
@@ -166,6 +167,7 @@ export const modules = [
   { id: 70, name: '同事协作', Icon: MessagesSquare, Panel: HarnessDesk },
   { id: 71, name: '自主派工', Icon: Send, Panel: HarnessDesk },
   { id: 72, name: '员工后台', Icon: ServerCog, Panel: HarnessDesk },
+  { id: 76, name: '工作状态', Icon: MonitorCog, Panel: WorkStatusPanel },
   { id: researchRoute, name: '调研交付', Icon: Presentation, Panel: Research },
 ]
 // The cross-module workflow has a navigation slot but no separate milestone.

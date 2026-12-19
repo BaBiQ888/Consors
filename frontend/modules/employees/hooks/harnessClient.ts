@@ -31,6 +31,7 @@ export type Event68 = {
   args?: object
 }
 export type Job68 = {
+  origin?: import('../../../../shared/contracts/handoff').WorkOrigin
   id: string
   owner: string
   root: string

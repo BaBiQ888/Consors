@@ -108,6 +108,7 @@ export function useWorkbench(
     openStaff,
     openBudget,
     navigate: (module) => change(module),
+    openWork: (root) => change(72, { name: '工作单编号', text: '', workRoot: root }),
     canWrite: props.canWrite,
     importSnapshot: props.importSnapshot,
     partners: props.partners,

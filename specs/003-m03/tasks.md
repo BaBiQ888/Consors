@@ -20,6 +20,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/domain-layers.test.mjs](../../tests/domain-layers.test.mjs)
 - [tests/duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
 - [tests/local-sessions.test.mjs](../../tests/local-sessions.test.mjs)
+- [tests/work-transfer.test.mjs](../../tests/work-transfer.test.mjs)
 
 ## 逐项记录
 

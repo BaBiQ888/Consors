@@ -1,0 +1,119 @@
+// Computed after consume(), for the decision copy only. Siblings can spend the
+// shared balance while the model is thinking. Dispatch still checks capacity.
+export function remainingTurns(state, task) {
+  let used = 0
+  let limit
+  for (const item of state.tasks) {
+    if (item.root !== task.root) continue
+    if (item.id === task.root) limit = item.limit
+    used += item.attempts
+  }
+  if (Number.isSafeInteger(limit)) return Math.max(0, Math.min(limit, 24) - used)
+}
+
+const observations = new Set(['tool', 'error', 'received', 'reply', 'recovery'])
+function counts(replies) {
+  const totals = { waiting: 0, blocked: 0, done: 0 }
+  for (const reply of replies) {
+    if (!reply) totals.waiting++
+    else if (reply.outcome === 'done') totals.done++
+    else totals.blocked++
+  }
+  return totals
+}
+
+// Construct from known fields alone. A whole task, a peer transcript, an
+// origin, and a model-supplied observation must never become control data.
+export function workState(task, plan) {
+  const { remaining, attempts, history } = task
+  if (
+    !Number.isSafeInteger(remaining) ||
+    remaining < 0 ||
+    !Number.isSafeInteger(attempts) ||
+    attempts < 1 ||
+    attempts + remaining > 24
+  )
+    return
+  const type = history.at(-1)?.type
+  const state = {
+    version: 1,
+    turn: attempts,
+    remaining,
+    last: observations.has(type) ? type : 'start',
+  }
+  if (task.parent) return state
+  if (plan?.version) {
+    state.plan = {
+      version: plan.version,
+      ...counts(Array.from(plan.parts.values(), (item) => item.reply)),
+    }
+  }
+  const latest = history.findLast((e) => e.type === 'sent' && e.name === 'request_reviews')
+  if (latest?.call) {
+    const group = history.filter((e) => e.name === latest.name && e.call === latest.call)
+    const replies = new Map(group.filter((e) => e.type === 'reply').map((e) => [e.peer, e]))
+    state.reviews = counts(group.filter((e) => e.type === 'sent').map((e) => replies.get(e.peer)))
+  }
+  return state
+}
+
+const sameError = (a, b) =>
+  a?.type === 'error' && b?.type === 'error' && a.name === b.name && a.text === b.text
+const internalErrors = new Set([
+  'unavailable',
+  'find',
+  'read_source',
+  'list_employees',
+  'request_review',
+  'request_reviews',
+  'delegate_task',
+  'send_message',
+  'plan_work',
+])
+
+function sameRead(a, b) {
+  if (
+    a?.type !== 'tool' ||
+    b?.type !== 'tool' ||
+    a.name !== b.name ||
+    a.text !== b.text ||
+    !a.args ||
+    !b.args
+  )
+    return false
+  // Only the three known read-only schemas qualify. No comparison of
+  // arbitrary plugin arguments, role names, model output phrases or credentials.
+  if (a.name === 'find')
+    return (
+      typeof a.args.query === 'string' &&
+      a.args.query === b.args.query &&
+      Object.keys(a.args).length === 1 &&
+      Object.keys(b.args).length === 1
+    )
+  return (
+    (a.name === 'read_source' || a.name === 'list_employees') &&
+    !Object.keys(a.args).length &&
+    !Object.keys(b.args).length
+  )
+}
+
+// Read the uninterrupted tail of the durable journal. New evidence, replies,
+// approvals and recovery events break the sequence without a separate cache.
+export function loopIssue(task) {
+  if (task.engine !== 'model' || task.history.length < 3) return
+  const h = task.history
+  const a = h.at(-1),
+    b = h.at(-2),
+    c = h.at(-3)
+  if (sameError(a, b) && sameError(a, c))
+    return '连续三次遇到相同的工具错误，请核对授权或调整工作要求。'
+  if (
+    sameError(a, c) &&
+    sameError(b, h.at(-4)) &&
+    internalErrors.has(a.name) &&
+    internalErrors.has(b.name)
+  )
+    return '连续四次出现交替的工具错误，请核对授权、协作对象或工作要求。'
+  if (sameRead(a, b) && sameRead(a, c))
+    return '连续三次重复同一查询并得到相同结果，请补充证据或调整工作要求。'
+}

@@ -18,6 +18,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/domain-layers.test.mjs](../../tests/domain-layers.test.mjs)
 - [tests/duty-concurrency.test.mjs](../../tests/duty-concurrency.test.mjs)
 - [tests/ledger-history.test.mjs](../../tests/ledger-history.test.mjs)
+- [tests/work-status-duty.test.mjs](../../tests/work-status-duty.test.mjs)
 
 ## 逐项记录
 

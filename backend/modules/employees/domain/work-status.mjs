@@ -1,0 +1,110 @@
+import { workOrigins, validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { code, check } from './orders.mjs'
+
+const labels = {
+  ...workOrigins,
+  reply: '群聊或会议发言',
+  article: '项目写稿',
+  cover: '项目封面',
+  mission: '团队任务',
+  delegate: '主管委派',
+  team: '团队协作单步',
+  schedule: '周期任务',
+}
+const common = {
+  queued: ['queued', '排队中', '等待执行位置或可用资源', '等候开始，或到原记录停止'],
+  budget: ['budget', '等待预算', '本次请求未获得足够额度', '到秘书简报核对额度和恢复条件'],
+  uncertain: ['uncertain', '待核对回执', '外部调用结果或用量不明', '先核对服务回执，避免重复执行'],
+  failed: ['failed', '执行失败', '本次尝试未完成', '到原记录查看原因，再决定是否重试'],
+}
+const duty = {
+  ...common,
+  running: ['running', '执行中', '', '等待本次回执'],
+  calling: ['running', '请求模型中', '', '等待模型回执'],
+  designing: ['running', '制作封面中', '', '等待设计结果'],
+  needsInput: ['help', '待补资料', '本次工作需要补充输入', '到原记录核对需求并补充资料'],
+  done: ['done', '本次执行已完成', '', '查看原任务的结果和验收状态'],
+  cancelled: ['stopped', '已取消', '', '查看值班记录'],
+}
+const harness = {
+  ...common,
+  thinking: ['running', '选择下一步', '', '等待本轮决定'],
+  running: ['running', '执行工具中', '', '等待工具结果'],
+  waiting: ['waiting', '等待协作', '正在等待同事回信', '到员工后台查看分工与回复'],
+  approval: [
+    'approval',
+    '等待工具确认',
+    '需要本次调用的单独授权',
+    '到员工后台核对接收方和参数，再批准或拒绝',
+  ],
+  help: ['help', '已求助', '本项无法继续', '到员工后台核对原因，必要时另行授权'],
+  done: ['done', '已交稿', '', '到员工后台查看交付'],
+  superseded: ['history', '此分项已改派', '原回信保留供追溯', '到员工后台查看最新分工'],
+  reported: ['history', '根单已结束', '本项曾求助', '到员工后台查看处理结果'],
+  stopped: ['stopped', '已停止', '', '到员工后台查看记录'],
+}
+const count = (n) => Number.isSafeInteger(n) && n >= 0
+
+export function describeWork(source, row) {
+  const { id, owner, kind, status, updated } = row
+  const order = source === 'harness'
+  const states = order ? harness : duty
+  check(
+    code(id) &&
+      code(owner) &&
+      count(updated) &&
+      Object.hasOwn(states, status) &&
+      (order ? kind === 'harness' && code(row.root) : Object.hasOwn(labels, kind)),
+    '工作状态无法核对。',
+  )
+  const [state, step, reason, next] = states[status]
+  const item = {
+    source,
+    id,
+    root: order ? row.root : id,
+    owner,
+    kind,
+    state,
+    step,
+    reason,
+    next,
+    updated,
+  }
+  if (!order) {
+    item.label = labels[kind]
+    if (code(row.target)) item.target = row.target
+    return item
+  }
+  const origin = row.origin
+  item.label = row.engine === 'local' ? '本地演练' : '自主派工'
+  if (validWorkOrigin(origin)) {
+    item.origin = { kind: origin.kind, id: origin.id }
+    item.label = workOrigins[origin.kind] + '转自主派工'
+  }
+  if (row.root !== id) item.label += ' · 分项'
+  if (count(row.limit) && row.limit && count(row.used))
+    item.progress =
+      '整单 ' +
+      row.used +
+      ' / ' +
+      row.limit +
+      ' 轮' +
+      (row.root !== id && count(row.attempts) ? ' · 本项 ' + row.attempts + ' 轮' : '')
+  if (status === 'waiting' && count(row.waiting) && row.waiting)
+    item.reason = '还有 ' + row.waiting + ' 项协作等待回信'
+  return item
+}
+
+const active = (state) => (['done', 'stopped', 'failed', 'history'].includes(state) ? 0 : 1)
+const cmp = (a, b) => (a === b ? 0 : a < b ? -1 : 1)
+// Keep the SQL seek order byte-for-byte. IDs are ASCII, not locale sorted.
+export const compareWork = (a, b) =>
+  active(b.state) - active(a.state) ||
+  b.updated - a.updated ||
+  cmp(a.id, b.id) ||
+  cmp(a.source, b.source)
+export const workPosition = (row) => ({
+  active: active(row.state),
+  updated: row.updated,
+  id: row.id,
+})

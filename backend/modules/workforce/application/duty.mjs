@@ -2,6 +2,7 @@ import { openSchedule } from './schedule.mjs'
 import { openTeams } from './teams.mjs'
 import { openDispatch } from './dispatch.mjs'
 import { openHistory } from './history.mjs'
+import { openWorkStatus } from './work-status.mjs'
 import { preferenceOf, preferenceDigest, verifyPreference, withSession } from './session-grant.mjs'
 import { createHash } from 'node:crypto'
 import { generate } from '../../../application/generation.mjs'
@@ -481,5 +482,11 @@ export function openDuty({
       )
     }
   }
-  return { request, close, tick: schedule.tick, beginTurn }
+  return {
+    request,
+    close,
+    tick: schedule.tick,
+    beginTurn,
+    ...openWorkStatus(ledger, changes, digest),
+  }
 }

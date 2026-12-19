@@ -5,7 +5,7 @@ import { ended, sessionOf, sessionCapacity, rootOf, find, event } from '../domai
 
 // Mutations commit synchronously. Scripted receipts may queue before reading
 // any work orders. Previewing an already chosen snapshot can await I/O.
-export function workOrders({ store, sessions, runtime, snapshot, policy, available }) {
+export function workOrders({ store, sessions, runtime, snapshot, policy, available, readStatus }) {
   function persist(key, state) {
     check(
       Buffer.byteLength(JSON.stringify(state)) < 12 * 1024 * 1024,
@@ -19,6 +19,7 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
     const d = raw?.op === 'submit' || raw?.op === 'restrict' ? structuredClone(raw) : raw
     check(typeof d?.client === 'string' && /^[0-9a-f]{48}$/.test(d.client) && code(d.company))
     const key = JSON.stringify([d.client, d.company])
+    if (d.op === 'workStatus') return readStatus(key, d)
     const space = spaceOf(key)
     if (['experience', 'remember', 'forget'].includes(d.op))
       return experienceCommand({ store, runtime, key, space, d })

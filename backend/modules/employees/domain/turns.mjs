@@ -22,8 +22,9 @@ export const granted = (state, task) =>
 export const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 export const find = (state, id) => state?.tasks.find((t) => t.id === id)
 export const current = (state, task) => state.employees.find((e) => e.id === task.owner)
-export const authorized = (state, task) =>
-  hash([
+export function authorized(state, task) {
+  const root = rootOf(state, task)
+  return hash([
     state.company,
     current(state, task),
     task.id,
@@ -33,8 +34,10 @@ export const authorized = (state, task) =>
     task.engine,
     task.goal,
     task.source,
-    ...(rootOf(state, task)?.experience ?? []),
+    ...(root?.experience ?? []),
+    ...(root?.origin ? [{ origin: root.origin }] : []),
   ])
+}
 export const signature = (state, task, tool, { id, name, args }) =>
   hash([authorized(state, task), tool, id, name, args])
 const active = new Set(['queued', 'thinking', 'running', 'waiting', 'approval'])

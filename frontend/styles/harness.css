@@ -413,3 +413,74 @@
   overflow: auto;
   font-size: 13px;
 }
+
+.hr-status,
+.hr-status-page {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hr-status-picker,
+.hr-status-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-status-picker button {
+  color: #245741;
+  border-radius: 8px;
+  border: 1px solid #c8d6c8;
+  background: #fff;
+  padding: 6px 10px;
+}
+.hr-status-picker button[aria-expanded='true'] {
+  background: #e6efe4;
+}
+.hr-status select {
+  max-width: 17em;
+}
+.hr-status h3 {
+  color: #234b3d;
+  font-size: 16px;
+  margin: 0;
+}
+.hr-status > .hr-meta {
+  margin: 8px 0;
+}
+.hr-status-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.hr-status-list > li {
+  list-style: none;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dce5db;
+  background: #f8faf6;
+  border-radius: 12px;
+  color: #324a40;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.hr-status-list p {
+  margin: 5px 0;
+}
+.hr-status-next {
+  color: #265640;
+  font-weight: 550;
+}
+.hr-status-list .hr-tag.budget,
+.hr-status-list .hr-tag.failed {
+  color: #853922;
+  background: #ffe5db;
+}
+.hr-session-note .hr-status {
+  margin: 8px 0;
+  padding: 10px;
+}
+.hr-session-note .hr-status-list {
+  max-height: 22em;
+  overflow: auto;
+}

@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
+import { indexWorkStatus, workStatusPage } from './work-status.mjs'
 
 // Build the same projection from pre-upgrade rows and from OLD / NEW in triggers.
 // A charge contributes once to the company and once to its non-empty target.
@@ -113,6 +114,7 @@ export function openLedger(path) {
     CREATE INDEX IF NOT EXISTS duty_delivery ON runs(space,id) WHERE result IS NOT NULL;
     CREATE INDEX IF NOT EXISTS duty_interrupted ON runs(json_extract(receipt,'$.status'))
       WHERE ticket IS NULL AND json_extract(receipt,'$.status')='calling' AND json_extract(receipt,'$.harness')=1;`)
+    indexWorkStatus(db)
     initializeBudget(db)
     db.exec('COMMIT')
   } catch (error) {
@@ -193,6 +195,7 @@ export function openLedger(path) {
     db,
     one,
     receipt: (space, id) => getReceipt.get(space, id),
+    workStatusPage: workStatusPage(db),
     historyPage(space, beforeId, count) {
       if (beforeId === undefined) return first.iterate(space, count)
       const before = anchor.get(space, beforeId)

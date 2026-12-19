@@ -43,6 +43,7 @@ export type ModuleProps = {
   openStaff: (id: string) => void
   openBudget: () => void
   navigate?: (module: number) => void
+  openWork?: (root: string) => void
   canWrite?: () => boolean
   importSnapshot?: (raw: string, onImported?: (company: Company) => void) => string | undefined
   partners?: { id: string; name: string }[]

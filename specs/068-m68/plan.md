@@ -61,3 +61,7 @@
 ## 个人经验与决策循环
 
 [调度器](../../backend/modules/employees/application/scheduler.mjs)在连续三条同名工具错误摘要相同时进入求助，避免模型无效重复。新观察打断计数。每个员工继续占用同一决策位置。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+
+## 与 M76 工作状态的关系
+
+从会话摘要主动展开本人工作状态。两类执行仍共用同一员工决策位置，等待时释放。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/employees/views/SessionNotice.tsx)与[复验用例](../../tests/unified-sessions.test.mjs)。

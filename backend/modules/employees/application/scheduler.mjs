@@ -17,6 +17,7 @@ import {
 } from '../domain/turns.mjs'
 import { spaceOf } from './sessions.mjs'
 import { trackCalls } from './calls.mjs'
+import { loopIssue, remainingTurns } from './loop-state.mjs'
 import { planWork } from './plan-work.mjs'
 import { unfinishedPlan } from './plan-journal.mjs'
 const changed = '员工、权限或授权资料已变化，请重新核对。'
@@ -149,19 +150,10 @@ export function create68({
       complete(state, task, changed)
       return save(key, state)
     }
-    // Count durable observations, not retries in this process. A fresh tool
-    // result or colleague reply breaks the sequence even after a restart.
-    if (task.engine === 'model' && task.history.length >= 3) {
-      const last = task.history.at(-1)
-      if (
-        last.type === 'error' &&
-        task.history
-          .slice(-3)
-          .every((e) => e.type === 'error' && e.name === last.name && e.text === last.text)
-      ) {
-        complete(state, task, '连续三次遇到相同的工具错误，请核对授权或调整工作要求。')
-        return save(key, state)
-      }
+    const blocked = loopIssue(task)
+    if (blocked) {
+      complete(state, task, blocked)
+      return save(key, state)
     }
     // Recheck after acquiring the employee. Other work or a scripted speech
     // may have claimed the last session since the order was submitted.
@@ -183,7 +175,8 @@ export function create68({
     }
     // The decision adapter never receives another task, a company snapshot,
     // or previous conversations. Only this task's authorized context travels.
-    const { grants, pins, fingerprint, receipts, experience, ...context } = task
+    const { grants, pins, fingerprint, receipts, experience, origin, ...context } = task
+    if (task.engine === 'model') context.remaining = remainingTurns(state, task)
     const input = structuredClone({ employee: current(state, task), task: context, tools: catalog })
     return launch(
       key,
