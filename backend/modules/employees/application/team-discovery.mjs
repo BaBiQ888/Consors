@@ -74,7 +74,7 @@ function phaseOf(task) {
 
 // Input is already narrowed to one order. Keep hidden branches out of both
 // the employee's observation and the source UI, including their descendants.
-export function visibleWork(company, tasks) {
+export function visibleWork(company, tasks, superseded) {
   if (!tasks.length) return []
   const root = tasks[0].root
   check(
@@ -84,11 +84,13 @@ export function visibleWork(company, tasks) {
   const tree = { company, tasks }
   const hidden = withheldBranches(tasks) ?? new Set()
   // Use the same assignment versions as recovery and the work status view.
-  check(validInvitations(tree, hidden) && validPlans(tree, hidden), unavailable)
+  // A persisted entry projection runs after validation in the same write.
+  // Reuse that revision set without mutating it or skipping withheld parents.
+  if (!superseded) check(validInvitations(tree, hidden) && validPlans(tree, hidden), unavailable)
   const byId = new Map(tasks.map((t) => [t.id, t]))
   return tasks.filter((node) => {
     for (let i = 0; node && i < tasks.length; i++, node = byId.get(node.parent)) {
-      if (hidden.has(node.id)) return false
+      if (hidden.has(node.id) || superseded?.has(node.id)) return false
       if (node.id === root) return !node.parent
     }
     return false

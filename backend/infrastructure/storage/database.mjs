@@ -57,9 +57,14 @@ export function database({ port, state }, importing = false) {
           installed_at timestamptz NOT NULL DEFAULT now())`)
         const current =
           db.prepare('SELECT version FROM consors_migrations WHERE name=?').get(name)?.version ?? 0
-        if (current > version || current < version - 1) throw Error('数据库版本不兼容。')
+        // A full chain supports both a fresh schema and an existing older
+        // one. Legacy single-step callers must still reject a skipped version.
+        const chain = Array.isArray(work)
+        if (current > version || (chain ? work.length !== version : current < version - 1))
+          throw Error('数据库版本不兼容。')
         if (current < version) {
-          if (typeof work()?.then === 'function') throw Error('迁移必须同步执行。')
+          for (const install of chain ? work.slice(current) : [work])
+            if (typeof install()?.then === 'function') throw Error('迁移必须同步执行。')
           db.prepare(
             `INSERT INTO consors_migrations(name,version) VALUES(?,?)
             ON CONFLICT(name) DO UPDATE SET version=excluded.version,installed_at=now()`,

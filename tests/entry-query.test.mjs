@@ -108,7 +108,7 @@ test('M81 来源查询按公司、入口和指定编号隔离，最近八单有�
     assert.notEqual(other.revision, ifRevision)
     assert.deepEqual(other.items, [])
   }
-  assert.equal(p.reads(), 1)
+  assert.equal(p.reads(), 0)
   const single = await p.read({ id: 'r0', ifRevision })
   assert.deepEqual(
     single.items.map((t) => t.id),
@@ -117,7 +117,7 @@ test('M81 来源查询按公司、入口和指定编号隔离，最近八单有�
   assert.equal(single.more, false)
   p.db.remove(key)
   assert.deepEqual((await p.read({ ifRevision })).items, [])
-  assert.equal(p.reads(), 2)
+  assert.equal(p.reads(), 0)
 })
 
 test('M81 分项待审批、待核账时只提示待办和累计用量，不能提前验收', async (t) => {

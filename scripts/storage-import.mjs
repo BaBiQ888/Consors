@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import { lstatSync } from 'node:fs'
 import { schemas } from '../backend/infrastructure/storage/config.mjs'
 import { checkSQLite } from '../backend/infrastructure/storage/sqlite-version.mjs'
+import { workPayloads } from '../backend/modules/employees/adapters/work-payloads.mjs'
+import { restoreReviews } from '../backend/modules/employees/adapters/review-sources.mjs'
+import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
 import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
 import { installDutyPostgres } from '../backend/modules/workforce/persistence/postgres.mjs'
 import { installOrganizationPostgres } from '../backend/modules/organization/persistence/schema.mjs'
@@ -109,15 +112,47 @@ function copyTable(source, target, table) {
   return count
 }
 
+// A matching row count cannot prove that compressed bodies, task references
+// and their spaces still agree. Read back one target snapshot at a time inside
+// the import transaction. Never open a runtime or advance a pending action.
+function verifyEmployeePayloads(source, db) {
+  const snapshots = source.prepare('SELECT scope,body FROM m72_state ORDER BY rowid')
+  const target = db.prepare('SELECT body FROM m72_state WHERE scope=?')
+  const payloads = workPayloads(db)
+  let used = 0
+  try {
+    for (const { scope, body } of snapshots.iterate()) {
+      if (target.get(scope)?.body !== body) throw Error()
+      const pair = JSON.parse(scope)
+      const snapshot = JSON.parse(body)
+      if (!Array.isArray(pair) || pair.length !== 2 || JSON.stringify(pair) !== scope ||
+          !pair.every((id) => typeof id === 'string' && id) || snapshot.company !== pair[1])
+        throw Error()
+      used += payloads.restore(spaceOf(scope), snapshot)
+      restoreReviews(snapshot.tasks)
+    }
+    if (db.prepare('SELECT count(*) AS n FROM employee_work_payloads').get().n !== used)
+      throw Error()
+  } catch {
+    throw Error('员工工作正文或引用核验失败，请核对完整备份。')
+  }
+}
+
 function copyDomain(source, db, domain) {
-  const [install, tables] = layout[domain]
-  checkSQLite(source)
+  const [install, base] = layout[domain]
   source.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN')
+  const employees = domain === 'employees'
+  checkSQLite(source, employees ? 2 : 1)
+  const split = employees && source.prepare('PRAGMA user_version').get().user_version === 2
+  const tables = split ? [...base, 'employee_work_payloads'] : base
+  // Only the employee v2 layout has this derived table. Require its presence
+  // in the backup, but rebuild from validated work orders at service startup.
+  const expected = split ? [...tables, 'employee_entry_index'] : tables
   const actual = source
     .prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")
     .all()
-  if (actual.length !== tables.length || actual.some(({ name }) => !tables.includes(name)))
-    throw Error('请先将源库升级至完整 M79 格式。')
+  if (actual.length !== expected.length || actual.some(({ name }) => !expected.includes(name)))
+    throw Error('源库表与版本不符，请核对完整备份及存储格式。')
   if (
     source.prepare('PRAGMA quick_check').get().quick_check !== 'ok' ||
     source.prepare('PRAGMA foreign_key_check').get()
@@ -134,6 +169,7 @@ function copyDomain(source, db, domain) {
   install(db)
   let rows = 0
   for (const name of tables) rows += copyTable(source, db, name)
+  if (employees) verifyEmployeePayloads(source, db)
   return { domain, tables: tables.length, rows }
 }
 

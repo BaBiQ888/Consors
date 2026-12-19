@@ -81,91 +81,112 @@ function readDirectory(db, scope) {
     book.pages = []
     byId.set(book.id, book.pages)
   }
+  // Both this query and the body lookup are bounded. Avoid a live SQLite
+  // iterator retaining a statement across JS allocation or validation.
   for (const { book, ...page } of db
     .prepare(
       'SELECT book,version,time,action FROM workspace_pages WHERE scope=? ORDER BY book DESC,version DESC LIMIT ?',
     )
-    .iterate(scope, quota.spaces * quota.versions + 1)) {
+    .all(scope, quota.spaces * quota.versions + 1)) {
     byId.get(book).push(page)
   }
   return { schema: 1, books }
 }
 
-function readPage(db, scope, book, version) {
+function readPage(db, scope, book, version, verified) {
   const args = [scope, book, version.version]
   const row = db
-    .prepare(
-      `SELECT program,bytes,content FROM workspace_pages p
-      LEFT JOIN workspace_blobs b ON b.scope=p.scope AND b.digest=p.program
-      WHERE p.scope=? AND book=? AND version=?`,
-    )
+    .prepare('SELECT program,bytes FROM workspace_pages WHERE scope=? AND book=? AND version=?')
     .get(...args)
-  const files = []
-  for (const { name, kind, run, digest: hash, content: text } of db
+  const refs = db
     .prepare(
-      `SELECT name,kind,run,digest,content FROM workspace_files JOIN workspace_blobs USING(scope,digest)
-       WHERE scope=? AND book=? AND version=? ORDER BY position`,
+      `SELECT name,kind,run,digest FROM workspace_files
+       WHERE scope=? AND book=? AND version=? ORDER BY position LIMIT ?`,
     )
-    .iterate(...args)) {
-    if (digest(text) !== hash) throw Error()
-    files.push({ name, text, kind, run })
+    .all(...args, quota.files + 1)
+  if (!row || refs.length > quota.files) throw Error()
+
+  // Bind only the selected page's references. Even when a script and several
+  // files share a body, each named file still goes through page validation.
+  const hashes = new Set(refs.map((ref) => ref.digest))
+  if (row.program !== null) hashes.add(row.program)
+  const bodies = new Map()
+  if (hashes.size) {
+    const slots = Array(hashes.size).fill('?').join(',')
+    for (const { digest: hash, content } of db
+      .prepare(`SELECT digest,content FROM workspace_blobs WHERE scope=? AND digest IN (${slots})`)
+      .all(scope, ...hashes)) {
+      if (digest(content) !== hash) throw Error()
+      bodies.set(hash, content)
+      verified.set(content, hash)
+    }
+    if (bodies.size !== hashes.size) throw Error()
   }
-  if (row.program !== null && (!row.content || digest(row.content) !== row.program)) throw Error()
-  const page = { ...version, program: row.program === null ? null : JSON.parse(row.content), files }
+  const files = refs.map(({ name, kind, run, digest }) => ({ name, text: bodies.get(digest), kind, run }))
+  const program = row.program === null ? null : JSON.parse(bodies.get(row.program))
+  const page = { ...version, program, files }
   if (size(page) !== row.bytes) throw Error()
   return page
 }
 
-function append(db, scope, book, page) {
-  const { version, time, action, program, files } = page
+function pageWriter(db, scope, verified) {
   const blob = db.prepare(
     'INSERT INTO workspace_blobs VALUES(?,?,?) ON CONFLICT(scope,digest) DO NOTHING',
   )
   const matches = db.prepare(
     'SELECT 1 FROM workspace_blobs WHERE scope=? AND digest=? AND content=?',
   )
+  const insert = db.prepare('INSERT INTO workspace_pages VALUES(?,?,?,?,?,?,?)')
+  const file = db.prepare('INSERT INTO workspace_files VALUES(?,?,?,?,?,?,?,?)')
   function store(text) {
+    // Matching the full string avoids hashing and rebinding unchanged bytes.
+    // This transaction appends every new reference before pruning old pages.
+    const existing = verified.get(text)
+    if (existing !== undefined) return existing
     const hash = digest(text)
     if (!blob.run(scope, hash, text).changes && !matches.get(scope, hash, text))
       throw new WorkspaceError('工作区存档无法验证，已保留原数据。')
+    verified.set(text, hash)
     return hash
   }
-  db.prepare('INSERT INTO workspace_pages VALUES(?,?,?,?,?,?,?)').run(
-    scope,
-    book,
-    version,
-    time,
-    action,
-    size(page),
-    program === null ? null : store(JSON.stringify(program)),
-  )
-  if (!files.length) return
-  const file = db.prepare('INSERT INTO workspace_files VALUES(?,?,?,?,?,?,?,?)')
-  files.forEach(({ name, kind, run, text }, position) => {
-    file.run(scope, book, version, position, name, kind, run, store(text))
-  })
+  return function append(book, page) {
+    const { version, time, action, program, files } = page
+    insert.run(
+      scope,
+      book,
+      version,
+      time,
+      action,
+      size(page),
+      program === null ? null : store(JSON.stringify(program)),
+    )
+    files.forEach(({ name, kind, run, text }, position) => {
+      file.run(scope, book, version, position, name, kind, run, store(text))
+    })
+  }
 }
 
-function insertBook(db, scope, book) {
+function insertBook(db, scope, book, append) {
   db.prepare(
     `INSERT INTO workspace_books
       SELECT ?,?,?,coalesce(max(position)+1,0) FROM workspace_books WHERE scope=?`,
   ).run(scope, book.id, book.name, scope)
-  for (const page of book.pages) append(db, scope, book.id, page)
+  for (const page of book.pages) append(book.id, page)
 }
 
-function persist(db, scope, all, command, previous) {
+function persist(db, scope, all, command, previous, verified) {
+  const append = pageWriter(db, scope, verified)
   if (!previous) {
     db.prepare('INSERT INTO workspace_scopes VALUES(?,0)').run(scope)
-    for (const book of all.books) insertBook(db, scope, book)
+    for (const book of all.books) insertBook(db, scope, book, append)
   } else {
     const book = all.books.find((b) => b.id === command.id)
     if (!book) {
       db.prepare('DELETE FROM workspace_books WHERE scope=? AND book=?').run(scope, command.id)
     } else if (command.action === 'create') {
-      insertBook(db, scope, book)
+      insertBook(db, scope, book, append)
     } else {
-      append(db, scope, book.id, book.pages[0])
+      append(book.id, book.pages[0])
       db.prepare('DELETE FROM workspace_pages WHERE scope=? AND book=? AND version<?').run(
         scope,
         book.id,
@@ -197,11 +218,13 @@ export function accessWorkspace(db, scope, command, signal) {
   const raw = old
     ? db.prepare('SELECT body FROM workspace_legacy WHERE scope=?').get(scope).body
     : null
+  // Transaction-local only. Bounded by one selected page or one legacy archive.
+  const verified = new Map()
   let all, view
   try {
     all = previous ? readDirectory(db, scope) : parseArchive(raw)
     view = previous
-      ? applyDirectory(all, command, (book, version) => readPage(db, scope, book, version))
+      ? applyDirectory(all, command, (book, version) => readPage(db, scope, book, version, verified))
       : apply(all, command)
   } catch (error) {
     if (error.code === 'ERR_SQLITE_ERROR') throw error
@@ -210,7 +233,7 @@ export function accessWorkspace(db, scope, command, signal) {
     throw new WorkspaceError(error.message || '工作区存档无法验证，已保留原数据。')
   }
   if (write || old) {
-    const bytes = persist(db, scope, all, command, previous)
+    const bytes = persist(db, scope, all, command, previous, verified)
     const delta = bytes - (previous?.bytes ?? old?.bytes ?? 0)
     const { bytes: total } = db
       .prepare('UPDATE workspace_meter SET bytes=bytes+? WHERE id=1 RETURNING bytes')

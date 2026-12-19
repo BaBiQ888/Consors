@@ -1,10 +1,12 @@
+import { initializePayloads } from './work-payloads.mjs'
+import { initializeEntryIndex } from './entry-index.mjs'
 import { employeeRows } from './employee-rows.mjs'
 
 // All driver calls for one store use a pinned connection. The migration and
 // startup recovery have separate transactions so a new schema can be retried.
 export function migrateEmployees(db) {
   if (db?.dialect !== 'postgres') throw Error('员工数据库适配器无效。')
-  db.migrate('employees', 1, () => {
+  function initial() {
     db.exec(`
       CREATE TABLE m72_state(
         scope TEXT COLLATE "C" PRIMARY KEY, body TEXT NOT NULL,
@@ -105,7 +107,14 @@ export function migrateEmployees(db) {
       CREATE INDEX employee_work_owner ON employee_work_status(space,owner,closed,reverse_time,id);
       CREATE INDEX employee_work_root ON employee_work_status(space,root);
     `)
-  })
+  }
+  db.migrate('employees', 2, [
+    initial,
+    () => {
+      initializePayloads(db)
+      initializeEntryIndex(db)
+    },
+  ])
 }
 
 // Unlike SQLite, a PostgreSQL savepoint requires an open transaction. At

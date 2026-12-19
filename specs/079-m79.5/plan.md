@@ -16,7 +16,7 @@
 
 | 域 | SQLite 文件 | PostgreSQL schema | 持久化规则 |
 | --- | --- | --- | --- |
-| 员工 | harness.sqlite | consors_employees | [9 张表](../../docs/architecture/employee-postgres.md)按空间和员工唯一，版本变更与记忆内容原子提交 |
+| 员工 | harness.sqlite | consors_employees | [M85 升级后 11 张表](../../docs/architecture/employee-postgres.md)按空间和员工唯一，版本变更与记忆内容原子提交 |
 | 值班 | duty.sqlite | consors_duty | [5 张基础表与 3 张投影表](../../docs/architecture/duty-postgres.md)维护费用与 512 条增量窗口。批量读取每页至多 128 条 |
 | 内置同步 | cloud.sqlite | consors_cloud | [25 张表](../../docs/architecture/organization-postgres.md)覆盖组织权限、租约、付款事件及账号快照 |
 | 独立同步 | hosted.sqlite | consors_hosted | 相同结构，单独身份和数据，独立进程只开放同步站功能 |

@@ -1,6 +1,10 @@
-# Consors 0.87 · 从入口到数据落点
+# Consors 0.90 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M84 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M85 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M85 存储与运行性能治理
+
+[模块设计](../specs/085-m85/plan.md)连接[工作正文](architecture/work-payloads.md)、[入口索引](architecture/entry-index.md)、[工作区文件](architecture/file-storage.md)、[迁移与恢复](architecture/storage-migration.md)和[负载测量](architecture/storage-probe.md)。员工继续使用原执行与授权契约。
 
 ## M84 事件驱动与自主唤醒
 

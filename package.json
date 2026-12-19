@@ -1,6 +1,6 @@
 {
   "name": "consors",
-  "version": "0.89.0",
+  "version": "0.90.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,6 +18,7 @@
     "check:agents": "node scripts/check-agents.mjs",
     "check:workflow": "node scripts/check-workflow.mjs",
     "check:aftercare": "node scripts/check-aftercare.mjs",
+    "check:work-storage": "node --expose-gc scripts/check-work-storage.mjs",
     "check:sessions": "node --expose-gc scripts/check-sessions.mjs",
     "check:harness": "node scripts/check-harness.mjs",
     "check:delivery": "node scripts/check-delivery.mjs",

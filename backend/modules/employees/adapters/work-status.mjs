@@ -140,6 +140,11 @@ export function workStatusRows(db) {
       .slice(1)
       .map((key) => key + '=excluded.' + key)
       .join(',')}`)
+  // Progress does not move the employee or root. Avoid rewriting the
+  // root lookup index for every decision, observation and timer change.
+  const progress = fields.slice(3)
+  const advance = db.prepare(`UPDATE employee_work_status SET
+    ${progress.map((key) => key + '=?').join(',')} WHERE space=? AND id=?`)
   const remove = db.prepare('DELETE FROM employee_work_status WHERE space=? AND id=?')
   // Most source views have no matching order. Check the small, committed
   // work projection before hydrating any company snapshot or session.
@@ -161,7 +166,9 @@ export function workStatusRows(db) {
       const previous = old.get(row.id)
       old.delete(row.id)
       if (previous && fields.every((field) => previous[field] === row[field])) continue
-      write.run(space, ...fields.map((field) => row[field]))
+      if (previous && previous.owner === row.owner && previous.root === row.root)
+        advance.run(...progress.map((field) => row[field]), space, row.id)
+      else write.run(space, ...fields.map((field) => row[field]))
     }
     for (const key of old.keys()) remove.run(space, key)
   }

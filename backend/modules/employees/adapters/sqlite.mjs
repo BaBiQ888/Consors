@@ -3,6 +3,8 @@ import { initializeSessionSqlite } from './sessions.mjs'
 import { initializeExperienceSqlite } from './experience.mjs'
 import { initializeMemorySqlite } from './memory.mjs'
 import { initializeWorkStatusSqlite } from './work-status.mjs'
+import { initializePayloads } from './work-payloads.mjs'
+import { initializeEntryIndex } from './entry-index.mjs'
 import { employeeRows } from './employee-rows.mjs'
 import { closeSync, lstatSync, openSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -27,7 +29,7 @@ function openFile(path) {
 export function openSqlite(path, initialize) {
   const db = openFile(path)
   try {
-    checkSQLite(db)
+    checkSQLite(db, 2)
     db.exec(`PRAGMA trusted_schema=OFF;
       PRAGMA foreign_keys=ON;
       PRAGMA locking_mode=EXCLUSIVE;
@@ -45,6 +47,8 @@ export function openSqlite(path, initialize) {
     initializeExperienceSqlite(db)
     initializeMemorySqlite(db)
     initializeWorkStatusSqlite(db)
+    initializePayloads(db)
+    initializeEntryIndex(db)
 
     function atomic(work) {
       db.exec('SAVEPOINT employee_update')
@@ -57,7 +61,7 @@ export function openSqlite(path, initialize) {
         throw error
       }
     }
-    markSQLite(db)
+    markSQLite(db, 2)
     const repository = initialize(employeeRows(db, atomic))
     db.exec('COMMIT')
     return repository

@@ -81,22 +81,26 @@ function wakeSummary(visible) {
   }
 }
 
-function summary(key, root, group, open, company) {
+function summary(key, root, group, open, company, superseded) {
   const visible = group.some((t) => t.wake || t.lastWake || t.history?.[0]?.name === 'invite_work')
-    ? visibleWork(company, group)
+    ? visibleWork(company, group, superseded)
     : []
   const invitations = invitationSummary(visible)
   const { first, wake, lastWake } = wakeSummary(visible)
   const { id, owner, phase, goal, created, origin, limit, continuedBy, review } = root
   let used = 0
-  let updated = Math.max(root.updated, review?.at ?? 0)
+  let updated = review?.at ?? 0
   const usage = { input: 0, output: 0, unknown: 0 }
   for (const task of group) {
-    used += task.attempts
-    updated = Math.max(updated, task.updated)
+    used += task.attempts ?? 0
+    updated = Math.max(updated, task.updated ?? task.created ?? 0)
     for (const field of Object.keys(usage)) {
-      usage[field] += task.usage[field]
-      check(Number.isSafeInteger(usage[field]), '请核对工作用量。')
+      const n = task.usage[field]
+      check(Number.isSafeInteger(n) && n >= 0, '请核对工作用量。')
+      // Individually valid receipts in old work can overflow only in sum.
+      // Keep their source unreadable without preventing other work or startup.
+      if (usage[field] > Number.MAX_SAFE_INTEGER - n) return { id, origin, usageOverflow: true }
+      usage[field] += n
     }
   }
 
@@ -152,6 +156,19 @@ function summary(key, root, group, open, company) {
   }
 }
 
+// Build the same public cards at commit as in the legacy snapshot reader.
+// Work and branches stay in admission order even if their timestamps tie.
+export function* entryCards(key, tasks, superseded) {
+  const roots = tasks.filter((task) => task.origin && sameEntry(task, task.origin))
+  if (!roots.length) return
+  const [, company] = JSON.parse(key)
+  const groups = new Map(roots.map((root) => [root.id, []]))
+  for (const task of tasks) groups.get(task.root)?.push(task)
+  const open = openDeliveryRoots(tasks)
+  for (const root of roots)
+    yield summary(key, root, groups.get(root.id), open.has(root.id), company, superseded)
+}
+
 export function readEntry(store, key, d) {
   const { origin, id, ifRevision } = d
   check(
@@ -168,6 +185,13 @@ export function readEntry(store, key, d) {
   const revision = hash(['entry', 1, key, origin.kind, origin.id, origin.topic, id, stamp])
   const header = { version: 1, revision }
   if (revision === ifRevision) return { ...header, unchanged: true }
+  function render({ items, more }) {
+    check(!items.some((item) => item.usageOverflow), '请核对工作用量。')
+    return { ...header, items, more }
+  }
+  if (store.entryPage) return render(store.entryPage(key, origin, id))
+
+  // Compatibility for repositories without an indexed projection.
   if (store.hasEntry?.(key, origin, id) === false) return { ...header, items: [], more: false }
 
   // Roots append in admission order. Only hydrate a changed company with a
@@ -181,5 +205,5 @@ export function readEntry(store, key, d) {
   const items = page.map((root) =>
     summary(key, root, groups.get(root.id), open.has(root.id), d.company),
   )
-  return { ...header, items, more: roots.length > page.length }
+  return render({ items, more: roots.length > page.length })
 }

@@ -27,7 +27,19 @@ const task = (id, fields = {}) => ({
 
 // The integration runner injects an isolated PostgreSQL database in a worker.
 export async function verifyEmployee(database) {
-  migrateEmployees(database)
+  // Start with the exact previous employee schema, including a live row.
+  // A failed second step must roll back its DDL and leave v1 reopenable.
+  migrateEmployees({
+    ...database,
+    migrate(name, version, steps) {
+      assert.equal(version, 2)
+      database.migrate(name, 1, steps[0])
+    },
+  })
+  const employeeVersion = () => database.prepare(
+    "SELECT version FROM consors_migrations WHERE name='employees'",
+  ).get().version
+  assert.equal(employeeVersion(), 1)
   // Reopening the schema must retain the old inline snapshot. Startup must
   // reconcile interrupted model calls without submitting the request again.
   database.prepare('INSERT INTO m72_state(scope,body) VALUES(?,?)').run(
@@ -38,6 +50,19 @@ export async function verifyEmployee(database) {
       tasks: [task('interrupted', { phase: 'thinking', session: initial.id })],
     }),
   )
+  assert.throws(() => migrateEmployees({
+    ...database,
+    exec(sql) {
+      database.exec(sql)
+      if (sql.includes('employee_entry_index')) throw Error('中断升级')
+    },
+  }), /中断升级/)
+  assert.equal(employeeVersion(), 1)
+  assert.equal(database.prepare("SELECT to_regclass('employee_work_payloads') AS name").get().name, null)
+  assert.equal(database.prepare('SELECT count(*) AS n FROM m72_state').get().n, 1)
+  migrateEmployees(database)
+  assert.equal(employeeVersion(), 2)
+  assert.throws(() => database.migrate('employees', 1, () => {}), /版本/)
   const store = open72(undefined, database)
   try {
     assert.deepEqual(store.keys(), [key])

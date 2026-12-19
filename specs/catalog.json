@@ -2704,7 +2704,6 @@
         "backend/modules/runtime/commands.mjs",
         "backend/modules/employees/application/commands.mjs",
         "backend/modules/employees/application/entry.mjs",
-        "backend/modules/employees/adapters/work-status.mjs",
         "backend/modules/employees/adapters/models.mjs",
         "backend/modules/workforce/application/duty.mjs",
         "backend/modules/workforce/application/recurring.mjs"
@@ -2935,6 +2934,62 @@
         "A128",
         "A129",
         "A130"
+      ]
+    },
+    "M85": {
+      "domain": "平台基础设施",
+      "related": [
+        "M50",
+        "M68",
+        "M72",
+        "M74",
+        "M76",
+        "M78",
+        "M79",
+        "M79.5",
+        "M80",
+        "M81",
+        "M82",
+        "M83",
+        "M84"
+      ],
+      "story": "我希望工作记录和附件增长后，查看当前进度仍然轻量。升级服务或恢复备份后，员工能沿用原来的会话和已核对的历史继续工作。",
+      "boundary": "平台按空间维护正文、文件引用和可重建的来源索引。存储优化不变更员工决策、授权、预算、会话和返回协议。先停服备份，再迁移并核对。短时专项负载只说明当前样本。",
+      "title": "存储与运行性能治理",
+      "folder": "specs/085-m85/",
+      "scope": "正文与文件引用、来源索引、有界读取、迁移与同量测量",
+      "state": "部分验证",
+      "files": [
+        "backend/modules/employees/application/recovery.mjs",
+        "backend/modules/employees/adapters/employee-rows.mjs",
+        "backend/modules/employees/adapters/work-payloads.mjs",
+        "backend/modules/employees/adapters/entry-index.mjs",
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/adapters/sqlite.mjs",
+        "backend/modules/employees/adapters/postgres.mjs",
+        "backend/modules/employees/application/entry.mjs",
+        "backend/modules/employees/application/team-discovery.mjs",
+        "backend/modules/tools/workspace-store.mjs",
+        "scripts/storage-import.mjs",
+        "backend/infrastructure/storage/sqlite-version.mjs",
+        "backend/infrastructure/storage/database.mjs",
+        "scripts/check-work-storage.mjs",
+        "backend/modules/employees/adapters/review-sources.mjs"
+      ],
+      "tests": [
+        "tests/work-payloads.test.mjs",
+        "tests/entry-index.test.mjs",
+        "tests/file-storage.test.mjs",
+        "tests/storage-migration.test.mjs",
+        "tests/storage-recovery.test.mjs",
+        "tests/postgres.test.mjs",
+        "tests/entry-query.test.mjs",
+        "tests/work-status-harness.test.mjs"
+      ],
+      "criteria": [
+        "A131",
+        "A132",
+        "A133"
       ]
     }
   },
@@ -4108,6 +4163,33 @@
       "gap": "原生 PostgreSQL 多进程故障、长期堆占用、外部供应商实账未测",
       "scenario": "重放与恢复",
       "condition": "按工作与订阅版本关联，重复或乱序事件不得追加决策和费用。重启、撤权、到期、积压和在途失联不导致越权重发，验证事件风暴、资源回收及双库一致性"
+    },
+    "A131": {
+      "file": "M85-M85.md",
+      "id": "M85",
+      "state": "本机通过",
+      "proof": "[正文存储](../../tests/work-payloads.test.mjs)、[工作区文件](../../tests/file-storage.test.mjs)和[自主工作恢复](../../tests/storage-recovery.test.mjs)验证压缩、版本、回收、同一员工会话、重启补证与撤权。",
+      "gap": "合成文本和受控模型，不代表任意文件分布与实际判断质量",
+      "scenario": "快照与正文",
+      "condition": "分离工作记录中的长材料、交稿、旧稿和历史正文。按空间去重、压缩、校验、回收，恢复后原会话和授权仍生效。文件引用减少重复读取，保留原配额和回退能力"
+    },
+    "A132": {
+      "file": "M85-M85.md",
+      "id": "M85",
+      "state": "本机通过",
+      "proof": "[来源索引](../../tests/entry-index.test.mjs)、[状态分页](../../tests/work-status-harness.test.mjs)和[同数据量对照](../../scripts/check-work-storage.mjs)验证有界查询、执行计划、条件读取、延迟、内存与磁盘。",
+      "gap": "同机短时测量，未覆盖长期并发与真实网络",
+      "scenario": "来源查询与负载",
+      "condition": "状态页和来源页按索引和版本读取，保留来源、议题及工作隔离。按相同数据量记录响应大小、P95、内存、连接、监听器、查询计划和磁盘变化"
+    },
+    "A133": {
+      "file": "M85-M85.md",
+      "id": "M85",
+      "state": "部分验证",
+      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。",
+      "gap": "原生 PostgreSQL 故障切换、生产连接池和长期内存走势待实测",
+      "scenario": "升级与故障恢复",
+      "condition": "验证旧库升级、异常回滚、备份恢复、跨库迁移以及正文损坏时的拒绝行为。检查原生 PostgreSQL 故障恢复及长时间运行表现"
     }
   }
 }

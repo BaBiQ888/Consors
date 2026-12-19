@@ -3,11 +3,13 @@ import { validToolAudit } from '../domain/tool-audit.mjs'
 import { code, pruneRoster, validExperienceRefs, validMemoryRefs } from '../domain/orders.mjs'
 import { checkDeliveries } from '../domain/delivery-review.mjs'
 import { checkContinuations } from '../domain/continuation.mjs'
+import { entryCards } from './entry.mjs'
 import { spaceOf } from './sessions.mjs'
 import { validPlans } from './plan-journal.mjs'
 import { validInvitations } from './invitation-journal.mjs'
 import { openSqlite } from '../adapters/sqlite.mjs'
 import { openEmployeePostgres } from '../adapters/postgres.mjs'
+import { needsPayloadSplit } from '../adapters/work-payloads.mjs'
 import { compactReviews, restoreReviews } from '../adapters/review-sources.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 import { recover as recoverAction } from '../../runtime/kernel.mjs'
@@ -155,6 +157,7 @@ export function open72(path, database) {
   function initialize(db) {
     const { keys, close, sessions, atomic } = db
     const originals = new WeakMap()
+    const legacyText = new WeakSet()
     function read(key, superseded) {
       check(id(key))
       const body = db.read(key)
@@ -177,6 +180,11 @@ export function open72(path, database) {
           state.sessions = sessions.list(space)
           originals.set(state, new Map(state.sessions.map((s) => [s.owner, JSON.stringify(s)])))
         }
+        // Restore order-local fields before resolving shared review sources.
+        // Startup alone may migrate large inline text from an older snapshot.
+        if (superseded && state.payloads === undefined && needsPayloadSplit(state.tasks))
+          legacyText.add(state)
+        db.payloads.restore(space, state, !!superseded)
         restoreReviews(state.tasks)
         return validate(
           key,
@@ -188,23 +196,23 @@ export function open72(path, database) {
         throw Error('员工运行记录无效。请核对本机数据库或恢复备份。')
       }
     }
-    function commit(key, state, migrating) {
+    function commit(key, state, migrating, startup = false) {
       const superseded = new Set()
       validate(key, state, superseded)
       const { removed = [], ...snapshot } = state
       check(Array.isArray(removed) && removed.every(code))
       const space = spaceOf(key)
-      const body = JSON.stringify({
-        ...snapshot,
-        tasks: compactReviews(snapshot.tasks),
-        sessions: null,
-        sessionSchema: 1,
-      })
+      check(!Object.hasOwn(snapshot, 'payloads'))
+      const tasks = compactReviews(snapshot.tasks)
       atomic(() => {
         sessions.save(space, state.sessions, originals.get(state), migrating)
         for (const id of removed) db.markRemoved(space, id)
-        db.write(key, body)
+        // Payload changes, reference removal, the hot snapshot and both
+        // projections commit together. Never mutate the caller's task graph.
+        const parts = db.payloads.save(space, tasks)
+        db.write(key, JSON.stringify({ ...snapshot, ...parts, sessions: null, sessionSchema: 1 }))
         db.workStatus.save(space, state.tasks, superseded)
+        db.entryIndex.save(space, entryCards(key, state.tasks, superseded), startup)
       })
       originals.delete(state)
     }
@@ -235,8 +243,13 @@ export function open72(path, database) {
       // both old inline sessions and 0.74 split sessions atomically.
       const inline = !originals.has(state)
       if (state.removed !== undefined) pruneRoster(state)
-      if (recover(state) || inline || state.removed !== undefined) commit(key, state, inline)
-      else db.workStatus.save(spaceOf(key), state.tasks, superseded)
+      if (recover(state) || inline || state.removed !== undefined || legacyText.has(state))
+        commit(key, state, inline, true)
+      else {
+        const space = spaceOf(key)
+        db.workStatus.save(space, state.tasks, superseded)
+        db.entryIndex.save(space, entryCards(key, state.tasks, superseded), true)
+      }
     }
     return {
       keys,
@@ -244,6 +257,7 @@ export function open72(path, database) {
       write,
       workStatus,
       workStatusRevision,
+      entryPage: (key, origin, order) => db.entryIndex.list(spaceOf(key), origin, order),
       hasEntry: (key, origin, order) => db.workStatus.hasEntry(spaceOf(key), origin, order),
       remove,
       close,

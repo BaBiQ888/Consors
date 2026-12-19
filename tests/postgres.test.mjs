@@ -56,7 +56,8 @@ if (isMainThread) {
   if (domain === 'cloud') {
     const db = database(handle, true)
     try {
-      await (await import('./transfer-storage.mjs')).verifyTransfer(db, workerData.prefix)
+      const { verifyTransfer } = await import('./transfer-storage.mjs')
+      await verifyTransfer(db, workerData.prefix, () => database(handle))
     } finally {
       db.close()
     }

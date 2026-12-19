@@ -1,6 +1,8 @@
 import { sessionRows } from './sessions.mjs'
 import { experienceRows } from './experience.mjs'
 import { memoryRows } from './memory.mjs'
+import { workPayloads } from './work-payloads.mjs'
+import { entryIndex } from './entry-index.mjs'
 import { workStatusRows } from './work-status.mjs'
 
 // The database adapter provides transaction nesting and schema initialization.
@@ -26,6 +28,8 @@ export function employeeRows(db, atomic) {
     experience: experienceRows(db, atomic, wasRemoved),
     memory: memoryRows(db, atomic),
     workStatus: workStatusRows(db),
+    payloads: workPayloads(db),
+    entryIndex: entryIndex(db),
     wasRemoved,
     markRemoved: (space, id) => remember.run(space, id),
     keys,

@@ -24,9 +24,9 @@
 | 验收与采用 | `acceptDelivery` 使用完整交稿的 `deliveryVersion`。采用时重读指定根单，对照已验收状态、来源、员工、目标和正文，再在本地事务中核对业务版本与写权限 |
 | 周期 | `schedule` 按空间与计划编号持久化授权。每次先登记稳定根单号与剩余次数，再内部提交。计划状态使用已有增量账本，初次同步与增量失效仍可返回完整账本 |
 
-[查询服务](../../backend/modules/employees/application/entry.mjs)先读工作修订和[来源摘要](../../backend/modules/employees/adapters/work-status.mjs)。空结果或版本命中跳过正文。候选命中时仍读取该公司有界工作快照，按议题过滤并聚合分项。空间限 32 棵树，每树最多 24 项。结果超过 30,000 字不返回正文与凭证。无分项正文、工具参数、授权或整板快照下发。见[字段与查询成本](../../docs/architecture/entry-query.md)。
+[查询服务](../../backend/modules/employees/application/entry.mjs)先读工作修订。M85 起复用[来源索引](../../docs/architecture/entry-index.md)按空间、来源、议题和可选根单编号读取卡片。空结果或版本命中跳过正文。仅无独立索引的兼容接口在候选命中时读取该公司有界工作快照。空间限 32 棵树，每树最多 24 项。结果超过 30,000 字不返回正文与凭证。无分项正文、工具参数、授权或整板快照下发。见[字段与查询成本](../../docs/architecture/entry-query.md)。
 
-SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks` 私有检查点。按 `(next,rowid)` 每页最多 128 条，未排期的过期快照另行分批清理。沿用员工与工作状态投影，无新表和文件副本。单标签页只记至多 32 个未知接单编号和对应来源，不存稿件或授权。
+SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks` 私有检查点。按 `(next,rowid)` 每页最多 128 条，未排期的过期快照另行分批清理。周期计划沿用员工与工作状态投影。单标签页只记至多 32 个未知接单编号和对应来源，不存稿件或授权。
 
 ## 关键流程与设计取舍
 
