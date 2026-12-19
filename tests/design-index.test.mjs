@@ -123,7 +123,7 @@ test('离线手册 · 会话与服务性能可切换样本并跳转到模块和�
   assert.match(guide().textContent, /965801 B/)
   assert.match(guide().textContent, /docs\/architecture\/unified-sessions\.md/)
   assert.match(guide().textContent, /不自动同步到服务版/)
-  for (const id of ['M2', 'M3', 'M4', 'M16', 'M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M50']) {
+  for (const id of ['M2', 'M3', 'M4', 'M16', 'M68', 'M72', 'M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M50']) {
     guide().querySelector('summary').click()
     const link = [...guide().querySelectorAll('.jump')].find((b) =>
       b.textContent.startsWith(id + ' '),

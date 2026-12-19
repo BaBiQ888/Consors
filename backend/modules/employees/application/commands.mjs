@@ -1,4 +1,5 @@
 import { acceptDelivery } from '../domain/delivery-review.mjs'
+import { memoryCommand } from './memory-commands.mjs'
 import { experienceCommand } from './experience-commands.mjs'
 import { spaceOf } from './sessions.mjs'
 import { check, code, text, admit, pruneRoster, restrictedRoots } from '../domain/orders.mjs'
@@ -23,6 +24,8 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
     const key = JSON.stringify([d.client, d.company])
     if (d.op === 'workStatus') return readStatus(key, d)
     const space = spaceOf(key)
+    if (['memory', 'memoryIndex', 'saveMemory', 'forgetMemory'].includes(d.op))
+      return memoryCommand({ store, runtime, key, space, d })
     if (['experience', 'remember', 'forget'].includes(d.op))
       return experienceCommand({ store, runtime, key, space, d })
     const revision = store.revision?.(key)
@@ -73,7 +76,11 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
     if (submitting) {
       const removed = code(d.id) && store.wasRemoved?.(key, d.id)
       const canRecall = ({ owner, session, id }) => store.experience?.get(space, owner, session, id)
-      if (admit(s, d, { ...policy, canRecall, key }, removed)) persist(key, s)
+      function canReadMemory({ owner, session, revision }) {
+        const index = store.memory?.index(space, owner, session)
+        return index?.revision === revision && index.titles.length > 0
+      }
+      if (admit(s, d, { ...policy, canRecall, canReadMemory, key }, removed)) persist(key, s)
       // The board refresh uses its own revision. Do not preview unrelated
       // approvals or serialize every order just to acknowledge acceptance.
       if (d.op === 'rework') return { accepted: true, id: d.id, reworkOf: d.reworkOf }

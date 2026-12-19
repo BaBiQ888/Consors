@@ -49,11 +49,21 @@ async function desk(t, fixture) {
       }
       assert.equal(url, '/api/harness')
       calls.push(data)
+      if (fixture && data.op === 'memoryIndex')
+        return Response.json({
+          items: data.members.map((m) => ({ ...m, revision: '0'.repeat(32), titles: [] })),
+        })
       if (fixture && ['read', 'submit'].includes(data.op)) {
         if (data.op === 'submit' && data.experience) {
-          const root = board.tasks.at(-1)
-          root.team = data.employees.map((e) => e.id)
-          root.experienceOwners = data.experience.map((g) => g.owner)
+          // The desk follows the new order id. A response containing only
+          // earlier tasks must never display an unrelated delivery.
+          board.tasks.push({
+            ...board.tasks.find((t) => t.owner === data.owner),
+            id: data.id,
+            root: data.id,
+            team: data.employees.map((e) => e.id),
+            experienceOwners: data.experience.map((g) => g.owner),
+          })
         }
         return Response.json(board)
       }
@@ -288,6 +298,7 @@ test('M75 员工模型逐人按需选择，换人撤销确认，派工只发标�
   assert.ok(!JSON.stringify(order).includes(method))
   assert.ok(!JSON.stringify(order).includes('逐行校对后汇总。'))
   await until(() => ui.d.querySelector('.hr-events'))
+  assert.equal(field('选择后台工作单').value, order.id)
   assert.ok(
     ui.d
       .querySelector('.hr-panel details')

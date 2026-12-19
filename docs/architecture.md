@@ -1,6 +1,6 @@
-# Consors 0.82 · 从入口到数据落点
+# Consors 0.83 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M78 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M79 设计](../specs/README.md) · [复验清单](acceptance/README.md)
 
 ## 这次改动从哪里看
 
@@ -17,6 +17,7 @@
 11. [M76 设计](../specs/076-m76/plan.md)串起[值班查询](architecture/work-status-duty.md)、[自主单摘要](architecture/work-status-harness.md)、[工作状态页](architecture/work-status-desk.md)、[授权转派](architecture/work-transfer.md)和[决策循环](architecture/work-loop.md)。参见[0.80 复验](acceptance/M76-M76.md)。
 12. [M77 设计](../specs/077-m77/plan.md)说明补料准入、同一会话下的新单、关联校验与历史状态。操作见[补充资料并续办](M77.md)。
 13. [M78 设计](../specs/078-m78/plan.md)串起[验收与返工界面](architecture/delivery-review-desk.md)、[旧稿工具](architecture/rework-tools.md)和[跨入口状态](architecture/work-status-harness.md)。
+14. [M79 设计](../specs/079-m79/plan.md)说明[员工记忆管理](architecture/memory-desk.md)、[派工目录选择](architecture/memory-choice.md)、[模型读取](architecture/memory-tools.md)和[持久化](architecture/memory-store.md)。
 
 ## 先找到要改的代码
 

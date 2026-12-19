@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M79 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M79.md) | 持久化员工摘要、按需读取与授权撤销，规划后续迭代 | [需求规划](../roadmap/M79-M86.md) · [操作说明](../M79.md) · [复验记录](../acceptance/M79-M79.md) |
 | [M78 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M78.md) | 按稿验收，重新授权返工和旧稿工具，跨入口追溯 | [操作说明](../M78.md) · [复验记录](../acceptance/M78-M78.md) |
 | [M77 提交记录](https://github.com/BaBiQ888/Consors/commits/main/docs/M77.md) | 求助后补料续办，按单重新授权和追溯 | [操作说明](../M77.md) · [复验记录](../acceptance/M77-M77.md) |
 | [5632667](https://github.com/BaBiQ888/Consors/commit/563266728c10333a2c3b57322ee934453962ff8c) | M76 统一工作状态和自主决策，旧任务可重新授权后转派 | [操作说明](../M76.md) · [复验记录](../acceptance/M76-M76.md) |

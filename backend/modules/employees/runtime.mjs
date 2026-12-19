@@ -15,6 +15,7 @@ import { interact70, reply70, tools70 } from './application/messages.mjs'
 import { experienceScope, readExperience } from './application/experience-commands.mjs'
 import { experienceTools, executeExperience } from './application/experience-tools.mjs'
 import { executeRework, reworkTools } from './application/rework-tools.mjs'
+import { executeMemory, memoryTools, readMemory } from './application/memory-tools.mjs'
 import { toolDirectory } from './application/tool-directory.mjs'
 import { decide71 } from './application/planner.mjs'
 import { open72, charge72 } from './application/recovery.mjs'
@@ -58,6 +59,10 @@ export function openHarness({
     { list: (s, t) => tools70(view(s, t), t) },
     { list: reworkTools, execute: executeRework },
     {
+      list: memoryTools,
+      execute: (s, t, call, { space }) => executeMemory(s, t, call, store.memory, space),
+    },
+    {
       list(s, t) {
         if (!store.experience || t.engine !== 'model') return []
         const { allowed, remaining } = experienceScope(s, t)
@@ -76,6 +81,7 @@ export function openHarness({
     transport,
     choose: (input) => decide71({ ...input, modelAdapter }),
     readExperience: (input) => readExperience(store.experience, input),
+    readMemory: (input) => readMemory(store.memory, input),
   })
   const runtime = create68({
     store,

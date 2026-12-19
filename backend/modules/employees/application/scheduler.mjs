@@ -20,6 +20,7 @@ import { trackCalls } from './calls.mjs'
 import { loopIssue, remainingTurns } from './loop-state.mjs'
 import { planWork } from './plan-work.mjs'
 import { unfinishedPlan } from './plan-journal.mjs'
+import { recallMemory } from './memory-tools.mjs'
 import { reworkContext } from './rework-tools.mjs'
 const changed = '员工、权限或授权资料已变化，请重新核对。'
 const invalid = '工具未授权、已变化或参数无效。请查看当前目录，调整方案或请求帮助。'
@@ -106,7 +107,12 @@ export function create68({
       state,
       task,
       (signal) =>
-        execute(state, task, call, { signal, approved: external, current: () => store.read(key) }),
+        execute(state, task, call, {
+          signal,
+          approved: external,
+          current: () => store.read(key),
+          ...(call.name === recallMemory ? { space: spaceOf(key) } : {}),
+        }),
       (fresh, liveTask, value, err, valid) => {
         const enabled = valid && offer(fresh, liveTask, call)
         const retained = enabled && signature(fresh, liveTask, enabled, call) === signed
@@ -182,6 +188,8 @@ export function create68({
       fingerprint,
       receipts,
       experience,
+      memories,
+      memoryIndex,
       origin,
       continuedFrom,
       continuedBy,

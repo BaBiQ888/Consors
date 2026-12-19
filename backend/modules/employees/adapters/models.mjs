@@ -16,7 +16,15 @@ export function routeBinding(settings, e) {
 // The budget entry is created on the last local boundary before transport.
 // Once registered, only the local ledger determines whether a request was
 // sent. Never propagate an upstream "unsent" flag or call settlement twice.
-export function budgetedDecision({ store, settings, duty, transport, choose, readExperience }) {
+export function budgetedDecision({
+  store,
+  settings,
+  duty,
+  transport,
+  choose,
+  readExperience,
+  readMemory,
+}) {
   return async function decide({ key, employee, task, tools, signal }) {
     if (task.engine === 'local') return choose({ employee, task, tools, signal })
     const [client, company] = JSON.parse(key)
@@ -29,16 +37,21 @@ export function budgetedDecision({ store, settings, duty, transport, choose, rea
       const grant = root.pins.find((p) => p.owner === employee.id)
       if (!grant || grant.value !== routeBinding(settings, employee).pin)
         throw unsent('模型路由或费用配置已变化，未发送。请重新授权。')
+      const memory = checkedMemory(() => readMemory?.({ key, state, task }))
       decision = await choose({
         employee,
         task,
         tools,
         settings,
         experienceText: readExperience?.({ key, root, task }),
+        memory: memory?.input,
         signal,
         transport: async (url, options) => {
           signal.throwIfAborted()
           if (settle) throw Error('模型请求已登记。')
+          // A codec may take time to prepare a request. Recheck before
+          // registering usage or sending any approved title or observation.
+          if (memory) checkedMemory(memory.verify)
           try {
             const register = duty.beginTurn({
               client,
@@ -71,6 +84,13 @@ export function budgetedDecision({ store, settings, duty, transport, choose, rea
     }
     settleOnce(settle, decision.usage, true)
     return decision
+  }
+}
+function checkedMemory(read) {
+  try {
+    return read()
+  } catch {
+    throw unsent('长期记忆不可用或已变化，本轮未发送。请重新核对授权。')
   }
 }
 function settleOnce(settle, usage, success) {

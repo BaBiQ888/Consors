@@ -13,6 +13,8 @@
 
 [返工](../M78.md)在新根单上重走同一循环。负责人模型收到委托人反馈 `feedback`，独立决定下一步。只有获准且成功调用 [`read_previous_draft`](rework-tools.md) 才把旧稿投影为本单观察。验收只保存人工决定，不唤醒调度器。
 
+[M79 长期记忆](memory-tools.md)采用独立于本单工作历史的已确认摘要。只在本单允许时给本人模型提供标题索引。是否阅读、如何核实由员工决定。成功读取后才投影正文，已授权的版本发生变化时停止相关工作。
+
 ## 模型可见的状态
 
 [状态投影](../../backend/modules/employees/application/loop-state.mjs)在模型协议 v1 的 `input` JSON 内保留 `employee`、`role`、`goal`、`history`，新增可选的 `workState`。例如，发起人第三轮收到两份分工回信，其中一项仍需核实。

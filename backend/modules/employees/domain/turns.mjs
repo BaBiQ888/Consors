@@ -35,6 +35,7 @@ export function authorized(state, task) {
     task.goal,
     task.source,
     ...(root?.experience ?? []),
+    ...(root?.memories ? [{ memories: root.memories }] : []),
     ...(root?.origin ? [{ origin: root.origin }] : []),
     ...(root?.continuedFrom ? [{ continuedFrom: root.continuedFrom }] : []),
     ...(root?.reworkOf

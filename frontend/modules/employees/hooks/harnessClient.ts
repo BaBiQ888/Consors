@@ -66,6 +66,7 @@ export type Job68 = {
   result: string
   session?: string
   experienceOwners?: string[]
+  memoryOwners?: string[]
   tools?: { id: string; name: string; kind: string; owners: string[]; tool: string }[]
   pending?: {
     id: string

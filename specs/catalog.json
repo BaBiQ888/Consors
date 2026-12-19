@@ -2474,6 +2474,65 @@
         "A108",
         "A109"
       ]
+    },
+    "M79": {
+      "domain": "员工与决策",
+      "related": [
+        "M68",
+        "M69",
+        "M71",
+        "M72",
+        "M75",
+        "M76",
+        "M77",
+        "M78"
+      ],
+      "story": "我想把员工提议的文案习惯确认为长期记忆，让他在下一份工作中判断是否需要查阅，遇到新依据时重新核对。也能随时纠正或遗忘旧做法。",
+      "boundary": "员工在原有长期会话中持有已确认的短摘要。自主模型工作按人绑定授权版本，标题只给获准的本人模型，正文仅在有效工具回执后按需提供。旧入口、离线演练和同事不自动取得记忆。",
+      "title": "员工长期上下文与记忆系统",
+      "folder": "specs/079-m79/",
+      "scope": "确认可复用摘要，员工按当前工作需要主动查阅，可更正或遗忘",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/employees/views/MemoryDesk.tsx",
+        "frontend/modules/employees/hooks/useMemoryDesk.ts",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/views/MemoryChoice.tsx",
+        "frontend/modules/employees/hooks/useMemoryIndex.ts",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "shared/contracts/memory.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/application/memory-commands.mjs",
+        "backend/modules/employees/domain/orders.mjs",
+        "backend/modules/employees/domain/turns.mjs",
+        "backend/modules/employees/adapters/board.mjs",
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/memory-tools.mjs",
+        "backend/modules/employees/application/loop-state.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/adapters/models.mjs",
+        "backend/modules/employees/application/planner.mjs",
+        "backend/modules/employees/adapters/sqlite.mjs",
+        "backend/modules/employees/adapters/memory.mjs",
+        "backend/modules/employees/application/recovery.mjs"
+      ],
+      "tests": [
+        "tests/memory-commands.test.mjs",
+        "tests/memory-store.test.mjs",
+        "tests/memory-tools.test.mjs",
+        "tests/memory-desk.test.mjs",
+        "tests/memory-choice.test.mjs",
+        "tests/harness.test.mjs",
+        "tests/unified-sessions.test.mjs",
+        "tests/experience-runtime.test.mjs",
+        "tests/rework-tools.test.mjs",
+        "tests/decision-adapter.test.mjs"
+      ],
+      "criteria": [
+        "A110",
+        "A111",
+        "A112"
+      ]
     }
   },
   "evidence": {
@@ -3457,6 +3516,33 @@
       "gap": "无",
       "scenario": "跨入口状态与恢复",
       "condition": "同一稿件至多一个决定。重放、清除、重启或写入失败不能导致重复派工。前后可追溯，短回执和状态列表不带正文，求助仍可补料续办"
+    },
+    "A110": {
+      "file": "M79-M79.md",
+      "id": "M79",
+      "state": "本机通过",
+      "proof": "[管理界面](../../tests/memory-desk.test.mjs)、[命令](../../tests/memory-commands.test.mjs)和[存储](../../tests/memory-store.test.mjs)核对会话、来源、提议确认、冲突、更正、重启与旧请求拒绝。",
+      "gap": "无",
+      "scenario": "持续记忆与更正",
+      "condition": "同一员工复用长期会话，可手写或从本人可见交付中提炼，提议须独立确认。来源保留，拒绝重名、跨会话和旧版本操作。重启后仍可读取"
+    },
+    "A111": {
+      "file": "M79-M79.md",
+      "id": "M79",
+      "state": "部分验证",
+      "proof": "[受控决策](../../tests/memory-tools.test.mjs)验证按需读取与跳过、核对新证据、协作重启与双人隔离。[本机 HTTP](../../tests/harness.test.mjs)三单沿用同一会话，提议后独立确认，下一单读取并使用，关闭后不传标题，合计五次受控模型调用。",
+      "gap": "真实供应商的工具选择、复述风险、输入用量和账单仍需复验",
+      "scenario": "按需查阅与新证据",
+      "condition": "模型只收到本人获准标题，经工具读取两条以内的摘要，可跳过、求证或调整决定。隔离同事、不同工作及未选目录，核对真实服务的决策、复述风险与账单"
+    },
+    "A112": {
+      "file": "M79-M79.md",
+      "id": "M79",
+      "state": "本机通过",
+      "proof": "[派工界面](../../tests/memory-choice.test.mjs)、[存储事务](../../tests/memory-store.test.mjs)和[授权撤回](../../tests/memory-commands.test.mjs)覆盖目录限额、按人关闭、版本失效、遗忘后拒绝旧请求、迟到响应与待核账恢复。",
+      "gap": "无",
+      "scenario": "授权与遗忘",
+      "condition": "工作单绑定目录版本。遗忘阻断旧授权，迟到结果不能复活。查询目录不传正文，管理清单、历史与存储有界。检验旧版本恢复、拒写回滚和索引"
     }
   }
 }

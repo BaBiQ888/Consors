@@ -1,4 +1,4 @@
-import { code, pruneRoster, validExperienceRefs } from '../domain/orders.mjs'
+import { code, pruneRoster, validExperienceRefs, validMemoryRefs } from '../domain/orders.mjs'
 import { checkDeliveries } from '../domain/delivery-review.mjs'
 import { checkContinuations } from '../domain/continuation.mjs'
 import { spaceOf } from './sessions.mjs'
@@ -68,6 +68,8 @@ function validate(key, state, superseded, wasRemoved) {
     check(phases.has(t.phase) && ['model', 'local'].includes(t.engine) && Array.isArray(t.history))
     if (t.session !== undefined) check(owners.get(t.owner) === t.session)
     if (t.origin !== undefined) check(!t.parent && t.engine === 'model' && validWorkOrigin(t.origin))
+    if (t.memories !== undefined)
+      check(!t.parent && t.id === t.root && validMemoryRefs(state, t.team, t.engine, t.memories))
     if (t.experience !== undefined)
       check(!t.parent && validExperienceRefs(state, t.team, t.engine, t.experience))
     if (t.receipts !== undefined) check(Array.isArray(t.receipts) && unique(t.receipts))
@@ -218,6 +220,7 @@ export function open72(path) {
       close,
       sessionStore: sessions,
       experience: db.experience,
+      memory: db.memory,
       wasRemoved: (key, id) => db.wasRemoved(spaceOf(key), id),
       revision: (key) => sessions.revision(spaceOf(key)),
     }

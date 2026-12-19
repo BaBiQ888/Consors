@@ -21,6 +21,9 @@ import { SessionSummary } from './SessionNotice'
 import { ContinuationActions, ContinuationNotice } from './Continuation'
 import { DeliveryReview, ReworkNotice } from './DeliveryReview'
 import { NegotiationProgress } from './NegotiationProgress'
+import { MemoryDesk } from './MemoryDesk'
+import { MemoryChoice } from './MemoryChoice'
+import { useMemoryIndex } from '../hooks/useMemoryIndex'
 import { ExperienceChoice, ExperienceDesk } from './ExperienceDesk'
 import type { ExperienceGrant } from '../hooks/useExperience'
 import { employeeSession, setEmployeePreference } from '../../../../shared/domain/office/sessions'
@@ -121,6 +124,7 @@ export function HarnessHome({ open, online }: { open: (id: number) => void; onli
 type PreferenceDraft = { previous: string; text: string }
 function Memory({
   company,
+  onChanged,
   tasks,
   canWrite,
   session,
@@ -132,6 +136,7 @@ function Memory({
 }: {
   company: string
   tasks: Job68[]
+  onChanged: () => void
   canWrite?: () => boolean
   session: Session68
   send: Action
@@ -199,6 +204,17 @@ function Memory({
           </button>
         )}
       </div>
+      {connected && (
+        <MemoryDesk
+          company={company}
+          owner={session.owner}
+          session={session.id}
+          busy={busy}
+          canWrite={canWrite}
+          tasks={tasks}
+          onChanged={onChanged}
+        />
+      )}
       {connected && (
         <ExperienceDesk
           company={company}
@@ -299,6 +315,7 @@ const toolLabels: Record<string, string> = {
   plan_work: '协商与动态拆解',
   propose_experience: '提议工作经验 · propose_experience',
   recall_experience: '查阅个人经验 · recall_experience',
+  recall_memory: '查阅长期记忆 · recall_memory',
   delegate_task: '委派任务',
   send_message: '发送消息',
 }
@@ -417,6 +434,12 @@ function History({
         <details>
           <summary>本单原文及授权范围</summary>
           <p>参与范围 · {root.team.map(names).join('、')}</p>
+          {!!root.memoryOwners?.length && (
+            <div>
+              <p>派工时获准查阅长期记忆 · {root.memoryOwners.map(names).join('、')}</p>
+              <small className="hr-meta">实际查阅见工作记录中的 recall_memory。</small>
+            </div>
+          )}
           {!!root.experienceOwners?.length && (
             <div>
               <p>派工时获准查阅个人经验 · {root.experienceOwners.map(names).join('、')}</p>
@@ -617,6 +640,7 @@ export function HarnessDesk({
   const seq = useRef(0),
     lock = useRef(false)
   const [cycle, update] = useState(0)
+  const [draftKey, resetMemory] = useState(uid)
   const names = (who: string) =>
     active.find((s) => s.id === who)?.name ||
     board.employees.find((e) => e.id === who)?.name ||
@@ -694,6 +718,17 @@ export function HarnessDesk({
     owner,
     employees.map((e) => [e.id, sessions.get(e.id)?.id]),
   ])
+  const memoryIndex = useMemoryIndex({
+    company: c.id,
+    members: employees.flatMap(({ id }) => {
+      const session = sessions.get(id)
+      return session ? [{ owner: id, session: session.id }] : []
+    }),
+    enabled: connected && loaded && paid && page === 71,
+    scope,
+    cycle,
+    draftKey,
+  })
   const experience =
     paid && connected && page === 71 && access?.scope === scope ? access.grants : []
   useEffect(() => {
@@ -727,6 +762,7 @@ export function HarnessDesk({
     routes: paid ? aliases : [],
     preferences: paid ? prefs : [],
     ...(experience.length ? { experience } : {}),
+    ...(memoryIndex.grants.length ? { memories: memoryIndex.grants } : {}),
     ...(followUp ?? (origin ? { origin } : {})),
   }
   const signature = JSON.stringify(order)
@@ -756,7 +792,8 @@ export function HarnessDesk({
                 ? '参与人中有员工未开启模型写稿，或模型不可用。'
                 : paid && !remaining(c)
                   ? '公司模型额度不足，请先到秘书简报设置预算。'
-                  : followUpError ||
+                  : memoryIndex.issue ||
+                    followUpError ||
                     reviewIssue ||
                     (!paid && employees.some((p) => !p.profile.tools.includes('build_brief'))
                       ? '请为演练参与人开启私聊摘录权限。'
@@ -764,8 +801,8 @@ export function HarnessDesk({
                         ? '每单最多选择 16 项工具。'
                         : '')
   useEffect(() => {
-    if (followUp && (page !== 71 || issue || consent !== signature)) grant('')
-  }, [followUp, page, issue, consent, signature])
+    if ((paid || followUp) && (page !== 71 || issue || consent !== signature)) grant('')
+  }, [paid, followUp, page, issue, consent, signature])
   // The desk is keyed by company. Ignore an in-flight write after it closes.
   useEffect(
     () => () => {
@@ -874,6 +911,7 @@ export function HarnessDesk({
     // Never spread an earlier order. Only local rehearsals preselect colleagues.
     const person = job?.owner ?? active[0]?.id ?? ''
     link(undefined)
+    resetMemory(uid())
     setFollowUp(job ? draft ?? { continuedFrom: job.id } : undefined)
     lead(person)
     choose(
@@ -962,6 +1000,7 @@ export function HarnessDesk({
       pick(id)
       if (followUp) resetFollowUp()
       else {
+        resetMemory(uid())
         if (origin) {
           link(undefined)
           setGoal('')
@@ -1392,6 +1431,7 @@ export function HarnessDesk({
               </p>
             ))}
             <h4>模型接收范围 · 公司可用 {remaining(c)} 次</h4>
+            <MemoryChoice index={memoryIndex} names={names} busy={busy} onChange={edit} />
             {connected && (
               <p className="ws-muted">
                 每人可选一条已确认经验，也可不选。授权后由本人按需要调用 recall_experience
@@ -1449,7 +1489,7 @@ export function HarnessDesk({
           />
           已核对人员、资料、工具和上限，允许本机服务
           {paid
-            ? '沿用各自已确认的偏好、按需查阅本单所选经验并调用所列模型处理本单'
+            ? '沿用各自已确认的偏好、按需查阅本单所选经验和长期记忆并调用所列模型处理本单'
             : '执行本次零费用演练'}
         </label>
         <div className="ws-row">
@@ -1564,6 +1604,10 @@ export function HarnessDesk({
               company={c.id}
               tasks={board.tasks}
               canWrite={canWrite}
+              onChanged={() => {
+                grant('')
+                update((n) => n + 1)
+              }}
               draft={drafts[account.id]}
               change={(value) =>
                 setDrafts((all) => {

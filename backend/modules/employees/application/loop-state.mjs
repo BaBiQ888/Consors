@@ -65,6 +65,7 @@ const internalErrors = new Set([
   'find',
   'read_source',
   'read_previous_draft',
+  'recall_memory',
   'list_employees',
   'request_review',
   'request_reviews',

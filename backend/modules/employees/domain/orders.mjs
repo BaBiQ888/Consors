@@ -1,10 +1,17 @@
 import { hash as digest, sessionOf, ended, enabled } from './turns.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
+import { isMemoryToken } from '../../../../shared/contracts/memory.mjs'
 import { exact } from './schema.mjs'
 import { linkDelivery, priorDelivery, reworkFields } from './delivery-review.mjs'
 import { priorHelp } from './continuation.mjs'
 
-export function validExperienceRefs(state, team, engine, refs) {
+export const validExperienceRefs = (state, team, engine, refs) =>
+  validSessionRefs(state, team, engine, refs, 'id', code)
+
+export const validMemoryRefs = (state, team, engine, refs) =>
+  validSessionRefs(state, team, engine, refs, 'revision', isMemoryToken)
+
+function validSessionRefs(state, team, engine, refs, field, valid) {
   return (
     engine === 'model' &&
     Array.isArray(team) &&
@@ -13,10 +20,10 @@ export function validExperienceRefs(state, team, engine, refs) {
     refs.length <= Math.min(8, team.length) &&
     refs.every(
       (r) =>
-        exact(r, ['owner', 'session', 'id']) &&
+        exact(r, ['owner', 'session', field]) &&
         code(r.owner) &&
         code(r.session) &&
-        code(r.id) &&
+        valid(r[field]) &&
         team.includes(r.owner) &&
         sessionOf(state, r.owner)?.id === r.session,
     ) &&
@@ -42,7 +49,8 @@ function roster(rows, engine, validAgent) {
   check(new Set(members.map((m) => m.id)).size === members.length)
   return members
 }
-export function admit(s, d, { validAgent, validateGrants, route, canRecall, key }, removed = false) {
+export function admit(s, d, policy, removed = false) {
+  const { validAgent, validateGrants, route, canRecall, canReadMemory, key } = policy
   const { id, owner, engine, limit, goal, source, grants, employees, routes, preferences } = d
   check(d.approved === true && code(id) && code(owner) && ['local', 'model'].includes(engine))
   check(
@@ -70,7 +78,10 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall, key 
     const required = 4 + 2 * (team.length - 1)
     check(limit >= required, '本次多人演练至少需要 ' + required + ' 轮。')
   }
-  const { experience, origin, continuedFrom } = d
+  const { experience, memories, origin, continuedFrom } = d
+  check(d.memoryIndex === undefined && d.memoryOwners === undefined, '记忆目录由服务提供。')
+  if (memories !== undefined)
+    check(validMemoryRefs(s, team, engine, memories), '请核对长期记忆授权与员工会话。')
   const rework = reworkFields(d)
   check(d.continuedBy === undefined, '后续工作单编号由服务记录。')
   if (d.op === 'continue')
@@ -96,6 +107,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall, key 
     ...(parallel ? [{ parallelReviews: true }] : []),
     ...(negotiation ? [{ negotiation: true }] : []),
     ...(experience ? [{ experience }] : []),
+    ...(memories ? [{ memories }] : []),
     ...(origin ? [{ origin }] : []),
     ...(continuedFrom ? [{ continuedFrom }] : []),
     ...(rework ? [{ rework }] : []),
@@ -117,6 +129,11 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall, key 
     check(
       experience.every((ref) => canRecall?.(ref)),
       '已选经验不可用，请刷新后重新授权。',
+    )
+  if (memories)
+    check(
+      memories.every((ref) => canReadMemory?.(ref)),
+      '长期记忆已变化，请刷新后重新核对。',
     )
   validateGrants(grants, members)
   check(
@@ -172,6 +189,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall, key 
     ...(parallel ? { parallelReviews: true } : {}),
     ...(negotiation ? { negotiation: true } : {}),
     ...(experience ? { experience } : {}),
+    ...(memories ? { memories } : {}),
     ...(origin ? { origin } : {}),
     ...(continuedFrom ? { continuedFrom } : {}),
     fingerprint,

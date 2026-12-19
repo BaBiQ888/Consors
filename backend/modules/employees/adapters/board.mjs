@@ -5,7 +5,10 @@ export async function board(s, { toolName, preview, key }) {
   const hidden = withheldBranches(s.tasks)
   const tasks = await Promise.all(
     s.tasks.map(async (t) => {
-      const { grants, pins, fingerprint, receipts, experience, pending, priorDraft, reworkSeal, ...data } = t
+      const {
+        grants, pins, fingerprint, receipts, experience, memories, pending, priorDraft, reworkSeal,
+        ...data
+      } = t
       const version = deliveryVersion(key, t)
       if (version) data.deliveryVersion = version
       // The current operator may inspect the task. Never expose server configuration.
@@ -31,6 +34,7 @@ export async function board(s, { toolName, preview, key }) {
             ? { ...e, text: '已读取本单原文，完整内容见工作单资料。' }
             : e,
         )
+      if (!t.parent && memories) data.memoryOwners = memories.map((ref) => ref.owner)
       if (!t.parent && experience) data.experienceOwners = experience.map((ref) => ref.owner)
       if (grants)
         data.tools = grants.map((g) => ({

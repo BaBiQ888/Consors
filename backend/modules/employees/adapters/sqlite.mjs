@@ -1,5 +1,6 @@
 import { sessionRows } from './sessions.mjs'
 import { experienceRows } from './experience.mjs'
+import { memoryRows } from './memory.mjs'
 import { workStatusRows } from './work-status.mjs'
 import { closeSync, lstatSync, openSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -67,6 +68,7 @@ export function openSqlite(path, initialize) {
       atomic,
       sessions,
       experience: experienceRows(db, atomic, wasRemoved),
+      memory: memoryRows(db, atomic),
       workStatus: workStatusRows(db),
       wasRemoved,
       markRemoved: (space, id) => remember.run(space, id),

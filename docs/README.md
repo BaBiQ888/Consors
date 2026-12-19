@@ -8,13 +8,14 @@
 | --- | --- |
 | 开公司、招员工、布置办公区 | [办公室与员工](guides/office.md) |
 | 让一名员工摘录、查证或交稿 | [私聊交付与工具权限](guides/personal.md) |
-| 让同事分工、复核并解决分歧 | [团队派工](guides/team.md) · [协商示例](M74.md) · [保存个人经验](M75.md) |
+| 让同事分工、复核并解决分歧 | [团队派工](guides/team.md) · [协商示例](M74.md) · [保存个人经验](M75.md) · [管理长期记忆](M79.md) |
 | 开选题会、批注返工、验收文件 | [会议与审稿](guides/projects.md) · [交付包](M66.md) |
 | 接入模型、限制花费、找回后台任务 | [模型与预算](guides/models.md) |
 | 导出公司、换设备、恢复备份 | [存档与同步](guides/storage.md) |
 
 ## 设计与开发
 
+- [M79–M86 需求规划](roadmap/M79-M86.md)列出下一阶段的目标、依赖和验收场景。
 - [产品需求](agent-working-prd.md)记录业务场景和验收条件。[模块设计](../specs/README.md)按编号关联需求、实现与验证任务。
 - [架构总览](architecture.md)说明前后端与共享层的分工。[源码导览](architecture/source-map.md)按功能找文件，[依赖表](architecture/modules.md)查模块间的调用关系。
 - [贡献指南](../CONTRIBUTING.md)介绍如何搭建开发环境和提交改动。[开发与打包](development/workflow.md)列出构建、分模块测试、专项检查和分发命令。
