@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-77 个里程碑，106 条验收条件。按条件计，本机通过 88 条，部分验证 18 条，未通过 0 条。每个模块显示其中进度最低的一项。
+78 个里程碑，109 条验收条件。按条件计，本机通过 90 条，部分验证 19 条，未通过 0 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 
@@ -48,6 +48,7 @@
 | [M75 员工长期记忆与经验沉淀](075-m75/spec.md) | [设计](075-m75/plan.md) | [A98–A100](075-m75/tasks.md) | 部分验证 | M34、M54、M68、M69、M71、M72、M74 |
 | [M76 统一工作状态与自主决策运行时](076-m76/spec.md) | [设计](076-m76/plan.md) | [A101–A103](076-m76/tasks.md) | 部分验证 | M2、M3、M4、M8、M16、M29、M68、M69、M71、M72、M74、M75 |
 | [M77 求助补料与续办](077-m77/spec.md) | [设计](077-m77/plan.md) | [A104–A106](077-m77/tasks.md) | 部分验证 | M68、M69、M71、M72、M74、M75、M76 |
+| [M78 自主工作单验收与返工](078-m78/spec.md) | [设计](078-m78/plan.md) | [A107–A109](078-m78/tasks.md) | 部分验证 | M68、M69、M71、M72、M74、M75、M76、M77 |
 
 ## 协作与消息
 

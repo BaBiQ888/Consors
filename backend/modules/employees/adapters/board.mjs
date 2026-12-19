@@ -1,10 +1,13 @@
+import { deliveryVersion } from '../domain/delivery-review.mjs'
 import { withheldBranches } from '../domain/turns.mjs'
 
-export async function board(s, { toolName, preview }) {
+export async function board(s, { toolName, preview, key }) {
   const hidden = withheldBranches(s.tasks)
   const tasks = await Promise.all(
     s.tasks.map(async (t) => {
-      const { grants, pins, fingerprint, receipts, experience, pending, ...data } = t
+      const { grants, pins, fingerprint, receipts, experience, pending, priorDraft, reworkSeal, ...data } = t
+      const version = deliveryVersion(key, t)
+      if (version) data.deliveryVersion = version
       // The current operator may inspect the task. Never expose server configuration.
       if (t.parent) delete data.source
       if (hidden?.has(t.id)) {

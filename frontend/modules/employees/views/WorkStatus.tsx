@@ -66,16 +66,22 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
         <ul className="hr-status-list" aria-label="状态摘要">
           {page.items.map((row) => {
             const at = new Date(row.updated)
+            // The service knows whether a delivery is still awaiting review.
+            // Keep the terminal state for paging, but show its actual step.
+            const delivery = row.source === 'harness' && row.id === row.root && row.state === 'done'
+            const detail = [!delivery && row.step, row.progress].filter(Boolean).join(' · ')
             return (
               <li key={row.source + ':' + row.id}>
                 <div className="hr-between">
                   <strong>
                     {byId.get(row.owner) ?? '员工 ' + row.owner} · {row.label}
                   </strong>
-                  <span className={'hr-tag ' + row.state}>
-                    {row.state === 'history' && row.id === row.root
-                      ? '历史工作单'
-                      : labels[row.state]}
+                  <span className={delivery ? 'hr-tag' : 'hr-tag ' + row.state}>
+                    {delivery
+                      ? row.step
+                      : row.state === 'history' && row.id === row.root
+                        ? '历史工作单'
+                        : labels[row.state]}
                   </span>
                 </div>
                 <div className="hr-meta">
@@ -94,10 +100,7 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
                     </>
                   )}
                 </div>
-                <p>
-                  {row.step}
-                  {row.progress && <> · {row.progress}</>}
-                </p>
+                {detail && <p>{detail}</p>}
                 {row.reason && <p>{row.reason}</p>}
                 {row.next && <p className="hr-status-next">下一步 · {row.next}</p>}
                 <div className="hr-between">

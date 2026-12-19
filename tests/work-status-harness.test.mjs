@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { workStatusQuery } from '../backend/modules/employees/adapters/work-status.mjs'
 import { open72 } from '../backend/modules/employees/application/recovery.mjs'
 import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
+import { describeWork } from '../backend/modules/employees/domain/work-status.mjs'
 import { fixture as workOrders, people } from './work-order-fixture.mjs'
 
 const key = JSON.stringify(['device', 'studio'])
@@ -198,6 +199,127 @@ test('M77 · 补料后原单和求助分项进入历史，清除续单与重启�
   assert.equal(part.state, 'history')
   assert.equal(part.step, '根单已结束')
   assert.equal((await f.request()).tasks[0].phase, 'help')
+})
+
+test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返工单', async (t) => {
+  const f = workOrders(t)
+  const order = {
+    op: 'submit',
+    id: 'initial',
+    approved: true,
+    owner: 'lin',
+    engine: 'local',
+    goal: '核对开馆时间',
+    source: '旧馆周一九点开门。',
+    employees: people.slice(0, 2),
+    grants: [],
+    limit: 10,
+  }
+  const query = { op: 'workStatus', owner: 'lin', limit: 1 }
+  await f.request(order)
+  const [original] = (await f.read((tasks) => tasks[0]?.phase === 'done')).tasks
+  assert.match(original.deliveryVersion, /^[a-f0-9]{64}$/)
+  const before = await f.request(query)
+  assert.equal(before.items[0].state, 'done')
+  assert.equal(before.items[0].step, '已交稿，待验收')
+  assert.match(before.items[0].next, /查看交稿.*验收.*退回/)
+  const fields = [
+    'id', 'kind', 'label', 'next', 'owner', 'progress', 'reason', 'root', 'source', 'state',
+    'step', 'updated',
+  ]
+  assert.deepEqual(Object.keys(before.items[0]).sort(), fields)
+  const release = f.gate('lin')
+  let page
+  try {
+    await f.request({
+      ...order,
+      op: 'rework',
+      id: 'replacement',
+      reworkOf: original.id,
+      deliveryVersion: original.deliveryVersion,
+      source: '新馆周二十点开门。',
+      feedback: '改按新馆通知核对。',
+    })
+    page = await f.request({ ...query, ifRevision: before.revision })
+    assert.deepEqual(Object.keys(page.items[0]).sort(), fields)
+    assert.equal(page.items[0].id, 'replacement')
+    assert.equal(page.items[0].state, 'queued')
+    assert.match(page.items[0].label, /本地演练.*返工单/)
+    assert.doesNotMatch(JSON.stringify(page), /initial|reworkOf|feedback|新馆|旧馆|开馆时间/)
+    const past = await f.request({ ...query, cursor: page.nextCursor })
+    assert.deepEqual(Object.keys(past.items[0]).sort(), fields)
+    assert.equal(past.more, false)
+    assert.equal(past.items[0].root, 'initial')
+    assert.equal(past.items[0].state, 'done')
+    assert.equal(past.items[0].step, '已退回返工')
+    assert.doesNotMatch(JSON.stringify(past), /replacement|successor|deliveryVersion|review|旧馆/)
+    assert.equal((await f.request({ ...query, ifRevision: page.revision })).unchanged, true)
+    const [part] = (await f.request({ ...query, owner: 'he' })).items
+    assert.equal(part.root, 'initial')
+    assert.equal(part.step, '已交稿')
+    assert.doesNotMatch(JSON.stringify(part), /验收|退回|返工/)
+  } finally {
+    await release()
+  }
+  await f.read((tasks) => tasks.some((q) => q.id === 'replacement' && q.phase === 'done'))
+  await assert.rejects(f.request({ ...query, cursor: page.nextCursor }), /刷新/)
+  await f.request({ op: 'remove', id: 'initial', approved: true })
+  f.close()
+  f.open()
+  const pending = await f.request(query)
+  assert.equal(pending.items[0].step, '已交稿，待验收')
+  assert.match(pending.items[0].label, /返工单/)
+  const { id, deliveryVersion } = (await f.request()).tasks[0]
+  await f.request({ op: 'acceptDelivery', id, deliveryVersion, approved: true })
+  const approved = await f.request({ ...query, ifRevision: pending.revision })
+  const [item] = approved.items
+  assert.deepEqual(Object.keys(item).sort(), fields)
+  assert.equal(item.root, 'replacement')
+  assert.equal(item.state, 'done')
+  assert.equal(item.step, '已验收')
+  assert.match(item.label, /返工单/)
+  assert.ok(item.updated >= (await f.request()).tasks[0].review.at)
+  assert.doesNotMatch(JSON.stringify(approved), /initial|deliveryVersion|review|新馆|旧馆|开馆时间/)
+})
+
+test('M78 · 旧表仅回填可验收根单，空稿、待核账及同事分项不误报', (t) => {
+  const { open, inspect } = fixture(t)
+  const db = open()
+  const data = state(
+    task('legacy', { phase: 'done', result: '待核对的交稿' }),
+    task('empty', { phase: 'done', result: '  ' }),
+    task('root', { phase: 'done', result: '暂不能验收' }),
+    child('pending', { phase: 'uncertain' }),
+    child('reply', { phase: 'done', result: '同事回复' }),
+  )
+  db.write(key, data)
+  db.close()
+  inspect((raw) =>
+    raw.exec(`
+    ALTER TABLE employee_work_status DROP COLUMN delivery;
+    ALTER TABLE employee_work_status DROP COLUMN rework;
+    CREATE TABLE writes(id TEXT) STRICT;
+    CREATE TRIGGER record_update AFTER UPDATE ON employee_work_status
+      BEGIN INSERT INTO writes VALUES(NEW.id); END;`),
+  )
+  const upgraded = open()
+  const rows = list(upgraded).items
+  assert.deepEqual(rows.filter((row) => row.delivery).map((row) => row.id), ['legacy'])
+  const status = (id) => describeWork('harness', rows.find((row) => row.id === id))
+  assert.equal(status('legacy').step, '已交稿，待验收')
+  for (const id of ['empty', 'root', 'reply'])
+    assert.doesNotMatch(JSON.stringify(status(id)), /待验收|已验收|退回/)
+  assert.doesNotMatch(JSON.stringify(rows), /待核对的交稿|暂不能验收|同事回复/)
+  assert.deepEqual(upgraded.read(key).tasks, data.tasks)
+  upgraded.write(key, upgraded.read(key))
+  upgraded.close()
+  const reopened = open()
+  assert.deepEqual(list(reopened).items, rows)
+  reopened.close()
+  inspect((raw) => {
+    assert.deepEqual(raw.prepare('SELECT id FROM writes').all().map((r) => r.id), ['legacy'])
+    assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), [])
+  })
 })
 
 test('M76 · 自主单按活跃、更新时间和编号游标翻页，限制单次读取', (t) => {

@@ -43,9 +43,10 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
 test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
   const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
   const entries = Object.entries(catalog.modules)
-  assert.ok(entries.length >= 77)
+  assert.ok(entries.length >= 78)
   assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
   assert.deepEqual(catalog.modules.M76.criteria, ['A101', 'A102', 'A103'])
+  assert.deepEqual(catalog.modules.M78.criteria, ['A107', 'A108', 'A109'])
   assert.deepEqual(catalog.modules.M77.criteria, ['A104', 'A105', 'A106'])
   assert.deepEqual(catalog.modules.M74.criteria, ['A95', 'A96', 'A97'])
   assert.deepEqual(catalog.modules.M73.criteria, ['A92', 'A93', 'A94'])

@@ -1,6 +1,7 @@
 import { hash as digest, sessionOf, ended, enabled } from './turns.mjs'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status.mjs'
 import { exact } from './schema.mjs'
+import { linkDelivery, priorDelivery, reworkFields } from './delivery-review.mjs'
 import { priorHelp } from './continuation.mjs'
 
 export function validExperienceRefs(state, team, engine, refs) {
@@ -41,7 +42,7 @@ function roster(rows, engine, validAgent) {
   check(new Set(members.map((m) => m.id)).size === members.length)
   return members
 }
-export function admit(s, d, { validAgent, validateGrants, route, canRecall }, removed = false) {
+export function admit(s, d, { validAgent, validateGrants, route, canRecall, key }, removed = false) {
   const { id, owner, engine, limit, goal, source, grants, employees, routes, preferences } = d
   check(d.approved === true && code(id) && code(owner) && ['local', 'model'].includes(engine))
   check(
@@ -70,6 +71,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     check(limit >= required, '本次多人演练至少需要 ' + required + ' 轮。')
   }
   const { experience, origin, continuedFrom } = d
+  const rework = reworkFields(d)
   check(d.continuedBy === undefined, '后续工作单编号由服务记录。')
   if (d.op === 'continue')
     check(code(continuedFrom) && origin === undefined, '请核对原求助工作单。')
@@ -96,6 +98,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     ...(experience ? [{ experience }] : []),
     ...(origin ? [{ origin }] : []),
     ...(continuedFrom ? [{ continuedFrom }] : []),
+    ...(rework ? [{ rework }] : []),
   ])
   const prev = s.tasks.find((t) => t.id === id)
   if (prev) {
@@ -107,6 +110,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
   check(!removed && !s.removed?.includes(id), '该工作单已被清除，请重新创建。')
   // Check an exact replay first, including after the previous order was removed.
   const prior = continuedFrom && priorHelp(s.tasks, d)
+  const delivery = rework && priorDelivery(s.tasks, key, d)
   check(s.tasks.filter((t) => !t.parent).length < 32, '已保留 32 份工作单。请先下载并清除旧单。')
   check(s.tasks.filter((t) => !t.parent && !ended(t)).length < 8, '已有 8 份活跃工作单，稍后再试。')
   if (experience)
@@ -154,7 +158,7 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
   if (prior) prior.continuedBy = id
   s.employees = [...s.employees.filter((e) => !team.includes(e.id)), ...members]
   const now = Date.now()
-  s.tasks.push({
+  const task = {
     id,
     root: id,
     owner,
@@ -191,7 +195,9 @@ export function admit(s, d, { validAgent, validateGrants, route, canRecall }, re
     result: '',
     attempts: 0,
     usage: { input: 0, output: 0, unknown: 0 },
-  })
+  }
+  if (delivery) linkDelivery(key, delivery, task, rework)
+  s.tasks.push(task)
   return true
 }
 

@@ -1,3 +1,4 @@
+import { acceptDelivery } from '../domain/delivery-review.mjs'
 import { experienceCommand } from './experience-commands.mjs'
 import { spaceOf } from './sessions.mjs'
 import { check, code, text, admit, pruneRoster, restrictedRoots } from '../domain/orders.mjs'
@@ -6,17 +7,17 @@ import { ended, sessionOf, sessionCapacity, rootOf, find, event } from '../domai
 // Mutations commit synchronously. Scripted receipts may queue before reading
 // any work orders. Previewing an already chosen snapshot can await I/O.
 export function workOrders({ store, sessions, runtime, snapshot, policy, available, readStatus }) {
-  function persist(key, state) {
+  function persist(key, state, schedule = true) {
     check(
       Buffer.byteLength(JSON.stringify(state)) < 12 * 1024 * 1024,
       '本机记录较多，请先清除已完成的旧工作单。',
     )
     store.write(key, state)
-    runtime.kick(key)
+    if (schedule) runtime.kick(key)
   }
   async function request(raw) {
     check(available(), '员工后台暂不可用，请检查本机服务。')
-    const submitting = raw?.op === 'submit' || raw?.op === 'continue'
+    const submitting = ['submit', 'continue', 'rework'].includes(raw?.op)
     const d = submitting || raw?.op === 'restrict' ? structuredClone(raw) : raw
     check(typeof d?.client === 'string' && /^[0-9a-f]{48}$/.test(d.client) && code(d.company))
     const key = JSON.stringify([d.client, d.company])
@@ -52,7 +53,7 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
       return { session }
     }
     async function render(state, version) {
-      const result = await snapshot(state)
+      const result = await snapshot(state, key)
       if (version) result.revision = version
       return result
     }
@@ -65,12 +66,17 @@ export function workOrders({ store, sessions, runtime, snapshot, policy, availab
     }
 
     if (d.op === 'read') return render(s, revision)
+    if (d.op === 'acceptDelivery') {
+      if (acceptDelivery(s.tasks, key, d)) persist(key, s, false)
+      return { accepted: true, id: d.id, deliveryVersion: d.deliveryVersion }
+    }
     if (submitting) {
       const removed = code(d.id) && store.wasRemoved?.(key, d.id)
       const canRecall = ({ owner, session, id }) => store.experience?.get(space, owner, session, id)
-      if (admit(s, d, { ...policy, canRecall }, removed)) persist(key, s)
+      if (admit(s, d, { ...policy, canRecall, key }, removed)) persist(key, s)
       // The board refresh uses its own revision. Do not preview unrelated
       // approvals or serialize every order just to acknowledge acceptance.
+      if (d.op === 'rework') return { accepted: true, id: d.id, reworkOf: d.reworkOf }
       if (d.op === 'continue') return { accepted: true, id: d.id, continuedFrom: d.continuedFrom }
     } else if (d.op === 'preference') {
       const ses = sessionOf(s, d.owner)

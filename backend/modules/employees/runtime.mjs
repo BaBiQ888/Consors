@@ -14,6 +14,7 @@ import {
 import { interact70, reply70, tools70 } from './application/messages.mjs'
 import { experienceScope, readExperience } from './application/experience-commands.mjs'
 import { experienceTools, executeExperience } from './application/experience-tools.mjs'
+import { executeRework, reworkTools } from './application/rework-tools.mjs'
 import { toolDirectory } from './application/tool-directory.mjs'
 import { decide71 } from './application/planner.mjs'
 import { open72, charge72 } from './application/recovery.mjs'
@@ -55,6 +56,7 @@ export function openHarness({
         }),
     },
     { list: (s, t) => tools70(view(s, t), t) },
+    { list: reworkTools, execute: executeRework },
     {
       list(s, t) {
         if (!store.experience || t.engine !== 'model') return []
@@ -104,8 +106,9 @@ export function openHarness({
       validateGrants: validateGrants69,
       route: (e) => routeBinding(settings, e),
     },
-    snapshot: (s) =>
+    snapshot: (s, key) =>
       board(s, {
+        key,
         toolName: toolName69,
         preview: (state, task, call) => preview69(view(state, task), task, call, { env }),
       }),

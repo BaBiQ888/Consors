@@ -20,6 +20,7 @@ import { trackCalls } from './calls.mjs'
 import { loopIssue, remainingTurns } from './loop-state.mjs'
 import { planWork } from './plan-work.mjs'
 import { unfinishedPlan } from './plan-journal.mjs'
+import { reworkContext } from './rework-tools.mjs'
 const changed = '员工、权限或授权资料已变化，请重新核对。'
 const invalid = '工具未授权、已变化或参数无效。请查看当前目录，调整方案或请求帮助。'
 const validText = (s) =>
@@ -184,11 +185,20 @@ export function create68({
       origin,
       continuedFrom,
       continuedBy,
+      review,
+      deliveryVersion,
+      reworkOf,
+      reworkSeal,
+      feedback,
+      includeDraft,
+      priorDraft,
+      draftRead,
       ...context
     } = task
     if (task.engine === 'model') {
       context.remaining = remainingTurns(state, task)
       if (continuedFrom) context.revisedSource = true
+      if (reworkOf) Object.assign(context, reworkContext(task))
     }
     const input = structuredClone({ employee: current(state, task), task: context, tools: catalog })
     return launch(

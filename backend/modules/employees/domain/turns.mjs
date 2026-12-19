@@ -37,6 +37,10 @@ export function authorized(state, task) {
     ...(root?.experience ?? []),
     ...(root?.origin ? [{ origin: root.origin }] : []),
     ...(root?.continuedFrom ? [{ continuedFrom: root.continuedFrom }] : []),
+    ...(root?.reworkOf
+      ? [{ reworkOf: root.reworkOf, feedback: root.feedback, includeDraft: root.includeDraft,
+          priorDraft: root.priorDraft }]
+      : []),
   ])
 }
 export const signature = (state, task, tool, { id, name, args }) =>

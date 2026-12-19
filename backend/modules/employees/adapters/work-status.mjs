@@ -1,3 +1,4 @@
+import { deliveryBlocker, openDeliveryRoots } from '../../../../shared/contracts/work-order.mjs'
 import { ended } from '../domain/turns.mjs'
 import { check, id } from '../domain/schema.mjs'
 
@@ -5,6 +6,7 @@ import { check, id } from '../domain/schema.mjs'
 // and origin on the root so a child taking a turn never rewrites its peers.
 function project(tasks, superseded) {
   const closedRoots = new Set()
+  const openRoots = openDeliveryRoots(tasks)
   const used = new Map()
   const waiting = new Map()
   // Early snapshots can omit a root's self-reference or counters. Defaults
@@ -28,12 +30,24 @@ function project(tasks, superseded) {
     if (task.phase === 'help' && closedRoots.has(rootOf(task))) return 'reported'
     return task.phase
   }
+  // A finished turn is not an acceptance. Keep both the decision and the
+  // eligibility check local to the root, independent of any successor row.
+  function delivery(task) {
+    if (task.parent || task.phase !== 'done') return null
+    const decision = task.review?.decision
+    if (decision === 'accepted' || decision === 'returned') return decision
+    return deliveryBlocker(task, tasks, openRoots) ? null : 'pending'
+  }
+  function updated(task) {
+    const at = task.updated ?? task.created ?? 0
+    return task.review ? Math.max(at, task.review.at) : at
+  }
   return tasks.map((task) => ({
     id: task.id,
     root: rootOf(task),
     owner: task.owner,
     status: status(task),
-    updated: task.updated ?? task.created ?? 0,
+    updated: updated(task),
     engine: task.engine,
     attempts: task.attempts ?? 0,
     waiting: waiting.get(task.id) ?? 0,
@@ -41,6 +55,8 @@ function project(tasks, superseded) {
     quota: task.parent ? null : (task.limit ?? 0),
     origin_kind: task.origin?.kind ?? null,
     origin_id: task.origin?.id ?? null,
+    delivery: delivery(task),
+    rework: !task.parent && id(task.reworkOf) ? 1 : null,
   }))
 }
 
@@ -48,7 +64,7 @@ function project(tasks, superseded) {
 // IDs tied at one timestamp. Never scan earlier pages to find a cursor.
 export function workStatusQuery(byOwner, paged) {
   return `SELECT w.id,w.root,w.owner,w.status,w.updated,w.engine,w.attempts,w.waiting,
-    r.used,r.quota,r.origin_kind,r.origin_id
+    r.used,r.quota,r.origin_kind,r.origin_id,w.delivery,w.rework
     FROM employee_work_status w
     JOIN employee_work_status r ON r.space=w.space AND r.id=w.root
     WHERE w.space=?${byOwner ? ' AND w.owner=?' : ''}
@@ -65,6 +81,7 @@ export function workStatusRows(db) {
       engine TEXT NOT NULL, attempts INTEGER NOT NULL CHECK(attempts>=0),
       waiting INTEGER NOT NULL CHECK(waiting>=0),
       used INTEGER, quota INTEGER, origin_kind TEXT, origin_id TEXT,
+      delivery TEXT, rework INTEGER,
       closed INTEGER GENERATED ALWAYS AS (status IN ('done','stopped','superseded','reported')) VIRTUAL,
       reverse_time INTEGER GENERATED ALWAYS AS (-updated) VIRTUAL,
       PRIMARY KEY(space,id),
@@ -76,6 +93,13 @@ export function workStatusRows(db) {
       ON employee_work_status(space,owner,closed,reverse_time,id);
     CREATE INDEX IF NOT EXISTS employee_work_root ON employee_work_status(space,root);
   `)
+  // Upgrade older summaries in the existing exclusive startup transaction.
+  // Nullable flags leave unrelated rows untouched during snapshot recovery.
+  const columns = db.prepare('PRAGMA table_info(employee_work_status)').all()
+  if (!columns.some((c) => c.name === 'delivery'))
+    db.exec('ALTER TABLE employee_work_status ADD COLUMN delivery TEXT')
+  if (!columns.some((c) => c.name === 'rework'))
+    db.exec('ALTER TABLE employee_work_status ADD COLUMN rework INTEGER')
   const fields = [
     'id',
     'root',
@@ -89,6 +113,8 @@ export function workStatusRows(db) {
     'quota',
     'origin_kind',
     'origin_id',
+    'delivery',
+    'rework',
   ]
   const existing = db.prepare(`SELECT ${fields.join(',')} FROM employee_work_status WHERE space=?`)
   const write = db.prepare(`INSERT INTO employee_work_status(space,${fields.join(',')})
@@ -130,12 +156,16 @@ export function workStatusRows(db) {
       args.push(1 - before.active, -before.updated, before.id)
     }
     const query = (owner === undefined ? all : one)[before === undefined ? 0 : 1]
-    return query.all(...args, limit).map(({ quota, origin_kind, origin_id, ...row }) => ({
-      ...row,
-      kind: 'harness',
-      limit: quota,
-      ...(origin_kind ? { origin: { kind: origin_kind, id: origin_id } } : {}),
-    }))
+    return query
+      .all(...args, limit)
+      .map(({ quota, origin_kind, origin_id, delivery, rework, ...row }) => ({
+        ...row,
+        kind: 'harness',
+        limit: quota,
+        ...(origin_kind ? { origin: { kind: origin_kind, id: origin_id } } : {}),
+        ...(delivery ? { delivery } : {}),
+        ...(rework ? { rework: true } : {}),
+      }))
   }
   return { save, list }
 }

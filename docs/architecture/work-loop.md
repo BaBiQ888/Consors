@@ -11,6 +11,8 @@
 3. [规划器](../../backend/modules/employees/application/planner.mjs)核对当前分工版本，投影本项可读的观察和进度。模型选择一个动作。平台复查当前身份、工具、参数和权限。MCP 仍需逐次确认。工具、审批和等待回信期间释放员工的决策位置。
 4. 工具结果或[同事回信](../../backend/modules/employees/application/messages.mjs)写入对应工作单。并行复核收齐回信后才唤醒发起人。新一轮重新读取状态和目录。分工中仍有未核实项时，[交付校验](../../backend/modules/employees/application/plan-journal.mjs)阻止直接交稿。
 
+[返工](../M78.md)在新根单上重走同一循环。负责人模型收到委托人反馈 `feedback`，独立决定下一步。只有获准且成功调用 [`read_previous_draft`](rework-tools.md) 才把旧稿投影为本单观察。验收只保存人工决定，不唤醒调度器。
+
 ## 模型可见的状态
 
 [状态投影](../../backend/modules/employees/application/loop-state.mjs)在模型协议 v1 的 `input` JSON 内保留 `employee`、`role`、`goal`、`history`，新增可选的 `workState`。例如，发起人第三轮收到两份分工回信，其中一项仍需核实。

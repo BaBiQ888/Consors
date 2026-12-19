@@ -64,6 +64,7 @@ const internalErrors = new Set([
   'unavailable',
   'find',
   'read_source',
+  'read_previous_draft',
   'list_employees',
   'request_review',
   'request_reviews',

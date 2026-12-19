@@ -19,6 +19,7 @@ import { workOrigins } from '../../../../shared/contracts/work-status.mjs'
 import { gateway } from '../application/pi'
 import { SessionSummary } from './SessionNotice'
 import { ContinuationActions, ContinuationNotice } from './Continuation'
+import { DeliveryReview, ReworkNotice } from './DeliveryReview'
 import { NegotiationProgress } from './NegotiationProgress'
 import { ExperienceChoice, ExperienceDesk } from './ExperienceDesk'
 import type { ExperienceGrant } from '../hooks/useExperience'
@@ -29,15 +30,19 @@ import { callHarness, type ModuleProps } from '../../platform/application/worksp
 import {
   active68,
   continuationIssue,
+  deliveryIssue,
   finished68,
   imported69,
   marker68,
   person68,
+  receiptFor,
+  reworkIssue,
   workLabel,
   timeline70,
   reviewGroups73,
   type Board68,
   type Job68,
+  type ReworkDraft,
   type Session68,
 } from '../hooks/harnessClient'
 
@@ -287,6 +292,7 @@ const events: Record<string, string> = {
 const toolLabels: Record<string, string> = {
   list_employees: '查看同事',
   read_source: '读取原文',
+  read_previous_draft: '查阅旧稿 · read_previous_draft',
   find: '查找资料',
   request_review: '请求复核',
   request_reviews: '多人并行复核',
@@ -374,6 +380,7 @@ function History({
   const unknown = group.reduce((n, t) => n + t.usage.unknown, 0)
   const finished = group.every(finished68)
   const state = group.find((t) => t.phase === 'approval' || t.phase === 'uncertain') ?? root
+  const historical = state.continuedBy || state.review?.decision === 'returned'
   return (
     <section className="ws-stack">
       <div className="ws-card ws-stack">
@@ -382,7 +389,7 @@ function History({
             {root.engine === 'model' ? '员工模型' : '本地演练'} · {names(root.owner)} ·{' '}
             {stamp(root.created)}
           </span>
-          <b className={'hr-tag ' + (state.continuedBy ? 'history' : state.phase)}>
+          <b className={'hr-tag ' + (historical ? 'history' : state.phase)}>
             {workLabel(state)}
           </b>
         </div>
@@ -482,6 +489,9 @@ function History({
                   ? '确认停止本单的全部工作？已发出的请求可能产生费用。'
                   : '确认撤回此工具并停止整单？已完成的操作无法撤销。'}
             </p>
+            {ask === 'remove' && root.review?.decision === 'returned' && (
+              <p>若已授权返工单查阅旧稿，清除本单不会删除返工单保存的旧稿副本。</p>
+            )}
             <div className="ws-row">
               <button className="ws-btn" onClick={() => confirm('')}>
                 取消
@@ -582,7 +592,9 @@ export function HarnessDesk({
       ? undefined
       : seed
   const [origin, link] = useState(() => material?.transfer?.origin)
-  const [continuedFrom, setContinuation] = useState<string>()
+  const [followUp, setFollowUp] = useState<{ continuedFrom: string } | ReworkDraft>()
+  const continuedFrom = followUp && 'continuedFrom' in followUp ? followUp.continuedFrom : undefined
+  const rework = followUp && 'reworkOf' in followUp ? followUp : undefined
   const leader = origin ? material?.lead : undefined
   const [goal, setGoal] = useState(material?.goal || (!material ? sample.goal : '')),
     [source, setSource] = useState(material?.text ?? sample.source)
@@ -614,7 +626,8 @@ export function HarnessDesk({
     .slice()
     .reverse()
   const selected = roots.find((t) => t.id === selection) || (selection ? undefined : roots[0])
-  const previous = continuedFrom ? roots.find((t) => t.id === continuedFrom) : undefined
+  const priorId = continuedFrom ?? rework?.reworkOf
+  const previous = priorId ? roots.find((t) => t.id === priorId) : undefined
   const successor = previous?.continuedBy
     ? roots.find((t) => t.id === previous.continuedBy && t.continuedFrom === previous.id)
     : undefined
@@ -714,17 +727,25 @@ export function HarnessDesk({
     routes: paid ? aliases : [],
     preferences: paid ? prefs : [],
     ...(experience.length ? { experience } : {}),
-    ...(origin ? { origin } : {}),
-    ...(continuedFrom ? { continuedFrom } : {}),
+    ...(followUp ?? (origin ? { origin } : {})),
   }
   const signature = JSON.stringify(order)
-  const continuationError = continuedFrom ? continuationIssue(previous, board.tasks, source) : ''
+  const previousVersion = rework?.deliveryVersion
+  const deliveryError = useMemo(
+    () => previousVersion ? deliveryIssue(previous, board.tasks, previousVersion) : '',
+    [previous, board.tasks, previousVersion],
+  )
+  const followUpError = rework
+    ? deliveryError || reworkIssue(rework, previous, source)
+    : continuedFrom
+      ? continuationIssue(previous, board.tasks, source)
+      : ''
   const issue = !connected
     ? '请用运行包启动本机服务。'
     : !loaded
       ? '正在连接员工后台…'
       : !employees.length || !team.includes(owner) || active.every((p) => p.id !== owner)
-        ? '请选择本单负责人。'
+        ? followUp ? '原负责人已离岗，无法继续派工。' : '请选择本单负责人。'
         : !goal.trim() || goal.length > 1200
           ? '请填写 1 至 1,200 字的目标。'
           : source.length > 12000 || (!paid && !source.trim())
@@ -735,7 +756,7 @@ export function HarnessDesk({
                 ? '参与人中有员工未开启模型写稿，或模型不可用。'
                 : paid && !remaining(c)
                   ? '公司模型额度不足，请先到秘书简报设置预算。'
-                  : continuationError ||
+                  : followUpError ||
                     reviewIssue ||
                     (!paid && employees.some((p) => !p.profile.tools.includes('build_brief'))
                       ? '请为演练参与人开启私聊摘录权限。'
@@ -743,8 +764,8 @@ export function HarnessDesk({
                         ? '每单最多选择 16 项工具。'
                         : '')
   useEffect(() => {
-    if (continuedFrom && (page !== 71 || issue || consent !== signature)) grant('')
-  }, [continuedFrom, page, issue, consent, signature])
+    if (followUp && (page !== 71 || issue || consent !== signature)) grant('')
+  }, [followUp, page, issue, consent, signature])
   // The desk is keyed by company. Ignore an in-flight write after it closes.
   useEffect(
     () => () => {
@@ -834,7 +855,7 @@ export function HarnessDesk({
     renew(uid())
   }
   function loadDemo(next: Demo) {
-    if (busy || paid || continuedFrom || demoTeam.length < 3) return
+    if (busy || paid || followUp || demoTeam.length < 3) return
     const known = demos.some((item) => item.sample.source === source && item.sample.goal === goal)
     if (!replaceSample && !known && (source || goal)) {
       askReplace(next)
@@ -849,11 +870,11 @@ export function HarnessDesk({
     setDemo(next.id)
     edit()
   }
-  function resetContinuation(job?: Job68) {
+  function resetFollowUp(job?: Job68, draft?: ReworkDraft) {
     // Never spread an earlier order. Only local rehearsals preselect colleagues.
     const person = job?.owner ?? active[0]?.id ?? ''
     link(undefined)
-    setContinuation(job?.id)
+    setFollowUp(job ? draft ?? { continuedFrom: job.id } : undefined)
     lead(person)
     choose(
       job?.engine === 'local'
@@ -873,9 +894,9 @@ export function HarnessDesk({
     renew(uid())
     warn('')
   }
-  function leaveContinuation(target: string) {
+  function leaveFollowUp(target: string) {
     pick(target)
-    resetContinuation()
+    resetFollowUp()
     navigate?.(72)
   }
   const send: Action = async (data, next) => {
@@ -900,22 +921,19 @@ export function HarnessDesk({
     working(true)
     warn('')
     const request = ++seq.current
+    const checkReceipt = receiptFor(data)
     try {
-      if (data.op === 'submit' || data.op === 'continue') localStorage.setItem(marker68(c.id), '1')
+      if (data.op === 'submit' || data.op === 'continue' || data.op === 'rework')
+        localStorage.setItem(marker68(c.id), '1')
       const result = await callHarness(
         c.id,
         data,
-        data.op === 'continue' ? AbortSignal.timeout(10000) : undefined,
+        checkReceipt ? AbortSignal.timeout(10000) : undefined,
       )
       if (request !== seq.current) return
-      if (data.op === 'continue') {
-        if (
-          result?.accepted !== true ||
-          result.id !== data.id ||
-          result.continuedFrom !== data.continuedFrom
-        )
-          throw Error('无法核对续办回执。')
-        // The receipt acknowledges admission only. Read status from the next board.
+      if (checkReceipt) {
+        checkReceipt(result)
+        // Only a fresh board can report the current work and delivery status.
         ready(false)
       } else {
         show(result)
@@ -925,10 +943,11 @@ export function HarnessDesk({
       next?.()
     } catch (e) {
       if (request !== seq.current) return
-      if (data.op === 'continue') {
+      if (checkReceipt) {
         grant('')
         ready(false)
-        warn((e as Error).message + ' 请先刷新员工后台，核对是否已接单。')
+        const hint = data.op === 'acceptDelivery' ? '核对验收结果' : '核对是否已接单'
+        warn((e as Error).message + ' 请先刷新员工后台，' + hint + '。')
       } else warn((e as Error).message)
     } finally {
       working(false)
@@ -938,9 +957,10 @@ export function HarnessDesk({
   }
   function submit() {
     if (issue || replaceSample || consent !== signature) return
-    send({ ...order, approved: true, op: continuedFrom ? 'continue' : 'submit' }, () => {
+    const op = rework ? 'rework' : continuedFrom ? 'continue' : 'submit'
+    send({ ...order, approved: true, op }, () => {
       pick(id)
-      if (continuedFrom) resetContinuation()
+      if (followUp) resetFollowUp()
       else {
         if (origin) {
           link(undefined)
@@ -956,6 +976,39 @@ export function HarnessDesk({
       notify('本机服务已接单，可在员工后台查看进度。')
       navigate?.(72)
     })
+  }
+  function followUpActions(root: Job68) {
+    const shared = {
+      root,
+      tasks: board.tasks,
+      busy: busy || !loaded || !connected,
+      available: active.some((person) => person.id === root.owner),
+      edited,
+      pick,
+    }
+    const prepared = rework?.reworkOf === root.id && rework.deliveryVersion === root.deliveryVersion
+    return (
+      <>
+        <ContinuationActions
+          {...shared}
+          prepared={continuedFrom === root.id}
+          start={() => {
+            if (continuedFrom !== root.id) resetFollowUp(root)
+            navigate?.(71)
+          }}
+        />
+        <DeliveryReview
+          key={page}
+          {...shared}
+          prepared={prepared}
+          accept={send}
+          start={(next) => {
+            if (!prepared) resetFollowUp(root, next)
+            navigate?.(71)
+          }}
+        />
+      </>
+    )
   }
   function teamPicker() {
     return (
@@ -980,7 +1033,7 @@ export function HarnessDesk({
                   aria-label={'允许' + member.name + '参与'}
                   disabled={member.id === owner || (!on && employees.length >= teamLimit) || busy}
                   onChange={() => {
-                    if (on && continuedFrom) allow([])
+                    if (on && followUp) allow([])
                     choose(toggle(team, member.id))
                     edit()
                   }}
@@ -1093,7 +1146,7 @@ export function HarnessDesk({
           key={m}
           className="ws-btn"
           aria-pressed={engine === m}
-          disabled={busy || !!continuedFrom || (!!origin && m === 'local')}
+          disabled={busy || !!followUp || (!!origin && m === 'local')}
           onClick={() => {
             if (engine !== m) {
               mode(m)
@@ -1108,6 +1161,15 @@ export function HarnessDesk({
       ))}
     </div>
   )
+  const notice = {
+    previous,
+    busy,
+    empty: !source,
+    copy(text: string) {
+      setSource(text)
+      edit()
+    },
+  }
   const draft = (
     <section className="ws-stack">
       <div className="ws-card ws-stack">
@@ -1120,15 +1182,21 @@ export function HarnessDesk({
         </div>
         {continuedFrom && (
           <ContinuationNotice
-            previous={previous}
-            busy={busy}
-            empty={!source}
-            copy={(text) => {
-              setSource(text)
+            {...notice}
+            cancel={() => leaveFollowUp(continuedFrom)}
+            openNext={successor ? () => leaveFollowUp(successor.id) : undefined}
+          />
+        )}
+        {rework && (
+          <ReworkNotice
+            {...notice}
+            draft={rework}
+            issue={deliveryError}
+            update={(next) => {
+              setFollowUp(next)
               edit()
             }}
-            cancel={() => leaveContinuation(continuedFrom)}
-            openNext={successor ? () => leaveContinuation(successor.id) : undefined}
+            cancel={() => leaveFollowUp(rework.reworkOf)}
           />
         )}
         {origin && (
@@ -1153,11 +1221,11 @@ export function HarnessDesk({
         <p className="ws-muted">
           {paid
             ? '模型可自行拆分任务、按反馈调整分工，或同时请 2 至 4 位同事复核。每位同事可读取本单原文和发给自己的问题。'
-            : continuedFrom
+            : followUp
               ? '本地演练使用原单的固定步骤，不调用模型。可重新选择参与的同事。'
               : '本地演练使用固定步骤，不调用模型。默认由一位同事复核，也可任选下列一种模式。'}
         </p>
-        {!paid && !continuedFrom && (
+        {!paid && !followUp && (
           <div className="hr-capability hr-review-mode">
             {demos.map((item) => (
               <div className="hr-between" key={item.id}>
@@ -1209,13 +1277,16 @@ export function HarnessDesk({
             <select
               aria-label="工作单负责人"
               value={owner}
-              disabled={busy || !!continuedFrom}
+              disabled={busy || !!followUp}
               onChange={(e) => {
                 lead(e.target.value)
                 choose([e.target.value, ...team.filter((id) => id !== e.target.value)].slice(0, 8))
                 edit()
               }}
             >
+              {followUp && !active.some((s) => s.id === owner) && (
+                <option value={owner}>原负责人已离岗</option>
+              )}
               {active.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} · {s.role}
@@ -1246,7 +1317,7 @@ export function HarnessDesk({
           工作目标
           <textarea
             aria-label="工作目标"
-            readOnly={!!continuedFrom}
+            readOnly={!!followUp}
             disabled={busy}
             maxLength={1200}
             value={goal}
@@ -1279,11 +1350,11 @@ export function HarnessDesk({
             disabled={busy}
             onClick={() => {
               setSource('')
-              if (!continuedFrom) setGoal('')
+              if (!followUp) setGoal('')
               edit()
             }}
           >
-            {continuedFrom ? '清空资料' : '清空输入'}
+            {followUp ? '清空资料' : '清空输入'}
           </button>
         </div>
       </div>
@@ -1388,7 +1459,7 @@ export function HarnessDesk({
             onClick={submit}
           >
             <Play size={15} />
-            {continuedFrom ? '授权并续办' : '授权并派工'}
+            {rework ? '授权并返工' : continuedFrom ? '授权并续办' : '授权并派工'}
           </button>
           <button className="ws-btn" onClick={() => navigate?.(72)}>
             查看后台工作单
@@ -1590,19 +1661,7 @@ export function HarnessDesk({
                 conversation={page === 70}
                 share={share}
               >
-                <ContinuationActions
-                  root={selected}
-                  tasks={board.tasks}
-                  busy={busy || !loaded}
-                  available={active.some((person) => person.id === selected.owner)}
-                  edited={edited}
-                  prepared={continuedFrom === selected.id}
-                  pick={pick}
-                  start={() => {
-                    if (continuedFrom !== selected.id) resetContinuation(selected)
-                    navigate?.(71)
-                  }}
-                />
+                {followUpActions(selected)}
               </History>
             </>
           ) : selection && !loaded ? (

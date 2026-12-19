@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import {
   continuationBlocker,
+  deliveryBlocker,
+  feedbackIssue,
   materialIssue,
   orderEnded,
 } from '../../../../shared/contracts/work-order.mjs'
@@ -39,6 +41,11 @@ export type Job68 = {
   origin?: import('../../../../shared/contracts/handoff').WorkOrigin
   continuedFrom?: string
   continuedBy?: string
+  deliveryVersion?: string
+  review?: { decision: 'accepted' | 'returned'; at: number; successor?: string }
+  reworkOf?: string
+  feedback?: string
+  includeDraft?: true
   id: string
   owner: string
   root: string
@@ -185,8 +192,60 @@ export type Board68 = {
   sessions: Session68[]
 }
 export const finished68 = (t: Job68) => orderEnded(t)
-export const workLabel = (job: Job68) =>
-  job.continuedBy && job.phase === 'help' ? '已补料续办' : phases68[job.phase]
+export function workLabel(job: Job68) {
+  if (job.continuedBy && job.phase === 'help') return '已补料续办'
+  if (job.phase === 'done' && job.review?.decision === 'accepted') return '已验收'
+  if (job.phase === 'done' && job.review?.decision === 'returned') return '已退回返工'
+  return phases68[job.phase]
+}
+
+export type ReworkDraft = {
+  reworkOf: string
+  deliveryVersion: string
+  feedback: string
+  includeDraft?: true
+}
+
+export function deliveryIssue(previous: Job68 | undefined, tasks: Job68[], version?: string) {
+  if (!previous) return '原交稿单已清除或当前不可见，请取消返工。'
+  if (version && version !== previous.deliveryVersion) return '原交稿版本已变更，请重新核对。'
+  return (
+    deliveryBlocker(previous, tasks) ||
+    (typeof previous.deliveryVersion === 'string' && /^[0-9a-f]{64}$/.test(previous.deliveryVersion)
+      ? ''
+      : '无法核对交稿版本，请更新本机服务并刷新。')
+  )
+}
+
+export function reworkIssue(
+  draft: ReworkDraft,
+  previous: Job68 | undefined,
+  source: string,
+) {
+  return (
+    feedbackIssue(draft.feedback) ||
+    (previous?.engine === 'local' ? materialIssue(previous, source) : '')
+  )
+}
+
+// These commands acknowledge only the identified operation. Never install
+// their responses as a board, even if a different server returns extra fields.
+export function receiptFor(command: Record<string, unknown>) {
+  const { op } = command
+  if (op !== 'continue' && op !== 'rework' && op !== 'acceptDelivery') return
+  const key = { continue: 'continuedFrom', rework: 'reworkOf', acceptDelivery: 'deliveryVersion' }[op]
+  return (receipt: Record<string, unknown> | null) => {
+    if (
+      receipt?.accepted !== true ||
+      receipt.id !== command.id ||
+      !command[key] ||
+      receipt[key] !== command[key]
+    ) {
+      const name = { continue: '续办', rework: '返工', acceptDelivery: '验收' }[op]
+      throw Error('无法核对' + name + '回执。')
+    }
+  }
+}
 
 export const canContinue = (root: Job68, tasks: Job68[]) => !continuationBlocker(root, tasks)
 

@@ -415,3 +415,57 @@ test('员工后台 · 空决策且无计量的模型回复在任务和预算账�
   assert.equal(ledger.totals.used, 1)
   assert.equal(calls, 1)
 })
+
+test('M78 HTTP 返工查稿后求助，补料续办不携带旧稿，验收不增加费用', async (t) => {
+  const seen = []
+  const { bridge, calls, duty, harness } = await bridgeFor(t, async (_, { body }) => {
+    const input = JSON.parse(JSON.parse(body).messages.at(-1).content)
+    seen.push(input)
+    if (input.feedback) {
+      if (!input.history.length) return call('read_previous_draft')
+      if (input.history.some((e) => e.text === '旧稿暂定周三'))
+        return call('help', { text: '缺少盖章日期，请补料。' })
+    }
+    if (input.workState.revisedSource) {
+      if (!input.history.length) return call('read_source')
+      if (input.history.some((e) => e.text.includes('周五')))
+        return call('finish', { text: '已依据确认函更正为周五' })
+    }
+    return call('finish', { text: '旧稿暂定周三' })
+  }, 8)
+  const { ui, panel, press, field, edit, until } = await enter(t, bridge)
+  async function authorize(action) {
+    await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+    field('授权本工作单').click()
+    await wait()
+    await press(action)
+  }
+  await press('员工模型')
+  await authorize('授权并派工')
+  await until(() => panel().textContent.includes('退回返工'))
+  await press('退回返工')
+  await edit(field('返工反馈'), '核实最终日期再交付')
+  field('允许负责人按需查阅旧稿').click()
+  await wait()
+  await authorize('授权并返工')
+  await until(() => panel().textContent.includes('补充资料并续办'))
+  await press('补充资料并续办')
+  await edit(field('授权资料'), '确认函已盖章，日期为周五。')
+  await authorize('授权并续办')
+  await until(() => panel().textContent.includes('已依据确认函更正为周五'))
+  await press('验收交稿')
+  await press('确认验收')
+  await until(() => ui.d.querySelector('.hr-tag')?.textContent === '已验收')
+  const scope = { client: bridge.client, company: ui.company().id }
+  const { tasks, sessions } = await harness.request({ ...scope, op: 'read' })
+  const [first, revision, final] = tasks
+  assert.equal(first.review.successor, revision.id)
+  assert.equal(revision.continuedBy, final.id)
+  assert.equal(final.review.decision, 'accepted')
+  assert.equal(sessions.length, 1)
+  assert.ok(tasks.every((q) => q.session === sessions[0].id))
+  assert.equal(calls.filter((c) => c.op === 'acceptDelivery').length, 1)
+  assert.doesNotMatch(JSON.stringify(seen.slice(3)), /旧稿暂定|核实最终日期|盖章日期|read_previous_draft/)
+  assert.equal(seen.length, 5)
+  assert.equal(duty.request({ ...scope, action: 'sync' }).totals.used, 5)
+})

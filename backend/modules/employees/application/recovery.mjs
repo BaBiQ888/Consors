@@ -1,4 +1,5 @@
 import { code, pruneRoster, validExperienceRefs } from '../domain/orders.mjs'
+import { checkDeliveries } from '../domain/delivery-review.mjs'
 import { checkContinuations } from '../domain/continuation.mjs'
 import { spaceOf } from './sessions.mjs'
 import { validPlans } from './plan-journal.mjs'
@@ -73,6 +74,7 @@ function validate(key, state, superseded, wasRemoved) {
     check(count(t.usage?.input) && count(t.usage.output) && count(t.usage.unknown))
   }
   checkContinuations(state.tasks, wasRemoved)
+  checkDeliveries(state.tasks, key, wasRemoved)
   check(validPlans(state, superseded))
   return state
 }

@@ -43,6 +43,11 @@ const harness = {
   reported: ['history', '根单已结束', '本项曾求助', '到员工后台查看处理结果'],
   stopped: ['stopped', '已停止', '', '到员工后台查看记录'],
 }
+const deliveries = {
+  pending: ['已交稿，待验收', '到员工后台查看交稿，验收或退回返工'],
+  accepted: ['已验收', '到员工后台查看交稿和验收记录'],
+  returned: ['已退回返工', '到员工后台查看退回记录和返工情况'],
+}
 const count = (n) => Number.isSafeInteger(n) && n >= 0
 
 export function describeWork(source, row) {
@@ -82,12 +87,21 @@ export function describeWork(source, row) {
     item.label = workOrigins[origin.kind] + '转自主派工'
   }
   if (row.root !== id) item.label += ' · 分项'
-  else if (status === 'reported') {
-    item.step = '已补料续办'
-    item.reason = '原单保留求助记录'
-    item.next = '到员工后台查看续办记录'
-  } else if (status === 'help' && row.waiting === 0)
-    item.next = '到员工后台核对原因，可补充资料后重新授权'
+  else {
+    if (row.rework) item.label += ' · 返工单'
+    if (status === 'done') {
+      const [deliveryStep, action] = Object.hasOwn(deliveries, row.delivery)
+        ? deliveries[row.delivery]
+        : ['执行已结束', '到员工后台核对交稿和回执']
+      item.step = deliveryStep
+      item.next = action
+    } else if (status === 'reported') {
+      item.step = '已补料续办'
+      item.reason = '原单保留求助记录'
+      item.next = '到员工后台查看续办记录'
+    } else if (status === 'help' && row.waiting === 0)
+      item.next = '到员工后台核对原因，可补充资料后重新授权'
+  }
   if (count(row.limit) && row.limit && count(row.used))
     item.progress =
       '整单 ' +

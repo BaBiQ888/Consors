@@ -199,6 +199,62 @@ test('M77 工作状态区分已补料的原单和历史分项，保留查看入�
   assert.ok(ui.btn('查看工作单', '.hr-status button'))
 })
 
+test('M78 工作状态只展示服务记录的验收结论，返工根单与同事分项各自保留查看入口', async (t) => {
+  const ui = await uiFor(t, () => {
+    const original = item(ui.company().staff[0].id, {
+      source: 'harness',
+      kind: 'harness',
+      label: '自主派工',
+      target: undefined,
+      step: '已退回返工',
+      next: '到员工后台查看退回记录和返工情况',
+      review: { successor: '不显示关联编号' },
+    })
+    return page([
+      original,
+      {
+        ...original,
+        id: 'second',
+        root: 'second',
+        label: '自主派工 · 返工单',
+        step: '已交稿，待验收',
+        next: '到员工后台查看交稿，验收或退回返工',
+        progress: '整单 4 / 10 轮',
+        feedback: '不显示反馈',
+        result: '不显示正文',
+      },
+      {
+        ...original,
+        id: 'third',
+        root: 'third',
+        step: '已验收',
+        next: '到员工后台查看交稿和验收记录',
+      },
+      {
+        ...original,
+        id: 'part',
+        owner: ui.company().staff[1].id,
+        label: '自主派工 · 分项',
+        step: '已交稿',
+        next: '到员工后台查看交付',
+      },
+    ])
+  })
+  await ui.open()
+  await until(() => status(ui).includes('已交稿，待验收'))
+  const rows = ui.all('.hr-status-list > li')
+  assert.deepEqual(
+    rows.map((row) => row.querySelector('.hr-tag').textContent),
+    ['已退回返工', '已交稿，待验收', '已验收', '已完成'],
+  )
+  assert.match(rows[1].textContent, /返工单.*整单 4 \/ 10 轮.*查看交稿.*验收或退回/)
+  assert.doesNotMatch(rows[3].textContent, /验收|退回|返工单/)
+  assert.match(status(ui), /手动刷新/)
+  assert.doesNotMatch(status(ui), /不显示|自动刷新/)
+  assert.equal(ui.all('.hr-status-list button').length, 4)
+  assert.ok(ui.ops.every((op) => op === 'workStatus' || op === 'sessions'))
+})
+
 test('M76 私聊会话另行展开才查本人状态，切换员工和收起取消请求，不提交表单', async (t) => {
   const delayed = Promise.withResolvers()
   const ui = await uiFor(t, (body, n) => {

@@ -2,7 +2,7 @@ import { continuationBlocker, materialIssue } from '../../../../shared/contracts
 import { check, id } from './schema.mjs'
 
 const root = (t) => !t.parent && t.root === t.id
-const sameWork = (a, b) =>
+export const sameWork = (a, b) =>
   a.owner === b.owner &&
   a.goal === b.goal &&
   a.engine === b.engine &&

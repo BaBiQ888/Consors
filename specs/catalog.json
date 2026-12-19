@@ -2417,6 +2417,63 @@
         "A105",
         "A106"
       ]
+    },
+    "M78": {
+      "domain": "员工与决策",
+      "related": [
+        "M68",
+        "M69",
+        "M71",
+        "M72",
+        "M74",
+        "M75",
+        "M76",
+        "M77"
+      ],
+      "story": "员工交稿后，我想指出需要核实的地方，单独决定是否让负责人查阅旧稿，核对修改前后的依据，再确认验收。",
+      "boundary": "仅处理已交稿、无未决回执的自主工作根单。验收无需模型，退回产生独立授权和预算。负责人按需使用旧稿工具，反馈与旧稿不能改变权限。",
+      "title": "自主工作单验收与返工",
+      "folder": "specs/078-m78/",
+      "scope": "验收当前交稿，或提交反馈并重新授权原负责人修订",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/employees/views/DeliveryReview.tsx",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "frontend/modules/employees/views/WorkStatus.tsx",
+        "shared/contracts/work-order.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/domain/orders.mjs",
+        "backend/modules/employees/domain/delivery-review.mjs",
+        "backend/modules/employees/domain/continuation.mjs",
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/tool-directory.mjs",
+        "backend/modules/employees/application/rework-tools.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/domain/turns.mjs",
+        "backend/modules/employees/application/loop-state.mjs",
+        "backend/modules/employees/application/planner.mjs",
+        "backend/modules/employees/application/recovery.mjs",
+        "backend/modules/employees/adapters/board.mjs",
+        "backend/modules/employees/adapters/work-status.mjs",
+        "backend/modules/employees/domain/work-status.mjs"
+      ],
+      "tests": [
+        "tests/delivery-review.test.mjs",
+        "tests/rework-tools.test.mjs",
+        "tests/delivery-review-desk.test.mjs",
+        "tests/harness.test.mjs",
+        "tests/work-status-harness.test.mjs",
+        "tests/work-status-desk.test.mjs",
+        "tests/continuation.test.mjs",
+        "tests/work-loop.test.mjs",
+        "tests/unified-sessions.test.mjs"
+      ],
+      "criteria": [
+        "A107",
+        "A108",
+        "A109"
+      ]
     }
   },
   "evidence": {
@@ -3373,6 +3430,33 @@
       "gap": "无",
       "scenario": "续办追踪与防重复",
       "condition": "同一求助只接收一张直接续单，重放不重复派工。原单与分项转入历史，支持双向查看、单侧清除、重启和写入失败回滚。接单仅返回短回执"
+    },
+    "A107": {
+      "file": "M78-M78.md",
+      "id": "M78",
+      "state": "本机通过",
+      "proof": "[准入与事务](../../tests/delivery-review.test.mjs)及[工作台](../../tests/delivery-review-desk.test.mjs)覆盖整组回执、交付版本、二次确认、离岗验收、草稿保护及拒绝跨单确认。",
+      "gap": "无",
+      "scenario": "人工验收",
+      "condition": "仅对有正文且整组回执已核对的交稿根单开放。确认绑定本范围具体版本，保留原始证据与用量，验收无需模型且不可再退回"
+    },
+    "A108": {
+      "file": "M78-M78.md",
+      "id": "M78",
+      "state": "部分验证",
+      "proof": "[受控旧稿读取](../../tests/rework-tools.test.mjs)验证按需查稿、主动跳过、同事复核、撤权与截断。[本机 HTTP](../../tests/harness.test.mjs)中负责人查稿后求助，补料后交稿并验收，三单共用一个会话，五次受控调用。",
+      "gap": "真实模型的自主选择、输出隐私、输入计费和供应商账单待复验",
+      "scenario": "返工与旧稿授权",
+      "condition": "反馈与本次授权分别核对。沿用原负责人和会话，启用独立工作单。模型按证据决定是否调用只读旧稿工具、协作、求助或交稿。核对真实供应商的输入、选择与费用"
+    },
+    "A109": {
+      "file": "M78-M78.md",
+      "id": "M78",
+      "state": "本机通过",
+      "proof": "[存储](../../tests/delivery-review.test.mjs)、[状态摘要](../../tests/work-status-harness.test.mjs)和[状态卡片](../../tests/work-status-desk.test.mjs)覆盖竞争、短回执、重放、清除、旧表迁移、跨页读取和失败回滚。",
+      "gap": "无",
+      "scenario": "跨入口状态与恢复",
+      "condition": "同一稿件至多一个决定。重放、清除、重启或写入失败不能导致重复派工。前后可追溯，短回执和状态列表不带正文，求助仍可补料续办"
     }
   }
 }
