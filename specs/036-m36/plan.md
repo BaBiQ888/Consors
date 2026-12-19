@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-搜索与点开公开链接均先预览目标，再逐次确认。[research.mjs](../../backend/modules/tools/research.mjs) 的 `handleBrowser` 复核站点、解析地址并绑定公开 IPv4，拒绝跳转。页面在分离的模板中解析。`selectRows` 按目标词匹配，每页最多选八行，同网址更新已有摘录。最多转交六份来源。
+搜索与点开公开链接均先预览目标，再逐次确认。[research.ts](../../backend/modules/tools/research.ts) 的 `handleBrowser` 复核站点、解析地址并绑定公开 IPv4，拒绝跳转。页面在分离的模板中解析。`selectRows` 按目标词匹配，每页最多选八行，同网址更新已有摘录。最多转交六份来源。
 
 ## 异常与验证
 

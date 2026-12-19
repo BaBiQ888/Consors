@@ -1,10 +1,10 @@
 # M73 多人并行复核的规划与演练
 
-[员工规划](../../specs/071-m71/plan.md) · [协作协议](parallel-messages.md) · [决策入口](../../backend/modules/employees/application/planner.mjs) · [本地演练](../../backend/modules/employees/domain/rehearsal.mjs) · [专项用例](../../tests/parallel-planner.test.mjs)
+[员工规划](../../specs/071-m71/plan.md) · [协作协议](parallel-messages.md) · [决策入口](../../backend/modules/employees/application/planner.ts) · [本地演练](../../backend/modules/employees/domain/rehearsal.ts) · [专项用例](../../tests/parallel-planner.test.mjs)
 
 ## 模型如何选择工作方式
 
-模型从本轮工具目录中选择下一步。只有获准使用 `request_reviews` 时，系统提示才介绍一次请 2 到 4 位同事核对独立问题的选项。有先后依赖的问题仍可逐次使用单人复核。多名同事的收件请求属于一次工具调用。模型接口关闭多工具并发，[响应校验](../../backend/modules/employees/domain/decision.mjs)拒绝一次返回多个动作、目录外工具和泄露服务凭据的结果。
+模型从本轮工具目录中选择下一步。只有获准使用 `request_reviews` 时，系统提示才介绍一次请 2 到 4 位同事核对独立问题的选项。有先后依赖的问题仍可逐次使用单人复核。多名同事的收件请求属于一次工具调用。模型接口关闭多工具并发，[响应校验](../../backend/modules/employees/domain/decision.ts)拒绝一次返回多个动作、目录外工具和泄露服务凭据的结果。
 
 通信模块在派发前核对成员、问题、权限与剩余轮次。每名同事按自己的员工会话和授权决策，只收到分给自己的问题和本单材料。收到回复后，负责人可以继续核查、交稿或求助。模型请求仍按实际决策逐次预留和核账，单次最多等待 90 秒。不能将同事已回复直接视作问题已解决或发布获批。
 

@@ -52,7 +52,7 @@ export function rates(env: Environment): Prices | null {
 }
 
 export const validPrices = (p: unknown): p is Prices =>
-  Array.isArray(p) && p.length === 2 && p.every((n) => Number.isFinite(n) && n >= 0 && n <= 100000)
+  Array.isArray(p) && p.length === 2 && p.every((n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100000)
 
 const name = (s: unknown): s is string =>
   typeof s === 'string' &&

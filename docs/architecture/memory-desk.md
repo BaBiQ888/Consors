@@ -1,6 +1,6 @@
 # M79 员工长期记忆管理界面
 
-[模块设计](../../specs/079-m79/plan.md) · [面板](../../frontend/modules/employees/views/MemoryDesk.tsx) · [请求与回执](../../frontend/modules/employees/hooks/useMemoryDesk.ts) · [共享契约](../../shared/contracts/memory.mjs) · [界面回归](../../tests/memory-desk.test.mjs)
+[模块设计](../../specs/079-m79/plan.md) · [面板](../../frontend/modules/employees/views/MemoryDesk.tsx) · [请求与回执](../../frontend/modules/employees/hooks/useMemoryDesk.ts) · [共享契约](../../shared/contracts/memory.ts) · [界面回归](../../tests/memory-desk.test.mjs)
 
 ## 用户能控制什么
 
@@ -10,7 +10,7 @@
 
 ## 从工作中提炼
 
-1. 点「新增记忆」，可直接填写，也可先选本人交付的工作或协作子单。来源选择复用 [M75 可见交付规则](../../shared/contracts/experience.mjs)，核对本人、会话、根单与交付路径。未转交的回信及其后代不能作为来源。
+1. 点「新增记忆」，可直接填写，也可先选本人交付的工作或协作子单。来源选择复用 [M75 可见交付规则](../../shared/contracts/experience.ts)，核对本人、会话、根单与交付路径。未转交的回信及其后代不能作为来源。
 2. 展开「核对本人交付」只展示已有的交稿。摘要默认留空，用户可以手动概括，或点击「填入员工提议」采用成功的 `propose_experience` 记录。失败回执不提供建议。提议可改写，只有核对并确认后才写入独立的长期记忆。保存不会改写 M75 记录。
 3. 标题上限 32 个 UTF-16 单元，摘要上限 480 个。两者都需单行且无首尾空白，标题规范化后不得重名。每位员工最多 8 条。摘要非空时锁定来源，避免误换归属。切换员工或离开面板会丢弃草稿。
 4. 点「核对记忆」后复核内容和变更影响，再点「确认保存记忆」。修改任一字段或刷新清单会撤销确认。更正保持原编号和来源。遗忘需要独立确认。每次变更都会停止依赖旧目录授权的活跃整单，包括协作分项。已发出的请求、历史交付及另行保存的个人经验不会被撤回。

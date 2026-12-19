@@ -6,13 +6,13 @@
 
 ## 入口与依赖
 
-M22 [云端同步](../../frontend/modules/platform/views/CloudPanel.tsx) 读取共同版本、当前快照和本地内容，[SyncMerge.tsx](../../frontend/modules/platform/views/SyncMerge.tsx) 逐项展示冲突。服务端 [station.mjs](../../backend/modules/organization/application/station.mjs) 管理版本、设备与会话，M18 办公文件保留整条修订链。
+M22 [云端同步](../../frontend/modules/platform/views/CloudPanel.tsx) 读取共同版本、当前快照和本地内容，[SyncMerge.tsx](../../frontend/modules/platform/views/SyncMerge.tsx) 逐项展示冲突。服务端 [station.ts](../../backend/modules/organization/application/station.ts) 管理版本、设备与会话，M18 办公文件保留整条修订链。
 
 ## 数据与接口
 
 [sync.ts](../../frontend/modules/platform/application/sync.ts) 的 planMerge 返回 MergePlan，包含差异、自动采纳项和 combine。Decisions 按冲突键记录选择。服务用 push 校验基准版本，history 和 revision 读取有界历史，devices 和 disconnect 处理本账号设备。
 
-实现分层见[station-settings.mjs](../../backend/bootstrap/station-settings.mjs)、[page.mjs](../../backend/http/page.mjs)。
+实现分层见[station-settings.ts](../../backend/bootstrap/station-settings.ts)、[page.ts](../../backend/http/page.ts)。
 
 ## 关键流程与设计取舍
 

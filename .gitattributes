@@ -8,3 +8,6 @@ backend/generated/documents.mjs linguist-generated=true -diff
 backend/generated/workspace.mjs linguist-generated=true -diff
 vendor/playwright-core/** linguist-vendored=true -diff
 backend/generated/delivery-verification.mjs linguist-generated=true -diff
+# Review TypeScript sources. Node entry points are reproducible ESM mirrors.
+backend/**/*.mjs linguist-generated=true
+shared/contracts/*.mjs linguist-generated=true

@@ -6,11 +6,11 @@
 
 ## 入口与依赖
 
-M14 [技能市场](../../frontend/modules/tools/views/SkillsPanel.tsx) 读取连接、安装工具并按员工授权。[registry.mjs](../../backend/modules/tools/registry.mjs) 的 handleTools 负责目录协商、参数确认和执行。核查转归档只预填材料，要求同一员工拥有归档权并重新确认。
+M14 [技能市场](../../frontend/modules/tools/views/SkillsPanel.tsx) 读取连接、安装工具并按员工授权。[registry.ts](../../backend/modules/tools/registry.ts) 的 handleTools 负责目录协商、参数确认和执行。核查转归档只预填材料，要求同一员工拥有归档权并重新确认。
 
 ## 数据与接口
 
-[local-adapters.mjs](../../backend/modules/tools/local-adapters.mjs) 的 startAdapters 建立回环端点，每个端点使用独立临时令牌。checkAdapterInput 校验字段、长度和日期。prepare 产生两分钟内有效的一次性 nonce，绑定公司、人员、工具、参数和配置。run 校验后消耗它。
+[local-adapters.ts](../../backend/modules/tools/local-adapters.ts) 的 startAdapters 建立回环端点，每个端点使用独立临时令牌。checkAdapterInput 校验字段、长度和日期。prepare 产生两分钟内有效的一次性 nonce，绑定公司、人员、工具、参数和配置。run 校验后消耗它。
 
 ## 关键流程与设计取舍
 
@@ -27,4 +27,4 @@ deliver 按公司摘要分目录，通过内容摘要定位文件。已有归档
 
 ## 0.79.0 工具传输资源回收
 
-[接入层](../../backend/modules/tools/registry.mjs)在异常类型、超限、MCP 会话无效及取消时主动舍弃响应，及时释放锁、计时器和监听器。保留一次性授权与外部结果不明时的核对要求。见[补丁记录](../../docs/architecture/tool-stream-cleanup.md)和[异常流测试](../../tests/tool-stream-cleanup.test.mjs)。
+[接入层](../../backend/modules/tools/registry.ts)在异常类型、超限、MCP 会话无效及取消时主动舍弃响应，及时释放锁、计时器和监听器。保留一次性授权与外部结果不明时的核对要求。见[补丁记录](../../docs/architecture/tool-stream-cleanup.md)和[异常流测试](../../tests/tool-stream-cleanup.test.mjs)。

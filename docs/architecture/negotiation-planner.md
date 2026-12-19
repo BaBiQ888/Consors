@@ -1,6 +1,6 @@
 # M74 协商、改派与交稿
 
-[单步规划](../../backend/modules/employees/application/planner.mjs) · [版本与分项](../../backend/modules/employees/application/plan-work.mjs) · [本地演练](../../backend/modules/employees/domain/negotiation.mjs) · [专项测试](../../tests/negotiation-planner.test.mjs)
+[单步规划](../../backend/modules/employees/application/planner.ts) · [版本与分项](../../backend/modules/employees/application/plan-work.ts) · [本地演练](../../backend/modules/employees/domain/negotiation.ts) · [专项测试](../../tests/negotiation-planner.test.mjs)
 
 ## 谁来决定分工
 

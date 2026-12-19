@@ -11,9 +11,9 @@
 | 层 | 责任 |
 | --- | --- |
 | 工作台 | [接续操作](../../frontend/modules/employees/views/Continuation.tsx)展示核对与跳转，[派工](../../frontend/modules/employees/views/HarnessDesk.tsx)清空旧授权、保护草稿并核对回执。[客户端](../../frontend/modules/employees/hooks/harnessClient.ts)与[工作状态](../../frontend/modules/employees/views/WorkStatus.tsx)按服务记录展示 |
-| 契约与准入 | 前后端复用[工作单规则](../../shared/contracts/work-order.mjs)。[命令](../../backend/modules/employees/application/commands.mjs)限定身份与空间，[准入](../../backend/modules/employees/domain/orders.mjs)核对新权限和预算相关配置，[续办规则](../../backend/modules/employees/domain/continuation.mjs)检查关系 |
-| 决策 | [调度](../../backend/modules/employees/application/scheduler.mjs)沿用同人串行、异人并行机制。[每轮状态](../../backend/modules/employees/application/loop-state.mjs)和[规划器](../../backend/modules/employees/application/planner.mjs)只投影当单证据，[单次确认](../../backend/modules/employees/domain/turns.mjs)绑定续办来源 |
-| 保存与读取 | [恢复](../../backend/modules/employees/application/recovery.mjs)校验前后关联。[摘要投影](../../backend/modules/employees/adapters/work-status.mjs)与[状态语义](../../backend/modules/employees/domain/work-status.mjs)将已续办求助归入历史 |
+| 契约与准入 | 前后端复用[工作单规则](../../shared/contracts/work-order.ts)。[命令](../../backend/modules/employees/application/commands.ts)限定身份与空间，[准入](../../backend/modules/employees/domain/orders.ts)核对新权限和预算相关配置，[续办规则](../../backend/modules/employees/domain/continuation.ts)检查关系 |
+| 决策 | [调度](../../backend/modules/employees/application/scheduler.ts)沿用同人串行、异人并行机制。[每轮状态](../../backend/modules/employees/application/loop-state.ts)和[规划器](../../backend/modules/employees/application/planner.ts)只投影当单证据，[单次确认](../../backend/modules/employees/domain/turns.ts)绑定续办来源 |
+| 保存与读取 | [恢复](../../backend/modules/employees/application/recovery.ts)校验前后关联。[摘要投影](../../backend/modules/employees/adapters/work-status.ts)与[状态语义](../../backend/modules/employees/domain/work-status.ts)将已续办求助归入历史 |
 
 ## 数据与接口
 

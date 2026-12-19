@@ -8,7 +8,7 @@
 
 ## 修改后端
 
-先读[全局后端规范](agent.md#后端架构与-typescript)及[TypeScript 迁移示例](docs/development/backend-typescript.md)。新增业务使用 .ts。发现同名 .ts 与 .mjs 时，只编辑 .ts，执行 npm run build:types 后再运行用例。npm run check:backend 检查严格类型、旧文件清单和产物一致性。旧启动方式不变。
+先读[全局后端规范](agent.md#后端架构与-typescript)及[TypeScript 迁移示例](docs/development/backend-typescript.md)。全部后端业务源码使用 .ts。发现同名 .ts 与 .mjs 时，只编辑 .ts，执行 npm run build:types 后再运行用例。npm run check:backend 检查严格类型、源码覆盖和产物一致性。旧启动方式不变。
 
 ## 文档放在哪里
 

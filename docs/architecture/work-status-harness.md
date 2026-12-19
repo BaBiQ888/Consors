@@ -4,9 +4,9 @@
 
 ## 状态归属
 
-[任务树](../../backend/modules/employees/domain/turns.mjs)和[调度器](../../backend/modules/employees/application/scheduler.mjs)决定执行人、阶段、额度及回信。员工依据本单的最新观察选择行动。状态页仅查看投影，不创建会话、消费轮次、调用工具、审批或重发请求。单人工作与同事分项采用同一格式，按实际执行的员工筛选。原入口、调用记录和工作单详情的权限保持独立。
+[任务树](../../backend/modules/employees/domain/turns.ts)和[调度器](../../backend/modules/employees/application/scheduler.ts)决定执行人、阶段、额度及回信。员工依据本单的最新观察选择行动。状态页仅查看投影，不创建会话、消费轮次、调用工具、审批或重发请求。单人工作与同事分项采用同一格式，按实际执行的员工筛选。原入口、调用记录和工作单详情的权限保持独立。
 
-[仓库](../../backend/modules/employees/application/recovery.mjs)提供两个同步查询，调用前由服务核对客户端与公司。工作修订号沿用当前连接标识、空间和员工库中的工作版本。仅会话变化不使工作查询失效。提交工作单快照后，即使摘要不变也要刷新版本。重启后必须重新读取。[合并服务](../../backend/modules/employees/application/work-status.mjs)负责绑定值班版本、人员筛选和每页条数。
+[仓库](../../backend/modules/employees/application/recovery.ts)提供两个同步查询，调用前由服务核对客户端与公司。工作修订号沿用当前连接标识、空间和员工库中的工作版本。仅会话变化不使工作查询失效。提交工作单快照后，即使摘要不变也要刷新版本。重启后必须重新读取。[合并服务](../../backend/modules/employees/application/work-status.ts)负责绑定值班版本、人员筛选和每页条数。
 
 | 查询 | 返回范围 |
 | --- | --- |
@@ -15,15 +15,15 @@
 
 同一查询先列出未结束及需关注的工作（`active=1`），再列出已交付、已停止和历史记录（`done`、`stopped`、`superseded`、`reported` 为 `active=0`）。组内按更新时间降序、ASCII 编号升序。当前需帮助的分项已回复负责人，因此仍需关注但不再占用等待数。待核账的分项尚未交付，保留在等待数中。一个员工可有多项工作，等待不阻止其接收其他任务。
 
-每行含 id、root、owner、kind、status、updated、engine、attempts、limit、used、waiting 及可选的 origin。attempts 是本项的决策次数，used 是根单及全部分项的累计次数，limit 是整单上限，waiting 是直属未结束分项数。origin 仅含进入自主工作的来源类型和编号，仅允许模型根单按[共享契约](../../shared/contracts/work-status.mjs)提交。M78 在仓库内部的根行另有可选的 delivery 和 rework 标记。来源信息不能扩大员工权限。摘要不包含目标或成果正文、模型参数、授权、经验、会话、工具调用参数和历史。
+每行含 id、root、owner、kind、status、updated、engine、attempts、limit、used、waiting 及可选的 origin。attempts 是本项的决策次数，used 是根单及全部分项的累计次数，limit 是整单上限，waiting 是直属未结束分项数。origin 仅含进入自主工作的来源类型和编号，仅允许模型根单按[共享契约](../../shared/contracts/work-status.ts)提交。M78 在仓库内部的根行另有可选的 delivery 和 rework 标记。来源信息不能扩大员工权限。摘要不包含目标或成果正文、模型参数、授权、经验、会话、工具调用参数和历史。
 
-[分工日志核对](../../backend/modules/employees/application/plan-journal.mjs)在同一遍校验中按分项名比较最新的指派事件。已改派项记为 `superseded`，早期版本中仍有效的分项保持原状态。根单已交付或停止时，其他已回报的子项求助记为 `reported`。两者均以 `history` 展示，不进入当前待处理组。仅改变摘要，保留原执行状态、回信和轮次。重启时沿用同一规则。
+[分工日志核对](../../backend/modules/employees/application/plan-journal.ts)在同一遍校验中按分项名比较最新的指派事件。已改派项记为 `superseded`，早期版本中仍有效的分项保持原状态。根单已交付或停止时，其他已回报的子项求助记为 `reported`。两者均以 `history` 展示，不进入当前待处理组。仅改变摘要，保留原执行状态、回信和轮次。重启时沿用同一规则。
 
 ## M77 补料续办
 
 求助根单在用户确认补料并重新授权前保持待处理。服务接受 `op=continue` 后，同一事务保存两份独立工作单和状态摘要。原单保留 `phase=help` 与 `continuedBy`，新单通过 `continuedFrom` 指向原单，按新授权独立计算轮次和状态。原单和其中仍求助的分项在摘要中记为 `reported`，已改派的分项仍优先保留 `superseded`。
 
-[状态展示](../../backend/modules/employees/domain/work-status.mjs)通过 `id === root` 区分历史工作单与历史分项。历史工作单显示「已补料续办」，打开时仍进入原单，再由员工后台查看关联单。摘要不增加关联编号、求助内容或补充资料，也不推测新单是否交付。清除新单或重启时仍按原单保留的关联标记归档，避免重复提示补料。沿用原有排序键和分页索引，无需增加列或额外查询。
+[状态展示](../../backend/modules/employees/domain/work-status.ts)通过 `id === root` 区分历史工作单与历史分项。历史工作单显示「已补料续办」，打开时仍进入原单，再由员工后台查看关联单。摘要不增加关联编号、求助内容或补充资料，也不推测新单是否交付。清除新单或重启时仍按原单保留的关联标记归档，避免重复提示补料。沿用原有排序键和分页索引，无需增加列或额外查询。
 
 ## M78 交稿验收与返工
 
@@ -36,11 +36,11 @@
 | 已记录 `review.decision=returned` | 已退回返工 | 查看退回记录和返工情况 |
 | 空稿、旧记录缺少根编号或仍有分项回执待核对 | 执行已结束 | 核对交稿和回执，不提示验收 |
 
-投影按[共享规则](../../shared/contracts/work-order.mjs)一次收集本空间尚未结清的根编号，复用验收准入条件判定旧稿。验收和退回仅影响原单的摘要与排序时间，取执行更新时间和决定时间的较晚者，原执行记录保持不变。退回后新增的根单依据自身 `reworkOf` 加注「返工单」，保留本地演练或自主派工标识，独立显示排队、求助或交稿等阶段。清除任一端都不改变另一端已记录的决定或来源。关联编号、反馈、旧稿、交稿版本和验收对象均不进入状态页接口，仍使用版本 1 的 `label`、`step` 和 `next`。
+投影按[共享规则](../../shared/contracts/work-order.ts)一次收集本空间尚未结清的根编号，复用验收准入条件判定旧稿。验收和退回仅影响原单的摘要与排序时间，取执行更新时间和决定时间的较晚者，原执行记录保持不变。退回后新增的根单依据自身 `reworkOf` 加注「返工单」，保留本地演练或自主派工标识，独立显示排队、求助或交稿等阶段。清除任一端都不改变另一端已记录的决定或来源。关联编号、反馈、旧稿、交稿版本和验收对象均不进入状态页接口，仍使用版本 1 的 `label`、`step` 和 `next`。
 
 ## 事务与资源
 
-[SQLite 适配器](../../backend/modules/employees/adapters/sqlite.mjs)在同一独占连接创建[摘要表](../../backend/modules/employees/adapters/work-status.mjs)。主键为 `(space, id)`，space 外键指向 employee_spaces，删除空间时级联回收。排队工作可能还未创建员工会话，不能要求 owner 引用已有会话。分项通过 `(space, root)` 引用同表主键，事务提交时检查引用，允许分项先于根单入库。`employee_work_root` 索引支持删除时核对引用。整单用量和来源只写根行，避免每轮都更新同组其他人的记录。
+[SQLite 适配器](../../backend/modules/employees/adapters/sqlite.ts)在同一独占连接创建[摘要表](../../backend/modules/employees/adapters/work-status.ts)。主键为 `(space, id)`，space 外键指向 employee_spaces，删除空间时级联回收。排队工作可能还未创建员工会话，不能要求 owner 引用已有会话。分项通过 `(space, root)` 引用同表主键，事务提交时检查引用，允许分项先于根单入库。`employee_work_root` 索引支持删除时核对引用。整单用量和来源只写根行，避免每轮都更新同组其他人的记录。
 
 每次启动复用已有恢复扫描，先恢复未决调用，再按有效快照回填和核对投影。旧档缺失根单自引用时取自身编号，缺更新时间时取创建时间或 0，缺轮次时按 0 展示，缺上限时用 0 表示未知。默认值不写回工作单。普通写入将版本、任务、会话与投影放在同一事务，写入失败一并回滚。清除工作单时移除对应摘要。
 

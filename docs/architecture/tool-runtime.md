@@ -1,6 +1,6 @@
 # M83 员工工具调用的集成验证
 
-[专项用例](../../tests/tool-runtime.test.mjs)用[工作单测试环境](../../tests/work-order-fixture.mjs)打开临时 SQLite 员工库和内存值班账本。每单带独立的参与人、权限和调用上限。测试从[员工服务](../../backend/modules/employees/runtime.mjs)提交工作，经过[工具目录](../../backend/modules/employees/application/tool-directory.mjs)、[调度器](../../backend/modules/employees/application/scheduler.mjs)与[调用登记](../../backend/modules/employees/application/calls.mjs)。工具名、模型输入、授权确认、日志和统一状态都从这些实际路径取得。
+[专项用例](../../tests/tool-runtime.test.mjs)用[工作单测试环境](../../tests/work-order-fixture.mjs)打开临时 SQLite 员工库和内存值班账本。每单带独立的参与人、权限和调用上限。测试从[员工服务](../../backend/modules/employees/runtime.ts)提交工作，经过[工具目录](../../backend/modules/employees/application/tool-directory.ts)、[调度器](../../backend/modules/employees/application/scheduler.ts)与[调用登记](../../backend/modules/employees/application/calls.ts)。工具名、模型输入、授权确认、日志和统一状态都从这些实际路径取得。
 
 模型和 MCP 使用进程内受控传输。测试根据收到的可用工具与本轮观察构造模型回应，生产端不预设员工顺序。MCP 使用隔离配置和合成凭据，按 JSON-RPC 返回握手、目录和调用结果，不接触真实客户或供应商。重开员工服务时复用原 SQLite 文件和仍存活的内存账本。
 

@@ -1,15 +1,15 @@
 # M76 自主工作单如何按最新观察决策
 
-[跨入口审查](autonomy-review.md) · [模型协议](decision-adapters.md) · [运行时](../../backend/modules/employees/runtime.mjs) · [专项回归](../../tests/work-loop.test.mjs)
+[跨入口审查](autonomy-review.md) · [模型协议](decision-adapters.md) · [运行时](../../backend/modules/employees/runtime.ts) · [专项回归](../../tests/work-loop.test.mjs)
 
 ## 一轮工作
 
 员工拿到目标和授权后，可以直接交付，也可以先查资料、使用当前目录里的插件或请同事复核。以核对活动地点为例，员工收到两份相互矛盾的记录时，可以仅改派地点核查，沿用已完成的时段核查。没有足够依据时可以求助。选哪一步取决于模型拿到的事实。平台负责核对授权、可用轮次、提交条件和调用回执。本地演练沿用独立的预设策略。
 
-1. [调度器](../../backend/modules/employees/application/scheduler.mjs)取得本人长期会话的执行位置后重读工作单，先检查授权、最近的停滞条件、会话容量和本轮工具目录。同人串行，不同员工可并行。
-2. [轮次管理](../../backend/modules/employees/domain/turns.mjs)在根单上限内登记一次决策。调度器只在传给本轮规划器的副本上附加剩余轮次。[调用管理](../../backend/modules/employees/application/calls.mjs)先保存本轮待处理记录，再发出请求。
-3. [规划器](../../backend/modules/employees/application/planner.mjs)核对当前分工版本，投影本项可读的观察和进度。模型选择一个动作。平台复查当前身份、工具、参数和权限。MCP 仍需逐次确认。工具、审批和等待回信期间释放员工的决策位置。
-4. 工具结果或[同事回信](../../backend/modules/employees/application/messages.mjs)写入对应工作单。并行复核收齐回信后才唤醒发起人。新一轮重新读取状态和目录。分工中仍有未核实项时，[交付校验](../../backend/modules/employees/application/plan-journal.mjs)阻止直接交稿。
+1. [调度器](../../backend/modules/employees/application/scheduler.ts)取得本人长期会话的执行位置后重读工作单，先检查授权、最近的停滞条件、会话容量和本轮工具目录。同人串行，不同员工可并行。
+2. [轮次管理](../../backend/modules/employees/domain/turns.ts)在根单上限内登记一次决策。调度器只在传给本轮规划器的副本上附加剩余轮次。[调用管理](../../backend/modules/employees/application/calls.ts)先保存本轮待处理记录，再发出请求。
+3. [规划器](../../backend/modules/employees/application/planner.ts)核对当前分工版本，投影本项可读的观察和进度。模型选择一个动作。平台复查当前身份、工具、参数和权限。MCP 仍需逐次确认。工具、审批和等待回信期间释放员工的决策位置。
+4. 工具结果或[同事回信](../../backend/modules/employees/application/messages.ts)写入对应工作单。并行复核收齐回信后才唤醒发起人。新一轮重新读取状态和目录。分工中仍有未核实项时，[交付校验](../../backend/modules/employees/application/plan-journal.ts)阻止直接交稿。
 
 [返工](../M78.md)在新根单上重走同一循环。负责人模型收到委托人反馈 `feedback`，独立决定下一步。只有获准且成功调用 [`read_previous_draft`](rework-tools.md) 才把旧稿投影为本单观察。验收只保存人工决定，不唤醒调度器。
 
@@ -17,7 +17,7 @@
 
 ## 模型可见的状态
 
-[状态投影](../../backend/modules/employees/application/loop-state.mjs)在模型协议 v1 的 `input` JSON 内保留 `employee`、`role`、`goal`、`history`，新增可选的 `workState`。例如，发起人第三轮收到两份分工回信，其中一项仍需核实。
+[状态投影](../../backend/modules/employees/application/loop-state.ts)在模型协议 v1 的 `input` JSON 内保留 `employee`、`role`、`goal`、`history`，新增可选的 `workState`。例如，发起人第三轮收到两份分工回信，其中一项仍需核实。
 
 ```json
 {
@@ -56,7 +56,7 @@
 
 余量计算只遍历一次已加载的任务集合，累加同一根单的计数。进展判断最多比较本项末尾四条记录。分工和复核汇总使用本项已有日志，状态大小不随历史增长。原有观察序列化预算为 32,000 个 UTF-16 单元，模型请求总上限为 1 MiB。投影不新增数据库字段、索引、文件、计时器或跨轮缓存，也不向模型读取整张看板。
 
-[模型传输](../../backend/modules/employees/adapters/decision-model.mjs)保留 90 秒超时、取消与清理机制。停止时取消等待和在途调用，回写前核对调用编号和授权。[重启恢复](../../backend/modules/employees/application/recovery.mjs)保留外部调用结果不明时的人工核账流程，不自动重发。单独回退本模块时，先核清未决回执，再恢复配套的调度器、规划器及状态投影代码。已有日志可继续读取，已进入求助的工作单保持原状态。
+[模型传输](../../backend/modules/employees/adapters/decision-model.ts)保留 90 秒超时、取消与清理机制。停止时取消等待和在途调用，回写前核对调用编号和授权。[重启恢复](../../backend/modules/employees/application/recovery.ts)保留外部调用结果不明时的人工核账流程，不自动重发。单独回退本模块时，先核清未决回执，再恢复配套的调度器、规划器及状态投影代码。已有日志可继续读取，已进入求助的工作单保持原状态。
 
 ## 分模块验收
 

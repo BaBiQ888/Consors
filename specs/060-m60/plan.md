@@ -6,13 +6,13 @@
 
 ## 入口与依赖
 
-[WorkersPanel.tsx](../../frontend/modules/platform/views/WorkersPanel.tsx) 接收 M58 文稿，经过 [enterprise.mjs](../../backend/modules/organization/application/enterprise.mjs) 核验 M59 组织角色。独立节点通过 [worker60.mjs](../../scripts/worker60.mjs) 访问 `/api/worker60`，站内临时节点复用同一领取流程。
+[WorkersPanel.tsx](../../frontend/modules/platform/views/WorkersPanel.tsx) 接收 M58 文稿，经过 [enterprise.ts](../../backend/modules/organization/application/enterprise.ts) 核验 M59 组织角色。独立节点通过 [worker60.mjs](../../scripts/worker60.mjs) 访问 `/api/worker60`，站内临时节点复用同一领取流程。
 
 ## 数据与接口
 
-[open60](../../backend/modules/organization/application/workers.mjs) 管理 SQLite 的 `m60_nodes` 与 `m60_jobs`。成员走 `request`，机器走 `worker`。站点只存节点密钥和租约的摘要，按组织、发件人及请求编号去重，并比较内容摘要。
+[open60](../../backend/modules/organization/application/workers.ts) 管理 SQLite 的 `m60_nodes` 与 `m60_jobs`。成员走 `request`，机器走 `worker`。站点只存节点密钥和租约的摘要，按组织、发件人及请求编号去重，并比较内容摘要。
 
-实现分层见[dispatch.mjs](../../backend/modules/organization/domain/dispatch.mjs)、[dispatch.mjs](../../backend/modules/organization/application/dispatch.mjs)、[queue-store.mjs](../../backend/modules/organization/persistence/queue-store.mjs)。
+实现分层见[dispatch.ts](../../backend/modules/organization/domain/dispatch.ts)、[dispatch.ts](../../backend/modules/organization/application/dispatch.ts)、[queue-store.ts](../../backend/modules/organization/persistence/queue-store.ts)。
 
 ## 关键流程与设计取舍
 

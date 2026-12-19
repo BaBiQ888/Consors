@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "System",
+    "skipLibCheck": false,
+    "types": [],
+    "moduleResolution": "Node",
+    "rootDir": "..",
+    "outFile": "../build/worker-contracts.d.ts",
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "removeComments": true,
+    "noEmitOnError": true
+  },
+  "include": ["../shared/application/execution.ts"]
+}

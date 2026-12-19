@@ -9,16 +9,19 @@ import { options, services } from '../backend/bootstrap/services.mjs'
 import { createHandler } from '../backend/http/gateway.mjs'
 import { api } from '../shared/contracts/api.mjs'
 
-test('后端工程 · 拒绝新脚本、遗漏的 TS 文件与过期的旧模块清单', () => {
-  const old = 'backend/old.mjs'
+test('后端工程 · 所有后端源文件都须进入严格编译，禁止手写脚本例外', () => {
   const src = 'backend/new.ts'
   const out = 'backend/new.mjs'
   const typed = new Set([src])
-  checkInventory([old, src, out], [old], typed)
-  for (const path of ['backend/raw.mjs', 'backend/raw.cjs', 'backend/raw.js', 'backend/raw.ts'])
-    assert.throws(() => checkInventory([old, src, path], [old], typed), /严格 TypeScript/)
-  assert.throws(() => checkInventory([src], [old], typed), /已过期/)
-  assert.throws(() => checkInventory([src, out], [out], typed), /删除/)
+  checkInventory([src, out], typed)
+  checkInventory([src], typed)
+  for (const path of ['backend/old.mjs', 'backend/raw.cjs', 'backend/raw.js', 'backend/raw.ts'])
+    assert.throws(() => checkInventory([src, path], typed), /严格 TypeScript/)
+  assert.throws(() => checkInventory([out], new Set()), /严格 TypeScript/)
+  checkInventory(['backend/generated/worker.mjs'], typed)
+  for (const file of ['raw.mjs', 'raw.ts', 'raw.js'])
+    assert.throws(() => checkInventory(['backend/generated/' + file], typed), /生成目录/)
+  assert.throws(() => checkInventory(['backend/a.d.mjs'], new Set(['backend/a.d.ts'])), /严格 TypeScript/)
 })
 
 test('后端工程 · 应用层与内核通过接口取得适配器，禁止绕过类型和分层', () => {

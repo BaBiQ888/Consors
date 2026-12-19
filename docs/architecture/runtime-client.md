@@ -4,7 +4,7 @@
 
 ## 页面协商
 
-本机服务的 [publicSession](../../backend/http/page.mjs) 仅公布可用入口。[页面渲染器](../../shared/contracts/session.mjs)只从数组中选择已知名称，写入本机凭据标签的 `data-agent-runtime` 属性。合并部署与[独立网页进程](../../frontend/host/bridge.mjs)复用同一渲染器。独立进程只向配置的回环 API 端口转发，首页公开会话上限为 256 KiB，业务请求与响应采用流式转发。
+本机服务的 [publicSession](../../backend/http/page.ts) 仅公布可用入口。[页面渲染器](../../shared/contracts/session.ts)只从数组中选择已知名称，写入本机凭据标签的 `data-agent-runtime` 属性。合并部署与[独立网页进程](../../frontend/host/bridge.mjs)复用同一渲染器。独立进程只向配置的回环 API 端口转发，首页公开会话上限为 256 KiB，业务请求与响应采用流式转发。
 
 | 会话声明 | 值班命令 | 自主员工命令 |
 | --- | --- | --- |

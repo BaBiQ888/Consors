@@ -1,6 +1,6 @@
 # M79.5 值班账本与 PostgreSQL
 
-[值班入口](../../backend/modules/workforce/application/duty.mjs) · [账本仓库](../../backend/modules/workforce/persistence/ledger.mjs) · [PostgreSQL 迁移和查询](../../backend/modules/workforce/persistence/postgres.mjs) · [查询分页](../../backend/modules/workforce/persistence/rows.mjs) · [SQLite 基线](ledger-performance.md)
+[值班入口](../../backend/modules/workforce/application/duty.ts) · [账本仓库](../../backend/modules/workforce/persistence/ledger.ts) · [PostgreSQL 迁移和查询](../../backend/modules/workforce/persistence/postgres.ts) · [查询分页](../../backend/modules/workforce/persistence/rows.ts) · [SQLite 基线](ledger-performance.md)
 
 ## 适用范围
 

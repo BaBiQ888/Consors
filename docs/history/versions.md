@@ -4,7 +4,7 @@
 
 ## 未发布 · 后端工程
 
-统一运行时、员工会话和模型供应商开始使用严格 TypeScript。启动命令、旧版 API 和数据库格式不变。修改源码后执行 npm run build:types。[迁移说明](../development/backend-typescript.md) · [复验](../acceptance/backend-typescript.md)
+后端全部手写业务模块已迁至严格 TypeScript，覆盖 HTTP、员工、值班、组织、工具、模型和存储。控制器处理请求，服务协调业务，仓储隔离数据库。启动命令、旧版 API 和数据库格式不变。修改源码后执行 npm run build:types。[迁移说明](../development/backend-typescript.md) · [复验](../acceptance/backend-typescript.md)
 
 ## 员工协作与运行服务
 

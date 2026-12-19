@@ -3,16 +3,17 @@
 ## 职责与边界
 
 每轮依据员工职责、目标、可用能力及已有证据选择下一步。模型可请求工具、交稿或求助。服务端拥有授权和执行权。本地演练使用固定摘录和复核流程，只验证链路。
+[单轮决策](../../backend/modules/employees/application/plan-turn.ts)仅依赖决策端口，[员工模型装配](../../backend/modules/employees/planner.ts)注入具体适配器。旧导入路径保留。
 
 ## 入口与依赖
 
-[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 收集参与人、资料、轮数和路由确认。[openHarness](../../backend/modules/employees/runtime.mjs) 复查 M33 模型配置并向公司账本申请额度，M68 调用 [decide71](../../backend/modules/employees/application/planner.mjs)，传入 M69 和 M70 的可用工具。
+[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 收集参与人、资料、轮数和路由确认。[openHarness](../../backend/modules/employees/runtime.ts) 复查 M33 模型配置并向公司账本申请额度，M68 调用 [decide71](../../backend/modules/employees/application/planner.ts)，传入 M69 和 M70 的可用工具。
 
 ## 数据与接口
 
 `catalog` 组装参数定义并加入 `finish` 和 `help`。`context` 只选取本任务的工具观察和往来消息，优先保留近期内容，省略已撤权工具的旧结果。`interpret` 将单步响应转换成动作及输入、输出用量，缺失数量保持未知。
 
-实现分层见[decision.mjs](../../backend/modules/employees/domain/decision.mjs)、[rehearsal.mjs](../../backend/modules/employees/domain/rehearsal.mjs)、[models.mjs](../../backend/modules/employees/adapters/models.mjs)。
+实现分层见[decision.ts](../../backend/modules/employees/domain/decision.ts)、[rehearsal.ts](../../backend/modules/employees/domain/rehearsal.ts)、[models.ts](../../backend/modules/employees/adapters/models.ts)。
 
 ## 关键流程与设计取舍
 
@@ -30,20 +31,20 @@
 
 调用前核对有效员工偏好和模型路由。当次模型回复限时 90 秒，解码后最多 1 MiB，取消时释放读流。
 
-[实现](../../backend/modules/employees/application/planner.mjs) · [设计与恢复](../../docs/architecture/service-resources.md) · [service-resources.test.mjs](../../tests/service-resources.test.mjs)
+[实现](../../backend/modules/employees/application/planner.ts) · [设计与恢复](../../docs/architecture/service-resources.md) · [service-resources.test.mjs](../../tests/service-resources.test.mjs)
 
 ## 0.77.0 多人并行复核
 
-[规划器](../../backend/modules/employees/application/planner.mjs)向有条件的员工提供多人复核，最新一组问题和回复按人保留空间。[演练](../../backend/modules/employees/domain/rehearsal.mjs)按名单分配非空行，模型模式由员工判断是否分工。见[规划设计](../../docs/architecture/parallel-planner.md)和[规划用例](../../tests/parallel-planner.test.mjs)。详见 [M73 技术设计](../073-m73/plan.md)。
+[规划器](../../backend/modules/employees/application/planner.ts)向有条件的员工提供多人复核，最新一组问题和回复按人保留空间。[演练](../../backend/modules/employees/domain/rehearsal.ts)按名单分配非空行，模型模式由员工判断是否分工。见[规划设计](../../docs/architecture/parallel-planner.md)和[规划用例](../../tests/parallel-planner.test.mjs)。详见 [M73 技术设计](../073-m73/plan.md)。
 
 ## 0.78.0 员工自主协商与动态任务拆解
 
-[规划器](../../backend/modules/employees/application/planner.mjs)给负责人提供当前版和未被替换的分项证据。[协商演练](../../backend/modules/employees/domain/negotiation.mjs)演示按原文反馈决定改派或求助。见[协商规划](../../docs/architecture/negotiation-planner.md)和[专项验证](../../tests/negotiation-planner.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
+[规划器](../../backend/modules/employees/application/planner.ts)给负责人提供当前版和未被替换的分项证据。[协商演练](../../backend/modules/employees/domain/negotiation.ts)演示按原文反馈决定改派或求助。见[协商规划](../../docs/architecture/negotiation-planner.md)和[专项验证](../../tests/negotiation-planner.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
 
 ## 个人经验与决策循环
 
-[模型适配器](../../backend/modules/employees/adapters/decision-model.mjs)负责协议转换。[决策规则](../../backend/modules/employees/domain/decision.mjs)只接收统一的单步输出。规划器按当前授权和成功工具回执决定是否在用户观察中提供方法。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
+[模型适配器](../../backend/modules/employees/adapters/decision-model.ts)负责协议转换。[决策规则](../../backend/modules/employees/domain/decision.ts)只接收统一的单步输出。规划器按当前授权和成功工具回执决定是否在用户观察中提供方法。参见[M75](../075-m75/plan.md)、[平台边界](../../docs/architecture/decision-adapters.md)、[替换验证](../../tests/decision-adapter.test.mjs)和[协作验证](../../tests/experience-runtime.test.mjs)。
 
 ## 与 M76 工作状态的关系
 
-模型每轮看到本人进度和当前协作统计，自己决定是否查证或交付。重复无进展时在扣下一轮前求助。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/planner.mjs)与[复验用例](../../tests/work-loop.test.mjs)。
+模型每轮看到本人进度和当前协作统计，自己决定是否查证或交付。重复无进展时在扣下一轮前求助。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/planner.ts)与[复验用例](../../tests/work-loop.test.mjs)。

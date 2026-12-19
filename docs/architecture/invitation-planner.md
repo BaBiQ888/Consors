@@ -1,6 +1,6 @@
 # M82 员工怎样判断是否协作
 
-[单步决策](../../backend/modules/employees/application/planner.mjs) · [循环状态](../../backend/modules/employees/application/loop-state.mjs) · [邀请协议](invitation-protocol.md) · [专项用例](../../tests/invitation-planner.test.mjs)
+[单步决策](../../backend/modules/employees/application/planner.ts) · [循环状态](../../backend/modules/employees/application/loop-state.ts) · [邀请协议](invitation-protocol.md) · [专项用例](../../tests/invitation-planner.test.mjs)
 
 ## 发起人依据哪些信息行动
 

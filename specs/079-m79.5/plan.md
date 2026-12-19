@@ -5,12 +5,13 @@
 ## 职责与边界
 
 把存储选择放到进程启动阶段。默认的 SQLite 版本可离线使用，服务端可显式切换 PostgreSQL。两个版本共用工作单、员工决策循环、审批、权限和计费逻辑。单员工继续复用一条长期会话。模型看不到数据库或连接参数。员工按工具授权读取内容，调度队列不能直接发起模型或外部操作。
+[工作线程协议](../../backend/bootstrap/worker-protocol.ts)限定员工、值班、站点与回调命令的参数。数据库请求由原有工作线程处理，连接中断仍然终止本组服务。
 
 ## 入口与依赖
 
-- [启动层](../../backend/bootstrap/services.mjs)读取[配置](../../backend/infrastructure/storage/config.mjs)，[统一装配](../../backend/bootstrap/wiring.mjs)创建员工、值班和组织服务。[本机工具](../../backend/modules/tools/local-adapters.mjs)只把服务器已绑定的端点交给办公线程。
-- [连接池](../../backend/infrastructure/storage/postgres.mjs)只在 PostgreSQL 路径动态加载固定版本的 pg。[运行组](../../backend/bootstrap/postgres-services.mjs)把结构化请求交给[工作线程](../../backend/bootstrap/service-worker.mjs)。[数据库接口](../../backend/infrastructure/storage/database.mjs)只允许在工作线程等待 SQL。主线程处理 HTTP、异步 I/O 和结果转送，参数及结果仍有序列化开销。
-- [员工存储](../../backend/modules/employees/adapters/postgres.mjs)与[共享行仓库](../../backend/modules/employees/adapters/employee-rows.mjs)保留原会话、记忆和工作状态。[值班存储](../../backend/modules/workforce/persistence/postgres.mjs)与[分页查询](../../backend/modules/workforce/persistence/rows.mjs)兼容预算、增量与团队排期。[站点数据](../../backend/modules/organization/persistence/schema.mjs)保留账号、协作、租约和计费。[临时资源入口](../../backend/infrastructure/ports/index.mjs)按已验证身份绑定[契约](../../backend/infrastructure/ports/contract.mjs)和[本地实现](../../backend/infrastructure/ports/in-process.mjs)。
+- [启动层](../../backend/bootstrap/services.ts)读取[配置](../../backend/infrastructure/storage/config.ts)，[统一装配](../../backend/bootstrap/wiring.ts)创建员工、值班和组织服务。[本机工具](../../backend/modules/tools/local-adapters.ts)只把服务器已绑定的端点交给办公线程。
+- [连接池](../../backend/infrastructure/storage/postgres.ts)只在 PostgreSQL 路径动态加载固定版本的 pg。[运行组](../../backend/bootstrap/postgres-services.ts)把结构化请求交给[工作线程](../../backend/bootstrap/service-worker.ts)。[数据库接口](../../backend/infrastructure/storage/database.ts)只允许在工作线程等待 SQL。主线程处理 HTTP、异步 I/O 和结果转送，参数及结果仍有序列化开销。
+- [员工存储](../../backend/modules/employees/adapters/postgres.ts)与[共享行仓库](../../backend/modules/employees/adapters/employee-rows.ts)保留原会话、记忆和工作状态。[值班存储](../../backend/modules/workforce/persistence/postgres.ts)与[分页查询](../../backend/modules/workforce/persistence/rows.ts)兼容预算、增量与团队排期。[站点数据](../../backend/modules/organization/persistence/schema.ts)保留账号、协作、租约和计费。[临时资源入口](../../backend/infrastructure/ports/index.ts)按已验证身份绑定[契约](../../backend/infrastructure/ports/contract.ts)和[本地实现](../../backend/infrastructure/ports/in-process.ts)。
 
 ## 数据与接口
 
@@ -26,7 +27,7 @@
 ## 关键流程与设计取舍
 
 1. 每域固定一个连接和会话级咨询锁，避免第二个运行时误判中断任务。办公版两组线程分别承载内置同步与员工加值班，合计三条连接。独立站一条连接。每域串行执行 SQL。事务中的读改写不能跨异步调用，嵌套写入使用保存点。需要会话保持，禁止事务级连接复用代理。
-2. [SQLite 版本检查](../../backend/infrastructure/storage/sqlite-version.mjs)识别原始版本 0 与基线 1。PG 每域用 consors_migrations 记录版本，事务中安装新结构，拒绝跳版或降级。固定 schema 限制查询范围，所有业务参数独立绑定。后续版本须保留旧迁移并顺序调用。
+2. [SQLite 版本检查](../../backend/infrastructure/storage/sqlite-version.ts)识别原始版本 0 与基线 1。PG 每域用 consors_migrations 记录版本，事务中安装新结构，拒绝跳版或降级。固定 schema 限制查询范围，所有业务参数独立绑定。后续版本须保留旧迁移并顺序调用。
 3. [停服迁移入口](../../scripts/migrate-storage.mjs)在独立线程使用[只读导入](../../scripts/storage-import.mjs)，依赖顺序固定，校验源表、字段、行数和外键。按行传输、保留 rowid 并校准序列，重算投影。办公三域共用一笔事务。业务表已存在时拒绝写入，首个空 schema 可能保留。运行中的业务域之间没有分布式事务。
 4. 每个运行组最多 32 个在途请求，参数序列化后合计最多 32 MiB，取消后直到收到结果才释放配额。单次数据库连接上限 5 秒、锁等待 3 秒、语句 10 秒、客户端查询 12 秒、工作线程等待 16 秒、空闲事务 20 秒。启动上限 60 秒，请求 180 秒后停止该组，停机等待最多 3 秒后终止线程。拒绝重放结果未知的调用。所有配额都是保护上限，不能当作性能测量。
 

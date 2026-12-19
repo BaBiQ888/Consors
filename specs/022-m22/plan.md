@@ -12,11 +12,11 @@
 
 [cloud.ts](../../frontend/modules/platform/application/cloud.ts) 将 CloudSession 保存在页面内存，设备本地 CloudLink 记录远端编号、版本和别名。prepareSnapshot 生成副本，inspectSnapshot 检查受限字段、大小及可恢复性。cloudPost 通过同源接口提交。
 
-实现分层见[sessions.mjs](../../backend/modules/organization/application/sessions.mjs)、[snapshots.mjs](../../backend/modules/organization/application/snapshots.mjs)、[snapshot-store.mjs](../../backend/modules/organization/persistence/snapshot-store.mjs)、[cloud.ts](../../frontend/infrastructure/transport/cloud.ts)。
+实现分层见[sessions.ts](../../backend/modules/organization/application/sessions.ts)、[snapshots.ts](../../backend/modules/organization/application/snapshots.ts)、[snapshot-store.ts](../../backend/modules/organization/persistence/snapshot-store.ts)、[cloud.ts](../../frontend/infrastructure/transport/cloud.ts)。
 
 ## 关键流程与设计取舍
 
-pushCommand 使用实际拉取或上传后保存的版本，刷新列表不会推进版本。[station.mjs](../../backend/modules/organization/application/station.mjs) 按账号与版本校验写入，冲突保留本地。[hub.mjs](../../backend/modules/organization/application/hub.mjs) 只保存巡检需要的任务摘要，启动时补跑到期队列。
+pushCommand 使用实际拉取或上传后保存的版本，刷新列表不会推进版本。[station.ts](../../backend/modules/organization/application/station.ts) 按账号与版本校验写入，冲突保留本地。[hub.ts](../../backend/modules/organization/application/hub.ts) 只保存巡检需要的任务摘要，启动时补跑到期队列。
 
 ## 异常与验证
 

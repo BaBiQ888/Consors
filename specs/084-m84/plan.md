@@ -8,10 +8,10 @@
 
 ## 入口与依赖
 
-- [注册入口](../../backend/modules/employees/runtime.mjs)通过 M83 目录提供[等待工具](../../backend/modules/employees/application/wake-tools.mjs)。[模型投影](../../backend/modules/employees/application/planner.mjs)与[循环状态](../../backend/modules/employees/application/loop-state.mjs)遵循[观察预算](../../docs/architecture/wake-tools.md)。
-- [共享命令](../../shared/contracts/agent-runtime.ts)与旧员工接口进入[工作单命令](../../backend/modules/employees/application/commands.mjs)。[队列](../../backend/modules/employees/application/wake-queue.mjs)只接收受控信号。[同事回信](../../backend/modules/employees/application/messages.mjs)与外部调用沿用已有的关联和审批。
-- [调度](../../backend/modules/employees/application/scheduler.mjs)在[限速与到期判断](../../backend/modules/employees/application/wake-clock.mjs)后才[选择员工](../../backend/modules/employees/domain/turns.mjs)。使用 M80 原执行位和[发送前复核](../../backend/modules/employees/adapters/models.mjs)。
-- [看板](../../backend/modules/employees/adapters/board.mjs)服务于[工作台](../../frontend/modules/employees/views/HarnessDesk.tsx)、[人工控制](../../frontend/modules/employees/views/WakeControl.tsx)与[短回执核对](../../frontend/modules/employees/hooks/harnessClient.ts)。[状态投影](../../backend/modules/employees/adapters/work-status.mjs)使用[有限状态码](../../backend/modules/employees/domain/work-status.mjs)。[来源摘要](../../backend/modules/employees/application/entry.mjs)经过[分支筛选](../../backend/modules/employees/application/team-discovery.mjs)和[客户端校验](../../frontend/modules/employees/hooks/entryClient.ts)交给[原入口](../../frontend/modules/employees/views/EntryWork.tsx)。
+- [注册入口](../../backend/modules/employees/runtime.ts)通过 M83 目录提供[等待工具](../../backend/modules/employees/application/wake-tools.ts)。[模型投影](../../backend/modules/employees/application/planner.ts)与[循环状态](../../backend/modules/employees/application/loop-state.ts)遵循[观察预算](../../docs/architecture/wake-tools.md)。
+- [共享命令](../../shared/contracts/agent-runtime.ts)与旧员工接口进入[工作单命令](../../backend/modules/employees/application/commands.ts)。[队列](../../backend/modules/employees/application/wake-queue.ts)只接收受控信号。[同事回信](../../backend/modules/employees/application/messages.ts)与外部调用沿用已有的关联和审批。
+- [调度](../../backend/modules/employees/application/scheduler.ts)在[限速与到期判断](../../backend/modules/employees/application/wake-clock.ts)后才[选择员工](../../backend/modules/employees/domain/turns.ts)。使用 M80 原执行位和[发送前复核](../../backend/modules/employees/adapters/models.ts)。
+- [看板](../../backend/modules/employees/adapters/board.ts)服务于[工作台](../../frontend/modules/employees/views/HarnessDesk.tsx)、[人工控制](../../frontend/modules/employees/views/WakeControl.tsx)与[短回执核对](../../frontend/modules/employees/hooks/harnessClient.ts)。[状态投影](../../backend/modules/employees/adapters/work-status.ts)使用[有限状态码](../../backend/modules/employees/domain/work-status.ts)。[来源摘要](../../backend/modules/employees/application/entry.ts)经过[分支筛选](../../backend/modules/employees/application/team-discovery.ts)和[客户端校验](../../frontend/modules/employees/hooks/entryClient.ts)交给[原入口](../../frontend/modules/employees/views/EntryWork.tsx)。
 
 ## 数据与接口
 
@@ -27,7 +27,7 @@
 
 ## 关键流程与设计取舍
 
-1. 订阅和等待工具回执同写。末条回信和父项排队同写，审批的工具结果和排队同写。收件无需新建会话或扣费。沿用[恢复事务](../../backend/modules/employees/application/recovery.mjs)及[日志约束](../../backend/modules/employees/application/wake-journal.mjs)。
+1. 订阅和等待工具回执同写。末条回信和父项排队同写，审批的工具结果和排队同写。收件无需新建会话或扣费。沿用[恢复事务](../../backend/modules/employees/application/recovery.ts)及[日志约束](../../backend/modules/employees/application/wake-journal.ts)。
 2. [时钟](../../docs/architecture/wake-clock.md)每空间至多一个 M84 定时器，依据保留记录对同人事件领取间隔限制为 200 毫秒。静默不占用执行位，也不推迟过期。员工空闲后再读版本和权限。抢到执行位才把观察交给当前工作，登记下一次调用后才允许发送。编码期间跨过截止时间也会拦截。限速用于平滑负载，删除旧单可能清掉其冷却依据，去重和预算另行强制执行。
 3. 沿用 SQLite 与 PostgreSQL 的 `m72_state(scope)` 主键和单写者事务。每空间最多 32 份保留单、8 份活跃根单，单树受成员与轮次限制。无新增表、附件或无界事件日志。`employee_work_status` 主键为 `(space,id)`，空间外键级联删除，`(space,root)` 延迟外键保障树完整。沿用全空间、员工维度的最近工作索引和根单索引，领取不跨库扫队列。
 4. [状态与原入口](../../docs/architecture/wake-status.md)沿用版本与分页。[工作台](../../docs/architecture/wake-desk.md)显式刷新时才需要完整看板，普通轮询可按版本返回未变化或仅会话。每个服务仅缓存上一份证据请求摘要、索引版本和短回执。缓存不保留正文，未命中时仍需读取公司的工作单快照，真实写入仍替换该快照。M85 可依据实测评估拆表。

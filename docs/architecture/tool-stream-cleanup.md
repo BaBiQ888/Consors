@@ -2,7 +2,7 @@
 
 ## 影响范围
 
-在 Consors v0.78.0 的[连接器](../../backend/modules/tools/registry.mjs)确认两个问题。MCP 初始化收到非法会话标识，或 MCP、网页、应用收到不支持的响应类型时，校验先于读取，失败路径没有取消正文。另有部分路径等待底层 `cancel()` 完成，即使业务结果已知，停止请求也可能无法结束等待。
+在 Consors v0.78.0 的[连接器](../../backend/modules/tools/registry.ts)确认两个问题。MCP 初始化收到非法会话标识，或 MCP、网页、应用收到不支持的响应类型时，校验先于读取，失败路径没有取消正文。另有部分路径等待底层 `cancel()` 完成，即使业务结果已知，停止请求也可能无法结束等待。
 
 受影响入口包括 [M14 技能市场](../../specs/014-m14/plan.md)、[M32 本机适配器](../../specs/032-m32/plan.md)和 [M69 员工工具](../../specs/069-m69/plan.md)。这是平台适配层的资源管理缺陷。修补沿用[共享字节流契约](../../shared/contracts/bytes.ts)的取消和释放方式，以及[平台请求期限](../../backend/providers/response.ts)。无需修改依赖、MCP 协议、保存格式或授权规则。
 

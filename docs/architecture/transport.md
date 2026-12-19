@@ -7,7 +7,7 @@
 1. React 面板记录用户选择、授权、运行中状态和取消意图。面板收到的是业务结果或错误，面板不读取页面令牌、不拼接 URL、不解析 HTTP 响应。
 2. 应用逻辑决定传哪些材料、如何关联员工与公司、何时核对回执、何时可写存档。比如 [员工工作台](../../frontend/modules/platform/application/workspace.ts) 对任务标识、员工和公司做交叉校验，[工作区](../../frontend/modules/platform/application/persistentWorkspace.ts) 决定访问本地副本或已启用的服务。
 3. 按协议划分的适配器负责请求结构、超时和响应解释。它们只依赖共享契约与下层传输，不回引 UI 或业务实现。
-4. [HTTP 传输](../../frontend/infrastructure/transport/http.ts) 负责从[共享路径表](../../shared/contracts/api.mjs)选择网页允许的路由、读取当前页面凭证、序列化和发出请求。只发送同源 JSON POST，拒绝重定向，不带 Cookie，不自动重试。调用方不能覆盖地址或请求头。仅动态浏览器关闭命令允许离页保活。
+4. [HTTP 传输](../../frontend/infrastructure/transport/http.ts) 负责从[共享路径表](../../shared/contracts/api.ts)选择网页允许的路由、读取当前页面凭证、序列化和发出请求。只发送同源 JSON POST，拒绝重定向，不带 Cookie，不自动重试。调用方不能覆盖地址或请求头。仅动态浏览器关闭命令允许离页保活。
 
 ## 接口与状态归属
 

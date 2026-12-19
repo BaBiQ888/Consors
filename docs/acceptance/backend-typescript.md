@@ -4,6 +4,45 @@
 
 本次只修改实现与维护方式，保留 M 和 A 原有验收结论。环境为 macOS ARM64、Node.js 23.8.0、npm 10.4.0，使用临时目录、合成员工与受控服务，未连接真实模型。每次单独执行 npm run test:module -- 加下表的一行参数，文件并发为 1。重跑不重复计数。
 
+## 全部后端业务迁移 · 2026-12-19
+
+原清单中的 132 个手写入口均已迁移，旧文件清单与例外逻辑已经删除。后端 199 个 TypeScript 模块和 8 个共享契约共生成 207 个同名 ESM 文件。类型声明不计入运行模块。backend/generated 下由共享入口单独打包的 7 个文件另行管理。原 132 个入口的 371 个导出名称逐一比对，没有缺失。对外路径与启动方式保留，值班内部的排期、周期与团队工厂改由入口注入仓储及模型依赖。
+
+### 复核结果
+
+npm run build、npm run check、npm run check:package 均通过。检查范围包括 516 个源模块、18 个接口、87 份设计与 1,634 个打包输入。只校验输入，未打包或发布。在临时目录检出暂存内容，复用锁定的已安装依赖。首次类型检查通过，再移除该临时副本中的执行器声明与 207 个同名运行文件，运行 npm run build:types，所有运行文件与提交内容逐字节一致。
+
+- 员工调度、值班任务和组织服务仍使用本域的授权与事务。检查了员工调用登记、同人排队、邀请接受前资料隔离、按观察改派、先入账再发送、未知回执重启后不重发，以及支付通知去重。
+- 发现浏览器演练的声明缺少上传回调，已按实际返回值修正。离线手册已展示 .ts 源码，原测试仍查找 scheduler.mjs，已更新为 scheduler.ts 并复验代码跳转、模块引用与返回路径。
+- 使用隔离 SQLite、受控模型与 MCP 响应。原员工分层测试有 1 项需要本机工具服务，开放接口有 4 项需要监听 127.0.0.1。环境拒绝监听。保留这些测试，增加共享相同断言的进程内验证。表中仅计实际通过的用例。
+- 共 21 个测试文件、101 项定向用例通过。每次只执行一个文件，重跑不重复计数，与前两批存在重叠。没有运行全量回归、真实 PostgreSQL、外部模型或真实支付，没有验证套接字和代理转发。
+
+| 文件与筛选 | 核对重点 | 结果 |
+| --- | --- | --- |
+| tests/architecture.test.mjs '^架构 · (静态\|模块索引)' | 依赖方向和影响范围 | 2 通过 |
+| tests/backend-types.test.mjs | 源码覆盖、拒绝手写脚本、会话和重启 | 3 通过 |
+| tests/design-index.test.mjs | 源码定位和反向引用 | 3 通过 |
+| tests/employee-layers.test.mjs '^员工分层 · (?!确认后读取 MCP)' | 撤权、会话、失败结算和 MCP 目录重验 | 9 通过 |
+| tests/gateway.test.mjs | 模型授权、响应和并发互斥 | 6 通过 |
+| tests/invitation-planner.test.mjs | 资料隔离、选择工具与有效观察 | 6 通过 |
+| tests/invitation-runtime.test.mjs | 改派、过期回执、撤权和同人串行 | 7 通过 |
+| tests/m44.test.mjs '^M44 · (self-test via\|two-language\|process-local\|cancellation\|gateway)' | 容器演练、确认票据、取消和入口授权 | 5 通过 |
+| tests/m50.test.mjs '^M50 (local service\|service rejects\|historical preview)' | 工作区防并发覆盖、只读历史与恢复 | 3 通过 |
+| tests/m61.test.mjs '^M61 · (本地签名\|交付和账本\|结账超时)' | 离线签名、计费事务和事件重放 | 3 通过 |
+| tests/m72.test.mjs '^M72 · (快照\|拒绝跨公司\|每次模型\|子进程\|某一空间\|运行时重启\|模型等待)' | 数据隔离、恢复、去重和事务回滚 | 7 通过 |
+| tests/open-api.test.mjs '^进程内' | 开放命令、身份边界、限额与稳定错误 | 4 通过 |
+| tests/organization-layers.test.mjs | 角色、账号隔离、租约和重复通知 | 5 通过 |
+| tests/release-inputs.test.mjs | 打包路径、软链接和敏感字段 | 3 通过 |
+| tests/resource-ports.test.mjs | 缓存、队列、向量、对象和取消 | 9 通过 |
+| tests/runtime-duty.test.mjs | 调用登记、团队额度和周期试跑 | 5 通过 |
+| tests/runtime-gateway.test.mjs | 统一入口、版本与旧协议 | 4 通过 |
+| tests/runtime-harness.test.mjs | 工具观察、回执、重启和撤权 | 7 通过 |
+| tests/split.test.mjs '^独立后端' | 仅靠独立 ESM 运行包读取员工会话 | 1 通过 |
+| tests/storage.test.mjs '^M79.5 (配置\|SQLite)' | 配置、SQLite 版本与资源释放 | 2 通过 |
+| tests/tool-transport.test.mjs | 分页、连接轮换、审批与取消 | 7 通过 |
+
+## 首批 · 统一运行时和员工会话
+
 | 文件与筛选 | 选择依据 | 结果 |
 | --- | --- | --- |
 | tests/backend-types.test.mjs | 旧文件清单、依赖方向、进程内 HTTP 处理器、真实 SQLite 读写与重启 | 3 通过 |
@@ -34,6 +73,6 @@
 
 第二批 15 项通过，两批合计 60 个不同用例通过。npm run build、npm run check、npm run check:package 通过。另复测员工、值班与进程内兼容用例，未重复计数。仅检查打包输入，没有发布版本。
 
-## 未覆盖
+## 前两批验证边界
 
-tests/unified-sessions.test.mjs 首次运行 3 项通过，实际双端口用例监听 127.0.0.1 时返回 EPERM。单独使用 '^实际双端口' 复测仍被拒绝。保留原测试，另以进程内 Request 调用同一 HTTP 处理器，覆盖新旧入口复用会话、重复回执、跨公司和客户端隔离、偏好更新冲突以及重启读取。该证据不覆盖真实套接字、端口转发与网络中断。未运行全量回归、真实 PostgreSQL、外部模型与最低支持版本的 Node.js。未迁移的手写模块不在本次严格类型检查范围。
+tests/unified-sessions.test.mjs 首次运行 3 项通过，实际双端口用例监听 127.0.0.1 时返回 EPERM。单独使用 '^实际双端口' 复测仍被拒绝。保留原测试，另以进程内 Request 调用同一 HTTP 处理器，覆盖新旧入口复用会话、重复回执、跨公司和客户端隔离、偏好更新冲突以及重启读取。该证据不覆盖真实套接字、端口转发与网络中断。未运行全量回归、真实 PostgreSQL、外部模型与最低支持版本的 Node.js。

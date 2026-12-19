@@ -1,8 +1,12 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
-    "types": ["node"],
+    "lib": [
+      "ES2024"
+    ],
+    "types": [
+      "node"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
@@ -13,6 +17,19 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["**/*.ts", "../shared/contracts/agent-runtime.ts", "../shared/contracts/bytes.ts"],
-  "exclude": ["generated", "node_modules"]
+  "include": [
+    "**/*.ts",
+    "generated/*.d.mts",
+    "../shared/contracts/agent-runtime.ts",
+    "../shared/contracts/bytes.ts",
+    "../shared/contracts/api.ts",
+    "../shared/contracts/work-status.ts",
+    "../shared/contracts/experience.ts",
+    "../shared/contracts/session.ts",
+    "../shared/contracts/memory.ts",
+    "../shared/contracts/work-order.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

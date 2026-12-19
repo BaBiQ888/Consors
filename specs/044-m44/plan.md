@@ -10,13 +10,13 @@
 
 ## 数据与接口
 
-[recipe.ts](../../shared/domain/tools/recipe.ts) 的 `columns` 提取完整整数列，服务端 [recipes.mjs](../../backend/modules/tools/recipes.mjs) 的 `handleRecipe` 仅接收统计动作、确认和整数。自定义路径由 [共享契约](../../shared/domain/tools/runtime.ts) 定义 `Job`、`Preview` 与 `Outcome`，经 [runtime](../../frontend/modules/tools/application/runtime.ts) 访问本机服务。
+[recipe.ts](../../shared/domain/tools/recipe.ts) 的 `columns` 提取完整整数列，服务端 [recipes.ts](../../backend/modules/tools/recipes.ts) 的 `handleRecipe` 仅接收统计动作、确认和整数。自定义路径由 [共享契约](../../shared/domain/tools/runtime.ts) 定义 `Job`、`Preview` 与 `Outcome`，经 [runtime](../../frontend/modules/tools/application/runtime.ts) 访问本机服务。
 
 实现分层见[PanelExtras.tsx](../../frontend/app/workbench/PanelExtras.tsx)、[registry.ts](../../frontend/app/workbench/registry.ts)。
 
 ## 关键流程与设计取舍
 
-浏览器将汇总值与 Python、Node.js 两份结果逐项核对。[runtime.mjs](../../backend/modules/tools/runtime.mjs) 的 `createRuntime` 给源码、输入、依赖和本地镜像签发一次性预览凭证。执行前重新检查镜像，容器禁网、只读并限制资源，停止时移除对应容器。
+浏览器将汇总值与 Python、Node.js 两份结果逐项核对。[runtime.ts](../../backend/modules/tools/runtime.ts) 的 `createRuntime` 给源码、输入、依赖和本地镜像签发一次性预览凭证。执行前重新检查镜像，容器禁网、只读并限制资源，停止时移除对应容器。
 
 ## 异常与验证
 

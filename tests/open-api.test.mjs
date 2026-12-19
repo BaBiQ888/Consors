@@ -24,6 +24,25 @@ const job = {
 }
 const headers = { 'content-type': 'application/json', authorization: 'Bearer ' + token }
 
+// Run the same contract against both transports. Keep the socket checks
+// independent so a restricted host can still exercise the entire HTTP handler.
+function contract(name, exercise) {
+  test(name, (t) => exercise(t, office))
+  test('进程内 · ' + name, (t) => exercise(t, inProcess))
+}
+
+function handler(cfg, openWork) {
+  const request = () => assert.fail('不得回退到整份工作台或值班操作')
+  return createHandler(cfg, null, undefined, { request }, undefined, { request, openWork })
+}
+
+function inProcess(_t, openWork, cfg = settings()) {
+  const handle = handler(cfg, openWork)
+  return client(cfg, (url, init) => handle(new Request(url, {
+    ...init, headers: { host: new URL(url).host, ...init?.headers },
+  })))
+}
+
 async function office(t, openWork, cfg = settings()) {
   const server = createServer().listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -32,11 +51,13 @@ async function office(t, openWork, cfg = settings()) {
     server.closeAllConnections()
   })
   cfg.origin = 'http://127.0.0.1:' + server.address().port
-  const request = () => assert.fail('不得回退到整份工作台或值班操作')
-  const handle = createHandler(cfg, null, undefined, { request }, undefined, { request, openWork })
-  server.on('request', httpListener(handle, cfg))
+  server.on('request', httpListener(handler(cfg, openWork), cfg))
+  return client(cfg, fetch)
+}
+
+function client(cfg, send) {
   async function post(command, status, extra = {}) {
-    const response = await fetch(cfg.origin + api.openWork, {
+    const response = await send(cfg.origin + api.openWork, {
       method: 'POST',
       headers: { ...headers, ...extra },
       body: typeof command === 'string' ? command : JSON.stringify(command),
@@ -47,10 +68,10 @@ async function office(t, openWork, cfg = settings()) {
     assert.ok(!JSON.stringify(result).includes(token))
     return result
   }
-  return { post, cfg }
+  return { post, cfg, send }
 }
 
-test('M86 开放配置显式启用、拒绝无效授权且不显示密钥', async (t) => {
+contract('M86 开放配置显式启用、拒绝无效授权且不显示密钥', async (t, office) => {
   const { post } = await office(t, assert.fail, settings(''))
   assert.equal((await post(probe, 404)).code, 'NOT_FOUND')
   const invalid = (patch) => JSON.stringify({ ...scope, token, ...patch })
@@ -64,9 +85,9 @@ test('M86 开放配置显式启用、拒绝无效授权且不显示密钥', asyn
   assert.ok(!JSON.stringify(settings()).includes(token))
 })
 
-test('M86 本机页面不展示机器授权，机器路径拒绝页面、来源、错误令牌及超限正文', async (t) => {
-  const { post, cfg } = await office(t, assert.fail)
-  const session = await (await fetch(cfg.origin)).text()
+contract('M86 本机页面不展示机器授权，机器路径拒绝页面、来源、错误令牌及超限正文', async (t, office) => {
+  const { post, cfg, send } = await office(t, assert.fail)
+  const session = await (await send(cfg.origin)).text()
   assert.ok(!session.includes(token) && !session.includes(scope.client))
   for (const extra of [
     { authorization: '' }, { authorization: 'Bearer ' + 'f'.repeat(64) },
@@ -84,7 +105,7 @@ test('M86 本机页面不展示机器授权，机器路径拒绝页面、来源�
   })
 })
 
-test('M86 开放命令只转交声明字段，禁止身份、路由、授权及内部命令注入', async (t) => {
+contract('M86 开放命令只转交声明字段，禁止身份、路由、授权及内部命令注入', async (t, office) => {
   const seen = []
   const { post } = await office(t, (identity, command, signal) => {
     assert.ok(!signal.aborted)
@@ -113,7 +134,7 @@ test('M86 开放命令只转交声明字段，禁止身份、路由、授权及�
   assert.deepEqual(seen, valid.map((command) => ({ identity: { ...scope, model: 'review' }, command })))
 })
 
-test('M86 工单不可见、版本冲突和故障仅返回稳定错误码，命令不自动重试', async (t) => {
+contract('M86 工单不可见、版本冲突和故障仅返回稳定错误码，命令不自动重试', async (t, office) => {
   let calls = 0
   const { post } = await office(t, (_, command) => {
     calls++

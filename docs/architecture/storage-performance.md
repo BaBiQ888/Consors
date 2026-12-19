@@ -4,7 +4,7 @@
 
 本机工作区按客户端与公司隔离。文件名只在工作区内使用，不拼接为宿主机路径。员工长期会话引用任务成果时，工作区仍是文件的事实来源。打开或预览一个版本只返回该页的文件和配置、该工作区的版本摘要及可见工作区名称。浏览器离线存档仍按原有格式读写。
 
-[工作区入口](../../backend/modules/tools/workspace.mjs)负责客户端校验、固定目录、文件权限、取消和连接生命周期。[共享领域规则](../../shared/domain/platform/persistentWorkspace-store.ts)负责工作区、版本、脚本、文件和指令校验。[SQLite 仓储](../../backend/modules/tools/workspace-store.mjs)负责事务、延迟迁移、版本选取、内容去重、配额与回收，不接受调用方提供的存储路径或内容摘要。
+[工作区入口](../../backend/modules/tools/workspace.ts)负责客户端校验、固定目录、文件权限、取消和连接生命周期。[共享领域规则](../../shared/domain/platform/persistentWorkspace-store.ts)负责工作区、版本、脚本、文件和指令校验。[SQLite 仓储](../../backend/modules/tools/workspace-store.ts)负责事务、延迟迁移、版本选取、内容去重、配额与回收，不接受调用方提供的存储路径或内容摘要。
 
 ## 本机数据布局与读写
 
@@ -27,14 +27,14 @@
 
 ## 桌面与浏览器临时文件
 
-- [桌面交付](../../backend/modules/tools/desktop.mjs)在预览时复制实际字节，避免引用编码器的大缓冲区。在同一个范围内，相同内容的预览可以共享一份只读字节，各自授权仍独立且只能使用一次。服务保留最多 64 个授权、每个文件不超过 1000000 字节，120 秒到期。提交先写临时文件并同步到磁盘，再原子发布。发布失败时清理本次临时文件，已有用户文件不变。
-- [动态浏览器](../../backend/modules/tools/browser.mjs)与[专用窗口](../../backend/modules/tools/window.mjs)使用固定大小的缓冲区接收 CSV。演练下载上限 16 KiB，专用窗口上限 64 KiB。替换或关闭窗口会取消正在读取的旧下载、销毁流，所有完成与异常路径都尝试清理浏览器临时副本。字节上限约束服务读取过程，浏览器在交付流之前可能已暂存原始下载。
+- [桌面交付](../../backend/modules/tools/desktop.ts)在预览时复制实际字节，避免引用编码器的大缓冲区。在同一个范围内，相同内容的预览可以共享一份只读字节，各自授权仍独立且只能使用一次。服务保留最多 64 个授权、每个文件不超过 1000000 字节，120 秒到期。提交先写临时文件并同步到磁盘，再原子发布。发布失败时清理本次临时文件，已有用户文件不变。
+- [动态浏览器](../../backend/modules/tools/browser.ts)与[专用窗口](../../backend/modules/tools/window.ts)使用固定大小的缓冲区接收 CSV。演练下载上限 16 KiB，专用窗口上限 64 KiB。替换或关闭窗口会取消正在读取的旧下载、销毁流，所有完成与异常路径都尝试清理浏览器临时副本。字节上限约束服务读取过程，浏览器在交付流之前可能已暂存原始下载。
 
 ## 组织库
 
-[组织库](../../backend/modules/organization/persistence/station.mjs)保留快照 (owner, id) 与历史 (owner, id, version) 主键及级联外键，按账号排序快照、按账号和写入顺序回收历史。列表只查摘要，单个拉取或指定版本恢复才查原文。现有保留策略为每个公司最多 8 个旧版，同账号历史共用 64 MiB。
+[组织库](../../backend/modules/organization/persistence/station.ts)保留快照 (owner, id) 与历史 (owner, id, version) 主键及级联外键，按账号排序快照、按账号和写入顺序回收历史。列表只查摘要，单个拉取或指定版本恢复才查原文。现有保留策略为每个公司最多 8 个旧版，同账号历史共用 64 MiB。
 
-[用量账本](../../backend/modules/organization/persistence/ledger-store.mjs)保留 (tenant, job) 幂等主键、账号外键和 ref 唯一约束。已结算、无需计费的记录无需进入待上报索引，待上报记录按租户、订阅、周期、完成时间与引用号读取，每批至多 10 条。索引随旧库打开幂等补齐。
+[用量账本](../../backend/modules/organization/persistence/ledger-store.ts)保留 (tenant, job) 幂等主键、账号外键和 ref 唯一约束。已结算、无需计费的记录无需进入待上报索引，待上报记录按租户、订阅、周期、完成时间与引用号读取，每批至多 10 条。索引随旧库打开幂等补齐。
 
 ## 验收
 

@@ -90,13 +90,13 @@ export function inspect(file, source, resolvePath = target) {
     if (
       ![tier, 'shared', 'vendor'].includes(targetTier) &&
       !(tier === 'examples' && targetTier === 'sdk') &&
-      !(file === 'backend/bootstrap/handler.mjs' && dest === 'scripts/check-market.mjs')
+      !(file === sourcePath('backend/bootstrap/handler.mjs') && dest === 'scripts/check-market.mjs')
     )
       error(node, '不允许跨层引用 ' + dest)
     if (browser) {
       if (dest.startsWith('frontend/host/') || dest === 'frontend/start.mjs')
         error(node, '页面不能引用宿主')
-      if (!transport && dest === 'shared/contracts/api.mjs')
+      if (!transport && ['shared/contracts/api.ts', 'shared/contracts/api.mjs'].includes(dest))
         error(node, '接口常量仅供 HTTP 传输层使用')
       if (
         file.startsWith('frontend/infrastructure/') &&
@@ -115,7 +115,7 @@ export function inspect(file, source, resolvePath = target) {
       if (
         !file.startsWith('backend/http/') &&
         !file.startsWith('backend/bootstrap/') &&
-        file !== 'backend/start.mjs' &&
+        file !== sourcePath('backend/start.mjs') &&
         dest.startsWith('backend/http/')
       )
         error(node, '业务层不能反向导入 HTTP 网关')

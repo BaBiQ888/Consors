@@ -6,13 +6,13 @@
 
 ## 入口与依赖
 
-[TenantsPanel.tsx](../../frontend/modules/organization/views/TenantsPanel.tsx) 使用 M22 登录身份。[enterprise.mjs](../../backend/modules/organization/application/enterprise.mjs) 将组织权限检查接入 M60 调度和 M61 计费。离线页面只展示权限矩阵。
+[TenantsPanel.tsx](../../frontend/modules/organization/views/TenantsPanel.tsx) 使用 M22 登录身份。[enterprise.ts](../../backend/modules/organization/application/enterprise.ts) 将组织权限检查接入 M60 调度和 M61 计费。离线页面只展示权限矩阵。
 
 ## 数据与接口
 
-[tenants.ts](../../frontend/modules/organization/application/tenants.ts) 定义 Inbox59、Member59 和 Tenant59。服务端 [open59](../../backend/modules/organization/application/tenants.mjs) 提供 request、require 与 audit，按组织编号查询 SQLite。report59 仅在本次审计导出中为账号分配别名。
+[tenants.ts](../../frontend/modules/organization/application/tenants.ts) 定义 Inbox59、Member59 和 Tenant59。服务端 [open59](../../backend/modules/organization/application/tenants.ts) 提供 request、require 与 audit，按组织编号查询 SQLite。report59 仅在本次审计导出中为账号分配别名。
 
-实现分层见[membership.mjs](../../backend/modules/organization/domain/membership.mjs)、[membership.mjs](../../backend/modules/organization/application/membership.mjs)、[membership-store.mjs](../../backend/modules/organization/persistence/membership-store.mjs)。
+实现分层见[membership.ts](../../backend/modules/organization/domain/membership.ts)、[membership.ts](../../backend/modules/organization/application/membership.ts)、[membership-store.ts](../../backend/modules/organization/persistence/membership-store.ts)。
 
 ## 关键流程与设计取舍
 
@@ -30,6 +30,6 @@
 
 组织库按快照归属和排序条件增设索引。保留独立的用户身份、租约和回收语义，不能以员工会话代替组织授权。
 
-[实现](../../backend/modules/organization/persistence/station.mjs) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+[实现](../../backend/modules/organization/persistence/station.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

@@ -311,7 +311,19 @@ export function authorizedLocalTools(c: Company, owner: string): Local[] {
   })
 }
 
-export function plainPage(source: string, doc?: Pick<Document, 'createElement'>) {
+// Browsers provide this small DOM port. Node workers never load a document.
+interface TemplateDocument {
+  createElement(tag: 'template'): {
+    innerHTML: string
+    content: {
+      textContent: string | null
+      querySelectorAll(selector: string): {
+        forEach(visit: (element: { remove(): void; after(text: string): void }) => void): void
+      }
+    }
+  }
+}
+export function plainPage(source: string, doc?: TemplateDocument) {
   if (!doc) throw Error('静态网页正文提取需要浏览器文档环境。')
   // Template contents stay inert. Never insert foreign nodes into the live document.
   const el = doc.createElement('template')
@@ -336,7 +348,7 @@ export function runLocalTool(
   owner: string,
   id: string,
   input: string,
-  doc?: Pick<Document, 'createElement'>,
+  doc?: TemplateDocument,
 ): string {
   if (authorize(c, owner, id).type !== 'local') throw Error('仅支持已授权的内置工具')
   if (!field(input, 30000)) throw Error('请输入 1 至 30,000 字')

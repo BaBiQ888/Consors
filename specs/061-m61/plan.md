@@ -6,13 +6,13 @@
 
 ## 入口与依赖
 
-[BillingPanel.tsx](../../frontend/modules/organization/views/BillingPanel.tsx) 调用 M59 组织账单，仅所有者或财务可用。[enterprise.mjs](../../backend/modules/organization/application/enterprise.mjs) 向计费服务注入会话复核函数，并在交付回调中登记用量。
+[BillingPanel.tsx](../../frontend/modules/organization/views/BillingPanel.tsx) 调用 M59 组织账单，仅所有者或财务可用。[enterprise.ts](../../backend/modules/organization/application/enterprise.ts) 向计费服务注入会话复核函数，并在交付回调中登记用量。
 
 ## 数据与接口
 
-[open61](../../backend/modules/organization/billing.mjs) 在站点 SQLite 保存账户、用量、发票和事件。同步的 `record` 复用交付事务，以组织和任务为联合主键。浏览器通过 `request` 取回 `Bill61`，用 [csv61](../../frontend/modules/organization/application/billing.ts) 输出最近 24 个有记录的 UTC 月份，金额用美分结算。
+[open61](../../backend/modules/organization/billing.ts) 在站点 SQLite 保存账户、用量、发票和事件。同步的 `record` 复用交付事务，以组织和任务为联合主键。浏览器通过 `request` 取回 `Bill61`，用 [csv61](../../frontend/modules/organization/application/billing.ts) 输出最近 24 个有记录的 UTC 月份，金额用美分结算。
 
-实现分层见[billing.mjs](../../backend/modules/organization/application/billing.mjs)、[payment-events.mjs](../../backend/modules/organization/application/payment-events.mjs)、[stripe.mjs](../../backend/modules/organization/adapters/stripe.mjs)、[ledger-store.mjs](../../backend/modules/organization/persistence/ledger-store.mjs)。
+实现分层见[billing.ts](../../backend/modules/organization/application/billing.ts)、[payment-events.ts](../../backend/modules/organization/application/payment-events.ts)、[stripe.ts](../../backend/modules/organization/adapters/stripe.ts)、[ledger-store.ts](../../backend/modules/organization/persistence/ledger-store.ts)。
 
 ## 关键流程与设计取舍
 
@@ -31,6 +31,6 @@
 
 待上报用量走专用索引，保留原有幂等键和账期过滤。支付响应按有效字节限额读取，未知状态留待核对。
 
-[实现](../../backend/modules/organization/persistence/ledger-store.mjs) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+[实现](../../backend/modules/organization/persistence/ledger-store.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。

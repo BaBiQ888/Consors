@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[collaboration.ts](../../frontend/modules/collaboration/application/collaboration.ts) 定义 `Summary`、`Inbox` 和 `Order`。`collab` 在请求前后核对登录，`refOf` 仅提取单号与版本。服务端 [collaboration.mjs](../../backend/modules/organization/application/collaboration.mjs) 的 `openM41` 按工作单分表保存成员、邀请、事件和历次交付。
+[collaboration.ts](../../frontend/modules/collaboration/application/collaboration.ts) 定义 `Summary`、`Inbox` 和 `Order`。`collab` 在请求前后核对登录，`refOf` 仅提取单号与版本。服务端 [collaboration.ts](../../backend/modules/organization/application/collaboration.ts) 的 `openM41` 按工作单分表保存成员、邀请、事件和历次交付。
 
 ## 关键流程与设计取舍
 

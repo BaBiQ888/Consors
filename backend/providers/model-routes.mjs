@@ -25,7 +25,7 @@ function rates(env) {
     throw Error("请同时配置有效的输入和输出单价，或同时留空");
   return [Number(prices[0]), Number(prices[1])];
 }
-var validPrices = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isFinite(n) && n >= 0 && n <= 1e5);
+var validPrices = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e5);
 var name = (s) => typeof s === "string" && s.length > 0 && s.length <= 128 && s === s.trim() && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(s);
 function readRoutes(env, models, defaultEndpoint = env.CONSORS_BASE_URL) {
   let rows;

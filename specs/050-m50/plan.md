@@ -18,7 +18,7 @@
 
 ## 关键流程与设计取舍
 
-[persistentWorkspace.ts](../../frontend/modules/platform/application/persistentWorkspace.ts) 离线按公司读写本地存储，支持 Web Locks 时串行写入。[createWorkspace](../../backend/modules/tools/workspace.mjs) 按客户端和公司划分 SQLite 记录，在事务中校验并写回。恢复旧版本会追加快照，保留中间版本。
+[persistentWorkspace.ts](../../frontend/modules/platform/application/persistentWorkspace.ts) 离线按公司读写本地存储，支持 Web Locks 时串行写入。[createWorkspace](../../backend/modules/tools/workspace.ts) 按客户端和公司划分 SQLite 记录，在事务中校验并写回。恢复旧版本会追加快照，保留中间版本。
 
 ## 异常与验证
 
@@ -33,4 +33,4 @@
 
 按客户端与公司隔离内容，版本通过复合外键引用工作区和文件。只加载所选版本正文。迁移失败回滚，清理最后一个引用时回收内容。
 
-[实现](../../backend/modules/tools/workspace-store.mjs) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+[实现](../../backend/modules/tools/workspace-store.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)

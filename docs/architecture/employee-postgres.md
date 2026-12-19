@@ -1,6 +1,6 @@
 # M79.5 员工数据的双库适配
 
-[启动与恢复](../../backend/modules/employees/application/recovery.mjs)接收数据库依赖。保留原有 `open72(path)` 的 [SQLite 文件模式](../../backend/modules/employees/adapters/sqlite.mjs)，注入 PostgreSQL 连接时由[独立适配器](../../backend/modules/employees/adapters/postgres.mjs)创建表并恢复工作。连接失败时停止启动，防止用户在空库下重新派工。两者共用[行仓库](../../backend/modules/employees/adapters/employee-rows.mjs)与恢复校验。界面、授权、工具目录及员工的自主决策保持原有契约。
+[启动与恢复](../../backend/modules/employees/application/recovery.ts)接收数据库依赖。保留原有 `open72(path)` 的 [SQLite 文件模式](../../backend/modules/employees/adapters/sqlite.ts)，注入 PostgreSQL 连接时由[独立适配器](../../backend/modules/employees/adapters/postgres.ts)创建表并恢复工作。连接失败时停止启动，防止用户在空库下重新派工。两者共用[行仓库](../../backend/modules/employees/adapters/employee-rows.ts)与恢复校验。界面、授权、工具目录及员工的自主决策保持原有契约。
 
 ## 数据与查询
 

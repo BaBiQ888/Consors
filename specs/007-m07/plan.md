@@ -28,7 +28,7 @@
 
 负责人提取完成后释放会话，等待成员时可以先处理私聊。分项齐备后负责人回到同一会话汇总。一人兼任多项按轮次串行，停止时撤销剩余分项。
 
-[实现](../../backend/modules/workforce/application/dispatch.mjs) · [设计](../../docs/architecture/mission-turns.md) · [mission-turns.test.mjs](../../tests/mission-turns.test.mjs) · [服务端执行](../../backend/modules/workforce/application/duty.mjs)
+[实现](../../backend/modules/workforce/application/dispatch.ts) · [设计](../../docs/architecture/mission-turns.md) · [mission-turns.test.mjs](../../tests/mission-turns.test.mjs) · [服务端执行](../../backend/modules/workforce/application/duty.ts)
 
 ## 0.79.0 短任务运行时
 

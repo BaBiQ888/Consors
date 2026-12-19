@@ -1,6 +1,6 @@
 # M74 协商与分工协议
 
-[计划规则](../../backend/modules/employees/application/plan-work.mjs) · [员工通信](../../backend/modules/employees/application/messages.mjs) · [工作单调度](../../backend/modules/employees/application/scheduler.mjs) · [恢复与交稿](../../backend/modules/employees/application/plan-journal.mjs) · [专项用例](../../tests/negotiation-protocol.test.mjs)
+[计划规则](../../backend/modules/employees/application/plan-work.ts) · [员工通信](../../backend/modules/employees/application/messages.ts) · [工作单调度](../../backend/modules/employees/application/scheduler.ts) · [恢复与交稿](../../backend/modules/employees/application/plan-journal.ts) · [专项用例](../../tests/negotiation-protocol.test.mjs)
 
 ## 先分工，再按反馈调整
 

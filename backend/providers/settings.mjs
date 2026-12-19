@@ -18,7 +18,8 @@ function config(env, allowLocal = false) {
     try {
       const raw = JSON.parse(env.CONSORS_MODEL_PRICES);
       if (!raw || Array.isArray(raw) || typeof raw !== "object") throw Error();
-      for (const [alias, price] of Object.entries(raw)) {
+      const pairs = Object.entries(raw);
+      for (const [alias, price] of pairs) {
         if (alias === model || !models.includes(alias) || !validPrices(price)) throw Error();
         entries.push([alias, price]);
       }

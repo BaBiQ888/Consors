@@ -2,9 +2,9 @@
 
 ## 执行路径
 
-[专项用例](../../tests/invitation-runtime.test.mjs)通过[员工服务](../../backend/modules/employees/runtime.mjs)提交模型工作单。[隔离环境](../../tests/work-order-fixture.mjs)为每个用例创建临时 SQLite 员工库、内存值班账本和合成员工。模型请求在进程内由受控响应替代。用例检查实际发出的工具目录、模型输入、事件、会话和用量。选人、接受和改派条件只写在测试的模拟响应中。生产运行时由模型依据工作目标和最新观察选择下一步。
+[专项用例](../../tests/invitation-runtime.test.mjs)通过[员工服务](../../backend/modules/employees/runtime.ts)提交模型工作单。[隔离环境](../../tests/work-order-fixture.mjs)为每个用例创建临时 SQLite 员工库、内存值班账本和合成员工。模型请求在进程内由受控响应替代。用例检查实际发出的工具目录、模型输入、事件、会话和用量。选人、接受和改派条件只写在测试的模拟响应中。生产运行时由模型依据工作目标和最新观察选择下一步。
 
-[调度器](../../backend/modules/employees/application/scheduler.mjs)从工作单取得本轮工具和剩余次数，通过[单步模型适配](../../backend/modules/employees/adapters/decision-model.mjs)请求决定，再通过[通信工具](../../backend/modules/employees/application/messages.mjs)投递邀请。每个受邀人先决定是否接受。接受前仅有 `respond_invite` 和 `help`，无法读取本单资料。接受后的工作仍遵守原有成员范围、工具审批、共享轮次和目标额度。父任务等待回信时释放员工决策位。
+[调度器](../../backend/modules/employees/application/scheduler.ts)从工作单取得本轮工具和剩余次数，通过[单步模型适配](../../backend/modules/employees/adapters/decision-model.ts)请求决定，再通过[通信工具](../../backend/modules/employees/application/messages.ts)投递邀请。每个受邀人先决定是否接受。接受前仅有 `respond_invite` 和 `help`，无法读取本单资料。接受后的工作仍遵守原有成员范围、工具审批、共享轮次和目标额度。父任务等待回信时释放员工决策位。
 
 ## 七个复验场景
 
@@ -20,7 +20,7 @@
 
 ## 状态和恢复核对
 
-[邀请日志](../../backend/modules/employees/application/invitation-journal.mjs)保留各版发送、接收、应答和回信的关联。用例交叉核对请求编号、接收人、分项和版本。原始事件中可查到旧建议，当前模型输入只使用有效回信。跨版本未改变的已完成项保留，已改派的分项在工作状态中归入历史。
+[邀请日志](../../backend/modules/employees/application/invitation-journal.ts)保留各版发送、接收、应答和回信的关联。用例交叉核对请求编号、接收人、分项和版本。原始事件中可查到旧建议，当前模型输入只使用有效回信。跨版本未改变的已完成项保留，已改派的分项在工作状态中归入历史。
 
 通过受控 Promise 暂留在途响应，按持久任务状态决定何时恢复。排队重启使用独立的会话占位，不强改运行状态或伪造数据库行。关闭员工服务后重新打开同一临时员工库，值班账本在此期间一直保留。测试结束关闭服务、释放占位并清理临时目录。
 

@@ -11,9 +11,9 @@
 | 层次 | 模块 | 责任 |
 | --- | --- | --- |
 | 工作台 | [派工](../../frontend/modules/employees/views/HarnessDesk.tsx)、[记录整理](../../frontend/modules/employees/hooks/harnessClient.ts)、[版本卡片](../../frontend/modules/employees/views/NegotiationProgress.tsx)、[样式](../../frontend/styles/harness.css) | 载入示例、确认授权、显示改派依据与历史意见 |
-| 领域逻辑 | [准入](../../backend/modules/employees/domain/orders.mjs)、[演练入口](../../backend/modules/employees/domain/rehearsal.mjs)、[书店协商](../../backend/modules/employees/domain/negotiation.mjs) | 检查模式和整单上限，依据本地演练材料决定是否复查 |
-| 应用服务 | [组装](../../backend/modules/employees/runtime.mjs)、[规划](../../backend/modules/employees/application/planner.mjs)、[计划状态](../../backend/modules/employees/application/plan-work.mjs)、[通信](../../backend/modules/employees/application/messages.mjs)、[调度](../../backend/modules/employees/application/scheduler.mjs) | 仅向符合条件的负责人提供工具，整批投递，按版本和员工接收回复，核对最终交稿条件 |
-| 一致性与存储 | [计划校验](../../backend/modules/employees/application/plan-journal.mjs)、[事务恢复](../../backend/modules/employees/application/recovery.mjs)、[原文去重](../../backend/modules/employees/adapters/review-sources.mjs)、[看板](../../backend/modules/employees/adapters/board.mjs) | 恢复时核对分项与实际子单，拒绝异常引用，避免重复返回原文 |
+| 领域逻辑 | [准入](../../backend/modules/employees/domain/orders.ts)、[演练入口](../../backend/modules/employees/domain/rehearsal.ts)、[书店协商](../../backend/modules/employees/domain/negotiation.ts) | 检查模式和整单上限，依据本地演练材料决定是否复查 |
+| 应用服务 | [组装](../../backend/modules/employees/runtime.ts)、[规划](../../backend/modules/employees/application/planner.ts)、[计划状态](../../backend/modules/employees/application/plan-work.ts)、[通信](../../backend/modules/employees/application/messages.ts)、[调度](../../backend/modules/employees/application/scheduler.ts) | 仅向符合条件的负责人提供工具，整批投递，按版本和员工接收回复，核对最终交稿条件 |
+| 一致性与存储 | [计划校验](../../backend/modules/employees/application/plan-journal.ts)、[事务恢复](../../backend/modules/employees/application/recovery.ts)、[原文去重](../../backend/modules/employees/adapters/review-sources.ts)、[看板](../../backend/modules/employees/adapters/board.ts) | 恢复时核对分项与实际子单，拒绝异常引用，避免重复返回原文 |
 
 ## 数据与接口
 
@@ -33,9 +33,9 @@
 ## 资源与存储
 
 - 每单最多 24 轮，同一员工一次只占一个决策位置。调度、取消、模型单次 90 秒超时和结果不明时暂停核账沿用原机制。等待分项不额外建立监听器或轮询。计划按事件重建，仅保留最多 4 个当前分项。模型历史序列化上限为 32,000 个 UTF-16 代码单元。
-- 沿用 [SQLite](../../backend/modules/employees/adapters/sqlite.mjs) 的 `m72_state(scope PRIMARY KEY, body)`。按客户端和公司构成的键查主键索引。任务和版本仍在同一 JSON 中，根单、子单和会话原子提交。没有独立的分项表或额外文件，不增加索引和外键。应用层双向校验分项与子单，校验所有版本的收发归属、结果及状态。启动仍遍历各空间，变更时仍序列化整个空间。
+- 沿用 [SQLite](../../backend/modules/employees/adapters/sqlite.ts) 的 `m72_state(scope PRIMARY KEY, body)`。按客户端和公司构成的键查主键索引。任务和版本仍在同一 JSON 中，根单、子单和会话原子提交。没有独立的分项表或额外文件，不增加索引和外键。应用层双向校验分项与子单，校验所有版本的收发归属、结果及状态。启动仍遍历各空间，变更时仍序列化整个空间。
 - 协商子单与根单相同且超过 128 个代码单元的原文使用 `sourceFromRoot`。同一根单内，内置 `read_source` 的带行号长文本超过 256 个代码单元且完全一致时，用 `readFromRoot` 指向根单对应读取调用。仅在还原授权归属后解析，拒绝错配。其他工具结果和回信单独保留。清除结束的工作单时连同其子单一并移除。
-- [读取服务](../../backend/modules/employees/application/commands.mjs)继续按修订号返回未变化标记或会话增量。首次打开或任务变化仍可能返回公司看板。协商看板保留一份原文，较长的完整读取记录折叠为提示。被拦截分支及其下游的目标、结果与记录不返回正文。未增加按分项请求。实测样本见[本轮验收](../../docs/acceptance/M74-M74.md)。
+- [读取服务](../../backend/modules/employees/application/commands.ts)继续按修订号返回未变化标记或会话增量。首次打开或任务变化仍可能返回公司看板。协商看板保留一份原文，较长的完整读取记录折叠为提示。被拦截分支及其下游的目标、结果与记录不返回正文。未增加按分项请求。实测样本见[本轮验收](../../docs/acceptance/M74-M74.md)。
 
 ## 异常与验证
 
@@ -54,4 +54,4 @@
 
 ## 与 M76 工作状态的关系
 
-当前分工统计使用最新版本，已被改派的旧回复不能充当现行证据。保留同事回信以便重新决策。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/loop-state.mjs)与[复验用例](../../tests/work-loop.test.mjs)。
+当前分工统计使用最新版本，已被改派的旧回复不能充当现行证据。保留同事回信以便重新决策。见[统一设计](../076-m76/plan.md)、[实现](../../backend/modules/employees/application/loop-state.ts)与[复验用例](../../tests/work-loop.test.mjs)。

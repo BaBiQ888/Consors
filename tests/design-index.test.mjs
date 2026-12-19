@@ -85,7 +85,7 @@ test('离线手册 · 按分层查源码、反向引用、跳转设计并返回�
   input.value = 'employees/application/scheduler'
   input.dispatchEvent(new window.Event('input'))
   const link = get('.codeLink')
-  assert.ok(link.textContent.endsWith('scheduler.mjs'))
+  assert.ok(link.textContent.endsWith('scheduler.ts'))
   link.click()
   assert.match(get('#detail').textContent, /哪些文件引用/)
   assert.match(get('#detail').textContent, /M68/)

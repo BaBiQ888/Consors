@@ -224,6 +224,33 @@ test('员工分层 · 确认后读取 MCP 目录期间，原文、阶段或成�
     env,
   )
   const item = connectorItem(ref, tools[0])
+  await expectRevocationBeforeCall(env, item, fetch)
+})
+
+test('员工分层 · 进程内读取 MCP 目录后重新检查原文、阶段、员工和外部授权', async () => {
+  const { connectorItem } = await load('shared/domain/tools/skills.ts')
+  const env = {
+    CONSORS_CONNECTORS: JSON.stringify([{
+      type: 'mcp', id: 'review', label: '离线核对', url: 'https://example.invalid/review', tools: ['check'],
+    }]),
+  }
+  const { connectors } = await handleTools({ action: 'catalog' }, undefined, undefined, env)
+  const spec = {
+    name: 'check', description: '核对本次材料',
+    inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+  }
+  const send = async (_, options) => {
+    const { method, id } = JSON.parse(options.body)
+    if (method === 'notifications/initialized') return new Response(null, { status: 202 })
+    const result = method === 'initialize'
+      ? { protocolVersion: '2025-06-18', capabilities: { tools: {} } }
+      : { tools: [spec] }
+    return Response.json({ jsonrpc: '2.0', id, result })
+  }
+  await expectRevocationBeforeCall(env, connectorItem(connectors[0], spec), send)
+})
+
+async function expectRevocationBeforeCall(env, item, send) {
   const grants = [{ kind: 'mcp', id: 'mcp:' + item.id, owners: ['a'], item }]
   const task = {
     id: 'job',
@@ -253,7 +280,7 @@ test('员工分层 · 确认后读取 MCP 目录期间，原文、阶段或成�
     const transport = async (url, opts) => {
       const { method } = JSON.parse(opts.body)
       methods.push(method)
-      const result = await fetch(url, opts)
+      const result = await send(url, opts)
       if (method === 'tools/list') change(live)
       return result
     }
@@ -262,7 +289,7 @@ test('员工分层 · 确认后读取 MCP 目录期间，原文、阶段或成�
     )
     assert.deepEqual(methods, ['initialize', 'notifications/initialized', 'tools/list'])
   }
-})
+}
 
 test('员工分层 · 外部调用中断且回执号缺失时保留可核对编号，恢复与人工确认都不会重复调用', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'consors-employee-'))

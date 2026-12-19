@@ -1,0 +1,46 @@
+import type { WorkOrigin } from './handoff.ts'
+// Public read model v1. Source IDs are operator-supplied navigation context,
+// never proof of ownership or permission to fetch another document.
+export const workStates = Object.freeze([
+  'queued',
+  'running',
+  'waiting',
+  'approval',
+  'budget',
+  'uncertain',
+  'done',
+  'history',
+  'help',
+  'failed',
+  'stopped',
+])
+export const workOrigins = Object.freeze({
+  private: '私聊',
+  agent: '智能处理',
+  audit: '资料核查',
+  revision: '项目返工',
+  chat: '项目群聊',
+  meeting: '智能会议',
+  team: '团队协作',
+  schedule: '周期任务',
+})
+const record = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value)
+
+export function validWorkOrigin(input: unknown): input is WorkOrigin {
+  if (!record(input)) return false
+  const value = input
+  return (
+    Object.keys(value).every((k) => ['kind', 'id', 'version', 'topic'].includes(k)) &&
+    (!Object.hasOwn(value, 'version') ||
+      (typeof value.version === 'string' && /^[a-f0-9]{64}$/.test(value.version))) &&
+    (!Object.hasOwn(value, 'topic') ||
+      (value.kind === 'meeting' && typeof value.topic === 'number' && Number.isInteger(value.topic) && value.topic >= 0 && value.topic <= 3)) &&
+    Object.hasOwn(value, 'kind') &&
+    Object.hasOwn(value, 'id') &&
+    typeof value.kind === 'string' &&
+    Object.hasOwn(workOrigins, value.kind) &&
+    typeof value.id === 'string' &&
+    /^[A-Za-z0-9_-]{1,64}$/.test(value.id)
+  )
+}

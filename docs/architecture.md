@@ -36,7 +36,7 @@
 
 ## M79.5 存储与运行
 
-[启动阶段](../backend/bootstrap/services.mjs)选择数据库。[双库设计](../specs/079-m79.5/plan.md)记录工作线程、原子导入、资源上限和失联处理。详细设计按[员工](architecture/employee-postgres.md)、[值班](architecture/duty-postgres.md)、[组织](architecture/organization-postgres.md)、[临时资源](architecture/resource-ports.md)和[浏览器](architecture/browser-storage.md)分开维护。
+[启动阶段](../backend/bootstrap/services.ts)选择数据库。[双库设计](../specs/079-m79.5/plan.md)记录工作线程、原子导入、资源上限和失联处理。详细设计按[员工](architecture/employee-postgres.md)、[值班](architecture/duty-postgres.md)、[组织](architecture/organization-postgres.md)、[临时资源](architecture/resource-ports.md)和[浏览器](architecture/browser-storage.md)分开维护。
 
 ## 这次改动从哪里看
 
@@ -60,9 +60,9 @@
 | 要改什么 | 首先查看 | 再核对 |
 | --- | --- | --- |
 | 页面、路由和公司切换 | [界面与应用控制](architecture/frontend-shell.md) | [九个前端业务域](../frontend/modules)、[工作台注册](../frontend/app/workbench/registry.ts) |
-| 页面凭据、网络超时或旧请求 | [前端传输](architecture/transport.md) | [请求路径](../shared/contracts/api.mjs)、[端口桥接](../frontend/host/bridge.mjs) |
-| 服务路由、授权和模型调用 | [网关设计](architecture/gateway.md) | [路由表](../backend/http/routes.mjs)、[供应商](../backend/providers) |
-| 员工如何选工具、协作及重启 | [员工运行时](architecture/employees.md) | [执行与回执](../backend/modules/employees/application)、[值班账本](../backend/modules/workforce/persistence/ledger.mjs) |
+| 页面凭据、网络超时或旧请求 | [前端传输](architecture/transport.md) | [请求路径](../shared/contracts/api.ts)、[端口桥接](../frontend/host/bridge.mjs) |
+| 服务路由、授权和模型调用 | [网关设计](architecture/gateway.md) | [路由表](../backend/http/routes.ts)、[供应商](../backend/providers) |
+| 员工如何选工具、协作及重启 | [员工运行时](architecture/employees.md) | [执行与回执](../backend/modules/employees/application)、[值班账本](../backend/modules/workforce/persistence/ledger.ts) |
 | 公司状态、任务交接和历史存档 | [共享业务规则](architecture/domain.md) | [公司快照](../shared/domain/office/snapshot.ts)、[工作单](../shared/application) |
 | 跨设备、组织和支付 | [组织与计费](architecture/organization.md) | [应用服务](../backend/modules/organization/application)、[持久化](../backend/modules/organization/persistence) |
 

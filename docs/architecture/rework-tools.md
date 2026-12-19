@@ -1,6 +1,6 @@
 # M78 返工反馈与旧稿读取
 
-[验收与返工规则](../../backend/modules/employees/domain/delivery-review.mjs) · [工具](../../backend/modules/employees/application/rework-tools.mjs) · [调度](../../backend/modules/employees/application/scheduler.mjs) · [决策投影](../../backend/modules/employees/application/planner.mjs) · [专项测试](../../tests/rework-tools.test.mjs)
+[验收与返工规则](../../backend/modules/employees/domain/delivery-review.ts) · [工具](../../backend/modules/employees/application/rework-tools.ts) · [调度](../../backend/modules/employees/application/scheduler.ts) · [决策投影](../../backend/modules/employees/application/planner.ts) · [专项测试](../../tests/rework-tools.test.mjs)
 
 ## 谁决定下一步
 
@@ -10,7 +10,7 @@
 
 ## 只读工具契约
 
-[运行时](../../backend/modules/employees/runtime.mjs)将 `read_previous_draft({})` 注册在统一工具目录，参数只能是空对象。它只访问本单已保存的授权快照，不接受员工、工作单或版本编号，无需外部传输。模型选择工具的这轮仍按当前路由与额度计费。
+[运行时](../../backend/modules/employees/runtime.ts)将 `read_previous_draft({})` 注册在统一工具目录，参数只能是空对象。它只访问本单已保存的授权快照，不接受员工、工作单或版本编号，无需外部传输。模型选择工具的这轮仍按当前路由与额度计费。
 
 | 场景 | 目录、回执和下一轮观察 |
 | --- | --- |
@@ -24,7 +24,7 @@
 
 ## 恢复、资源与回退
 
-沿用[执行恢复](../../backend/modules/employees/application/recovery.mjs)和[调用追踪](../../backend/modules/employees/application/calls.mjs)。只读调用中断时，未完成的调用号只留下恢复事件，平台重新排队，由员工根据剩余轮次选择下一步。成功回执已落盘时，重启后可从当前单重建观察，无需读取原单或重复执行。模型请求和外部动作结果不明时保持待核对，禁止自动重发。
+沿用[执行恢复](../../backend/modules/employees/application/recovery.ts)和[调用追踪](../../backend/modules/employees/application/calls.ts)。只读调用中断时，未完成的调用号只留下恢复事件，平台重新排队，由员工根据剩余轮次选择下一步。成功回执已落盘时，重启后可从当前单重建观察，无需读取原单或重复执行。模型请求和外部动作结果不明时保持待核对，禁止自动重发。
 
 反馈最多 800 个 UTF-16 单元。获准复制的旧稿随返工单独立保存，最多 30,000 个 UTF-16 单元，清除原单不清除该副本。历史投影与经验、分工和复核回复共用 32,000 个序列化后的 UTF-16 单元，包含 JSON 转义与省略标记。先为经验和当前协作记录保留位置。若读稿之后出现新观察，再为后续内容预留空间。超出可用空间的旧稿保留前段，标注“〔旧稿已截断〕”，避免切断代理项对。该上限仅约束历史数组，正文纳入后续决策仍会增加输入费用。
 

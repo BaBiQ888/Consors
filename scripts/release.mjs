@@ -88,7 +88,9 @@ const extra = [
   'frontend/package.json',
   'backend/package.json',
   'backend/tsconfig.json',
-  'scripts/backend-legacy.json',
+  'backend/tsconfig.worker.json',
+  'scripts/check-market.d.mts',
+  'shared/fixtures/browser-site.d.mts',
   'frontend/README.md',
   'backend/README.md',
   'shared/README.md',
@@ -184,7 +186,7 @@ const service = new Set([
   'scripts/is-entry.mjs',
 ])
 const runtime = new Set(files.keys())
-await collect('backend', /\.ts$/, true)
+await collect('backend', /\.(?:ts|d\.mts)$/, true)
 for (const file of extra) await include(file)
 for (const [path, pattern] of [
   ['frontend', /\.(ts|tsx|css)$/],

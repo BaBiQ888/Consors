@@ -50,7 +50,7 @@ export class DirectGenerationService {
 
   readonly run = async (data: unknown, signal: AbortSignal) => {
     if (this.#busy) throw new GenerationError('busy', '请等待上一项模型任务完成')
-    let prepared
+    let prepared: ReturnType<Prepare>
     try {
       prepared = this.#prepare(data)
     } catch (error) {

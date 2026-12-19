@@ -23,7 +23,8 @@ export function config(env: Environment, allowLocal = false) {
     try {
       const raw: unknown = JSON.parse(env.CONSORS_MODEL_PRICES)
       if (!raw || Array.isArray(raw) || typeof raw !== 'object') throw Error()
-      for (const [alias, price] of Object.entries(raw)) {
+      const pairs: [string, unknown][] = Object.entries(raw)
+      for (const [alias, price] of pairs) {
         if (alias === model || !models.includes(alias) || !validPrices(price)) throw Error()
         entries.push([alias, price])
       }

@@ -16,24 +16,36 @@ function sources(dir) {
     const path = dir + '/' + entry.name
     if (entry.isSymbolicLink()) throw Error('后端源码目录不允许链接 ' + path)
     if (entry.isDirectory())
-      return path === 'backend/generated' || entry.name === 'node_modules' ? [] : sources(path)
+      return entry.name === 'node_modules' ? [] : sources(path)
     return /\.[cm]?[jt]sx?$/.test(path) ? [path] : []
   })
 }
 
-export function checkInventory(files, legacy, inputs) {
-  const pending = new Set(legacy)
+// Built by build-server.mjs and build-verification.mjs from shared entry points.
+const bundles = new Set([
+  'worker', 'documents', 'workspace', 'aftercare-verification',
+  'agent-verification', 'delivery-verification', 'workflow-verification',
+].map((name) => 'backend/generated/' + name + '.mjs'))
+
+export function checkInventory(files, inputs) {
   for (const path of files) {
-    if (pending.delete(path)) {
-      if (inputs.has(path.replace(/\.mjs$/, '.ts'))) throw Error('请从旧模块清单删除 ' + path)
-    } else if (path.endsWith('.mjs') && inputs.has(path.slice(0, -4) + '.ts')) {
-      continue
-    } else if (!path.endsWith('.ts') || !inputs.has(path)) {
-      throw Error('新增后端源码须使用严格 TypeScript ' + path)
+    if (path.startsWith('backend/generated/')) {
+      if (bundles.has(path) || (path.endsWith('.d.mts') && inputs.has(path))) continue
+      throw Error('后端生成目录只能存放指定构建产物与声明 ' + path)
     }
+    if (path.endsWith('.mjs') && !path.endsWith('.d.mjs') && inputs.has(path.slice(0, -4) + '.ts')) continue
+    if (!path.endsWith('.ts') || !inputs.has(path))
+      throw Error('后端源码须使用严格 TypeScript ' + path)
   }
-  if (pending.size) throw Error('旧模块清单已过期 ' + [...pending].join(', '))
 }
+
+// These ESM dependencies are built separately or have their own public SDK.
+// All other relative imports must resolve to the same strict TypeScript program.
+const externalModules = new Set([
+  'backend/generated/worker.mjs', 'backend/generated/documents.mjs',
+  'backend/generated/workspace.mjs', 'scripts/check-market.mjs',
+  'shared/plugins/m55-sdk.mjs', 'shared/fixtures/browser-site.mjs',
+])
 
 export async function backendTypes(check = true) {
   const config = resolve(root, 'backend/tsconfig.json')
@@ -45,9 +57,10 @@ export async function backendTypes(check = true) {
         getNewLine: () => '\n',
       }))
   }
-  const parsed = ts.getParsedCommandLineOfConfigFile(config, {}, {
+  const parse = (path) => ts.getParsedCommandLineOfConfigFile(path, {}, {
     ...ts.sys, onUnRecoverableConfigFileDiagnostic: (error) => report([error]),
   })
+  const parsed = parse(config)
   report(parsed.errors)
   if (!parsed.options.strict || parsed.options.allowJs || parsed.options.noCheck)
     throw Error('后端必须启用严格 TypeScript 检查')
@@ -56,12 +69,23 @@ export async function backendTypes(check = true) {
     if (/^\s*(?:\/\/|\/\*|\*)\s*@ts-(?:nocheck|ignore|expect-error)\b/m.test(read(path)))
       throw Error('后端源码不得跳过类型诊断 ' + path)
   }
-  checkInventory(sources('backend'), JSON.parse(read('scripts/backend-legacy.json')), inputs)
+  checkInventory(sources('backend'), inputs)
+  // Derive the worker's declaration from its actual shared entry point. The
+  // browser-oriented imports there use bundler resolution, unlike NodeNext.
+  const worker = parse(resolve(root, 'backend/tsconfig.worker.json'))
+  report(worker.errors)
+  const declarations = ts.createProgram(worker.fileNames, worker.options)
+  report(ts.getPreEmitDiagnostics(declarations))
+  const emitted = declarations.emit(undefined, (path, data) => {
+    if (!existsSync(path) || read(path) !== data) ts.sys.writeFile(path, data)
+  })
+  report(emitted.diagnostics)
+  if (emitted.emitSkipped) throw Error('无法生成共享执行模块的类型声明')
   const program = ts.createProgram(parsed.fileNames, parsed.options)
   report(ts.getPreEmitDiagnostics(program))
   const result = await build({
     absWorkingDir: root,
-    entryPoints: [...inputs].filter((path) => !path.endsWith('.d.ts')),
+    entryPoints: [...inputs].filter((path) => !/\.d\.m?ts$/.test(path)),
     outbase: '.', outdir: '.', outExtension: { '.js': '.mjs' },
     bundle: true, write: false, platform: 'node', format: 'esm',
     charset: 'utf8', target: 'node22', banner: { js: header },
@@ -71,7 +95,9 @@ export async function backendTypes(check = true) {
         builder.onResolve({ filter: /.*/ }, ({ kind, path, resolveDir }) => {
           if (kind === 'entry-point') return
           if (!path.startsWith('.')) return { path, external: true }
-          if (!inputs.has(local(resolve(resolveDir, path))))
+          const source = local(resolve(resolveDir, path))
+          if (externalModules.has(source)) return { path, external: true }
+          if (!inputs.has(source))
             throw Error('请显式引用已纳入编译的 .ts 文件 ' + path)
           return { path: path.replace(/\.ts$/, '.mjs'), external: true }
         })

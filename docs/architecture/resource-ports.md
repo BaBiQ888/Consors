@@ -4,7 +4,7 @@
 
 同一服务中的两个公司可以使用相同的员工编号和任务编号。平台按已验证的客户端与公司生成空间，再指定员工，分别交给员工可用的缓存、唤醒队列、向量检索和对象暂存接口。切换公司或员工需要重新取得接口。调用者不能从请求体指定身份。每次执行前仍需核验工作版本、权限及预算。
 
-[装配入口](../../backend/infrastructure/ports/index.mjs)提供四个独立的异步接口，可逐项更换实现。[默认实现](../../backend/infrastructure/ports/in-process.mjs)只在当前进程短期保留数据。关闭进程即清空。平台继续通过原有账本记录工作、费用和待核对操作，[员工记忆](memory-store.md)与[工作区文件](../../backend/modules/tools/workspace-store.mjs)继续使用各自的持久化路径。此模块不决定员工的动作，也不会自动重放任何模型或插件调用。
+[装配入口](../../backend/infrastructure/ports/index.ts)提供四个独立的异步接口，可逐项更换实现。[默认实现](../../backend/infrastructure/ports/in-process.ts)只在当前进程短期保留数据。关闭进程即清空。平台继续通过原有账本记录工作、费用和待核对操作，[员工记忆](memory-store.md)与[工作区文件](../../backend/modules/tools/workspace-store.ts)继续使用各自的持久化路径。此模块不决定员工的动作，也不会自动重放任何模型或插件调用。
 
 ## 接入与替换
 

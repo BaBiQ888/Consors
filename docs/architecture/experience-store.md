@@ -2,13 +2,13 @@
 
 ## 谁可以写入和读取
 
-员工根据本单最新状态决定是否通过[经验工具](experience-tools.md)提出工作方法、何时查阅获准使用的方法。模型的提议留在原任务中，用户核对并确认后才能成为个人经验。[命令层](../../backend/modules/employees/application/experience-commands.mjs)在确认时核对授权、员工、交稿状态、真实来源任务及所属根单。提议、确认、选择和查阅是独立动作，确认本身不赋予新单读取权。查阅结果仍按低信任数据处理。
+员工根据本单最新状态决定是否通过[经验工具](experience-tools.md)提出工作方法、何时查阅获准使用的方法。模型的提议留在原任务中，用户核对并确认后才能成为个人经验。[命令层](../../backend/modules/employees/application/experience-commands.ts)在确认时核对授权、员工、交稿状态、真实来源任务及所属根单。提议、确认、选择和查阅是独立动作，确认本身不赋予新单读取权。查阅结果仍按低信任数据处理。
 
-[存储适配器](../../backend/modules/employees/adapters/experience.mjs) 只接受通过应用层校验的命令。客户端与公司共同派生 `space`，调用方传入员工编号 `owner` 和已建立的长期会话编号 `session`。每次读写按 `(space, owner)` 精确查询并核对会话编号。会话缺失或不匹配时拒绝操作，不创建会话、不推进轮次。不同员工沿用[统一会话](unified-sessions.md)的独立执行位置。
+[存储适配器](../../backend/modules/employees/adapters/experience.ts) 只接受通过应用层校验的命令。客户端与公司共同派生 `space`，调用方传入员工编号 `owner` 和已建立的长期会话编号 `session`。每次读写按 `(space, owner)` 精确查询并核对会话编号。会话缺失或不匹配时拒绝操作，不创建会话、不推进轮次。不同员工沿用[统一会话](unified-sessions.md)的独立执行位置。
 
 ## 内部接口
 
-[数据库入口](../../backend/modules/employees/adapters/sqlite.mjs) 在初始化回调的 `database.experience` 暴露同步方法。下表省略前三个参数 `space, owner, session`。经验记录只返回 `{ id, owner, session, source, kind, text, created }`，时间单位为毫秒。只有来源编号可追溯到原任务，任务材料、工具凭据、模型历史和员工指令均无对应存储字段。
+[数据库入口](../../backend/modules/employees/adapters/sqlite.ts) 在初始化回调的 `database.experience` 暴露同步方法。下表省略前三个参数 `space, owner, session`。经验记录只返回 `{ id, owner, session, source, kind, text, created }`，时间单位为毫秒。只有来源编号可追溯到原任务，任务材料、工具凭据、模型历史和员工指令均无对应存储字段。
 
 | 方法 | 行为与返回范围 |
 | --- | --- |
@@ -18,7 +18,7 @@
 | `forget(id)` | 应用层先停止仍使用这条经验的工作。命中时移除有效记录并返回 `true`，否则返回 `false`。 |
 | `forgotten()` | 仅返回当前员工已遗忘且根单仍保留的来源编号，供界面刷新时隐藏重复提议。按编号排序，最多 768 个，不含正文。 |
 
-`kind` 取 `manual` 或 `proposal`。[领域校验](../../backend/modules/employees/domain/experience.mjs) 要求提交的原文已去首尾空白，单行、1 至 240 个 UTF-16 单元，拒绝控制字符、格式控制、损坏的代理项及替换字符。入库与向调用方返回时复核，避免无提示改写用户确认的文字。格式校验无法判定文字是否包含个案事实，用户仍需核对方法本身是否适合跨单。
+`kind` 取 `manual` 或 `proposal`。[领域校验](../../backend/modules/employees/domain/experience.ts) 要求提交的原文已去首尾空白，单行、1 至 240 个 UTF-16 单元，拒绝控制字符、格式控制、损坏的代理项及替换字符。入库与向调用方返回时复核，避免无提示改写用户确认的文字。格式校验无法判定文字是否包含个案事实，用户仍需核对方法本身是否适合跨单。
 
 ## 事务、约束和资源
 
@@ -31,7 +31,7 @@
 | `employee_experience_recent` | 有效记录的 `(space, owner, created)` 部分索引，反向遍历利用隐含的 rowid 处理同毫秒写入，列表无需临时排序。计数只涉及本人有效记录。 |
 | `employee_experience_forgotten` | 空标记的 `(space, root)` 部分索引。清除某根单时只回收该公司的对应标记。 |
 
-保留工作单可以单独清除，所以来源编号不设到工单的级联外键。遗忘时清空 `id, kind, text, created`，仅留下员工、来源及根单编号，旧确认即使在重启后重放也会被拒绝。每个空间最多保留 [32 份工作单](../../backend/modules/employees/domain/orders.mjs)，每单含根任务最多 [24 项任务](../../backend/modules/employees/application/messages.mjs)，因此遗忘标记随在库任务数量变化，最多 768 个。调整队列限制时需同步审查 `forgotten()` 的读取上限。
+保留工作单可以单独清除，所以来源编号不设到工单的级联外键。遗忘时清空 `id, kind, text, created`，仅留下员工、来源及根单编号，旧确认即使在重启后重放也会被拒绝。每个空间最多保留 [32 份工作单](../../backend/modules/employees/domain/orders.ts)，每单含根任务最多 [24 项任务](../../backend/modules/employees/application/messages.ts)，因此遗忘标记随在库任务数量变化，最多 768 个。调整队列限制时需同步审查 `forgotten()` 的读取上限。
 
 清除根单时，`markRemoved` 写入既有的 `employee_removed`。同一条语句触发 `employee_experience_clean`，删除该根单及子单对应的空标记，仍有效的经验保持可读。此后由已清单记录阻止重放，再遗忘该根单下的经验时直接删除整行。此保证依赖平台从真实任务解析 `root`，不能接受客户端自行选择根单。遗忘只影响这份经验和后续读取，不能撤回已发送的模型输入，也不会自动抹去原任务、旧备份或 WAL 中的历史内容。
 
