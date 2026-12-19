@@ -33,7 +33,7 @@ export async function verifyEmployee(database) {
   migrateEmployees({
     ...database,
     migrate(name, version, steps) {
-      assert.equal(version, 2)
+      assert.equal(version, 3)
       database.migrate(name, 1, steps[0])
     },
   })
@@ -61,8 +61,23 @@ export async function verifyEmployee(database) {
   assert.equal(employeeVersion(), 1)
   assert.equal(database.prepare("SELECT to_regclass('employee_work_payloads') AS name").get().name, null)
   assert.equal(database.prepare('SELECT count(*) AS n FROM m72_state').get().n, 1)
-  migrateEmployees(database)
+  migrateEmployees({
+    ...database,
+    migrate(name, version, steps) {
+      database.migrate(name, 2, steps.slice(0, 2))
+    },
+  })
   assert.equal(employeeVersion(), 2)
+  assert.throws(() => migrateEmployees({
+    ...database,
+    exec(sql) {
+      database.exec(sql)
+      if (sql.includes('ADD COLUMN layer')) throw Error('中断记忆升级')
+    },
+  }), /中断记忆升级/)
+  assert.equal(employeeVersion(), 2)
+  migrateEmployees(database)
+  assert.equal(employeeVersion(), 3)
   assert.throws(() => database.migrate('employees', 1, () => {}), /版本/)
   const store = open72(undefined, database)
   try {
@@ -92,7 +107,12 @@ export async function verifyEmployee(database) {
     assert.throws(() => memory.save(...scope, note), /变化/)
     assert.throws(() => memory.index(space, colleague.owner, next.id), /会话/)
     assert.deepEqual(memory.index(space, colleague.owner, colleague.id).titles, [])
-    const forgotten = memory.forget(...scope, { revision: saved.revision, id: saved.entries[0].id })
+    const edit = { revision: saved.revision, id: saved.entries[0].id, title: note.title }
+    const typed = memory.save(...scope, { ...edit, text: note.text, layer: 'organization' })
+    assert.deepEqual(memory.index(...scope).layers, ['organization'])
+    const short = memory.save(...scope, { ...edit, revision: typed.revision, compress: true, text: '核函。' })
+    assert.equal(memory.get(...scope, short.revision, 1).layer, 'organization')
+    const forgotten = memory.forget(...scope, { revision: short.revision, id: saved.entries[0].id })
     assert.deepEqual(forgotten.entries, [])
     assert.throws(() => memory.get(...scope, saved.revision, 1), /变化/)
 

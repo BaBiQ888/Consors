@@ -143,7 +143,7 @@ export class EmployeeScheduler implements SchedulerPort {
     delete task.pending
     const detail: Detail = { call: call.id, name: call.name, ...auditTool(tool, code, text, truncated) }
     // The plan and its individual assignments are already durable events.
-    if (!error && ![planWork, 'invite_work', 'respond_invite'].includes(call.name))
+    if (!error && ![planWork, 'invite_work', 'respond_invite', 'raise_objection', 'resolve_objection'].includes(call.name))
       detail.args = call.args
     event(task, error ? 'error' : 'tool', text, detail)
   }
@@ -250,12 +250,14 @@ export class EmployeeScheduler implements SchedulerPort {
           toolErrorCode(error))
         return this.#save(key, state)
       }
-      const response = call.name === 'respond_invite' ? parent.history.at(-1) : undefined
+      const response = parent.history.at(-1)
       this.#observe(parent, call, value, tool)
       if (parent.wake) bindWake(copy, parent)
       // Publish the answer and its correlated reply in a single store write,
       // only after the platform has committed the staged tool transition.
-      if (response?.type === 'answer' && (response.decision === 'decline' || response.decision === 'counter'))
+      if ((call.name === 'raise_objection' && response?.type === 'objection') ||
+          (call.name === 'respond_invite' && response?.type === 'answer' &&
+            (response.decision === 'decline' || response.decision === 'counter')))
         this.#complete(copy, parent, response.text)
       state.tasks = copy.tasks
       return this.#save(key, state)

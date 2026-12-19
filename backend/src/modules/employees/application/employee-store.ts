@@ -1,6 +1,7 @@
 import type { EmployeeSession, SessionRepository } from '../domain/session.ts'
 import type { Experience, Memory, WorkOrigin, WorkState, WorkTask } from '../domain/types.ts'
 import type { EntryCard } from './entry.ts'
+import type { MemoryLayer } from '../../../../../shared/contracts/memory.ts'
 
 interface EmployeeSessions extends SessionRepository {
   list(space: string, owners?: string[]): EmployeeSession[]
@@ -33,6 +34,9 @@ export interface MemorySave {
   title: string
   text: string
   source?: string
+  replacementSource?: string
+  layer?: MemoryLayer
+  compress?: true
 }
 export interface MemoryForget {
   revision: string
@@ -43,13 +47,14 @@ interface MemoryEntry {
   title: string
   text: string
   source?: string
+  layer?: MemoryLayer
   updated: number
 }
 interface MemoryPage extends Memory {
   entries: MemoryEntry[]
 }
 interface MemoryRepository {
-  index(space: string, owner: string, session: string): Memory & { titles: string[] }
+  index(space: string, owner: string, session: string): Memory & { titles: string[]; layers?: MemoryLayer[] }
   list(space: string, owner: string, session: string): MemoryPage
   get(space: string, owner: string, session: string, revision: string, slot: number): MemoryEntry
   checkSave(space: string, owner: string, session: string, input: MemorySave): void

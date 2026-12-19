@@ -7,7 +7,7 @@ interface LoopState {
   turn: number
   remaining: number
   last: string
-  invitations?: Counts & { version: number }
+  invitations?: Counts & { version: number; resolved?: number }
   revisedSource?: boolean
   plan?: Counts & { version: number }
   reviews?: Counts
@@ -26,7 +26,7 @@ export function remainingTurns(state: WorkState, task: Pick<DecisionTask, 'root'
   if (typeof limit === 'number' && Number.isSafeInteger(limit)) return Math.max(0, Math.min(limit, 24) - used)
 }
 
-const observations = new Set(['tool', 'error', 'received', 'reply', 'recovery', 'wake'])
+const observations = new Set(['tool', 'error', 'received', 'reply', 'recovery', 'wake', 'resolution'])
 function counts(replies: (HistoryEntry | undefined)[]) {
   const totals = { waiting: 0, blocked: 0, done: 0 }
   for (const reply of replies) {
@@ -59,9 +59,14 @@ export function workState(task: DecisionTask, plan?: Plan, invitations?: ReturnT
   // An invited colleague can open their own round. Count its current
   // assignments only, never the parent invitation or a sibling's replies.
   if (invitations?.version) {
+    const parts = Array.from(invitations.parts.values())
+    const open = parts.filter(({ resolution }) =>
+      resolution?.decision !== 'adopt' && resolution?.decision !== 'overrule')
+    const resolved = parts.length - open.length
     state.invitations = {
       version: invitations.version,
-      ...counts(Array.from(invitations.parts.values(), (item) => item.reply)),
+      ...counts(open.map((item) => item.reply)),
+      ...(resolved ? { resolved } : {}),
     }
   }
   if (task.parent) return state
@@ -94,6 +99,8 @@ const internalErrors = new Set([
   'wait_for_event',
   'invite_work',
   'respond_invite',
+  'raise_objection',
+  'resolve_objection',
   'request_review',
   'request_reviews',
   'delegate_task',

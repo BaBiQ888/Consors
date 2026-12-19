@@ -1,94 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { html, run, wait } from './browser-fixture.mjs'
-import { config, gatewayPage } from '../backend/dist/http/gateway.js'
-import { openHarness } from '../backend/dist/modules/employees/runtime.js'
-import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { wait } from './browser-fixture.mjs'
+import { memoryDesk as desk, list, summary, until } from './memory-ui-fixture.mjs'
 
-const summary = '先核对确认函，遇到日期不一致时请委托人核实。'
 const title = '日期核对'
 const saved = { id: 'a'.repeat(32), title, text: summary, updated: 1 }
-const list = ({ owner, session }, entries = [], version = 0) => ({
-  owner, session, entries, revision: String(version).repeat(32),
-})
-
-async function until(check) {
-  for (let n = 0; n < 250; n++) {
-    if (check()) return
-    await wait()
-  }
-  assert.fail('等待长期记忆界面超时')
-}
-
-// Leave admission and storage real in the first case. The other cases control
-// the journal and response ordering without sending anything off the machine.
-async function desk(t, respond) {
-  const settings = config({}, true)
-  const transport = () => assert.fail('记忆管理不得调用外部服务')
-  const duty = openDuty({ settings, path: ':memory:', transport })
-  const harness = openHarness({ path: ':memory:', settings, duty, transport, env: {} })
-  t.after(() => {
-    harness.close()
-    duty.close()
-  })
-  const board = { employees: [], tasks: [], sessions: [] }
-  const calls = []
-  const ui = await run(t, undefined, {
-    client: '8'.repeat(48),
-    html: gatewayPage(html, settings, true),
-    async fetch(url, options) {
-      const d = JSON.parse(options.body)
-      if (url === '/api/duty') return Response.json(duty.request(d))
-      assert.equal(url, '/api/harness')
-      if (d.op === 'read' && respond) return Response.json(board)
-      if (['memory', 'saveMemory', 'forgetMemory'].includes(d.op)) {
-        calls.push(d)
-        if (respond) return Response.json(await respond(d, options.signal))
-      }
-      return Response.json(await harness.request(d))
-    },
-  })
-  if (respond) {
-    for (const [i, { id: owner }] of ui.company().staff.slice(0, 2).entries()) {
-      const session = 'session' + i
-      const id = 'job' + i
-      board.sessions.push({ id: session, owner, turns: 1, created: 1, updated: 1 })
-      board.tasks.push({
-        id, root: id, owner, session, team: [owner], engine: 'model', goal: '核对日期',
-        phase: 'done', result: '受限的交稿原文', attempts: 2, limit: 6, created: 1, updated: 1,
-        usage: { input: 0, output: 0, unknown: 0 },
-        history: [
-          { type: 'error', call: 'failed', name: 'propose_experience', text: '未通过', at: 1,
-            args: { text: '错误的提议' } },
-          { type: 'tool', call: 'ok', name: 'propose_experience', at: 2,
-            text: '已提出工作方法，等待用户确认，尚未生效。', args: { text: summary } },
-        ],
-      })
-    }
-  }
-  const field = (name) => ui.d.querySelector('.hr-panel [aria-label="' + name + '"]')
-  const panel = () => field('员工长期记忆')?.textContent || ''
-  const press = (name) => ui.click(name, '.hr-panel button')
-  const set = async (name, value) => {
-    const el = field(name)
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
-    el.dispatchEvent(new ui.w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
-    await wait()
-  }
-  await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
-  if (!respond) {
-    await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
-    field('授权本工作单').click()
-    await wait()
-    await press('授权并派工')
-    await until(() => ui.d.querySelector('.hr-result'))
-  }
-  await press('进入员工会话')
-  await until(() => field('员工长期记忆'))
-  assert.deepEqual(calls, [])
-  return { ui, field, panel, press, set, calls }
-}
 
 test('M79 本人交付可手动提炼，变更需独立确认，更正保留来源，遗忘后不再展示', async (t) => {
   const { ui, field, panel, press, set, calls } = await desk(t)

@@ -108,6 +108,10 @@ const invitationSteps: Record<string, string> = {
   decline: '已拒绝邀请',
   counter: '已提出其他方案',
   expired: '邀请已超时',
+  pending: '已提出异议',
+  adopt: '异议已采纳',
+  overrule: '已说明保留原判断的理由',
+  reassign: '已决定改派，尚未重新分工',
 }
 const deliveries: Record<string, [string, string]> = {
   pending: ['已交稿，待验收', '到员工后台查看交稿，验收或退回返工'],

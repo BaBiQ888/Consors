@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { validMemoryList } from '../../../../shared/contracts/memory'
+import { type MemoryLayer, validMemoryList } from '../../../../shared/contracts/memory'
 import { callHarness } from '../../platform/application/workspace'
 
 export type MemoryEntry = {
@@ -8,10 +8,20 @@ export type MemoryEntry = {
   text: string
   updated: number
   source?: string
+  layer?: MemoryLayer
 }
 type Directory = { owner: string; session: string; revision: string; entries: MemoryEntry[] }
 export type MemoryChange =
-  | { op: 'saveMemory'; revision: string; id?: string; title: string; text: string; source?: string }
+  | {
+      op: 'saveMemory'
+      revision: string
+      id?: string
+      title: string
+      text: string
+      source?: string
+      layer?: MemoryLayer
+      compress?: true
+    }
   | { op: 'forgetMemory'; revision: string; id: string }
 
 // A write returns a new list. Check the one requested change and the other
@@ -29,6 +39,7 @@ function matches(previous: Directory, next: Directory, change: MemoryChange) {
       row.title !== entry.title ||
       row.text !== entry.text ||
       row.source !== entry.source ||
+      (row.layer ?? 'personal') !== (entry.layer ?? 'personal') ||
       row.updated !== entry.updated
     )
       return false
@@ -41,7 +52,8 @@ function matches(previous: Directory, next: Directory, change: MemoryChange) {
     (!change.id || saved.id === change.id) &&
     saved.title === change.title &&
     saved.text === change.text &&
-    saved.source === (change.id ? original?.source : change.source)
+    (saved.layer ?? 'personal') === (change.layer ?? original?.layer ?? 'personal') &&
+    saved.source === (change.source ?? original?.source)
   )
 }
 

@@ -1,5 +1,6 @@
 import type { PostgresDatabase } from '../../../infrastructure/storage/database.ts'
 import { initializePayloads } from './work-payloads.ts'
+import { addMemoryLayer } from './memory.ts'
 import { initializeEntryIndex } from './entry-index.ts'
 import { employeeRows, type EmployeeRows } from './employee-rows.ts'
 
@@ -109,12 +110,13 @@ export function migrateEmployees(db: PostgresDatabase) {
       CREATE INDEX employee_work_root ON employee_work_status(space,root);
     `)
   }
-  db.migrate('employees', 2, [
+  db.migrate('employees', 3, [
     initial,
     () => {
       initializePayloads(db)
       initializeEntryIndex(db)
     },
+    () => addMemoryLayer(db),
   ])
 }
 

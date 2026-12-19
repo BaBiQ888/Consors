@@ -29,7 +29,7 @@ function openFile(path: string) {
 export function openSqlite<T>(path: string, initialize: (db: EmployeeRows) => T) {
   const db = openFile(path)
   try {
-    checkSQLite(db, 2)
+    checkSQLite(db, 3)
     db.exec(`PRAGMA trusted_schema=OFF;
       PRAGMA foreign_keys=ON;
       PRAGMA locking_mode=EXCLUSIVE;
@@ -61,7 +61,7 @@ export function openSqlite<T>(path: string, initialize: (db: EmployeeRows) => T)
         throw error
       }
     }
-    markSQLite(db, 2)
+    markSQLite(db, 3)
     const repository = initialize(employeeRows(db, atomic))
     db.exec('COMMIT')
     return repository

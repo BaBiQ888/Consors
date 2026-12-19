@@ -1,3 +1,4 @@
+import type { MemoryLayer } from '../../../../../shared/contracts/memory.ts'
 import type { RuntimeKernel } from '../../runtime/kernel.ts'
 import type { EmployeeSession } from '../domain/session.ts'
 import type { BoardView } from './board-view.ts'
@@ -44,6 +45,8 @@ export interface SchedulerPort {
 
 export interface MemoryObservation {
   titles: string[]
+  layers?: MemoryLayer[]
+  findText?(keyword: string, slots: number[]): number | undefined
   observations: Map<HistoryEntry, string>
 }
 

@@ -1,4 +1,5 @@
 import type { useMemoryIndex } from '../hooks/useMemoryIndex'
+import { memoryLabels } from './MemoryLayers'
 
 type Props = {
   index: ReturnType<typeof useMemoryIndex>
@@ -50,10 +51,14 @@ export function MemoryChoice({ index, names, busy, onChange }: Props) {
       ) : index.items.length ? (
         <>
           <p className="ws-muted">
+            本单材料只供本单使用，个人经验另行授权。用户偏好、个人摘要和组织知识按员工授权。
+            组织知识是为该员工确认的副本，不会自动共享给同事。
+          </p>
+          <p className="ws-muted">
             已确认的目录默认勾选。授权后标题会发给相应员工的模型，员工可按需调用
             {' '}recall_memory 查阅正文。工作记录保留调用编号，不保存工具读出的正文。
           </p>
-          {index.items.map(({ owner, titles }) => (
+          {index.items.map(({ owner, titles, layers }) => (
             <div className="ws-stack" key={owner}>
               <label>
                 <input
@@ -69,7 +74,9 @@ export function MemoryChoice({ index, names, busy, onChange }: Props) {
                 {names(owner)} · {titles.length} 条
               </label>
               <ol>
-                {titles.map((title) => <li key={title}>{title}</li>)}
+                {titles.map((title, i) => (
+                  <li key={title}>{memoryLabels[layers?.[i] ?? 'personal']} · {title}</li>
+                ))}
               </ol>
             </div>
           ))}

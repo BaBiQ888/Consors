@@ -1,8 +1,12 @@
-import type { WorkTask, WorkState, DecisionTask, HistoryEntry, ToolDefinition, Memory, ToolCall } from '../domain/types.ts'
+import type { Decision, WorkTask, WorkState, DecisionTask, HistoryEntry, ToolDefinition, Memory, ToolCall } from '../domain/types.ts'
 import type { EmployeeStore } from './employee-store.ts'
 import type { MemoryObservation } from './ports.ts'
 import {
   isMemoryText,
+  isMemoryTitle,
+  isMemoryLayer,
+  memoryTitleKey,
+  validMemoryList,
   isMemoryToken,
   memoryLimit,
   validMemoryIndex,
@@ -85,11 +89,11 @@ export function memoryTools(state: WorkState, task: WorkTask) {
   return [tool(slots.filter((slot) => !used.some((e) => e.args.slot === slot)))]
 }
 
-function titlesFor(repo: EmployeeStore['memory'], space: string | undefined, ref: Memory | undefined) {
+function indexFor(repo: EmployeeStore['memory'], space: string | undefined, ref: Memory | undefined) {
   check(space && ref, stale)
   const item = repo?.index(space, ref.owner, ref.session)
   check(item && validMemoryIndex({ items: [item] }, [ref]) && item.revision === ref.revision, stale)
-  return item.titles
+  return item
 }
 
 export function executeMemory(
@@ -109,7 +113,7 @@ export function executeMemory(
     stale,
   )
   validateToolArguments(allowed, call.args)
-  const titles = titlesFor(repo, space, reference(state, task))
+  const { titles } = indexFor(repo, space, reference(state, task))
   check(validSlot(call.args.slot) && call.args.slot <= titles.length, '本次长期记忆序号不可用。')
   return receipt
 }
@@ -124,22 +128,73 @@ export function readMemory(
   if (!ref) return
   const { owner, session, revision } = ref
   const space = spaceOf(key)
-  const titles = titlesFor(repo, space, ref)
+  const { titles, layers } = indexFor(repo, space, ref)
   check(repo && titles.length > 0, stale)
   const observations = new Map<HistoryEntry, string>()
   for (const event of reads(task) ?? []) {
     const { slot } = event.args
     if (slot > titles.length) continue
     const entry = repo.get(space, owner, session, revision, slot)
-    check(entry && entry.title === titles[slot - 1] && isMemoryText(entry.text), stale)
+    check(entry && entry.title === titles[slot - 1] && isMemoryText(entry.text) &&
+      (entry.layer ?? 'personal') === (layers?.[slot - 1] ?? 'personal'), stale)
     observations.set(event, entry.text)
   }
-  return {
-    input: { titles, observations },
-    verify() {
-      const current = titlesFor(repo, space, ref)
-      check(current.length === titles.length && current.every((t, i) => t === titles[i]), stale)
-    },
+  const verify = () => {
+    const current = indexFor(repo, space, ref)
+    check(current.titles.length === titles.length && current.titles.every((title, i) =>
+      title === titles[i] && (current.layers?.[i] ?? 'personal') === (layers?.[i] ?? 'personal')), stale)
+  }
+  // Defer the bounded local scan until a model actually searches and the
+  // title index misses. Never keep the page across decisions or return text.
+  function findText(keyword: string, slots: number[]) {
+    check(repo, stale)
+    verify()
+    const page = repo.list(space, owner, session)
+    check(validMemoryList(page, owner, session) && page.revision === revision &&
+      page.entries.length === titles.length && page.entries.every((entry, i) =>
+        entry.title === titles[i] && (entry.layer ?? 'personal') === (layers?.[i] ?? 'personal')), stale)
+    const found = slots.find((slot) => {
+      const entry = page.entries[slot - 1]
+      return entry && memoryTitleKey(entry.text).includes(keyword)
+    })
+    verify()
+    return found
+  }
+  return { input: { titles, layers, observations, findText }, verify }
+}
+
+// The model may describe an unread slot. Resolve it before dispatch so the
+// scheduler still authorizes and persists only the original slot protocol.
+export function resolveMemorySelection(
+  decision: Decision, tools: ToolDefinition[], memory?: MemoryObservation,
+): Decision {
+  if (decision.action !== 'tool' || decision.name !== recallMemory ||
+      (Object.keys(decision.args).length === 1 && Object.hasOwn(decision.args, 'slot')))
+    return decision
+  const invalid = { ...decision, args: {} }
+  const reader = tools.find((t) => t.name === recallMemory)
+  if (!reader || !memory) return invalid
+  try {
+    validateToolArguments(reader, decision.args)
+    const { query, layer } = decision.args
+    if (Object.hasOwn(decision.args, 'slot') || (query === undefined && layer === undefined) ||
+      (query !== undefined && !isMemoryTitle(query)) || (layer !== undefined && !isMemoryLayer(layer)))
+      return invalid
+    const slots = reader.parameters.properties?.slot?.enum?.filter((slot): slot is number =>
+      validSlot(slot) && slot <= memory.titles.length &&
+      (layer === undefined || (memory.layers?.[slot - 1] ?? 'personal') === layer))
+    if (!slots?.length) return invalid
+    const keyword = query === undefined ? '' : memoryTitleKey(query)
+    if (query !== undefined && !keyword) return invalid
+    const titles = memory.titles.map(memoryTitleKey)
+    const slot = !keyword ? slots[0] :
+      slots.find((n) => titles[n - 1] === keyword) ??
+      slots.find((n) => titles[n - 1]?.includes(keyword)) ??
+      memory.findText?.(keyword, slots)
+    return slot && slots.includes(slot) ? { ...decision, args: { slot } } : invalid
+  } catch {
+    // Retain the metered decision on stale data or a malformed search.
+    return invalid
   }
 }
 
@@ -150,6 +205,19 @@ export function visibleMemoryTools(tools: ToolDefinition[], memory?: MemoryObser
     const slots = entry.parameters.properties?.slot?.enum?.filter(
       (n): n is number => validSlot(n) && n <= (memory?.titles.length ?? 0),
     ) ?? []
-    return slots.length ? [{ ...entry, parameters: tool(slots).parameters }] : []
+    if (!slots.length) return []
+    const parameters: ToolDefinition['parameters'] = {
+      type: 'object',
+      properties: {
+        slot: { type: 'integer', enum: slots },
+        query: { type: 'string', minLength: 1, maxLength: 32 },
+        layer: { type: 'string', enum: ['personal', 'preference', 'organization'] },
+      },
+      additionalProperties: false,
+    }
+    return [{
+      ...entry, parameters,
+      description: '按序号 slot 或用 query 关键词、layer 类别之一或二者结合检索本人获准的记忆。序号不能与筛选混用。先按标题精确匹配、包含，再查摘要内容，取目录中首个未读匹配。每项任务限读两条，仅供参考。',
+    }]
   })
 }

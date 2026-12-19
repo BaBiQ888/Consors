@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { validMemoryIndex } from '../../../../shared/contracts/memory'
+import { type MemoryLayer, validMemoryIndex } from '../../../../shared/contracts/memory'
 import { callHarness } from '../../platform/application/workspace'
 
 type Member = { owner: string; session: string }
 type Grant = Member & { revision: string }
-type Item = Grant & { titles: string[] }
+type Item = Grant & { titles: string[]; layers?: MemoryLayer[] }
 type Query = {
   company: string
   draftKey: string

@@ -104,7 +104,7 @@ export type Decision =
 export type HistoryType =
   | 'create' | 'finish' | 'help' | 'error' | 'tool' | 'approval' | 'recovery' | 'uncertain'
   | 'stopped' | 'resolved' | 'revoke' | 'wake' | 'received' | 'sent' | 'reply'
-  | 'plan' | 'invitation' | 'answer'
+  | 'plan' | 'invitation' | 'answer' | 'objection' | 'resolution'
 export interface HistoryEntry {
   type: HistoryType
   at: number
@@ -127,6 +127,7 @@ export interface HistoryEntry {
 export interface PlanPart {
   sent: HistoryEntry
   reply?: HistoryEntry
+  resolution?: HistoryEntry
 }
 export interface Plan {
   version: number

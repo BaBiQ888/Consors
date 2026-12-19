@@ -5,6 +5,10 @@ export const decisionLabels = {
   decline: '已拒绝',
   counter: '提出其他方案',
   expired: '邀请已超时',
+  object: '提出异议',
+  adopt: '采纳异议',
+  overrule: '保留异议，维持原判断',
+  reassign: '决定改派',
 }
 
 type Received = Pick<Job68, 'phase'> & { accepted: boolean }
@@ -17,6 +21,7 @@ export type Invitation = {
   expires?: number
   received?: Received
   reply?: Pick<Event68, 'outcome' | 'decision' | 'text'>
+  resolution?: { decision: 'adopt' | 'overrule' | 'reassign'; text: string }
 }
 type Round = { version: number; call: string; reason: string; changes: Invitation[] }
 type Thread = Pick<Job68, 'id' | 'owner' | 'phase'> & {
@@ -91,7 +96,8 @@ export function invitationThreads(group: Job68[], timeline: ReturnType<typeof ti
   // Start from the same filtered timeline as the conversation, so a withheld
   // branch cannot surface its own nested invitations in a separate panel.
   for (const e of timeline) {
-    if (e.name !== 'invite_work' || !e.call || !e.version) continue
+    const resolving = e.name === 'resolve_objection' && e.type === 'resolution'
+    if ((!resolving && e.name !== 'invite_work') || !e.call || !e.version) continue
     const sender = tasks.get(e.taskId)
     if (!sender || sender.engine !== 'model') continue
     let thread = threads.get(sender.id)
@@ -120,6 +126,20 @@ export function invitationThreads(group: Job68[], timeline: ReturnType<typeof ti
         thread.rounds.push({ version: e.version, call: e.call, reason: e.text, changes: [] })
       continue
     }
+    // A carried-over part retains its own batch, even after a later
+    // round changed another part. Never attach a reason to its replacement.
+    if (resolving) {
+      const part = e.part && thread?.current.get(e.part)
+      const decision = e.decision
+      if (
+        part && part.version === e.version && part.peer === e.peer &&
+        thread?.rounds[e.version - 1]?.call === e.call &&
+        part.reply?.decision === 'object' && part.reply.outcome === 'help' &&
+        !part.resolution && (decision === 'adopt' || decision === 'overrule' || decision === 'reassign')
+      )
+        part.resolution = { decision, text: e.text }
+      continue
+    }
     const round = thread?.rounds.at(-1)
     if (!thread || !round || round.version !== e.version || round.call !== e.call) continue
     if (!e.part || !e.peer || e.peer === sender.owner || !sender.team.includes(e.peer)) continue
@@ -128,6 +148,7 @@ export function invitationThreads(group: Job68[], timeline: ReturnType<typeof ti
       if (
         prior?.version === e.version ||
         prior?.reply?.outcome === 'done' ||
+        (prior?.reply?.decision === 'object' && prior.resolution?.decision !== 'reassign') ||
         (!prior && thread.current.size >= 4) ||
         round.changes.some((a) => a.peer === e.peer)
       )
@@ -146,6 +167,7 @@ export function invitationThreads(group: Job68[], timeline: ReturnType<typeof ti
     } else if (e.type === 'reply' && prior?.version === e.version && prior.peer === e.peer) {
       if (e.outcome === 'withheld') {
         delete prior.received
+        delete prior.resolution
         prior.reply = { outcome: 'withheld', text: '' }
       } else if (
         !prior.reply &&

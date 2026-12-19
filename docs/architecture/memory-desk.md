@@ -2,6 +2,8 @@
 
 [模块设计](../../specs/079-m79/plan.md) · [面板](../../frontend/modules/employees/views/MemoryDesk.tsx) · [请求与回执](../../frontend/modules/employees/hooks/useMemoryDesk.ts) · [共享契约](../../shared/contracts/memory.ts) · [界面回归](../../tests/memory-desk.test.mjs)
 
+本文记录 M79 的初始行为。[M90 分层记忆](memory-layers-ui.md)增加分类检索和人工压缩，更正时可另选本人可见的交付作为新来源。压缩仍保留原来源。
+
 ## 用户能控制什么
 
 在已连接本机服务且员工已有会话时，[员工会话页](../../frontend/modules/employees/views/HarnessDesk.tsx)按公司、员工、会话标识挂载管理面板。点「查看长期记忆」才读取本人确认的记录。每条记忆保留标题、摘要、更新时间和可选来源任务编号。

@@ -91,7 +91,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
     check(limit >= required, '本次多人演练至少需要 ' + required + ' 轮。')
   }
   const { experience, memories, origin, continuedFrom } = d
-  check(d.memoryIndex === undefined && d.memoryOwners === undefined, '记忆目录由服务提供。')
+  check(d.memoryIndex === undefined && d.memoryLayers === undefined && d.memoryOwners === undefined, '记忆目录由服务提供。')
   if (memories !== undefined)
     check(validMemoryRefs(s, team, engine, memories), '请核对长期记忆授权与员工会话。')
   const rework = reworkFields(d)

@@ -6,6 +6,8 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M89 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/089-m89) | 协作异议、取舍与局部改派 | [设计](../../specs/089-m89/plan.md) · [复验](../acceptance/M89-M89.md) |
+| [M90 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/090-m90) | 分层授权记忆、检索与更正 | [设计](../../specs/090-m90/plan.md) · [复验](../acceptance/M90-M90.md) |
 | [M88 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/088-m88) | 自主执行选择、目标与主管派工、按单补证和跨入口验证 | [使用说明](../M88.md) · [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/M88-M88.md) |
 | [M87 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/087-m87) | 隔离评测、模型接入、行为评分与离线报告对比 | [需求规划](../roadmap/M87-M100.md) · [设计](../../specs/087-m87/plan.md) · [复验](../acceptance/M87-M87.md) |
 | [M86 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/086-m86) | 版本化工作接口、员工范围、Node SDK 和独立示例 | [使用](../M86.md) · [设计](../../specs/086-m86/plan.md) · [复验](../acceptance/M86-M86.md) |

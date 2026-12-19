@@ -14,7 +14,7 @@ export function checkSQLite(db: Database, latest = 1) {
     throw Error('SQLite 数据库版本较新，请升级 Consors。')
 }
 export function markSQLite(db: Database, latest = 1) {
-  if (latest !== 1 && latest !== 2) throw Error('未知的 SQLite 版本。')
+  if (latest !== 1 && latest !== 2 && latest !== 3) throw Error('未知的 SQLite 版本。')
   if (sqliteVersion(db) < latest)
     db.exec('PRAGMA user_version=' + latest)
 }

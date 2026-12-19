@@ -59,16 +59,16 @@ test('M79.5 SQLite · 旧库基线、未来版本拒绝、关闭后释放资源'
   assert.throws(() => app.resources.scope({ space: 'a', owner: 'b' }))
   for (const name of ['cloud', 'duty', 'harness']) {
     const db = new DatabaseSync(join(dir, name + '.sqlite'))
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, name === 'harness' ? 2 : 1)
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, name === 'harness' ? 3 : 1)
     db.close()
   }
   const file = join(dir, 'harness.sqlite')
   const db = new DatabaseSync(file)
-  db.exec('PRAGMA user_version=3')
+  db.exec('PRAGMA user_version=4')
   db.close()
   assert.throws(() => open72(file), /较新/)
   const read = new DatabaseSync(file)
-  assert.equal(read.prepare('PRAGMA user_version').get().user_version, 3)
+  assert.equal(read.prepare('PRAGMA user_version').get().user_version, 4)
   read.close()
 })
 

@@ -3,7 +3,7 @@ import type { Invitation, MessageRequest } from '../domain/communication.ts'
 import { check, exact, id, text } from '../domain/schema.ts'
 import { enabled } from '../domain/turns.ts'
 import { childId } from './message-links.ts'
-import { invitationState, validInvitationReply } from './invitation-journal.ts'
+import { invitationState, settledPart, validInvitationReply } from './invitation-journal.ts'
 import { planTool } from './plan-work.ts'
 
 export const inviteWork = 'invite_work'
@@ -15,7 +15,7 @@ const incoming = (task: DecisionTask) => {
   if (first?.type === 'received' && first.name === inviteWork) return first
 }
 
-function isInvitation(entry: HistoryEntry): entry is Invitation {
+export function isInvitation(entry: HistoryEntry): entry is Invitation {
   return typeof entry.version === 'number' && typeof entry.part === 'string' &&
     typeof entry.call === 'string' && typeof entry.peer === 'string' && typeof entry.expires === 'number'
 }
@@ -64,7 +64,7 @@ export function invitationTool(task: DecisionTask, message: ToolSchema): ToolDef
   if (!current?.complete || current.version >= 3) return
   if (
     current.parts.size === 4 &&
-    [...current.parts.values()].every((p) => p.reply?.outcome === 'done')
+    [...current.parts.values()].every(settledPart)
   )
     return
   // Share the shape of a plan request but not its version or lifecycle.
@@ -147,6 +147,11 @@ export function checkInvitation(task: WorkTask, base: unknown, requests: Message
   const parts = new Set(current.parts.keys())
   for (const request of requests) {
     check(request.part)
+    const item = current.parts.get(request.part)
+    if (item?.reply?.decision === 'object')
+      check(item.resolution?.decision === 'reassign' &&
+        (item.sent.peer !== request.to || item.sent.text !== request.text),
+        '请先说明取舍，再变更同一分项的要求或人选。')
     parts.add(request.part)
   }
   check(parts.size <= 4, '每个发起任务最多保留四项邀请。')
@@ -172,6 +177,23 @@ export function answerInvitation(state: WorkState, task: WorkTask, call: ToolCal
       at < first.expires,
     '邀请已失效或回应无效，请核对当前版本。',
   )
+  checkOriginalInvitation(state, task, first)
+  task.history.push({
+    type: 'answer',
+    name: respondInvite,
+    call: first.call,
+    version: first.version,
+    part: first.part,
+    peer: first.peer,
+    decision: args.decision,
+    text: args.text,
+    at,
+  })
+  task.updated = at
+  return args.decision === 'accept' ? '已接受邀请，请按本项要求处理。' : '已登记回应。'
+}
+
+export function checkOriginalInvitation(state: WorkState, task: WorkTask, first: Invitation) {
   const parent = state.tasks.find((t) => t.id === task.parent)
   const current = parent && invitationState(parent)
   const item = current?.parts.get(first.part)
@@ -196,17 +218,4 @@ export function answerInvitation(state: WorkState, task: WorkTask, call: ToolCal
       ),
     '发起人、原邀请或分项已变化。',
   )
-  task.history.push({
-    type: 'answer',
-    name: respondInvite,
-    call: first.call,
-    version: first.version,
-    part: first.part,
-    peer: first.peer,
-    decision: args.decision,
-    text: args.text,
-    at,
-  })
-  task.updated = at
-  return args.decision === 'accept' ? '已接受邀请，请按本项要求处理。' : '已登记回应。'
 }

@@ -1,6 +1,7 @@
 import type { PersonalCommand } from './ports.ts'
+import type { MemorySave } from './employee-store.ts'
 import { deliveredSource } from '../../../../../shared/contracts/experience.ts'
-import { isMemoryToken } from '../../../../../shared/contracts/memory.ts'
+import { isMemoryLayer, isMemoryToken } from '../../../../../shared/contracts/memory.ts'
 import { check, exact, id } from '../domain/schema.ts'
 import { ended, event } from '../domain/turns.ts'
 
@@ -33,13 +34,18 @@ export function memoryCommand({ store, runtime, key, space, d }: PersonalCommand
   check(d.approved === true && isMemoryToken(revision), invalid)
   let commit: () => ReturnType<typeof repo.save>
   if (d.op === 'saveMemory') {
-    const optional = d.id !== undefined ? ['id'] : d.source !== undefined ? ['source'] : []
+    const optional = ['id', 'source', 'layer', 'compress'].filter((key) => d[key] !== undefined)
     check(exact(d, [...change, 'title', 'text', ...optional]), invalid)
-    const { title, text, id, source } = d
+    const { title, text, id, source, layer, compress } = d
     check(typeof title === 'string' && typeof text === 'string', '请核对记忆标题与摘要。')
-    check(id === undefined || typeof id === 'string', '更正记忆时请保留原来源。')
+    check(id === undefined || isMemoryToken(id), invalid)
     check(source === undefined || typeof source === 'string', '记忆来源无效。')
-    const input = { revision, id, title, text, source }
+    check(layer === undefined || isMemoryLayer(layer), invalid)
+    check(compress === undefined || compress === true, invalid)
+    const input: MemorySave = {
+      revision, id, title, text, layer, compress,
+      ...(id === undefined ? { source } : { replacementSource: source }),
+    }
     repo.checkSave(space, owner, session, input)
     commit = () => repo.save(space, owner, session, input)
   } else {

@@ -3191,6 +3191,116 @@
         "A141",
         "A142"
       ]
+    },
+    "M89": {
+      "domain": "员工与决策",
+      "related": [
+        "M74",
+        "M76",
+        "M82",
+        "M87",
+        "M88",
+        "M90"
+      ],
+      "story": "同事对开馆日期提出了不同意见。我想知道每人依据什么、负责人为何采纳或保留原判断、还有哪些分项需要调整。",
+      "boundary": "受邀员工在接受后可提出有据异议。发起人按当前分项说明取舍，未解决时不能交稿。只在本人已授权团队和整单预算内行动。",
+      "title": "员工自主协商、异议处理与动态组织协作",
+      "folder": "specs/089-m89/",
+      "scope": "按需邀请、异议取舍、局部改派与跨入口追溯",
+      "state": "本机通过",
+      "files": [
+        "backend/src/modules/employees/application/team-discovery.ts",
+        "backend/src/modules/employees/application/messages.ts",
+        "backend/src/modules/employees/application/invitations.ts",
+        "backend/src/modules/employees/application/dissent.ts",
+        "backend/src/modules/employees/application/plan-turn.ts",
+        "backend/src/modules/employees/application/loop-state.ts",
+        "backend/src/modules/employees/application/scheduler.ts",
+        "backend/src/modules/employees/application/message-links.ts",
+        "backend/src/modules/employees/domain/types.ts",
+        "backend/src/modules/employees/application/invitation-journal.ts",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "frontend/modules/employees/hooks/invitations.ts",
+        "frontend/modules/employees/views/InvitationProgress.tsx",
+        "backend/src/modules/employees/application/entry.ts",
+        "frontend/modules/employees/hooks/entryClient.ts",
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "backend/src/modules/employees/domain/dissent-status.ts",
+        "backend/src/modules/employees/adapters/work-status.ts",
+        "backend/src/modules/employees/domain/work-status.ts"
+      ],
+      "tests": [
+        "tests/invitation-discovery.test.mjs",
+        "tests/invitation-deadlines.test.mjs",
+        "tests/dissent-runtime.test.mjs",
+        "tests/dissent-protocol.test.mjs",
+        "tests/dissent-planner.test.mjs",
+        "tests/dissent-desk.test.mjs",
+        "tests/entry-client.test.mjs",
+        "tests/entry-index.test.mjs"
+      ],
+      "criteria": [
+        "A143",
+        "A144",
+        "A145"
+      ]
+    },
+    "M90": {
+      "domain": "员工与决策",
+      "related": [
+        "M75",
+        "M79",
+        "M79.5",
+        "M85",
+        "M87",
+        "M89"
+      ],
+      "story": "开馆日期变更后，我需要更正员工记住的旧安排并关联新交付。即使压缩摘要，也要能追溯来源，遗忘后旧授权不能继续使用。",
+      "boundary": "目录按公司、员工和长期会话隔离。个人经验与当单材料各有授权。组织知识保留本人确认的副本，压缩由用户核对，实际模型判断和原生数据库迁移分别复验。",
+      "title": "长期记忆分层、压缩、检索与遗忘",
+      "folder": "specs/090-m90/",
+      "scope": "本人分层目录、按需检索、保留来源的人工压缩与撤权",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/employees/views/MemoryDesk.tsx",
+        "frontend/modules/employees/views/MemoryLayers.tsx",
+        "frontend/modules/employees/hooks/useMemoryDesk.ts",
+        "frontend/modules/employees/views/MemoryChoice.tsx",
+        "frontend/modules/employees/hooks/useMemoryIndex.ts",
+        "shared/contracts/memory.ts",
+        "backend/src/modules/employees/application/memory-commands.ts",
+        "backend/src/modules/employees/domain/orders.ts",
+        "backend/src/modules/employees/application/plan-turn.ts",
+        "backend/src/modules/employees/application/ports.ts",
+        "backend/src/modules/employees/application/memory-tools.ts",
+        "backend/src/modules/employees/application/employee-store.ts",
+        "backend/src/modules/employees/adapters/memory.ts",
+        "backend/src/modules/employees/adapters/sqlite.ts",
+        "backend/src/infrastructure/storage/sqlite-version.ts",
+        "backend/src/modules/employees/adapters/postgres.ts",
+        "scripts/storage-import.mjs"
+      ],
+      "tests": [
+        "tests/memory-layers.test.mjs",
+        "tests/memory-layers-ui.test.mjs",
+        "tests/memory-choice.test.mjs",
+        "tests/memory-desk.test.mjs",
+        "tests/memory-recall.test.mjs",
+        "tests/memory-tools.test.mjs",
+        "tests/memory-commands.test.mjs",
+        "tests/dissent-runtime.test.mjs",
+        "tests/memory-store.test.mjs",
+        "tests/storage-migration.test.mjs",
+        "tests/storage.test.mjs",
+        "tests/employee-postgres.test.mjs",
+        "tests/postgres.test.mjs"
+      ],
+      "criteria": [
+        "A146",
+        "A147",
+        "A148"
+      ]
     }
   },
   "evidence": {
@@ -4471,6 +4581,60 @@
       "gap": "未验证真实模型选择、供应商实扣、原生 PostgreSQL 故障或长期负载",
       "scenario": "跨入口会话、状态与计量一致性",
       "condition": "用受控模型验证页面派工、计划和 SDK 对同一员工复用长期会话。不同证据可引出交付或求助，停止、撤权和重复请求按单处理，核对状态、调用次数及用量"
+    },
+    "A143": {
+      "file": "M89-M89.md",
+      "id": "M89",
+      "state": "本机通过",
+      "proof": "[受控模型](../../tests/dissent-runtime.test.mjs)按材料独立完成或按能力邀请，循环委派退出。[响应时限](../../tests/invitation-deadlines.test.mjs)与[邀请](../../tests/invitation-runtime.test.mjs)覆盖拒绝、超时与撤权。",
+      "gap": "真实模型选人和处置质量需另验",
+      "scenario": "按需组织与退出",
+      "condition": "相同目标在证据充足时可独立完成，证据冲突时可发现能力并邀请合适同事。允许拒绝或提出替代方案，超时及循环邀请有界退出"
+    },
+    "A144": {
+      "file": "M89-M89.md",
+      "id": "M89",
+      "state": "本机通过",
+      "proof": "[异议协议](../../tests/dissent-protocol.test.mjs)验证证据、版本、嵌套和上限。[决策输入](../../tests/dissent-planner.test.mjs)与[运行时](../../tests/dissent-runtime.test.mjs)核对取舍和实际改派。",
+      "gap": "依据的真实性需用户结合原文判断",
+      "scenario": "异议依据与分项取舍",
+      "condition": "接受后可提出异议并附依据。发起人按原人、原版本和分项说明取舍，决定改派后必须实际改派，未处理的异议不得通过嵌套或强行交稿绕过"
+    },
+    "A145": {
+      "file": "M89-M89.md",
+      "id": "M89",
+      "state": "本机通过",
+      "proof": "[后台](../../tests/dissent-desk.test.mjs)、[来源](../../tests/entry-client.test.mjs)和[重启重放](../../tests/dissent-runtime.test.mjs)核对历史、当前计数、会话与用量。",
+      "gap": "JSDOM 与临时 SQLite，未验证多机切换或实际扣费",
+      "scenario": "跨入口状态与恢复",
+      "condition": "原入口只展示当前异议计数，员工后台保留原意见和取舍。已解决异议不计为同事交稿或待求助，重启后重放不增加决定和用量"
+    },
+    "A146": {
+      "file": "M90-M90.md",
+      "id": "M90",
+      "state": "本机通过",
+      "proof": "[管理与派工](../../tests/memory-layers-ui.test.mjs)及[记忆分层](../../tests/memory-layers.test.mjs)验证类别、压缩、来源更正、旧草稿失效和跨人隔离。",
+      "gap": "本人确认的组织知识副本，未验证多设备和真实浏览器",
+      "scenario": "分层与来源管理",
+      "condition": "区分当单材料、个人经验、个人摘要、用户偏好和组织知识。压缩保留分类和来源，更正可关联本人新交付，目录变化后旧确认失效"
+    },
+    "A147": {
+      "file": "M90-M90.md",
+      "id": "M90",
+      "state": "本机通过",
+      "proof": "[检索](../../tests/memory-recall.test.mjs)、[原工具](../../tests/memory-tools.test.mjs)及[邀请联调](../../tests/dissent-runtime.test.mjs)验证分类、关键词、旧版本撤销、遗忘与接单前隔离。",
+      "gap": "仅受控模型，不含真实供应商对证据的判断",
+      "scenario": "授权检索与遗忘",
+      "condition": "模型按需选择本人未读项，新证据可推翻记忆，更正或遗忘后旧授权不能继续使用。受邀人接单前不可查阅，其他员工不能借本单读取摘要"
+    },
+    "A148": {
+      "file": "M90-M90.md",
+      "id": "M90",
+      "state": "部分验证",
+      "proof": "[旧库升级](../../tests/memory-layers.test.mjs)和[恢复](../../tests/storage-migration.test.mjs)覆盖 SQLite 版本升级、失败回滚和目录保留。",
+      "gap": "原生 PostgreSQL 临时实例在 initdb 阶段被拒绝分配共享内存。需独立临时库运行员工域和跨库导入",
+      "scenario": "记忆存储升级与迁移",
+      "condition": "SQLite 旧目录原位升级，保留原标识、权限版本、来源和索引，失败回滚。原生 PostgreSQL 复验员工库及跨库导入并检查独立性"
     }
   }
 }

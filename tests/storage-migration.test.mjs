@@ -79,7 +79,7 @@ test('M85 SQLite 旧库迁移中止后保留原文和版本，排除故障再启
   restore(file, 'first')
   restore(file, 'second')
   inspect(file, (db) => {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2)
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
     const sizes = db.prepare('SELECT count(*) AS n, count(DISTINCT space) AS spaces FROM employee_work_payloads').get()
     assert.equal(sizes.n, 2)
     assert.equal(sizes.spaces, 2)

@@ -15,6 +15,7 @@ import {
   respondInvite,
 } from './invitations.ts'
 import { invitationState, inviteTTL, validInvitationReply } from './invitation-journal.ts'
+import { dissentAction, dissentTools } from './dissent.ts'
 import { enabled, ended } from '../domain/turns.ts'
 import {
   checkRevision,
@@ -118,6 +119,7 @@ export function messageTools(state?: RosterState, task?: WorkTask): ToolDefiniti
     )
   )
     return tools
+  tools.push(...dissentTools(task))
   const plan = nextPlan(task)
   if (!plan && !canRequestReviews(task)) return tools
   const available = contactRoster(state, task).filter((p) => p.available).length
@@ -266,6 +268,8 @@ export function sendMessage(state: WorkState, task: WorkTask, call: ToolCall, no
   const seen = ancestors(state, task)
   if (name === respondInvite) return answerInvitation(state, task, call, now)
   check(!pendingInvite(task), '请先回应收到的邀请。')
+  if (name === 'raise_objection' || name === 'resolve_objection')
+    return dissentAction(state, task, call, now)
   const inviting = name === inviteWork
   const requests = inviting ? inviteRequests(task, args) : parseRequests(name, args)
   const members = roster(state, task, seen)
@@ -448,7 +452,7 @@ export function deliverReply(state: WorkState, task: WorkTask, now = Date.now())
   }
   if (inviting && active) {
     const answer = task.history.find((e) => e.type === 'answer')
-    if (answer) reply.decision = answer.decision
+    if (answer) reply.decision = task.history.some((e) => e.type === 'objection') ? 'object' : answer.decision
   }
   parent.history.push(reply)
   if (received.size + 1 === sent.length) parent.phase = 'queued'

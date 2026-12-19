@@ -1,6 +1,9 @@
 // Only short, reviewed summaries are reusable. One title corresponds to
 // one stable slot within a revision. Keep limits in UTF-16 units on both ends.
 export const memoryLimit = 8
+export type MemoryLayer = 'personal' | 'preference' | 'organization'
+export const isMemoryLayer = (value: unknown): value is MemoryLayer =>
+  value === 'personal' || value === 'preference' || value === 'organization'
 export const isMemoryToken = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value)
 const line = (value: unknown, limit: number): value is string =>
   typeof value === 'string' &&
@@ -31,8 +34,10 @@ export function validMemoryIndex(value: unknown, members: readonly {owner: strin
     exact(value, ['items']) && Array.isArray(value.items) &&
     Array.isArray(members) && members.length <= 8 && value.items.length === members.length &&
     value.items.every((item, i) =>
-      exact(item, ['owner', 'session', 'revision', 'titles']) &&
-      same(item, members[i]?.owner, members[i]?.session) && validTitles(item.titles)) &&
+      exact(item, ['owner', 'session', 'revision', 'titles', ...(item?.layers === undefined ? [] : ['layers'])]) &&
+      same(item, members[i]?.owner, members[i]?.session) && validTitles(item.titles) &&
+      (item.layers === undefined || (Array.isArray(item.layers) && Array.isArray(item.titles) &&
+        item.layers.length === item.titles.length && item.layers.every(isMemoryLayer)))) &&
     new Set(value.items.map((item) => item.owner)).size === value.items.length
   )
 }
@@ -44,8 +49,10 @@ export function validMemoryList(value: unknown, owner: string, session: string) 
   return (
     Array.isArray(entries) && entries.length <= memoryLimit &&
     entries.every((entry) =>
-      exact(entry, ['id', 'title', 'text', 'updated', ...(entry?.source === undefined ? [] : ['source'])]) &&
+      exact(entry, ['id', 'title', 'text', 'updated',
+        ...(entry?.source === undefined ? [] : ['source']), ...(entry?.layer === undefined ? [] : ['layer'])]) &&
       isMemoryToken(entry.id) && isMemoryText(entry.text) &&
+      (entry.layer === undefined || isMemoryLayer(entry.layer)) &&
       typeof entry.updated === 'number' && Number.isSafeInteger(entry.updated) && entry.updated >= 0 &&
       (entry.source === undefined || code(entry.source))) &&
     new Set(entries.map((entry) => entry.id)).size === entries.length &&

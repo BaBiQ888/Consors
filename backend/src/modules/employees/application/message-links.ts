@@ -19,6 +19,7 @@ export function replyText(task: WorkTask, active: boolean) {
   // These replies have their own decision. Their help phase prevents
   // delivery, but a declined invitation is not a request for assistance.
   if (task.phase === 'help' && task.history?.[0]?.name === 'invite_work') {
+    if (task.history.some((e) => e.type === 'objection')) return task.result
     const answer = task.history.find((e) => e.type === 'answer')
     if (['decline', 'counter', 'expired'].includes(answer?.decision ?? '')) return task.result
   }

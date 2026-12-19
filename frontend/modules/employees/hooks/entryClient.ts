@@ -29,10 +29,12 @@ const invitationFields = [
   'blocked',
 ] as const
 type InvitationCounts = Record<(typeof invitationFields)[number], number>
-function validCounts(value: InvitationCounts) {
-  if (!value || Object.keys(value).length !== invitationFields.length) return false
-  if (!invitationFields.every((key) => count(value[key]))) return false
-  const total = invitationFields.reduce((sum, key) => sum + value[key], 0)
+const dissentFields = ['pending', 'adopt', 'overrule', 'reassign'] as const
+type DissentCounts = Record<(typeof dissentFields)[number], number>
+function validCounts<K extends string>(value: Record<K, number>, fields: readonly K[]) {
+  if (!value || Object.keys(value).length !== fields.length) return false
+  if (!fields.every((key) => count(value[key]))) return false
+  const total = fields.reduce((sum, key) => sum + value[key], 0)
   return total > 0 && total < 24
 }
 
@@ -43,6 +45,7 @@ type LastWake = WakeSource & { at: number; delayMs: number }
 
 export type EntryItem = EntryResult & {
   invitations?: InvitationCounts
+  dissent?: DissentCounts
   wake?: Wake
   lastWake?: LastWake
   phase: keyof typeof phases68
@@ -112,6 +115,7 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     limit,
     next,
     invitations,
+    dissent,
     wake,
     lastWake,
     usage,
@@ -137,7 +141,12 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     !short(goal, 1200) ||
     !short(result, 30000) ||
     !short(next, 400) ||
-    (invitations !== undefined && !validCounts(invitations)) ||
+    (invitations !== undefined && !validCounts(invitations, invitationFields)) ||
+    (dissent !== undefined &&
+      (!validCounts(dissent, dissentFields) ||
+        dissent.pending + dissent.reassign > (invitations?.blocked ?? 0) ||
+        dissent.adopt + dissent.overrule +
+          (invitations ? Object.values(invitations).reduce((a, b) => a + b, 0) : 0) >= 24)) ||
     (wake !== undefined && (!open || !validWake(wake))) ||
     (lastWake !== undefined && !validLastWake(lastWake)) ||
     (continuedBy !== undefined && !identifier(continuedBy)) ||
@@ -178,6 +187,7 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     limit,
     next,
     invitations,
+    dissent,
     wake,
     lastWake,
     usage: { input: usage.input, output: usage.output, unknown: usage.unknown },

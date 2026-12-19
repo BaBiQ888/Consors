@@ -1,3 +1,4 @@
+import { dissentStatus, type Disposition } from '../domain/dissent-status.ts'
 import type { StatusFilter } from '../application/employee-store.ts'
 import type { Database } from '../../../infrastructure/storage/database.ts'
 import type { WorkTask, WorkOrigin } from '../domain/types.ts'
@@ -35,14 +36,16 @@ function project(tasks: WorkTask[], superseded: ReadonlySet<string>) {
   // without asking the user to resolve work that the lead has replaced.
   // Answering an invitation completes that employee's response. The sender
   // decides how to proceed. Do not present a decline as an operator request.
-  const hidden = tasks.some((t) => t.history?.[0]?.name === 'invite_work')
-    ? withheldBranches(tasks)
-    : undefined
-  const answers = new Map<string, 'decline' | 'counter' | 'expired' | 'invited'>()
+  const invited = tasks.some((t) => t.history?.[0]?.name === 'invite_work')
+  const hidden = invited ? withheldBranches(tasks) : undefined
+  const dispositions = invited ? dissentStatus(tasks) : undefined
+  const answers = new Map<string, Disposition | 'decline' | 'counter' | 'expired' | 'invited'>()
   for (const task of tasks) {
     if (hidden?.has(task.id) || task.history?.[0]?.name !== 'invite_work') continue
     const decision = task.history.find((e) => e.type === 'answer')?.decision
-    if (decision === 'decline' || decision === 'counter' || decision === 'expired') answers.set(task.id, decision)
+    const status = dispositions?.get(task.id)
+    if (status) answers.set(task.id, status)
+    else if (decision === 'decline' || decision === 'counter' || decision === 'expired') answers.set(task.id, decision)
     else if (!decision && ['queued', 'thinking'].includes(task.phase)) answers.set(task.id, 'invited')
   }
   function status(task: WorkTask) {

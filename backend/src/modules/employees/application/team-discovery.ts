@@ -1,3 +1,4 @@
+import { dissentStatus } from '../domain/dissent-status.ts'
 import type { ToolCall, ToolDefinition, WorkState, WorkTask } from '../domain/types.ts'
 import { check, exact, id, text } from '../domain/schema.ts'
 import { enabled, find, rootOf, withheldBranches } from '../domain/turns.ts'
@@ -47,7 +48,7 @@ export function discoveryTools(state: WorkState | undefined, task: WorkTask): To
       name,
       kind: 'team',
       description:
-        '按需查看本单成员、部分能力和当前工作数。active 执行中，waiting 等待中，done 已完成，blocked 需处理，stopped 已停止。available 为真表示允许联系，仍可能正在工作。',
+        '按需查看本单成员、部分能力和当前工作数。active 执行中，waiting 等待中，done 已完成，blocked 需处理，stopped 已停止，resolved 为已取舍的异议（有才返回，不计交付）。available 为真表示允许联系，仍可能正在工作。',
       parameters: { type: 'object', properties: {}, additionalProperties: false },
     },
   ]
@@ -103,12 +104,17 @@ function counts(state: WorkState, task: WorkTask, roster: ReturnType<typeof cont
   const group = state.tasks.filter((t) => t.root === task.root)
   const tasks = visibleWork(state.company, group)
   check(tasks.includes(task), unavailable)
-  const work = new Map<string, Record<ReturnType<typeof phaseOf>, number>>()
+  const work = new Map<string, Record<ReturnType<typeof phaseOf>, number> & { resolved?: number }>()
   for (const { id } of roster)
     work.set(id, { active: 0, waiting: 0, done: 0, blocked: 0, stopped: 0 })
+  const dispositions = dissentStatus(tasks)
   for (const t of tasks) {
     const count = work.get(t.owner)
-    if (count) count[phaseOf(t)]++
+    if (!count) continue
+    const decision = dispositions.get(t.id)
+    if (decision === 'adopt' || decision === 'overrule') {
+      count.resolved = (count.resolved ?? 0) + 1
+    } else count[phaseOf(t)]++
   }
   return work
 }

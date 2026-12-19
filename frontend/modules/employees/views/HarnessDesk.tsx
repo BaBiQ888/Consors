@@ -304,6 +304,8 @@ const events: Record<string, string> = {
   plan: '制定计划',
   invitation: '发起协作邀请',
   answer: '回应邀请',
+  objection: '提出异议',
+  resolution: '记录取舍',
   sent: '发给同事',
   received: '收到协作',
   reply: '同事回复',
@@ -325,6 +327,8 @@ const toolLabels: Record<string, string> = {
   inspect_team: '查看本单同事与工作摘要',
   invite_work: '邀请协作',
   respond_invite: '回应协作',
+  raise_objection: '提出异议',
+  resolve_objection: '处理异议',
   read_source: '读取原文',
   read_previous_draft: '查阅旧稿 · read_previous_draft',
   find: '查找资料',
@@ -415,7 +419,7 @@ function History({
     toolLabels[name] || root.tools?.find((g) => g.tool === name)?.name || name
   const threads = useMemo(() => invitationThreads(group, rows), [group, rows])
   const timeline = rows.filter(
-    (e) => !conversation || ['sent', 'received', 'reply', 'invitation', 'answer'].includes(e.type),
+    (e) => !conversation || ['sent', 'received', 'reply', 'invitation', 'answer', 'objection', 'resolution'].includes(e.type),
   )
   const reviews = reviewGroups73(timeline)
   const used = group.reduce((n, t) => n + t.attempts, 0)
@@ -586,7 +590,7 @@ function History({
                 </b>
                 {e.peer ? ' · ' + names(e.peer) : ''}
                 {e.name ? ' · ' + toolName(e.name) : ''}
-                {(e.name === 'invite_work' || e.name === 'respond_invite') && e.type !== 'error' ? (
+                {['invite_work', 'respond_invite', 'raise_objection', 'resolve_objection'].includes(e.name ?? '') && e.type !== 'error' ? (
                   <div className="hr-meta">
                     {e.version && '第 ' + e.version + ' 版'}
                     {e.part && ' · ' + e.part}

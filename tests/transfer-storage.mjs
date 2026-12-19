@@ -50,7 +50,8 @@ export async function verifyTransfer(db, prefix, serviceDatabase) {
     // that the old employee tables were accepted and rolled back with it.
     const legacy = new DatabaseSync(employeeFile)
     try {
-      legacy.exec('DROP TABLE employee_entry_index; DROP TABLE employee_work_payloads; PRAGMA user_version=1')
+      legacy.exec(`DROP TABLE employee_entry_index; DROP TABLE employee_work_payloads;
+        ALTER TABLE employee_memory DROP COLUMN layer; PRAGMA user_version=1`)
       const session = legacy.prepare('SELECT id FROM employee_sessions WHERE space=?').get(space)
       const task = {
         id: 'notice', root: 'notice', phase: 'done', owner: 'author', engine: 'model',
@@ -80,7 +81,13 @@ export async function verifyTransfer(db, prefix, serviceDatabase) {
     // changing any row count. The target must remain empty after rejection.
     const upgraded = open72(employeeFile)
     try {
-      assert.equal(upgraded.read(key).tasks[0].result, text)
+      const state = upgraded.read(key)
+      assert.equal(state.tasks[0].result, text)
+      const scope = [space, 'author', state.sessions[0].id]
+      const { entries, revision } = upgraded.memory.list(...scope)
+      const [{ id, title, text: summary, layer }] = entries
+      assert.equal(layer, undefined)
+      upgraded.memory.save(...scope, { id, revision, title, text: summary, layer: 'preference' })
     } finally {
       upgraded.close()
     }
@@ -113,6 +120,7 @@ export async function verifyTransfer(db, prefix, serviceDatabase) {
       db.prepare('SELECT text FROM ' + target + 'employees.employee_memory').get().text,
       '日期放在首行',
     )
+    assert.equal(db.prepare('SELECT layer FROM ' + target + 'employees.employee_memory').get().layer, 'preference')
     assert.equal(db.prepare('SELECT target FROM ' + target + 'duty.limits').get().target, 'project')
     const imported = db.prepare(
       'SELECT body FROM ' + target + 'employees.employee_work_payloads WHERE space=?',

@@ -122,3 +122,16 @@ test('M82 来源只接收有界的当前邀请计数，拒绝多余字段、负�
     await assert.rejects(readEntry('office', origin), /不匹配/)
   }
 })
+
+test('M89 来源只接收当前异议计数，已取舍不再标为阻塞或同事交稿', async (t) => {
+  const ctx = browser(t)
+  const dissent = { pending: 0, adopt: 1, overrule: 1, reassign: 0 }
+  ctx.reply = page({ ...item, dissent })
+  const [summary] = (await readEntry('office', origin)).items
+  assert.deepEqual(summary.dissent, dissent)
+  assert.equal(summary.invitations, undefined)
+  for (const patch of [{ text: '依据' }, { adopt: -1 }, { overrule: 23 }, { pending: 1 }, { reassign: 1 }]) {
+    ctx.reply = page({ ...item, dissent: { ...dissent, ...patch } })
+    await assert.rejects(readEntry('office', origin), /不匹配/)
+  }
+})

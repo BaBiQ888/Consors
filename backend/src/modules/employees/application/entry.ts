@@ -1,3 +1,4 @@
+import { dissentStatus } from '../domain/dissent-status.ts'
 import type { EmployeeStore } from './employee-store.ts'
 import type { WorkTask, WorkOrigin } from '../domain/types.ts'
 import type { EmployeeCommand } from './ports.ts'
@@ -47,10 +48,16 @@ function invitationSummary(visible: WorkTask[]) {
     expired: 0,
     blocked: 0,
   }
+  const dissent = { pending: 0, adopt: 0, overrule: 0, reassign: 0 }
+  const dispositions = dissentStatus(visible)
   let total = 0
   for (const task of visible) {
     const first = task.history[0]
     if (first?.type !== 'received' || first.name !== 'invite_work') continue
+    const status = dispositions.get(task.id)
+    if (status) dissent[status]++
+    // A resolved objection is neither a colleague's delivery nor a blocker.
+    if (status === 'adopt' || status === 'overrule') continue
     total++
     const decision = task.history.find((e) => e.type === 'answer')?.decision
     if (task.phase === 'done') counts.done++
@@ -59,7 +66,10 @@ function invitationSummary(visible: WorkTask[]) {
     else if (decision === 'accept') counts.accepted++
     else counts.waiting++
   }
-  if (total) return counts
+  return {
+    ...(total ? { invitations: counts } : {}),
+    ...(dispositions.size ? { dissent } : {}),
+  }
 }
 
 // Keep one actionable deadline and one past observation for the entire
@@ -93,7 +103,7 @@ function summary(
   const visible = group.some((t) => t.wake || t.lastWake || t.history?.[0]?.name === 'invite_work')
     ? visibleWork(company, group, superseded)
     : []
-  const invitations = invitationSummary(visible)
+  const collaboration = invitationSummary(visible)
   const { first, wake, lastWake } = wakeSummary(visible)
   const { id, owner, phase, goal, created, origin, limit, continuedBy, review } = root
   let used = 0
@@ -151,7 +161,7 @@ function summary(
     limit,
     open,
     next: token && !review ? '核对交稿后验收，或到员工后台退回返工' : next,
-    ...(invitations ? { invitations } : {}),
+    ...collaboration,
     ...(wake ? { wake } : {}),
     ...(lastWake ? { lastWake } : {}),
     ...(truncated ? { truncated: true } : {}),

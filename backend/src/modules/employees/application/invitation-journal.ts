@@ -1,4 +1,4 @@
-import type { DecisionTask, HistoryEntry, Plan, WorkTask } from '../domain/types.ts'
+import type { DecisionTask, HistoryEntry, Plan, PlanPart, WorkTask } from '../domain/types.ts'
 import type { TaskTree } from '../domain/communication.ts'
 import { exact, id, text } from '../domain/schema.ts'
 import { ended } from '../domain/turns.ts'
@@ -18,6 +18,22 @@ const outcomes = new Set(['done', 'help', 'stopped', 'withheld'])
 const decisions = new Set(['accept', 'decline', 'counter', 'expired'])
 const time = (at: unknown): at is number => typeof at === 'number' && Number.isSafeInteger(at) && at >= 0
 const valid = (value: unknown, length: number): value is string => text(value, length) && !value.includes('\ufffd')
+export const validArgument = (s: unknown): s is string =>
+  valid(s, 400) && !/[\r\n\u0085\u2028\u2029]/u.test(s)
+function validObjection(value: unknown) {
+  if (!valid(value, 807) || !value.startsWith('异议：')) return false
+  const [point, evidence, ...extra] = value.slice(3).split('\n依据：')
+  return !extra.length && validArgument(point) && validArgument(evidence)
+}
+
+export const resolutions = (version: number) =>
+  version < 3 ? ['adopt', 'overrule', 'reassign'] : ['adopt', 'overrule']
+
+export function settledPart(p: PlanPart) {
+  return p.reply?.outcome === 'done' || (p.reply?.decision === 'object' &&
+    (p.resolution?.decision === 'adopt' || p.resolution?.decision === 'overrule'))
+}
+
 const title = (s: unknown): s is string => valid(s, 48) && s === s.trim() && !/[\r\n\u0085\u2028\u2029]/u.test(s)
 const sentOrReply = (e: HistoryEntry) => e.name === invite && (e.type === 'sent' || e.type === 'reply')
 
@@ -55,6 +71,18 @@ export function invitationState(task: DecisionTask): Plan | null {
       size = replies = 0
       continue
     }
+    if (e.type === 'resolution') {
+      const item = e.part && parts.get(e.part)
+      if (!batch || !size || replies !== size || !item || item.resolution ||
+        item.reply?.decision !== 'object' || !exact(e, answerFields) ||
+        e.name !== 'resolve_objection' || e.call !== item.sent.call ||
+        e.peer !== item.sent.peer || e.version !== item.sent.version ||
+        !e.decision || !resolutions(calls.size).includes(e.decision) ||
+        !time(e.at) || e.at < item.reply.at || e.at > task.updated || !validArgument(e.text))
+        return null
+      item.resolution = e
+      continue
+    }
     if (!sentOrReply(e)) {
       if (batch && e.type === 'sent' && (!size || replies !== size)) return null
       continue
@@ -80,7 +108,9 @@ export function invitationState(task: DecisionTask): Plan | null {
         (size && size !== e.batchSize) ||
         peers.size >= e.batchSize ||
         current?.sent.version === e.version ||
-        current?.reply?.outcome === 'done'
+        current?.reply?.outcome === 'done' ||
+        (current?.reply?.decision === 'object' && (current.resolution?.decision !== 'reassign' ||
+          (e.peer === current.sent.peer && e.text === current.sent.text)))
       )
         return null
       for (const { sent, reply } of parts.values())
@@ -102,7 +132,9 @@ export function invitationState(task: DecisionTask): Plan | null {
         !e.outcome || !outcomes.has(e.outcome) ||
         typeof e.text !== 'string' ||
         !e.text.trim() ||
-        (e.decision !== undefined && (!decisions.has(e.decision) || e.outcome === 'withheld')) ||
+        (e.decision === 'object'
+          ? e.outcome !== 'help' || !validObjection(e.text)
+          : e.decision !== undefined && (!decisions.has(e.decision) || e.outcome === 'withheld')) ||
         (e.outcome === 'done' && e.decision !== 'accept')
       )
         return null
@@ -115,13 +147,15 @@ export function invitationState(task: DecisionTask): Plan | null {
 }
 
 function blockedPart(state: Plan) {
-  for (const [part, { reply }] of state.parts) if (reply?.outcome !== 'done') return part
+  for (const [part, item] of state.parts) if (!settledPart(item)) return part
 }
 
 export function unfinishedInvitations(task: DecisionTask) {
   const current = invitationState(task)
   if (!current) return '邀请记录不完整，请核对分项和回信。'
   const part = blockedPart(current)
+  if (part && current.parts.get(part)?.reply?.decision === 'object')
+    return '「' + part + '」异议尚未处理完毕，无法交稿。请核对取舍与实际改派。'
   if (part) return '「' + part + '」尚未完成，无法交稿。请核对协作回信，改派或求助。'
 }
 
@@ -177,12 +211,23 @@ const terminalEvents = new Set(['help', 'stopped', 'uncertain', 'resolved'])
 export function validInvitationReply(task: DecisionTask) {
   const first = task?.history?.[0]
   if (first?.type !== 'received' || first.name !== invite || !time(first.expires)) return false
+  let objection: HistoryEntry | undefined
   let answer: HistoryEntry | undefined,
     closed = false
   for (let i = 1; i < task.history.length; i++) {
     const e = task.history[i]
     if (!e) return false
-    if (e.type === 'answer') {
+    if (objection) {
+      if (!((e.type === 'tool' && e.name === 'raise_objection' && task.history[i - 1] === objection) ||
+        (e.type === 'help' && e.text === objection.text && i === task.history.length - 1))) return false
+    } else if (e.type === 'objection') {
+      if (!answer || answer.decision !== 'accept' || closed ||
+        !exact(e, link) || e.name !== 'raise_objection' || !validObjection(e.text) ||
+        e.peer !== first.peer || e.part !== first.part || e.call !== first.call ||
+        e.version !== first.version || !time(e.at) || e.at < answer.at || e.at > task.updated ||
+        task.phase !== 'help' || task.result !== e.text) return false
+      objection = e
+    } else if (e.type === 'answer') {
       if (
         answer ||
         closed ||
@@ -203,11 +248,14 @@ export function validInvitationReply(task: DecisionTask) {
       )
         return false
       answer = e
+    } else if (e.type === 'tool' && e.name === 'raise_objection') {
+      return false
     } else if (!answer) {
       if (terminalEvents.has(e.type)) closed = true
       else if (e.type !== 'error' && e.type !== 'recovery') return false
+    } else if (answer.decision === 'accept') {
+      if (terminalEvents.has(e.type) || e.type === 'finish') closed = true
     } else if (
-      answer.decision !== 'accept' &&
       e.type !== 'help' &&
       !(e.type === 'tool' && e.name === respond)
     )
@@ -223,7 +271,8 @@ export function validInvitationReply(task: DecisionTask) {
 
 function validSender(state: TaskTree, task: WorkTask, branches: Map<string, WorkTask>, superseded?: Set<string>) {
   const current = invitationState(task)
-  if (!current?.version || (task.phase === 'done' && blockedPart(current))) return false
+  const closed = task.phase === 'done' || task.history.some((e) => e.type === 'objection')
+  if (!current?.version || (closed && blockedPart(current))) return false
   const last = task.history.findLast((e) => e.type === 'sent')
   if (!current.complete && !['waiting', 'stopped'].includes(task.phase)) return false
   if (current.complete && task.phase === 'waiting' && last?.name === invite) return false
@@ -242,11 +291,13 @@ function validSender(state: TaskTree, task: WorkTask, branches: Map<string, Work
       const child = pending.get(e.part)
       const active = e.outcome !== 'withheld'
       const answer = child?.history.find((event) => event.type === 'answer')
+      const objection = child?.history.find((event) => event.type === 'objection')
       if (
         !child ||
         !ended(child) ||
         (active && e.outcome !== child.phase) ||
-        e.decision !== (active ? answer?.decision : undefined) ||
+        e.decision !== (active ? objection ? 'object' : answer?.decision : undefined) ||
+        (objection && e.at < objection.at) ||
         (answer && e.at < answer.at) ||
         e.text !== replyText(child, active)
       )
@@ -273,9 +324,12 @@ export function validInvitations(state: TaskTree, superseded?: Set<string>) {
     for (let i = 0; i < task.history.length; i++) {
       const e = task.history[i]
       if (!e) return false
-      if (e.type === 'invitation' || sentOrReply(e)) sender = true
+      if (e.type === 'invitation' || e.type === 'resolution' || sentOrReply(e)) sender = true
+      if (e.type === 'tool' && e.name === 'resolve_objection' && task.history[i - 1]?.type !== 'resolution')
+        return false
       if (e.type === 'received' && e.name === invite && i !== 0) return false
-      if (!received && (e.type === 'answer' || (e.type === 'tool' && e.name === respond)))
+      if (!received && (e.type === 'answer' || e.type === 'objection' ||
+        (e.type === 'tool' && (e.name === respond || e.name === 'raise_objection'))))
         return false
     }
     if (received) {

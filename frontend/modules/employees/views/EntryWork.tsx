@@ -243,6 +243,16 @@ function EntryBody(props: Props & { scope: string }) {
                 {usage.output} Token
                 {usage.unknown ? ' · ' + usage.unknown + ' 笔用量待核对' : ''}
               </small>
+              {item.dissent && (
+                <p>
+                  协作异议
+                  {item.dissent.pending > 0 && ' · 未取舍 ' + item.dissent.pending}
+                  {item.dissent.adopt > 0 && ' · 已采纳 ' + item.dissent.adopt}
+                  {item.dissent.overrule > 0 && ' · 保留原判断 ' + item.dissent.overrule}
+                  {item.dissent.reassign > 0 && ' · 待改派 ' + item.dissent.reassign}
+                  {' · 在员工后台查看依据'}
+                </p>
+              )}
               {item.invitations && (
                 <p aria-label="当前邀请进度">
                   协作邀请 · 待回应 {item.invitations.waiting} · 已接手 {item.invitations.accepted} ·

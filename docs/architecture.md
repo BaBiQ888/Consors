@@ -1,6 +1,10 @@
-# Consors 0.93 · 从入口到数据落点
+# Consors 0.94 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M88 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M90 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M89 自主协商与 M90 长期记忆
+
+[协商工具](../specs/089-m89/plan.md)沿用邀请和同一员工调度器，按原分项记录取舍。[分层记忆](../specs/090-m90/plan.md)只从当前获准目录选择摘要。两者共用员工身份，授权独立。入口只投影状态。[协商说明](M89.md) · [升级与回退](M90.md)
 
 ## M88 全入口自主执行与统一决策循环深化
 

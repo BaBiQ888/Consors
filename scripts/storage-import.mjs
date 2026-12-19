@@ -60,7 +60,7 @@ const quote = (name) => '"' + name.replaceAll('"', '""') + '"'
 
 // Only copy known base tables, streaming one source record at a time. Never
 // execute DDL from a backup. Generated columns and budget projections rebuild.
-function copyTable(source, target, table) {
+function copyTable(source, target, table, legacyMemory) {
   const columns = source
     .prepare('PRAGMA table_info(' + table + ')')
     .all()
@@ -73,7 +73,11 @@ function copyTable(source, target, table) {
     )
     .all(table)
   const position = fields.some((c) => c.name === 'rowid' && c.identity === 'YES')
-  const names = fields.filter((c) => c.name !== 'rowid').map((c) => c.name)
+  // Only v1/v2 employee memories predate layers. Let their target column
+  // take its default. Reject a v3 backup missing the classification.
+  const names = fields
+    .filter((c) => c.name !== 'rowid' && !(legacyMemory && c.name === 'layer'))
+    .map((c) => c.name)
   const from = names.map((c) => columns.find((s) => s.toLowerCase() === c.toLowerCase()))
   if (!names.length || from.includes(undefined) || new Set(from).size !== columns.length)
     throw Error('源表字段与目标版本不一致 ' + table)
@@ -142,10 +146,11 @@ function copyDomain(source, db, domain) {
   const [install, base] = layout[domain]
   source.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN')
   const employees = domain === 'employees'
-  checkSQLite(source, employees ? 2 : 1)
-  const split = employees && source.prepare('PRAGMA user_version').get().user_version === 2
+  checkSQLite(source, employees ? 3 : 1)
+  const version = source.prepare('PRAGMA user_version').get().user_version
+  const split = employees && version >= 2
   const tables = split ? [...base, 'employee_work_payloads'] : base
-  // Only the employee v2 layout has this derived table. Require its presence
+  // The employee layout since v2 has this derived table. Require its presence
   // in the backup, but rebuild from validated work orders at service startup.
   const expected = split ? [...tables, 'employee_entry_index'] : tables
   const actual = source
@@ -168,7 +173,7 @@ function copyDomain(source, db, domain) {
     throw Error('目标存储域必须为空。')
   install(db)
   let rows = 0
-  for (const name of tables) rows += copyTable(source, db, name)
+  for (const name of tables) rows += copyTable(source, db, name, name === 'employee_memory' && version < 3)
   if (employees) verifyEmployeePayloads(source, db)
   return { domain, tables: tables.length, rows }
 }
