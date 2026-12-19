@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { config, createHandler } from '../backend/http/gateway.mjs'
 import { openHarness } from '../backend/modules/employees/runtime.mjs'
@@ -42,7 +43,7 @@ async function hosted(t, panel, decide) {
       assert.equal(url, settings.endpoint)
       const input = JSON.parse(JSON.parse(options.body).messages.at(-1).content)
       seen.push(input)
-      if (decide) return decide(input)
+      if (decide) return decide(input, JSON.parse(options.body).tools.map((t) => t.function))
       if (!input.history.length) return call('read_source')
       return input.history.some((e) => e.text?.includes(material))
         ? call('finish', { text: result })
@@ -107,14 +108,15 @@ async function hosted(t, panel, decide) {
     authorize,
     commands,
     seen,
+    board: () => harness.request({ ...identity, op: 'read' }),
     ledger: () => duty.request({ ...identity, action: 'sync' }),
   }
 }
 
-async function archive(ui, id, used = 2) {
+async function archive(ui, id, used = 2, expected = result) {
   const record = () => ui.d.querySelector('[data-entry-order="' + id + '"]')
   await ui.until(() => record()?.querySelector('[aria-label="确认验收本单"]'))
-  assert.equal(record().querySelector('.entry-result').textContent, result)
+  assert.equal(record().querySelector('.entry-result').textContent, expected)
   assert.equal(ui.btn('验收交稿').disabled, true)
   ui.field('确认验收本单').click()
   await wait()
@@ -125,7 +127,7 @@ async function archive(ui, id, used = 2) {
   await ui.until(() => ui.company().tasks.length === 1)
   const saved = ui.company().tasks[0]
   assert.equal(saved.work.attempt, id)
-  assert.equal(saved.work.body, result)
+  assert.equal(saved.work.body, expected)
   assert.equal(saved.state, 'done')
   assert.doesNotMatch(JSON.stringify(saved), /图书室周五开门/)
   assert.equal(office.restore(office.backup(ui.company()), []).tasks.length, 1)
@@ -276,4 +278,61 @@ test('M82 团队从原入口邀请，先回应再取资料，交稿采用后不�
   assert.ok(!JSON.stringify(recipient[0]).includes(material))
   assert.ok(JSON.stringify(recipient.at(-1)).includes(material))
   await archive(ui, ui.commands.find((c) => c.op === 'submit').id, 6)
+})
+
+test('M83 团队原入口按人选用插件，停用后下一单不再提供，保留同一会话', async (t) => {
+  const seen = []
+  const answer = '核对结果为三天内可退货。'
+  const ui = await hosted(t, 13, (input, tools) => {
+    const plugin = tools.find(({ name }) => name.startsWith('plugin_'))
+    seen.push(plugin)
+    if (plugin && !input.history.length) return call(plugin.name)
+    if (input.history.at(-1)?.text === '三天内可退货。') return call('finish', { text: answer })
+    return call('help', { text: '请确认售后期限。' })
+  })
+  await ui.edit('协作目标', '请核对退货期限')
+  await ui.edit('协作原文', '三天内可退货。')
+  if (!ui.d.querySelector('.m13-team input:checked')) {
+    ui.d.querySelector('.m13-team input').click()
+    await wait()
+  }
+  const company = ui.company().id
+  const owner = ui.field('协作主管').value
+  const plugin = JSON.parse(await readFile('shared/plugins/m55-aftercare.json', 'utf8'))
+  function install(status) {
+    const items = [{ plugin, status, owners: [owner] }]
+    ui.w.localStorage.setItem('consors:plugins:v1:' + company, JSON.stringify({
+      revision: '2.' + status, items,
+    }))
+    ui.w.dispatchEvent(new ui.w.Event('consors:plugin-change'))
+  }
+  install('enabled')
+  ui.d.querySelector('[data-entry-kind="team"] > summary').click()
+  const option = () => [...ui.d.querySelectorAll('[data-entry-kind="team"] label')]
+    .find((el) => el.textContent.includes(plugin.name + '授权给'))?.querySelector('input')
+  await ui.until(option)
+  assert.equal(option().checked, false)
+  option().click()
+  await wait()
+  ui.field('附带本次资料').click()
+  await wait()
+  await ui.authorize()
+  await ui.click('授权并自主执行')
+  const orders = () => ui.commands.filter((cmd) => cmd.op === 'submit')
+  const first = orders()[0]
+  assert.deepEqual(first.grants.map((g) => [g.kind, g.owners]), [['plugin', [owner]]])
+  await archive(ui, first.id, 2, answer)
+  assert.ok(seen[0].description.includes('只读 · ' + plugin.version))
+  install('disabled')
+  await ui.until(() => !option())
+  await ui.authorize()
+  await ui.click('授权并自主执行')
+  await ui.until(() => seen.length === 3)
+  assert.equal(seen[2], undefined)
+  assert.deepEqual(orders()[1].grants, [])
+  assert.equal(orders()[1].owner, owner)
+  const board = await ui.board()
+  assert.equal(board.sessions.length, 1)
+  assert.ok(board.tasks.every((job) => job.session === board.sessions[0].id))
+  assert.equal(ui.ledger().totals.used, 3)
 })

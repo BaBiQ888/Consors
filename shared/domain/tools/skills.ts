@@ -54,7 +54,7 @@ export type Definition =
       schema: string
     })
 export type Spec = { name: string; description: string; inputSchema: object }
-type Grant = { item: Definition; issuer: string; owners: string[] }
+type Grant = { item: Definition; issuer: string; owners: string[]; previous?: Definition }
 type Receipt = {
   at: number
   employee: string
@@ -73,7 +73,7 @@ const exact = (v: object, list: string[]) =>
   !!v && Object.keys(v).length === list.length && list.every((k) => Object.hasOwn(v, k))
 
 function validItem(v: Definition) {
-  if (!v || !field(v.name, 100) || !field(v.about, 360)) return false
+  if (!v || typeof v.id !== 'string' || !field(v.name, 100) || !field(v.about, 360)) return false
   const base = ['id', 'type', 'name', 'about']
   if (v.type === 'local')
     return (
@@ -98,6 +98,41 @@ function validItem(v: Definition) {
   )
 }
 
+// A file import creates a new Skill id. An MCP server can change a schema
+// without changing its connection key. Neither id alone identifies an update.
+export function sameTool(a: Definition, b: Definition) {
+  if (a.type === 'skill' && b.type === 'skill') return a.name === b.name
+  if (a.type === 'mcp' && b.type === 'mcp')
+    return a.connector === b.connector && a.tool === b.tool
+  return a.type === b.type && a.id === b.id
+}
+
+export function revisionChanges(a: Definition, b: Definition) {
+  const changes: string[] = []
+  if (a.about !== b.about) changes.push('说明')
+  if (a.type === 'skill' && b.type === 'skill' && a.body !== b.body) changes.push('指令正文')
+  if (a.type === 'mcp' && b.type === 'mcp') {
+    if (a.key !== b.key) changes.push('连接配置')
+    if (a.schema !== b.schema) changes.push('参数格式')
+  }
+  return changes
+}
+
+function revisionItem(item: Definition) {
+  if (!validItem(item)) return false
+  if (item.type === 'skill') return true
+  if (item.type !== 'mcp' || item.name !== item.tool) return false
+  try {
+    return JSON.parse(item.schema)?.type === 'object'
+  } catch {
+    return false
+  }
+}
+
+function validPair(a: Definition, b: Definition) {
+  return revisionItem(a) && revisionItem(b) && sameTool(a, b) && revisionChanges(a, b).length > 0
+}
+
 export function validM14(data: unknown, _c: Company): boolean {
   const d = data as M14Data
   return (
@@ -106,7 +141,10 @@ export function validM14(data: unknown, _c: Company): boolean {
     d.installed.length <= 32 &&
     d.installed.every(
       (g) =>
-        exact(g, ['item', 'issuer', 'owners']) &&
+        (exact(g, ['item', 'issuer', 'owners']) ||
+          (exact(g, ['item', 'issuer', 'owners', 'previous']) &&
+            !!g.previous &&
+            validPair(g.item, g.previous))) &&
         validItem(g.item) &&
         key(g.issuer) &&
         Array.isArray(g.owners) &&
@@ -184,17 +222,55 @@ export function connectorItem(v: Connector, spec?: Spec): Definition {
 export function install(c: Company, item: Definition) {
   const data = (c.m14 ??= { installed: [], receipts: [] } as M14Data)
   if (!validItem(item) || data.installed.length >= 32) throw Error('工具无效或已安装 32 项')
-  if (
-    data.installed.some(
-      (v) =>
-        v.item.id === item.id ||
-        (item.type === 'skill' && v.item.type === 'skill' && v.item.name === item.name),
-    )
-  )
-    throw Error('已安装同一工具，请先卸载旧版本')
+  if (data.installed.some((v) => v.item.id === item.id || sameTool(v.item, item)))
+    throw Error('已安装同一工具，请核对当前版本')
   data.installed.unshift({ item, issuer: c.id, owners: [] })
   log(c, '安装了「' + item.name + '」，等待分配使用权限')
 }
+
+// Keep only one prior definition, never its owners, parameters or approvals.
+// Capture flat values so edits to the input or the live company cannot change
+// what the administrator reviewed. Rollback consumes the saved definition.
+export function inspectRevision(c: Company, id: string, incoming?: Definition) {
+  const source = c.m14?.installed.find((g) => g.item.id === id)
+  const target = incoming === undefined ? source?.previous : incoming
+  if (!source || !target || !validPair(source.item, target))
+    throw Error('没有可替换的同一工具版本，请检查名称、连接和内容。')
+  const company = c.id
+  const snapshot = JSON.stringify(source)
+  const before = Object.freeze({ ...source.item })
+  const after = Object.freeze({ ...target })
+  const action = incoming ? '更新' : '回退'
+  let used = false
+  return Object.freeze({
+    action,
+    before,
+    after,
+    changes: Object.freeze(revisionChanges(before, after)),
+    confirm(live: Company, approved: boolean) {
+      if (approved !== true) throw Error('请先确认变更并收回原授权。')
+      const list = live.m14?.installed
+      const grant = list?.find((g) => g.item.id === id)
+      if (
+        used ||
+        company !== live.id ||
+        !list ||
+        !grant ||
+        JSON.stringify(grant) !== snapshot ||
+        list.some((g) => g !== grant && (g.item.id === after.id || sameTool(g.item, after)))
+      )
+        throw Error('工具或授权已变化，请重新核对版本与员工名单。')
+      used = true
+      if (incoming) grant.previous = { ...before }
+      else delete grant.previous
+      grant.item = { ...after }
+      grant.issuer = company
+      grant.owners = []
+      log(live, action + '了「' + after.name + '」并清空原授权名单')
+    },
+  })
+}
+
 export function uninstall(c: Company, id: string) {
   const g = c.m14?.installed.find((x) => x.item.id === id)
   if (!g || !c.m14) throw Error('工具已移除')

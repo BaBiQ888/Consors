@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { migrateEmployees } from '../backend/modules/employees/adapters/postgres.mjs'
 import { open72 } from '../backend/modules/employees/application/recovery.mjs'
 import { interact70, reply70 } from '../backend/modules/employees/application/messages.mjs'
+import { auditTool } from '../backend/modules/employees/domain/tool-audit.mjs'
 import { readEntry } from '../backend/modules/employees/application/entry.mjs'
 import { spaceOf } from '../backend/modules/employees/application/sessions.mjs'
 
@@ -170,6 +171,24 @@ export async function verifyEmployee(database) {
       .items.find((item) => item.id === child.id)
     assert.equal(row.status, 'reported')
     assert.equal(row.delivery, 'counter')
+    // Tool observations live in the existing order snapshot. They must
+    // survive reload, but are not part of a status or source summary.
+    const audit = store.read(key)
+    const receipt = {
+      at: at + 4, type: 'tool', name: 'find', call: 'lookup', text: '检索结果', args: { query: '结果' },
+      ...auditTool({ contract: { family: 'builtin', version: '1', risk: 'read', approval: 'none' } },
+        'OK', '检索结果'),
+    }
+    const job = audit.tasks.find((t) => t.id === main.id)
+    job.updated = receipt.at
+    job.history.push(receipt)
+    store.write(key, audit)
+    const latest = () => store.read(key).tasks.find((t) => t.id === main.id).history.at(-1)
+    assert.deepEqual(latest(), receipt)
+    assert.doesNotMatch(JSON.stringify([lookup(), store.workStatus(key, { limit: 8 })]), /检索结果|audit/)
+    receipt.audit.bytes++
+    assert.throws(() => store.write(key, audit))
+    assert.equal(latest().audit.bytes, Buffer.byteLength('检索结果'))
     store.remove(key)
     assert.equal(store.read(key), undefined)
     assert.deepEqual(sessions.list(space), [])

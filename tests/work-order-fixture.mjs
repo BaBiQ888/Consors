@@ -21,7 +21,7 @@ const people = ['lin', 'he', 'yan', 'lei', 'wu', 'sun'].map((id, i) => ({
 function fixture(
   t,
   transport = () => assert.fail('无模型演练不得联系外部服务'),
-  { modelAdapter } = {},
+  { modelAdapter, env = {} } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'consors-reviews-'))
   const path = join(dir, 'reviews.sqlite')
@@ -30,7 +30,7 @@ function fixture(
   function open() {
     store = open72(path)
     sessions = createSessions(store.sessionStore)
-    service = openHarness({ settings, modelAdapter, duty, transport, store, sessions, env: {} })
+    service = openHarness({ settings, modelAdapter, duty, transport, store, sessions, env })
   }
   function close() {
     service?.close()

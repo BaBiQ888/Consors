@@ -76,6 +76,52 @@ function Manifest({
   )
 }
 
+function WorkAccess({
+  roster,
+  owners,
+  save,
+}: {
+  roster: ModuleProps['c']['staff']
+  owners?: string[]
+  save: (selected: string[]) => void
+}) {
+  const permitted = roster.filter((p) => !owners || owners.includes(p.id))
+  const [selected, select] = useState(() => permitted.map((p) => p.id))
+  return (
+    <details className="m55-access">
+      <summary>工作单可用员工 · {permitted.length} / {roster.length}</summary>
+      <div className="ws-stack">
+        <p className="ws-muted">
+          {!owners && '旧版插件允许所有在职员工候选，保存后仅限勾选的员工。'}
+          加入名单后仍须逐单选用。移除员工会收紧在途工作单的权限。
+        </p>
+        <fieldset>
+          <legend>允许选用此版本的员工</legend>
+          {roster.map(({ id, name, role }) => (
+            <label key={id}>
+              <input
+                type="checkbox"
+                checked={selected.includes(id)}
+                onChange={(e) =>
+                  select(e.target.checked ? [...selected, id] : selected.filter((s) => s !== id))
+                }
+              />
+              {name} · {role}
+            </label>
+          ))}
+          {!roster.length && <p className="ws-muted">暂无在职员工。</p>}
+        </fieldset>
+        <div className="ws-row">
+          <button className="ws-btn" onClick={() => save(selected)}>
+            保存员工名单
+          </button>
+          <span className="ws-muted">已选 {selected.length} 人</span>
+        </div>
+      </div>
+    </details>
+  )
+}
+
 export default function M55Panel(props: ModuleProps) {
   return <PluginDesk key={props.c.id} {...props} />
 }
@@ -86,6 +132,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   const [id, select] = useState('')
   const active = center?.entries.find((x) => x.plugin.id === id) ?? center?.entries[0]
   const plugin = active?.plugin
+  const roster = (c.staff ?? []).filter((p) => !c.m17?.suspended.includes(p.id))
   const [source, write] = useState('')
   const [editing, edit] = useState(false)
   const [review, show] = useState<Inspection>()
@@ -219,7 +266,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
           <span className="ws-muted">{center.entries.length} / 24 已安装 · 无需密钥</span>
         </div>
         <p className="ws-muted">
-          只在本页按行处理选定文本。插件无法联网、访问本机文件或执行脚本。请核对来源与筛选规则，包内自检无法验证作者身份。
+          本地按行处理选定文本或获准的工作单资料。插件无法联网、访问本机文件或执行脚本。请核对来源与筛选规则，包内自检无法验证作者身份。
         </p>
         <div className="ws-row">
           <button className="ws-btn" onClick={() => draft(example55)}>
@@ -246,31 +293,35 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
         </div>
         {editing && (
           <>
-            <label className="ws-field">
-              插件清单 · UTF-8，最大 16 KiB
-              <textarea
-                aria-label="插件清单"
-                className="m55-json"
-                spellCheck={false}
-                rows={6}
-                value={source}
-                onChange={(e) => draft(e.target.value)}
-                placeholder="粘贴 API 1 插件，或先载入售后插件查看格式"
-              />
-            </label>
+            {review?.mode !== '回退' && (
+              <label className="ws-field">
+                插件清单 · UTF-8，最大 16 KiB
+                <textarea
+                  aria-label="插件清单"
+                  className="m55-json"
+                  spellCheck={false}
+                  rows={6}
+                  value={source}
+                  onChange={(e) => draft(e.target.value)}
+                  placeholder="粘贴 API 1 插件，或先载入售后插件查看格式"
+                />
+              </label>
+            )}
             <div className="ws-row">
-              <button
-                className="ws-primary"
-                disabled={!source.trim()}
-                onClick={() =>
-                  attempt(() => {
-                    agree(false)
-                    show(center.inspect(source))
-                  })
-                }
-              >
-                检查插件
-              </button>
+              {review?.mode !== '回退' && (
+                <button
+                  className="ws-primary"
+                  disabled={!source.trim()}
+                  onClick={() =>
+                    attempt(() => {
+                      agree(false)
+                      show(center.inspect(source))
+                    })
+                  }
+                >
+                  检查插件
+                </button>
+              )}
               <button
                 className="ws-btn"
                 onClick={() => {
@@ -278,16 +329,28 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                   edit(false)
                 }}
               >
-                取消编辑
+                {review?.mode === '回退' ? '取消回退' : '取消编辑'}
               </button>
             </div>
             {review && (
               <>
                 <h4>
                   {review.mode}
-                  {review.mode === '升级' ? ' · 当前版本 ' + review.previous : ''}
+                  {review.previous && ' · 当前版本 ' + review.previous}
                 </h4>
                 <Manifest plugin={review.plugin} added={review.previous ? review.added : []} />
+                {review.removed.map((p) => (
+                  <p key={p}>移除 · {permissions55[p]}</p>
+                ))}
+                {(review.mode === '回退' || review.mode === '升级') && (
+                  <p className="ws-muted">
+                    {!review.added.length && !review.removed.length && '声明权限无变化。'}
+                    {review.mode === '回退'
+                      ? '本次回退将替换当前版本。若需恢复，请先导出当前插件。'
+                      : '本机只保留升级前的一个版本供回退。'}
+                    原有员工名单与运行许可将清空，请重新授权。
+                  </p>
+                )}
                 {review.mode !== '已安装' && (
                   <label>
                     <input
@@ -309,7 +372,10 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                           review.confirm(agreed),
                           review.mode === '已安装'
                             ? '已定位原有插件，启停状态未更改。'
-                            : '已' + review.mode + '并启用插件。',
+                            : '已' + review.mode + '并启用插件。' +
+                              (review.plugin.permissions.includes('result.transfer')
+                                ? '如需在工作单中使用，请设置员工名单。'
+                                : ''),
                         ),
                       )
                     }
@@ -357,7 +423,34 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
               ))}
             </select>
             <Manifest plugin={plugin} />
+            {active.status === 'enabled' && plugin.permissions.includes('result.transfer') && !removing && (
+              <WorkAccess
+                key={JSON.stringify([plugin.id, plugin.version, active.owners, roster.map((p) => p.id)])}
+                roster={roster}
+                owners={active.owners}
+                save={(owners) =>
+                  attempt(() => {
+                    center.setOwners(plugin.id, owners, roster.map((p) => p.id))
+                    sync(plugin.id, '已保存员工名单，派工时仍须逐单选用插件。')
+                  })
+                }
+              />
+            )}
             <div className="ws-row">
+              {active.previous && (
+                <button
+                  className="ws-btn"
+                  onClick={() =>
+                    attempt(() => {
+                      const target = center.rollback(plugin.id)
+                      draft('')
+                      show(target)
+                    })
+                  }
+                >
+                  回退至 v{active.previous}
+                </button>
+              )}
               {active.status === 'enabled' && (
                 <button className="ws-btn" onClick={() => manage('disable')}>
                   停用插件

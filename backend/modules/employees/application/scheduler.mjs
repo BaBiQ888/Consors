@@ -1,6 +1,8 @@
 // One decision lane per employee. The durable task stores that lane's current
 // work and observations. An outstanding tool never occupies the decision lane.
 import { randomUUID } from 'node:crypto'
+import { auditTool } from '../domain/tool-audit.mjs'
+import { toolErrorCode } from '../domain/tool-contract.mjs'
 import { createKernel } from '../../runtime/kernel.mjs'
 import {
   hash,
@@ -42,6 +44,7 @@ export function create68({
   reply,
   charge,
   validate,
+  sign = signature,
   onError = () => {},
 }) {
   const deadlines = invitationDeadlines(kick)
@@ -78,44 +81,62 @@ export function create68({
     store.write(key, state)
     kick(key)
   }
-  function complete(state, task, text, success = false) {
+  function complete(state, task, text, success = false, detail) {
     task.phase = success ? 'done' : 'help'
     task.result = text
     delete task.pending
-    event(task, success ? 'finish' : 'help', text)
+    event(task, success ? 'finish' : 'help', text, detail)
     if (task.parent) reply(state, task)
   }
-  function observe(task, call, text, error = false) {
+  function observe(task, call, text, tool, code = 'OK', truncated = false) {
+    const error = code !== 'OK'
     if (task.phase !== 'waiting') task.phase = 'queued'
     delete task.pending
-    const detail = { call: call.id, name: call.name }
+    const detail = { call: call.id, name: call.name, ...auditTool(tool, code, text, truncated) }
     // The plan and its individual assignments are already durable events.
     if (!error && ![planWork, 'invite_work', 'respond_invite'].includes(call.name))
       detail.args = call.args
     event(task, error ? 'error' : 'tool', text, detail)
   }
 
-  function offer(state, task, call) {
+  function lookup(state, task, name) {
     try {
-      const tool = tools(state, task).find((t) => t.name === call.name)
-      if (
-        !tool ||
-        !call.args ||
-        typeof call.args !== 'object' ||
-        Array.isArray(call.args) ||
-        Buffer.byteLength(JSON.stringify(call.args)) > 24000
-      )
-        return
-      if (tool.kind !== 'team') validate?.(tool, call.args)
-      return tool
+      return tools(state, task).find((t) => t.name === name)
     } catch {
       return
     }
   }
+  function validArgs(tool, args) {
+    try {
+      if (
+        !args || typeof args !== 'object' || Array.isArray(args) ||
+        Buffer.byteLength(JSON.stringify(args)) > 24000
+      ) return false
+      if (tool.kind !== 'team') validate?.(tool, args)
+      return true
+    } catch {
+      return false
+    }
+  }
+  function offer(state, task, call) {
+    const tool = lookup(state, task, call.name)
+    if (tool && validArgs(tool, call.args)) return tool
+  }
+  function stamp(state, task, tool, call) {
+    try {
+      return sign(state, task, tool, call)
+    } catch {
+      // Invalid configuration cannot authorize a call, including when two
+      // invalid snapshots would otherwise compare equal.
+      return null
+    }
+  }
   function startTool(key, state, task, call, tool) {
     const external = tool.kind === 'mcp'
-    const signed = signature(state, task, tool, call)
-    const approved = !external || (task.phase === 'approval' && task.pending?.signature === signed)
+    const signed = stamp(state, task, tool, call)
+    const approved = !external || (signed && task.phase === 'approval' && task.pending?.signature === signed)
+    if (!approved) throw Error('工具、授权或参数已变化，无法执行。')
+    let truncated = false
     task.phase = 'running'
     task.updated = Math.max(task.updated, Date.now())
     task.pending = external ? { ...call, external: true } : call
@@ -123,21 +144,27 @@ export function create68({
       key,
       state,
       task,
-      (signal, current) =>
-        execute(state, task, call, {
+      (signal, current) => {
+        if (external && stamp(state, task, tool, call) !== signed)
+          throw Error('连接已变化。')
+        return execute(state, task, call, {
           signal,
+          expected: tool,
+          onTruncate: () => { truncated = true },
           approved: external && approved,
           current: () => current(),
           ...(call.name === recallMemory ? { space: spaceOf(key) } : {}),
-        }),
+        })
+      },
       (fresh, liveTask, value, err, valid) => {
         const enabled = valid && offer(fresh, liveTask, call)
-        const retained = enabled && signature(fresh, liveTask, enabled, call) === signed
+        const retained = enabled && signed && stamp(fresh, liveTask, enabled, call) === signed
         if (external && (err || !retained || !validText(value))) uncertain(liveTask)
         else if (!retained) complete(fresh, liveTask, changed)
         else if (err || !validText(value))
-          observe(liveTask, call, '工具未返回可用结果。请调整方案或请求帮助。', true)
-        else observe(liveTask, call, value)
+          observe(liveTask, call, '工具未返回可用结果。请调整方案或请求帮助。', tool,
+            err ? toolErrorCode(err) : 'TOOL_OUTPUT')
+        else observe(liveTask, call, value, tool, 'OK', truncated)
         save(key, fresh)
       },
       approved,
@@ -145,9 +172,12 @@ export function create68({
   }
   function dispatch(key, state, task, catalog, answer) {
     const call = { id: randomUUID(), name: answer.name, args: answer.args }
-    const tool = offer(state, task, call)
-    if (!tool || !catalog.some((t) => t.name === call.name && hash(t) === hash(tool))) {
-      observe(task, { id: call.id, name: 'unavailable' }, invalid, true)
+    const tool = lookup(state, task, call.name)
+    const selected = catalog.find((t) => t.name === call.name)
+    if (!tool || !selected || hash(selected) !== hash(tool)) {
+      observe(task, { id: call.id, name: 'unavailable' }, invalid, undefined, 'TOOL_UNAVAILABLE')
+    } else if (!validArgs(tool, call.args)) {
+      observe(task, call, '工具参数无效。请核对当前工具的参数说明。', selected, 'TOOL_ARGUMENTS')
     } else if (tool.kind === 'team') {
       // The interaction appends children and sender events only. Stage those
       // writes without cloning every other order, grant and session in the company.
@@ -155,13 +185,18 @@ export function create68({
       const copy = { ...state, tasks: state.tasks.map((t) => (t === task ? parent : t)) }
       let value
       try {
-        value = calls.stage(key, copy, parent, () => interact(copy, parent, call))
-      } catch {
-        observe(task, call, '协作请求未送达。请核对成员、权限及是否存在循环委派。', true)
+        // The fourth argument of the M70 interaction port is the clock.
+        // Pass the directory snapshot separately so old providers still work.
+        value = calls.stage(key, copy, parent, () =>
+          interact(copy, parent, call, Date.now(), { expected: tool }),
+        )
+      } catch (error) {
+        observe(task, call, '协作请求未送达。请核对成员、权限及是否存在循环委派。', tool,
+          toolErrorCode(error))
         return save(key, state)
       }
       const response = call.name === 'respond_invite' ? parent.history.at(-1) : undefined
-      observe(parent, call, value)
+      observe(parent, call, value, tool)
       // Publish the answer and its correlated reply in a single store write,
       // only after the platform has committed the staged tool transition.
       if (response?.type === 'answer' && ['decline', 'counter'].includes(response.decision))
@@ -169,9 +204,16 @@ export function create68({
       state.tasks = copy.tasks
       return save(key, state)
     } else if (tool.kind === 'mcp') {
+      const signed = stamp(state, task, tool, call)
+      if (!signed) {
+        observe(task, call, '工具连接或授权已变化，本次未发送。请核对配置。', tool, 'TOOL_UNAVAILABLE')
+        return save(key, state)
+      }
       task.phase = 'approval'
-      task.pending = { ...call, signature: signature(state, task, tool, call) }
-      event(task, 'approval', '等待确认本次 MCP 调用。', { name: call.name, call: call.id })
+      task.pending = { ...call, signature: signed }
+      event(task, 'approval', '等待确认本次 MCP 调用。', {
+        name: call.name, call: call.id, ...auditTool(tool, 'APPROVAL_REQUIRED'),
+      })
     } else return startTool(key, state, task, call, tool)
     save(key, state)
   }
@@ -375,12 +417,16 @@ export function create68({
     const { name, args, signature: signed } = task.pending
     const call = { id: callId, name, args }
     if (!allow) {
-      complete(state, task, '已拒绝本次 MCP 调用，等待人工处理。')
+      const last = task.history.at(-1)
+      const contract = last?.type === 'approval' && last.call === callId ? last.audit : undefined
+      complete(state, task, '已拒绝本次 MCP 调用，等待人工处理。', false, {
+        name, call: callId, ...auditTool({ contract }, 'TOOL_REJECTED'),
+      })
       save(key, state)
       return true
     }
     const tool = granted(state, task) && offer(state, task, call)
-    if (tool?.kind !== 'mcp' || signature(state, task, tool, call) !== signed)
+    if (tool?.kind !== 'mcp' || !signed || stamp(state, task, tool, call) !== signed)
       throw Error('工具、授权或参数已变化，无法执行。')
     startTool(key, state, task, call, tool)
     return true

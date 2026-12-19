@@ -22,7 +22,8 @@ import { toolDirectory } from './application/tool-directory.mjs'
 import { decide71 } from './application/planner.mjs'
 import { open72, charge72 } from './application/recovery.mjs'
 
-import { rootOf } from './domain/turns.mjs'
+import { hash, rootOf, signature } from './domain/turns.mjs'
+import { mcpBinding } from './adapters/mcp.mjs'
 import { workStatusReader } from './application/work-status.mjs'
 import { workOrders } from './application/commands.mjs'
 import { board } from './adapters/board.mjs'
@@ -45,6 +46,13 @@ export function openHarness({
   const sessions = providedSessions ?? (store.sessionStore && createSessions(store.sessionStore))
   let closed = false,
     failed = false
+  const messages = {
+    list: (s, t) => tools70(view(s, t), t),
+    interact: (s, t, call, { now }) => interact70(view(s, t), t, call, now),
+  }
+  // Before acceptance even registration must not open memory, employee
+  // experience, other assignments or extension definitions.
+  const incoming = toolDirectory([messages])
   const directory = toolDirectory([
     {
       list: (s, t) => tools69(view(s, t), t),
@@ -59,14 +67,19 @@ export function openHarness({
           },
         }),
     },
-    { list: (s, t) => tools70(view(s, t), t) },
-    { list: (s, t) => discoveryTools(view(s, t), t) },
-    { list: reworkTools, execute: executeRework },
+    messages,
     {
+      list: (s, t) => discoveryTools(view(s, t), t),
+      interact: (s, t, call) => inspectTeam(view(s, t), t, call),
+    },
+    { family: 'rework', list: reworkTools, execute: executeRework },
+    {
+      family: 'memory',
       list: memoryTools,
       execute: (s, t, call, { space }) => executeMemory(s, t, call, store.memory, space),
     },
     {
+      family: 'experience',
       list(s, t) {
         if (!store.experience || t.engine !== 'model') return []
         const { allowed, remaining } = experienceScope(s, t)
@@ -78,6 +91,18 @@ export function openHarness({
       },
     },
   ])
+  const directoryFor = (task) => pendingInvite(task) ? incoming : directory
+  // The connector's credential binding belongs only in the server-side
+  // approval signature. It must never reach a model, board or audit record.
+  function sign(state, task, tool, call) {
+    const value = signature(state, task, tool, call)
+    if (tool.kind !== 'mcp') return value
+    const grant = rootOf(state, task)?.grants.find(
+      (g) => g.kind === 'mcp' && g.owners.includes(task.owner) && toolName69(g) === tool.name,
+    )
+    if (!grant) throw Error('授权已失效。')
+    return hash([value, mcpBinding(grant.item, env)])
+  }
   const decide = budgetedDecision({
     store,
     settings,
@@ -92,17 +117,12 @@ export function openHarness({
     sessions,
     kernel,
     decide,
-    tools: (s, t) =>
-      pendingInvite(t)
-        ? tools70(view(s, t), t).filter((tool) => tool.name === 'respond_invite')
-        : directory.list(s, t),
+    tools: (s, t) => directoryFor(t).list(s, t),
+    sign,
     validate: validateArgs69,
     reply: reply70,
     charge: charge72,
-    interact: (s, t, call) =>
-      call.name === 'inspect_team'
-        ? inspectTeam(view(s, t), t, call)
-        : interact70(view(s, t), t, call),
+    interact: (s, t, call, now, opts) => directoryFor(t).interact(s, t, call, { ...opts, now }),
     execute: directory.execute,
     onError: () => {
       console.error('员工后台写入失败，请先检查磁盘和服务状态。')
@@ -128,7 +148,12 @@ export function openHarness({
       board(s, {
         key,
         toolName: toolName69,
-        preview: (state, task, call) => preview69(view(state, task), task, call, { env }),
+        preview(state, task, call) {
+          const tool = directoryFor(task).list(state, task).find((t) => t.name === call.name)
+          if (tool?.kind !== 'mcp' || sign(state, task, tool, call) !== call.signature)
+            throw Error('需要重新授权。')
+          return preview69(view(state, task), task, call, { env })
+        },
       }),
   })
   return {

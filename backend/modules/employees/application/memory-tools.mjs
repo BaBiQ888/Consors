@@ -139,6 +139,6 @@ export function visibleMemoryTools(tools, memory) {
   return tools.flatMap((entry) => {
     if (entry.name !== recallMemory) return [entry]
     const slots = entry.parameters.properties.slot.enum.filter((n) => n <= memory?.titles.length)
-    return slots.length ? [tool(slots)] : []
+    return slots.length ? [{ ...entry, parameters: tool(slots).parameters }] : []
   })
 }

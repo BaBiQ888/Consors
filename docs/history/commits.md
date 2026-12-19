@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [M83 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/083-m83) | 工具契约、扩展版本与名单、逐次审批和用量 | [使用](../M83.md) · [设计](../../specs/083-m83/plan.md) · [复验](../acceptance/M83-M83.md) |
 | [M82 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/082-m82) | 同事发现、邀请意愿、按分项改派和超时恢复 | [使用](../M82.md) · [设计](../../specs/082-m82/plan.md) · [复验](../acceptance/M82-M82.md) |
 | [M81 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/081-m81) | 六类来源派工、按版本采用与周期授权 | [使用](../M81.md) · [设计](../../specs/081-m81/plan.md) · [复验](../acceptance/M81-M81.md) |
 | [M80 提交记录](https://github.com/BaBiQ888/Consors/commits/main/backend/modules/runtime) | 统一命令、员工执行、调用核对与恢复 | [操作](../M80.md) · [设计](../../specs/080-m80/plan.md) · [复验](../acceptance/M80-M80.md) |

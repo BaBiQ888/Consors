@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   Backpack,
@@ -22,6 +22,7 @@ import { ContinuationActions, ContinuationNotice } from './Continuation'
 import { DeliveryReview, ReworkNotice } from './DeliveryReview'
 import { NegotiationProgress } from './NegotiationProgress'
 import { InvitationProgress } from './InvitationProgress'
+import { ToolActivity } from './ToolActivity'
 import { decisionLabels, invitationThreads } from '../hooks/invitations'
 import { MemoryDesk } from './MemoryDesk'
 import { MemoryChoice } from './MemoryChoice'
@@ -44,6 +45,8 @@ import {
   reworkIssue,
   workLabel,
   timeline70,
+  toolSelectionKey,
+  useToolRevision,
   reviewGroups73,
   type Board68,
   type Job68,
@@ -234,6 +237,10 @@ function Memory({
 function Intervention({ job, busy, send }: { job: Job68; busy: boolean; send: Action }) {
   const [ok, agree] = useState(false)
   const p = job.pending
+  // Never reuse an operator tick after the destination or parameters change,
+  // including a failed preview followed by a return to the original service.
+  const preview = JSON.stringify([p?.destination, p?.args])
+  useLayoutEffect(() => agree(false), [preview])
   if (!p || !['approval', 'uncertain'].includes(job.phase)) return null
   if (job.phase === 'uncertain')
     return (
@@ -310,6 +317,7 @@ const events: Record<string, string> = {
   revoke: '已撤权',
 }
 const toolLabels: Record<string, string> = {
+  unavailable: '不可用的工具',
   list_employees: '查看同事',
   inspect_team: '查看本单同事与工作摘要',
   invite_work: '邀请协作',
@@ -396,6 +404,8 @@ function History({
 }) {
   const [ask, confirm] = useState('')
   const rows = useMemo(() => timeline70(group), [group])
+  const toolName = (name: string) =>
+    toolLabels[name] || root.tools?.find((g) => g.tool === name)?.name || name
   const threads = useMemo(() => invitationThreads(group, rows), [group, rows])
   const timeline = rows.filter(
     (e) => !conversation || ['sent', 'received', 'reply', 'invitation', 'answer'].includes(e.type),
@@ -549,6 +559,7 @@ function History({
           </div>
         )}
       </div>
+      <ToolActivity group={group} rows={rows} names={names} toolName={toolName} stamp={stamp} />
       <NegotiationProgress root={root} names={names} />
       <InvitationProgress threads={threads} names={names} stamp={stamp} />
       <ReviewProgress groups={reviews} names={names} stopped={root.phase === 'stopped'} />
@@ -568,12 +579,7 @@ function History({
                   {names(e.owner)} · {events[e.type] || e.type}
                 </b>
                 {e.peer ? ' · ' + names(e.peer) : ''}
-                {e.name
-                  ? ' · ' +
-                    (toolLabels[e.name] ||
-                      root.tools?.find((g) => g.tool === e.name)?.name ||
-                      e.name)
-                  : ''}
+                {e.name ? ' · ' + toolName(e.name) : ''}
                 {(e.name === 'invite_work' || e.name === 'respond_invite') && e.type !== 'error' ? (
                   <div className="hr-meta">
                     {e.version && '第 ' + e.version + ' 版'}
@@ -699,6 +705,15 @@ export function HarnessDesk({
   }
   const employees = active.filter((s) => team.includes(s.id)).map(person68)
   const paid = engine === 'model'
+  const toolRevision = useToolRevision(c.id)
+  const definitions = paid ? toolSelectionKey(registry) : ''
+  // The same public id can be reused after an upgrade or a rollback. Forget
+  // previous selections before displaying a different directory.
+  useLayoutEffect(() => {
+    if (!paid) return
+    allow((prior) => (prior.length ? [] : prior))
+    grant('')
+  }, [paid, definitions, toolRevision])
   const parallelDemo = !paid && demo === 'parallel'
   const negotiate = !paid && demo === 'negotiation'
   const teamLimit = negotiate ? 3 : parallelDemo ? 5 : 8
@@ -1014,7 +1029,15 @@ export function HarnessDesk({
         ready(false)
         const hint = data.op === 'acceptDelivery' ? '核对验收结果' : '核对是否已接单'
         warn((e as Error).message + ' 请先刷新员工后台，' + hint + '。')
-      } else warn((e as Error).message)
+      } else {
+        if (data.op === 'confirm') {
+          // A credential-only change can invalidate an approval without
+          // changing the work revision. Force one fresh preview after denial.
+          show((current) => ({ ...current, revision: undefined }))
+          ready(false)
+        }
+        warn((e as Error).message)
+      }
     } finally {
       working(false)
       lock.current = false
@@ -1023,6 +1046,20 @@ export function HarnessDesk({
   }
   function submit() {
     if (issue || replaceSample || consent !== signature) return
+    if (paid && grants.length) {
+      // A write in another tab can precede delivery of the storage event.
+      let latest
+      try {
+        latest = toolSelectionKey(imported69(c))
+      } catch {
+        // The previous directory cannot authorize a run if reading failed.
+      }
+      if (latest !== definitions) {
+        allow([])
+        grant('')
+        return warn('工具版本或授权范围已变化，请重新选择工具并核对本单。')
+      }
+    }
     const op = rework ? 'rework' : continuedFrom ? 'continue' : 'submit'
     send({ ...order, approved: true, op }, () => {
       pick(id)
@@ -1140,7 +1177,7 @@ export function HarnessDesk({
         {registry.length === 0 && (
           <p>
             暂无扩展。请先在「技能市场」安装并授权技能或 MCP
-            工具，或在「插件中心」启用允许转交结果的插件。
+            工具，或在「插件中心」启用允许转交结果的插件并分配给员工。
           </p>
         )}
         {registry.map((g) => (

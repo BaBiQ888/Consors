@@ -1,3 +1,4 @@
+import { validToolAudit } from '../domain/tool-audit.mjs'
 import { code, pruneRoster, validExperienceRefs, validMemoryRefs } from '../domain/orders.mjs'
 import { checkDeliveries } from '../domain/delivery-review.mjs'
 import { checkContinuations } from '../domain/continuation.mjs'
@@ -69,6 +70,7 @@ function validate(key, state, superseded, wasRemoved) {
   const owners = new Map(state.sessions.map((s) => [s.owner, s.id]))
   for (const t of state.tasks) {
     check(phases.has(t.phase) && ['model', 'local'].includes(t.engine) && Array.isArray(t.history))
+    check(t.history.every(validToolAudit))
     if (t.session !== undefined) check(owners.get(t.owner) === t.session)
     if (t.origin !== undefined)
       check(

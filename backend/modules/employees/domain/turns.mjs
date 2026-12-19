@@ -88,10 +88,13 @@ export function stopTree(state, roots, charge) {
       uncertain(task)
     } else if (task.phase === 'running' && task.pending.external) uncertain(task)
     else {
+      const approval = task.phase === 'approval' && task.pending
+        ? { name: task.pending.name, call: task.pending.id }
+        : {}
       task.phase = 'stopped'
       task.result = '已停止本次任务。'
       delete task.pending
-      event(task, 'stopped', task.result)
+      event(task, 'stopped', task.result, approval)
     }
   }
 }

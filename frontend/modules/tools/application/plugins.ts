@@ -16,29 +16,48 @@ export function transform55(text: string): string {
   return runPlugin(bundled, text).text
 }
 
-type Entry = { plugin: Plugin; status: 'enabled' | 'disabled' | 'revoked' }
+type Entry = {
+  plugin: Plugin
+  status: 'enabled' | 'disabled' | 'revoked'
+  owners: string[] | 'legacy'
+  previous?: Plugin
+}
+type Review = '安装' | '升级' | '已安装' | '重新授权' | '回退'
 export type Change55 = 'disable' | 'enable' | 'revoke' | 'remove'
 export const status55 = { enabled: '已启用', disabled: '已停用', revoked: '已撤权' }
 export const permissions55: Record<Permission, string> = {
-  'selection.read': '每次同意后读取本页选定文本',
-  'result.transfer': '允许手动转交结果至 M56',
+  'selection.read': '读取本次同意的文本或工作单上获准的资料',
+  'result.transfer': '可转交结果至工作流，或由获准员工在本单使用',
   'result.download': '允许手动下载结果文本',
 }
 export const key55 = (company: string) => 'consors:plugins:v1:' + company
 const maxItems = 24
+const maxStorage = 500000
+
+function validOwners(ids: unknown): ids is string[] {
+  return (
+    Array.isArray(ids) &&
+    ids.length <= 64 &&
+    ids.length === new Set(ids).size &&
+    [...ids].every((id) => typeof id === 'string' && /^[a-zA-Z0-9]{1,64}$/.test(id))
+  )
+}
 
 function restore(raw: string | null): Entry[] {
   if (raw === null) return []
   try {
-    if (raw.length > 500000) throw Error()
-    const { revision, items } = JSON.parse(raw)
+    if (raw.length > maxStorage) throw Error()
+    const record = JSON.parse(raw)
+    const { revision, items } = record
     if (
+      Object.keys(record).length !== 2 ||
       typeof revision !== 'string' ||
-      !/^[a-z0-9]{1,64}$/.test(revision) ||
+      !/^(?:2\.)?[a-z0-9]{1,64}$/.test(revision) ||
       !Array.isArray(items) ||
       items.length > maxItems
     )
       throw Error()
+    const legacy = !revision.startsWith('2.')
     const ids = new Set<string>()
     return items.map((item) => {
       const plugin = definePlugin(item.plugin)
@@ -48,8 +67,23 @@ function restore(raw: string | null): Entry[] {
         !Object.hasOwn(status55, item.status)
       )
         throw Error()
+      const previous = Object.hasOwn(item, 'previous') ? definePlugin(item.previous) : undefined
+      if (
+        Object.keys(item).length !== (legacy ? 2 : previous ? 4 : 3) ||
+        (previous &&
+          (previous.id !== plugin.id || compareVersion(previous.version, plugin.version) >= 0))
+      )
+        throw Error()
+      const eligible = item.status !== 'revoked' && plugin.permissions.includes('result.transfer')
+      const owners = legacy ? (eligible ? 'legacy' : []) : item.owners
+      if (
+        !(owners === 'legacy' || validOwners(owners)) ||
+        (!eligible && owners.length) ||
+        (previous && owners === 'legacy')
+      )
+        throw Error()
       ids.add(plugin.id)
-      return { plugin, status: item.status }
+      return { plugin, status: item.status, owners, previous }
     })
   } catch {
     throw Error('插件记录损坏，已阻止加载。请检查本机备份。')
@@ -84,14 +118,38 @@ export function open55(
     return entry
   }
   function save(next: Entry[]) {
-    fresh()
     if (next.length > maxItems) throw Error('每家公司最多安装 24 个插件。')
+    // Older clients must reject this revision instead of granting the tool
+    // to every employee when they encounter the new allow-list.
+    const value = JSON.stringify({ revision: '2.' + uid(), items: next })
+    if (value.length > maxStorage) throw Error('插件与回退记录过多，请先卸载不用的插件。')
+    fresh()
     try {
-      storage.setItem(key, JSON.stringify({ revision: uid(), items: next }))
+      storage.setItem(key, value)
       if (typeof window !== 'undefined' && storage === window.localStorage)
         window.dispatchEvent(new Event('consors:plugin-change'))
     } catch {
       throw Error('插件状态未保存，请检查本机存储空间和浏览器权限。')
+    }
+  }
+  function review(mode: Review, plugin: Plugin, old?: Entry) {
+    return {
+      mode,
+      plugin: definePlugin(plugin),
+      previous: old?.plugin.version,
+      added: plugin.permissions.filter((p) => !old?.plugin.permissions.includes(p)),
+      removed: old?.plugin.permissions.filter((p) => !plugin.permissions.includes(p)) ?? [],
+      confirm(approved: boolean) {
+        fresh()
+        if (mode === '已安装') return plugin.id
+        if (approved !== true) throw Error('请先同意本版权限。')
+        const previous = mode === '升级' ? old?.plugin : mode === '重新授权' ? old?.previous : undefined
+        save([
+          ...entries.filter((item) => item !== old),
+          { plugin, status: 'enabled', owners: [], previous },
+        ])
+        return plugin.id
+      },
     }
   }
   function inspect(source: string) {
@@ -103,19 +161,20 @@ export function open55(
     if (old && !diff && formatPlugin(old.plugin) !== formatPlugin(plugin))
       throw Error('同版本内容不同，请提升版本后重新检查。')
     const mode = !old ? '安装' : diff ? '升级' : old.status === 'revoked' ? '重新授权' : '已安装'
-    return {
-      mode,
-      plugin: definePlugin(plugin),
-      previous: old?.plugin.version,
-      added: plugin.permissions.filter((p) => !old?.plugin.permissions.includes(p)),
-      confirm(approved: boolean) {
-        fresh()
-        if (mode === '已安装') return plugin.id
-        if (approved !== true) throw Error('请先同意本版权限。')
-        save([...entries.filter((item) => item !== old), { plugin, status: 'enabled' }])
-        return plugin.id
-      },
-    }
+    return review(mode, plugin, old)
+  }
+  function rollback(id: string) {
+    const current = get(id)
+    if (!current.previous) throw Error('没有可回退的版本。')
+    return review('回退', current.previous, current)
+  }
+  function setOwners(id: string, owners: string[], roster: string[]) {
+    const current = get(id)
+    if (current.status !== 'enabled' || !current.plugin.permissions.includes('result.transfer'))
+      throw Error('仅已启用且允许转交结果的插件可分配给员工。')
+    if (!validOwners(roster) || !validOwners(owners) || owners.some((id) => !roster.includes(id)))
+      throw Error('员工名单无效，请核对当前公司的在职员工。')
+    save(entries.map((item) => (item === current ? { ...item, owners: [...owners] } : item)))
   }
   function change(id: string, action: Change55) {
     const current = get(id)
@@ -129,7 +188,8 @@ export function open55(
             ? 'enabled'
             : undefined
     if (!status) throw Error('无法切换当前状态。撤销授权后需重新检查并授权。')
-    save(entries.map((item) => (item === current ? { ...item, status } : item)))
+    const owners = status === 'revoked' ? [] : current.owners
+    save(entries.map((item) => (item === current ? { ...item, status, owners } : item)))
   }
   function authorize(id: string, text: string, approved: boolean) {
     const { plugin, status } = get(id)
@@ -158,8 +218,15 @@ export function open55(
   }
 
   return {
-    entries: entries.map(({ plugin, status }) => ({ plugin: definePlugin(plugin), status })),
+    entries: entries.map(({ plugin, status, owners, previous }) => ({
+      plugin: definePlugin(plugin),
+      status,
+      owners: owners === 'legacy' ? undefined : [...owners],
+      previous: previous?.version,
+    })),
     inspect,
+    rollback,
+    setOwners,
     change,
     authorize,
     exportPlugin: (id: string) => formatPlugin(get(id).plugin),

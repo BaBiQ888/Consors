@@ -1,6 +1,10 @@
 # Consors 0.87 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M82 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M83 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M83 统一工具与插件生态
+
+[模块设计](../specs/083-m83/plan.md)连接[插件清单](architecture/tool-install.md)、[技能及 MCP 版本](architecture/tool-revisions.md)、[统一目录](architecture/tool-directory.md)、[外部传输](architecture/tool-transport.md)与[工具明细](architecture/tool-desk.md)。[运行时验证](architecture/tool-runtime.md)记录同一目标下的不同观察、员工授权与回执恢复。见[使用说明](M83.md)。
 
 ## M82 员工自主通信与协商
 

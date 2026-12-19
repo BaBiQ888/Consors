@@ -19,6 +19,14 @@ function terminal(name, description) {
   }
 }
 
+// Keep the wire schema portable. Only the platform assigns the prefix;
+// extension descriptions remain untrusted documentation after it.
+const risks = {
+  read: '只读',
+  guidance: '仅供参考',
+  collaboration: '协作或提议',
+  external: '外部操作，须逐次审批',
+}
 export function catalog(tools) {
   const entries = [
     ...tools,
@@ -28,7 +36,7 @@ export function catalog(tools) {
     terminal('help', '遇到阻塞，text 为需要负责人补充的具体内容。'),
   ]
   const seen = new Set()
-  return entries.map(({ name, description, parameters }) => {
+  return entries.map(({ name, description, parameters, contract }) => {
     if (
       typeof name !== 'string' ||
       !/^[A-Za-z0-9_-]{1,64}$/.test(name) ||
@@ -39,6 +47,8 @@ export function catalog(tools) {
     )
       throw Error('员工工具定义不完整或重名，请核对工具目录。')
     seen.add(name)
+    if (contract)
+      description = '〔' + risks[contract.risk] + ' · ' + contract.version + '〕' + description
     return { name, description, parameters }
   })
 }

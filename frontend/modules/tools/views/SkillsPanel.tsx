@@ -21,12 +21,15 @@ import {
   type LocalAdapter,
   connectorItem,
   fillSkill,
+  inspectRevision,
   install,
   localCatalog,
   parseSkill,
   plainPage,
   recordTool,
+  revisionChanges,
   runLocalTool,
+  sameTool,
   setGrant,
   uninstall,
   type Connector,
@@ -83,11 +86,19 @@ export default function M14(props: ModuleProps) {
   const [draft, setDraft] = useState<Draft>()
   const [tools, setTools] = useState<Record<string, Definition[]>>({})
   const [incoming, setIncoming] = useState<Definition>()
+  const [review, setReview] = useState<ReturnType<typeof inspectRevision>>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
-  const grant = installed.find((g) => g.item.id === selection.id)
+  const candidate =
+    (tab === 'store' && selection.type === 'skill') ||
+    (tab === 'connect' && selection.type === 'mcp')
+  const match = candidate
+    ? installed.find((g) => sameTool(g.item, selection))
+    : installed.find((g) => g.item.id === selection.id)
+  const update = candidate && match && revisionChanges(match.item, selection).length ? match : undefined
+  const grant = update ? undefined : match
   const item = grant?.item || selection
   const owners = grant?.issuer === c.id ? grant.owners : []
   const [remove, setRemove] = useState(false)
@@ -105,9 +116,35 @@ export default function M14(props: ModuleProps) {
   )
   function show(v: Definition) {
     setDraft(undefined)
+    setReview(undefined)
     select(v)
     setError('')
     setRemove(false)
+  }
+  function inspect(id: string, next?: Definition) {
+    try {
+      setReview(inspectRevision(c, id, next))
+      setRemove(false)
+      setError('')
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+  function confirmRevision() {
+    if (!review) return
+    if (props.canWrite && !props.canWrite()) {
+      setReview(undefined)
+      setError('存档已有更新，请重新载入后核对版本。')
+      return
+    }
+    if (mutate((live) => review.confirm(live, true), '工具已' + review.action + '，请重新分配权限')) {
+      setIncoming(undefined)
+      setTab('mine')
+      show(review.after)
+    } else {
+      setReview(undefined)
+      setError('未保存变更，请核对当前版本、员工名单与存储空间。')
+    }
   }
   function switchTab(next: typeof tab) {
     setTab(next)
@@ -115,6 +152,8 @@ export default function M14(props: ModuleProps) {
   }
   async function discover(connector?: Connector) {
     if (request.current) return
+    // A failed refresh must not leave a previously discovered tool installable.
+    if (tab === 'connect') show(localCatalog[0])
     const ctrl = new AbortController()
     request.current = ctrl
     setPending(true)
@@ -159,14 +198,15 @@ export default function M14(props: ModuleProps) {
   }
   const button = (v: Definition) => {
     const Icon = icons[v.id] || icons[v.type] || Wrench
-    const added = installed.find((x) => x.item.id === v.id)
+    const added = installed.find((x) => sameTool(x.item, v))
+    const changed = added && revisionChanges(added.item, v).length > 0
     const count =
       added?.issuer === c.id ? c.staff.filter((s) => added.owners.includes(s.id)).length : 0
     return (
       <button
         key={v.id}
         className="m14-choice"
-        aria-pressed={item.id === v.id}
+        aria-pressed={selection.id === v.id}
         disabled={locked}
         onClick={() => show(v)}
       >
@@ -174,7 +214,7 @@ export default function M14(props: ModuleProps) {
         <span>
           <b>{v.name}</b>
           <small>
-            {tags[v.type]} · {added ? '已安装 · ' + count + ' 人' : '待安装'}
+            {tags[v.type]} · {changed ? '可更新' : added ? '已安装 · ' + count + ' 人' : '待安装'}
           </small>
         </span>
         <ChevronRight size={15} />
@@ -277,7 +317,43 @@ export default function M14(props: ModuleProps) {
             </>
           )}
         </div>
-        {tab === 'connect' && (item.type === 'local' || item.type === 'skill') ? (
+        {review ? (
+          <section className="ws-card ws-stack" aria-label="工具版本核对">
+            <h3>{review.action}「{review.before.name}」</h3>
+            <strong>变更内容 · {review.changes.join('、')}</strong>
+            <div className="m14-versions">
+              {[review.before, review.after].map((v, index) => (
+                <div className="ws-stack" key={index}>
+                  <b>{index === 0 ? '当前版本' : review.action + '后'}</b>
+                  <p>{v.about}</p>
+                  {v.type === 'skill' && <pre tabIndex={0}>{v.body}</pre>}
+                  {v.type === 'mcp' && (
+                    <>
+                      <small>连接 {v.connector} · 配置标识 {v.key.slice(0, 12)}</small>
+                      <pre tabIndex={0}>{v.schema}</pre>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p role="status" className="m14-warn">
+              将收回所有员工对此工具的权限，请重新分配。{review.action === '更新'
+                ? '仅保留当前版本供一次回退。'
+                : '回退后不再保留被替换的版本。'}
+              {review.after.type === 'mcp'
+                ? '只修改本机定义。调用前仍需核对当前服务、参数和本次授权。'
+                : '指令仅供参考，不能授予工具权限。'}
+            </p>
+            <div className="ws-row">
+              <button className="ws-primary" disabled={locked} onClick={confirmRevision}>
+                确认{review.action}并撤权
+              </button>
+              <button className="ws-btn" disabled={locked} onClick={() => setReview(undefined)}>
+                取消变更
+              </button>
+            </div>
+          </section>
+        ) : tab === 'connect' && (item.type === 'local' || item.type === 'skill') ? (
           <section className="ws-card ws-stack">
             <h3>让员工使用已配置的服务</h3>
             <p>读取本机配置后，选择网页、应用或 MCP 工具，安装并分配给员工。</p>
@@ -290,7 +366,15 @@ export default function M14(props: ModuleProps) {
           <section className="ws-card ws-stack" key={item.id}>
             <div className="ws-row m14-head">
               <h3>{item.name}</h3>
-              {!grant ? (
+              {update ? (
+                <button
+                  className="ws-primary"
+                  disabled={locked}
+                  onClick={() => inspect(update.item.id, selection)}
+                >
+                  核对更新
+                </button>
+              ) : !grant ? (
                 <button
                   className="ws-primary"
                   disabled={locked}
@@ -320,6 +404,11 @@ export default function M14(props: ModuleProps) {
                 </button>
               )}
             </div>
+            {grant?.previous && !remove && (
+              <button className="ws-btn" disabled={locked} onClick={() => inspect(item.id)}>
+                核对上一版
+              </button>
+            )}
             {remove && (
               <button className="ws-btn" onClick={() => setRemove(false)}>
                 保留技能
@@ -392,7 +481,7 @@ export default function M14(props: ModuleProps) {
                 {!owners.length && <small>点选员工后即可运行。再次点击可撤销。</small>}
                 {!!owners.length && (
                   <Workbench
-                    key={owners.join('/')}
+                    key={JSON.stringify([c.id, item, owners])}
                     {...props}
                     item={item}
                     adapter={local}
@@ -494,7 +583,9 @@ function Workbench({
   function save(ok: boolean, size: number, target: string) {
     return mutate((x) => {
       if (x.id !== c.id) throw Error('已切换公司')
-      authorize(x, owner, item.id)
+      const current = authorize(x, owner, item.id)
+      if (!sameTool(item, current) || revisionChanges(item, current).length)
+        throw Error('工具定义已变化，请核对外部回执。')
       recordTool(x, owner, item, target, ok, size)
     })
   }

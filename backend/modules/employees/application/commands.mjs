@@ -143,7 +143,7 @@ export function workOrders({
           const target = find(state, task.id)
           target.phase = 'stopped'
           target.result = '已人工核对并结束，未自动重发。'
-          event(target, 'resolved', target.result)
+          event(target, 'resolved', target.result, { call: d.call })
           delete target.pending
         })
       } else if (d.op === 'remove') {

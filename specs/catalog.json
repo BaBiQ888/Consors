@@ -2796,6 +2796,78 @@
         "A123",
         "A124"
       ]
+    },
+    "M83": {
+      "domain": "员工与决策",
+      "related": [
+        "M14",
+        "M32",
+        "M55",
+        "M68",
+        "M69",
+        "M70",
+        "M71",
+        "M72",
+        "M75",
+        "M76",
+        "M78",
+        "M79",
+        "M79.5",
+        "M80",
+        "M81",
+        "M82"
+      ],
+      "story": "我为员工安装或更新能力后，可以选择哪些人能在工作单中使用它。我能看到每次请求及风险，随时撤权，也能核对并回退到上一版。",
+      "boundary": "员工按目标与最新观察自主选择当前工具。平台派生版本、风险、参数约束和用量，复核员工和工作单权限。技能只提供指引，外部调用逐次确认，未知结果不重发。安装清单不执行第三方代码。",
+      "title": "统一工具与插件生态",
+      "folder": "specs/083-m83/",
+      "scope": "按人安装与逐单选用，统一目录与回执，版本回退和外部审批",
+      "state": "部分验证",
+      "files": [
+        "frontend/modules/tools/views/PluginsPanel.tsx",
+        "frontend/modules/tools/application/plugins.ts",
+        "frontend/modules/tools/views/SkillsPanel.tsx",
+        "shared/domain/tools/skills.ts",
+        "frontend/modules/employees/views/EntryConsent.tsx",
+        "frontend/modules/employees/views/HarnessDesk.tsx",
+        "frontend/modules/employees/hooks/harnessClient.ts",
+        "backend/modules/employees/runtime.mjs",
+        "backend/modules/employees/application/tools.mjs",
+        "backend/modules/employees/application/tool-directory.mjs",
+        "backend/modules/employees/domain/tool-contract.mjs",
+        "backend/modules/employees/domain/decision.mjs",
+        "backend/modules/employees/application/memory-tools.mjs",
+        "backend/modules/employees/application/planner.mjs",
+        "backend/modules/employees/application/scheduler.mjs",
+        "backend/modules/employees/adapters/mcp.mjs",
+        "backend/modules/tools/registry.mjs",
+        "backend/modules/employees/domain/turns.mjs",
+        "backend/modules/employees/application/commands.mjs",
+        "backend/modules/employees/domain/tool-audit.mjs",
+        "backend/modules/employees/application/recovery.mjs",
+        "frontend/modules/employees/hooks/toolActivity.ts",
+        "frontend/modules/employees/views/ToolActivity.tsx"
+      ],
+      "tests": [
+        "tests/tool-directory.test.mjs",
+        "tests/tool-runtime.test.mjs",
+        "tests/memory-tools.test.mjs",
+        "tests/experience-runtime.test.mjs",
+        "tests/rework-tools.test.mjs",
+        "tests/invitation-runtime.test.mjs",
+        "tests/tool-install.test.mjs",
+        "tests/tool-revisions.test.mjs",
+        "tests/entry-consent.test.mjs",
+        "tests/entry-team.test.mjs",
+        "tests/tool-transport.test.mjs",
+        "tests/tool-desk.test.mjs",
+        "tests/postgres.test.mjs"
+      ],
+      "criteria": [
+        "A125",
+        "A126",
+        "A127"
+      ]
     }
   },
   "evidence": {
@@ -3914,6 +3986,33 @@
       "gap": "真实供应商计费、原生 PostgreSQL 多进程故障和长期负载仍待验证",
       "scenario": "时限、恢复和跨入口进度",
       "condition": "邀请超时、撤权、迟到回信及重启不重复执行或计费。已发未知回执由用户核账。原入口、员工后台和统一状态可追溯。验证双库恢复及真实供应商故障"
+    },
+    "A125": {
+      "file": "M83-M83.md",
+      "id": "M83",
+      "state": "本机通过",
+      "proof": "[替换测试](../../tests/tool-directory.test.mjs)、[决策与工具回执](../../tests/tool-runtime.test.mjs)验证注册、同名冲突、员工隔离、技能无法扩权及按观察改变决策。",
+      "gap": "两种进程内提供方与受控响应，真实模型选择质量另验",
+      "scenario": "统一目录与决策",
+      "condition": "内置、插件、技能、MCP、记忆及协作按工作和员工授权动态注册。统一版本、参数、风险、调用记录和失败语义。同名冲突拒绝，替换提供方共用契约验证，技能不能改变权限"
+    },
+    "A126": {
+      "file": "M83-M83.md",
+      "id": "M83",
+      "state": "本机通过",
+      "proof": "[插件中心](../../tests/tool-install.test.mjs)、[技能市场](../../tests/tool-revisions.test.mjs)、[原入口](../../tests/entry-consent.test.mjs)和[团队派工](../../tests/entry-team.test.mjs)验证安装、按人授权、更新、回退、停用与旧选择清除。",
+      "gap": "跨页使用合成事件，真实浏览器并发与配额仍需复验",
+      "scenario": "安装、更新与回退",
+      "condition": "明确安装范围，按人缩小权限，更新和回退后重新授权。原入口和员工后台均拒绝旧勾选，停用后下一单不再提供。已记录的工作保留可核对的调用版本和用量"
+    },
+    "A127": {
+      "file": "M83-M83.md",
+      "id": "M83",
+      "state": "部分验证",
+      "proof": "[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。",
+      "gap": "外部供应商实账、原生 PostgreSQL 多进程故障和长期资源占用另测",
+      "scenario": "外部操作与恢复",
+      "condition": "每次外部操作单独核对参数、目的地与凭据。发送前和返回时复查。超时、撤权、目录冲突、输出截断与重启均可追溯。已发未知回执不重发，核对外部服务及双库恢复"
     }
   }
 }

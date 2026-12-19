@@ -74,6 +74,7 @@ const params = (properties = {}) => ({
 })
 function entry(g) {
   const { item, kind } = g
+  const name = toolName69(g)
   const description =
     kind === 'plugin'
       ? '在本任务原文上运行本地插件「' + item.name + '」' + item.version + '，返回匹配原句。'
@@ -81,7 +82,8 @@ function entry(g) {
         ? '加载技能「' + item.name + '」的工作指引。' + item.about
         : '调用需逐次确认的 MCP 工具「' + item.tool + '」。' + item.about
   return {
-    name: toolName69(g),
+    name,
+    version: kind === 'plugin' ? item.version : 'def-' + name.slice(-16),
     description,
     kind,
     parameters: kind === 'mcp' ? mcpSchema(item) : params(),

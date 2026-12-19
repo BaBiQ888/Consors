@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   continuationBlocker,
   deliveryBlocker,
@@ -26,6 +26,15 @@ export const phases68 = {
 }
 export type Session68 = Omit<EmployeeSession, 'lastKind'> & { lastKind?: string }
 export type Event68 = {
+  audit?: {
+    family: string
+    version: string
+    risk: string
+    approval: string
+    code: string
+    bytes: number
+    truncated: boolean
+  }
   at: number
   call?: string
   type: string
@@ -289,14 +298,37 @@ export function imported69(c: Company) {
     .entries.filter(
       (e) => e.status === 'enabled' && e.plugin.permissions.includes('result.transfer'),
     )
-    .map(({ plugin }) => ({
+    .map(({ plugin, owners }) => ({
       kind: 'plugin' as const,
       id: 'plugin:' + plugin.id,
       item: plugin,
-      owners: staff,
+      // Legacy installations let the user pick any active employee on each
+      // order. An explicitly empty list on a newer installation grants nobody.
+      owners: owners === undefined ? staff : staff.filter((id) => owners.includes(id)),
       about: 'v' + plugin.version + ' · 对本单原文执行本地文本处理，结果交给员工。',
     }))
-  return [...m14, ...plugins]
+  return [...m14, ...plugins.filter((g) => g.owners.length > 0)]
+}
+// Only for in-memory comparison. Definition text never enters a DOM key.
+export function toolSelectionKey(tools: ReturnType<typeof imported69>) {
+  return JSON.stringify(tools.map(({ id, owners, item }) => [id, owners, item]))
+}
+
+export function useToolRevision(company: string) {
+  const [revision, update] = useState(0)
+  useEffect(() => {
+    const changed = () => update((n) => n + 1)
+    const storage = (e: StorageEvent) => {
+      if (!e.key || e.key === key55(company)) changed()
+    }
+    window.addEventListener('storage', storage)
+    window.addEventListener('consors:plugin-change', changed)
+    return () => {
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('consors:plugin-change', changed)
+    }
+  }, [company])
+  return revision
 }
 export const marker68 = (company: string) => 'consors:harness:v1:' + company
 async function hash(value: unknown) {

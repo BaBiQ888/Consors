@@ -421,9 +421,35 @@
   overflow: auto;
   font-size: 13px;
 }
-.hr-invites :is(summary, pre):focus-visible {
+.hr-invites :is(summary, pre):focus-visible,
+.hr-tool-activity summary:focus-visible {
   outline: 2px solid #315d4b;
   outline-offset: 3px;
+}
+
+.hr-tool-activity {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.hr-tool-activity ol {
+  padding: 0;
+  list-style: none;
+}
+.hr-tool-activity li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #dce5db;
+}
+.hr-tool-activity .hr-tag.returned {
+  color: #345921;
+  background: #ecf4d9;
+}
+.hr-tool-activity .hr-tag:is(.failed, .invalid, .rejected, .unconfirmed) {
+  color: #853922;
+  background: #ffe5db;
+}
+.hr-tool-activity strong {
+  color: #824822;
 }
 
 .hr-status,

@@ -5,7 +5,7 @@ import { uid } from '../../../../shared/domain/office/journal'
 import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
-import { marker68 } from '../hooks/harnessClient'
+import { marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
 import { readEntry, supportsEntries } from '../hooks/entryClient'
 import {
   clearPending,
@@ -90,6 +90,15 @@ function Consent(props: Props & { scope: string }) {
     // Never use a fallback roster after a plugin or employee record fails validation.
   }
   const { candidates = [], employees = [], routes = [], grants = [], tools = [] } = roster ?? {}
+  const revision = useToolRevision(c.id)
+  const definitions = toolSelectionKey(tools)
+  // A reinstalled grant can keep its public id. Forget previous ticks even
+  // if an administrator later selects the very same person again.
+  useLayoutEffect(() => {
+    if (schedule) return
+    permit((prior) => (prior.length ? [] : prior))
+    sign(undefined)
+  }, [revision, definitions, !!schedule])
   const eligible = employees.length === selected.length && routes.every((route) => !!route.alias)
   const { sessions, error, refresh } = useEntrySessions(c.id, selected, !pending && eligible)
   const preferences = employees.map(({ id }) => ({
@@ -317,6 +326,7 @@ function Consent(props: Props & { scope: string }) {
           {!!tools.length && (
             <details>
               <summary>选用扩展工具 · 已选 {grants.length} 项</summary>
+              <small>只为勾选的员工开放本单工具。技能仅提供指引，MCP 每次调用都需要你确认。</small>
               {tools.map((g) => (
                 <div key={g.id} className="ws-stack">
                   <strong>

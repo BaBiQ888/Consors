@@ -42,3 +42,28 @@
   max-height: 350px;
   overflow-y: auto;
 }
+.m55 .m55-access {
+  border-block: 1px solid #d9e5d3;
+  padding-block: 10px;
+  font-size: 14px;
+}
+.m55 .m55-access summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.m55 .m55-access fieldset {
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d9e5d3;
+  border-radius: 8px;
+}
+.m55 .m55-access label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
