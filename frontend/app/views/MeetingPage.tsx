@@ -6,6 +6,7 @@ import { runStatus } from '../../modules/platform/application/duty'
 import { type ShellState } from '../hooks/useShell'
 
 export function MeetingPage({
+  showProjectBudget,
   askProject,
   c,
   enterProject,
@@ -22,6 +23,7 @@ export function MeetingPage({
   updateProject,
 }: Pick<
   ShellState,
+  | 'showProjectBudget'
   | 'askProject'
   | 'c'
   | 'enterProject'
@@ -40,7 +42,7 @@ export function MeetingPage({
   const goal = page === 'room' && c.goalProjects?.find((p) => p.id === projectId)
   const meetings = c.m16?.meetings ?? []
   if (goal) return (
-    <GoalProjectRoom key={goal.id} p={goal} c={c} mutate={mutate} openTask={taskPage} />
+    <GoalProjectRoom openBudget={() => showProjectBudget(goal.id)} key={goal.id} p={goal} c={c} mutate={mutate} openTask={taskPage} />
   )
   return (
     <>

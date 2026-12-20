@@ -94,7 +94,8 @@
         "frontend/app/hooks/useCompanies.ts",
         "frontend/modules/projects/views/GoalProject.tsx",
         "frontend/app/views/MeetingPage.tsx",
-        "frontend/modules/employees/views/EntryWork.tsx"
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "frontend/modules/projects/views/GoalManagement.tsx"
       ],
       "tests": [
         "tests/project.test.mjs",
@@ -167,6 +168,8 @@
         "frontend/modules/platform/application/duty.ts",
         "frontend/modules/platform/views/Briefing.tsx",
         "shared/application/execution.ts",
+        "shared/contracts/work-status.ts",
+        "backend/src/modules/employees/adapters/models.ts",
         "shared/application/duty.ts",
         "shared/application/dispatch.ts",
         "backend/src/modules/workforce/application/duty.ts",

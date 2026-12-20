@@ -1,7 +1,7 @@
 import type { Employee, Engine, Experience, Grant, Memory, RootTask, WorkState } from './types.ts'
 import { check, code, text } from './validation.ts'
 import { hash as digest, sessionOf, ended, enabled } from './turns.ts'
-import { validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
+import { entryBudgetTarget, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
 import { isMemoryToken } from '../../../../../shared/contracts/memory.ts'
 import { exact, object } from './schema.ts'
 import { linkDelivery, priorDelivery, reworkFields } from './delivery-review.ts'
@@ -96,6 +96,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
   if (memories !== undefined)
     check(validMemoryRefs(s, team, engine, memories), '请核对长期记忆授权与员工会话。')
   const rework = reworkFields(d)
+  check(d.goalBudget === undefined, '项目预算由原工作单确定。')
   check(d.continuedBy === undefined, '后续工作单编号由服务记录。')
   if (d.op === 'continue')
     check(code(continuedFrom) && origin === undefined, '请核对原求助工作单。')
@@ -202,6 +203,11 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
       )
     }
   }
+  // Follow-ups have new permissions and no entry write-back. Keep just
+  // the original accounting key, even when the predecessor is later removed.
+  const previous = prior || delivery
+  const goalBudget = previous ? previous.goalBudget ??
+    (previous.origin?.kind === 'team' ? entryBudgetTarget(previous.origin) : undefined) : undefined
   if (prior) prior.continuedBy = id
   s.employees = [...s.employees.filter((e) => !team.includes(e.id)), ...members]
   const now = Date.now()
@@ -225,6 +231,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
     ...(experience ? { experience } : {}),
     ...(memories ? { memories } : {}),
     ...(origin ? { origin } : {}),
+    ...(goalBudget ? { goalBudget } : {}),
     ...(continuedFrom ? { continuedFrom } : {}),
     fingerprint,
     phase: 'queued',

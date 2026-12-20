@@ -70,7 +70,8 @@ export function employeeActions({
   function jumpFromBrief(target: string) {
     close()
     const p = c.projects?.find((p) => p.id === target)
-    if (c.m16?.meetings.some((m) => m.id === target)) operate(16)
+    if (c.goalProjects?.some((project) => project.id === target)) enterProject(target)
+    else if (c.m16?.meetings.some((m) => m.id === target)) operate(16)
     else if (c.tasks.some((t) => t.id === target)) taskPage(target)
     else if (!p) operate(13)
     else {

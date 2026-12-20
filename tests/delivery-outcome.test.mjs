@@ -128,3 +128,41 @@ test('M71 升级前排队单沿用原协议，重启后新订单继续要求声�
   assert.equal((await f.wait('newer')).phase, 'help')
   assert.equal(f.ledger().totals.used, 2)
 })
+
+test('M5 目标项目跨单、补料和返工共用项目上限，普通团队仍按单记账', async (t) => {
+  const target = 'goal-venue'
+  const f = office(t, () => f.requests.length === 1
+    ? call('help', { text: '请补充报名时间' })
+    : call('finish', { text: '周五报名。' }))
+  const project = { ...submit('project'), origin: { ...origin, kind: 'team', id: target } }
+  const check = () => f.request({ op: 'entry', origin: { kind: 'team', id: target }, projectCheck: true })
+  const cap = (calls) => f.ledger({ action: 'limit', target, calls, usd: null })
+  cap(2)
+  await f.request(project)
+  assert.equal((await f.wait('project')).phase, 'help')
+  assert.deepEqual((await check()).outstanding, [{ id: 'project', owner: 'lin', state: 'help' }])
+  assert.equal(f.ledger().jobs[0].target, target)
+  const follow = { ...submit('second'), op: 'continue', origin: undefined, continuedFrom: 'project', source: '周五确认。' }
+  await f.request(follow)
+  const draft = await f.wait('second')
+  assert.equal(draft.phase, 'done')
+  assert.deepEqual((await check()).outstanding, [{ id: 'second', owner: 'lin', state: 'review' }])
+  assert.equal(f.ledger().jobs.filter((r) => r.target === target).length, 2)
+  f.close()
+  f.open()
+  const redo = { ...submit('redo'), origin: undefined, source: '', op: 'rework', reworkOf: draft.id,
+    deliveryVersion: draft.deliveryVersion, feedback: '补充时间' }
+  await f.request(redo)
+  assert.equal((await f.wait('redo')).phase, 'help')
+  await f.request({ ...project, id: 'blocked' })
+  assert.equal((await f.wait('blocked')).phase, 'help')
+  assert.equal(f.requests.length, 2)
+  await f.request({ ...submit('other'), origin: { ...project.origin, id: 'team' } })
+  assert.equal((await f.wait('other')).phase, 'done')
+  assert.equal(f.ledger().jobs.find((r) => r.target === 'other').owner, 'lin')
+  cap(3)
+  await f.request({ ...project, id: 'new' })
+  assert.equal((await f.wait('new')).phase, 'done')
+  assert.equal(f.ledger().jobs.filter((r) => r.target === target).length, 3)
+  await assert.rejects(f.request({ ...submit('fake'), goalBudget: target }))
+})

@@ -175,6 +175,7 @@ export interface WorkTask {
   draftRead?: { call: string; text: string }
   deliveryVersion?: string
   origin?: WorkOrigin
+  goalBudget?: string
   openVersion?: 1
   outcomeVersion?: 1
   parallelReviews?: boolean

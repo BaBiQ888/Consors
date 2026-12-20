@@ -10,6 +10,8 @@
 
 ## 数据与接口
 
+[来源规则](../../shared/contracts/work-status.ts)把带版本的目标项目映射到项目编号，普通团队保留根单额度。[模型调用](../../backend/src/modules/employees/adapters/models.ts)按根单归集协作费用。补料、返工由服务继承目标项目预算编号，恢复时核对来源，不继承原单写回权限。历史费用不迁移。见[项目预算复验](../../docs/acceptance/goal-projects.md)。
+
 [回执对账](../../shared/application/duty.ts) 核对命令与尝试标识，再交给[结果合并](../../shared/application/dispatch.ts)。浏览器只负责凭据、提交、查询和通知。
 
 [backend/src/modules/workforce/application/duty.ts](../../backend/src/modules/workforce/application/duty.ts) 的 `openDuty` 使用 SQLite 保存任务、回执和检查点。`Ticket` 描述授权输入，`Checkpoint` 保留设计前已完成的正文。公司端保存待收编号和待确认列表，`reconcile` 核对目标与尝试编号后合并结果。

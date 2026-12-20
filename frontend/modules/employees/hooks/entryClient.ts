@@ -61,6 +61,7 @@ export type EntryItem = EntryResult & {
   truncated?: true
 }
 export type EntryPage = {
+  projectBudget?: string
   version: 1
   revision: string
   items: EntryItem[]
@@ -233,7 +234,21 @@ export async function readEntry(
     throw Error(invalid)
   const items = page.items.map((item: EntryItem) => project(item, origin, id))
   if (new Set(items.map((item: EntryItem) => item.id)).size !== items.length) throw Error(invalid)
-  return { version: 1, revision, items, more: page.more }
+  return { version: 1, revision, items, more: page.more,
+    ...(page.projectBudget === source && kind === 'team' ? { projectBudget: source } : {}) }
+}
+
+type Outstanding = { id: string; owner: string; state: 'active' | 'review' | 'help' }
+export async function checkGoalProject(company: string, id: string, signal: AbortSignal) {
+  const result = await callHarness(company, { op: 'entry', origin: { kind: 'team', id }, projectCheck: true },
+    AbortSignal.any([signal, AbortSignal.timeout(10000)]))
+  signal.throwIfAborted()
+  const rows: Outstanding[] = result?.outstanding
+  if (result?.version !== 1 || result.projectBudget !== id || !token(result.revision) ||
+      !Array.isArray(rows) || rows.length > 32 || !rows.every((row) => row && identifier(row.id) &&
+        identifier(row.owner) && ['active', 'review', 'help'].includes(row.state)) ||
+      new Set(rows.map((row) => row.id)).size !== rows.length) throw Error(invalid)
+  return { rows, revision: String(result.revision) }
 }
 
 export async function updateEntry(

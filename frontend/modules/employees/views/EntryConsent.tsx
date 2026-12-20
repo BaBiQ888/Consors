@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { entryBudgetTarget } from '../../../../shared/contracts/work-status'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import type { Company } from '../../../../shared/domain/office/model'
 import { uid } from '../../../../shared/domain/office/journal'
@@ -8,6 +9,10 @@ import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
 import { marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
+import { useMemoryIndex } from '../hooks/useMemoryIndex'
+import type { ExperienceGrant } from '../hooks/useExperience'
+import { ExperienceChoice } from './ExperienceDesk'
+import { MemoryChoice } from './MemoryChoice'
 import { readEntry, supportsEntries } from '../hooks/entryClient'
 import {
   clearPending,
@@ -114,6 +119,24 @@ function Consent(props: Props & { scope: string }) {
     owner: id,
     text: sessions?.find((s) => s.owner === id)?.preference || '',
   }))
+  const readers = schedule ? [] : (sessions ?? []).filter((s) =>
+    typeof s.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s.id))
+  const readScope = JSON.stringify([scope, id, origin.version, props.goal, material, selected, routes,
+    readers.map((s) => [s.owner, s.id])])
+  const [access, setAccess] = useState<{ scope: string; experience: ExperienceGrant[] }>()
+  const reviewing = !!readers.length && access?.scope === readScope
+  const experience = reviewing ? access.experience : []
+  const names = (worker: string) => employees.find((e) => e.id === worker)?.name || worker
+  const memory = useMemoryIndex({
+    company: c.id, draftKey: readScope, scope, cycle: 0, enabled: reviewing, optIn: true,
+    members: readers.map((s) => ({ owner: s.owner, session: s.id })),
+  })
+  useLayoutEffect(() => {
+    if (access && !reviewing) {
+      setAccess(undefined)
+      sign(undefined)
+    }
+  }, [access, reviewing])
   const order: EntryOrder = {
     id,
     engine: 'model',
@@ -123,6 +146,8 @@ function Consent(props: Props & { scope: string }) {
     limit: autonomousTurnLimit,
     source,
     grants,
+    ...(memory.grants.length ? { memories: memory.grants } : {}),
+    ...(experience.length ? { experience } : {}),
     preferences,
     routes,
     origin,
@@ -131,6 +156,7 @@ function Consent(props: Props & { scope: string }) {
   const signature = JSON.stringify([order, schedule?.summary])
   function problem() {
     if (blocked) return blocked
+    if (memory.issue) return memory.issue
     if (!roster) return '请先核对员工配置和插件目录。'
     if (!schedule && !origin.version) return '工作来源尚未核对。'
     if (employees.length !== selected.length) return '员工已离岗、停用或不在本单范围内。'
@@ -143,9 +169,8 @@ function Consent(props: Props & { scope: string }) {
     if (grants.length > 16) return '每单最多选择 16 项工具。'
     const dependencyIssue = pluginSelectionIssue(grants)
     if (dependencyIssue) return dependencyIssue
-    const target = ['chat', 'meeting', 'revision', 'schedule'].includes(origin.kind)
-      ? origin.id
-      : undefined
+    // A new schedule already has a budget key before the server issues its version.
+    const target = schedule ? origin.id : entryBudgetTarget(origin)
     if (!remaining(c, target)) return '本单模型额度不足，请在秘书简报核对公司及项目预算。'
     return ''
   }
@@ -333,6 +358,32 @@ function Consent(props: Props & { scope: string }) {
               {preferences[i].text && <small>已确认偏好 · {preferences[i].text}</small>}
             </div>
           ))}
+          {!!readers.length && (
+            <label>
+              <input type="checkbox" aria-label="选择本单记忆和经验" checked={reviewing} disabled={busy}
+                onChange={(e) => {
+                  sign(undefined)
+                  setAccess(e.target.checked ? { scope: readScope, experience: [] } : undefined)
+                }} />
+              选择本单记忆和经验
+            </label>
+          )}
+          {reviewing && (
+            <div className="ws-stack">
+              <MemoryChoice index={memory} names={names} busy={busy} onChange={() => sign(undefined)} />
+              <small>每人可另选一条已确认经验，内容可能发给本人的模型。更换参与人后需重新选择。</small>
+              {readers.map((s) => (
+                <ExperienceChoice key={s.id} company={c.id} session={s} name={names(s.owner)} busy={busy}
+                  value={experience.find((g) => g.owner === s.owner)?.id || ''}
+                  choose={(value) => {
+                    sign(undefined)
+                    const next = experience.filter((g) => g.owner !== s.owner)
+                    if (value) next.push({ owner: s.owner, session: s.id, id: value })
+                    setAccess({ scope: readScope, experience: next })
+                  }} />
+              ))}
+            </div>
+          )}
           {!!tools.length && (
             <details open={tools.some((g) => g.kind === 'local')}>
               <summary>选用扩展工具 · 已选 {grants.length} 项</summary>
@@ -372,7 +423,9 @@ function Consent(props: Props & { scope: string }) {
           <small className="ws-muted">
             员工会根据进展自主执行，可能多次调用模型并产生费用。模型会收到目标、岗位说明、已确认偏好、获准工具和本单观察，
             可按需查阅本单资料{selected.length > 1 && '、委派或请求复核'}
-            。本单不附带长期记忆或其他会话记录。
+            。{memory.grants.length || experience.length
+              ? '仅允许本人按需查阅所选记忆或经验，不附带其他会话记录。'
+              : '本单不附带长期记忆或其他会话记录。'}
             {grants.some((g) => g.kind === 'mcp') && 'MCP 操作仍需逐次确认。'}
           </small>
           {issue && <p role="status">{issue}</p>}

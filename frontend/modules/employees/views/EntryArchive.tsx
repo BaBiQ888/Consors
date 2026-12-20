@@ -138,6 +138,7 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
         work,
       })
       project?.files.unshift(item.id)
+      project?.fileOwners?.unshift(item.owner)
       log(live, '已归档 · ' + title)
     }, '已另存到文件中心')
     if (!ok) throw Error('未能保存交付，请核对公司、员工和存档后重试。')

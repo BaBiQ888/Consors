@@ -1,7 +1,7 @@
 import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
-import { validWorkOrigin } from '../../../../shared/contracts/work-status'
+import { goalProjectId, validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { invalidateWork, listenForWork } from '../hooks/useWorkStatus'
 import { EntryConsent } from './EntryConsent'
 import { EntryFeedback } from './EntryFeedback'
@@ -209,7 +209,9 @@ function EntryBody(props: Props & { scope: string }) {
           officePartner={props.office?.partner}
           fixedGoal={!!props.office}
           blocked={
-            blocked || (version === '' ? '无法核对来源版本，请在安全的本机页面打开。' : undefined)
+            blocked || (origin.kind === 'team' && goalProjectId(origin.id) && page?.projectBudget !== origin.id
+              ? page ? '本机服务未支持目标项目预算，请更新后端后刷新。' : '正在核对项目预算支持…'
+              : undefined) || (version === '' ? '无法核对来源版本，请在安全的本机页面打开。' : undefined)
           }
           canWrite={canWrite}
           onSubmitted={(_id, reconciled) => {

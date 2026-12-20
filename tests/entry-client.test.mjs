@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom'
 import { renderPage } from '../shared/dist/contracts/session.js'
 import { load } from './load.mjs'
 
-const { readEntry, verifyAccepted, updateEntry, supportsEntries } = await load(
+const { readEntry, checkGoalProject, verifyAccepted, updateEntry, supportsEntries } = await load(
   'frontend/modules/employees/hooks/entryClient.ts',
 )
 const origin = { kind: 'meeting', id: 'meeting1', topic: 1, version: 'a'.repeat(64) }
@@ -134,4 +134,24 @@ test('M89 来源只接收当前异议计数，已取舍不再标为阻塞或同�
     ctx.reply = page({ ...item, dissent: { ...dissent, ...patch } })
     await assert.rejects(readEntry('office', origin), /不匹配/)
   }
+})
+
+test('M81 旧服务或错项目回执不提供预算能力，交接拒绝错单、重号和异常状态', async (t) => {
+  const ctx = browser(t)
+  const project = { kind: 'team', id: 'goal-library' }
+  const check = () => checkGoalProject('office', project.id, ctx.signal)
+  const empty = { version: 1, revision, items: [], more: false }
+  ctx.reply = empty
+  assert.equal((await readEntry('office', project)).projectBudget, undefined)
+  await assert.rejects(check(), /不匹配/)
+  ctx.reply = { ...empty, projectBudget: 'goal-other', outstanding: [] }
+  assert.equal((await readEntry('office', project)).projectBudget, undefined)
+  await assert.rejects(check(), /不匹配/)
+  const row = { id: 'work', owner: 'author', state: 'active' }
+  ctx.reply = { version: 1, revision, projectBudget: project.id, outstanding: [row, row] }
+  await assert.rejects(check(), /不匹配/)
+  ctx.reply.outstanding = [{ ...row, state: 'unknown' }]
+  await assert.rejects(check(), /不匹配/)
+  ctx.reply.outstanding = [row]
+  assert.deepEqual((await check()).rows, [row])
 })

@@ -261,6 +261,7 @@ export function ExperienceChoice({
         <span>本单经验 · {selected ? '仅授权本人' : '未授权'}</span>
         <button
           className="ws-btn"
+          type="button"
           disabled={pending || busy}
           onClick={() => {
             if (value) choose('')

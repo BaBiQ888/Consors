@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
 import { staffRecord } from '../../../../shared/domain/office/journal'
-import { startGoalProject, type GoalProject } from '../../../../shared/domain/collaboration/project'
+import { goalInstruction, goalProjectVersion, startGoalProject, type GoalProject } from '../../../../shared/domain/collaboration/project'
+import { remaining } from '../../platform/application/duty'
+import { GoalManagement, GoalTerms } from './GoalManagement'
 import { goalScope } from '../../employees/application/goalScope'
 import { readMaterial } from '../../employees/application/readMaterial'
 import { EntryArchive } from '../../employees/views/EntryArchive'
@@ -16,6 +18,8 @@ export function GoalProjectForm({
   const [owner, choose] = useState(leads[0]?.id || '')
   const [title, setTitle] = useState('')
   const [goal, setGoal] = useState('')
+  const [due, setDue] = useState('')
+  const [criteria, setCriteria] = useState('')
   const [material, setMaterial] = useState('')
   const [loading, wait] = useState(false)
   const [issue, report] = useState('')
@@ -39,7 +43,7 @@ export function GoalProjectForm({
     if (mutate((live) => {
       if (live.id !== c.id || !goalScope(live, 'mission').members.includes(owner))
         throw Error('负责人已变化，请重新选择。')
-      id = startGoalProject(live, { title, goal, owner, material })
+      id = startGoalProject(live, { title, goal, owner, material, due: due || undefined, criteria: criteria.trim() || undefined })
     })) opened(id)
   }
   if (!active) return null
@@ -61,9 +65,10 @@ export function GoalProjectForm({
       <label>
         项目目标
         <textarea required rows={3} aria-label="项目目标" maxLength={1100}
-          placeholder="希望达成什么？有什么交付要求或期限？"
+          placeholder="希望达成什么？"
           value={goal} onChange={(e) => setGoal(e.target.value)} />
       </label>
+      <GoalTerms {...{ due, setDue, criteria, setCriteria }} />
       <label>
         项目资料（可选）
         <textarea rows={3} aria-label="项目资料" maxLength={12000} disabled={loading}
@@ -88,16 +93,23 @@ export function GoalProjectForm({
 
 export function GoalProjects({ c, open }: Pick<ModuleProps, 'c'> & { open: (id: string) => void }) {
   const [limit, more] = useState(6)
-  const list = c.goalProjects ?? []
-  if (!list.length) return null
+  const [archived, showArchived] = useState(false)
+  const all = c.goalProjects ?? []
+  const list = all.filter((p) => (p.archivedAt !== undefined) === archived)
+  if (!all.length) return null
   return (
     <section aria-label="目标项目">
       <h3>目标项目</h3>
+      {(archived || all.length > list.length) && (
+        <button className="link" type="button" onClick={() => { showArchived(!archived); more(6) }}>
+          {archived ? '返回当前项目' : '查看已归档项目（' + (all.length - list.length) + '）'}
+        </button>
+      )}
       {list.slice(0, limit).map((p) => (
         <button key={p.id} className="project-card" onClick={() => open(p.id)} aria-label={'打开项目' + p.title}>
           <strong>{p.title}</strong>
           <span className="line">
-            <small>{staffRecord(c, p.owner)?.name}负责 · 查看进度{p.files.length > 0 && ' · 已存文件 ' + p.files.length}</small>
+            <small>{staffRecord(c, p.owner)?.name}负责{archived ? ' · 已归档' : ' · 查看进度'}{p.due && ' · 截止 ' + p.due}{p.files.length > 0 && ' · 已存文件 ' + p.files.length}</small>
             <ChevronRight size={15} />
           </span>
         </button>
@@ -107,24 +119,35 @@ export function GoalProjects({ c, open }: Pick<ModuleProps, 'c'> & { open: (id: 
   )
 }
 
-// File references grow on adoption, independently of the source revision.
-const version = (p: GoalProject) => JSON.stringify([p.id, p.owner, p.title, p.goal, p.material])
-
 export function GoalProjectRoom({
-  c, p, mutate, openTask,
-}: ProjectProps & Pick<ModuleProps, 'openTask'> & { p: GoalProject }) {
+  c, p, mutate, openBudget, openTask,
+}: ProjectProps & Pick<ModuleProps, 'openTask' | 'openBudget'> & { p: GoalProject }) {
   const [assigning, assign] = useState(!p.files.length)
   const [limit, more] = useState(6)
   const { members } = goalScope(c, 'mission')
-  const key = version(p)
+  const key = goalProjectVersion(p)
   const saved = new Set(p.files)
   const files = saved.size ? c.tasks.filter((t) => t.work && saved.has(t.work.attempt)) : []
-  const enabled = members.includes(p.owner)
+  const archived = p.archivedAt !== undefined
+  const enabled = !archived && members.includes(p.owner)
+  const limitSet = c.duty?.ledger?.limits[p.id]
   return (
     <section className="work-form" aria-label="目标项目">
       <h3>{p.title}</h3>
       <small>{staffRecord(c, p.owner)?.name}负责</small>
       <p className="description">{p.goal}</p>
+      {p.due && <p>截止日期 · <time dateTime={p.due}>{p.due}</time></p>}
+      {p.criteria && <p className="description">验收条件 · {p.criteria}</p>}
+      {supportsEntryFeedback() && (
+        <>
+          <button type="button" className="link" onClick={openBudget}>
+            项目预算与用量 · {limitSet ? '上限 ' + limitSet.calls + ' 次' : '沿用公司额度'}
+            {c.duty?.ledger && ' · 可用 ' + remaining(c, p.id) + ' 次'}
+          </button>
+          <GoalManagement key={JSON.stringify([c.id, key, archived, files.length])} {...{ c, p, mutate, files }}
+            onChange={() => assign(false)} />
+        </>
+      )}
       {p.material && (
         <details>
           <summary>查看项目资料 · 每次派工需单独勾选</summary>
@@ -139,7 +162,7 @@ export function GoalProjectRoom({
       {files.length > limit && <button className="link" onClick={() => more(limit + 6)}>更多已存文件</button>}
       {!supportsEntryFeedback() ? <p role="status">连接支持自主执行的本机服务后，可核对工作进度和派工。</p> : (
         <>
-          {enabled ? (
+          {archived ? <small>项目已归档，恢复后可继续派工。</small> : enabled ? (
             <button className="link" aria-expanded={assigning} onClick={() => assign(!assigning)}>
               {assigning ? '收起派工，只看进度' : '核对派工'}
             </button>
@@ -149,10 +172,10 @@ export function GoalProjectRoom({
             mutate={mutate}
             origin={{ kind: 'team', id: p.id }}
             versionKey={key}
-            verifyCurrent={(live) => live.goalProjects?.some((row) => row.id === p.id && version(row) === key) ?? false}
+            verifyCurrent={(live) => live.goalProjects?.some((row) => row.id === p.id && goalProjectVersion(row) === key) ?? false}
             owner={p.owner}
             members={members}
-            goal={p.title + '\n' + p.goal}
+            goal={goalInstruction(p)}
             material={p.material}
             readOnly={!assigning || !enabled}
             office={{ submitted: () => assign(false) }}

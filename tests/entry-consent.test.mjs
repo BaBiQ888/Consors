@@ -318,6 +318,12 @@ test('M81 周期计划只核对单人和固定材料，不会同时创建即时�
       schedule: { summary: '每天一次，最多两次', submit: async (order) => orders.push(order) },
     },
   })
+  await u.ready()
+  u.props.c.duty.ledger.limits.daily = { calls: 0 }
+  await u.render(u.props)
+  assert.ok(u.checkbox().disabled, '计划尚未生成版本时也要检查本计划额度')
+  delete u.props.c.duty.ledger.limits.daily
+  await u.render(u.props)
   await u.confirm()
   assert.equal(u.find('自主工作目标').readOnly, true)
   assert.equal(u.find('本次自主资料').readOnly, true)
@@ -394,4 +400,52 @@ test('M83 原入口同一标识换定义和跨页停用插件时清空勾选与�
   await until(() => !u.checkbox().checked && !choice().checked)
   assert.ok(u.button('授权并自主执行').disabled)
   assert.equal(u.requests.filter((r) => r.op === 'submit').length, 0)
+})
+
+test('M81 本单手动选择长期记忆和个人经验，刷新及换人撤销选择，仅提交本人引用', async (t) => {
+  const revision = 'e'.repeat(32)
+  const u = await screen(t, {
+    respond(cmd) {
+      if (cmd.op === 'memoryIndex') return {
+        items: cmd.members.map((member) => ({ ...member, revision, titles: ['仅本人可用的标题'] })),
+      }
+      if (cmd.op === 'experience') return { entries: [{
+        owner: cmd.owner, session: cmd.session, id: 'method', source: 'prior',
+        kind: 'manual', created: 1, text: '先查验签字时间',
+      }] }
+    },
+  })
+  await u.ready()
+  const panel = () => u.find('选择本单记忆和经验')
+  assert.equal(u.requests.some((r) => r.op === 'memoryIndex'), false)
+  await u.click(panel())
+  const allow = () => u.find('允许林查阅长期记忆')
+  await until(allow)
+  assert.equal(allow().checked, false)
+  await u.click(allow())
+  await u.confirm()
+  await u.click(u.button('刷新记忆目录'))
+  await until(allow)
+  assert.equal(u.checkbox().checked, false)
+  assert.equal(allow().checked, false)
+  await u.click(allow())
+  await u.click(u.find('允许何参与本单'))
+  await u.ready()
+  assert.equal(panel().checked, false)
+  await u.click(panel())
+  await until(allow)
+  assert.equal(allow().checked, false)
+  await u.click(allow())
+  await u.click(u.button('查看何的经验'))
+  const select = u.find('给何授权工作经验')
+  select.value = 'method'
+  select.dispatchEvent(new u.w.Event('change', { bubbles: true }))
+  await u.confirm()
+  await u.submit()
+  const order = u.requests.find((r) => r.op === 'submit')
+  assert.deepEqual(order.memories, [{ owner: 'a', session: 'sa', revision }])
+  assert.deepEqual(order.experience, [{ owner: 'b', session: 'sb', id: 'method' }])
+  assert.doesNotMatch(JSON.stringify(order), /签字时间|仅本人可用/)
+  await u.ready()
+  assert.equal(panel().checked, false)
 })

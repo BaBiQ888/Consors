@@ -1,3 +1,4 @@
+import { goalProjectId } from '../../contracts/work-status'
 import { occupiedBy } from '../office/people'
 import {
   approve,
@@ -28,14 +29,41 @@ export type GoalProject = {
   material: string
   created: number
   files: string[]
+  fileOwners?: string[]
+  due?: string
+  criteria?: string
+  revision?: number
+  archivedAt?: number
 }
-type GoalInput = Pick<GoalProject, 'title' | 'goal' | 'owner' | 'material'>
+type GoalInput = Pick<GoalProject, 'title' | 'goal' | 'owner' | 'material' | 'due' | 'criteria'>
+export type GoalChange = Pick<GoalInput, 'owner' | 'due' | 'criteria'> | 'archive' | 'reopen'
+
+export function goalInstruction(p: Omit<GoalInput, 'material' | 'owner'>) {
+  return [p.title, p.goal, ...(p.due ? ['截止日期：' + p.due] : []),
+    ...(p.criteria ? ['验收条件：' + p.criteria] : [])].join('\n')
+}
+
+// Old projects keep their original source version until their first edit.
+// Adding a file or folding the room away is not a new instruction.
+export function goalProjectVersion(p: GoalProject) {
+  return JSON.stringify([p.id, p.owner, p.title, p.goal, p.material,
+    ...(p.due || p.criteria || p.revision ? [p.due, p.criteria, p.revision] : [])])
+}
+
+function validDue(value: string) {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d\d-\d\d$/.test(value)) return false
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
 const maxGoalProjects = 64
 function validGoal(input: GoalInput) {
   return (
     text(input.title, 48) && text(input.goal, 1100) &&
     typeof input.material === 'string' && input.material.length <= 12000 &&
-    [input.title, input.goal, input.material].every(
+    (input.due === undefined || validDue(input.due)) &&
+    (input.criteria === undefined || text(input.criteria, 320)) &&
+    goalInstruction(input).length <= 1200 &&
+    [input.title, input.goal, input.material, input.criteria ?? ''].every(
       (s) => !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s),
     )
   )
@@ -44,17 +72,47 @@ function validGoal(input: GoalInput) {
 export function startGoalProject(c: Company, input: GoalInput) {
   if ((c.goalProjects?.length ?? 0) >= maxGoalProjects)
     throw Error('目标项目数量已达上限，请打开已有项目继续派工。')
-  if (!validGoal(input)) throw Error('请核对项目标题、目标与资料内容。')
+  if (!validGoal(input)) throw Error('请核对项目日期和内容，含标题、日期和验收条件的派工目标限 1,200 字。')
   if (!c.staff.some((s) => s.id === input.owner) || c.m17?.suspended.includes(input.owner))
     throw Error('请重新选择在岗的项目负责人。')
   const id = 'goal-' + uid()
   const { title, goal, owner, material } = input
   ;(c.goalProjects ??= []).unshift({
     id, title: title.trim(), goal: goal.trim(), owner, material, created: Date.now(), files: [],
+    ...(input.due ? { due: input.due } : {}),
+    ...(input.criteria ? { criteria: input.criteria.trim() } : {}),
   })
   log(c, '建立目标项目「' + title.trim() + '」')
   return id
 }
+export function manageGoalProject(c: Company, id: string, expected: string, change: GoalChange) {
+  const p = c.goalProjects?.find((item) => item.id === id)
+  if (!p || goalProjectVersion(p) !== expected || (p.archivedAt !== undefined) !== (change === 'reopen'))
+    throw Error('项目已变化，请重新打开核对。')
+  if (change === 'archive') {
+    p.archivedAt = Math.max(p.created, Date.now())
+    log(c, '归档目标项目「' + p.title + '」')
+  } else if (change === 'reopen') {
+    delete p.archivedAt
+    log(c, '恢复目标项目「' + p.title + '」')
+  } else {
+    const { owner, due, criteria } = change
+    if (!c.staff.some((s) => s.id === owner) || c.m17?.suspended.includes(owner))
+      throw Error('请选择在岗负责人。')
+    if (!validGoal({ ...p, due, criteria }) || (p.revision ?? 0) >= Number.MAX_SAFE_INTEGER)
+      throw Error('请核对日期与验收条件，派工目标合计限 1,200 字。')
+    if (owner !== p.owner && p.files.length) p.fileOwners ??= p.files.map(() => p.owner)
+    const previous = staffRecord(c, p.owner)?.name
+    p.owner = owner
+    if (due) p.due = due
+    else delete p.due
+    if (criteria) p.criteria = criteria.trim()
+    else delete p.criteria
+    p.revision = (p.revision ?? 0) + 1
+    log(c, '更新目标项目「' + p.title + '」 · ' + previous + ' → ' + staffRecord(c, owner)?.name)
+  }
+}
+
 export const routes = { feature: '功能拆解', story: '用户故事' }
 export const stages = {
   meeting: '讨论中',
@@ -395,14 +453,19 @@ export function validProjects(c: Company, busy: Set<string>) {
     for (const p of c.goalProjects) {
       if (
         !p || !validGoal(p) || !time(p.created) ||
-        typeof p.id !== 'string' || !/^goal-[a-zA-Z0-9]{1,59}$/.test(p.id) ||
+        !goalProjectId(p.id) ||
+        (p.revision !== undefined && (!Number.isSafeInteger(p.revision) || p.revision < 1)) ||
+        (p.archivedAt !== undefined && (!time(p.archivedAt) || p.archivedAt < p.created)) ||
         scopes.has(p.id) || !staffRecord(c, p.owner) ||
         !Array.isArray(p.files) || p.files.length > owners.size ||
-        Object.keys(p).some((key) => !['id', 'title', 'goal', 'owner', 'material', 'created', 'files'].includes(key))
+        (p.fileOwners !== undefined && (!p.revision || !Array.isArray(p.fileOwners) ||
+          p.fileOwners.length !== p.files.length || p.fileOwners.some((owner) => !staffRecord(c, owner)))) ||
+        Object.keys(p).some((key) => !['id', 'title', 'goal', 'owner', 'material', 'created', 'files',
+          'fileOwners', 'due', 'criteria', 'revision', 'archivedAt'].includes(key))
       ) return false
       scopes.add(p.id)
-      for (const attempt of p.files) {
-        if (typeof attempt !== 'string' || owners.get(attempt) !== p.owner) return false
+      for (const [i, attempt] of p.files.entries()) {
+        if (typeof attempt !== 'string' || owners.get(attempt) !== (p.fileOwners?.[i] ?? p.owner)) return false
         owners.delete(attempt)
       }
     }

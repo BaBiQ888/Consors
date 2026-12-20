@@ -73,12 +73,18 @@ export function useNavigation({
     if (p === 'build' && !c.items.some((i) => i.id === selected)) setSelected(c.items[0]?.id || '')
   }
   const [budgetFirst, setBudgetFirst] = useState(false)
+  const [budgetTarget, setBudgetTarget] = useState('')
   function showBudget() {
+    showProjectBudget('')
+  }
+  function showProjectBudget(id: string) {
+    setBudgetTarget(id)
     setBudgetFirst(true)
     duty?.check(true)
     open('brief')
   }
   function showBrief() {
+    setBudgetTarget('')
     setBudgetFirst(false)
     duty?.check(true)
     open('brief')
@@ -170,6 +176,8 @@ export function useNavigation({
     go,
     showBrief,
     showBudget,
+    showProjectBudget,
+    budgetTarget,
     budgetFirst,
     staffPage,
     taskPage,

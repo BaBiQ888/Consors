@@ -1,3 +1,4 @@
+import { entryBudgetTarget } from '../../../../../shared/contracts/work-status.ts'
 import { record } from '../../../../../shared/contracts/agent-runtime.ts'
 import type { Decision, DecisionTask, Employee, Usage } from '../domain/types.ts'
 import type {
@@ -55,10 +56,7 @@ export function budgetedDecision({
     const experienceText = task.inviteDeadline ? undefined : readExperience?.({ key, root, task })
     // A child decision belongs to the same project/meeting budget as the
     // root. Keep the root order id for deduplication across all its steps.
-    const origin = root.origin
-    const target = origin?.version && ['chat', 'revision', 'meeting', 'schedule'].includes(origin.kind)
-      ? origin.id
-      : task.root
+    const target = root.goalBudget ?? entryBudgetTarget(root.origin) ?? task.root
     const knowledge = task.inviteDeadline ? undefined : readKnowledge?.({ key, state, task })
     return { revision, pin: grant.value, memory, knowledge, experienceText, target }
   }

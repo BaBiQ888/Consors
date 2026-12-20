@@ -16,6 +16,7 @@ export function EmployeeDialog({
   error,
   jumpFromBrief,
   markSeen,
+  budgetTarget,
   budgetFirst,
   modal,
   mutate,
@@ -40,6 +41,7 @@ export function EmployeeDialog({
   | 'error'
   | 'jumpFromBrief'
   | 'markSeen'
+  | 'budgetTarget'
   | 'budgetFirst'
   | 'modal'
   | 'mutate'
@@ -61,6 +63,7 @@ export function EmployeeDialog({
       ) : modal === 'brief' ? (
         duty && (
           <DutyPanel
+            budgetTarget={budgetTarget}
             budgetFirst={budgetFirst}
             c={c}
             error={dutyError}

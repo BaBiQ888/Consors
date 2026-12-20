@@ -12,6 +12,7 @@ type Query = {
   members: Member[]
   enabled: boolean
   cycle: number
+  optIn?: boolean
 }
 type Result = {
   request: object
@@ -23,10 +24,10 @@ const memberKey = ({ owner, session }: Member) => JSON.stringify([owner, session
 
 // The roster is rebuilt on each keystroke. Key requests by its actual contents
 // and use a fresh identity even when the user switches from A to B and back.
-export function useMemoryIndex({ company, draftKey, scope, members, enabled, cycle }: Query) {
+export function useMemoryIndex({ company, draftKey, scope, members, enabled, cycle, optIn = false }: Query) {
   const [attempt, retry] = useState(0)
   const [result, show] = useState<Result>()
-  const [exclusion, omit] = useState<{ draft: object; keys: Set<string> }>()
+  const [selection, select] = useState<{ scope: object; keys: Set<string> }>()
   const [bypass, setBypass] = useState<object>()
   const roster = JSON.stringify(members.map(({ owner, session }) => ({ owner, session })))
   const draft = useMemo(() => ({ company, draftKey }), [company, draftKey])
@@ -72,12 +73,13 @@ export function useMemoryIndex({ company, draftKey, scope, members, enabled, cyc
   // Never expose an obsolete selection for even one render while the effect
   // is being replaced. A failed lookup requires an explicit opt-out.
   const current = active && !skipped && result?.request === request ? result : undefined
-  // Retain only vetoes within this draft, including when temporarily removing
-  // a colleague or leaving the form to configure tools. Always refetch grants.
-  const excluded = exclusion?.draft === draft ? exclusion.keys : undefined
+  // The desk retains exclusions for its draft. At a source entry a fresh
+  // directory (including a retry) always requires a new explicit selection.
+  const selectionScope = optIn ? request : draft
+  const selected = selection?.scope === selectionScope ? selection.keys : undefined
   const items = current?.items.filter((item) => item.titles.length > 0) ?? []
   const grants: Grant[] = items
-    .filter((item) => !excluded?.has(memberKey(item)))
+    .filter((item) => !!selected?.has(memberKey(item)) === optIn)
     .map(({ owner, session, revision }) => ({ owner, session, revision }))
   const issue = !active || skipped
     ? ''
@@ -86,6 +88,7 @@ export function useMemoryIndex({ company, draftKey, scope, members, enabled, cyc
       : current.error ?? ''
   return {
     active,
+    optIn,
     items,
     grants,
     issue,
@@ -101,10 +104,10 @@ export function useMemoryIndex({ company, draftKey, scope, members, enabled, cyc
     enable(owner: string, checked: boolean) {
       const item = items.find((entry) => entry.owner === owner)
       if (!item) return
-      const keys = new Set(excluded)
-      if (checked) keys.delete(memberKey(item))
-      else keys.add(memberKey(item))
-      omit({ draft, keys })
+      const keys = new Set(selected)
+      if (checked === optIn) keys.add(memberKey(item))
+      else keys.delete(memberKey(item))
+      select({ scope: selectionScope, keys })
     },
   }
 }

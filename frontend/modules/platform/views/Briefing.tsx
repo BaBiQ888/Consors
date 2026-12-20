@@ -26,6 +26,7 @@ const elapsed = (ms: number) =>
         : (ms / 36e5).toFixed(1) + ' 小时'
 function title(c: Company, target: string) {
   return (
+    c.goalProjects?.find((p) => p.id === target)?.title ||
     c.projects?.find((p) => p.id === target)?.title ||
     c.tasks.find((t) => t.id === target)?.title ||
     c.m16?.meetings.find((m) => m.id === target)?.title ||
@@ -134,6 +135,7 @@ function stats(c: Company, id: string, now: number) {
 }
 type Props = {
   budgetFirst?: boolean
+  budgetTarget?: string
   c: Company
   error: string
   now: number
@@ -141,7 +143,7 @@ type Props = {
   jump: (target: string) => void
   mark: () => void
 }
-export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst }: Props) {
+export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst, budgetTarget }: Props) {
   const [tab, setTab] = useState<'work' | 'costs' | 'history'>(budgetFirst ? 'costs' : 'work')
   const [index, setIndex] = useState(0)
   const costs = tab === 'costs'
@@ -149,7 +151,8 @@ export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst }: P
     setTab(next)
     setIndex(0)
   }
-  const [target, select] = useState('')
+  const [target, select] = useState(() => budgetFirst &&
+    c.goalProjects?.some((p) => p.id === budgetTarget) ? budgetTarget || '' : '')
   const [person, filter] = useState('')
   const [busy, setBusy] = useState(false)
   const ledger = c.duty?.ledger
@@ -201,6 +204,7 @@ export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst }: P
   const { waiting, jobs, billed, actual, estimated, unknown } = page
   const unread = costs ? 0 : count(c)
   const targets = [
+    ...(c.goalProjects || []),
     ...(c.projects || []),
     ...c.tasks.filter((t) => t.work),
     ...(c.m16?.meetings || []),

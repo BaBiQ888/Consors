@@ -258,3 +258,29 @@ test('M16 · 项目讨论成员可受邀，准备发言者与正在交付的员�
   p.dispatch(c, room, choice, Date.now())
   assert.equal(meetings.isFree(c, room.members.editor.id), false)
 })
+
+test('M3 目标项目校验期限与验收条件，交接不复用版本，归档后须恢复才能调整', () => {
+  const c = team()
+  const input = { title: '会务', goal: '整理报名清单', material: '', owner: c.staff[0].id,
+    due: '2028-02-29', criteria: '逐行列出场次' }
+  assert.throws(() => p.startGoalProject(c, { ...input, due: '2027-02-29' }))
+  assert.throws(() => p.startGoalProject(c, { ...input, criteria: '甲'.repeat(321) }))
+  assert.throws(() => p.startGoalProject(c, { ...input, goal: '甲'.repeat(1100), criteria: '乙'.repeat(300) }))
+  p.startGoalProject(c, input)
+  const [project] = c.goalProjects
+  assert.match(p.goalInstruction(project), /2028-02-29.*\n.*逐行列出场次/)
+  const original = p.goalProjectVersion(project)
+  const update = (change) => p.manageGoalProject(c, project.id, p.goalProjectVersion(project), change)
+  assert.throws(() => update({ ...input, owner: 'absent' }))
+  update({ ...input, owner: c.staff[1].id })
+  assert.throws(() => p.manageGoalProject(c, project.id, original, 'archive'))
+  update(input)
+  assert.notEqual(p.goalProjectVersion(project), original)
+  update('archive')
+  assert.ok(project.archivedAt)
+  assert.throws(() => update(input))
+  assert.deepEqual(m.restore(m.backup(c), []).goalProjects, [project])
+  update('reopen')
+  assert.equal(project.archivedAt, undefined)
+  assert.equal(c.tasks.length, 0)
+})

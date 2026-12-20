@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
+import type { ExperienceGrant } from './useExperience'
 import { gateway } from '../application/pi'
 import { callHarness } from '../../platform/application/workspace'
 import { active68, imported69, person68, type Session68 } from './harnessClient'
@@ -49,6 +50,8 @@ export type EntryOrder = Pick<ReturnType<typeof entryRoster>, 'employees' | 'rou
   source: string
   preferences: { owner: string; text: string }[]
   origin: WorkOrigin
+  experience?: ExperienceGrant[]
+  memories?: { owner: string; session: string; revision: string }[]
 }
 
 export const pair = (id: string, owner: string) => JSON.stringify([id, owner])

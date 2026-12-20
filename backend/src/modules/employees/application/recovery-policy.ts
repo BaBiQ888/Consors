@@ -6,7 +6,7 @@ import { checkDeliveries } from '../domain/delivery-review.ts'
 import { checkContinuations } from '../domain/continuation.ts'
 import { validPlans } from './plan-journal.ts'
 import { validInvitations } from './invitation-journal.ts'
-import { validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
+import { goalProjectId, entryBudgetTarget, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
 import { recover as recoverAction } from '../../runtime/kernel.ts'
 
 const phases = new Set([
@@ -90,6 +90,13 @@ export function validate(
         !t.parent && t.engine === 'model' && validWorkOrigin(t.origin) &&
           (t.origin.topic === undefined || t.origin.version),
       )
+    if (t.goalBudget !== undefined) {
+      check(goalProjectId(t.goalBudget) && !t.parent && t.engine === 'model' && !t.origin &&
+        (t.continuedFrom || t.reworkOf))
+      const previous = state.tasks.find((row) => row.id === (t.continuedFrom || t.reworkOf))
+      if (previous) check(t.goalBudget === (previous.goalBudget ??
+        (previous.origin?.kind === 'team' ? entryBudgetTarget(previous.origin) : undefined)))
+    }
     if (t.memories !== undefined)
       check(!t.parent && t.id === t.root && validMemoryRefs(state, t.team, t.engine, t.memories))
     if (t.experience !== undefined)

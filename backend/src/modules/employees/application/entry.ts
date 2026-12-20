@@ -2,7 +2,7 @@ import { dissentStatus } from '../domain/dissent-status.ts'
 import type { EmployeeStore } from './employee-store.ts'
 import type { WorkTask, WorkOrigin } from '../domain/types.ts'
 import type { EmployeeCommand } from './ports.ts'
-import { validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
+import { goalProjectId, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
 import { openDeliveryRoots } from '../../../../../shared/contracts/work-order.ts'
 import { deliveryVersion } from '../domain/delivery-review.ts'
 import { check, code } from '../domain/orders.ts'
@@ -11,7 +11,7 @@ import { ended, hash } from '../domain/turns.ts'
 import { visibleWork } from './team-discovery.ts'
 import { describeWork, displayStatus } from '../domain/work-status.ts'
 
-const allowed = new Set(['op', 'client', 'company', 'origin', 'id', 'ifRevision'])
+const allowed = new Set(['op', 'client', 'company', 'origin', 'id', 'ifRevision', 'projectCheck'])
 type EntryRoot = WorkTask & { origin: WorkOrigin }
 type EntryStore = Pick<EmployeeStore, 'read'> & Partial<Pick<EmployeeStore,
   'workStatusRevision' | 'revision' | 'entryPage' | 'hasEntry'>>
@@ -205,7 +205,25 @@ export function readEntry(store: EntryStore, key: string, d: EmployeeCommand) {
   const stamp = store.workStatusRevision?.(key) ?? store.revision?.(key)
   check(stamp, '当前服务暂不支持按来源查询工作。')
   const revision = hash(['entry', 1, key, origin.kind, origin.id, origin.topic, id, stamp])
-  const header = { version: 1, revision }
+  const header = { version: 1, revision,
+    ...(origin.kind === 'team' && goalProjectId(origin.id) ? { projectBudget: origin.id } : {}) }
+  if (d.projectCheck !== undefined) {
+    check(d.projectCheck === true && header.projectBudget && !id && !ifRevision,
+      '请核对交接项目。')
+    // Only an explicit handover check needs roots older than the eight
+    // visible cards and their unresolved children. No bodies leave the store.
+    const tasks = store.read(key)?.tasks ?? []
+    const open = openDeliveryRoots(tasks)
+    const outstanding = tasks.flatMap((task) => {
+      if (task.parent || !(sameEntry(task, origin) || task.goalBudget === origin.id)) return []
+      const state = open.has(task.id) ? 'active'
+        : task.phase === 'done' && !task.review ? 'review'
+        : task.phase === 'help' && !task.continuedBy ? 'help' : undefined
+      return state ? [{ id: task.id, owner: task.owner, state }] : []
+    })
+    // Unrelated employee activity must not invalidate this project's review.
+    return { ...header, revision: hash(['projectCheck', key, origin.id, outstanding]), outstanding }
+  }
   if (revision === ifRevision) return { ...header, unchanged: true }
   function render({ items, more }: { items: EntryCard[]; more: boolean }) {
     check(!items.some((item) => item.usageOverflow), '请核对工作用量。')

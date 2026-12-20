@@ -29,6 +29,18 @@ export const workOrigins = Object.freeze({
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
+export function goalProjectId(value: unknown): value is string {
+  return typeof value === 'string' && /^goal-[a-zA-Z0-9]{1,59}$/.test(value)
+}
+
+// Generic teams have no common project budget. Only a versioned goal
+// project or an existing project/meeting/plan can group multiple orders.
+export function entryBudgetTarget(origin?: WorkOrigin) {
+  if (!origin?.version) return
+  if (origin.kind === 'team') return goalProjectId(origin.id) ? origin.id : undefined
+  if (['chat', 'revision', 'meeting', 'schedule'].includes(origin.kind)) return origin.id
+}
+
 export function validWorkOrigin(input: unknown): input is WorkOrigin {
   if (!record(input)) return false
   const value = input
