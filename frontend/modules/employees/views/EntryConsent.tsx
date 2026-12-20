@@ -27,9 +27,11 @@ type Props = {
   goal: string
   material?: string
   members?: string[]
+  officePartner?: string
+  fixedGoal?: boolean
   blocked?: string
   canWrite?: () => boolean
-  onSubmitted: (id: string) => void
+  onSubmitted: (id: string, reconciled?: boolean) => void
   schedule?: { summary: string; submit: (order: EntryOrder) => Promise<void> }
 }
 const invalid = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
@@ -49,7 +51,13 @@ function Consent(props: Props & { scope: string }) {
   const [goal, setGoal] = useState(props.goal)
   const [content, setContent] = useState(material)
   const [attach, include] = useState(!!schedule)
-  const [selected, select] = useState([owner])
+  const { officePartner } = props
+  function rosterIds() {
+    return !schedule && officePartner && officePartner !== owner && members?.includes(officePartner)
+      ? [owner, officePartner]
+      : [owner]
+  }
+  const [selected, select] = useState(rosterIds)
   const [permissions, permit] = useState<string[]>([])
   const [limit, setLimit] = useState(schedule ? 4 : 8)
   const [consent, sign] = useState<{ signature: string; model: ModelInfo }>()
@@ -78,10 +86,10 @@ function Consent(props: Props & { scope: string }) {
     setGoal(props.goal)
     setContent(material)
     include(!!schedule)
-    select([owner])
+    select(rosterIds())
     permit([])
     sign(undefined)
-  }, [owner, props.goal, material, origin.version, schedule?.summary])
+  }, [owner, officePartner, props.goal, material, origin.version, schedule?.summary])
   const source = attach ? content : ''
   const snapshot = () => entryRoster(c, members, selected, permissions, !!schedule)
   let roster: ReturnType<typeof snapshot> | undefined
@@ -150,14 +158,14 @@ function Consent(props: Props & { scope: string }) {
     if (!approved) sign(undefined)
   }, [approved])
 
-  function complete(accepted: string) {
+  function complete(accepted: string, reconciled = false) {
     if (!schedule) {
       renew(uid())
       select([owner])
       permit([])
       include(false)
     }
-    onSubmitted(accepted)
+    onSubmitted(accepted, reconciled)
   }
 
   async function submit() {
@@ -219,7 +227,7 @@ function Consent(props: Props & { scope: string }) {
       mark('')
       if (received) {
         warn('')
-        complete(pending)
+        complete(pending, true)
       } else {
         renew(pending)
         warn('暂未查到该单。如需再试，请重新授权，提交仍沿用原编号。')
@@ -258,7 +266,7 @@ function Consent(props: Props & { scope: string }) {
               rows={2}
               value={goal}
               disabled={busy}
-              readOnly={!!schedule}
+              readOnly={!!schedule || props.fixedGoal}
               onChange={(e) => setGoal(e.target.value)}
             />
           </label>

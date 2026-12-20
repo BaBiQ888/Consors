@@ -21,6 +21,7 @@ export type WorldState = {
   period?: Period
 }
 export type EventHooks = {
+  beginStaff?: (event: PointerEvent, id: string) => void
   pick: (s: Selection) => void
   move: (i: Item) => void
   message: (s: string) => void
@@ -209,7 +210,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     hooks.zoom(zoom)
     frameCamera()
   }
-  function hitAt(e: PointerEvent, track = true) {
+  function hitAt(e: Pick<PointerEvent, 'clientX' | 'clientY'>, track = true) {
     const rect = canvas.getBoundingClientRect()
     pointer.set(((e.clientX - rect.left) / w) * 2 - 1, 1 - ((e.clientY - rect.top) / h) * 2)
     ray.setFromCamera(pointer, camera)
@@ -231,6 +232,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function down(e: PointerEvent) {
     if (e.button !== 0 || drag) return
     const { hit, point } = hitAt(e)
+    if (hit.kind === 'staff' && !state.build && !state.planning && hooks.beginStaff) {
+      hooks.beginStaff(e, hit.id)
+      return
+    }
     canvas.setPointerCapture(e.pointerId)
     drag = {
       hit,
@@ -608,6 +613,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     update,
+    staffAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
+      if (state.build || state.planning) return ''
+      const { hit } = hitAt(event)
+      if (hit.kind === 'staff') return hit.id
+      return hit.kind === 'item' ? state.c.staff.find((p) => p.seat === hit.id)?.id : ''
+    },
     view,
     visit,
     control,

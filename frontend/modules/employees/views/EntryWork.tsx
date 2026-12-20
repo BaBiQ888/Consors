@@ -30,6 +30,7 @@ type Props = {
   versionKey: string
   blocked?: string
   readOnly?: boolean
+  office?: { partner?: string; submitted: () => void }
   onApply?: (item: EntryResult) => void
   applied?: (item: EntryResult) => boolean
   applyLabel?: string
@@ -41,6 +42,12 @@ export function EntryWork(props: Props) {
   const { origin, c } = props
   if (!supportsEntries() || !validWorkOrigin(origin)) return null
   const scope = JSON.stringify([c.id, origin.kind, origin.id, origin.topic])
+  if (props.office)
+    return (
+      <section className="entry-work office-orders" data-entry-kind={origin.kind}>
+        <EntryBody key={scope} {...props} scope={scope} />
+      </section>
+    )
   return (
     <details
       className="entry-work"
@@ -195,18 +202,21 @@ function EntryBody(props: Props & { scope: string }) {
           goal={goal}
           material={material}
           members={members}
+          officePartner={props.office?.partner}
+          fixedGoal={!!props.office}
           blocked={
             blocked || (version === '' ? '无法核对来源版本，请在安全的本机页面打开。' : undefined)
           }
           canWrite={canWrite}
-          onSubmitted={(id) => {
+          onSubmitted={(id, reconciled) => {
             notify('已接单 · ' + id)
+            if (!reconciled) props.office?.submitted()
             refresh()
           }}
         />
       )}
       <div className="entry-tools">
-        <strong>本入口的工作</strong>
+        <strong>{props.office ? '工作进度' : '本入口的工作'}</strong>
         <button type="button" className="link" disabled={busy} onClick={refresh}>
           刷新进度
         </button>

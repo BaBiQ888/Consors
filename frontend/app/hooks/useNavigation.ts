@@ -85,7 +85,7 @@ export function useNavigation({
     home: '工作室概览',
     team: '员工与部门',
     projects: '项目进度',
-    employee: '员工档案',
+    employee: '员工工作',
     task: '任务详情',
     build: '布置办公室',
     company: '我的公司',

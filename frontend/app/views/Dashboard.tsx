@@ -1,3 +1,4 @@
+import { OfficeNote } from './OfficeNote'
 import { BriefButton } from '../../modules/platform/views/Briefing'
 import {
   Building2,
@@ -5,7 +6,6 @@ import {
   Clock3,
   FileText,
   Heart,
-  PanelsTopLeft,
   Plus,
   UserRoundPlus,
 } from 'lucide-react'
@@ -30,6 +30,7 @@ export function Dashboard({
   growth,
   hasGrowth,
   hire,
+  interaction,
   loadingDemo,
   mission,
   note,
@@ -40,7 +41,6 @@ export function Dashboard({
   setFilter,
   showBrief,
   speaker,
-  staffPage,
   startProject,
   status,
   taskPage,
@@ -58,6 +58,7 @@ export function Dashboard({
   | 'growth'
   | 'hasGrowth'
   | 'hire'
+  | 'interaction'
   | 'loadingDemo'
   | 'mission'
   | 'note'
@@ -68,7 +69,6 @@ export function Dashboard({
   | 'setFilter'
   | 'showBrief'
   | 'speaker'
-  | 'staffPage'
   | 'startProject'
   | 'status'
   | 'taskPage'
@@ -93,44 +93,11 @@ export function Dashboard({
               <b>{active}</b>进行中
             </button>
           </div>
-          <button className="ws-home" onClick={() => operate(12)}>
-            <PanelsTopLeft size={19} />
-            <strong>经营工作台</strong>
-            <small>计划 · 协作 · 分析</small>
-            <ChevronRight size={15} />
-          </button>
-          <div className="ws-growth">
-            <button
-              type="button"
-              onClick={() =>
-                operate(20, speaker ? { name: '员工编号', text: speaker.id } : undefined)
-              }
-              title="员工生活"
-            >
-              <Heart size={15} />
-              <span>{speaker && note ? speaker.name + ' · ' + note.text : '员工生活'}</span>
-            </button>
-            <button type="button" onClick={() => operate(21)}>
-              <Building2 size={15} />
-              楼层
-            </button>
-            <button
-              type="button"
-              onClick={growth ? () => operate(23) : expansion}
-              disabled={loadingDemo}
-            >
-              {growth ? '协作订单' : hasGrowth ? '回到示例' : '成长示例'}
-              <ChevronRight size={13} />
-            </button>
-          </div>
+          <OfficeNote c={c} interaction={interaction} />
           <DeliveryResume c={c} open={operate} />
           <NextOrder c={c} open={operate} taskPage={taskPage} />
           {duty && <BriefButton c={c} error={dutyError} open={showBrief} />}
           <SupervisorInbox c={c} open={taskPage} />
-          <MissionEntry c={c} start={() => mission()} delegate={() => delegate()} />
-          {c.staff.length >= 4 && (
-            <ProjectEntry p={featured} start={startProject} open={enterProject} />
-          )}
           <div className="sub">
             <h3>团队成员</h3>
             <button className="link" onClick={() => hire()}>
@@ -139,7 +106,7 @@ export function Dashboard({
             </button>
           </div>
           {c.staff.slice(0, 5).map((p) => (
-            <StaffRow key={p.id} p={p} status={status} staffPage={staffPage} />
+            <StaffRow key={p.id} p={p} status={status} staffPage={interaction.visit} />
           ))}
           {c.staff.length > 5 && (
             <button className="link" onClick={() => go('team')}>
@@ -178,16 +145,47 @@ export function Dashboard({
               />
             </>
           )}
-          <div className="sub divider">
-            <h3>工作室动态</h3>
-            <Clock3 className="faint" size={16} />
-          </div>
-          {c.events.slice(0, 4).map((v, i) => (
-            <div className="event" key={i}>
-              <time>{clock(v.time)}</time>
-              <div>{v.text}</div>
+          <details className="office-more">
+            <summary>更多办公室操作与动态</summary>
+            <MissionEntry c={c} start={() => mission()} delegate={() => delegate()} />
+            {c.staff.length >= 4 && (
+              <ProjectEntry p={featured} start={startProject} open={enterProject} />
+            )}
+            <div className="ws-growth">
+              <button
+                type="button"
+                onClick={() =>
+                  operate(20, speaker ? { name: '员工编号', text: speaker.id } : undefined)
+                }
+                title="员工生活"
+              >
+                <Heart size={15} />
+                <span>{speaker && note ? speaker.name + ' · ' + note.text : '员工生活'}</span>
+              </button>
+              <button type="button" onClick={() => operate(21)}>
+                <Building2 size={15} />
+                楼层
+              </button>
+              <button
+                type="button"
+                onClick={growth ? () => operate(23) : expansion}
+                disabled={loadingDemo}
+              >
+                {growth ? '协作订单' : hasGrowth ? '回到示例' : '成长示例'}
+                <ChevronRight size={13} />
+              </button>
             </div>
-          ))}
+            <div className="sub divider">
+              <h3>工作室动态</h3>
+              <Clock3 className="faint" size={16} />
+            </div>
+            {c.events.slice(0, 4).map((v, i) => (
+              <div className="event" key={i}>
+                <time>{clock(v.time)}</time>
+                <div>{v.text}</div>
+              </div>
+            ))}
+          </details>
         </>
       )}
     </>

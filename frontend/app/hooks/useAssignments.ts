@@ -125,6 +125,7 @@ export function useAssignments({
       const id = queue.start(workStore, input, retryId)
       close()
       taskPage(id)
+      return true
     } catch (err) {
       setError((err as Error).message)
     }

@@ -1,3 +1,4 @@
+import { readMaterial } from '../application/readMaterial'
 import { useEntryMode } from './EntryMode'
 import { SupervisorMessage } from './SupervisorPanel'
 import { actions, profileOf, toolNames, validateAccess } from '../../../../shared/domain/employees/agent'
@@ -48,7 +49,6 @@ import {
   samplePrompt,
   sampleText,
   validateSource,
-  limit,
   fileName,
   type Material,
   type Engine,
@@ -58,6 +58,7 @@ const proposalPrompt = '请拆分任务，建议团队分工，整理要点、�
 import type {Assignment} from '../application/assignment'
 export type {Assignment} from '../application/assignment'
 type ComposeProps = {
+  initialGoal?: string
   company: Company
   mutate: (apply: (draft: Company) => void, message?: string) => boolean
   owner: string
@@ -66,7 +67,7 @@ type ComposeProps = {
   send: (a: Assignment) => void
   error: string
 }
-export function Compose({ company, mutate, owner, retry, pending, send, error }: ComposeProps) {
+export function Compose({ initialGoal, company, mutate, owner, retry, pending, send, error }: ComposeProps) {
   const [person, setPerson] = useState(retry?.owner || owner)
   const e = company.staff.find((s) => s.id === person)!
   const profile = profileOf(e)
@@ -75,7 +76,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
   const [engine, setEngine] = useState<Engine>(
     retry?.work?.engine === 'model' && info ? 'model' : 'extract',
   )
-  const [prompt, setPrompt] = useState(retry?.work?.prompt || '')
+  const [prompt, setPrompt] = useState(retry?.work?.prompt || initialGoal || '')
   const [audit, setAudit] = useState(!!retry?.work?.audit)
   const [files, setFiles] = useState<Document[]>(() => (audit && pending ? unpack(pending) : []))
   const [source, setSource] = useState((!audit && pending?.text) || '')
@@ -109,11 +110,7 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
     setLoading(true)
     authorize(false)
     try {
-      if (!/\.(txt|md|markdown)$/i.test(file.name) || file.size > limit * 4)
-        throw Error('请选择不超过 30,000 字的 UTF-8 文本或 Markdown 文件')
-      const raw = await file.text()
-      const next = { id: uid(), text: raw, name: file.name.slice(0, 150) }
-      validateSource(next)
+      const next = await readMaterial(file)
       changeMaterial(next.name, next.text)
     } catch (err) {
       changeMaterial('', '')

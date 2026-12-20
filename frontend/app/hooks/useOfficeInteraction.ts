@@ -1,0 +1,218 @@
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { Material } from '../../../shared/domain/platform/work'
+import { readMaterial } from '../../modules/employees/application/readMaterial'
+import type { Company } from '../../../shared/domain/office/model'
+import type { office } from '../../modules/office/application/office'
+
+type Draft = { goal: string; partner?: string; material?: Material }
+type Gesture = { pointer: number; source: string; x: number; y: number; moved: boolean }
+const empty: Draft = { goal: '' }
+
+// A note is only a draft. Only the existing order form can grant tools or spend budget.
+export function useOfficeInteraction(
+  c: Company,
+  world: RefObject<ReturnType<typeof office> | null>,
+  staffPage: (id: string) => void,
+  toast: (message: string) => void,
+  scope: string,
+  home: boolean,
+) {
+  const [drafts, setDrafts] = useState(new Map<string, Draft>())
+  const [review, setReview] = useState('')
+  const gesture = useRef<Gesture | null>(null)
+  const ghost = useRef<HTMLDivElement>(null)
+  const highlighted = useRef<Element | null>(null)
+  const suppress = useRef(false)
+  const reading = useRef(false)
+  const activeIds = useMemo(() => {
+    const ids = new Set(c.staff.map((s) => s.id))
+    for (const id of c.m17?.suspended ?? []) ids.delete(id)
+    return ids
+  }, [c.staff, c.m17?.suspended])
+
+  function draft(owner = '') {
+    return drafts.get(owner) ?? empty
+  }
+  function edit(owner: string, next: Draft) {
+    setReview('')
+    setDrafts((previous) => {
+      const copy = new Map(previous)
+      if (next.goal || next.partner || next.material) copy.set(owner, next)
+      else copy.delete(owner)
+      return copy
+    })
+  }
+  function active(id: string) {
+    return activeIds.has(id)
+  }
+  function give(owner: string, partner?: string) {
+    if (!active(owner) || (partner && (!active(partner) || owner === partner))) {
+      toast('请选择在岗的其他同事。')
+      return
+    }
+    const note = home ? draft().goal.trim() : ''
+    const prior = draft(owner)
+    const conflict =
+      note && (prior.partner || prior.material || (prior.goal.trim() && prior.goal.trim() !== note))
+    if (conflict) {
+      toast('这位员工已有草稿，便签仍留在首页。')
+    } else if (partner || note) {
+      edit(owner, { ...prior, goal: note || prior.goal, partner: partner || prior.partner })
+      if (note) edit('', empty)
+    }
+    staffPage(owner)
+  }
+  function visit(id: string) {
+    if (home && draft().goal.trim() && active(id)) give(id)
+    else staffPage(id)
+  }
+  function recipient(el: Element | null, e: Pick<PointerEvent, 'clientX' | 'clientY'>) {
+    const badge = el?.closest<HTMLElement>('[data-office-owner]')
+    return (
+      badge?.dataset.officeOwner ||
+      (el instanceof HTMLCanvasElement ? world.current?.staffAt(e) || '' : '')
+    )
+  }
+  async function attach(id: string, file: File) {
+    if (reading.current) return toast('正在读取另一份资料，请稍后再试。')
+    if (!active(id)) return toast('请把文件拖到在岗员工身上。')
+    if (draft(id).material) return toast('请先移除这位员工草稿中的旧资料。')
+    const previous = draft(id)
+    reading.current = true
+    try {
+      const material = await readMaterial(file)
+      const now = latest.current
+      if (
+        c.id !== now.c.id ||
+        scope !== now.scope ||
+        !now.active(id) ||
+        now.draft(id) !== previous ||
+        now.review ||
+        now.draft() !== draft()
+      )
+        return toast('当前工作已变化，请重新选择资料。')
+      const fromHome = home && !previous.goal && !previous.partner && !!draft().goal.trim()
+      edit(id, { ...previous, goal: fromHome ? draft().goal : previous.goal, material })
+      if (fromHome) edit('', empty)
+      staffPage(id)
+    } catch (error) {
+      toast((error as Error).message)
+    } finally {
+      reading.current = false
+    }
+  }
+  function drop(e: React.DragEvent) {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    const id = recipient(e.target as Element, e)
+    if (e.type === 'dragover') {
+      e.dataTransfer.dropEffect = active(id) ? 'copy' : 'none'
+      return
+    }
+    if (e.dataTransfer.files.length !== 1) return toast('一次请拖入一份文本资料。')
+    void attach(id, e.dataTransfer.files[0])
+  }
+  function begin(e: PointerEvent, source = '') {
+    if (gesture.current || e.button !== 0 || e.isPrimary === false) return
+    if (!source && !draft().goal.trim()) return
+    suppress.current = false
+    gesture.current = { pointer: e.pointerId, source, x: e.clientX, y: e.clientY, moved: false }
+    if (e.target instanceof Element) e.target.setPointerCapture?.(e.pointerId)
+  }
+  function click(e: React.MouseEvent, action: () => void) {
+    if (!suppress.current || !e.detail) action()
+    suppress.current = false
+  }
+  const latest = useRef({ c, give, visit, active, toast, scope, draft, review })
+  useLayoutEffect(() => {
+    latest.current = { c, give, visit, active, toast, scope, draft, review }
+  })
+  useLayoutEffect(() => {
+    setDrafts(new Map())
+  }, [c.id])
+  useLayoutEffect(() => {
+    setDrafts((previous) => {
+      if (![...previous.keys()].some((id) => id && !activeIds.has(id))) return previous
+      return new Map([...previous].filter(([id]) => !id || activeIds.has(id)))
+    })
+  }, [activeIds])
+  useLayoutEffect(() => {
+    setReview('')
+    let lastTarget = ''
+    function cancel() {
+      lastTarget = ''
+      if (gesture.current) suppress.current = true
+      gesture.current = null
+      if (ghost.current) ghost.current.hidden = true
+      highlighted.current?.removeAttribute('data-receiving')
+      highlighted.current = null
+    }
+    function target(e: PointerEvent) {
+      const el = document.elementFromPoint(e.clientX, e.clientY)
+      const id = recipient(el, e)
+      return id && latest.current.active(id) && id !== gesture.current?.source ? id : ''
+    }
+    function move(e: PointerEvent) {
+      const g = gesture.current
+      if (!g || e.pointerId !== g.pointer) return
+      if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return
+      g.moved = true
+      const id = target(e)
+      const hint = ghost.current
+      if (!hint) return
+      if (hint.hidden || lastTarget !== id) {
+        const name = latest.current.c.staff.find((p) => p.id === id)?.name
+        hint.hidden = false
+        hint.textContent = name ? (g.source ? '邀请 ' : '交给 ') + name : '拖到员工身上'
+        lastTarget = id
+        highlighted.current?.removeAttribute('data-receiving')
+        highlighted.current = id
+          ? (Array.from(document.querySelectorAll<HTMLElement>('[data-office-owner]')).find(
+              (el) => el.dataset.officeOwner === id,
+            ) ?? null)
+          : null
+        highlighted.current?.setAttribute('data-receiving', '')
+      }
+      const x = Math.max(4, Math.min(innerWidth - hint.offsetWidth - 4, e.clientX + 12))
+      hint.style.transform = `translate(${x}px, ${Math.max(4, e.clientY - 44)}px)`
+    }
+    function end(e: PointerEvent) {
+      const g = gesture.current
+      if (!g || g.pointer !== e.pointerId) return
+      move(e)
+      const id = g.moved ? target(e) : ''
+      cancel()
+      suppress.current = g.moved
+      if (!g.moved) {
+        if (g.source && e.target instanceof HTMLCanvasElement) latest.current.visit(g.source)
+      } else if (!id) latest.current.toast('已取消拖放，未派工。')
+      else if (g.source) latest.current.give(g.source, id)
+      else latest.current.give(id)
+    }
+    function escape(e: KeyboardEvent) {
+      if (gesture.current && e.key === 'Escape') {
+        e.stopPropagation()
+        cancel()
+      }
+    }
+    function abort(e: PointerEvent) {
+      if (gesture.current?.pointer === e.pointerId) cancel()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', abort)
+    window.addEventListener('lostpointercapture', abort)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', escape, true)
+    return () => {
+      cancel()
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', abort)
+      window.removeEventListener('lostpointercapture', abort)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('keydown', escape, true)
+    }
+  }, [c.id, scope, world])
+  return { attach, drop, visit, begin, click, ghost, draft, edit, give, active, review, setReview }
+}

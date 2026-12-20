@@ -1,3 +1,4 @@
+import { ModuleMenu } from './workbench/ModuleMenu'
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ClipboardList, PanelsTopLeft, X } from 'lucide-react'
@@ -8,7 +9,7 @@ import { PanelExtras } from './workbench/PanelExtras'
 import { PanelHost } from './workbench/Panel'
 import { WorkbenchHome } from './workbench/WorkbenchHome'
 import { type WorkbenchProps } from './workbench/contracts'
-import { badge, lookupModule, modules } from './workbench/registry'
+import { lookupModule, modules } from './workbench/registry'
 import { gateway } from '../modules/employees/application/pi'
 import { remaining } from '../modules/platform/application/duty'
 import { useWorkbench } from './workbench/useWorkbench'
@@ -59,21 +60,7 @@ export function Operations(props: WorkbenchProps) {
                 经营工作台<small>{c.name}</small>
               </div>
             </div>
-            <div role="navigation" className="ws-menu" aria-label="经营模块">
-              {modules.map(({ id, name, Icon }) => (
-                <button
-                  key={id}
-                  data-module={id}
-                  aria-label={name}
-                  aria-current={active.id === id ? 'page' : undefined}
-                  onClick={() => change(id)}
-                >
-                  <Icon size={18} />
-                  {name}
-                  <small>{badge(id)}</small>
-                </button>
-              ))}
-            </div>
+            <ModuleMenu current={selected.id} change={change} />
             <div className="ws-connection">
               <b>{duty ? '本机服务版' : remote ? '独立同步站' : '离线单文件版'}</b>
               {duty
@@ -87,20 +74,20 @@ export function Operations(props: WorkbenchProps) {
           </div>
           <div className="ws-stage">
             <div className="ws-bar">
-              <h2>{active.name}</h2>
+              <h2>{selected.id === 0 ? '工作概览' : active.name}</h2>
               <select
                 aria-label="切换经营模块"
                 className="ws-compact-menu"
-                value={active.id}
+                value={selected.id}
                 onChange={(e) => change(Number(e.target.value))}
               >
+                <option value={0}>工作概览</option>
                 {modules.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {badge(m.id)} · {m.name}
+                    {m.name}
                   </option>
                 ))}
               </select>
-              <span className="ws-kicker">{badge(active.id)}</span>
               <M42Bell c={c} open={() => change(42)} compact />
               {duty && (
                 <button className="link" onClick={() => guard(openBudget)}>
@@ -159,12 +146,17 @@ export function Operations(props: WorkbenchProps) {
                 />
               )}
 
-              {active.id === 12 && <WorkbenchHome props={props} change={change} user={user} />}
-              <PanelExtras c={c} {...controller} />
-              {harness ? (
-                <HarnessDesk key={c.id} module={active.id} {...context} />
+              {selected.id === 0 ? (
+                <WorkbenchHome props={props} change={change} user={user} />
               ) : (
-                <PanelHost key={selected.key} info={active} context={context} read={props.read} />
+                <>
+                  <PanelExtras c={c} {...controller} />
+                  {harness ? (
+                    <HarnessDesk key={c.id} module={active.id} {...context} />
+                  ) : (
+                    <PanelHost key={selected.key} info={active} context={context} read={props.read} />
+                  )}
+                </>
               )}
             </div>
             <div role="status" className={'ws-notice' + (props.notice ? ' show' : '')}>

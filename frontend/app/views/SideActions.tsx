@@ -77,7 +77,14 @@ export function SideActions({
 
   return (
     <footer>
-      {['home', 'projects'].includes(page) && primary}
+      {page === 'home' && c.staff.length > 0 ? (
+        <details className="office-more">
+          <summary>演示任务与私聊交付</summary>
+          {primary}
+        </details>
+      ) : (
+        (page === 'projects' || page === 'home') && primary
+      )}
       {page === 'team' && (
         <button className="primary wide" onClick={() => hire()}>
           <UserRoundPlus />
@@ -113,22 +120,7 @@ export function SideActions({
             <FileText />
             查看当前任务
           </button>
-        ) : (
-          <div className="pair work-commands">
-            <button
-              className="secondary"
-              aria-label={'给' + e.name + '派发任务'}
-              onClick={() => assign(e.id)}
-            >
-              <Send />
-              演示任务
-            </button>
-            <button className="primary" onClick={() => privateChat(e.id)}>
-              <MessageCircle />
-              私聊交付
-            </button>
-          </div>
-        ))}
+        ) : null)}
       {page === 'task' && t?.work && !former && (
         <WorkActions
           task={t}

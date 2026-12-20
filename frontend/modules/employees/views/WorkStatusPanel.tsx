@@ -1,14 +1,21 @@
 import { WorkStatus } from './WorkStatus'
 import type { ModuleProps } from '../../platform/application/workspace'
 
-export function WorkStatusPanel({
+export function WorkStatusPanel(props: ModuleProps) {
+  return <EmployeeWorkStatus {...props} />
+}
+
+export function EmployeeWorkStatus({
+  owner,
   c,
   openTask,
   openProject,
   openWork,
   openBudget,
   navigate,
-}: ModuleProps) {
+}: Pick<ModuleProps, 'c' | 'openTask' | 'openProject' | 'openWork' | 'openBudget' | 'navigate'> & {
+  owner?: string
+}) {
   // A receipt can outlive its original task. Never pick a different item
   // when the target is unavailable in the operator's current company.
   function showTicket(kind: string, target?: string) {
@@ -31,5 +38,5 @@ export function WorkStatusPanel({
       return navigate(16)
     openBudget()
   }
-  return <WorkStatus c={c} onOpen={openWork} onDuty={showTicket} />
+  return <WorkStatus c={c} owner={owner} onOpen={openWork} onDuty={showTicket} />
 }

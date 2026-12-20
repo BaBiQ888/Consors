@@ -29,17 +29,6 @@ export function NavigationBar({
   return (
     <>
       <nav className="glass" aria-label="主导航">
-        <button
-          className="ws-launch"
-          aria-label="经营工作台"
-          title="经营工作台"
-          onClick={() => operate(12)}
-        >
-          <span>
-            <PanelsTopLeft />
-          </span>
-          工作台
-        </button>
         {nav.map(({ page: p, label, icon: Icon }) => (
           <button
             aria-label={label}
@@ -55,6 +44,17 @@ export function NavigationBar({
             {label}
           </button>
         ))}
+        <button
+          className="ws-launch"
+          aria-label="经营工作台"
+          title="经营工作台"
+          onClick={() => operate(12)}
+        >
+          <span>
+            <PanelsTopLeft />
+          </span>
+          工作台
+        </button>
       </nav>
       {hidden && (
         <button

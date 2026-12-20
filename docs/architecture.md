@@ -1,6 +1,10 @@
-# Consors 0.96 · 从入口到数据落点
+# Consors 0.98 · 从入口到数据落点
 
 [迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M100 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## 办公室与员工入口
+
+[场景手势](../frontend/app/hooks/useOfficeInteraction.ts)只解析交互对象和草稿。[员工侧栏](../frontend/app/views/OfficeNote.tsx)沿用 M88 私聊授权、M76 状态和 M81 原入口验收。工作台按需打开已有模块。详见[交互设计](../specs/088-m88/plan.md)。
 
 ## M94–M100 员工工具、知识和开放接口
 

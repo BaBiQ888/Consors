@@ -153,6 +153,7 @@ test('M12 packaged service · durable receipt arrives after closing the page, wi
   const company = first.company().id
   const snapshot = () => db.request({ action: 'sync', company, client: bridge.client })
   await first.click('经营工作台', 'nav button')
+  await open(first, 12)
   await first.click('新建周期任务', panel)
   await first.click('载入选题会示例', panel)
   first.d.querySelector('.m12-consent input').click()
@@ -166,6 +167,7 @@ test('M12 packaged service · durable receipt arrives after closing the page, wi
   const second = await run(t, initial, bridge)
   await until(() => second.company().tasks.length === 1)
   await second.click('经营工作台', 'nav button')
+  await open(second, 12)
   await second.click('同步', panel)
   assert.equal(second.company().tasks.length, 1)
   assert.equal(second.company().tasks[0].state, 'review')

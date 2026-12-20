@@ -286,3 +286,70 @@ test('M81 项目写入事务重验项目、编辑、正文、分支和手工验�
   assert.equal(p.review.versions.at(-1).parent, 1)
   assert.equal(p.review.versions[1].body, document)
 })
+
+test('办公室 · 员工侧栏复用私聊来源，邀请同事后重新核权，确认前没有模型请求', async (t) => {
+  const ui = await hosted(t)
+  const [owner, partner] = ui.company().staff
+  const file = { name: '未授权.txt', size: 24, text: async () => '不应自动带入的内容' }
+  const drop = new ui.w.Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files: [file] } })
+  ui.btn('查看' + owner.name).dispatchEvent(drop)
+  await wait()
+  const field = ui.d.querySelector('#employee-goal')
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(
+    field,
+    '虚构活动通知',
+  )
+  field.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
+  const roster = ui.d.querySelector('[aria-label="邀请协作同事"]')
+  await wait()
+  roster.value = partner.id
+  roster.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
+  await wait()
+  await ui.click('核对派工')
+  const check = () => ui.d.querySelector('[aria-label="授权本次自主工作"]')
+  const invited = () => ui.d.querySelector('[aria-label="允许' + partner.name + '参与本单"]')
+  await until(ui, () => check() && !check().disabled)
+  assert.equal(invited().checked, true)
+  assert.equal(ui.d.querySelector('[aria-label="附带本次资料"]').checked, false)
+  assert.equal(check().checked, false)
+  check().click()
+  await wait()
+  await ui.click('返回修改')
+  await ui.click('核对派工')
+  await until(ui, () => check() && !check().disabled)
+  assert.equal(check().checked, false)
+  assert.equal(ui.orders().length, 0)
+  assert.equal(ui.seen.length, 0)
+  check().click()
+  await wait()
+  await ui.click('授权并自主执行')
+  await until(ui, () => ui.orders().length === 1)
+  const [order] = ui.orders()
+  assert.equal(order.owner, owner.id)
+  assert.equal(order.origin.kind, 'private')
+  assert.equal(order.origin.id, owner.id)
+  assert.equal(order.goal, '虚构活动通知')
+  assert.equal(order.source, '')
+  assert.deepEqual(order.employees.map((p) => p.id).sort(), [owner.id, partner.id].sort())
+  assert.deepEqual(order.grants, [])
+  await until(ui, () =>
+    ui.d.querySelector('.office-orders')?.textContent.includes('请补齐活动日程'),
+  )
+  assert.equal(ui.d.querySelector('#employee-goal').value, '')
+  assert.equal(
+    ui.commands.some((cmd) => cmd.op === 'workStatus'),
+    false,
+  )
+  ui.d.querySelector('.office-more > summary').click()
+  await until(ui, () =>
+    ui.commands.some((cmd) => cmd.op === 'workStatus' && cmd.owner === owner.id),
+  )
+  await ui.click('查看' + partner.name)
+  assert.doesNotMatch(ui.d.querySelector('.office-orders').textContent, /请补齐活动日程/)
+  await ui.click('查看' + owner.name)
+  await until(ui, () =>
+    ui.d.querySelector('.office-orders')?.textContent.includes('请补齐活动日程'),
+  )
+  assert.equal(ui.orders().length, 1)
+})

@@ -6,6 +6,8 @@
 
 ## 入口与依赖
 
+从 0.98.0 起，「工作台」默认展示工作概览。通过[功能目录](../../frontend/app/workbench/ModuleMenu.tsx)选择「自主经营」或搜索 M12 后才挂载周期计划。概览为界面导航状态，不新建里程碑，不改变计划身份或启停行为。窄屏通过顶部菜单进入。见[回归记录](../../docs/acceptance/office-interactions.md)。
+
 [OperationsPanel.tsx](../../frontend/modules/employees/views/OperationsPanel.tsx) 经 M5 [duty.ts](../../frontend/modules/platform/application/duty.ts) 收发计划命令与回执。M35 的异常巡检复用调度器。晨报和日报可转给 M18 编辑。
 
 ## 数据与接口

@@ -14,6 +14,19 @@
 - [目标派工](../../frontend/modules/employees/views/Mission.tsx)和[主管托管](../../frontend/modules/employees/views/SupervisorPanel.tsx)经[参与范围](../../frontend/modules/employees/application/goalScope.ts)、[归档入口](../../frontend/modules/employees/views/EntryArchive.tsx)接入[本单授权](../../frontend/modules/employees/views/EntryConsent.tsx)。[周期计划](../../frontend/modules/employees/views/AutonomousSchedules.tsx)仍由[定时服务](../../backend/src/modules/workforce/application/recurring.ts)创建工作。
 - [工作卡](../../frontend/modules/employees/views/EntryWork.tsx)按需展示[补证视图](../../frontend/modules/employees/views/EntryFeedback.tsx)。[回执校验](../../frontend/modules/employees/hooks/entryFeedback.ts)通过[运行时契约](../../shared/contracts/agent-runtime.ts)调用[员工命令](../../backend/src/modules/employees/application/commands.ts)。[原入口补证](../../backend/src/modules/employees/application/entry-feedback.ts)和[应用命令](../../backend/src/modules/employees/application/open-work.ts)共用[等待队列](../../backend/src/modules/employees/application/wake-queue.ts)的资格检查和收件规则。
 
+## 办公室交互（0.98.0）
+
+[场景](../../frontend/modules/office/application/office.ts)提供人物和工位命中检测。普通模式下由[手势控制器](../../frontend/app/hooks/useOfficeInteraction.ts)区分轻点和超过阈值的拖放，优先识别可见姓名牌或员工行，只有指针在画布上时才取三维对象。空地平移、装修移动家具和规划视图保持原路。释放到无效目标、失去捕获、按 Esc 或离开页面均清除拖动提示。下拉选择和文件选择提供同等的非拖放路径。
+
+[工作便签](../../frontend/app/views/OfficeNote.tsx)在内存中区分未分配便签与每位员工的草稿。切换公司时清理，员工离岗时移除其草稿。文件读取复用[私聊校验](../../frontend/modules/employees/application/readMaterial.ts)，每次一份 UTF-8 文本或 Markdown，最多 30,000 字，先检查字节上限。异步读取完成须复核公司、页面、在岗状态与原稿，拒绝过期结果。文件只进入本地草稿，自主工作勾选附带后还需满足 12,000 字上限。
+
+1. 点击员工或交便签只选负责人。将甲拖到乙身上预选甲负责、乙可协作，员工身份、长期会话和工位不变。协作决定仍由员工基于状态作出。
+2. 选择核对后挂载已有的[授权表单](../../frontend/modules/employees/views/EntryConsent.tsx)，来源为 `private` 与负责人编号。员工配置、模型路由、工具、费用、资料和同事范围在此核对。返回修改或切换对象销毁授权。仅收到本次提交的明确回执才清除当前自主草稿。核对历史未知回执不清空新稿。
+3. 仅选中的员工读取私聊来源近期工作。补证、停止、验收、另存仍走[原入口](../../frontend/modules/employees/views/EntryWork.tsx)。用户展开跨入口状态后才按员工编号分页读取，收起时停止刷新。办公室任务历史每次追加六条。
+4. [工作台概览](../../frontend/app/workbench/WorkbenchHome.tsx)最多列三条本地待处理任务与六名员工。头像和任务回到办公室。管理模块通过常用入口、可搜索目录或窄屏选择器进入。切换离开已有草稿的保护仍由工作台控制器处理。
+
+不新增后端命令、表、外键、文件副本或常驻轮询。详见[按模块复验和回退](../../docs/acceptance/office-interactions.md)。
+
 ## 数据与接口
 
 本机服务声明 `entryWork: 1` 和 `entryFeedback: 1`，旧页面可忽略新增能力。来源按[类型定义](../../shared/contracts/handoff.ts)和[来源校验](../../shared/contracts/work-status.ts)扩展 `mission`、`delegate`。[接单规则](../../backend/src/modules/employees/domain/orders.ts)要求这两类来源有版本且来源编号与负责人一致，主管还须有 `plan_team`。页面按组织和岗位过滤人选。来源用于定位和防止错单，不替代网关身份和每次工具授权。

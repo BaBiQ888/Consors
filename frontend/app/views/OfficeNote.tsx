@@ -1,0 +1,205 @@
+import { GripVertical, Paperclip, StickyNote } from 'lucide-react'
+import { profileOf, validateAccess } from '../../../shared/domain/employees/agent'
+import { employeeVersion } from '../../modules/employees/application/entryActor'
+import { gateway } from '../../modules/employees/application/pi'
+import { EntryArchive } from '../../modules/employees/views/EntryArchive'
+import { supportsEntryFeedback } from '../../modules/platform/application/workspace'
+import type { ShellState } from '../hooks/useShell'
+
+type NoteProps = Pick<ShellState, 'c' | 'interaction'>
+
+export function OfficeNote({ c, interaction }: NoteProps) {
+  const { goal } = interaction.draft()
+  const ready = !!goal.trim()
+  if (!c.staff.length) return null
+  return (
+    <section className="office-note">
+      <label htmlFor="office-goal">
+        <StickyNote size={17} />
+        任务便签
+      </label>
+      <textarea
+        id="office-goal"
+        rows={2}
+        maxLength={1200}
+        value={goal}
+        placeholder="想让谁做什么？也可以直接点小人。"
+        onChange={(ev) => interaction.edit('', { goal: ev.target.value })}
+      />
+      <div className="note-line">
+        <button
+          type="button"
+          className="note-grip"
+          disabled={!ready}
+          onPointerDown={(ev) => interaction.begin(ev.nativeEvent)}
+          onClick={(ev) =>
+            interaction.click(ev, () => document.getElementById('office-recipient')?.focus())
+          }
+        >
+          <GripVertical size={16} />
+          拖给员工
+        </button>
+        <select
+          id="office-recipient"
+          aria-label="选择便签负责人"
+          value=""
+          disabled={!ready}
+          onChange={(ev) => interaction.give(ev.target.value)}
+        >
+          <option value="" disabled>
+            或选择员工
+          </option>
+          {c.staff
+            .filter((p) => interaction.active(p.id))
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} · {p.role}
+              </option>
+            ))}
+        </select>
+      </div>
+      <small>拖小人给同事准备协作，也可拖入 TXT 或 Markdown 文件。</small>
+    </section>
+  )
+}
+
+export function EmployeeConversation({
+  c,
+  interaction,
+  e,
+  mutate,
+  privateChat,
+  operate,
+  duty,
+}: NoteProps & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty'>) {
+  if (!e) return null
+  const { id } = e
+  const version = employeeVersion(c, id, 'private')
+  const draft = interaction.draft(id)
+  const { goal, partner, material } = draft
+  const supported = supportsEntryFeedback() && !!gateway()
+  const reviewing = supported && interaction.review === id && !!version
+  const others = c.staff.filter((p) => p.id !== id && interaction.active(p.id))
+  let blocked = version ? undefined : '该员工当前不在岗。'
+  if (partner && !interaction.active(partner)) blocked = '协作同事已离岗，请重新选择。'
+  try {
+    validateAccess(profileOf(e), 'private', 'model')
+  } catch (error) {
+    blocked = (error as Error).message
+  }
+  return (
+    <>
+      {!version ? (
+        <p className="description">该员工当前不在岗，可以查看已有工作。</p>
+      ) : reviewing ? (
+        <div className="note-line">
+          <strong>{e.name}负责</strong>
+          <button className="link" onClick={() => interaction.setReview('')}>
+            返回修改
+          </button>
+        </div>
+      ) : (
+        <section className="office-note">
+          <label htmlFor="employee-goal">交给{e.name}的事</label>
+          <textarea
+            id="employee-goal"
+            rows={3}
+            maxLength={1200}
+            placeholder="说说目标、要求和希望拿到的结果…"
+            value={goal}
+            onChange={(ev) => interaction.edit(id, { ...draft, goal: ev.target.value })}
+          />
+          {(!!others.length || partner) && (
+            <select
+              aria-label="邀请协作同事"
+              value={partner || ''}
+              onChange={(ev) =>
+                interaction.edit(id, { ...draft, partner: ev.target.value || undefined })
+              }
+            >
+              <option value="">独立完成 · 可邀请同事</option>
+              {partner && !interaction.active(partner) && (
+                <option value={partner}>同事已离岗</option>
+              )}
+              {others.map((p) => (
+                <option key={p.id} value={p.id}>
+                  邀请{p.name} · {p.role}
+                </option>
+              ))}
+            </select>
+          )}
+          {material ? (
+            <div className="note-line office-file">
+              <span>
+                {material.name} · {material.text.length} 字
+              </span>
+              <button className="link" onClick={() => interaction.edit(id, { goal, partner })}>
+                移除资料
+              </button>
+            </div>
+          ) : (
+            <label className="office-attach">
+              <Paperclip size={14} />
+              添加资料，也可拖文件给小人
+              <input
+                type="file"
+                aria-label="添加便签资料"
+                accept=".txt,.md,.markdown"
+                onChange={(ev) => {
+                  const file = ev.currentTarget.files?.[0]
+                  if (file) void interaction.attach(id, file)
+                  ev.currentTarget.value = ''
+                }}
+              />
+            </label>
+          )}
+          <div className="note-line">
+            {!partner && (
+              <button
+                className={supported ? 'link' : 'primary wide'}
+                onClick={() => privateChat(id)}
+              >
+                私聊交付
+              </button>
+            )}
+            {supported && (
+              <button
+                className="primary"
+                disabled={!goal.trim() || !!blocked}
+                onClick={() => interaction.setReview(id)}
+              >
+                核对派工
+              </button>
+            )}
+          </div>
+          {supported && blocked && <small role="status">{blocked}</small>}
+          {!supported && (
+            <small>
+              {partner ? '协作派工需要配置本机模型。' : '当前可用本地交付。'}
+              {duty && (
+                <button className="link" onClick={() => operate(33)}>
+                  模型中心
+                </button>
+              )}
+            </small>
+          )}
+        </section>
+      )}
+      <EntryArchive
+        c={c}
+        mutate={mutate}
+        owner={id}
+        origin={{ kind: 'private', id }}
+        goal={goal.trim()}
+        material={material?.text}
+        members={partner ? [id, partner] : [id]}
+        versionKey={version}
+        blocked={blocked}
+        readOnly={!reviewing}
+        applyBlocked={!version ? '该员工当前不在岗。' : undefined}
+        verifyCurrent={(live) => !!version && employeeVersion(live, id, 'private') === version}
+        office={{ partner, submitted: () => interaction.edit(id, { goal: '' }) }}
+      />
+    </>
+  )
+}

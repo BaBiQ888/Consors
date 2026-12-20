@@ -25,6 +25,7 @@ export function OfficeStage({
   go,
   inPlan,
   inspect,
+  interaction,
   isBuild,
   live,
   occupied,
@@ -35,7 +36,6 @@ export function OfficeStage({
   selected,
   setSelected,
   setTags,
-  staffPage,
   status,
   tags,
   world,
@@ -52,6 +52,7 @@ export function OfficeStage({
   | 'go'
   | 'inPlan'
   | 'inspect'
+  | 'interaction'
   | 'isBuild'
   | 'live'
   | 'occupied'
@@ -62,7 +63,6 @@ export function OfficeStage({
   | 'selected'
   | 'setSelected'
   | 'setTags'
-  | 'staffPage'
   | 'status'
   | 'tags'
   | 'world'
@@ -74,7 +74,10 @@ export function OfficeStage({
       <button
         key={e.id}
         data-pin={'e' + e.id}
-        onClick={() => staffPage(e.id)}
+        data-office-owner={e.id}
+        title="点我交代工作，拖到同事身上准备协作"
+        onPointerDown={(ev) => interaction.begin(ev.nativeEvent, e.id)}
+        onClick={(ev) => interaction.click(ev, () => interaction.visit(e.id))}
         className={
           'pin ' +
           (s === '工作中' ? 'busy ' : '') +
@@ -91,6 +94,7 @@ export function OfficeStage({
 
   return (
     <>
+      <div ref={interaction.ghost} className="office-ghost" hidden />
       {!isBuild && (
         <FloorGuide
           key={c.id}
@@ -105,8 +109,16 @@ export function OfficeStage({
           meeting={() => (live ? enterProject(live.id) : go('meeting'))}
         />
       )}
-      <section className={inPlan ? 'world planning' : 'world'} aria-label="三维办公室">
-        <canvas ref={canvas} aria-label="拖动空地平移，滚轮缩放，点击员工查看档案" />
+      <section
+        onDrop={interaction.drop}
+        onDragOver={interaction.drop}
+        className={inPlan ? 'world planning' : 'world'}
+        aria-label="三维办公室"
+      >
+        <canvas
+          ref={canvas}
+          aria-label="拖动空地平移，滚轮缩放，点击员工交代工作，拖到同事身上准备协作"
+        />
         <div ref={board} className="plan-host" />
         <div className="pins" ref={pins}>
           {tags &&

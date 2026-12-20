@@ -52,7 +52,7 @@ export function SidePanel(state: ShellState) {
       <LayoutToolbar {...state} />
       <div
         className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')}
-        key={page + c.id + String(inPlan)}
+        key={JSON.stringify([page, c.id, inPlan, page === 'employee' && state.employee])}
       >
         <ActivePage {...state} />
       </div>

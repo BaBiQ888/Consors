@@ -21,7 +21,11 @@ export function useWorkbench(
 ) {
   const { c, duty, notify, mutate, close, openTask, openStaff, openBudget } = props
 
-  const [selected, select] = useState<Selection>({ id: props.start, seed: props.seed, key: 0 })
+  const [selected, select] = useState<Selection>({
+    id: props.start === 12 && !props.seed ? 0 : props.start,
+    seed: props.seed,
+    key: 0,
+  })
   const [resume, setResume] = useState<Resume>()
   const [user, track] = useState(currentSession)
   useEffect(() => {
@@ -86,8 +90,8 @@ export function useWorkbench(
   }
 
   function change(id: number, seed?: Seed, interrupted?: Resume) {
-    if (!lookupModule(id)) return notify('未找到目标模块')
-    const action = routeChange(active.id, id, !!seed)
+    if (id !== 0 && !lookupModule(id)) return notify('未找到目标模块')
+    const action = routeChange(selected.id, id, !!seed)
     if (action === 'stay') return
     const navigate = () => {
       if (id !== active.id && !delivering && !harness) remind()

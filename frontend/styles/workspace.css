@@ -1,28 +1,3 @@
-.ws-home {
-  display: flex;
-  width: 100%;
-  margin: 0 0 12px;
-  gap: 8px;
-  padding: 12px;
-  color: #fff;
-  background: #205343;
-  border-radius: 14px;
-  font-size: 13px;
-}
-.ws-home small {
-  margin-left: auto;
-  color: #d4e9da;
-}
-.ws-home:hover {
-  background: #1b493b;
-}
-nav button.ws-launch {
-  color: #205343;
-  background: #e8f2df;
-}
-nav button.ws-launch:hover {
-  background: #d9ebcd;
-}
 @media (min-width: 801px) and (max-width: 975px) {
   .app:not(.closed) nav button {
     width: clamp(49px, calc((100vw - 503px) / 6), 73px);
@@ -662,4 +637,239 @@ dialog.operations {
   .ws-services > div {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The office is the primary place to hand off work. */
+.office-person,
+.office-note label,
+.note-line,
+.ws-people button,
+.ws-attention {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.office-person {
+  padding: 4px 0 14px;
+  overflow-wrap: anywhere;
+}
+.office-person > div:nth-child(2) {
+  flex: 1;
+}
+.office-person small,
+.office-note small,
+.ws-overview p,
+.ws-people small {
+  color: #587065;
+  line-height: 1.55;
+}
+.office-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid #d2e2d4;
+  border-radius: 17px;
+  background: #eff5e9;
+}
+.office-note label {
+  font-weight: 650;
+  color: #184e3c;
+}
+.office-note textarea,
+.office-note select {
+  border-radius: 10px;
+  border: 1px solid #cbdacf;
+  background: #fffffd;
+  padding: 9px;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.office-note textarea {
+  resize: vertical;
+  min-height: 66px;
+  max-height: 28vh;
+}
+.note-line {
+  justify-content: space-between;
+}
+.note-line > button {
+  flex-shrink: 0;
+}
+.note-grip,
+.pin[data-office-owner] {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.note-grip {
+  color: white;
+  background: var(--green);
+  border-radius: 10px;
+  gap: 4px;
+  font-size: 13px;
+  padding: 11px 10px;
+}
+.note-grip:active,
+.pin[data-office-owner]:active {
+  cursor: grabbing;
+}
+[data-office-owner][data-receiving] {
+  background: #dbf6b5;
+  outline: 3px solid #277e50;
+}
+.office-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  pointer-events: none;
+  max-width: 90vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: #173e33;
+  color: white;
+  border-radius: 12px;
+  box-shadow: 0 5px 20px #143d3540;
+  padding: 9px 14px;
+}
+.office-more {
+  border-top: 1px solid #dae5da;
+  margin-top: 10px;
+}
+.office-more > summary,
+.ws-directory > summary {
+  padding: 13px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+footer .office-more {
+  border: 0;
+  margin: 0;
+}
+footer .office-more > summary {
+  padding: 3px 0;
+  color: #527065;
+  font-size: 13px;
+}
+footer .office-more[open] > summary {
+  padding-bottom: 10px;
+}
+.office-orders .entry-body {
+  padding: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.office-orders .entry-body > *,
+.office-orders .ws-field {
+  min-width: 0;
+}
+.ws-directory {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid #ffffff30;
+}
+.ws-directory > summary {
+  padding-left: 12px;
+  font-size: 14px;
+}
+.ws-directory input {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: #f9fff6;
+  color: #173e33;
+  border: none;
+}
+.ws-directory button {
+  width: 100%;
+}
+.ws-overview {
+  max-width: 820px;
+  margin: 0 auto;
+}
+.ws-overview > section {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e2e9df;
+  border-radius: 18px;
+  margin-bottom: 14px;
+}
+.ws-overview p {
+  margin: 8px 0 0;
+}
+.ws-attention {
+  width: 100%;
+  padding: 13px 0 0;
+}
+.ws-attention strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: auto;
+}
+.ws-attention span {
+  flex: none;
+  color: #8d5424;
+}
+.ws-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.ws-people button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f2f6ef;
+  overflow-wrap: anywhere;
+}
+.ws-people button:hover {
+  background: #e2efdc;
+}
+.ws-people small {
+  display: block;
+}
+@media (max-width: 880px), (max-height: 640px) {
+  .ws-shell .ws-rail {
+    display: none;
+  }
+  .operations .ws-shell {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ws-overview > section {
+    padding: 13px;
+  }
+}
+
+.office-note .office-attach {
+  position: relative;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  color: #39614d;
+}
+.office-attach input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.office-attach:focus-within {
+  outline: 2px solid var(--green);
+}
+.office-file {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.office-more .hr-status {
+  padding: 10px;
+  overflow-wrap: anywhere;
 }

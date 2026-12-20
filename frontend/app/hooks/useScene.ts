@@ -1,3 +1,4 @@
+import { useOfficeInteraction } from './useOfficeInteraction'
 import { type EventHooks, office } from '../../modules/office/application/office'
 import { type Mode, lightKey, loadLight, periodAt } from '../../modules/office/application/studio'
 import { type Room } from '../../../shared/domain/office/rooms'
@@ -59,6 +60,14 @@ export function useScene({
   const canvas = useRef<HTMLCanvasElement>(null),
     pins = useRef<HTMLDivElement>(null)
   const world = useRef<ReturnType<typeof office> | null>(null)
+  const interaction = useOfficeInteraction(
+    c,
+    world,
+    staffPage,
+    toast,
+    JSON.stringify([page, employee, modal, !!workspace, showVersions, isBuild, inPlan]),
+    page === 'home',
+  )
   const day = new Date(now)
   const [mode, setMode] = useState(loadLight)
   const period = periodAt(mode, day.getHours())
@@ -72,6 +81,7 @@ export function useScene({
   }
   const callbacks = useRef<EventHooks>(null!)
   callbacks.current = {
+    beginStaff: interaction.begin,
     move,
     zoom: setZoom,
     message: toast,
@@ -94,6 +104,7 @@ export function useScene({
   }
   useLayoutEffect(() => {
     world.current = office(canvas.current!, pins.current!, {
+      beginStaff: (event, id) => callbacks.current.beginStaff?.(event, id),
       pick: (s) => callbacks.current.pick(s),
       move: (i) => callbacks.current.move(i),
       zoom: setZoom,
@@ -150,6 +161,7 @@ export function useScene({
   })
 
   return {
+    interaction,
     canvas,
     board,
     pins,
