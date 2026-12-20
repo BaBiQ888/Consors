@@ -34,6 +34,7 @@ flowchart TD
 | [命令分发](../../backend/src/application/command-handlers.ts) | 业务命令、连接取消信号、注入的服务 | 将命令交给值班、同步、工具和执行服务。由[适配器装配入口](../../backend/src/actions.ts)按需载入工具模块，直接生成具有单请求互斥 |
 | [生成用例](../../backend/src/application/generation-policy.ts) | 员工、授权范围、原文与目标、模型配置 | 校验直接请求，选择获准模型和工具，整理任务内容与系统指令。与后台值班共用输入编码和费用估算依据 |
 | [启动配置](../../backend/src/providers/settings.ts) | 服务端环境变量 | 解析端口、模型路由与单价，生成本次页面令牌。仅启动阶段读取 |
+| [本机连接](../../backend/src/application/model-connections.ts) | 同源页面令牌、配置版本和人工确认 | 管理环境配置以外的协议和连接，只回传摘要，常规 SQLite 模式变更时轮换页面令牌。见 [M33](../../specs/033-m33/plan.md) |
 | [模型传输](../../backend/src/providers/chat-completions.ts) | 固定路由、已授权消息、工具声明及传输函数 | 处理请求超时、供应商返回格式、工具选择、Token 计量和结果不明状态。该层不决定员工权限 |
 
 ## 路由、权限与字节预算

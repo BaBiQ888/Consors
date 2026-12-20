@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [模型连接提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/033-m33) | 多协议、连接管理与员工调用 | [设计](../../specs/033-m33/plan.md) · [复验](../acceptance/model-connections.md) |
 | [M100 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/100-m100) | 多应用授权、轮换、订阅与 v1 兼容 | [设计](../../specs/100-m100/plan.md) · [复验](../acceptance/M100-M100.md) |
 | [M99 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/099-m99) | 跨设备接续、补料审批与撤销 | [设计](../../specs/099-m99/plan.md) · [复验](../acceptance/M99-M99.md) |
 | [M98 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/098-m98) | 版本化知识、授权检索与出处核对 | [设计](../../specs/098-m98/plan.md) · [复验](../acceptance/M98-M98.md) |

@@ -30,13 +30,18 @@ export function createDutyService({
   ledger, settings, prices, transport, sessions, kernel, worker, clock, routeFor, generate,
 }: DutyOptions) {
   const { one, list, save, finish } = ledger
-  const pricesFor = (name: string) => (name === settings.model ? prices : routeFor(settings, name).prices)
+  function defaultPrice() {
+    const found = settings.routes?.find(item => item.alias === settings.model)
+    return found ? found.prices : prices
+  }
+  const pricesFor = (name: string) => (name === settings.model ? defaultPrice() : routeFor(settings, name).prices)
   const currentBinding = () =>
     digest(
       JSON.stringify([
         settings.model,
         settings.endpoint,
-        prices,
+        ...(settings.protocol ? [settings.protocol] : []),
+        defaultPrice(),
         ...(settings.models.length > 1 ? [settings.models, settings.extraRates] : []),
         // Bind queued calls and team checkpoints to the original provider, remote
         // model, price and credentials. Only this digest is persisted.
@@ -286,7 +291,7 @@ export function createDutyService({
     throw error
   }
   const commands = new DutyCommands({
-    ledger, changes, prices, teams, schedule, dispatch, enqueue, queue,
+    ledger, changes, get prices() { return defaultPrice() }, teams, schedule, dispatch, enqueue, queue,
   })
   return {
     commands,

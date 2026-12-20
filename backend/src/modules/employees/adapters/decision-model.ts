@@ -1,5 +1,6 @@
 import { record as object } from '../../../../../shared/contracts/agent-runtime.ts'
 import type { DecisionModelAdapter, ModelRequest } from '../model-ports.ts'
+import { wire } from '../../../providers/protocols.ts'
 import { deadline, readJson } from '../../../providers/response.ts'
 import { routeFor } from '../../../providers/model-routes.ts'
 import { catalog, interpret } from '../domain/decision.ts'
@@ -71,21 +72,24 @@ export async function runDecisionModel({
   let route: ReturnType<typeof routeFor>
   let functions: ReturnType<typeof catalog>
   let body: string
+  let codec: ReturnType<typeof wire>
   try {
     route = routeFor(settings, alias)
     functions = catalog(tools)
     if (modelAdapter.version !== 1 || typeof modelAdapter.decode !== 'function') throw Error()
-    const payload = modelAdapter.encode({
+    codec = wire(route)
+    const nativeBody = codec.encode({ system, input, tools: functions }, false)
+    const payload = nativeBody ?? modelAdapter.encode({
       model: route.model,
       system,
       input,
       tools: structuredClone(functions),
     })
-    if (!object(payload) || payload.model !== route.model) throw Error()
+    if (!object(payload) || (route.protocol !== 'gemini' && payload.model !== route.model)) throw Error()
     body = JSON.stringify(payload)
     if (Buffer.byteLength(body) > 1024 * 1024) throw Error()
     const serialized: unknown = JSON.parse(body)
-    if (!object(serialized) || serialized.model !== route.model) throw Error()
+    if (!object(serialized) || (route.protocol !== 'gemini' && serialized.model !== route.model)) throw Error()
   } catch {
     throw unsent('本次请求未发出，请核对模型别名、适配器和工具目录。')
   }
@@ -99,10 +103,7 @@ export async function runDecisionModel({
       redirect: 'error',
       signal: live,
       body,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(key ? { Authorization: 'Bearer ' + key } : {}),
-      },
+      headers: codec.headers,
     })
     data = await readJson(response, live)
     live.throwIfAborted()
@@ -118,7 +119,7 @@ export async function runDecisionModel({
   }
   let decoded: unknown
   try {
-    decoded = structuredClone(modelAdapter.decode(data))
+    decoded = structuredClone(modelAdapter.decode(codec.decode(data)))
   } catch {
     throw Error('模型回执转换失败，请先核对用量。')
   }

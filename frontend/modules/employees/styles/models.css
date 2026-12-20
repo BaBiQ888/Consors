@@ -85,3 +85,53 @@
 .m33 .ws-alert svg {
   vertical-align: middle;
 }
+
+.m33-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 242px), 1fr));
+  gap: 12px;
+}
+.m33-fields .ws-field {
+  min-width: 0;
+}
+.m33-fields :is(select, input) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.m33-span {
+  grid-column: 1 / -1;
+}
+.m33-url,
+.m33-connection {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f0f5ec;
+  overflow-wrap: anywhere;
+}
+.m33-connection > div:first-child {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.m33-url small,
+.m33-connection small {
+  display: block;
+  color: #476358;
+}
+.m33-url code {
+  min-width: 0;
+}
+.m33-approve {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.m33-approve input {
+  flex: 0 0 auto;
+  margin-top: 4px;
+}

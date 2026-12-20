@@ -114,6 +114,8 @@ export class GatewayController {
       if (route.name === 'generate' && generating?.())
         return error(409, '已有模型任务执行中，请等它结束后再试')
       const raw = await readBounded(req.body, route.limit, req.signal)
+      if (route.audience === 'page' && req.headers.get('x-consors') !== settings.token)
+        return error(403, '服务配置已变化，请刷新后重新授权。')
       if (raw === null) return reject(413, route.audience === 'page' ? '资料太长' : '请求过大。')
 
       let command: unknown

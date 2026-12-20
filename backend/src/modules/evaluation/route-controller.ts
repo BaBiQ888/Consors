@@ -50,7 +50,7 @@ function describe(route: ProviderRoute) {
   // The fingerprint detects configuration drift. It grants no access and
   // contains no credential-derived value. A live command also pins the key.
   const { endpoint, alias, model, prices, local } = route
-  const routeId = createHash('sha256').update(JSON.stringify([alias, endpoint, model, prices]))
+  const routeId = createHash('sha256').update(JSON.stringify([alias, endpoint, model, prices, ...(route.protocol ? [route.protocol] : [])]))
     .digest('hex').slice(0, 32)
   return { alias, destination: new URL(endpoint).origin, routeId, local, prices,
     priced: !!prices && (local || prices.every(n => n > 0)) }
@@ -71,6 +71,7 @@ export async function routeCommand(
   if (evidence || selected.routeId !== approval || selected.destination !== destination ||
       !selected.priced || (!route.local && plan.privacy === 'local')) throw invalid()
 
+  if (cache === 'scoped' && route.protocol && route.protocol !== 'openai-chat') throw invalid()
   const meter = officeCache(cache)
   const startedAt = Date.now()
   const runId = randomBytes(16).toString('hex')

@@ -2,6 +2,7 @@
 // still checks identity, origin, mode, body limits and per-operation grants.
 export const api = Object.freeze({
   generate: '/api/generate',
+  modelConnections: '/api/model-connections',
   duty: '/api/duty',
   agentRuntime: '/api/agent-runtime',
   openWork: '/api/v1/work',

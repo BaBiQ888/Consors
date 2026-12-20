@@ -15,7 +15,7 @@ interface Adapters {
 }
 
 export function bindActions(
-  { settings, transport, duty, cloud, harness, verifyMarket }: GatewayDependencies,
+  { settings, transport, duty, cloud, harness, modelConnections, verifyMarket }: GatewayDependencies,
   { directGenerator, localTools }: Adapters,
 ): ActionSet {
   const handlers: Actions = {}
@@ -38,6 +38,7 @@ export function bindActions(
     handlers.generate = direct.run
     return { handlers, generating: direct.isBusy }
   }
+  if (modelConnections) handlers.modelConnections = modelConnections
   const apps = settings.openApps
   if (apps && typeof harness?.openWork === 'function')
     handlers.openApps = (data, signal, grant) => apps.run(harness, data, signal, grant)

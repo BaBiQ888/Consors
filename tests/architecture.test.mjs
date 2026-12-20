@@ -156,7 +156,7 @@ test('架构 · 实际 HTTP 监听覆盖页面接口，独立站拒绝本机工�
   assert.deepEqual([...stationPaths].sort(), ['/', api.cloud, api.worker, api.webhook].sort())
   for (const path of Object.values(api)) {
     if ([api.worker, api.webhook].includes(path)) continue
-    assert.equal((await office(path)).status, [api.generate, api.openWork, api.openApps].includes(path) ? 404 : 403, path)
+    assert.equal((await office(path)).status, [api.generate, api.openWork, api.openApps, api.modelConnections].includes(path) ? 404 : 403, path)
     if (path === api.generate || path === api.duty) {
       assert.equal((await basic(path)).status, path === api.generate ? 403 : 404, path)
     }

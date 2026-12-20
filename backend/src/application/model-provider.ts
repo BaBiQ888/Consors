@@ -1,6 +1,9 @@
+import type { Protocol } from '../../../shared/contracts/model-protocols.ts'
+
 // The application owns this port. A provider maps it to its wire format and
 // returns a single response. No provider decides access, budget or retries.
 export interface ModelTarget {
+  protocol?: Protocol
   endpoint: string
   key?: string
   model: string

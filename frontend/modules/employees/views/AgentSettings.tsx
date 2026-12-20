@@ -125,7 +125,7 @@ export function AgentSettings({
                 ? '该模型已移除。重新选择前只可本地处理。'
                 : chosen
                   ? '模型请求将发往 ' + chosen.destination + ' · ' + chosen.model
-                  : '当前可用本地规则。配置本机服务后可在这里选模型。'}
+                  : '请先在「经营工作台 → 模型中心」选择协议并填写 Base URL，然后在这里分配模型。'}
           </small>
           <div className="line">
             <b>系统提示词</b>

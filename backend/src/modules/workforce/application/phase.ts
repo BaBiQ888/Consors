@@ -133,6 +133,7 @@ export function phaseExecutor({
             signal.throwIfAborted()
             if (!gate || !r.reserved || r.called)
               throw Error('模型授权无效，请重新提交。')
+            const quoted = pricesFor(j.name)
             const { accept, sessionPreference } = gate.begin(() => {
               Object.assign(r, { status: 'calling', reserved: false, called: Date.now() })
               // Commit the irreversible boundary before opening the connection.
@@ -157,13 +158,13 @@ export function phaseExecutor({
             } catch (e) {
               failure = modelFailure(e)
               r.usage = failure.usage
-              r.estimate = cost(pricesFor(j.name), failure.usage)
+              r.estimate = cost(quoted, failure.usage)
               throw e
             } finally {
               accept()
             }
             r.usage = out.usage
-            r.estimate = cost(pricesFor(j.name), r.usage)
+            r.estimate = cost(quoted, r.usage)
             return out
           },
         })

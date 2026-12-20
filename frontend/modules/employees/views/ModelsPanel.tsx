@@ -1,3 +1,4 @@
+import ModelConnections from './ModelConnections'
 import { useState } from 'react'
 import { ArrowRight, CheckCircle2, CircleDollarSign, Server, TriangleAlert } from 'lucide-react'
 import { profileOf } from '../../../../shared/domain/employees/agent'
@@ -10,9 +11,10 @@ const dollars = (n: number) => '$' + (n / 1e6).toFixed(6)
 const tokens = (s: string) => (/^\d{1,7}$/.test(s) ? Number(s) : NaN)
 const setup = (
   <section className="ws-card ws-stack">
-    <h3>在本机配置模型</h3>
+    <h3>通过本机服务配置模型</h3>
+    <p>启动本机服务后，可在「模型中心」选择协议并填写 Base URL、模型 ID 和密钥。离线版不保存密钥。</p>
     <p>
-      将 .env.example 复制为 .env.local，已有配置请直接编辑。设置默认模型 CONSORS_MODEL、服务地址
+      将 .env.example 复制为 .env.local，已有配置请直接编辑。设置协议 CONSORS_MODEL_PROTOCOL、默认模型 CONSORS_MODEL、服务地址
       CONSORS_BASE_URL 和单价。如需其他供应商，在 CONSORS_MODEL_ROUTES
       中填写别名、服务地址、上游模型名及密钥变量名。
     </p>
@@ -60,7 +62,7 @@ export default function M33Panel({
             <p>可继续使用本地 Pi。本页未连接模型，也不会上传任何资料。</p>
           </div>
         </div>
-        {setup}
+        {duty ? <ModelConnections first /> : setup}
       </div>
     )
   const { routes } = info
@@ -129,6 +131,7 @@ export default function M33Panel({
         </button>
       </section>
 
+      <ModelConnections />
       <section className="ws-card ws-stack">
         <div className="ws-row">
           <label className="ws-field">
@@ -309,7 +312,7 @@ export default function M33Panel({
         )}
       </section>
       <details className="ws-card">
-        <summary>如何添加服务与设置单价</summary>
+        <summary>管理员环境变量配置</summary>
         {setup}
       </details>
     </div>

@@ -1,5 +1,6 @@
 // Provider-specific wire format and response validation. Employee authorization
 // and instruction selection are performed by the generation use case.
+import { wire } from './protocols.ts'
 import { deadline, discard, readJson } from './response.ts'
 
 import {
@@ -30,21 +31,20 @@ export class ChatCompletionsProvider implements ModelProvider {
 
 // The function entry is also used by legacy background jobs.
 export async function complete(
-  { endpoint, key, model }: ModelTarget,
+  route: ModelTarget,
   { system, input, tools, invalidTool }: ModelInput,
   signal: AbortSignal,
   transport: Transport,
 ) {
+  const { endpoint, model } = route
+  const codec = wire(route)
   const timeout = deadline(signal, 90000)
   try {
     timeout.signal.throwIfAborted()
     const response = await transport(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(key ? { Authorization: 'Bearer ' + key } : {}),
-      },
-      body: JSON.stringify({
+      headers: codec.headers,
+      body: JSON.stringify(codec.encode({ system, input, tools }, true) ?? {
         model,
         stream: false,
         max_tokens: 4096,
@@ -77,8 +77,8 @@ export async function complete(
       const message = errors[response.status] || '模型服务请求失败，请稍后重试。'
       throw new ProviderError(message)
     }
-    const result = fields(await readJson(response, timeout.signal))
-    const choice = fields(Array.isArray(result.choices) ? result.choices[0] : undefined)
+    const result = fields(codec.decode(await readJson(response, timeout.signal)))
+    const choice = fields(Array.isArray(result.choices) && result.choices.length === 1 ? result.choices[0] : undefined)
     const message = fields(choice.message)
     const body = message.content
     const counts = fields(result.usage)
@@ -86,6 +86,9 @@ export async function complete(
       input: tokenCount(counts.prompt_tokens),
       output: tokenCount(counts.completion_tokens),
     }
+    const leaksKey = (s: string) => route.key && (s === route.key || (route.key.length >= 6 && s.includes(route.key)))
+    if (typeof body === 'string' && leaksKey(body))
+      throw new ProviderError('模型返回了服务凭据，已丢弃结果。', usage)
     if (choice.finish_reason === 'length')
       throw new ProviderError('模型输出达到上限，内容不完整，请缩短任务后重试。', usage)
     if (tools.length) {
@@ -108,6 +111,7 @@ export async function complete(
       } catch {
         throw new ProviderError('模型返回了无效的工具参数。', usage)
       }
+      if (leaksKey(JSON.stringify(args))) throw new ProviderError('模型返回了服务凭据，已丢弃结果。', usage)
       return { body: JSON.stringify({ name: tool.name, arguments: args }), usage }
     }
     if (

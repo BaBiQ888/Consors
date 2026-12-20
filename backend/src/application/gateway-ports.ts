@@ -39,5 +39,6 @@ export interface GatewayDependencies {
   duty?: CommandService
   cloud?: CloudService
   harness?: Harness
+  modelConnections?: Handler
   verifyMarket: Handler
 }

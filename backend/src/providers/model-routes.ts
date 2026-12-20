@@ -1,3 +1,4 @@
+import { isProtocol, modelEndpoint, validPrices } from '../../../shared/contracts/model-protocols.ts'
 import type { ModelTarget } from '../application/model-provider.ts'
 
 export type Environment = Readonly<Record<string, string | undefined>>
@@ -19,25 +20,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// Model addresses and credentials come exclusively from process configuration.
-// A browser can select an alias, never a URL, key variable or upstream model ID.
-export function providerBase(raw: unknown) {
-  try {
-    if (typeof raw !== 'string' || /[\\?#\x00-\x20]/.test(raw)) throw Error()
-    const url = new URL(raw)
-    const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-    if (
-      url.username ||
-      url.password ||
-      !(url.protocol === 'https:' || (local && url.protocol === 'http:'))
-    )
-      throw Error()
-    return { endpoint: url.href.replace(/\/+$/, '') + '/chat/completions', local }
-  } catch {
-    // Never include the invalid input in the error. It may contain credentials.
-    throw Error('请使用 HTTPS 接口地址或本机回环地址，不要在地址中填写密钥。')
-  }
-}
+// Invocation requests only select registered aliases.
+export const providerBase = modelEndpoint
 
 export function rates(env: Environment): Prices | null {
   const prices = [env.CONSORS_INPUT_PER_MILLION, env.CONSORS_OUTPUT_PER_MILLION]
@@ -51,8 +35,7 @@ export function rates(env: Environment): Prices | null {
   return [Number(prices[0]), Number(prices[1])]
 }
 
-export const validPrices = (p: unknown): p is Prices =>
-  Array.isArray(p) && p.length === 2 && p.every((n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100000)
+export { validPrices }
 
 const name = (s: unknown): s is string =>
   typeof s === 'string' &&
@@ -85,8 +68,9 @@ export function readRoutes(env: Environment, models: string[], defaultEndpoint =
     if (
       !isObject(row) ||
       Object.keys(row).some(
-        (k) => !['alias', 'baseURL', 'model', 'prices', 'keyEnv'].includes(k),
+        (k) => !['alias', 'baseURL', 'model', 'prices', 'keyEnv', 'protocol'].includes(k),
       ) ||
+      (row.protocol !== undefined && !isProtocol(row.protocol)) ||
       !name(row.alias) ||
       !name(row.model) ||
       aliases.has(row.alias) ||
@@ -94,7 +78,7 @@ export function readRoutes(env: Environment, models: string[], defaultEndpoint =
     )
       throw Error(hint + '的字段、唯一别名、模型名和输入输出单价。')
     aliases.add(row.alias)
-    const { endpoint, local } = providerBase(row.baseURL)
+    const { endpoint, local } = providerBase(row.baseURL, row.protocol, row.model)
     let key: string | undefined
     if (row.keyEnv !== undefined) {
       if (
@@ -110,7 +94,7 @@ export function readRoutes(env: Environment, models: string[], defaultEndpoint =
         throw Error(hint + '的密钥，不能在不同来源的服务之间共享密钥。')
       origins.set(key, origin)
     }
-    return { alias: row.alias, model: row.model, endpoint, local, key, prices: row.prices ?? null }
+    return { ...(row.protocol ? { protocol: row.protocol } : {}), alias: row.alias, model: row.model, endpoint, local, key, prices: row.prices ?? null }
   })
 }
 
@@ -125,7 +109,10 @@ export function routeFor(settings: RouteSettings, alias: string): ProviderRoute 
       : Object.hasOwn(extraRates, alias)
         ? extraRates[alias] ?? null
         : null
-  return { alias, model: alias, key, endpoint, local, prices }
+  const { protocol } = settings
+  const address = protocol === 'gemini' && alias !== settings.model
+    ? providerBase(endpoint.slice(0, endpoint.lastIndexOf('/models/')), protocol, alias).endpoint : endpoint
+  return { ...(protocol ? { protocol } : {}), alias, model: alias, key, endpoint: address, local, prices }
 }
 
 // Only this allowlist may appear in the page. Paths can contain tenant IDs.

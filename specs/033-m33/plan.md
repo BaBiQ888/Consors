@@ -15,6 +15,18 @@
 
 实现分层见[generation.ts](../../backend/src/application/generation.ts)、[settings.ts](../../backend/src/providers/settings.ts)、[chat-completions.ts](../../backend/src/providers/chat-completions.ts)。
 
+## 协议与本机连接
+
+[协议清单和地址规则](../../shared/contracts/model-protocols.ts)由页面与后端共用。选择协议后按模型 ID 和 Base URL 生成实际资源地址，保留代理路径，仅官方源省略版本时补版本。拒绝未知协议、携带认证信息的 URL、查询串、片段、非回环 HTTP 与不匹配的末尾资源。业务命令只能选别名，不能写地址、请求头或凭据。
+
+[连接表单](../../frontend/modules/employees/views/ModelConnections.tsx)通过[同源传输](../../frontend/infrastructure/transport/models.ts)访问 `POST /api/model-connections`。只向本机服务注册，沿用页面令牌及同源校验，限制 16 KiB。`list` 只读脱敏摘要，`save`、`default`、`remove` 需要用户确认和当前版本。应用层[合并连接](../../backend/src/application/model-connections.ts)，环境别名只读，首个本机连接补空缺默认值，合计 24 项。列表只在进入配置时加载，不随账本轮询。单服务进程内串行替换，版本不提供跨进程文件锁。
+
+[本机文件](../../backend/src/infrastructure/storage/model-connections.ts)最多 192 KiB，拒绝链接、外部所有者及过宽权限，0600 临时文件写完同步后同目录替换。只保存本机追加项，写入失败不修改运行态。密钥明文保存在启动目录，配置只适合可信的本机单用户。数据库无变更，业务备份不含此文件。默认 SQLite 服务同步替换路由表并轮换页面令牌，读取请求体后再次检查令牌。独立工作进程或开放应用使用启动快照，提示重启后生效。`CONSORS_MODEL_SETUP=off` 可停用并跳过读取。
+
+[后端协议转换](../../backend/src/providers/protocols.ts)按服务端选择生成鉴权头、非流式单轮文本和工具声明，把原生输出、截断和用量交给原有平台校验。普通生成和[员工决策](../../backend/src/modules/employees/adapters/decision-model.ts)复用该层。不同协议保留各自的认证与响应格式，不探测、不降级、不自动重试。新增协议需扩展共享协议清单、资源规则、后端编码及解码和对应契约测试。禁止将可执行模板放进用户配置。
+
+变更时按员工工单、周期任务和后台队列各自的绑定复核别名、服务地址、协议、上游模型、密钥和单价。已发送的请求使用原报价结算，后续轮次授权失效时停止。评测的专有缓存参数只对 Chat 路由开放。
+
 ## 关键流程与设计取舍
 
 approvalKey 绑定公司、人员、原配置、目标路由和回执状态，switchModel 二次核对。新路由未指定密钥时不继承默认凭据，同一服务下的多个模型可共享密钥，跨站误配相同凭据须在启动时阻止。
@@ -22,6 +34,8 @@ approvalKey 绑定公司、人员、原配置、目标路由和回执状态，sw
 ## 异常与验证
 
 仅本地员工、忙碌成员、已失效授权和不可用别名均不能直接切换。[m33.test.mjs](../../tests/m33.test.mjs) 用两套回环 HTTP 服务核对密钥隔离、报价、故障切换、后台分工和变更后队列失效。
+
+[协议矩阵](../../tests/model-protocols.test.mjs)覆盖五类原生请求、回执、计量和异常。[连接联调](../../tests/model-connections.test.mjs)通过表单、独立本机 API、模拟上游和 SQLite 核对首配、令牌变更、员工决策及账本。[验收与回退](../../docs/acceptance/model-connections.md)。
 
 ## 跨层回归
 

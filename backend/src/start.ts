@@ -1,3 +1,6 @@
+import { ModelConnections } from './application/model-connections.ts'
+import { modelFile } from './infrastructure/storage/model-connections.ts'
+import { storageMode } from './infrastructure/storage/config.ts'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { reloadApplications } from './bootstrap/open-apps.ts'
@@ -20,12 +23,16 @@ try {
   delete process.env.CONSORS_OPEN_WORK_APPS_FILE
   delete process.env.CONSORS_OPEN_WORK
   const { settings, only, tools, apiOnly } = opts
+  const connections = !only && !process.env.CONSORS_CONTAINER && process.env.CONSORS_MODEL_SETUP !== 'off'
+    ? new ModelConnections(settings, modelFile('.consors-models.local.json'),
+      storageMode(process.env) === 'postgres' || !!settings.openWork || !!settings.openApps)
+    : undefined
   const html = apiOnly ? null : await readFile(new URL('../../Consors.html', import.meta.url), 'utf8')
   active = await services(opts, process.env, '.consors')
   const { duty, cloud, harness, close } = active
   const server = createServer(
     { headersTimeout: 10000, requestTimeout: 30000, connectionsCheckingInterval: 1000 },
-    httpListener(localHandler(settings, html, fetch, duty, cloud, harness), settings),
+    httpListener(localHandler(settings, html, fetch, duty, cloud, harness, connections?.request), settings),
   )
   const apps = settings.openApps
   if (apps && appsFile) {

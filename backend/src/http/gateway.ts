@@ -1,6 +1,6 @@
 import { record } from '../../../shared/contracts/agent-runtime.ts'
 import type { CommandService } from '../modules/runtime/commands.ts'
-import type { GatewaySettings, CloudService, Harness } from '../application/gateway-ports.ts'
+import type { GatewaySettings, CloudService, Harness, Handler } from '../application/gateway-ports.ts'
 import { createActions } from '../actions.ts'
 import { requestHandler } from './handler.ts'
 
@@ -22,6 +22,7 @@ export function createHandler(
   cloud?: CloudService,
   harness?: Harness,
   checkMarket?: VerifyMarket,
+  modelConnections?: Handler,
 ) {
   const actions = createActions({
     settings,
@@ -29,6 +30,7 @@ export function createHandler(
     duty,
     cloud,
     harness,
+    modelConnections,
     verifyMarket: (command, signal) => marketCheck(command, signal, checkMarket),
   })
   return requestHandler(settings, html, actions, !!duty, !!cloud)

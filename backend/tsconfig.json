@@ -28,6 +28,7 @@
     "../shared/contracts/sandbox.ts",
     "../shared/contracts/memory.ts",
     "../shared/contracts/knowledge.ts",
+    "../shared/contracts/model-protocols.ts",
     "../shared/contracts/work-order.ts"
   ],
   "exclude": [

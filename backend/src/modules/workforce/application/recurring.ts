@@ -21,7 +21,7 @@ const denied = '周期授权或模型配置已变化，请撤销后重新授权�
 const expired = '周期授权已过期，请撤销后重新授权。'
 const pending = '接单结果待核对，未自动重发。'
 const originOf = (id: string, version: string) => ({ kind: 'schedule', id, version })
-const providerPin = (route: ReturnType<ResolveRoute>) => hash([route.endpoint, route.model, route.key, route.prices])
+const providerPin = (route: ReturnType<ResolveRoute>) => hash([route.endpoint, route.model, route.key, route.prices, ...(route.protocol ? [route.protocol] : [])])
 
 interface AuthorizedOrder {
   approved: true

@@ -7,6 +7,7 @@ import type { ModelRoute } from '../../../shared/domain/employees/models'
 // Deliberate allow-list. The worker and billing callback do not use page credentials.
 const paths = Object.freeze({
   generate: api.generate,
+  modelConnections: api.modelConnections,
   duty: api.duty,
   harness: api.harness,
   tools: api.tools,

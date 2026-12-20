@@ -67,6 +67,34 @@ test('M94 本机回环接入并核对供应商缓存回执，保留原价估算�
   assert.ok(!JSON.stringify(first).includes(received[0].prompt_cache_key))
 })
 
+test('M94 原生 Messages 逐轮回放评测，拒绝旧协议授权及专有缓存参数', async () => {
+  const settings = { ...env, CONSORS_MODEL_PROTOCOL: 'anthropic' }
+  const [route] = await preview(settings)
+  const requests = []
+  async function provider(url, init) {
+    const body = JSON.parse(init.body)
+    requests.push({ url, body })
+    const { choices } = await (await controlled('', { body: JSON.stringify({
+      messages: body.messages, tools: body.tools.map(tool => ({ function: tool })),
+    }) })).json()
+    const fn = choices[0].message.tool_calls[0].function
+    return Response.json({ role: 'assistant', stop_reason: 'tool_use',
+      content: [{ type: 'tool_use', name: fn.name, input: JSON.parse(fn.arguments) }],
+      usage: { input_tokens: 7, output_tokens: 4 } })
+  }
+  await assert.rejects(routeCommand(live(route), settings, '', undefined, provider))
+  await assert.rejects(routeCommand(live((await preview())[0], 'default'), settings, '', undefined, provider))
+  assert.equal(requests.length, 0)
+  const result = await routeCommand(live(route, 'default'), settings, '', undefined, provider)
+  assert.equal(result.passed, true)
+  assert.equal(result.estimatedMicros, 30)
+  assert.equal(requests.length, 2)
+  for (const req of requests) {
+    assert.equal(req.url, env.CONSORS_BASE_URL + '/messages')
+    assert.equal('prompt_cache_key' in req.body, false)
+  }
+})
+
 test('M94 相同员工同前缀才复用随机键，保留本轮输入，冲突及缺失回执标未知', () => {
   const meter = officeCache('scoped')
   const encode = (employee, turn, system = 'guide') => meter.adapter.encode({

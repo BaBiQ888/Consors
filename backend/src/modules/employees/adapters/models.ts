@@ -15,7 +15,7 @@ export function routeBinding(settings: ModelSettings, e: Employee) {
   const r = routeFor(settings, alias)
   return {
     publicRoute: { owner: e.id, alias, model: r.model, destination: new URL(r.endpoint).origin },
-    pin: digest([r.endpoint, r.model, r.key, r.prices]),
+    pin: digest([r.endpoint, r.model, r.key, r.prices, ...(r.protocol ? [r.protocol] : [])]),
   }
 }
 

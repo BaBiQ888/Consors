@@ -15,6 +15,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 ```
 
 - [tests/m33.test.mjs](../../tests/m33.test.mjs)
+- [tests/model-protocols.test.mjs](../../tests/model-protocols.test.mjs)
+- [tests/model-connections.test.mjs](../../tests/model-connections.test.mjs)
 - [tests/gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [tests/transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
 - [tests/model-provider.test.mjs](../../tests/model-provider.test.mjs)
@@ -26,6 +28,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A52 多模型路由 · 本机通过
 
-- [x] 核对本机行为。[m33.test.mjs](../../tests/m33.test.mjs) 两个回环服务验证员工分流、单价、密钥隔离和切换零重发。补上跨来源复用同一密钥的启动拦截，同源多别名仍可用。
+- [x] 核对本机行为。[协议和连接](../../docs/acceptance/model-connections.md) 验证五种协议、首配及员工计费。[m33.test.mjs](../../tests/m33.test.mjs) 两个回环服务验证员工分流、单价、密钥隔离和切换零重发。补上跨来源复用同一密钥的启动拦截，同源多别名仍可用。
 - 验证边界。真实供应商账号及账单
 - [查看原始验收记录](../../docs/acceptance/M24-M35.md)

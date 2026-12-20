@@ -48,3 +48,7 @@
 ## 与 M76 工作状态的关系
 
 模型每轮看到本人进度和当前协作统计，自己决定是否查证或交付。重复无进展时在扣下一轮前求助。见[统一设计](../076-m76/plan.md)、[实现](../../backend/src/modules/employees/application/planner.ts)与[复验用例](../../tests/work-loop.test.mjs)。
+
+## M33 多协议接入
+
+员工决策和普通生成共用[协议转换](../../backend/src/providers/protocols.ts)。模型从本轮平台授权目录中选择动作，工作单和周期任务在发出请求前复核路由绑定。切换连接不创建员工新会话，不授予工具，也不重发最后一轮。[联调证据](../../docs/acceptance/model-connections.md)。

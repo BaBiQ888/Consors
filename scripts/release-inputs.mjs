@@ -21,6 +21,7 @@ export const backendContracts = [
   'shared/dist/contracts/experience.js',
   'shared/dist/contracts/memory.js',
   'shared/dist/contracts/knowledge.js',
+  'shared/dist/contracts/model-protocols.js',
   'shared/dist/contracts/sandbox.js',
   'shared/dist/contracts/work-status.js',
   'shared/dist/contracts/work-order.js',

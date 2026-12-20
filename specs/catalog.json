@@ -1001,11 +1001,11 @@
         "M19",
         "M30"
       ],
-      "story": "不同员工按模型别名选择服务和费率，派单人看清实际接收方。",
+      "story": "用户选择接口协议并填写 Base URL，核对实际地址后保存。不同员工按别名选服务和费率，派单人看清实际接收方。",
       "boundary": "切换服务不能把旧密钥发往新地址，也不应重复提交。",
       "title": "模型中心",
       "folder": "specs/033-m33/",
-      "scope": "模型路由、比价和故障后切换",
+      "scope": "协议选择、连接管理、模型路由、比价和故障后切换",
       "state": "本机通过",
       "files": [
         "backend/src/application/generation-policy.ts",
@@ -1017,6 +1017,13 @@
         "backend/src/application/generation.ts",
         "backend/src/providers/settings.ts",
         "backend/src/providers/chat-completions.ts",
+        "shared/contracts/model-protocols.ts",
+        "frontend/modules/employees/views/ModelConnections.tsx",
+        "frontend/infrastructure/transport/models.ts",
+        "backend/src/application/model-connections.ts",
+        "backend/src/infrastructure/storage/model-connections.ts",
+        "backend/src/providers/protocols.ts",
+        "backend/src/modules/employees/adapters/decision-model.ts",
         "backend/src/application/model-provider.ts",
         "backend/src/providers/response.ts",
         "shared/contracts/bytes.ts",
@@ -1024,6 +1031,8 @@
       ],
       "tests": [
         "tests/m33.test.mjs",
+        "tests/model-protocols.test.mjs",
+        "tests/model-connections.test.mjs",
         "tests/gateway-layers.test.mjs",
         "tests/transport-layers.test.mjs",
         "tests/model-provider.test.mjs",
@@ -2115,7 +2124,8 @@
         "backend/src/modules/employees/domain/rehearsal.ts",
         "backend/src/modules/employees/adapters/models.ts",
         "backend/src/modules/employees/domain/negotiation.ts",
-        "backend/src/modules/employees/adapters/decision-model.ts"
+        "backend/src/modules/employees/adapters/decision-model.ts",
+        "backend/src/providers/protocols.ts"
       ],
       "tests": [
         "tests/m71.test.mjs",
@@ -4129,10 +4139,10 @@
       "file": "M24-M35.md",
       "id": "M33",
       "state": "本机通过",
-      "proof": "[m33.test.mjs](../../tests/m33.test.mjs) 两个回环服务验证员工分流、单价、密钥隔离和切换零重发。补上跨来源复用同一密钥的启动拦截，同源多别名仍可用。",
+      "proof": "[协议和连接](../../docs/acceptance/model-connections.md) 验证五种协议、首配及员工计费。[m33.test.mjs](../../tests/m33.test.mjs) 两个回环服务验证员工分流、单价、密钥隔离和切换零重发。补上跨来源复用同一密钥的启动拦截，同源多别名仍可用。",
       "gap": "真实供应商账号及账单",
       "scenario": "多模型路由",
-      "condition": "按员工选服务，核对单价和目的地，切换不重复发送，不共用其他供应商密钥"
+      "condition": "选择协议、自填 Base URL 并预览实际地址，保存不发请求。按员工分配服务，核对单价和目的地，切换不重发、不跨站共用密钥"
     },
     "A53": {
       "file": "M24-M35.md",

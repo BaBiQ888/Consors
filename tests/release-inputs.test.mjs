@@ -15,6 +15,8 @@ test('本地打包 · 拒绝本机配置、运行数据和路径跳转，保留�
   for (const path of [
     '.env',
     '.env.local',
+    '.consors-models.local.json',
+    '.consors-models.local.json.temporary.tmp',
     'nested/.consors/db.mjs',
     '../source.md',
     'a\\b.md',

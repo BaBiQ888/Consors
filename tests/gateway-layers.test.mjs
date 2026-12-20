@@ -62,6 +62,7 @@ test('网关分层 · 全部接口都声明模式、身份和原始字节上限'
   const budgets = {
     duty: 160000,
     generate: 160000,
+    modelConnections: 16 * 1024,
     tools: 160000,
     browser: 160000,
     apps: 160000,

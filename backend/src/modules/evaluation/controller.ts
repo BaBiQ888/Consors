@@ -65,10 +65,11 @@ export async function evaluateCommand(
     settings.models = [plan.model]
     settings.routes = [route]
     settings.endpoint = route.endpoint
+    settings.protocol = route.protocol === 'openai-chat' ? undefined : route.protocol
     settings.prices = route.prices
     settings.key = route.key
     settings.local = route.local
-    routeId = createHash('sha256').update(JSON.stringify([route.endpoint, route.model])).digest('hex').slice(0, 16)
+    routeId = createHash('sha256').update(JSON.stringify([route.endpoint, route.model, ...(route.protocol ? [route.protocol] : [])])).digest('hex').slice(0, 16)
     let sent = 0
     transport = async (url, init) => {
       signal?.throwIfAborted()

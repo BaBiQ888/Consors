@@ -19,6 +19,7 @@ const standard = 160000
 // Keep byte budgets attached to the same identity policy for both transports.
 // Machine endpoints do not accept browser credentials.
 const definitions = new Map<string, Policy>([
+  [api.modelConnections, { limit: 16 * KiB, audience: 'page', fallback: '模型连接配置失败。' }],
   [api.generate, { limit: standard, audience: 'page' }],
   [api.duty, { limit: commandLimits.duty, audience: 'page' }],
   [api.agentRuntime, { limit: commandLimits.harness + 128, audience: 'page' }],

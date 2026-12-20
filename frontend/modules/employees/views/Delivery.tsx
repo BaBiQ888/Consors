@@ -247,12 +247,12 @@ export function Compose({ company, mutate, owner, retry, pending, send, error }:
           <div className="intro">
             <b>模型服务尚未连接</b>
             <p>
-              在仓库根目录将 .env.example 复制为 .env.local，填写模型名和接口地址。运行 npm start
-              后从终端显示的本机网址进入。
+              {hosted() ? '' : '运行 make start，从终端显示的本机网址进入。'}
+              打开「经营工作台 → 模型中心」，选择接口协议，填写 Base URL、模型 ID 和所需的 API Key。
             </p>
             <p>
               {hosted()
-                ? '可使用本地摘录和资料核查。修改模型配置后请重启服务。'
+                ? '可使用本地摘录和资料核查。保存配置后按提示刷新工作台。'
                 : '双击版支持本地摘录和资料核查，不会上传内容。'}
             </p>
           </div>

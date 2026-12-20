@@ -7,7 +7,7 @@ import { gateway, currentModel, type ModelInfo } from '../../employees/applicati
 import { cases, checkModel, cost, report, steps, type Case, type Check } from '../../../../shared/domain/quality/modelCheck'
 import type { ModuleProps } from '../../platform/application/workspace'
 
-function Setup({ hosted }: { hosted: boolean }) {
+function Setup({ hosted, open }: { hosted: boolean; open?: () => void }) {
   return (
     <section className="ws-card ws-stack">
       <h3>{hosted ? '本机服务已启动，待配置模型' : '请从本机服务打开模型验收'}</h3>
@@ -15,22 +15,12 @@ function Setup({ hosted }: { hosted: boolean }) {
         单文件版和独立同步站可以预览样例。要发送模型请求，请在运行 Consors 服务的电脑上配置接口。
       </p>
       <ol>
-        <li>
-          准备一个兼容 Chat Completions 的接口。在项目根目录复制 .env.example 为
-          .env.local，已有配置请直接编辑。
-        </li>
-        <li>
-          填写 CONSORS_BASE_URL 和 CONSORS_MODEL。只有需要密钥的接口才填写
-          CONSORS_API_KEY，密钥只放在本机配置中。可同时填写输入、输出单价。
-        </li>
-        <li>
-          在运行包目录执行 make start，或运行 node backend/dist/start.js。服务已启动时请在当前任务结束后重启。用浏览器打开终端显示的地址，在「秘书简报」设置额度。
-        </li>
+        {!hosted && <li>在运行包目录执行 make start，用浏览器打开终端显示的本机地址。</li>}
+        <li>在「模型中心」选择接口协议，填写 Base URL、模型 ID 和所需的 API Key，核对接收地址后保存。</li>
+        <li>按提示刷新工作台，在「秘书简报 → 预算与用量」设置额度。回到本页逐项授权测试。</li>
       </ol>
-      <small className="ws-muted">
-        接口地址填写至版本路径，例如 http://127.0.0.1:11434/v1，服务会追加
-        /chat/completions。当前没有发送资料。
-      </small>
+      {hosted && open && <button className="ws-btn" onClick={open}>前往模型中心配置</button>}
+      <small className="ws-muted">保存连接不会调用模型。当前没有发送资料。</small>
     </section>
   )
 }
@@ -199,7 +189,7 @@ export default function M30Panel({
           </div>
         )}
       </section>
-      {!hosted && <Setup hosted={!!duty} />}
+      {!hosted && <Setup hosted={!!duty} open={navigate && (() => navigate(33))} />}
       <div className="m30-steps" role="group" aria-label="选择模型验收项">
         {steps.map((key, i) => {
           const last = history.find((v) => v.step === key && v.model === endpoint?.model)

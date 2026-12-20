@@ -26,7 +26,7 @@ flowchart TD
 
 [规划器](../../backend/src/modules/employees/application/planner.ts)决定岗位指引、可见证据和低信任观察。[领域规则](../../backend/src/modules/employees/domain/decision.ts)验证工具名、参数、正文、计量、截断和凭据回显。Chat Completions 的消息、工具调用和用量字段归[协议适配器](../../backend/src/modules/employees/adapters/decision-model.ts)所有。
 
-可信的进程内扩展可通过 `openHarness({modelAdapter,...})` 注入同步 JSON 编解码器。平台默认使用 `chatCompletions`。
+可信的进程内扩展可通过 `openHarness({modelAdapter,...})` 注入同步 JSON 编解码器。平台默认使用 `chatCompletions`。在[模型中心](../M33.md)选择原生协议时，由[协议转换](../../backend/src/providers/protocols.ts)直接编码请求，并在解码前统一单步回执。v1 自定义 `encode` 只用于 Chat 路由，`decode` 接收转换后的单步数据。模型不能改写协议或请求目标。
 
 | 调用 | 契约 |
 | --- | --- |
