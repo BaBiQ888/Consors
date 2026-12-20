@@ -39,7 +39,7 @@ export function WorkbenchHome({
             回办公室 <ChevronRight size={15} />
           </button>
         </div>
-        <p>点头像交代工作或跟进任务。在办公室里，还可以直接把便签拖给小人。</p>
+        <p>点头像聊天。在办公室悬停小人查看操作，或直接拖给他一张便签。</p>
         <div className="ws-people">
           {c.staff.slice(0, 6).map((person) => (
             <button key={person.id} onClick={() => props.openStaff(person.id)}>

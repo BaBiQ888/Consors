@@ -1,0 +1,289 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { config, createHandler } from '../backend/dist/http/gateway.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
+import { openHarness } from '../backend/dist/modules/employees/runtime.js'
+import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
+import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { api } from '../shared/dist/contracts/api.js'
+import { html, run, wait } from './browser-fixture.mjs'
+import { load } from './load.mjs'
+
+const { firstSave } = await load('shared/domain/office/model.ts')
+const { defaults } = await load('shared/domain/employees/agent.ts')
+const instruction = '先回应对方，再给出建议。'
+const preference = '请用简短自然的表达。'
+
+async function until(ui, check) {
+  for (let n = 0; n < 200; n++) {
+    if (check()) return
+    await wait()
+  }
+  assert.fail(ui.d.querySelector('.staff-chat')?.textContent.slice(-360) || '未进入聊天')
+}
+
+// Use the shipped page and the real employee queue and ledger. Only the
+// provider transport is controlled, with no network access or copied secrets.
+async function office(t, calls, reply) {
+  const initial = firstSave()
+  const team = initial.companies[0]
+  const lin = team.staff.find((s) => s.name === '林夏')
+  lin.agent = { ...defaults(), system: instruction }
+  const scope = { client: 'e'.repeat(48), company: team.id }
+  const settings = config({ CONSORS_MODEL: 'office-chat-controlled' })
+  const store = open72(':memory:')
+  const sessions = createSessions(store.sessionStore)
+  const kernel = createKernel(sessions)
+  const seen = []
+  const commands = []
+  const duty = openDuty({
+    path: ':memory:',
+    settings,
+    sessions,
+    kernel,
+    async transport(url, options) {
+      assert.equal(url, settings.endpoint)
+      const request = JSON.parse(options.body)
+      const input = JSON.parse(request.messages.at(-1).content)
+      const data = JSON.parse(input.source)
+      seen.push({ request, input, data })
+      const content = await reply(data.message, seen.length)
+      return Response.json({
+        choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }],
+        usage: { prompt_tokens: 12, completion_tokens: 9 },
+      })
+    },
+  })
+  const harness = openHarness({
+    store,
+    sessions,
+    kernel,
+    settings,
+    duty,
+    env: {},
+    transport: assert.fail,
+  })
+  t.after(() => {
+    harness.close()
+    duty.close()
+    sessions.close()
+    store.close()
+  })
+  const board = (cmd) => harness.request({ ...scope, ...cmd })
+  const ledger = () => duty.request({ ...scope, action: 'sync' })
+  // Begin in Lin's existing session, as if a meeting had taken place.
+  const { session } = await board({ op: 'record', kind: 'reply', owner: lin.id, id: 'm16/intro' })
+  await board({
+    op: 'preference',
+    owner: lin.id,
+    session: session.id,
+    approved: true,
+    previous: '',
+    text: preference,
+  })
+  if (calls) duty.request({ ...scope, action: 'limit', target: '', calls, usd: null })
+  const handle = createHandler(settings, html, assert.fail, duty, undefined, harness)
+  const { origin } = settings
+  const host = new URL(origin).host
+  const page = await handle(new Request(origin, { headers: { host } }))
+  const ui = await run(t, initial, {
+    client: scope.client,
+    html: await page.text(),
+    async fetch(path, opts) {
+      const payload = JSON.parse(opts.body)
+      commands.push(path === api.agentRuntime ? payload.command : payload)
+      return handle(
+        new Request(origin + path, { ...opts, headers: { ...opts.headers, host, origin } }),
+      )
+    },
+  })
+  await until(ui, () => ui.company().duty?.ledger?.limits[''].calls === calls)
+  const log = () => ui.d.querySelector('.staff-chat-log')?.textContent || ''
+  const input = () => ui.d.querySelector('#employee-message')
+  const open = async (name) => {
+    await ui.click('查看' + name)
+    await until(ui, input)
+    assert.ok(ui.d.querySelector('.staff-chat'))
+    assert.equal(ui.d.querySelector('#employee-goal'), null)
+    assert.equal(ui.d.querySelector('[aria-label="授权本次自主工作"]'), null)
+  }
+  const send = async (text) => {
+    await ui.fill('#employee-message', text)
+    const button = ui.btn('发送', '.staff-chat button')
+    assert.equal(button.disabled, false)
+    button.click()
+    await wait()
+  }
+  await open('林夏')
+  return { ...ui, lin, session, seen, commands, ledger, board, open, send, log, input }
+}
+
+test('员工聊天 · 默认零额度仍可本机问候，不派工、不改额度、不请求模型', async (t) => {
+  const ui = await office(t, 0, assert.fail)
+  await ui.fill('#employee-message', '你好')
+  const enter = (extra) =>
+    ui
+      .input()
+      .dispatchEvent(
+        new ui.w.KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+          ...extra,
+        }),
+      )
+  assert.ok(enter({ isComposing: true }))
+  assert.ok(enter({ shiftKey: true }))
+  await wait()
+  assert.equal(ui.input().value, '你好')
+  assert.equal(enter(), false)
+  await until(ui, () => ui.log().includes('你好') && ui.log().includes(ui.lin.role))
+  assert.match(ui.d.querySelector('.staff-chat').textContent, /本机/)
+  await ui.fill('#employee-message', '请分析这个月的销售趋势')
+  await ui.click('发送', '.staff-chat button')
+  await until(ui, () => /尚未发送/.test(ui.d.querySelector('.staff-chat').textContent))
+  assert.match(ui.d.querySelector('.staff-chat').textContent, /预算|额度/)
+  assert.equal(ui.input().value, '请分析这个月的销售趋势')
+  await ui.click('设置预算', '.staff-chat button')
+  assert.equal(ui.d.querySelector('dialog .duty-budget [name="calls"]').value, '0')
+  await ui.click('关闭', 'dialog button')
+  assert.equal(ui.input().value, '请分析这个月的销售趋势')
+  assert.equal(ui.ledger().limits[''].calls, 0)
+  assert.deepEqual(ui.ledger().jobs, [])
+  assert.deepEqual(ui.company().tasks, [])
+  assert.deepEqual(ui.seen, [])
+  assert.ok(!ui.commands.some((c) => c.op === 'submit' || ['submit', 'limit'].includes(c.action)))
+})
+
+test('员工聊天 · 复用会议会话和已确认偏好，等待期间防重，其他员工可独立回复', async (t) => {
+  const hold = Promise.withResolvers()
+  t.after(() => hold.resolve())
+  const ui = await office(t, 4, async (text, n) => {
+    if (n === 1) await hold.promise
+    return '收到消息【' + text + '】'
+  })
+  assert.equal(ui.seen.length, 0)
+  const first = '林夏的保密话题'
+  const second = '阿禾的独立话题'
+  await ui.fill('#employee-message', first)
+  const send = ui.btn('发送', '.staff-chat button')
+  send.click()
+  send.click()
+  await until(ui, () => ui.seen.length === 1)
+  assert.equal(ui.seen[0].input.role, ui.lin.role)
+  assert.deepEqual(ui.seen[0].data, { name: ui.lin.name, history: [], message: first })
+  const system = ui.seen[0].request.messages[0].content
+  assert.ok(system.includes(instruction) && system.includes(preference))
+  assert.equal(ui.seen[0].request.tools, undefined)
+  await ui.open('阿禾')
+  assert.ok(!ui.log().includes(first))
+  await ui.send(second)
+  await until(ui, () => ui.log().includes('收到消息【' + second + '】'))
+  assert.equal(ui.seen.length, 2)
+  assert.equal(ui.seen[1].data.message, second)
+  for (const secret of [first, instruction, preference])
+    assert.ok(!JSON.stringify(ui.seen[1]).includes(secret))
+  hold.resolve()
+  await ui.open('林夏')
+  await until(ui, () => ui.log().includes('收到消息【' + first + '】'))
+  assert.ok(!ui.log().includes(second))
+  await ui.send('接着刚才的话题说')
+  await until(ui, () => ui.log().includes('收到消息【接着刚才的话题说】'))
+  assert.deepEqual(ui.seen[2].data.history, [
+    { message: first, reply: '收到消息【' + first + '】' },
+  ])
+  assert.ok(!JSON.stringify(ui.seen[2]).includes(second))
+  const { jobs, totals } = ui.ledger()
+  assert.equal(totals.used, 3)
+  assert.equal(jobs.length, 3)
+  assert.ok(jobs.every((job) => job.kind === 'private' && job.status === 'done'))
+  const own = jobs.filter((job) => job.owner === ui.lin.id)
+  assert.equal(own.length, 2)
+  assert.ok(own.every((job) => job.sessionId === ui.session.id))
+  assert.notEqual(jobs.find((job) => job.owner !== ui.lin.id).sessionId, ui.session.id)
+  assert.equal(ui.commands.filter((row) => row.action === 'submit').length, 3)
+  assert.ok(!ui.commands.some((row) => row.op === 'submit'))
+  assert.deepEqual((await ui.board({ op: 'read' })).tasks, [])
+  assert.deepEqual(ui.company().tasks, [])
+  assert.doesNotMatch(JSON.stringify(ui.state()), /保密话题|独立话题|接着刚才|收到消息【/)
+  await ui.click('清空本页聊天', '.staff-chat button')
+  assert.ok(!ui.log().includes(first))
+  await ui.send('只聊新的内容')
+  await until(ui, () => ui.log().includes('收到消息【只聊新的内容】'))
+  assert.deepEqual(ui.seen.at(-1).data.history, [])
+  assert.equal(ui.ledger().totals.used, 4)
+  assert.equal(ui.ledger().jobs.filter((j) => j.sessionId === ui.session.id).length, 3)
+})
+
+test('员工聊天 · 仅携带本人最近六组成功的交流，不在账单不明时自动重发', async (t) => {
+  const ui = await office(t, 12, (text) => {
+    if (text === '故障消息') throw Error('模拟上游断开')
+    return '模型回答-' + text
+  })
+  for (let i = 1; i <= 8; i++) {
+    await ui.send('主题-' + i)
+    await until(ui, () => ui.log().includes('模型回答-主题-' + i))
+  }
+  assert.equal(ui.seen.length, 8)
+  assert.deepEqual(
+    ui.seen.at(-1).data.history,
+    Array.from({ length: 6 }, (_, i) => ({
+      message: '主题-' + (i + 2),
+      reply: '模型回答-主题-' + (i + 2),
+    })),
+  )
+  await ui.send('故障消息')
+  await until(ui, () => ui.ledger().jobs.some((row) => row.status === 'uncertain'))
+  await until(ui, () => ui.d.querySelector('.staff-chat').textContent.includes('未自动重发'))
+  await ui.open('阿禾')
+  await ui.open('林夏')
+  assert.equal(ui.seen.length, 9)
+  assert.equal(ui.commands.filter((row) => row.action === 'submit').length, 9)
+  assert.equal(ui.ledger().totals.used, 9)
+  assert.ok(!ui.commands.some((row) => row.action === 'resume'))
+  await ui.send('只回答新的问题')
+  await until(ui, () => ui.log().includes('模型回答-只回答新的问题'))
+  assert.doesNotMatch(JSON.stringify(ui.seen.at(-1).data), /故障消息/)
+})
+
+test('员工聊天 · 停止已发出的请求，迟到回复不进入记录，已产生的调用仍可核对', async (t) => {
+  const hold = Promise.withResolvers()
+  t.after(() => hold.resolve())
+  const ui = await office(t, 2, async () => {
+    await hold.promise
+    return '迟到的回复'
+  })
+  await ui.send('请等我一下')
+  await until(ui, () => ui.seen.length === 1)
+  await ui.click('停止', '.staff-chat button')
+  await until(ui, () => ui.ledger().jobs[0]?.status === 'cancelled')
+  hold.resolve()
+  await until(ui, () => !ui.input().readOnly && /已停止/.test(ui.log()))
+  assert.equal(ui.input().value, '请等我一下')
+  assert.doesNotMatch(ui.log(), /迟到的回复/)
+  assert.equal(ui.ledger().totals.used, 1)
+  assert.equal(ui.commands.filter((c) => c.action === 'stop').length, 1)
+})
+
+test('员工聊天 · 手动保存预算不补发消息，明确发送后只调用一次，不携带本机问候', async (t) => {
+  const ui = await office(t, 0, (text) => '我收到的是' + text)
+  await ui.send('你好')
+  assert.match(ui.log(), /本机问候/)
+  await ui.send('可以聊聊吗')
+  await ui.click('设置预算', '.staff-chat button')
+  const cap = ui.d.querySelector('dialog .duty-budget [name="calls"]')
+  await ui.fill(cap, '2')
+  await ui.click('保存预算', 'dialog button')
+  await until(ui, () => ui.company().duty.ledger.limits[''].calls === 2)
+  await ui.click('关闭', 'dialog button')
+  assert.equal(ui.input().value, '可以聊聊吗')
+  assert.equal(ui.seen.length, 0)
+  assert.equal(ui.ledger().jobs.length, 0)
+  await ui.click('发送', '.staff-chat button')
+  await until(ui, () => ui.log().includes('我收到的是可以聊聊吗'))
+  assert.equal(ui.seen.length, 1)
+  assert.deepEqual(ui.seen[0].data.history, [])
+  assert.equal(ui.ledger().totals.used, 1)
+  assert.equal(ui.company().tasks.length, 0)
+})

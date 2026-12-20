@@ -1,0 +1,102 @@
+/* Sibling of the clipped projection layer, so the card can flip at window edges. */
+.head-actions {
+  position: fixed;
+  z-index: 6;
+  width: min(248px, calc(100vw - 16px));
+  padding: 7px;
+  border-radius: 19px;
+  border: 1px solid #cfdccc;
+  background: #fffffb;
+  color: var(--ink);
+  box-shadow:
+    0 12px 32px #193f322b,
+    0 2px 6px #193f3214;
+}
+.head-actions::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  position: absolute;
+  left: calc(var(--tip) - 6px);
+  background: #fffffb;
+  border: solid #cfdccc;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+  bottom: -7px;
+}
+.head-actions[data-side='below']::before {
+  transform: rotate(225deg);
+  top: -7px;
+  bottom: auto;
+}
+.head-actions-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px 3px;
+}
+.head-actions-label strong {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.head-actions-label small {
+  font-size: 12px;
+  color: #516f62;
+}
+.head-actions-label button:first-of-type:not(:last-child) {
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #fff0ce;
+  color: #764701;
+  font-size: 12px;
+}
+.head-actions-label button:last-child {
+  flex: 0 0 32px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: 50%;
+  color: #4b6457;
+}
+.head-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  max-height: calc(100dvh - 72px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.head-actions-grid button {
+  border-radius: 12px;
+  min-height: 55px;
+  padding: 6px 0;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.head-actions-grid svg {
+  color: #356951;
+}
+.head-actions-grid [data-action='chat'] {
+  color: #204f3d;
+  background: #e3f0df;
+}
+.head-actions-grid [data-action='task'] {
+  background: #f3f1e4;
+}
+.head-actions button:focus-visible {
+  outline-offset: -3px;
+}
+.head-actions-label button:hover {
+  background: #f2f2e8;
+}
+.head-actions-grid button:enabled:is(:hover, :focus-visible) {
+  background: var(--green);
+  color: white;
+}
+.head-actions-grid button:enabled:is(:hover, :focus-visible) svg {
+  color: inherit;
+}

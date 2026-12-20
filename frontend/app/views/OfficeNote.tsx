@@ -1,4 +1,5 @@
 import { GripVertical, Paperclip, StickyNote } from 'lucide-react'
+import { remaining } from '../../modules/platform/application/duty'
 import { profileOf, validateAccess } from '../../../shared/domain/employees/agent'
 import { employeeVersion } from '../../modules/employees/application/entryActor'
 import { gateway } from '../../modules/employees/application/pi'
@@ -23,7 +24,7 @@ export function OfficeNote({ c, interaction }: NoteProps) {
         rows={2}
         maxLength={1200}
         value={goal}
-        placeholder="想让谁做什么？也可以直接点小人。"
+        placeholder="写下工作目标，拖给小人。"
         onChange={(ev) => interaction.edit('', { goal: ev.target.value })}
       />
       <div className="note-line">
@@ -58,12 +59,12 @@ export function OfficeNote({ c, interaction }: NoteProps) {
             ))}
         </select>
       </div>
-      <small>拖小人给同事准备协作，也可拖入 TXT 或 Markdown 文件。</small>
+      <small>悬停小人选择操作，点一下聊天，拖给同事协作。</small>
     </section>
   )
 }
 
-export function EmployeeConversation({
+export function EmployeeAssignment({
   c,
   interaction,
   e,
@@ -71,13 +72,16 @@ export function EmployeeConversation({
   privateChat,
   operate,
   duty,
-}: NoteProps & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty'>) {
+  employeeView,
+  showBrief,
+}: NoteProps & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty' | 'employeeView' | 'showBrief'>) {
   if (!e) return null
   const { id } = e
   const version = employeeVersion(c, id, 'private')
   const draft = interaction.draft(id)
   const { goal, partner, material } = draft
   const supported = supportsEntryFeedback() && !!gateway()
+  const tracking = employeeView === 'status'
   const reviewing = supported && interaction.review === id && !!version
   const others = c.staff.filter((p) => p.id !== id && interaction.active(p.id))
   let blocked = version ? undefined : '该员工当前不在岗。'
@@ -89,7 +93,7 @@ export function EmployeeConversation({
   }
   return (
     <>
-      {!version ? (
+      {tracking ? null : !version ? (
         <p className="description">该员工当前不在岗，可以查看已有工作。</p>
       ) : reviewing ? (
         <div className="note-line">
@@ -184,6 +188,9 @@ export function EmployeeConversation({
             </small>
           )}
         </section>
+      )}
+      {reviewing && c.duty?.ledger && !remaining(c) && (
+        <button type="button" className="link" onClick={showBrief}>查看公司预算</button>
       )}
       <EntryArchive
         c={c}

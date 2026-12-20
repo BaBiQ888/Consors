@@ -4,6 +4,23 @@ import { type Signal } from '../../modules/office/application/studio'
 import { useState } from 'react'
 import { type Session } from './useSession'
 
+export type EmployeeView =
+  | 'chat'
+  | 'task'
+  | 'collaborate'
+  | 'file'
+  | 'status'
+  | 'profile'
+  | 'history'
+export type EmployeeAction =
+  | EmployeeView
+  | 'delivery'
+  | 'preferences'
+  | 'relationships'
+  | 'settings'
+  | 'edit'
+  | 'seat'
+
 export function useNavigation({
   c,
   duty,
@@ -56,11 +73,20 @@ export function useNavigation({
     setFilter('全部')
     if (p === 'build' && !c.items.some((i) => i.id === selected)) setSelected(c.items[0]?.id || '')
   }
-  function showBrief() {
+  const [budgetFirst, setBudgetFirst] = useState(false)
+  function showBudget() {
+    setBudgetFirst(true)
     duty?.check(true)
     open('brief')
   }
-  function staffPage(id: string) {
+  function showBrief() {
+    setBudgetFirst(false)
+    duty?.check(true)
+    open('brief')
+  }
+  const [employeeView, setEmployeeView] = useState<EmployeeView>('chat')
+  function staffPage(id: string, view: EmployeeView = 'chat') {
+    setEmployeeView(view)
     setEmployee(id)
     go('employee')
   }
@@ -83,7 +109,15 @@ export function useNavigation({
     home: '工作室概览',
     team: '员工与部门',
     projects: '项目进度',
-    employee: '员工工作',
+    employee: {
+      chat: '员工聊天',
+      task: '交代工作',
+      file: '交资料',
+      collaborate: '找人协作',
+      status: '工作进度',
+      profile: '员工档案',
+      history: '任务记录',
+    }[employeeView],
     task: '任务详情',
     build: '布置办公室',
     company: '我的公司',
@@ -114,6 +148,7 @@ export function useNavigation({
     hidden,
     hide,
     employee,
+    employeeView,
     task,
     setTask,
     selected,
@@ -135,6 +170,8 @@ export function useNavigation({
     close,
     go,
     showBrief,
+    showBudget,
+    budgetFirst,
     staffPage,
     taskPage,
     enterProject,

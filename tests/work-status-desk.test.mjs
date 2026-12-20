@@ -265,6 +265,7 @@ test('M76 私聊会话另行展开才查本人状态，切换员工和收起取�
     return new Promise(() => {})
   })
   await ui.click('查看阿言')
+  await ui.click('交代工作', '.staff-views button')
   await ui.click('私聊交付')
   await fillPrivate(ui)
   ui.d.querySelector('.hr-session-note summary').click()

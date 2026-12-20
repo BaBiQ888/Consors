@@ -4,13 +4,21 @@ import { type Mode, lightKey, loadLight, periodAt } from '../../modules/office/a
 import { type Room } from '../../../shared/domain/office/rooms'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Session } from './useSession'
-import { type Navigation } from './useNavigation'
+import { type Assignments } from './useAssignments'
+import { type EmployeeAction, type Navigation } from './useNavigation'
 import { type Overview } from './useOverview'
 import { type Layout } from './useLayout'
 
 export function useScene({
   c,
   employee,
+  employeeView,
+  current,
+  sessionFor,
+  privateChat,
+  setLook,
+  operate,
+  open,
   go,
   hide,
   inPlan,
@@ -30,9 +38,16 @@ export function useScene({
   toast,
   workspace,
 }: Pick<
-  Session & Navigation & Overview & Layout,
+  Session & Navigation & Overview & Layout & Assignments,
   | 'c'
   | 'employee'
+  | 'employeeView'
+  | 'current'
+  | 'sessionFor'
+  | 'privateChat'
+  | 'setLook'
+  | 'operate'
+  | 'open'
   | 'go'
   | 'hide'
   | 'inPlan'
@@ -60,14 +75,54 @@ export function useScene({
   const canvas = useRef<HTMLCanvasElement>(null),
     pins = useRef<HTMLDivElement>(null)
   const world = useRef<ReturnType<typeof office> | null>(null)
-  const interaction = useOfficeInteraction(
+  const gestures = useOfficeInteraction(
     c,
     world,
     staffPage,
     toast,
-    JSON.stringify([page, employee, modal, !!workspace, showVersions, isBuild, inPlan]),
+    JSON.stringify([
+      page,
+      employee,
+      employeeView,
+      modal,
+      !!workspace,
+      showVersions,
+      isBuild,
+      inPlan,
+    ]),
     page === 'home',
   )
+  function choose(id: string, action: EmployeeAction) {
+    const person = c.staff.find((s) => s.id === id)
+    if (!person) return
+    if (action === 'preferences' || action === 'relationships') {
+      operate(action === 'preferences' ? 68 : 20, { name: '员工编号', text: id })
+    } else if (action === 'seat') {
+      go('build')
+      setSelected(person.seat)
+    } else if (action === 'edit' || action === 'settings' || action === 'delivery') {
+      if (
+        action === 'edit' &&
+        (sessionFor(id) || current(id)?.work?.plan || current(id)?.work?.delegation)
+      ) {
+        toast('员工正在协作，结束后再编辑档案。')
+        return
+      }
+      staffPage(id, action === 'delivery' ? 'task' : 'profile')
+      if (action === 'delivery') privateChat(id)
+      else if (action === 'settings') open('agentSettings')
+      else {
+        setLook(person.look)
+        open('edit')
+      }
+    } else if (action === 'task' && page === 'home' && gestures.draft().goal.trim()) {
+      gestures.give(id)
+    } else {
+      gestures.setReview('')
+      staffPage(id, action)
+    }
+  }
+  const interaction = { ...gestures, choose }
   const day = new Date(now)
   const [mode, setMode] = useState(loadLight)
   const period = periodAt(mode, day.getHours())
@@ -87,13 +142,13 @@ export function useScene({
     message: toast,
     activity: (id, text) => setActs((v) => ({ ...v, [id]: text })),
     pick(s) {
-      if (s.kind === 'staff') staffPage(s.id)
+      if (s.kind === 'staff') interaction.visit(s.id)
       if (s.kind === 'item') {
         const staff = occupied(s.id)
         if (isBuild) {
           setSelected(s.id)
           hide(false)
-        } else if (staff) staffPage(staff.id)
+        } else if (staff) interaction.visit(staff.id)
         else {
           setSelected(s.id)
           setPage('build')

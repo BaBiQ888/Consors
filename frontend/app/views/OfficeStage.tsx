@@ -9,6 +9,7 @@ import {
   RotateCw,
   Tags,
 } from 'lucide-react'
+import { HeadActions } from './HeadActions'
 import { FloorGuide } from '../../modules/office/views/FloorGuide'
 import { type Staff, decor } from '../../../shared/domain/office/model'
 import { deskSignal } from '../../modules/office/application/studio'
@@ -20,14 +21,17 @@ export function OfficeStage({
   c,
   cameraRoom,
   canvas,
+  current,
   employee,
   enterProject,
   go,
+  hidden,
   inPlan,
   inspect,
   interaction,
   isBuild,
   live,
+  modal,
   occupied,
   operate,
   page,
@@ -36,8 +40,11 @@ export function OfficeStage({
   selected,
   setSelected,
   setTags,
+  sessionFor,
+  showVersions,
   status,
   tags,
+  workspace,
   world,
   zoom,
 }: Pick<
@@ -47,14 +54,17 @@ export function OfficeStage({
   | 'c'
   | 'cameraRoom'
   | 'canvas'
+  | 'current'
   | 'employee'
   | 'enterProject'
   | 'go'
+  | 'hidden'
   | 'inPlan'
   | 'inspect'
   | 'interaction'
   | 'isBuild'
   | 'live'
+  | 'modal'
   | 'occupied'
   | 'operate'
   | 'page'
@@ -63,8 +73,11 @@ export function OfficeStage({
   | 'selected'
   | 'setSelected'
   | 'setTags'
+  | 'sessionFor'
+  | 'showVersions'
   | 'status'
   | 'tags'
+  | 'workspace'
   | 'world'
   | 'zoom'
 >) {
@@ -75,7 +88,9 @@ export function OfficeStage({
         key={e.id}
         data-pin={'e' + e.id}
         data-office-owner={e.id}
-        title="点我交代工作，拖到同事身上准备协作"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="ArrowDown Space"
+        aria-description="悬停或按向下键查看操作。点击聊天，拖给同事准备协作。"
         onPointerDown={(ev) => interaction.begin(ev.nativeEvent, e.id)}
         onClick={(ev) => interaction.click(ev, () => interaction.visit(e.id))}
         className={
@@ -117,7 +132,7 @@ export function OfficeStage({
       >
         <canvas
           ref={canvas}
-          aria-label="拖动空地平移，滚轮缩放，点击员工交代工作，拖到同事身上准备协作"
+          aria-label="拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作"
         />
         <div ref={board} className="plan-host" />
         <div className="pins" ref={pins}>
@@ -205,6 +220,20 @@ export function OfficeStage({
           </span>
         )}
       </section>
+      {!isBuild && !modal && !workspace && !showVersions && (
+        <HeadActions
+          key={JSON.stringify([c.id, page, employee, hidden, tags, areaId, cameraRoom, zoom])}
+          c={c}
+          canvas={canvas}
+          current={current}
+          inspect={inspect}
+          interaction={interaction}
+          pins={pins}
+          sessionFor={sessionFor}
+          status={status}
+          world={world}
+        />
+      )}
       <div className="camera glass" hidden={inPlan}>
         <button
           className="icon"

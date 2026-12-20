@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { Navigation } from './useNavigation'
 import type { Material } from '../../../shared/domain/platform/work'
 import { readMaterial } from '../../modules/employees/application/readMaterial'
 import type { Company } from '../../../shared/domain/office/model'
@@ -12,7 +13,7 @@ const empty: Draft = { goal: '' }
 export function useOfficeInteraction(
   c: Company,
   world: RefObject<ReturnType<typeof office> | null>,
-  staffPage: (id: string) => void,
+  staffPage: Navigation['staffPage'],
   toast: (message: string) => void,
   scope: string,
   home: boolean,
@@ -20,6 +21,7 @@ export function useOfficeInteraction(
   const [drafts, setDrafts] = useState(new Map<string, Draft>())
   const [review, setReview] = useState('')
   const gesture = useRef<Gesture | null>(null)
+  const tapMenu = useRef<((id: string, event: PointerEvent) => void) | null>(null)
   const ghost = useRef<HTMLDivElement>(null)
   const highlighted = useRef<Element | null>(null)
   const suppress = useRef(false)
@@ -60,11 +62,11 @@ export function useOfficeInteraction(
       edit(owner, { ...prior, goal: note || prior.goal, partner: partner || prior.partner })
       if (note) edit('', empty)
     }
-    staffPage(owner)
+    staffPage(owner, 'task')
   }
   function visit(id: string) {
     if (home && draft().goal.trim() && active(id)) give(id)
-    else staffPage(id)
+    else staffPage(id, drafts.has(id) ? 'task' : 'chat')
   }
   function recipient(el: Element | null, e: Pick<PointerEvent, 'clientX' | 'clientY'>) {
     const badge = el?.closest<HTMLElement>('[data-office-owner]')
@@ -94,7 +96,7 @@ export function useOfficeInteraction(
       const fromHome = home && !previous.goal && !previous.partner && !!draft().goal.trim()
       edit(id, { ...previous, goal: fromHome ? draft().goal : previous.goal, material })
       if (fromHome) edit('', empty)
-      staffPage(id)
+      staffPage(id, 'task')
     } catch (error) {
       toast((error as Error).message)
     } finally {
@@ -184,7 +186,10 @@ export function useOfficeInteraction(
       cancel()
       suppress.current = g.moved
       if (!g.moved) {
-        if (g.source && e.target instanceof HTMLCanvasElement) latest.current.visit(g.source)
+        if (g.source && e.pointerType === 'touch' && tapMenu.current) {
+          suppress.current = true
+          tapMenu.current(g.source, e)
+        } else if (g.source && e.target instanceof HTMLCanvasElement) latest.current.visit(g.source)
       } else if (!id) latest.current.toast('已取消拖放，未派工。')
       else if (g.source) latest.current.give(g.source, id)
       else latest.current.give(id)
@@ -214,5 +219,19 @@ export function useOfficeInteraction(
       window.removeEventListener('keydown', escape, true)
     }
   }, [c.id, scope, world])
-  return { attach, drop, visit, begin, click, ghost, draft, edit, give, active, review, setReview }
+  return {
+    tapMenu,
+    attach,
+    drop,
+    visit,
+    begin,
+    click,
+    ghost,
+    draft,
+    edit,
+    give,
+    active,
+    review,
+    setReview,
+  }
 }

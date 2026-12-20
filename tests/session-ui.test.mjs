@@ -40,6 +40,7 @@ async function draft(ui, value) {
 }
 async function openEditor(ui) {
   await ui.click('查看阿言')
+  await ui.click('档案', '.staff-views button')
   await ui.click('长期会话与工作偏好')
   await until(() => summary(ui))
 }
@@ -97,6 +98,7 @@ test('私聊、点名会议和项目返工显示同一员工的会话，查看�
   c.employeeSessions = [session(c.staff.find((s) => s.name === '阿言').id)]
   const ui = await run(t, stored)
   await ui.click('查看阿言')
+  await ui.click('交代工作', '.staff-views button')
   await ui.click('私聊交付')
   await openNotice(ui, /私聊 · 查看阿言/)
   assert.equal(ui.d.querySelector('.grant input').checked, false)
@@ -141,6 +143,7 @@ test('服务版展开才请求本人摘要，换人时取消旧请求，忽略�
     }),
   )
   await ui.click('查看阿言')
+  await ui.click('交代工作', '.staff-views button')
   await ui.click('私聊交付')
   await fillPrivate(ui)
   assert.equal(calls.length, 0)

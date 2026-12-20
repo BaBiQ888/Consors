@@ -9,6 +9,12 @@
 
 [HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 展示员工会话。[openHarness](../../backend/src/modules/employees/runtime.ts) 将 M69 目录、M70 通信、M71 单步决策和 M72 存储注入 [create68](../../backend/src/modules/employees/application/scheduler.ts)，网页只负责授权和读取进度。
 
+## 即时聊天与会话归属（0.100.0）
+
+[聊天入口](../../frontend/modules/employees/hooks/useStaffChat.ts)通过 [modelFor](../../frontend/modules/platform/application/workspace.ts) 提交一次 `private` 消息。值班服务按原客户端、公司、员工串行调度。请求有独立回执，员工沿用原有会话与已确认偏好。不同员工可并行。面板切换后原请求仍属于原员工，切换公司、离岗、权限或员工配置变化时清理本页记录并取消等待。
+
+本页每人只保留十二组对话，单条输入上限 1,200 个 UTF-16 码元，展示回复保留前 12,000 个。模型只接收本人最近六组成功模型消息，每条历史回复最多 1,600 个码元，历史 JSON 最多 18,000 个码元。授权材料无任务、便签或文件内容。本机问候与失败消息不加入模型上下文。页面历史不写入公司存档，不复制后台会话。关闭页面、用户停止及超时后的计费以回执为准。未增加数据库表、模型接口或常驻连接。[复验](../../docs/acceptance/office-chat.md)
+
 ## 数据与接口
 
 前端 [harnessClient.ts](../../frontend/modules/employees/hooks/harnessClient.ts) 定义 `Session68`、`Job68` 和 `Board68`。运行时提供 `kick`、`confirm`、`stop`、`close`。根任务及子任务共用轮次上限，每个异步操作持有独立调用编号。

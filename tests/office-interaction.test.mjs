@@ -42,9 +42,11 @@ test('办公室 · 拖放便签只准备草稿，取消和冲突不覆盖，按�
   assert.equal(note().value, '写虚构活动通知')
   await drag(ui, grip(), a)
   assert.equal(goal().value, '写虚构活动通知')
-  assert.equal(get('aside details.office-more').open, false)
+  assert.equal(get('aside .office-more'), null)
   b.click()
   await wait()
+  assert.equal(get('#employee-message').value, '')
+  await ui.click('交代工作', '.staff-views button')
   assert.equal(goal().value, '')
   await ui.click('办公室', 'nav button')
   assert.equal(note().value, '')
@@ -99,7 +101,8 @@ test('工作台 · 默认收起目录，无示例或编号，按名称搜索，�
   ui.d.querySelector('.ws-people button').click()
   await wait()
   assert.equal(ui.d.querySelector('.operations'), null)
-  assert.ok(ui.d.querySelector('#employee-goal'))
+  assert.ok(ui.d.querySelector('#employee-message'))
+  assert.equal(ui.d.querySelector('#employee-goal'), null)
 })
 
 test('办公室 · 拖入文件不自动分享，资料隔离并可移除，拒绝无效文件和过期读取', async (t) => {

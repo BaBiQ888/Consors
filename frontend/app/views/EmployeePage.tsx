@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { EmployeeWorkStatus } from '../../modules/employees/views/WorkStatusPanel'
-import { EmployeeConversation } from './OfficeNote'
+import { StaffChat } from '../../modules/employees/views/StaffChat'
+import { EmployeeAssignment } from './OfficeNote'
 import { AgentEntry } from '../../modules/employees/views/AgentSettings'
 import Avatar from '../../modules/office/views/Avatar'
 import { Career } from '../../modules/employees/views/Career'
@@ -18,6 +19,8 @@ export function EmployeePage({
   interaction,
   duty,
   privateChat,
+  staffChat,
+  employeeView,
   e,
   enterProject,
   go,
@@ -31,7 +34,7 @@ export function EmployeePage({
   setLook,
   setSelected,
   status,
-  showBrief,
+  showBudget,
   taskPage,
 }: Pick<
   ShellState,
@@ -40,6 +43,8 @@ export function EmployeePage({
   | 'interaction'
   | 'duty'
   | 'privateChat'
+  | 'staffChat'
+  | 'employeeView'
   | 'e'
   | 'enterProject'
   | 'go'
@@ -53,16 +58,33 @@ export function EmployeePage({
   | 'setLook'
   | 'setSelected'
   | 'status'
-  | 'showBrief'
+  | 'showBudget'
   | 'taskPage'
 >) {
-  const [tracking, track] = useState(false)
-  const related = c.tasks.filter((task) => !!e && involved(task, e.id))
+  const panel = useRef<HTMLDivElement>(null)
+  const tracking = employeeView === 'status'
+  const profile = employeeView === 'profile'
+  const history = employeeView === 'history'
+  const chatting = employeeView === 'chat'
+  const working = !chatting && !profile && !history && !tracking
+  useLayoutEffect(() => {
+    const root = panel.current
+    if (!root) return
+    const scroller = root.closest('.scroller')
+    if (scroller) scroller.scrollTop = 0
+    if (employeeView === 'collaborate') {
+      root.querySelector<HTMLSelectElement>('[aria-label="邀请协作同事"]')?.focus()
+    }
+    if (employeeView === 'file') {
+      root.querySelector<HTMLInputElement>('[aria-label="添加便签资料"]')?.click()
+    }
+  }, [employeeView, e?.id])
+  const related = (history || tracking) && e ? c.tasks.filter((task) => involved(task, e.id)) : []
   const [count, show] = useState(6)
   return (
     <>
       {page === 'employee' && e && (
-        <>
+        <div ref={panel}>
           <div className="office-person">
             <Avatar look={e.look} size={46} />
             <div>
@@ -71,118 +93,159 @@ export function EmployeePage({
             </div>
             <Status label={status(e.id)} />
           </div>
-          <EmployeeConversation
-            c={c}
-            e={e}
-            interaction={interaction}
-            duty={duty}
-            mutate={mutate}
-            privateChat={privateChat}
-            operate={operate}
-          />
-          {duty && (
-            <details
-              className="office-more"
-              onToggle={(ev) => {
-                if (ev.currentTarget === ev.target) track(ev.currentTarget.open)
-              }}
+          <div role="group" className="staff-views" aria-label="员工互动">
+            <button
+              type="button"
+              aria-pressed={chatting}
+              onClick={() => interaction.choose(e.id, 'chat')}
             >
-              <summary>查看{e.name}的全部工作状态</summary>
-              {tracking && (
-                <EmployeeWorkStatus
-                  c={c}
-                  owner={e.id}
-                  openTask={taskPage}
-                  openProject={enterProject}
-                  openWork={(root) => operate(72, { name: '工作单编号', text: '', workRoot: root })}
-                  openBudget={showBrief}
-                  navigate={operate}
-                />
-              )}
-            </details>
+              聊天
+            </button>
+            <button
+              type="button"
+              aria-pressed={working}
+              onClick={() => interaction.choose(e.id, 'task')}
+            >
+              交代工作
+            </button>
+            <button
+              type="button"
+              aria-pressed={tracking}
+              onClick={() => interaction.choose(e.id, 'status')}
+            >
+              进度
+            </button>
+            <button
+              type="button"
+              aria-pressed={profile}
+              onClick={() => interaction.choose(e.id, 'profile')}
+            >
+              档案
+            </button>
+          </div>
+          {chatting &&
+            (interaction.active(e.id) ? (
+              <StaffChat
+                chat={staffChat(e, status(e.id))}
+                name={e.name}
+                budget={showBudget}
+                settings={() => interaction.choose(e.id, 'settings')}
+                models={() => operate(33)}
+              />
+            ) : (
+              <p className="description">员工当前不在岗，仍可查看进度与档案。</p>
+            ))}
+          {(working || tracking) && (
+            <EmployeeAssignment
+              employeeView={employeeView}
+              showBrief={showBudget}
+              c={c}
+              e={e}
+              interaction={interaction}
+              duty={duty}
+              mutate={mutate}
+              privateChat={privateChat}
+              operate={operate}
+            />
           )}
-          <details className="office-more" key={e.id}>
-            <summary>员工档案与设置</summary>
-            <AgentEntry staff={e} open={() => open('agentSettings')} />
-            {!c.m17?.suspended.includes(e.id) && (
+          {tracking && duty && (
+            <EmployeeWorkStatus
+              c={c}
+              owner={e.id}
+              openTask={taskPage}
+              openProject={enterProject}
+              openWork={(root) => operate(72, { name: '工作单编号', text: '', workRoot: root })}
+              openBudget={showBudget}
+              navigate={operate}
+            />
+          )}
+          {profile && (
+            <div className="office-more">
+              <AgentEntry staff={e} open={() => open('agentSettings')} />
+              {!c.m17?.suspended.includes(e.id) && (
+                <button
+                  className="link shelf-link"
+                  onClick={() => operate(68, { name: '员工编号', text: e.id })}
+                >
+                  <MessageCircle />
+                  长期会话与工作偏好
+                  <ChevronRight />
+                </button>
+              )}
               <button
                 className="link shelf-link"
-                onClick={() => operate(68, { name: '员工编号', text: e.id })}
+                onClick={() => operate(20, { name: '员工编号', text: e.id })}
               >
-                <MessageCircle />
-                长期会话与工作偏好
+                <Heart />
+                生活档案与同事关系
                 <ChevronRight />
               </button>
-            )}
-            <button
-              className="link shelf-link"
-              onClick={() => operate(20, { name: '员工编号', text: e.id })}
-            >
-              <Heart />
-              生活档案与同事关系
-              <ChevronRight />
-            </button>
-            <Career c={c} staff={e} change={mutate} view={taskPage} />
-            <dl>
-              {[
-                ['部门', e.dept],
-                ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
-                ['专属工位', e.seat],
-              ].map(([a, b]) => (
-                <div key={a}>
-                  <dt>{a}</dt>
-                  <dd>{b}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="pair">
-              <button
-                className="secondary"
-                disabled={
-                  !!sessionFor(e.id) ||
-                  !!current(e.id)?.work?.plan ||
-                  !!current(e.id)?.work?.delegation
-                }
-                onClick={() => {
-                  setLook(e.look)
-                  open('edit')
-                }}
-              >
-                <Pencil />
-                编辑档案
-              </button>
-              <button
-                className="secondary"
-                onClick={() => {
-                  go('build')
-                  setSelected(e.seat)
-                }}
-              >
-                <Move />
-                移动工位
-              </button>
+              <Career c={c} staff={e} change={mutate} view={taskPage} />
+              <dl>
+                {[
+                  ['部门', e.dept],
+                  ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
+                  ['专属工位', e.seat],
+                ].map(([a, b]) => (
+                  <div key={a}>
+                    <dt>{a}</dt>
+                    <dd>{b}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="pair">
+                <button
+                  className="secondary"
+                  disabled={
+                    !!sessionFor(e.id) ||
+                    !!current(e.id)?.work?.plan ||
+                    !!current(e.id)?.work?.delegation
+                  }
+                  onClick={() => {
+                    setLook(e.look)
+                    open('edit')
+                  }}
+                >
+                  <Pencil />
+                  编辑档案
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    go('build')
+                    setSelected(e.seat)
+                  }}
+                >
+                  <Move />
+                  移动工位
+                </button>
+              </div>
             </div>
-          </details>
-          <div className="sub divider">
-            <h3>任务记录</h3>
-          </div>
-          {projects
-            .filter((p) => participant(p, e.id))
-            .map((p) => (
-              <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
-            ))}
-          {related.slice(0, count).map((v) => (
-            <TaskRow key={v.id} v={v} c={c} now={now} taskPage={taskPage} />
-          ))}
-          {related.length > count && (
-            <button className="link" onClick={() => show(count + 6)}>
-              更多任务记录
-            </button>
           )}
-          {!projects.some((p) => participant(p, e.id)) && !related.length && (
-            <p className="description">还没有任务记录。</p>
+          {(history || tracking) && (
+            <>
+              <div className="sub divider">
+                <h3>任务记录</h3>
+              </div>
+              {projects
+                .filter((p) => participant(p, e.id))
+                .map((p) => (
+                  <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
+                ))}
+              {related.slice(0, count).map((v) => (
+                <TaskRow key={v.id} v={v} c={c} now={now} taskPage={taskPage} />
+              ))}
+              {related.length > count && (
+                <button className="link" onClick={() => show(count + 6)}>
+                  更多任务记录
+                </button>
+              )}
+              {!projects.some((p) => participant(p, e.id)) && !related.length && (
+                <p className="description">还没有任务记录。</p>
+              )}
+            </>
           )}
-        </>
+        </div>
       )}
     </>
   )

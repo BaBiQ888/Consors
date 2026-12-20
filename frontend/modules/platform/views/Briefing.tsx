@@ -127,6 +127,7 @@ function stats(c: Company, id: string, now: number) {
   )
 }
 type Props = {
+  budgetFirst?: boolean
   c: Company
   error: string
   now: number
@@ -134,8 +135,8 @@ type Props = {
   jump: (target: string) => void
   mark: () => void
 }
-export function DutyPanel({ c, error, now, command, jump, mark }: Props) {
-  const [tab, setTab] = useState<'work' | 'costs' | 'history'>('work')
+export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst }: Props) {
+  const [tab, setTab] = useState<'work' | 'costs' | 'history'>(budgetFirst ? 'costs' : 'work')
   const [index, setIndex] = useState(0)
   const costs = tab === 'costs'
   const openTab = (next: typeof tab) => {

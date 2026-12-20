@@ -1,3 +1,4 @@
+import { useStaffChat } from '../../modules/employees/hooks/useStaffChat'
 import { type WorkspaceStore } from '../../modules/platform/application/storage'
 import { backupActions } from '../application/backupActions'
 import { employeeActions } from '../application/employeeActions'
@@ -40,11 +41,21 @@ export function useShell(storage: WorkspaceStore) {
     duty,
     ...visible
   } = controls
+  const staffChat = useStaffChat({
+    c: controls.c,
+    duty,
+    dutyError: controls.dutyError,
+    canWrite: controls.canWrite,
+    read: () => {
+      const { companies, active } = dataRef.current
+      return companies.find((company) => company.id === active)!
+    },
+  })
   const actions = {
     ...projectActions(controls),
     ...employeeActions(controls),
     ...backupActions(controls),
   }
-  return { ...visible, ...scene, ...forms, ...actions, duty: !!duty, workbench }
+  return { ...visible, staffChat, ...scene, ...forms, ...actions, duty: !!duty, workbench }
 }
 export type ShellState = ReturnType<typeof useShell>

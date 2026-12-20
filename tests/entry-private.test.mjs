@@ -345,13 +345,15 @@ test('办公室 · 员工侧栏复用私聊来源，邀请同事后重新核权�
     ui.commands.some((cmd) => cmd.op === 'workStatus'),
     false,
   )
-  ui.d.querySelector('.office-more > summary').click()
+  await ui.click('进度', '.staff-views button')
   await until(ui, () =>
     ui.commands.some((cmd) => cmd.op === 'workStatus' && cmd.owner === owner.id),
   )
   await ui.click('查看' + partner.name)
+  await ui.click('进度', '.staff-views button')
   assert.doesNotMatch(ui.d.querySelector('.office-orders').textContent, /请补齐活动日程/)
   await ui.click('查看' + owner.name)
+  await ui.click('进度', '.staff-views button')
   await until(ui, () =>
     ui.d.querySelector('.office-orders')?.textContent.includes('请补齐活动日程'),
   )

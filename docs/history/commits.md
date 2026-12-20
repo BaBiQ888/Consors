@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [员工聊天提交记录](https://github.com/BaBiQ888/Consors/commits/main/frontend/modules/employees/hooks/useStaffChat.ts) | 小人头顶菜单、直接聊天和预算入口 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-chat.md) |
 | [正式界面提交记录](https://github.com/BaBiQ888/Consors/commits/main/tests/office-production.test.mjs) | 去除工程编号、测试入口与轮次控件 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-production.md) |
 | [办公室交互提交记录](https://github.com/BaBiQ888/Consors/commits/main/frontend/app/hooks/useOfficeInteraction.ts) | 员工侧栏、拖放与工作台精简 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-interactions.md) |
 | [模型连接提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/033-m33) | 多协议、连接管理与员工调用 | [设计](../../specs/033-m33/plan.md) · [复验](../acceptance/model-connections.md) |

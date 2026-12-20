@@ -42,6 +42,8 @@ const styles = [
   'frontend/styles/build.css',
   'frontend/styles/supervision.css',
   'frontend/styles/workspace.css',
+  'frontend/styles/head-actions.css',
+  'frontend/styles/staff-chat.css',
   'frontend/modules/employees/styles/operations.css',
   'frontend/modules/collaboration/styles/teamwork.css',
   'frontend/modules/tools/styles/skills.css',

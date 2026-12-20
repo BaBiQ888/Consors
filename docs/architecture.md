@@ -1,8 +1,10 @@
-# Consors 0.99 · 从入口到数据落点
+# Consors 0.100 · 从入口到数据落点
 
 [迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M100 设计](../specs/README.md) · [复验清单](acceptance/README.md)
 
 ## 办公室与员工入口
+
+[头顶菜单](../frontend/app/views/HeadActions.tsx)根据姓名牌投影或场景命中选择员工。[聊天](../frontend/modules/employees/hooks/useStaffChat.ts)将单条消息交由既有 modelFor 送至值班队列，沿用员工会话、计费和回执。没有额外的聊天服务或持久化表。
 
 [场景手势](../frontend/app/hooks/useOfficeInteraction.ts)只解析交互对象和草稿。[员工侧栏](../frontend/app/views/OfficeNote.tsx)沿用 M88 私聊授权、M76 状态和 M81 原入口验收。工作台按名称打开业务模块。前端只提交用户授权的资料、目标和范围。新自主单由[执行策略](../frontend/modules/employees/application/executionPolicy.ts)补齐协议所需的内部保护值，服务端负责决策调度、计费和停止。详见[交互设计](../specs/088-m88/plan.md)。
 
