@@ -2675,6 +2675,7 @@
         "backend/src/modules/workforce/application/duty.ts",
         "backend/src/modules/workforce/application/teams.ts",
         "backend/src/modules/employees/runtime.ts",
+        "frontend/host/page.mjs",
         "shared/contracts/agent-runtime.ts",
         "backend/src/modules/employees/application/work-status.ts",
         "backend/src/modules/workforce/application/runtime.ts",

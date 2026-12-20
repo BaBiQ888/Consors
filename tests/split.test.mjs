@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm, cp, access, lstat } from 'node:fs/promises'
+import { mkdtemp, rm, cp, access, lstat, readFile, rename, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -123,6 +123,34 @@ test(
     assert.ok(html.includes('name="consors-duty" data-token="' + session.token + '"'))
     assert.ok(html.includes("connect-src 'self'"))
     assert.ok(html.includes('data-agent-runtime="duty harness"'))
+    // Keep the same web and API processes across partial builds and atomic replacements.
+    const file = join(ui, 'Consors.html')
+    const original = await readFile(file, 'utf8')
+    const build = (label) => original.replace('</head>', '<!-- build-' + label + ' --></head>')
+    const refresh = async (expected) => {
+      const res = await fetch(web)
+      assert.equal(res.status, 200)
+      const content = await res.text()
+      assert.ok(content.includes('name="consors-duty" data-token="' + session.token + '"'))
+      assert.ok(content.endsWith('</html>'))
+      assert.equal(content.match(/<!-- build-([AB]) -->/)?.[1], expected)
+    }
+    try {
+      await writeFile(file, build('A'))
+      await refresh('A')
+      await writeFile(file, build('B').split('<body>')[0])
+      await refresh('A')
+      await writeFile(file + '.next', build('B'))
+      await rename(file + '.next', file)
+      await refresh('B')
+      assert.equal(Buffer.byteLength(build('A')), Buffer.byteLength(build('B')))
+      await writeFile(file + '.next', build('A'))
+      await rename(file + '.next', file)
+      await refresh('A')
+    } finally {
+      await writeFile(file, original)
+    }
+    await refresh(undefined)
     const post = async (path, token, origin = web, body = { action: 'station' }) => {
       const res = await fetch(web + path, {
         method: 'POST',

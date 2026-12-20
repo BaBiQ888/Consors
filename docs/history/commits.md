@@ -63,6 +63,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [独立网页更新](https://github.com/BaBiQ888/Consors/commits/main/frontend/host/page.mjs) | 刷新时识别新构建，保留后端和原地址 | [复验](../acceptance/office-refresh.md) |
 | [72e0d7b](https://github.com/BaBiQ888/Consors/commit/72e0d7b7bb52e43326a4d34da3b70b460a0b04d4) | 约定提交、推送和远端核验流程 | [项目规范](../../agent.md) |
 | [a75f435](https://github.com/BaBiQ888/Consors/commit/a75f435ecc22274a6e4f9d663ac67ff8a5ca2f24) | 统一启动和分模块验收命令 | [开发与打包](../development/workflow.md) |
 | [ed9443e](https://github.com/BaBiQ888/Consors/commit/ed9443e786a7825dcea105d3d20ff353e922681a) | 建立产品需求和办公室概念图 | [产品需求](../agent-working-prd.md) |

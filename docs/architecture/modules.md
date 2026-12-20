@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 567 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 568 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 55
 
@@ -278,7 +278,7 @@
 | [frontend/infrastructure/transport/http.ts](../../frontend/infrastructure/transport/http.ts) | 5 / 16 | [M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/infrastructure/transport/models.ts](../../frontend/infrastructure/transport/models.ts) | 6 / 2 | [M30](../../specs/030-m30/plan.md)、[M33](../../specs/033-m33/plan.md)、[M80](../../specs/080-m80/plan.md) |
 
-## 前端 · 宿主与通用逻辑 · 7
+## 前端 · 宿主与通用逻辑 · 8
 
 托管页面、限制转发路径，组织通用事件和演练。
 
@@ -290,7 +290,8 @@
 | [frontend/demos/fixtures.ts](../../frontend/demos/fixtures.ts) | 1 / 3 | — |
 | [frontend/demos/operationsDemo.ts](../../frontend/demos/operationsDemo.ts) | 9 / 1 | — |
 | [frontend/host/bridge.mjs](../../frontend/host/bridge.mjs) | 3 / 1 | — |
-| [frontend/start.mjs](../../frontend/start.mjs) | 1 / 0 | — |
+| [frontend/host/page.mjs](../../frontend/host/page.mjs) | 0 / 1 | [M80](../../specs/080-m80/plan.md) |
+| [frontend/start.mjs](../../frontend/start.mjs) | 2 / 0 | — |
 
 ## 后端 · 协议 · 7
 

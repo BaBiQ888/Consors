@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { webHandler, ports } from './host/bridge.mjs'
+import { pageSource } from './host/page.mjs'
 const config = ports(process.env)
-const html = await readFile(new URL('../Consors.html', import.meta.url), 'utf8')
+const page = await pageSource(new URL('../Consors.html', import.meta.url))
 const server = createServer(
   { headersTimeout: 10000, requestTimeout: 30000, connectionsCheckingInterval: 1000 },
-  webHandler(html, config),
+  webHandler(page, config),
 )
 server.maxConnections = 128
 server.timeout = 180000

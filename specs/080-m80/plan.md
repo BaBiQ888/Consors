@@ -13,6 +13,10 @@
 - [启动](../../backend/src/bootstrap/services.ts)读取分批开关。[HTTP 路由](../../backend/src/http/routes.ts)和[请求处理](../../backend/src/http/handler.ts)先校验来源、身份与字节限制。[应用装配](../../backend/src/application/command-handlers.ts)使用[命令分派](../../backend/src/modules/runtime/commands.ts)选择唯一业务处理器。旧路径继续调用同一处理器。代码执行接口 `/api/runtime` 保持独立。
 - [办公服务](../../backend/src/bootstrap/wiring.ts)将同一个[内核](../../backend/src/modules/runtime/kernel.ts)和[员工排队服务](../../backend/src/modules/employees/application/sessions.ts)交给[值班](../../backend/src/modules/workforce/application/duty.ts)、[团队](../../backend/src/modules/workforce/application/teams.ts)及[自主工作单](../../backend/src/modules/employees/runtime.ts)。SQLite 在本机执行，PostgreSQL 在办公工作线程执行，每个存储域由一个服务持有。
 
+## 独立前端页面刷新（0.100.1）
+
+页面变更后，用户应能在原地址刷新，继续使用同一个 API 进程。由[模板加载器](../../frontend/host/page.mjs)按首页请求检测变更。读到未完成的构建时保留上一版。缓存不含会话，代理仍逐次校验并注入当前凭据。无需迁移数据或重放员工命令。此机制仅用于独立网页的构建产物，服务程序的变更仍需重启。[加载边界](../../docs/architecture/runtime-client.md) · [验收记录](../../docs/acceptance/office-refresh.md)
+
 ## 数据与接口
 
 [工作协议](../../shared/contracts/agent-runtime.ts)的 v1 合约分为页面部分与平台内部部分。页面不能自行声明内部审批结果或领取执行位置。

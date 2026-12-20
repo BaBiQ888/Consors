@@ -13,6 +13,7 @@ export const frontendFiles = [
   'Consors.html',
   'frontend/start.mjs',
   'frontend/host/bridge.mjs',
+  'frontend/host/page.mjs',
   ...transportContracts,
 ]
 export const backendContracts = [

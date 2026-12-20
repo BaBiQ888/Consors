@@ -25,6 +25,7 @@ export function ports(env) {
   return { web, api }
 }
 export function webHandler(html, config) {
+  const loadPage = typeof html === 'function' ? html : () => html
   const host = '127.0.0.1:' + config.web
   const target = 'http://127.0.0.1:' + config.api
   let active = 0
@@ -102,7 +103,9 @@ export function webHandler(html, config) {
             session.cloud !== true
           )
             throw Error()
-          send(200, renderPage(html, session), 'text/html')
+          const template = await loadPage()
+          if (!res.destroyed && !res.writableEnded)
+            send(200, renderPage(template, session), 'text/html')
         } catch {
           response.destroy()
           unavailable()

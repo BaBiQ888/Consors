@@ -4,7 +4,9 @@
 
 ## 构建与分模块检查
 
-测试入口不会自动构建。涉及单文件页面或 Node 执行模块时先独立运行 `npm run build`。请修改源文件后重建，避免手改生成的 HTML 和 `backend/dist/generated/worker.js`。重建后重启服务并刷新页面。
+测试入口不会自动构建。涉及单文件页面或 Node 执行模块时先独立运行 `npm run build`。请修改源文件后重建，避免手改生成的 HTML 和 `backend/dist/generated/worker.js`。
+
+使用 `make frontend` 或 `make dev` 时，只改页面内容可执行 `npm run build:frontend`。构建成功后在原地址刷新，无需停止前端或 API。刷新前先保存草稿。若刚好读到未写完的页面，服务会暂时返回上一版，等写完后再刷新即可。修改独立网页服务程序、后端或运行中的共享契约后，仍需重启对应进程。单进程部署更新页面后也需要重启。[复验步骤](../acceptance/office-refresh.md)
 
 安装依赖后，在项目根目录检查类型、分层及设计索引。
 
