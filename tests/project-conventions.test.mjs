@@ -32,6 +32,10 @@ test('维护入口 · 默认仅列出帮助，启动和专项验收映射到独�
     dev: 'scripts/develop.mjs',
     frontend: 'frontend/start.mjs',
     backend: 'backend/dist/start.js --api-only',
+    'api-up': 'scripts/macos-api.mjs up',
+    'api-status': 'scripts/macos-api.mjs status',
+    'api-restart': 'scripts/macos-api.mjs restart',
+    'api-down': 'scripts/macos-api.mjs down',
     start: 'backend/dist/start.js --open',
     tools: 'backend/dist/start.js --tools --open',
     cloud: 'backend/dist/start.js --cloud --open',
@@ -75,7 +79,16 @@ test('维护入口 · 分包只列实际入口，文件和正则原样交给单�
   assert.match(help, /backend/)
   assert.doesNotMatch(help, /frontend|check-harness|test|dev|pg-up/)
   assert.notEqual(run('-n', 'frontend').status, 0)
+  assert.notEqual(run('-n', 'api-up').status, 0)
   mkdirSync(join(root, 'scripts'))
+  writeFileSync(
+    join(root, 'scripts/macos-api.mjs'),
+    'console.log(JSON.stringify([process.argv[2],process.env.API_DIR,process.env.CONSORS_API_PORT,process.env.REPLACE_PID]))',
+  )
+  const folder = "office $HOME ' (1)"
+  const start = run('api-up', 'API_DIR=' + folder, 'CONSORS_API_PORT=4600', 'REPLACE_PID=12345')
+  assert.equal(start.status, 0, start.stderr)
+  assert.deepEqual(JSON.parse(start.stdout), ['up', folder, '4600', '12345'])
   writeFileSync(
     join(root, 'scripts/test-module.mjs'),
     'console.log(JSON.stringify(process.argv.slice(2)))',

@@ -24,6 +24,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/gateway.test.mjs](../../tests/gateway.test.mjs)
 - [tests/service-resources.test.mjs](../../tests/service-resources.test.mjs)
 - [tests/split.test.mjs](../../tests/split.test.mjs)
+- [tests/macos-api.test.mjs](../../tests/macos-api.test.mjs)
 
 ## 逐项记录
 

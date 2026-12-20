@@ -1027,7 +1027,8 @@
         "backend/src/providers/response.ts",
         "backend/src/application/model-provider.ts",
         "shared/contracts/bytes.ts",
-        "backend/src/http/body.ts"
+        "backend/src/http/body.ts",
+        "scripts/macos-api.mjs"
       ],
       "tests": [
         "tests/connection-prices.test.mjs",
@@ -1039,7 +1040,8 @@
         "tests/model-provider.test.mjs",
         "tests/gateway.test.mjs",
         "tests/service-resources.test.mjs",
-        "tests/split.test.mjs"
+        "tests/split.test.mjs",
+        "tests/macos-api.test.mjs"
       ],
       "criteria": [
         "A52"

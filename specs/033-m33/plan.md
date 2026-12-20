@@ -55,3 +55,9 @@ approvalKey 绑定公司、人员、原配置、目标路由和回执状态，sw
 [应用层](../../backend/src/application/model-provider.ts)声明 ModelProvider，持有旧直连入口的互斥状态。模型别名与授权仍由原生成用例准备。供应商传输负责请求格式、工具白名单与用量解析，[响应读取](../../backend/src/providers/response.ts)在 90 秒期限内复用[字节与结构限制](../../shared/contracts/bytes.ts)。[HTTP 请求体](../../backend/src/http/body.ts)复用同一字节读取方法，保留原始字节。模型不可用、返回内容无效或结果不明时不自动改用其他服务。
 
 [适配器契约测试](../../tests/model-provider.test.mjs)在进程内替换供应商与传输，覆盖互斥、异常、终止、拒绝未知工具、响应结构及目标隔离。[网关](../../tests/gateway.test.mjs)和[资源用例](../../tests/service-resources.test.mjs)核对原调用与清理语义。[独立运行测试](../../tests/split.test.mjs)只使用后端 ESM 与运行依赖。进程内验证不能代替真实端口。见[验收记录](../../docs/acceptance/backend-typescript.md)。
+
+## macOS 独立 API 的进程归属
+
+[维护入口](../../scripts/macos-api.mjs)把现有 `--api-only` 入口交给当前图形登录会话管理，应用层仍从同一工作目录读取连接、SQLite 和授权状态。作业标识由后端入口、规范化工作目录和端口共同决定。私有描述文件放在该工作目录的 `.consors/` 内，环境字段仅写 API 端口。进程由 launchd 保活并限制启动频率，不需要后台轮询或无界日志。前端不负责启动后端。
+
+接管现有进程须由操作者显式指定 PID。先核对所属用户、目录、命令和端口，用独立空库完成一次启停，再复核身份并请求原服务正常退出。查询失败或无法确认身份时保留原服务。启动检查核对作业路径、监听 PID 和本机会话，读取上限 256 KiB，不记录凭据。服务重启后页面重新获取授权，恢复中的未知模型调用继续待核对。无新增表、索引或外部接口。停用和回退见[操作说明](../../docs/guides/macos-api.md)，验证见[常驻服务测试](../../tests/macos-api.test.mjs)与[验收记录](../../docs/acceptance/macos-api.md)。

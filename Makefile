@@ -29,6 +29,12 @@ ifneq ($(full),)
 endif
 ifneq ($(api),)
 	@printf '%s\n' '  backend     仅启动 API'
+ifneq ($(wildcard scripts/macos-api.mjs),)
+	@printf '%s\n' '  api-up      macOS 当前登录期间常驻 API，可指定 API_DIR=原工作目录' \
+		'  api-status  检查常驻 API 进程和本机接口' \
+		'  api-restart 重启常驻 API，保留网页和数据' \
+		'  api-down    停止常驻 API，保留数据'
+endif
 ifneq ($(wildcard scripts/migrate-storage.mjs),)
 	@printf '%s\n' '  migrate-db  导入停服备份，指定 MODE=office 或 hosted 和 BACKUP=目录'
 endif
@@ -76,6 +82,18 @@ endif
 .PHONY: backend
 backend:
 	node backend/dist/start.js --api-only
+ifneq ($(wildcard scripts/macos-api.mjs),)
+api_jobs := api-up api-status api-restart api-down
+.PHONY: $(api_jobs)
+ifneq ($(filter $(api_jobs),$(MAKECMDGOALS)),)
+override API_DIR := $(value API_DIR)
+override CONSORS_API_PORT := $(value CONSORS_API_PORT)
+override REPLACE_PID := $(if $(filter command line,$(origin REPLACE_PID)),$(value REPLACE_PID))
+export API_DIR CONSORS_API_PORT REPLACE_PID
+endif
+$(api_jobs):
+	node scripts/macos-api.mjs $(@:api-%=%)
+endif
 endif
 
 ifneq ($(full),)

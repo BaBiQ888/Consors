@@ -6,6 +6,7 @@
 
 - **下载仓库或完整运行包后试用**　安装 Node.js 22.13 或更高版本，执行 `make dev`，打开[本机办公室](http://127.0.0.1:4399/)。按 Ctrl+C 停止。
 - **首次源码开发**　依次执行 `npm ci`、`make build`、`make dev`。仅前后端分开启动时，在两个终端先后执行 `make backend` 和 `make frontend`。
+- **macOS 常驻后端**　使用 [`make api-up`](macos-api.md) 让当前用户的登录会话管理 API，网页单独启动。使用已有数据时指定原工作目录。
 - **没有 GNU Make**　双进程用 `node scripts/develop.mjs`，单进程用 `node backend/dist/start.js`。源码版原有 npm 命令继续可用。
 - **离线体验**　双击 [Consors.html](../../Consors.html)，无需安装 Node 或 Make。
 

@@ -4,6 +4,8 @@
 
 ## 未发布 · 后端工程
 
+macOS 可用 [`make api-up` 管理独立 API](../guides/macos-api.md)，关闭终端后本次登录期间继续运行。支持核对进程身份、停机和重启。原有开发命令与数据目录保持兼容。[分模块复验](../acceptance/macos-api.md)
+
 源码开发可用 `make dev-pg` 启动本机 Docker PostgreSQL 与独立工作台，`make pg-test` 在另一个数据库验证合成工单和账号。默认 SQLite 配置不变。[调试指南](../guides/postgres.md#用-docker-调试本机工作台)
 
 后端全部手写业务模块已迁至严格 TypeScript，覆盖 HTTP、员工、值班、组织、工具、模型和存储。控制器处理请求，服务协调业务，仓储隔离数据库。源码移至 `backend/src/`，编译产物分别放在 `backend/dist/` 和 `shared/dist/`。首次构建执行 `npm ci` 和 `npm run build`，独立 API 从 `backend/dist/start.js` 启动。旧版 API 和数据库格式不变。[迁移说明](../development/backend-typescript.md) · [复验](../acceptance/backend-typescript.md)
