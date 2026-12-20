@@ -22,8 +22,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ## 逐项记录
 
-### A89 员工主动协作 · 部分验证
+### A89 员工主动协作 · 本机通过
 
-- [x] 核对本机行为。[m70.test.mjs](../../tests/m70.test.mjs) 双单三人协作复用三个会话，重放不重复派单。同毫秒多级消息按请求、接收、回复展示。[harness.test.mjs](../../tests/harness.test.mjs) 验证两人复核后交稿。
-- [ ] 继续复验。真实模型依据能力主动选择复核人
+- [x] 核对本机行为。[m70.test.mjs](../../tests/m70.test.mjs) 双单三人协作复用三个会话，重放不重复派单。同毫秒多级消息按请求、接收、回复展示。[harness.test.mjs](../../tests/harness.test.mjs) 验证两人复核后交稿。[本机复验](../../docs/acceptance/local-follow-up.md)离线真实模型在岗位和技能交换后改选另一位同事，分别在两次独立实验中完成一次派单、回复和交稿。
+- 验证边界。仅覆盖指定本机模型与资料，其他配置的稳定性需另测
 - [查看原始验收记录](../../docs/acceptance/M60-M72.md)

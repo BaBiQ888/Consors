@@ -190,3 +190,25 @@ test('M81 原入口补料与返工须同来源同版本，重启能查到新单�
   assert.equal((await read()).items[0].review.decision, 'accepted')
   assert.equal(f.requests.length, 3)
 })
+
+test('M71 候选技能可见但从未执行，模型引用真实函数名也不能交稿', async (t) => {
+  const item = {
+    type: 'skill', id: 'skill-numbers', name: '数字核查', about: '核对席位数字', body: '核对总数。',
+  }
+  let named
+  const f = office(t, ({ history }, request) => {
+    if (!history.some((e) => e.name === 'read_source')) return call('read_source')
+    named = request.tools.find((tool) => tool.function.name.startsWith('skill_'))?.function.name
+    return call('finish', { outcome: 'tool', toolNames: [named], text: '总计 36 席。' })
+  })
+  await f.request({
+    ...submit('uncalled'), goal: '用数字核查技能核实总数', source: '总计 36 席。',
+    grants: [{ id: 'skill:' + item.id, kind: 'skill', item, owners: ['lin'] }],
+  })
+  const task = await f.wait('uncalled')
+  assert.match(named, /^skill_/)
+  assert.equal(task.phase, 'help')
+  assert.match(task.result, /缺少指定工具/)
+  assert.equal(task.deliveryVersion, undefined)
+  assert.equal(f.ledger().totals.used, 2)
+})

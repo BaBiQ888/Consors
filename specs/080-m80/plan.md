@@ -49,3 +49,7 @@
 ## TypeScript 迁移
 
 RuntimeController 复用 duty 和 harness 的应用服务。RuntimeKernel 依赖会话端口，按当前观察同步校验后登记动作。旧导入路径由[兼容构建](../../scripts/backend-types.mjs)生成，未变更 v1 或重启语义。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。
+
+## 本机复验
+
+按入口与会话核对持久化的在途工作，检查未决状态和单次用量，真实外部故障需单独验证。 [验证记录](../../docs/acceptance/local-follow-up.md)

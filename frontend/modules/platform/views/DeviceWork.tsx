@@ -42,6 +42,7 @@ export default function DeviceWork({ account, company, canWrite, disabled }: Pro
       toggle(false)
       refreshNeeded(true)
       if (cause instanceof CloudError && [401, 403, 404].includes(cause.status)) {
+        report('')
         show(undefined)
         setLinks(undefined)
         edit(undefined)
@@ -77,7 +78,9 @@ export default function DeviceWork({ account, company, canWrite, disabled }: Pro
         <h3 className="m22-grow">跨设备工作台</h3>
         <button className="ws-btn" disabled={locked} onClick={() => run(async (api) => {
           const { items } = await api.list()
-          if (current && !items.some((item) => item.handle === current.handle)) {
+          const active = new Set(items.map((item) => item.handle))
+          if (links?.some((item) => !active.has(item.handle))) report('')
+          if (current && !active.has(current.handle)) {
             show(undefined)
             edit(undefined)
             toggle(false)

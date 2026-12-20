@@ -30,3 +30,7 @@
 桌面预览只保留已授权的必要内容。退出、切换窗口或文件时释放旧引用，避免预览持有整个工作区。
 
 [实现](../../backend/src/modules/tools/desktop.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+
+## 本机复验
+
+原文交付启用 `preserveNumericText`。数字转回字符串时若改变写法，则按文本写入。已损失的格式只能从原文重新生成。 [验证记录](../../docs/acceptance/local-follow-up.md)

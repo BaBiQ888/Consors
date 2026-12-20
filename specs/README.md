@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-101 个里程碑，176 条验收条件。按条件计，本机通过 145 条，部分验证 31 条，未通过 0 条。每个模块显示其中进度最低的一项。
+101 个里程碑，176 条验收条件。按条件计，本机通过 147 条，部分验证 29 条，未通过 0 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 
@@ -71,7 +71,7 @@
 | [M41 多人协作](041-m41/spec.md) | [设计](041-m41/plan.md) | [A60](041-m41/tasks.md) | 本机通过 | M22、M40、M42 |
 | [M42 消息中心](042-m42/spec.md) | [设计](042-m42/plan.md) | [A61](042-m42/tasks.md) | 本机通过 | M5、M40、M41 |
 | [M51 团队通信](051-m51/spec.md) | [设计](051-m51/plan.md) | [A70](051-m51/tasks.md) | 本机通过 | M13、M43、M52 |
-| [M70 员工通信](070-m70/spec.md) | [设计](070-m70/plan.md) | [A89](070-m70/tasks.md) | 部分验证 | M51、M68、M69 |
+| [M70 员工通信](070-m70/spec.md) | [设计](070-m70/plan.md) | [A89](070-m70/tasks.md) | 本机通过 | M51、M68、M69 |
 
 ## 项目与交付
 
@@ -82,7 +82,7 @@
 | [M26 工作复盘](026-m26/spec.md) | [设计](026-m26/plan.md) | [A45](026-m26/tasks.md) | 本机通过 | M4、M7、M27 |
 | [M27 部门流程](027-m27/spec.md) | [设计](027-m27/plan.md) | [A46](027-m27/tasks.md) | 本机通过 | M13、M26、M46 |
 | [M56 可视化工作流](056-m56/spec.md) | [设计](056-m56/plan.md) | [A75](056-m56/tasks.md) | 本机通过 | M53、M55、M57 |
-| [M58 桌面操作](058-m58/spec.md) | [设计](058-m58/plan.md) | [A77](058-m58/tasks.md) | 部分验证 | M18、M63、M71 |
+| [M58 桌面操作](058-m58/spec.md) | [设计](058-m58/plan.md) | [A77](058-m58/tasks.md) | 本机通过 | M18、M63、M71 |
 | [M63 项目排期](063-m63/spec.md) | [设计](063-m63/plan.md) | [A82](063-m63/tasks.md) | 本机通过 | M13、M58、M64 |
 | [M64 并行执行](064-m64/spec.md) | [设计](064-m64/plan.md) | [A83](064-m64/tasks.md) | 本机通过 | M5、M63、M65 |
 | [M65 版本审批](065-m65/spec.md) | [设计](065-m65/plan.md) | [A84](065-m65/tasks.md) | 本机通过 | M4、M64、M66 |

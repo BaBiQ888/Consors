@@ -34,3 +34,7 @@
 SQLite 在独占事务内升级，出错保留原版。PostgreSQL 空库依次安装两步，旧库只执行缺失步骤。结构安装和全空间恢复分别提交。来源投影可重建，正文损坏不得跳过。导入旧九表或新版十张基础表时逐空间校验，其他域失败也回滚。按[迁移说明](../../docs/architecture/storage-migration.md)停服备份，回退使用配套旧库和程序。
 
 分模块核验[文本上限](../../tests/work-payloads.test.mjs)、[来源隔离与索引](../../tests/entry-index.test.mjs)、[文件生命周期](../../tests/file-storage.test.mjs)、[升级与备份](../../tests/storage-migration.test.mjs)、[员工实际调度](../../tests/storage-recovery.test.mjs)、[跨数据库导入](../../tests/postgres.test.mjs)、[原入口](../../tests/entry-query.test.mjs)及[状态查询](../../tests/work-status-harness.test.mjs)。生产集群故障和长期负载另验。
+
+## 本机复验
+
+隔离原生实例回放到提交位置后停主并提升备库。检查旧租约失效、两个全新进程依次接管及原单记录。详见[操作说明](../../docs/architecture/postgres-recovery.md)。 [验证记录](../../docs/acceptance/local-follow-up.md)

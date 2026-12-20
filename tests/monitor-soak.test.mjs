@@ -47,6 +47,7 @@ test('M93 隔离短测运行真实队列和 SQLite，拥塞告警随排空恢复
   assert.ok(summary.elapsed >= 1000)
   assert.equal(summary.injectionRecovered, true)
   assert.equal(summary.complete, true)
+  assert.equal(summary.sampleGap, false)
   assert.equal(summary.sevenDays, false)
 })
 
@@ -79,4 +80,16 @@ test('M93 观测参数限制时长、采样行数与临时目录，输出失败�
   await assert.rejects(monitorSoak(['--db=workspace.sqlite']), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' })
   const failure = Error('停止输出')
   await assert.rejects(monitorSoak([], { emit: () => { throw failure } }), (e) => e === failure)
+})
+
+test('M93 最后一次写报告阻塞超过截止时间一个周期，不能记为完整采集', async () => {
+  const result = await monitorSoak(['--seconds=1', '--interval-ms=1000'], {
+    async emit(row) {
+      if (row.phase === 'drained') await new Promise((resolve) => setTimeout(resolve, 2100))
+    },
+  })
+  assert.equal(result.batches, result.periods)
+  assert.equal(result.complete, false)
+  assert.equal(result.sampleGap, true)
+  assert.equal(result.sevenDays, false)
 })

@@ -17,7 +17,7 @@ const sheet = {
       name: '总表',
       rows: [
         ['成员', '数据'],
-        ['小满', '21.8'],
+        ['小满_x0041_', '21.8'],
         ['002', '7'],
         ['总计', '=SUM(B2:B3)'],
       ],
@@ -65,11 +65,11 @@ test('M18 Excel 按关系解析工作表，读取共享字符串、空单元格�
     'xl/worksheets/sheet5.xml': strToU8(
       '<worksheet><row r="2"><c r="B2" t="s"><v>0</v></c><c r="C2"><f>FOO()</f><v>42</v></c></row></worksheet>',
     ),
-    'xl/sharedStrings.xml': strToU8('<sst><si><r><t>金</t></r><r><t>额</t></r></si></sst>'),
+    'xl/sharedStrings.xml': strToU8('<sst><si><r><t>金</t></r><r><t>额_x005F_x0041_</t></r></si></sst>'),
   })
   assert.deepEqual(readFile('表.xlsx', data).content.sheets[0].rows, [
     ['', '', ''],
-    ['', '金额', '42'],
+    ['', '金额_x0041_', '42'],
   ])
 })
 test('M18 CSV、公式范围和循环引用，拒绝畸形文档', () => {

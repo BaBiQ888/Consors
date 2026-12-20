@@ -37,3 +37,7 @@
 静默、取消、到期和撤权时释放排队句柄。取消按整树停止，已发送但结果不明的模型或 MCP 请求进入人工核对。恢复仅调度仍有效的工作，过期转求助。旧单无订阅字段仍照常运行。旧版不能解释新队列，回退见[兼容与备份](../../docs/M84.md)。
 
 [工具约束](../../tests/wake-tools.test.mjs)、[时钟回收](../../tests/wake-clock.test.mjs)、[重放](../../tests/wake-replay.test.mjs)、[自动事件](../../tests/wake-automatic.test.mjs)、[完整性与风暴](../../tests/wake-integrity.test.mjs)、[状态](../../tests/wake-status.test.mjs)、[控制](../../tests/wake-desk.test.mjs)、[跨协议](../../tests/runtime-parity.test.mjs)和[跨库](../../tests/postgres.test.mjs)分文件复验。生产负载、模型判断质量和服务商账单另测。
+
+## 本机复验
+
+证据已唤醒、下一次决策在途时，接管保留唤醒记录。同号同文去重，异文拒绝。 [验证记录](../../docs/acceptance/local-follow-up.md)

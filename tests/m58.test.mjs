@@ -82,6 +82,22 @@ test('M58 · Word, Excel and text are real editable files with no embedded macro
   const csv = import58('表格.csv', new TextEncoder().encode('姓名,人数\r\n甲,30'))
   assert.equal(csv.text, '姓名\t人数\n甲\t30')
 })
+test('M58 · Excel 文本交付保留小数位、负零及形似转义符的原文', (t) => {
+  const dom = new JSDOM('')
+  globalThis.DOMParser = dom.window.DOMParser
+  t.after(() => {
+    delete globalThis.DOMParser
+    dom.window.close()
+  })
+  const text = '0012\t1.00\t_x0041_\n0033\t-0\t_x000D_\n0044\t2.30\t_x005F_x0041_'
+  const grid = prepare58({ name: '原文', text }, 'xlsx')
+  const xml = strFromU8(unzipSync(grid.bytes)['xl/worksheets/sheet1.xml'])
+  assert.match(xml, /_x005F_x0041_/)
+  assert.match(xml, /_x005F_x000D_/)
+  assert.doesNotMatch(xml, /<v>(?:1\.00|-0|2\.30)<\/v>/)
+  assert.equal(import58(grid.name, grid.bytes).text, text)
+})
+
 test('M58 · validation rejects paths, executable formats, invalid characters and oversize inputs', () => {
   for (const name of [
     '',

@@ -40,6 +40,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A130 重放与恢复 · 部分验证
 
-- [x] 核对本机行为。[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。
-- [ ] 继续复验。该模块独有的在途故障仍需逐场景复验。事件积压下的长期堆占用和实账待核对
+- [x] 核对本机行为。[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)收件唤醒后中断决策，恢复后同事件重放去重，同号异文被拒。
+- [ ] 继续复验。事件积压下的长期堆占用和实账待核对
 - [查看原始验收记录](../../docs/acceptance/M84-M84.md)

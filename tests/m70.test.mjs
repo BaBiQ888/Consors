@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { config } from '../backend/dist/http/gateway.js'
+import { fixture, people } from './work-order-fixture.mjs'
 import { load } from './load.mjs'
 import { setTimeout as nextTurn } from 'node:timers/promises'
 import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
@@ -428,3 +430,71 @@ test('M70 · 同毫秒多级协作按各自的调用关联还原先后，不修�
   ])
   assert.deepEqual(s, snapshot)
 })
+
+// Opt in to an isolated, already running loopback model. No saved routes or keys.
+const localPort = process.env.CONSORS_TEST_LOCAL_MODEL_PORT
+if (localPort) {
+  test('M70 · 真实本机模型查看能力后选择复核人，沿原会话交稿', { timeout: 360000 }, async (t) => {
+    await t.test('第二位同事擅长数字核查', (sub) => verifyReview(sub, 'he'))
+    await t.test('岗位和技能交换后改选第三位同事', (sub) => verifyReview(sub, 'yan'))
+  })
+}
+
+async function verifyReview(t, expert) {
+  assert.match(localPort, /^[1-9]\d{3,4}$/)
+  assert.ok(Number(localPort) >= 1024 && Number(localPort) <= 65535)
+  const origin = 'http://127.0.0.1:' + localPort
+  const settings = config({ CONSORS_MODEL: 'private-route', CONSORS_BASE_URL: origin + '/v1' })
+  const f = fixture(t, (url, options) => {
+    assert.equal(url, origin + '/v1/chat/completions')
+    return fetch(url, { ...options, redirect: 'error' })
+  }, { settings })
+  const employees = people.slice(0, 3).map((person, i) => ({
+    ...person, role: i === 0 ? '公告撰稿人' : person.id === expert ? '数字核查员' : '美术设计师',
+    profile: { ...person.profile, system: '成果是纯文稿。请依据资料用中文直接给出核实后的结论。' },
+  }))
+  const item = {
+    type: 'skill', id: 'skill-numbers', name: '数字核查', about: '核对席位数字', body: '核对原文总数及分项。',
+  }
+  f.ledger({ action: 'limit', target: '', calls: 12, usd: null })
+  await f.request({
+    op: 'submit', id: 'exhibit', owner: 'lin', engine: 'model', approved: true, limit: 12,
+    origin: { kind: 'team', id: 'exhibit', version: 'a'.repeat(64) },
+    goal: '给开放日公告写一句话。需要先查明本单同事的能力，请一位擅长数字核查的同事独立复核总席位，收到回复后写明总席位数。',
+    source: '开放日预约表（已批准）\n东厅 24 席，西厅 12 席，合计 36 席。',
+    employees, grants: [{ kind: 'skill', id: 'skill:' + item.id, item, owners: [expert] }],
+    routes: employees.map(({ id }) => ({
+      owner: id, alias: settings.model, model: settings.model, destination: origin,
+    })),
+  })
+  const end = Date.now() + 170000
+  let board = await f.request()
+  while (!['done', 'help', 'stopped'].includes(board.tasks[0].phase) && Date.now() < end) {
+    await nextTurn(200)
+    board = await f.request()
+  }
+  const { sessions, tasks } = board
+  for (const task of tasks) {
+    t.diagnostic(JSON.stringify({
+      owner: task.owner, phase: task.phase, usage: task.usage,
+      steps: task.history.map((e) => [e.type, e.name, e.peer]),
+    }))
+  }
+  assert.equal(tasks.length, 2)
+  assert.equal(sessions.length, 2)
+  const [lead, reviewer] = tasks
+  const lookup = lead.history.findIndex((e) => e.type === 'tool' && e.name === 'list_employees')
+  const sent = lead.history.findIndex((e) => e.type === 'sent' && e.name === 'request_review')
+  assert.ok(lookup >= 0 && sent > lookup)
+  assert.equal(lead.history[sent].peer, expert)
+  assert.equal(reviewer.owner, expert)
+  assert.notEqual(lead.session, reviewer.session)
+  assert.equal(lead.history.filter((e) => e.type === 'sent').length, 1)
+  assert.equal(lead.history.filter((e) => e.type === 'reply' && e.peer === expert).length, 1)
+  for (const task of tasks) {
+    assert.equal(task.phase, 'done')
+    assert.equal(task.session, sessions.find((s) => s.owner === task.owner).id)
+    assert.ok(task.usage.input > 0 && task.usage.output > 0)
+    assert.match(task.result, /36|三十六/)
+  }
+}

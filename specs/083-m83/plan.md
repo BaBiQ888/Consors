@@ -41,3 +41,7 @@ SQLite 与 PostgreSQL 复用 `m72_state(scope)` 的事务快照与 `employee_wor
 - A125 用[目录契约](../../tests/tool-directory.test.mjs)替换本地查找实现。通过[运行时](../../tests/tool-runtime.test.mjs)、[记忆](../../tests/memory-tools.test.mjs)、[经验](../../tests/experience-runtime.test.mjs)、[返工](../../tests/rework-tools.test.mjs)和[邀请](../../tests/invitation-runtime.test.mjs)验证按状态裁剪。参见[受控模型边界](../../docs/architecture/tool-runtime.md)。
 - A126 用[插件安装](../../tests/tool-install.test.mjs)、[定义换版](../../tests/tool-revisions.test.mjs)、[入口授权](../../tests/entry-consent.test.mjs)和[团队工作单](../../tests/entry-team.test.mjs)验证旧档、回退、停用与同一会话。
 - A127 用[传输](../../tests/tool-transport.test.mjs)、[工作台](../../tests/tool-desk.test.mjs)与[双库路径](../../tests/postgres.test.mjs)验证过期、审批、异常、核对及重启。实际供应商与长时负载另验。
+
+## 本机复验
+
+工具审批后等待外部回执时，接管仅展示未决调用，已结算模型记录和用量不变。 [验证记录](../../docs/acceptance/local-follow-up.md)

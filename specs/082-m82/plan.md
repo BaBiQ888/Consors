@@ -41,3 +41,7 @@
 - A122 使用[同事发现](../../tests/invitation-discovery.test.mjs)、[模型输入](../../tests/invitation-planner.test.mjs)和[团队入口](../../tests/entry-team.test.mjs)核对观察和授权隔离。
 - A123 使用[协议](../../tests/invitation-protocol.test.mjs)、[运行时](../../tests/invitation-runtime.test.mjs)、[循环](../../tests/work-loop.test.mjs)与[旧分工](../../tests/negotiation-runtime.test.mjs)验证并发、去重、改派、拒绝与终止。
 - A124 使用[时限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)、[来源回执](../../tests/entry-client.test.mjs)及[数据库](../../tests/postgres.test.mjs)核对恢复与跨入口进度。
+
+## 本机复验
+
+邀请已发、同事决策中断后，父单保持等待，已有子单标为未决。恢复不增派同事。 [验证记录](../../docs/acceptance/local-follow-up.md)

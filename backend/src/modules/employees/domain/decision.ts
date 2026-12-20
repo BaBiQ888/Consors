@@ -18,11 +18,11 @@ function terminal(name: string, description: string, outcomeVersion?: 1): Entry 
   if (name === 'finish') {
     properties.outcome = {
       type: 'string', enum: ['draft', 'tool', 'blocked'],
-      description: 'draft 为纯文稿，tool 表示目标依赖指定工具，blocked 表示尚未完成。',
+      description: 'draft 为文字成果（含文稿、答复或复核结论）。仅当本项目标指定了必须使用的工具时用 tool。blocked 表示尚未完成。',
     }
     properties.toolNames = {
       type: 'array', items: { type: 'string', minLength: 1, maxLength: 64 },
-      maxItems: maxTools, description: 'tool 成果必填。列出目标所要求且已成功调用的工具函数名。',
+      maxItems: maxTools, description: '仅 outcome=tool 时必填。只列本人本项已成功执行且目标指定的函数名。不要填写目录里的候选工具或同事的调用。其余情况省略。',
     }
     if (outcomeVersion) required.push('outcome')
   }
@@ -51,7 +51,7 @@ export function catalog(tools: ToolDefinition[], outcomeVersion?: 1) {
     ...tools,
     ...(tools.some((tool) => tool.kind === 'team' && tool.name === 'respond_invite')
       ? []
-      : [terminal('finish', '交付最终成果，text 为可直接使用的正文。未达成目标时请用 help。', outcomeVersion)]),
+      : [terminal('finish', '向委托人交付最终成果或答复。文字成果用 outcome=draft，text 填正文。未达成目标时请用 help。', outcomeVersion)]),
     terminal('help', '遇到阻塞，text 为需要负责人补充的具体内容。'),
   ]
   const seen = new Set<string>()

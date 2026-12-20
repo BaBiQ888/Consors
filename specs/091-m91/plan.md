@@ -21,3 +21,7 @@
 ## 异常与验证
 
 A149 用[受控驱动](../../tests/postgres-health.test.mjs)覆盖限额、探测、事务与关停。A150 用[恢复入口](../../tests/postgres-recovery.test.mjs)和[独立实例方案](../../docs/architecture/postgres-recovery.md)验证进程竞争、断流、备份和恢复。原生与离线验证分别记账。回退前停写核账，恢复与备份兼容的旧程序。
+
+## 本机复验
+
+恢复测试共用在途工单样例，覆盖预约入口、邀请、已批工具和事件唤醒。接管后按调用号校验恢复事件和用量。 [验证记录](../../docs/acceptance/local-follow-up.md)

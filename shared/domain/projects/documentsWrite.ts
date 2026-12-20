@@ -108,7 +108,12 @@ const excelStyles = `<styleSheet xmlns="${x}">
   <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
-function excel(sheets: Sheet[]) {
+// SpreadsheetML readers interpret _xHHHH_ inside text. Escape the leading
+// underscore, including overlapping sequences such as _x005F_x0041_.
+function sheetText(text: string) {
+  return esc(text.replace(/_(?=x[0-9a-fA-F]{4}_)/g, '_x005F_'))
+}
+function excel(sheets: Sheet[], preserveNumericText: boolean) {
   const parts = new Parts()
   parts.add(
     'xl/workbook.xml',
@@ -141,8 +146,9 @@ function excel(sheets: Sheet[]) {
               if (result.startsWith('#')) throw Error(col(i) + (y + 1) + ' 的公式需要修正。')
               return ref + `><f>${s.slice(1).toUpperCase()}</f><v>${result}</v></c>`
             }
-            if (numeric(s)) return ref + `><v>${s}</v></c>`
-            return ref + ` t="inlineStr"><is><t xml:space="preserve">${esc(s)}</t></is></c>`
+            if (numeric(s) && (!preserveNumericText || String(Number(s)) === s))
+              return ref + `><v>${s}</v></c>`
+            return ref + ` t="inlineStr"><is><t xml:space="preserve">${sheetText(s)}</t></is></c>`
           })
           .join('')
         return `<row r="${y + 1}"${y ? '' : ' ht="24" customHeight="1"'}>${cells}</row>`
@@ -319,12 +325,12 @@ function powerpoint(slides: Slide[], research: boolean) {
   parts.links(main, refs)
   return parts.pack(main)
 }
-export function writeOffice(draft: Draft) {
+export function writeOffice(draft: Draft, { preserveNumericText = false } = {}) {
   if (!validDraft(draft)) throw Error('请先检查文件名、工作表名称及内容长度。')
   const c = draft.content
   return c.kind === 'docx'
     ? word(c.text)
     : c.kind === 'xlsx'
-      ? excel(c.sheets)
+      ? excel(c.sheets, preserveNumericText)
       : powerpoint(c.slides, draft.source.startsWith('调研交付 · '))
 }

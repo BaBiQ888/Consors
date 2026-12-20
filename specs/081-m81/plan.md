@@ -62,3 +62,7 @@ SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks`
 [操作面板](../../frontend/modules/employees/views/EntryActions.tsx)只在来源和人员仍匹配时挂载。显式请求 `entryPending` 时服务读取有界工作快照，仅对本单工作树复用工具预览，返回待办标识和单次操作。确认与核账沿用原有运行时，另核对来源、根单与调用编号，只回短回执。普通列表不含参数。
 
 即时补料与返工经[授权面板](../../frontend/modules/employees/views/EntryConsent.tsx)以独立编号提交，同来源同版本的新单仍由来源索引读取。员工后台无来源的后续单维持原规则。见[操作测试](../../tests/entry-feedback-ui.test.mjs)、[来源检查](../../tests/entry-query.test.mjs)、[重启用例](../../tests/delivery-outcome.test.mjs)与[回退](../../docs/acceptance/office-follow-up.md)。
+
+## 本机复验
+
+周期计划已入库且模型回执未到时，切换后仍能根据原入口定位工单，不重复登记计划。 [验证记录](../../docs/acceptance/local-follow-up.md)

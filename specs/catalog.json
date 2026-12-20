@@ -1720,7 +1720,7 @@
       "title": "桌面操作",
       "folder": "specs/058-m58/",
       "scope": "交付预览、受限目录、一次性授权与应用打开",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "frontend/modules/projects/views/DesktopActionsPanel.tsx",
         "frontend/modules/projects/application/desktopActions.ts",
@@ -2110,7 +2110,7 @@
       "title": "员工通信",
       "folder": "specs/070-m70/",
       "scope": "通过工具讨论、委派、求助和审核",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "backend/src/modules/employees/application/messages.ts",
         "backend/src/modules/employees/application/scheduler.ts",
@@ -2167,7 +2167,8 @@
         "tests/negotiation-planner.test.mjs",
         "tests/decision-adapter.test.mjs",
         "tests/experience-runtime.test.mjs",
-        "tests/work-loop.test.mjs"
+        "tests/work-loop.test.mjs",
+        "tests/delivery-outcome.test.mjs"
       ],
       "criteria": [
         "A90"
@@ -4424,9 +4425,9 @@
     "A77": {
       "file": "M48-M59.md",
       "id": "M58",
-      "state": "部分验证",
-      "proof": "[m58.test.mjs](../../tests/m58.test.mjs) 实际写入并读回 Word、Excel 和纯文本。拒绝覆盖、过期或重放，打开须另行确认，替身校验应用和路径。[隔离复验](../../docs/acceptance/local-verification.md)用本机交付接口打开 Word 和 Excel 样例，拒绝重复授权，系统文本转换核对 Word 正文。",
-      "gap": "原生编辑接口超时，Word 与 Excel 编辑、分页和字体待确认",
+      "state": "本机通过",
+      "proof": "[m58.test.mjs](../../tests/m58.test.mjs) 实际写入并读回 Word、Excel 和纯文本。拒绝覆盖、过期或重放，打开须另行确认，替身校验应用和路径。[隔离复验](../../docs/acceptance/local-verification.md)用本机交付接口打开 Word 和 Excel 样例，拒绝重复授权，系统文本转换核对 Word 正文。[本机复验](../../docs/acceptance/local-follow-up.md)Word、Excel 原生编辑和读回通过，核对了样例字体、页数或分页符，LibreOffice 另验数字和转义文本。",
+      "gap": "仅覆盖 Mac 上的合成样例，其他版本和排版需另行核对",
       "scenario": "本机文稿交付",
       "condition": "导出可读的 Word、Excel 和文本文件。预览后单次授权写入，禁止覆盖，打开应用另行确认"
     },
@@ -4461,8 +4462,8 @@
       "file": "M60-M72.md",
       "id": "M62",
       "state": "部分验证",
-      "proof": "[build-mac.mjs](../../scripts/build-mac.mjs) 在 arm64 构建临时签名应用，严格签名检查、原生自检通过。[m62.test.mjs](../../tests/m62.test.mjs) 受控桥接验证通知开关、来源隔离及更新配置。",
-      "gap": "实际窗口和菜单栏恢复、通知送达、正式签名安装与更新",
+      "proof": "[build-mac.mjs](../../scripts/build-mac.mjs) 在 arm64 构建临时签名应用，严格签名检查、原生自检通过。[m62.test.mjs](../../tests/m62.test.mjs) 受控桥接验证通知开关、来源隔离及更新配置。[本机复验](../../docs/acceptance/local-follow-up.md)临时签名客户端加载离线窗口，关闭后经菜单栏恢复同一个 WebKit 页面。",
+      "gap": "系统通知送达、正式签名安装与更新",
       "scenario": "独立 Mac 客户端",
       "condition": "离线工作台可独立运行，菜单栏恢复窗口，通知可选，更新校验来源、版本、签名及摘要"
     },
@@ -4532,9 +4533,9 @@
     "A89": {
       "file": "M60-M72.md",
       "id": "M70",
-      "state": "部分验证",
-      "proof": "[m70.test.mjs](../../tests/m70.test.mjs) 双单三人协作复用三个会话，重放不重复派单。同毫秒多级消息按请求、接收、回复展示。[harness.test.mjs](../../tests/harness.test.mjs) 验证两人复核后交稿。",
-      "gap": "真实模型依据能力主动选择复核人",
+      "state": "本机通过",
+      "proof": "[m70.test.mjs](../../tests/m70.test.mjs) 双单三人协作复用三个会话，重放不重复派单。同毫秒多级消息按请求、接收、回复展示。[harness.test.mjs](../../tests/harness.test.mjs) 验证两人复核后交稿。[本机复验](../../docs/acceptance/local-follow-up.md)离线真实模型在岗位和技能交换后改选另一位同事，分别在两次独立实验中完成一次派单、回复和交稿。",
+      "gap": "仅覆盖指定本机模型与资料，其他配置的稳定性需另测",
       "scenario": "员工主动协作",
       "condition": "员工能主动寻找有对应能力的同事并请求复核。对方从自己的会话回复，原员工据此继续工作。重复消息不会重复派单"
     },
@@ -4542,8 +4543,8 @@
       "file": "M60-M72.md",
       "id": "M71",
       "state": "部分验证",
-      "proof": "[m71.test.mjs](../../tests/m71.test.mjs) 回环模拟模型依据证据改为求助或复核，目录变更后不再发送已撤工具的旧结果。技能、插件和 MCP 结果进入后续决策记录。",
-      "gap": "真实模型独立规划、证据判断与实际费用",
+      "proof": "[m71.test.mjs](../../tests/m71.test.mjs) 回环模拟模型依据证据改为求助或复核，目录变更后不再发送已撤工具的旧结果。技能、插件和 MCP 结果进入后续决策记录。[本机复验](../../docs/acceptance/local-follow-up.md)真实本机模型在无效请求后查询名册并改选复核人，未执行技能的虚报回执被拦截。",
+      "gap": "不同目标与证据下的独立规划、证据判断及供应商实账待核对",
       "scenario": "按目标自主决策",
       "condition": "只给目标和获准资料，模型自行选择分工和工具。改变可用工具或返回证据后，能调整计划或明确求助，运行记录可还原实际行动"
     },
@@ -4794,8 +4795,8 @@
       "file": "M80-M80.md",
       "id": "M80",
       "state": "部分验证",
-      "proof": "[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
-      "gap": "该模块独有的在途故障仍需逐场景复验。真实外部工具和账单待核对",
+      "proof": "[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)合成在途记录经 SQLite 和 PostgreSQL 重启、切换后保留原会话和单次未知用量。",
+      "gap": "真实外部工具故障和供应商账单待核对",
       "scenario": "重放与恢复",
       "condition": "相同输入切换入口、重启后不重复发送、计费或追加事件。旧票据兼容，已发未知停下核对，验证两种存储和外部链路故障恢复"
     },
@@ -4821,8 +4822,8 @@
       "file": "M81-M81.md",
       "id": "M81",
       "state": "部分验证",
-      "proof": "[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
-      "gap": "该模块独有的在途故障仍需逐场景复验。七天跨日调度和实账待核对",
+      "proof": "[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)周期计划在途时恢复原入口和未决回执，新进程可查原工单。",
+      "gap": "七天跨日调度和实账待核对",
       "scenario": "周期授权和恢复",
       "condition": "次数、期限、试跑和实际发送受约束，暂停或撤销阻止新调用，未决不重发。核对双库恢复、跨日执行和真实外部计费"
     },
@@ -4848,8 +4849,8 @@
       "file": "M82-M82.md",
       "id": "M82",
       "state": "部分验证",
-      "proof": "[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
-      "gap": "该模块独有的在途故障仍需逐场景复验。邀请中断、真实计费与长期负载待测",
+      "proof": "[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)邀请已提交、被邀请人正在决策时切换主备，保留一个子单，父单继续等待。",
+      "gap": "真实供应商故障、计费与长期负载待测",
       "scenario": "时限、恢复和跨入口进度",
       "condition": "邀请超时、撤权、迟到回信及重启不重复执行或计费。已发未知回执由用户核账。原入口、员工后台和统一状态可追溯。验证双库恢复及真实供应商故障"
     },
@@ -4875,8 +4876,8 @@
       "file": "M83-M83.md",
       "id": "M83",
       "state": "部分验证",
-      "proof": "[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
-      "gap": "该模块独有的在途故障仍需逐场景复验。真实外部回执、账单及长期占用待测",
+      "proof": "[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)审批后外部调用回执未到，重启或切库后仅保留未决记录，已结算模型用量不变。",
+      "gap": "真实外部回执、账单及长期占用待测",
       "scenario": "外部操作与恢复",
       "condition": "每次外部操作单独核对参数、目的地与凭据。发送前和返回时复查。超时、撤权、目录冲突、输出截断与重启均可追溯。已发未知回执不重发，核对外部服务及双库恢复"
     },
@@ -4902,8 +4903,8 @@
       "file": "M84-M84.md",
       "id": "M84",
       "state": "部分验证",
-      "proof": "[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
-      "gap": "该模块独有的在途故障仍需逐场景复验。事件积压下的长期堆占用和实账待核对",
+      "proof": "[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)收件唤醒后中断决策，恢复后同事件重放去重，同号异文被拒。",
+      "gap": "事件积压下的长期堆占用和实账待核对",
       "scenario": "重放与恢复",
       "condition": "按工作与订阅版本关联，重复或乱序事件不得追加决策和费用。重启、撤权、到期、积压和在途失联不导致越权重发，验证事件风暴、资源回收及双库一致性"
     },
@@ -4929,8 +4930,8 @@
       "file": "M85-M85.md",
       "id": "M85",
       "state": "部分验证",
-      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
-      "gap": "该模块独有的在途故障仍需逐场景复验。生产连接池、主备切换和长期内存走势待测",
+      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)原生 PostgreSQL 15.13 主备追平后停主、提升备库，两次新进程接管验证。",
+      "gap": "生产连接池、持续运行负载和长期内存走势待测",
       "scenario": "升级与故障恢复",
       "condition": "验证旧库升级、异常回滚、备份恢复、跨库迁移以及正文损坏时的拒绝行为。检查原生 PostgreSQL 故障恢复及长时间运行表现"
     },
@@ -5127,7 +5128,7 @@
       "file": "M93-M93.md",
       "id": "M93",
       "state": "部分验证",
-      "proof": "[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。[隔离复验](../../docs/acceptance/local-verification.md)短测 20 秒共 40 批，注入告警后恢复，sevenDays 为 false。",
+      "proof": "[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。[隔离复验](../../docs/acceptance/local-verification.md)短测 20 秒共 40 批，注入告警后恢复，sevenDays 为 false。[本机复验](../../docs/acceptance/local-follow-up.md)修正末次样本过晚仍报完整的问题，30 秒 60 批 244 轮零错误，拥塞告警恢复。",
       "gap": "尚无连续七天无缺口的完整数据和趋势复核",
       "scenario": "连续七天趋势",
       "condition": "在隔离环境获得七天连续采样，核对资源增长和告警变化，运行中止、时钟异常或缺采不得记作完整通过"
@@ -5235,8 +5236,8 @@
       "file": "M97-M97.md",
       "id": "M97",
       "state": "部分验证",
-      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。[隔离复验](../../docs/acceptance/local-verification.md)已在 Mac 调用 Word 和 Excel 打开样例，未确认原生编辑。",
-      "gap": "真实仓库、群聊与 Office 编辑、分页及字体仍需复验",
+      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。[隔离复验](../../docs/acceptance/local-verification.md)已在 Mac 调用 Word 和 Excel 打开样例。[本机复验](../../docs/acceptance/local-follow-up.md)原生 Office 编辑读回、字体及分页信息核对通过，修复工作簿特殊文本失真。",
+      "gap": "真实仓库、群聊及其他 Office 版本仍需复验",
       "scenario": "仓库、群聊与办公交付",
       "condition": "仅限预设仓库和已确认群聊，核对 Word 与 Excel 下载内容并在原生应用验证编辑和排版"
     },
@@ -5271,7 +5272,7 @@
       "file": "M99-M99.md",
       "id": "M99",
       "state": "部分验证",
-      "proof": "[模块测试](../../tests/device-work.test.mjs)使用两个独立的模拟浏览器页面，从云端同步面板授权、查看并撤回原单。临时员工服务在补料后沿用原会话，未获授权的访问被拒。",
+      "proof": "[模块测试](../../tests/device-work.test.mjs)使用独立的模拟浏览器页面，从云端同步面板授权、查看并撤回原单。临时员工服务在补料后沿用原会话，未获授权的访问被拒。[本机复验](../../docs/acceptance/local-follow-up.md)同机 Chrome 隔离上下文关闭原页面后补料，沿原会话完成。撤销登录刷新后清空结果，跨页撤销后清除过时提示。",
       "gap": "仍需两台实体设备通过受控跨网络连接验证原页退出和恢复",
       "scenario": "原单跨设备查看与继续",
       "condition": "同一账号在另一台设备按授权读取指定工单的状态，原服务持续执行，不复制上下文。两台实机跨网络复验"

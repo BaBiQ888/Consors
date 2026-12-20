@@ -72,7 +72,7 @@ export function prepare58(input: Input58, format: Format58 = 'docx') {
   const bytes =
     format === 'txt'
       ? new TextEncoder().encode(text)
-      : writeOffice({ title, source: '桌面操作', content })
+      : writeOffice({ title, source: '桌面操作', content }, { preserveNumericText: true })
   if (bytes.length > maxFile58) throw Error('生成文件过大，请缩减内容。')
   return { name: title + '.' + format, text, goal, format, bytes, rows }
 }

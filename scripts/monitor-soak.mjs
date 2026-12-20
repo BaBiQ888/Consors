@@ -89,7 +89,7 @@ export async function monitorSoak(args = [], { signal, emit = () => {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'consors-monitor-'))
   const path = join(root, 'sessions.sqlite')
   const identities = new Map()
-  let store, sessions, started, wall, elapsed, final, batches = 0, gap = false
+  let store, sessions, started, wall, elapsed, final, batches = 0, gap = false, sampleGap = false
   try {
     store = open72(path)
     sessions = createSessions(store.sessionStore, { maxActive: 2 })
@@ -126,12 +126,16 @@ export async function monitorSoak(args = [], { signal, emit = () => {} } = {}) {
       // Never rush through missed periods after a stall.
       i = Math.max(i, Math.floor(offset() / limit.intervalMs))
       const rows = await batch(kernel, sessions, identities, i, limit.inject && !batches, sample)
+      // Count alone cannot detect a late final batch or a delayed end sample.
+      const deadline = Math.min((i + 1) * limit.intervalMs, limit.durationMs)
+      if (i !== batches || rows.at(-1).offsetMs >= deadline) sampleGap = true
       batches++
       for (const row of rows) await emit(row)
     }
     await until(limit.durationMs)
     elapsed = Math.floor(offset())
     final = sample('end')
+    if (final.offsetMs >= limit.durationMs + limit.intervalMs) sampleGap = true
     const expected = workers.length * (batches + Number(limit.inject && batches > 0))
     if (final.total !== expected || final.errors) throw Error('监测轮次不完整。')
     await emit(final)
@@ -146,12 +150,12 @@ export async function monitorSoak(args = [], { signal, emit = () => {} } = {}) {
       }
     }
   }
-  const complete = !signal?.aborted && !gap && batches === limit.periods && elapsed >= limit.durationMs
+  const complete = !signal?.aborted && !gap && !sampleGap && batches === limit.periods && elapsed >= limit.durationMs
   return {
     type: 'summary', node: process.version, storage: 'sqlite', ...limit,
     stoppedBy: signal?.aborted ? 'signal' : 'deadline',
     complete, sevenDays: complete && limit.durationMs === weekMs,
-    clockGap: gap, elapsed, batches, employees: identities.size,
+    clockGap: gap, sampleGap, elapsed, batches, employees: identities.size,
     turns: final.total, errors: final.errors, injectionRecovered: limit.inject && batches > 0,
     ...sessions.stats(),
   }

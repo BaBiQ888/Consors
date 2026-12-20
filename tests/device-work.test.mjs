@@ -186,7 +186,7 @@ test('M99 · 同版本轮询只取索引，状态改变后重新取原单', asyn
   assert.equal(reads(), before + 2)
 })
 
-test('M99 · 两个独立页面从云端同步面板授权、读取和撤回同一工单', async t => {
+test('M99 · 跨页面撤销后刷新原单或列表，清除旧交接内容和授权提示', async t => {
   const original = fixture(t, () => call('finish', { text: '周三开馆。' }))
   original.ledger({ action: 'limit', target: '', calls: 3, usd: null })
   await original.request(order)
@@ -252,8 +252,15 @@ test('M99 · 两个独立页面从云端同步面板授权、读取和撤回同�
   await b.click('查看进度')
   await b.until(p => p.textContent.includes('周三开馆。'))
   assert.ok(!b.panel().textContent.includes(order.source))
-  await a.click('撤销交接')
-  await a.until(p => p.textContent.includes('已撤销交接'))
+  await a.click('查看进度')
+  await a.until(p => p.textContent.includes('周三开馆。'))
+  const c = await open('login', 'third', 'c'.repeat(48))
+  await c.click('查看账号交接单')
+  await c.click('撤销交接')
+  await c.until(p => p.textContent.includes('已撤销交接'))
+  await a.click('刷新原单')
+  await a.until(p => p.querySelector('[role="alert"]'))
+  assert.doesNotMatch(a.panel().textContent, /已授权，|周三开馆。/)
   await b.click('查看账号交接单')
   await b.until(p => p.textContent.includes('上一份交接已失效'))
   assert.ok(!b.panel().textContent.includes('周三开馆。'))

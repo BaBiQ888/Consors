@@ -9,6 +9,9 @@ const value = (node: Document | Element, local: string) =>
   all(node, local)
     .map((n) => n.textContent)
     .join('')
+// Only undo the escape for a literal leading underscore, exactly once.
+const sheetText = (cell: Element) =>
+  value(cell, 't').replace(/_x005[Ff]_(?=x[0-9a-fA-F]{4}_)/g, '_')
 type Read = (path: string) => Document
 function open(bytes: Uint8Array) {
   let entries = 0,
@@ -94,7 +97,7 @@ function loadSheet(xml: Document, shared: string[], name: string): Sheet {
       let result = raw
       if (formula.test(expr)) result = expr
       else if (t === 's') result = shared[Number(raw)] ?? ''
-      else if (t === 'inlineStr') result = value(c, 't')
+      else if (t === 'inlineStr') result = sheetText(c)
       else if (t === 'b') result = raw === '1' ? 'TRUE' : 'FALSE'
       else if (expr !== '=' && !raw) result = "'" + expr
       rows[y][x] = result
@@ -114,7 +117,7 @@ function readPackage(bytes: Uint8Array, ext: string): Content {
     const list = all(read('xl/workbook.xml'), 'sheet')
     ensure(list.length && list.length <= bounds.sheets, '工作簿需包含 1 至 12 张工作表。')
     const shared = contents['xl/sharedStrings.xml']
-      ? all(read('xl/sharedStrings.xml'), 'si').map((si) => value(si, 't'))
+      ? all(read('xl/sharedStrings.xml'), 'si').map(sheetText)
       : []
     return {
       kind: ext,

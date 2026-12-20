@@ -24,3 +24,7 @@
 - A153 [实际装配](../../tests/office-diagnostics.test.mjs)、[状态页](../../tests/work-status-desk.test.mjs)验证诊断标识和业务隔离。
 - A154 [指标](../../tests/runtime-monitor.test.mjs)与[短测](../../tests/monitor-soak.test.mjs)验证分位、容量、异常及恢复。
 - A155 用[观测工具](../../scripts/monitor-soak.mjs)按[隔离方案](../../docs/architecture/monitor-soak.md)连续采样七天。短测、参数校验和主动中止均不能替代完整趋势。
+
+## 本机复验
+
+迟到的排空或结束样本会标记 `sampleGap`，完整性判断同时检查采样区间、批次、时长、取消和双时钟。短测不计为七天。 [验证记录](../../docs/acceptance/local-follow-up.md)

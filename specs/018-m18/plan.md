@@ -27,3 +27,7 @@
 提交编码后立即清空旋转用的临时画布尺寸，过期回调不能触发下载或覆盖新状态。
 
 [实现](../../frontend/modules/projects/views/usePngDownload.ts) · [设计](../../docs/architecture/cover-export.md) · [cover-export.test.mjs](../../tests/cover-export.test.mjs)
+
+## 本机复验
+
+写出内联文本时转义形如 `_xHHHH_` 的字面序列，包括共享下划线的重叠序列。读取共享及内联文本时仅还原一次下划线转义。数值和公式沿用工作簿规则。 [验证记录](../../docs/acceptance/local-follow-up.md)

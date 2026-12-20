@@ -39,3 +39,7 @@
 ## 0.78.0 员工自主协商与动态任务拆解
 
 [分工工具](../../backend/src/modules/employees/application/plan-work.ts)按版本受理同一根单的分项。通信层沿用按人校验的投递和回复机制，增加分项名与版本核对，跨版仅投递新要求。见[协议](../../docs/architecture/negotiation-protocol.md)和[通信测试](../../tests/negotiation-protocol.test.mjs)。详见 [M74 技术设计](../074-m74/plan.md)。
+
+## 真实模型复核
+
+[本机对照](../../docs/acceptance/local-follow-up.md)只改候选岗位和技能归属。模型通过实际回环接口、授权目录、员工会话和调度选择同事。检查有效派单前的名册查询、收件人、回复次数、结果与会话身份。端口未配置时不启动该项。

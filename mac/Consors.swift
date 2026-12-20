@@ -86,6 +86,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
   UNUserNotificationCenterDelegate
 {
   private let resources: Resources
+  private let checkingWindow = CommandLine.arguments.contains("--window-self-test")
   private var tray: NSStatusItem!
   private var office: NSWindow!
   private var offline: WKWebView!
@@ -110,7 +111,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    UNUserNotificationCenter.current().delegate = self
+    if !checkingWindow { UNUserNotificationCenter.current().delegate = self }
     let main = NSMenu()
     let actions = NSMenu(title: "Consors")
     let app = main.addItem(withTitle: "Consors", action: nil, keyEquivalent: "")
@@ -142,7 +143,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     _ = item("连接本机服务…", #selector(showService))
     menu.addItem(.separator())
     notificationMenu = item("离线工作台未读提醒", #selector(toggleAlerts))
-    notificationMenu.state = notified ? .on : .off
+    notificationMenu.state = !checkingWindow && notified ? .on : .off
     _ = item("检查更新…", #selector(checkNow))
     menu.addItem(.separator())
     _ = item("退出 Consors", #selector(quit))
@@ -154,6 +155,16 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     office = makeWindow("Consors · 离线工作台", local: true)
     offline.loadFileURL(resources.page, allowingReadAccessTo: resources.page)
     showDesk()
+    if checkingWindow {
+      // Observe the actual menu and WebKit view without a persistent profile,
+      // notification requests, a service connection or an update check.
+      menu.autoenablesItems = false
+      for entry in menu.items { entry.isEnabled = entry.action == #selector(showDesk) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [self] in
+        failWindowCheck("等待页面加载超时")
+      }
+      return
+    }
     Timer.scheduledTimer(
       timeInterval: 15, target: self, selector: #selector(poll), userInfo: nil, repeats: true
     ).tolerance = 3
@@ -170,7 +181,11 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     let cfg = WKWebViewConfiguration()
     cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
     if local {
-      cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "consors")
+      if checkingWindow {
+        cfg.websiteDataStore = .nonPersistent()
+      } else {
+        cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "consors")
+      }
     } else {
       // No script handlers or shared cookies for a process listening on localhost.
       cfg.websiteDataStore = WKWebsiteDataStore.nonPersistent()
@@ -189,10 +204,46 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     win.contentView = web
     win.delegate = self
     win.isReleasedWhenClosed = false
-    win.setFrameAutosaveName(local ? "ConsorsOffice" : "ConsorsStation")
+    if !checkingWindow { win.setFrameAutosaveName(local ? "ConsorsOffice" : "ConsorsStation") }
     win.center()
     return win
   }
+  private func failWindowCheck(_ message: String) -> Never {
+    FileHandle.standardError.write(Data(("窗口自检失败，" + message + "\n").utf8))
+    exit(1)
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    guard checkingWindow, webView === offline else { return }
+    // Navigation can complete before React's first render.
+    checkWindow(attempts: 60)
+  }
+
+  private func checkWindow(attempts: Int) {
+    offline.evaluateJavaScript("Boolean(document.querySelector('#root > *'))") { [self] value, error in
+      guard error == nil else { failWindowCheck("无法读取内置页面") }
+      guard value as? Bool == true else {
+        guard attempts > 0 else { failWindowCheck("内置页面未渲染") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in
+          checkWindow(attempts: attempts - 1)
+        }
+        return
+      }
+      guard office.isVisible, accepts62(offline.url, page: resources.page, service: false)
+      else { failWindowCheck("离线工作台未显示") }
+      guard let menu = tray.menu,
+        let index = menu.items.firstIndex(where: { $0.action == #selector(showDesk) })
+      else { failWindowCheck("缺少菜单项") }
+      office.performClose(nil)
+      guard !office.isVisible else { failWindowCheck("窗口未隐藏") }
+      menu.performActionForItem(at: index)
+      guard office.isVisible, office.contentView === offline, !offline.isLoading
+      else { failWindowCheck("菜单未恢复原工作台") }
+      print("Consors · 离线窗口已加载，关闭后通过菜单栏恢复同一页面。")
+      NSApp.terminate(nil)
+    }
+  }
+
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {

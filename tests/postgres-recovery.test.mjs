@@ -15,6 +15,7 @@ import { database } from '../backend/dist/infrastructure/storage/database.js'
 import { leaseDatabases } from '../backend/dist/infrastructure/storage/postgres.js'
 import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
+import { verifyInterruptedWork } from './interrupted-work.mjs'
 
 const url = process.env.CONSORS_TEST_DATABASE_URL
 const owner = 'editor'
@@ -41,6 +42,7 @@ function runRepository({ handle, seed }) {
 // invariants, not the PostgreSQL driver, process lock or dump utilities.
 function verifyRepository(store, seed) {
   try {
+    verifyInterruptedWork(store, seed)
     const session = store.sessionStore.advance(space, owner, 'reply', event)
     assert.equal(session.turns, 1)
     const state = store.read(key)
@@ -90,9 +92,9 @@ async function acquire(value, prefix, fail) {
 
 // A second OS process attempts to open the very same employee repository.
 // Only the precise ownership error counts as contention.
-async function contender(prefix, expected) {
+async function contender(prefix, expected, address = url) {
   const p = fork(new URL(import.meta.url), ['claim', prefix], {
-    env: { CONSORS_TEST_DATABASE_URL: url }, execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    env: { CONSORS_TEST_DATABASE_URL: address }, execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   })
   try {
     const [code] = await once(p, 'exit', { signal: AbortSignal.timeout(30000) })
@@ -262,6 +264,73 @@ async function verifyRecovery() {
   }
 }
 
+// An operator controls the two disposable clusters. This test has no server
+// control credentials and never executes a stop or promotion command.
+async function verifyFailover(standbyURL) {
+  const primary = target(url)
+  const standby = target(standbyURL)
+  assert.notEqual(primary.port, standby.port)
+  assert.equal(primary.database, standby.database)
+  assert.equal(primary.user, standby.user)
+  const { Client } = (await import('pg')).default
+  const reader = new Client(standby)
+  const prefix = 'test_' + randomBytes(10).toString('hex') + '_'
+  const schema = prefix + schemas.employees
+  const recovering = async () => (await reader.query('SELECT pg_is_in_recovery() AS active')).rows[0].active
+  let promoted = false
+  let failures = 0
+  await reader.connect()
+  try {
+    assert.equal(await recovering(), true)
+    const lease = await leaseDatabases({ CONSORS_DATABASE_URL: url }, ['employees'],
+      () => { failures++ }, prefix)
+    try {
+      await applyLease(lease, true)
+      assert.equal(await lease.probe(), true)
+      await contender(prefix, 2)
+      // Wait for the final commit, not merely the schema creation or an early event.
+      const writer = new Client(primary)
+      let position
+      try {
+        await writer.connect()
+        position = (await writer.query('SELECT pg_current_wal_lsn() AS pos')).rows[0].pos
+      } finally {
+        await writer.end()
+      }
+      let caughtUp = false
+      for (let i = 0; i < 150 && !caughtUp; i++) {
+        const result = await reader.query('SELECT pg_last_wal_replay_lsn() >= $1::pg_lsn AS ready', [position])
+        caughtUp = result.rows[0].ready
+        if (!caughtUp) await pause(100)
+      }
+      assert.equal(caughtUp, true)
+      const session = await checkRows(reader, schema)
+      assert.equal(failures, 0)
+      console.log('已核对备库事件。仅限隔离测试集群，请停旧主库后提升备库。')
+      for (let i = 0; i < 450 && (!failures || await recovering()); i++) await pause(200)
+      assert.equal(failures, 1)
+      assert.equal(await recovering(), false)
+      promoted = true
+      assert.equal(await lease.probe(), false)
+      await lease.close()
+      assert.equal(lease.health().connections, 0)
+      await contender(prefix, 0, standbyURL)
+      await checkReleased(reader, schema)
+      await contender(prefix, 0, standbyURL)
+      await checkReleased(reader, schema)
+      assert.equal(await checkRows(reader, schema), session)
+    } finally {
+      await lease.close()
+    }
+  } finally {
+    try {
+      if (promoted) await reader.query('DROP SCHEMA ' + schema + ' CASCADE')
+    } finally {
+      await reader.end()
+    }
+  }
+}
+
 if (!isMainThread) runRepository(workerData)
 else if (process.send && process.argv[2] === 'claim') await claim()
 else {
@@ -289,6 +358,11 @@ else {
       await rm(dir, { recursive: true, force: true })
     }
   })
+  if (process.env.CONSORS_TEST_STANDBY_URL) {
+    test('M85 主备切换后新进程接管在途工单，不重记回执', { timeout: 150000 }, async () => {
+      await verifyFailover(process.env.CONSORS_TEST_STANDBY_URL)
+    })
+  }
   test('M91 原生 PostgreSQL 双进程争用、断流、接管与备份恢复仅保留一次回执', {
     timeout: 180000, skip: !url && '需要独立回环 CONSORS_TEST_DATABASE_URL',
   }, async () => {
