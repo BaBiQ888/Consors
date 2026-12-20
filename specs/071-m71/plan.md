@@ -23,6 +23,8 @@
 
 [m71.test.mjs](../../tests/m71.test.mjs) 以受控响应验证证据变化引发求助或复核、非法调用拒绝、回执缺失和不自动重发。真实模型选工具与事实判断质量需另测。
 
+[预算适配器](../../backend/src/modules/employees/adapters/models.ts)仅在真实传输边界提取连接错误类别，丢弃上游声称的未发送标记、用量与异常原文。登记后只结算一次。无可靠回执时，[调度器](../../backend/src/modules/employees/application/scheduler.ts)将已知类别转换为固定提示，追加原核账说明，工作单保持待核对。重启恢复和工具执行异常仍使用通用说明。见[员工分层测试](../../tests/employee-layers.test.mjs)和[连接恢复复验](../../docs/acceptance/model-connections.md#连接失败与恢复)。
+
 ## 跨层回归
 
 - [员工与授权](../../docs/architecture/employees.md) · [employee-layers.test.mjs](../../tests/employee-layers.test.mjs)

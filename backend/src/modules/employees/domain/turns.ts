@@ -61,11 +61,11 @@ function pendingCall(task: WorkTask) {
   return task.pending
 }
 
-export function uncertain(task: WorkTask) {
+export function uncertain(task: WorkTask, hint = '') {
   const call = pendingCall(task)
   task.phase = 'uncertain'
-  task.result = unknown
-  event(task, 'uncertain', unknown, { call: call.id, name: call.name })
+  task.result = hint + unknown
+  event(task, 'uncertain', task.result, { call: call.id, name: call.name })
 }
 export function withinBudget(state: WorkState, task: WorkTask, additional = 0) {
   const root = find(state, task.root)

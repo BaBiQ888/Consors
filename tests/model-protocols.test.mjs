@@ -87,6 +87,42 @@ for (const protocol of Object.keys(protocols)) {
   })
 }
 
+test('M33 / M71 · 传输异常只公开连接诊断，保留待核对语义且不重发', async () => {
+  const settings = settingsFor('openai-responses')
+  const target = routeFor(settings, 'demo')
+  for (const [code, hints] of [
+    ['ECONNREFUSED', [/拒绝连接/, /代理/]],
+    ['ENOTFOUND', [/域名/]],
+    ['CERT_HAS_EXPIRED', [/证书/]],
+    ['UND_ERR_CONNECT_TIMEOUT', [/超时/]],
+    ['VENDOR_UNKNOWN', []],
+  ]) {
+    let calls = 0
+    const transport = async () => {
+      calls++
+      const cause = Object.assign(Error(target.endpoint + ' ' + key), { code })
+      throw new TypeError('fetch failed ' + input.input, { cause })
+    }
+    function verify(error, fallback) {
+      for (const hint of hints) assert.match(error.message, hint)
+      if (!hints.length) assert.equal(error.message, fallback)
+      for (const secret of [key, 'proxy.invalid', input.input, code])
+        assert.ok(!error.message.includes(secret))
+      assert.equal(error.usage, undefined)
+      assert.notEqual(error.unsent, true)
+      return true
+    }
+    await assert.rejects(new ChatCompletionsProvider(transport).complete(target, input, signal), error => {
+      assert.equal(error.uncertain, true)
+      return verify(error, '连接模型失败，请检查服务是否启动，接口是否兼容。')
+    })
+    assert.equal(calls, 1)
+    await assert.rejects(runDecisionModel({ alias: 'demo', ...input, signal, settings, transport }),
+      error => verify(error, '未取得有效模型回执，请先核对服务与用量。'))
+    assert.equal(calls, 2)
+  }
+})
+
 test('M33 · 保留代理前缀，原生模型切换，拒绝跨协议后缀、错参和凭据地址', () => {
   assert.equal(modelEndpoint('https://api.anthropic.com', 'anthropic').endpoint, 'https://api.anthropic.com/v1/messages')
   assert.equal(modelEndpoint('http://[::1]:11434/api/', 'ollama').endpoint, 'http://[::1]:11434/api/chat')

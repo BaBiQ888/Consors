@@ -37,6 +37,10 @@ approvalKey 绑定公司、人员、原配置、目标路由和回执状态，sw
 
 [协议矩阵](../../tests/model-protocols.test.mjs)覆盖五类原生请求、回执、计量和异常。[连接联调](../../tests/model-connections.test.mjs)通过表单、独立本机 API、模拟上游和 SQLite 核对首配、令牌变更、员工决策及账本。[验收与回退](../../docs/acceptance/model-connections.md)。
 
+### 后端连接错误
+
+[传输适配器](../../backend/src/providers/response.ts)识别连接被拒、域名解析、证书校验和连接超时。只传递分类，[应用层](../../backend/src/application/model-provider.ts)给出固定提示。错误文本、主机、代理地址和凭据不进入回执。HTTP 响应、主动取消、平台时限和未知错误沿用旧规则。连接失败不能推断费用，保留已登记的请求和人工核账入口。见[断线恢复复验](../../docs/acceptance/model-connections.md#连接失败与恢复)。
+
 ## 跨层回归
 
 - [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)

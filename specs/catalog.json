@@ -1024,8 +1024,8 @@
         "backend/src/infrastructure/storage/model-connections.ts",
         "backend/src/providers/protocols.ts",
         "backend/src/modules/employees/adapters/decision-model.ts",
-        "backend/src/application/model-provider.ts",
         "backend/src/providers/response.ts",
+        "backend/src/application/model-provider.ts",
         "shared/contracts/bytes.ts",
         "backend/src/http/body.ts"
       ],
@@ -2126,6 +2126,7 @@
         "backend/src/modules/employees/domain/decision.ts",
         "backend/src/modules/employees/domain/rehearsal.ts",
         "backend/src/modules/employees/adapters/models.ts",
+        "backend/src/modules/employees/application/scheduler.ts",
         "backend/src/modules/employees/domain/negotiation.ts",
         "backend/src/modules/employees/adapters/decision-model.ts",
         "backend/src/providers/protocols.ts"

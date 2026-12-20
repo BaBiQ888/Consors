@@ -8,6 +8,7 @@ import { record, type Turn } from '../../../../../shared/contracts/agent-runtime
 // One decision lane per employee. The durable task stores that lane's current
 // work and observations. An outstanding tool never occupies the decision lane.
 import { randomUUID } from 'node:crypto'
+import { connectionHint } from '../../../application/model-provider.ts'
 import { auditTool } from '../domain/tool-audit.ts'
 import { toolErrorCode } from '../domain/tool-contract.ts'
 import { createKernel } from '../../runtime/kernel.ts'
@@ -383,7 +384,7 @@ export class EmployeeScheduler implements SchedulerPort {
           const usage = err ? failureUsage(err) : answer?.usage
           this.#services.charge(target, target.pending.id, usage)
           if ((err || !answer) && !usage) {
-            uncertain(target)
+            uncertain(target, record(err) ? connectionHint(err.connection) : undefined)
             return this.#save(key, fresh)
           }
         }

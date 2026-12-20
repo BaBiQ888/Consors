@@ -1,7 +1,8 @@
 import { record as object } from '../../../../../shared/contracts/agent-runtime.ts'
 import type { DecisionModelAdapter, ModelRequest } from '../model-ports.ts'
 import { wire } from '../../../providers/protocols.ts'
-import { deadline, readJson } from '../../../providers/response.ts'
+import { connectionIssue, deadline, readJson } from '../../../providers/response.ts'
+import { connectionHint } from '../../../application/model-provider.ts'
 import { routeFor } from '../../../providers/model-routes.ts'
 import { catalog, interpret } from '../domain/decision.ts'
 
@@ -109,11 +110,9 @@ export async function runDecisionModel({
     live.throwIfAborted()
   } catch (err) {
     if (object(err) && err.unsent === true) throw err
-    throw Error(
-      timeout.expired
-        ? '模型 90 秒内未返回可核对的结果，请先核账。'
-        : '未取得有效模型回执，请先核对服务与用量。',
-    )
+    if (timeout.expired) throw Error('模型 90 秒内未返回可核对的结果，请先核账。')
+    const hint = connectionHint(connectionIssue(err))
+    throw Error((hint ?? '未取得有效模型回执，') + '请先核对服务与用量。')
   } finally {
     timeout.close()
   }

@@ -1,10 +1,10 @@
 // Provider-specific wire format and response validation. Employee authorization
 // and instruction selection are performed by the generation use case.
 import { wire } from './protocols.ts'
-import { deadline, discard, readJson } from './response.ts'
+import { connectionIssue, deadline, discard, readJson } from './response.ts'
 
 import {
-  ProviderError, type ModelProvider, type ModelTarget, type ModelInput,
+  connectionHint, ProviderError, type ModelProvider, type ModelTarget, type ModelInput,
 } from '../application/model-provider.ts'
 
 type Transport = (endpoint: string, init: RequestInit) => Promise<Response>
@@ -123,12 +123,15 @@ export async function complete(
     return { body, usage }
   } catch (e) {
     if (e instanceof ProviderError) throw e
+    const hint = connectionHint(connectionIssue(e))
     throw new ProviderError(
       timeout.expired
         ? '模型 90 秒未响应，请稍后重试。'
         : signal?.aborted
           ? '请求已取消。'
-          : '连接模型失败，请检查服务是否启动，接口是否兼容。',
+          : hint
+            ? hint + '请先核对用量再发送。'
+            : '连接模型失败，请检查服务是否启动，接口是否兼容。',
       undefined,
       true,
     )

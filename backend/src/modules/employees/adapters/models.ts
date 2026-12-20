@@ -4,6 +4,7 @@ import type {
   BudgetedDecisionInput, DecisionDependencies, DutyPort, ModelSettings,
 } from '../model-ports.ts'
 import { routeFor } from '../../../providers/model-routes.ts'
+import { connectionIssue } from '../../../providers/response.ts'
 import { hash as digest, rootOf, sessionOf } from '../domain/turns.ts'
 
 type Settle = ReturnType<DutyPort['beginTurn']>
@@ -72,6 +73,7 @@ export function budgetedDecision({
     const company: string = scope[1]
     let settle: Settle | undefined
     let denial: string | undefined
+    let connection: ReturnType<typeof connectionIssue>
     let decision: Decision
     try {
       const { revision, pin, memory, knowledge, experienceText, target } = prepare(key, employee, task, verify)
@@ -124,7 +126,8 @@ export function budgetedDecision({
           }
           try {
             return await transport(url, options)
-          } catch {
+          } catch (error) {
+            connection = connectionIssue(error)
             throw Error('模型通信中断，待核对。')
           }
         },
@@ -146,7 +149,7 @@ export function budgetedDecision({
       // Discard arbitrary errors raised by infrastructure after registration.
       const usage = record(e) && metered(e.usage) ? e.usage : undefined
       settleOnce(settle, usage, false)
-      throw Object.assign(Error('本轮决策未完成。'), { usage })
+      throw Object.assign(Error('本轮决策未完成。'), { usage, connection })
     }
     settleOnce(settle, decision.usage, true)
     return decision

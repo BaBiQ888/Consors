@@ -272,6 +272,23 @@ test('员工聊天 · 仅携带本人最近六组成功的交流，不在账单�
   assert.doesNotMatch(JSON.stringify(ui.seen.at(-1).data), /故障消息/)
 })
 
+test('员工聊天 · 代理拒绝连接时显示安全提示、保留草稿且不补发', async (t) => {
+  const ui = await office(t, 2, () => {
+    const cause = Object.assign(Error('private-host'), { code: 'ECONNREFUSED' })
+    throw new TypeError('private-transport', { cause })
+  })
+  await ui.send('检查消息')
+  await until(ui, () => ui.d.querySelector('.staff-chat-error')?.textContent.includes('未自动重发'))
+  const error = ui.d.querySelector('.staff-chat-error').textContent
+  assert.match(error, /代理.*拒绝连接.*核对用量/)
+  assert.doesNotMatch(error, /private-host|private-transport|ECONNREFUSED/)
+  assert.equal(ui.input().value, '检查消息')
+  assert.equal(ui.ledger().jobs[0].status, 'uncertain')
+  assert.equal(ui.ledger().totals.used, 1)
+  assert.equal(ui.seen.length, 1)
+  assert.ok(!ui.commands.some((row) => row.action === 'resume'))
+})
+
 test('员工聊天 · 停止已发出的请求，迟到回复不进入记录，已产生的调用仍可核对', async (t) => {
   const hold = Promise.withResolvers()
   t.after(() => hold.resolve())

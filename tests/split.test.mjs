@@ -7,6 +7,8 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
+import { createServer as httpServer } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
 import { backendContracts, frontendFiles } from '../scripts/release-inputs.mjs'
 import { api } from '../shared/dist/contracts/api.js'
 import { ports } from '../frontend/host/bridge.mjs'
@@ -186,6 +188,90 @@ test(
     assert.notEqual(result.station, info.station) // station codes identify a process, not a database
   },
 )
+
+test('独立进程 · 拒绝连接后恢复上游，只处理新消息，原账仍待核对', { timeout: 30000 }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'consors-reconnect-'))
+  const stops = []
+  const received = []
+  const provider = httpServer((req, res) => {
+    received.push(req.url)
+    req.resume()
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({
+      status: 'completed',
+      output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '已连接' }] }],
+      usage: { input_tokens: 5, output_tokens: 2 },
+    }))
+  })
+  t.after(async () => {
+    for (const stop of stops.reverse()) await stop()
+    provider.closeAllConnections()
+    provider.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  await copyBackend(root)
+  for (const file of frontendFiles) await cp(file, join(root, file), { recursive: true })
+  const [web, service, upstream] = await Promise.all([allocate(), allocate(), allocate()])
+  t.after(() => {
+    for (const server of [web, service, upstream]) if (server.listening) server.close()
+  })
+  const address = 'http://127.0.0.1:' + web.address().port
+  const port = upstream.address().port
+  const env = {
+    HOME: root, PATH: process.env.PATH, TMPDIR: root,
+    CONSORS_PORT: String(web.address().port), CONSORS_API_PORT: String(service.address().port),
+  }
+  await Promise.all([web, service].map((p) => new Promise((done) => p.close(done))))
+  stops.push(await start('backend/dist/start.js', {
+    ...env, CONSORS_MODEL: 'fixture', CONSORS_MODEL_PROTOCOL: 'openai-responses',
+    CONSORS_BASE_URL: 'http://127.0.0.1:' + port + '/v1',
+  }, root, ['--api-only']))
+  stops.push(await start('frontend/start.mjs', env, root))
+  const page = await (await fetch(address)).text()
+  const token = page.match(/name="consors-duty" data-token="([^"]+)"/)[1]
+  const scope = { company: 'isolated', client: 'c'.repeat(48) }
+  async function duty(data) {
+    const res = await fetch(address + api.agentRuntime, {
+      method: 'POST',
+      headers: { origin: address, 'X-Consors': token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: 1, source: 'duty', command: { ...scope, ...data } }),
+    })
+    const reply = await res.json()
+    assert.equal(res.status, 200, reply.error)
+    return reply.receipt
+  }
+  async function send(id, text) {
+    const ticket = {
+      id, name: 'fixture', kind: 'private', engine: 'model', role: '助理', target: 'task' + id,
+      prompt: '简要回复', source: { id: 'doc', name: '消息', text },
+      scope: { company: scope.company, owner: 'editor', source: 'doc', task: 'task' + id },
+    }
+    await duty({ action: 'submit', ticket })
+    for (let i = 0; i < 150; i++) {
+      const receipt = await duty({ action: 'sync', pending: [id] })
+      const job = receipt.jobs.find((row) => row.id === id)
+      if (job && ['done', 'failed', 'budget', 'uncertain'].includes(job.status)) return job
+      await delay(10)
+    }
+    assert.fail('未收到工作回执')
+  }
+  await duty({ action: 'limit', target: '', calls: 2, usd: null })
+  await new Promise((done) => upstream.close(done))
+  const first = await send('first', '第一条')
+  assert.equal(first.status, 'uncertain')
+  assert.match(first.message, /代理.*拒绝连接/)
+  assert.doesNotMatch(first.message, /127[.]0[.]0[.]1|ECONNREFUSED/)
+  provider.listen(port, '127.0.0.1')
+  await once(provider, 'listening')
+  const second = await send('second', '新消息')
+  assert.equal(second.status, 'done', second.message)
+  assert.match(second.result.output.body, /已连接/)
+  const final = await duty({ action: 'sync', pending: ['first', 'second'] })
+  assert.equal(final.jobs.find((row) => row.id === 'first').status, 'uncertain')
+  assert.equal(final.totals.used, 2)
+  assert.equal(final.totals.held, 0)
+  assert.deepEqual(received, ['/v1/responses'])
+})
 
 test('独立后端 · 仅用 ESM 运行文件即可加载网关、注入供应商并读取会话', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'consors-esm-'))

@@ -163,6 +163,29 @@ test('员工分层 · 上游异常不能伪装成本地未发送状态或把错�
   assert.doesNotMatch(JSON.stringify(board), /private-provider-detail/)
 })
 
+test('员工分层 · 拒绝连接只保存固定提示，原单暂停且不会再次发送或结算', async (t) => {
+  let debits = 0, sent = 0
+  const { request, read, until } = app(t, {
+    beginTurn: () => () => { debits++ },
+    transport: async () => {
+      sent++
+      const cause = Object.assign(Error('private-proxy'), { code: 'ECONNREFUSED' })
+      throw Object.assign(new TypeError('private-provider', { cause }), {
+        unsent: true, usage: { input: 1, output: 1 }, connection: 'private-provider',
+      })
+    },
+  })
+  await request(submit('a1'))
+  const { tasks: [task] } = await until((s) => s.tasks[0].phase === 'uncertain')
+  assert.match(task.result, /代理.*拒绝连接.*核对/)
+  assert.equal(task.history.at(-1).text, task.result)
+  assert.equal(task.usage.unknown, 1)
+  assert.doesNotMatch(JSON.stringify(await read()), /private-proxy|private-provider|ECONNREFUSED/)
+  await tick()
+  assert.equal(sent, 1)
+  assert.equal(debits, 1)
+})
+
 test('员工分层 · 员工 A 的两个任务串行，员工 B 可先交付，逆序结果与技能作用域独立', async (t) => {
   const inflight = new Map(),
     receipts = []

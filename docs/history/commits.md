@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [模型连接诊断](https://github.com/BaBiQ888/Consors/commits/main/backend/src/providers/response.ts) | 私聊与自主工作显示连接故障类别，原回执保持待核对 | [设计](../../specs/033-m33/plan.md) · [复验](../acceptance/model-connections.md#连接失败与恢复) |
 | [员工发言提交记录](https://github.com/BaBiQ888/Consors/commits/main/frontend/modules/employees/hooks/useStaffChat.ts) | 移除预设回复、计时交付和模拟计费，稳定走动时的菜单 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/real-office.md) |
 | [员工聊天提交记录](https://github.com/BaBiQ888/Consors/commits/main/frontend/modules/employees/hooks/useStaffChat.ts) | 小人头顶菜单、直接聊天和预算入口 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-chat.md) |
 | [正式界面提交记录](https://github.com/BaBiQ888/Consors/commits/main/tests/office-production.test.mjs) | 去除工程编号、测试入口与轮次控件 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-production.md) |
