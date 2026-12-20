@@ -12,7 +12,7 @@
       "boundary": "移动或更换工位不能改变员工的资料访问范围。",
       "title": "可操作办公室",
       "folder": "specs/001-m01/",
-      "scope": "建公司、招人、安排座位、观察生活、派发演示任务",
+      "scope": "建公司、招人、安排座位、观察生活、从员工头顶查看工作",
       "state": "本机通过",
       "files": [
         "frontend/app/hooks/useShell.ts",
@@ -742,17 +742,16 @@
         "M17",
         "M19"
       ],
-      "story": "管理者可以试算订阅和商店订单，核对聘用或技能安装的实际效果。",
-      "boundary": "试算金额不能进入真实经营账本。",
-      "title": "订阅与市场",
+      "story": "管理者可以录用员工、安装技能并核对使用记录。",
+      "boundary": "安装不授予权限，旧订单只读，不写入新费用。",
+      "title": "员工与技能",
       "folder": "specs/024-m24/",
-      "scope": "订阅、用量计价、员工模板与技能商店",
+      "scope": "员工录用、技能安装与使用记录",
       "state": "本机通过",
       "files": [
         "frontend/modules/organization/views/MarketplacePanel.tsx",
         "shared/domain/office/talent.ts",
         "shared/domain/tools/skills.ts",
-        "shared/domain/organization/finance.ts",
         "shared/domain/organization/marketplace.ts"
       ],
       "tests": [
@@ -3704,10 +3703,10 @@
       "file": "M01-M11.md",
       "id": "M1",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 从场景选人、拖动工位、撤销并重载，演示任务暂停后恢复、返工和验收。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。",
       "gap": "触控拖动体验",
       "scenario": "操作办公室",
-      "condition": "能选人、移动工位、发起演示任务，在项目与工位看到一致状态，刷新后保留布局"
+      "condition": "能选人、移动工位、查看真实工作与只读历史，在项目与工位看到一致状态，刷新后保留布局"
     },
     "A03": {
       "file": "M01-M11.md",
@@ -3749,10 +3748,10 @@
       "file": "M01-M11.md",
       "id": "M3",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 点名反驳后暂停等待决策。[project.test.mjs](../../tests/project.test.mjs) 重复提交决策不再派工。",
-      "gap": "无",
-      "scenario": "会议出现分歧",
-      "condition": "CEO 可加入群聊并选择方案。到达讨论上限后暂停，确认后只派发一次后续任务"
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [project.test.mjs](../../tests/project.test.mjs) 验证新会议无台词，留言不代答，仅匹配的模型回执生成发言，同一决策只派一次。",
+      "gap": "真实上游回复质量",
+      "scenario": "项目讨论与决策",
+      "condition": "CEO 可留言、点名并授权模型回答。等待和刷新不代发。确认决策后只派发一次后续任务"
     },
     "A08": {
       "file": "M01-M11.md",
@@ -3866,10 +3865,10 @@
       "file": "M01-M11.md",
       "id": "M8",
       "state": "本机通过",
-      "proof": "[agent.test.mjs](../../tests/agent.test.mjs) 覆盖摘录、核查、分工建议、撰稿、求助。[interface.test.mjs](../../tests/interface.test.mjs) 建议转入团队任务时不沿用旧资料授权。",
+      "proof": "[agent.test.mjs](../../tests/agent.test.mjs) 覆盖工具授权与检查。[interface.test.mjs](../../tests/interface.test.mjs) 验证自主处理走模型，建议转入团队任务不沿用旧资料授权。",
       "gap": "真实模型工具选择质量",
       "scenario": "自主选择工具",
-      "condition": "员工在获准范围内选择摘录、核查、建议分工、撰稿或请求资料。分工建议转为团队任务前需要 CEO 重新授权"
+      "condition": "员工通过模型在获准范围内选择摘录、核查、建议分工、撰稿或请求资料。分工建议转为团队任务前需要 CEO 重新授权"
     },
     "A21": {
       "file": "M01-M11.md",
@@ -3893,10 +3892,10 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 两人到齐后才计时，派工或新会议立即打断，汇报只统计本人任务。离线界面活动未触发网络请求。",
+      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。",
       "gap": "无",
       "scenario": "员工活动与中断",
-      "condition": "两人茶歇在双方到达后开始。派工和会议优先。到 CEO 办公室汇报时只统计本人负责的任务，生活事件不触发模型请求"
+      "condition": "两人茶歇在双方到达后开始，不生成对话。派工和会议优先。到 CEO 办公室汇报时只统计本人负责的任务，生活事件不触发模型请求"
     },
     "A24": {
       "file": "M01-M11.md",
@@ -4001,10 +4000,10 @@
       "file": "M12-M23.md",
       "id": "M16",
       "state": "本机通过",
-      "proof": "[m16.test.mjs](../../tests/m16.test.mjs) 点名自动发言后暂停，推进计时器无新增发言。插话、轮数、模型次数上限及同一决议只派一单均通过。 2026-12-19 [专项](../../tests/local-sessions.test.mjs)验证会议按发言人登记，模型发言不重复计数。",
+      "proof": "[m16.test.mjs](../../tests/m16.test.mjs) 检查按题授权、撤权、暂停、回执和派工去重。[local-sessions.test.mjs](../../tests/local-sessions.test.mjs) 核对按人登记，离线不代答。",
       "gap": "真实上游中断后的费用",
       "scenario": "智能会议",
-      "condition": "可点名、插话和暂停，达到轮次或预算上限后停止，同一决议只生成一个工作单"
+      "condition": "可点名、插话和暂停，按议题授权模型发言，达到执行或预算上限后停止，同一决议只生成一个工作单"
     },
     "A36": {
       "file": "M12-M23.md",
@@ -4073,10 +4072,10 @@
       "file": "M24-M35.md",
       "id": "M24",
       "state": "本机通过",
-      "proof": "[m24.test.mjs](../../tests/m24.test.mjs) 团队版 101 次试算为 4.06 美元。实测入职、技能安装、重新授权与 CSV，商店金额不进入 M19。",
-      "gap": "模拟定价，无真实支付",
-      "scenario": "订阅与市场",
-      "condition": "套餐与订单试算可复核，市场入职和技能安装生效，商店金额不计入经营账本"
+      "proof": "[m24.test.mjs](../../tests/m24.test.mjs) 验证录用、扩建、安装后单独授权和旧存档兼容，未生成新订单或模拟费用。",
+      "gap": "无支付操作",
+      "scenario": "员工与技能",
+      "condition": "能录用员工、安装技能、核对使用记录。安装不自动授权，旧订单只读"
     },
     "A44": {
       "file": "M24-M35.md",

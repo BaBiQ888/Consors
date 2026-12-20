@@ -6,7 +6,7 @@ import { RevisionQueue } from '../../modules/projects/application/revisions'
 import { TeamQueue } from '../../modules/collaboration/application/team'
 import { WorkQueue } from '../../modules/employees/application/tasks'
 import { type WorkspaceStore, storageMessages } from '../../modules/platform/application/storage'
-import { advanceWorkspace, commitCompany } from '../application/transactions'
+import { commitCompany } from '../application/transactions'
 import { useEffect, useRef, useState } from 'react'
 import { useHarnessRestrictions } from '../../modules/employees/hooks/harnessClient'
 
@@ -112,10 +112,6 @@ export function useSession(storage: WorkspaceStore) {
       if (storage.state !== 'ready') return
       duty?.check()
       void speeches?.check(tm)
-      const s = dataRef.current
-
-      const result = advanceWorkspace(s, tm, !!duty)
-      if (result && save(result.fresh) && result.message) toast(result.message)
     }
     const observe = () => {
       canWrite()

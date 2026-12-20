@@ -135,7 +135,6 @@ function quote(
 export function quoteChat(c: Company, p: Project, version: string, item: Draft) {
   if (quoted(p.posts, item.id)) throw Error('本稿已引用。')
   const text = quote(c, chatSource(c, p), version, item, 260)
-  // speak() would consume a discussion turn and generate a scripted reply.
   p.posts.push({ by: 'CEO', text, time: Date.now() })
 }
 

@@ -570,8 +570,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     const bubble = overlay.querySelector<HTMLElement>('[data-pin="smalltalk"]')
     if (bubble) {
-      const kind = cameraRoom === 'tea' ? 'chat' : 'brief'
-      const trip = [...actors.values()].find((a) => a.trip?.kind === kind)?.trip
+      const trip = [...actors.values()].find((a) => a.trip?.kind === 'brief')?.trip
       const message = trip && speech(trip, c, elapsed)
       const speaker = message && actors.get(message.speaker)
       bubble.hidden = !speaker

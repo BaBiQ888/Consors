@@ -24,6 +24,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A35 智能会议 · 本机通过
 
-- [x] 核对本机行为。[m16.test.mjs](../../tests/m16.test.mjs) 点名自动发言后暂停，推进计时器无新增发言。插话、轮数、模型次数上限及同一决议只派一单均通过。 2026-12-19 [专项](../../tests/local-sessions.test.mjs)验证会议按发言人登记，模型发言不重复计数。
+- [x] 核对本机行为。[m16.test.mjs](../../tests/m16.test.mjs) 检查按题授权、撤权、暂停、回执和派工去重。[local-sessions.test.mjs](../../tests/local-sessions.test.mjs) 核对按人登记，离线不代答。
 - 验证边界。真实上游中断后的费用
 - [查看原始验收记录](../../docs/acceptance/M12-M23.md)

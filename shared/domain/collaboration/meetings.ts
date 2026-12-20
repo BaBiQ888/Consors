@@ -236,40 +236,6 @@ function chooseStance(i: Issue, requested?: Stance): Stance {
   if (last.kind === '反驳') return '回应'
   return last.kind === '提案' || last.kind === '补充' ? '反驳' : '补充'
 }
-function localSpeech(m: Meeting, i: Issue, s: Staff, kind: Stance) {
-  const previous = i.posts.filter((p) => p.by).at(-1)
-  const opinion = previous
-    ? speaker(m, previous.by) + '提出的「' + shorten(line(previous.text), 40) + '」'
-    : ''
-  const pool = related(m, i)
-  const cycle = currentRound(m, i) - 1
-  function pick(group: Evidence['group']) {
-    const candidates = pool.filter((x) => x.group === group)
-    return candidates.length ? candidates[cycle % candidates.length] : undefined
-  }
-  const risk = pick('risks')
-  const action = pick('actions')
-  const focus = pick('facts') || action || pool[0]
-  const quote = (e: Evidence) => '“' + shorten(e.text, 138) + '”〔资料第 ' + e.line + ' 行〕'
-  const gate = risk ? '先核实' + quote(risk) : '先核对负责人和验收条件，材料里没有单独列出风险。'
-  const step = action ? '可沿用这项安排：' + quote(action) : '请指定责任人和完成时间。'
-  const angle = {
-    analyst: '先核对材料。',
-    careful: '建议保留复核环节。',
-    driver: '我更关注交付时间。',
-    inventive: '可以先做小样。',
-  }[personality(s)]
-  const prompt = i.posts.filter((p) => !p.by).at(-1)
-  const context = prompt ? '针对 CEO 的「' + shorten(line(prompt.text), 36) + '」，' : ''
-  const body = {
-    提案: angle + '讨论「' + i.title + '」可以从这点入手：' + quote(focus) + ' ' + step,
-    反驳: '我对' + opinion + '有保留。' + gate + ' 这会影响「' + i.title + '」的执行条件。',
-    回应: '回应' + opinion + '，建议分两步走。' + gate + ' 核实后，' + step,
-    补充: angle + step + ' 验收时请对照' + quote(focus),
-  }[kind]
-  return context + body
-}
-
 export type Turn = {
   company: string
   meeting: string
@@ -281,13 +247,13 @@ export type Turn = {
   mode: 'local' | 'model'
   prompt: string
   source: string
-  local: string
 }
 function attendee(c: Company, m: Meeting, key: string, mode: Turn['mode']) {
   const who = c.staff.find((s) => s.id === key)
   const original = m.members.find((s) => s.id === key)
   if (
     !who ||
+    c.m17?.suspended.includes(key) ||
     !original ||
     who.name !== original.name ||
     who.role !== original.role ||
@@ -310,13 +276,15 @@ export function beginTurn(
   mode: Turn['mode'],
   by?: string,
   stance?: Stance,
+  approved?: ReadonlySet<string>,
 ): Turn {
   const m = findMeeting(c, key)
   const i = active(m, index)
-  const eligible = remainingSpeakers(m, i)
-  if (!eligible.length) throw Error('议题讨论已结束，请 CEO 决策。')
+  const remaining = remainingSpeakers(m, i)
+  if (!remaining.length) throw Error('议题讨论已结束，请 CEO 决策。')
   if (mode === 'model' && m.calls >= m.limit)
-    throw Error('本场模型预算已用完，可切回本机或直接决策。')
+    throw Error('本场模型预算已用完，请直接决策或暂缓本题。')
+  const eligible = approved ? remaining.filter((p) => approved.has(p.id)) : remaining
   const kind = chooseStance(i, stance)
   const order = { 提案: 'analyst', 反驳: 'careful', 回应: 'driver', 补充: 'inventive' }[kind]
   const available = eligible.filter((s) => {
@@ -335,7 +303,7 @@ export function beginTurn(
     preferred.find((s) => personality(c.staff.find((x) => x.id === s.id)!) === order)?.id ||
     preferred[0]?.id
   if (!chosen || !eligible.some((s) => s.id === chosen))
-    throw Error('当前没有符合条件的发言人，请核对员工权限、在职状态或改为本机讨论。')
+    throw Error('当前没有符合条件的发言人，请核对员工权限、在职状态和模型连接。')
   const s = attendee(c, m, chosen, mode)
   const prompt =
     '你是' +
@@ -376,11 +344,12 @@ export function beginTurn(
     mode,
     prompt,
     source,
-    local: mode === 'local' ? localSpeech(m, i, s, kind) : '',
   }
 }
 
-export function finishTurn(c: Company, turn: Turn, body = turn.local) {
+// Only the development fixtures supply historical local statements. The office
+// always provides a model receipt and an empty response must never create a post.
+export function finishTurn(c: Company, turn: Turn, body: string) {
   if (turn.company !== c.id) throw Error('会议所属公司已变化。')
   const m = findMeeting(c, turn.meeting)
   const i = active(m, turn.index)
@@ -391,7 +360,7 @@ export function finishTurn(c: Company, turn: Turn, body = turn.local) {
   )
     throw Error('讨论已更新，迟到的发言已忽略。')
   attendee(c, m, turn.by, turn.mode)
-  const text = shorten(body.trim(), 900)
+  const text = shorten(body?.trim() || '', 900)
   if (!str(text, 900)) throw Error('没有收到有效发言。')
   if (turn.mode === 'local') scriptedSpeech(c, turn.by, `m16-${m.id}-${turn.index}-${turn.sequence}`)
   i.posts.push({ by: turn.by, at: Date.now(), text, mode: turn.mode, kind: turn.kind })

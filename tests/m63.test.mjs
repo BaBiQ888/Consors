@@ -1,3 +1,4 @@
+import { busyTask } from './office-work.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -109,7 +110,7 @@ test('M63 · 截止时间以本机分钟精度往返，拒绝空值、无效日�
 
 test('M63 · 空白、转交、示例草稿互不影响，跳过忙碌员工及缺少本地权限者', () => {
   const c = company()
-  c.tasks.push({ state: 'paused', owner: c.staff[0].id })
+  c.tasks.push(busyTask(c.staff[0].id))
   c.staff[1].agent = { tools: [], model: null, system: '' }
   c.duty = { ledger: { jobs: [{ status: 'running', owner: c.staff[2].id }] } }
   assert.equal(status63(c, c.staff[0]).busy, true)

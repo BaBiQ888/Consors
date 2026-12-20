@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
+import { pendingWork } from './office-work.mjs'
 const m = await load('shared/domain/office/model.ts'),
   p = await load('shared/domain/collaboration/project.ts'),
   q = await load('frontend/modules/collaboration/application/team.ts')
@@ -44,27 +45,36 @@ test('M3 intake is scoped, rejects unapproved material, team drift, duplicate ro
   assert.throws(() => ready(c), /不同部门/)
   c.staff[3].dept = c.depts[2]
   m.addTask(c, c.staff[1].id, '写作', Date.now())
+  pendingWork(c.tasks[0])
   assert.throws(() => ready(c), /已有任务/)
   assert.equal(c.projects, undefined)
 })
-test('meeting cap, named counterargument, later notes, decisions and dispatch are idempotent', async () => {
+test('M3 new rooms and CEO notes never simulate a reply or advance on a timer', async () => {
   const c = team(),
     cfg = plan(c, 3),
     before = structuredClone(c.staff),
     project = await open(c, cfg)
   assert.deepEqual(c.staff, before)
-  assert.equal(project.round, 1)
+  assert.equal(project.round, 0)
+  assert.deepEqual(project.posts, [])
+  const restored = m.restore(m.backup(c), [])
+  assert.equal(restored.projects[0].stage, 'meeting')
+  assert.equal(restored.projects[0].round, 0)
+  assert.deepEqual(restored.projects[0].posts, [])
   assert.ok(!JSON.stringify(project).includes('Consors 产品手册 · 示例资料'))
   assert.throws(() => m.addTask(c, c.staff[3].id, '争用员工', Date.now()))
   assert.throws(() => p.snapshot(c, cfg.ids), /会议室/)
   p.speak(c, project, Date.now(), '封面信息放得下吗？', 'designer', true)
-  assert.equal(project.posts.at(-1).by, 'designer')
-  assert.match(project.posts.at(-1).text, /长标题/)
-  m.advance(c, project.next)
-  assert.equal(project.stage, 'decision')
+  assert.equal(project.posts.length, 1)
+  assert.equal(project.posts[0].by, 'CEO')
+  assert.match(project.posts[0].text, /请反驳 · 封面信息放得下吗/)
   const count = project.posts.length
   m.advance(c, project.next + 60000)
-  p.nextRound(c, project, Date.now())
+  assert.equal(project.stage, 'meeting')
+  assert.equal(project.round, 0)
+  assert.equal(project.posts.length, count)
+  p.pauseMeeting(c, project, Date.now())
+  assert.equal(project.stage, 'decision')
   assert.equal(project.posts.length, count)
   p.speak(c, project, Date.now(), '稍等我核对资料', 'all', false)
   assert.equal(project.posts.length, count + 1)
@@ -76,6 +86,30 @@ test('meeting cap, named counterargument, later notes, decisions and dispatch ar
   assert.throws(() => p.dispatch(c, project, choice, Date.now()), /已经决策/)
   assert.deepEqual(c.staff, before)
 })
+test('M3 only matching successful model receipts add employee speech and use the meeting allowance', async () => {
+  const c = team()
+  const project = await open(c, plan(c, 1))
+  const question = { message: '封面怎么安排？', target: 'designer', challenge: true }
+  const first = p.askModel(project, 1, question, 'writer')
+  assert.throws(() => p.speak(c, project, 2, '另一条消息', 'editor', false), /等待/)
+  assert.throws(() => p.dispatch(c, project, choice, 2), /决策/)
+  assert.equal(p.recordReply(c, project, first.id, 3, '服务中断'), true)
+  assert.equal(project.round, 0)
+  assert.match(project.error, /服务中断/)
+  assert.deepEqual(project.posts.map((m) => m.by), ['CEO'])
+  const second = p.askModel(project, 4, question, 'writer')
+  const usage = { input: 12, output: 7 }
+  assert.equal(p.recordReply(c, project, first.id, 5, '迟到回复', usage), false)
+  assert.equal(p.recordReply(c, project, second.id, 6, '使用短标题', usage), true)
+  assert.equal(p.recordReply(c, project, second.id, 7, '重复回复', usage), false)
+  assert.equal(project.round, 1)
+  assert.equal(project.stage, 'decision')
+  assert.equal(project.error, undefined)
+  assert.deepEqual(project.posts.map((m) => m.by), ['CEO', 'CEO', 'designer'])
+  assert.equal(project.posts.at(-1).text, '使用短标题')
+  assert.throws(() => p.askModel(project, 8, question, 'writer'), /停止讨论/)
+})
+
 test('Pi local workflow hands off an attributed article to design once and does not mutate reporting lines', async () => {
   const c = team(),
     project = await open(c),
@@ -135,6 +169,7 @@ test('backup validation rejects forged task dependencies, cross-company members,
     (x) => (x.projects[0].members.lead.id = 'other'),
     (x) => (x.projects[0].tasks.designer.input = 'anotherproject'),
     (x) => (x.projects[0].limit = 10000),
+    (x) => (x.projects[0].round = -1),
     (x) => x.projects[0].posts.push({ by: 'unknown', text: '恶意消息', time: Date.now() }),
     (x) => x.projects.push(v),
     (x) => (x.projects[0].stage = 'review'),
@@ -152,7 +187,7 @@ test('early stop, a missing case, explicit supplement and cancellation preserve 
   const v = await open(c, cfg)
   assert.deepEqual(p.cases(v), [])
   p.pauseMeeting(c, v, Date.now())
-  assert.equal(v.round, 1)
+  assert.equal(v.round, 0)
   assert.equal(v.stage, 'decision')
   const ctx = store(c),
     queue = new q.TeamQueue()
@@ -174,7 +209,7 @@ test('A12 explicit lack of a real case or source keeps the meeting waiting for C
   cfg.source.text = ['平台能汇总工作回执。', ...missing].join('\n')
   const project = await open(c, cfg)
   assert.deepEqual(p.cases(project), [])
-  assert.ok(project.posts.some((post) => post.by === 'secretary' && /请补充/.test(post.text)))
+  assert.deepEqual(project.posts, [])
   for (const evidence of missing) {
     assert.throws(
       () => p.dispatch(c, project, { ...choice, route: 'story', evidence }, Date.now()),

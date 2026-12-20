@@ -135,18 +135,13 @@ export function useAssignments({
     )
       close()
   }
-  function action(kind: 'pause' | 'resume' | 'revise' | 'accept') {
+  function acceptTask() {
     mutate((x) => {
-      const target = x.tasks.find((o) => o.id === task)!
-      transition(x, target, kind, Date.now())
-      log(
-        x,
-        { pause: '暂停', resume: '继续', revise: '退回', accept: '验收通过' }[kind] +
-          '「' +
-          target.title +
-          '」',
-      )
-    }, { pause: '任务已暂停', resume: '继续演示', revise: '已退回修改', accept: '验收通过，项目已归档' }[kind])
+      const target = x.tasks.find((o) => o.id === task)
+      if (!target?.work) throw Error('请重新选择有交付内容的任务。')
+      transition(x, target, 'accept', Date.now())
+      log(x, '验收通过「' + target.title + '」')
+    }, '验收通过，项目已归档')
   }
 
   return {
@@ -168,7 +163,7 @@ export function useAssignments({
     privateChat,
     sendAssignment,
     saveBody,
-    action,
+    acceptTask,
   }
 }
 export type Assignments = ReturnType<typeof useAssignments>

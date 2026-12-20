@@ -13,7 +13,7 @@ export function WorkbenchHome({
   change: (id: number, seed?: Seed) => void
 }) {
   const { c } = props
-  const attention = c.tasks.filter((t) => ['review', 'blocked', 'failed'].includes(t.state))
+  const attention = c.tasks.filter((t) => t.work && ['review', 'blocked', 'failed'].includes(t.state))
   return (
     <div className="ws-overview">
       <section>

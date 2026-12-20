@@ -75,7 +75,7 @@ export function useOverview({
     occupation(c, id) ||
     (['前往汇报', '当面汇报'].includes(acts[id]) && !current(id) && acts[id]) ||
     deskSignal(c, id)?.label ||
-    taskStatus(current(id) || c.tasks.find((a) => a.owner === id && a.state === 'review'), acts[id])
+    taskStatus(current(id) || c.tasks.find((a) => a.work && a.owner === id && a.state === 'review'), acts[id])
   const active =
       projects.filter(
         (p) =>
@@ -83,10 +83,10 @@ export function useOverview({
           meeting(p) ||
           p.stage === 'writing' ||
           p.stage === 'designing',
-      ).length + c.tasks.filter((a) => a.state === 'doing').length,
+      ).length + c.tasks.filter((a) => a.work && a.state === 'doing').length,
     pending =
       projects.filter((p) => p.stage === 'review' && !p.review?.pending).length +
-      c.tasks.filter((a) => a.state === 'review').length
+      c.tasks.filter((a) => a.work && a.state === 'review').length
   const taskOwner = t && staffRecord(c, t.owner)
   const former = !!taskOwner && !c.staff.some((s) => s.id === taskOwner.id)
   const cardItem = selected && c.items.find((y) => y.id === selected)

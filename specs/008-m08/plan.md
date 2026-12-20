@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-`validateAccess` 在执行前检查权限。`toolNames` 按引擎筛选工具，[decide.ts](../../shared/domain/employees/decide.ts) 用 `localCall` 本地选取，或由模型返回一次调用。`checkedCall` 复查名称和参数后，`runDecision` 产出正文、引文、建议或补资料请求。
+`validateAccess` 在执行前检查权限。正式界面的自主处理只允许模型按 `toolNames` 选择工具。[decide.ts](../../shared/domain/employees/decide.ts) 的本地选择逻辑保留给兼容调用。`checkedCall` 复查名称和参数后，`runDecision` 产出正文、引文、建议或补资料请求。手动选择的本机摘录和核查独立执行。
 
 ## 异常与验证
 

@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -81,6 +82,7 @@ test('M23 private source stays client-side, temporary previews require a fresh o
   assert.throws(() => m.deliver(p, c, id, 1, draft, at + 10))
   p.staff.unshift(s)
   model.addTask(p, worker, '忙碌任务', at)
+  pendingWork(p.tasks[0])
   assert.throws(() => m.preview(p, c, id, worker, grant, at + 10))
   p.tasks = []
   m.revokeSource(c, p, id, grant, at + 100)

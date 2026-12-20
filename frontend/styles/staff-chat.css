@@ -64,12 +64,6 @@
   background: #fff;
   border-radius: 4px 15px 15px 15px;
 }
-.staff-received small {
-  display: block;
-  font-size: 11px;
-  color: #5d756a;
-  margin-bottom: 5px;
-}
 .staff-sent {
   align-self: flex-end;
   color: white;

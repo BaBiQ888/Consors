@@ -212,7 +212,7 @@ export function hire(
 }
 
 function affected(t: Company['tasks'][number], key: string) {
-  return involved(t, key) || !!t.work?.delegation?.pool.some((v) => v.member.id === key)
+  return !!t.work && (involved(t, key) || !!t.work.delegation?.pool.some((v) => v.member.id === key))
 }
 export function blockers(c: Company, key: string) {
   const items: string[] = []

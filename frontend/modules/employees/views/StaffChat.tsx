@@ -31,21 +31,23 @@ export function StaffChat({
         : action === 'models'
           ? '模型中心'
           : '员工设置'
+  const canSend = !pending && !unavailable && !!chat.text.trim()
   function submit() {
-    if (!pending && chat.text.trim()) void chat.send()
+    if (canSend) void chat.send()
     input.current?.focus()
   }
   return (
     <section className="staff-chat" aria-label={'和' + name + '聊天'}>
       <div className="staff-chat-log" role="log" aria-label="聊天消息" ref={thread}>
-        {!log.length && !pending && <p className="staff-chat-empty">和{name}打个招呼吧</p>}
+        {!log.length && !pending && !chat.problem && (
+          <p className="staff-chat-empty">
+            {unavailable ? '与' + name + '的聊天尚未开始' : '和' + name + '打个招呼吧'}
+          </p>
+        )}
         {log.map((row, i) => (
           <div className="staff-exchange" key={i}>
             <p className="staff-sent">{row.message}</p>
-            <p className="staff-received">
-              {row.local && <small>本机问候 · 未调用模型</small>}
-              {row.reply}
-            </p>
+            <p className="staff-received">{row.reply}</p>
           </div>
         ))}
         {pending && (
@@ -90,16 +92,16 @@ export function StaffChat({
         <button
           type="button"
           className="staff-send"
-          disabled={!!pending || !chat.text.trim()}
+          disabled={!canSend}
           onClick={submit}
         >
           <ArrowUp size={16} />
           发送
         </button>
       </div>
-      {unavailable ? (
-        <div className="staff-chat-note">
-          <span>{unavailable.notice}，可在本机打招呼。</span>
+      {pending ? null : unavailable ? (
+        <div className="staff-chat-note" role="status">
+          <span>{unavailable.notice}{chat.text.trim() && !chat.problem ? '，草稿未发送' : ''}</span>
           <button
             type="button"
             className="link"

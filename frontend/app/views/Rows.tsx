@@ -2,7 +2,7 @@ import Avatar from '../../modules/office/views/Avatar'
 import { ChevronRight } from 'lucide-react'
 import { type ShellState } from '../hooks/useShell'
 import { type Staff, type Task } from '../../../shared/domain/office/model'
-import { Status, clock, meter, taskLabel } from './display'
+import { Status, clock, taskLabel } from './display'
 import { personalities, personality } from '../../../shared/domain/office/people'
 import { staffRecord } from '../../../shared/domain/office/journal'
 
@@ -26,17 +26,15 @@ export const StaffRow = ({
 export const TaskRow = ({
   v,
   c,
-  now,
   taskPage,
-}: Pick<ShellState, 'c' | 'now' | 'taskPage'> & { v: Task }) => (
+}: Pick<ShellState, 'c' | 'taskPage'> & { v: Task }) => (
   <button key={v.id} className="task-row" onClick={() => taskPage(v.id)}>
     <div className="line">
       <strong>{v.title}</strong>
       <Status label={taskLabel(v)} />
     </div>
     <small>
-      {staffRecord(c, v.owner)?.name} · {v.work?.name || '演示任务'} · {clock(v.created)}
+      {staffRecord(c, v.owner)?.name} · {v.work && v.work.name + ' · '}{clock(v.created)}
     </small>
-    {!v.work && v.state !== 'done' && meter(v, now)}
   </button>
 )

@@ -1,3 +1,4 @@
+import { pendingWork, readyForReview } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -71,9 +72,11 @@ test('M17 训练影响实际分工、晋升与调岗不扩大权限，拒绝循�
 test('M17 未完成任务、周期授权、会议、审核阻止离岗，停用后归档与复职保留历史', () => {
   const c = career(),
     [sec, lead, editor] = c.staff
+  const legacy = m.addTask(c, lead.id, '历史记录', 900)
   const task = m.addTask(c, lead.id, '工作', 1000)
+  pendingWork(c.tasks[0])
   assert.throws(() => hr.depart(c, lead.id, 'suspend', ''), /待办/)
-  m.advance(c, 50000)
+  readyForReview(c.tasks[0])
   assert.throws(() => hr.depart(c, lead.id, 'suspend', ''), /待办/)
   m.transition(c, c.tasks[0], 'accept', 51000)
   assert.throws(() => hr.depart(c, lead.id, 'suspend', editor.id), /下属/)
@@ -87,6 +90,7 @@ test('M17 未完成任务、周期授权、会议、审核阻止离岗，停用�
   assert.equal(editor.boss, sec.id)
   assert.ok(!c.staff.includes(lead))
   assert.equal(copy(c).tasks[0].id, task)
+  assert.equal(copy(c).tasks[1].id, legacy)
   assert.ok(hr.freeSeats(c).some((d) => d.id === lead.seat))
   hr.reactivate(c, lead.id, lead.seat)
   assert.equal(c.staff.at(-1).agent.model, null)

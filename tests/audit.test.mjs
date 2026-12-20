@@ -175,6 +175,8 @@ test('M6 time of day and desk indicators follow work state independently', () =>
   assert.equal(deskSignal(c, 'a').action, 'budget')
   c.duty.pending = []
   c.tasks.pop()
+  assert.equal(deskSignal(c, 'a'), undefined)
+  c.tasks[0].work = { step: '等待验收', body: '已交付' }
   assert.equal(deskSignal(c, 'a').review, true)
   c.tasks[0].state = 'done'
   assert.equal(deskSignal(c, 'a'), undefined)

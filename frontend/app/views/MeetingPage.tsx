@@ -9,7 +9,6 @@ export function MeetingPage({
   c,
   enterProject,
   live,
-  now,
   open,
   operate,
   page,
@@ -23,7 +22,6 @@ export function MeetingPage({
   | 'c'
   | 'enterProject'
   | 'live'
-  | 'now'
   | 'open'
   | 'operate'
   | 'page'
@@ -40,7 +38,6 @@ export function MeetingPage({
           key={project.id}
           status={runStatus(c, project.attempt || project.reply?.id)}
           p={project}
-          now={now}
           ask={askProject}
           change={updateProject}
           cancel={() => open('stopProject')}
@@ -58,7 +55,7 @@ export function MeetingPage({
             <ChevronRight />
           </button>
           <p className="description">
-            每场选题会都有四名成员。达到讨论上限后等 CEO 拍板，不会自动派工。
+            选题会立项后可留言或授权员工发言。由 CEO 拍板派工。
           </p>
           <div className="sub divider">
             <h3>会议记录</h3>

@@ -62,7 +62,8 @@ export async function practiceCompany() {
     limit: 0,
     topics: ['客户引语尚未取得书面授权，如何处理？'],
   })
-  for (let n = 0; n < 3; n++) finishTurn(c, beginTurn(c, meeting, 0, 'local'))
+  for (const text of ['请核对客户引语授权。', '尚未收到书面授权。', '建议先交内部审核。'])
+    finishTurn(c, beginTurn(c, meeting, 0, 'local'), text)
   interject(findMeeting(c, meeting), 0, '未授权的引语不采用，先交内部审核，不对外发布。')
   decide(c, meeting, 0, '逐条核对引用授权，将缺失项列给主管。', {
     owner: proofreader,

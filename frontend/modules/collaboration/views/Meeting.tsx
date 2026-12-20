@@ -14,7 +14,6 @@ import {
   FileText,
   Flag,
   MessagesSquare,
-  Play,
   Plus,
 } from 'lucide-react'
 import Avatar from '../../office/views/Avatar'
@@ -27,7 +26,8 @@ import {
   routes,
   meeting,
   running,
-  nextRound,
+  cases,
+  requiresCase,
   pauseMeeting,
   speak,
   type Question,
@@ -184,7 +184,6 @@ type RoomProps = {
   c: Company
   status?: { label: string; text: string }
   p: Project
-  now: number
   ask: (q: Question) => boolean
   change: Change
   decide: () => void
@@ -196,7 +195,6 @@ export function ProjectRoom({
   c,
   p,
   status,
-  now,
   ask,
   change,
   decide,
@@ -257,10 +255,7 @@ export function ProjectRoom({
       </div>
       <div className="line room-meta">
         <small>
-          {p.members.lead.name}主持 ·{' '}
-          {p.stage === 'meeting' && !p.reply
-            ? Math.max(0, Math.ceil((p.next - now) / 1000)) + ' 秒后继续'
-            : '选题会'}
+          {p.members.lead.name}主持 · 选题会
         </small>
         {running(p) && (
           <button className="link danger" onClick={cancel}>
@@ -287,14 +282,22 @@ export function ProjectRoom({
       <div className="room-feed" ref={feed}>
         {tab === '群聊' ? (
           <div role="log" aria-label="项目群聊">
+            {isMeeting && requiresCase(p) && !cases(p).length && (
+              <p className="description">
+                目标要求真实案例，资料中没有可核对的候选。请补充使用场景、结果和出处。
+              </p>
+            )}
+            {isMeeting && !p.posts.length && (
+              <p className="description">暂无群聊消息。{mode.autonomous ? '授权后由员工自主处理。' : '可以留言，或由 CEO 直接拍板。'}</p>
+            )}
             {p.posts.map((m, i) => {
               const who = m.by === 'CEO' ? null : p.members[m.by]
               return (
                 <div key={i} className={'post ' + (who ? '' : 'mine')}>
-                  {who && <Avatar look={who.look} size={30} />}
+                  {who && m.model && <Avatar look={who.look} size={30} />}
                   <div>
                     <small>
-                      {who?.name || '我 · CEO'}　{clock(m.time)}
+                      {who && !m.model && '项目记录 · '}{who?.name || '我 · CEO'}　{clock(m.time)}
                       {m.model && (
                         <>
                           <br />
@@ -312,7 +315,7 @@ export function ProjectRoom({
         ) : (
           <Handoffs p={p} />
         )}
-        {p.stage === 'failed' && (
+        {p.error && (p.stage === 'failed' || isMeeting) && (
           <p className="error" role="alert">
             {p.error}
           </p>
@@ -359,12 +362,6 @@ export function ProjectRoom({
               >
                 请反驳
               </button>
-              {!mode.autonomous && (
-                <button type="button" onClick={() => change((c, v) => nextRound(c, v, Date.now()))}>
-                  <Play size={12} />
-                  继续讨论
-                </button>
-              )}
             </div>
           ) : (
             <small>{mode.autonomous ? '由主持人接单，拍板仍由你决定。' : '讨论已暂停。可补充留言，或直接拍板。'}</small>
@@ -387,6 +384,9 @@ export function ProjectRoom({
               </button>
             )}
           </div>
+          {!mode.autonomous && p.stage === 'meeting' && !useModel && (
+            <small>仅保存你的留言。{info ? '如需员工回复，请授权本次模型发言。' : '该员工尚无可用模型。'}</small>
+          )}
           {!mode.autonomous && p.stage === 'meeting' && <SessionNotice c={c} owner={speaker} kind="reply" />}
           {!mode.autonomous && p.stage === 'meeting' && <SystemNotice system={info?.system} />}
           {!mode.autonomous && info && p.stage === 'meeting' && (

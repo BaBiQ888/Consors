@@ -92,7 +92,7 @@ export function involved(t: Task, id: string) {
   )
 }
 export function occupiedBy(t: Task, id: string) {
-  return (t.state === 'doing' || t.state === 'paused') && involved(t, id)
+  return !!t.work && (t.state === 'doing' || t.state === 'paused') && involved(t, id)
 }
 export function participants(plan: AssignmentPlan) {
   const members = [plan.lead, ...plan.parts.map((x) => x.member)]

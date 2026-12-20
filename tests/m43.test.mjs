@@ -1,3 +1,4 @@
+import { busyTask } from './office-work.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from './load.mjs'
@@ -146,7 +147,7 @@ test('M43 · 计划只接受本人本次授权，拒绝篡改、重复并发和�
 test('M43 · 尊重员工权限和空闲状态，权限在执行中撤销时丢弃结果', async () => {
   const c = setup()
   const first = c.staff[0]
-  c.tasks.push({ id: 'taken', owner: first.id, state: 'doing' })
+  c.tasks.push(busyTask(first.id, 'taken'))
   assert.ok(api.plan(c, sample).steps.every((s) => s.owner.id !== first.id))
   assert.throws(() => api.plan(c, { ...sample, lead: first.id }), /空闲/)
   const p = api.plan(c, sample)

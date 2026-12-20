@@ -105,14 +105,14 @@ export function companyNotices(c: Company): Notice[] {
   }
 
   for (const t of c.tasks) {
-    if (t.state === 'doing' || (billing.has(t.id) && t.state === 'failed')) continue
+    if (!t.work || t.state === 'doing' || (billing.has(t.id) && t.state === 'failed')) continue
     const [label, level] = tasks[t.state]
-    add(['task', t.id, t.round, t.work?.attempt, t.state], {
+    add(['task', t.id, t.round, t.work.attempt, t.state], {
       source: '员工回执',
-      at: t.work?.finished ?? t.started + t.elapsed,
+      at: t.work.finished ?? t.started,
       level,
       title: label + ' · ' + t.title,
-      detail: by(t.owner) + (t.work ? ' · ' + t.work.name : ''),
+      detail: by(t.owner) + ' · ' + t.work.name,
       destination: { kind: 'task', id: t.id },
     })
   }

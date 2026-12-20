@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, X } from 'lucide-react'
 import { type ReactNode, useLayoutEffect, useRef } from 'react'
-import { type Task, progress } from '../../../shared/domain/office/model'
+import type { Task } from '../../../shared/domain/office/model'
 
 export const clock = (t: number) =>
   new Date(t).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })
@@ -14,7 +14,7 @@ export const states = {
   done: '已完成',
 }
 export const taskLabel = (t: Task) =>
-  t.state === 'blocked' && t.work?.step === '待补资料' ? '待补资料' : states[t.state]
+  !t.work ? '历史记录' : t.state === 'blocked' && t.work.step === '待补资料' ? '待补资料' : states[t.state]
 export function Modal({
   title,
   close,
@@ -72,17 +72,6 @@ export function Status({ label }: { label: string }) {
       <i />
       {label}
     </span>
-  )
-}
-export function meter(t: Task, now: number) {
-  const n = Math.floor(progress(t, now) * 100)
-  return (
-    <div className="meter">
-      <div>
-        <span style={{ width: n + '%' }} />
-      </div>
-      <small>{n}%</small>
-    </div>
   )
 }
 export function empty(text: string) {

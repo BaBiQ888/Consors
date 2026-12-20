@@ -1,4 +1,3 @@
-import { personality, personalities } from '../office/people'
 import { occupiedBy } from '../office/people'
 import {
   approve,
@@ -6,13 +5,11 @@ import {
   headline,
   initReview,
   activePreference,
-  openings,
   validReview,
   type Review,
 } from '../projects/review'
 export { headline } from '../projects/review'
 import type { Company, Staff } from '../office/model'
-import { scriptedSpeech } from '../office/sessions'
 import { log, uid, staffRecord } from '../office/journal'
 import type { Usage } from '../platform/work'
 
@@ -33,7 +30,6 @@ export const stages = {
   cancelled: '已取消',
 }
 type Post = { by: Role | 'CEO'; text: string; time: number; model?: string; usage?: Usage }
-export const turnTime = 30000
 export type Question = { message: string; target: Role | 'all'; challenge: boolean }
 type Job = {
   id: string
@@ -62,7 +58,7 @@ export type Project = {
   stage: keyof typeof stages
   round: number
   limit: number
-  next: number
+  next: number // Retained for older company snapshots. Never schedules a speaker.
   posts: Post[]
   reply?: { by: Role; id: string; model: string }
   decision?: Decision
@@ -160,11 +156,6 @@ export function cases(p: Project) {
     )
     .filter((s) => s.length <= 800 && (!requiresCase(p) || !insufficientEvidence(s)))
 }
-export function excerpt(p: Project) {
-  const lines = excerpts(p.brief)
-  const line = lines.find((s) => !cases(p).includes(s)) || lines[0] || p.title
-  return line.length > 75 ? line.slice(0, 72) + '…' : line
-}
 export type Plan = {
   skipPreference?: boolean
   title: string
@@ -200,108 +191,17 @@ export function startMeeting(
   }
   if (!validBase(p) || !excerpts(brief).length)
     throw Error('请检查项目标题、目标、截止时间和可摘录的资料')
-  const { lead, editor, designer } = members
-  post(
-    p,
-    'secretary',
-    '已登记「' +
-      p.title +
-      '」，交给' +
-      lead.name +
-      '负责。' +
-      p.due +
-      '前提交正文和封面，只送审，不发布。',
-    now,
-  )
-  post(
-    p,
-    'lead',
-    editor.name +
-      '负责正文，' +
-      designer.name +
-      '根据定稿标题制作封面。我来核对交接。先讨论用什么开场。',
-    now,
-  )
-  const pref = activePreference(c, editor.dept)
-  if (pref && !plan.skipPreference) {
-    p.preference = pref.id
-    post(
-      p,
-      'secretary',
-      '本次采用' +
-        editor.dept +
-        '已确认的「' +
-        openings[pref.style] +
-        '」，只沿用写法，不带入旧项目的素材。',
-      now,
-    )
-  }
-  scriptedSpeech(c, members.secretary.id, `m3-${p.id}-0`)
-  scriptedSpeech(c, members.lead.id, `m3-${p.id}-1`)
+  const pref = activePreference(c, members.editor.dept)
+  if (pref && !plan.skipPreference) p.preference = pref.id
   ;(c.projects ??= []).unshift(p)
-  log(c, members.secretary.name + ' 召集了「' + p.title + '」选题会')
-  nextRound(c, p, now)
+  log(c, '已创建「' + p.title + '」选题会')
   return p
 }
 export function pauseMeeting(c: Company, p: Project, now: number) {
   if (p.stage !== 'meeting' || p.reply) return
   p.stage = 'decision'
-  post(
-    p,
-    'lead',
-    '讨论已结束，两个方案都保留，请 CEO 确定方向后再派工。',
-    now,
-  )
+  p.next = now
   log(c, '「' + p.title + '」等待 CEO 拍板')
-}
-export function nextRound(c: Company, p: Project, now: number) {
-  if (p.stage !== 'meeting' || p.reply || p.round >= p.limit) return
-  const first = p.posts.length
-  p.round++
-  p.next = now + turnTime
-  const evidence = cases(p)[0]
-  if (p.round === 1) {
-    if (requiresCase(p) && !evidence)
-      post(
-        p,
-        'secretary',
-        '目标要求真实案例，摘录里没有可核对的候选。请补充使用场景、结果和出处，或明确改为只介绍功能。',
-        now,
-      )
-    post(p, 'editor', '我建议先讲功能，读者可以直接照着做。依据是“' + excerpt(p) + '”。', now)
-    post(
-      p,
-      'designer',
-      '我想从用户遇到的困难切入，封面突出人物。' +
-        (evidence
-          ? '可以核对这条材料。“' + evidence.slice(0, 85) + '”'
-          : '目前没找到明确案例，需要 CEO 补充依据。'),
-      now,
-    )
-  } else if (p.round === 2) {
-    post(p, 'lead', '功能开场便于快速理解，故事开场更容易引起共鸣。请分别说明风险。', now)
-    post(
-      p,
-      'editor',
-      '故事必须能回溯到原始材料。' +
-        (evidence ? '即使有案例，也要区分演示情境与真实经历。' : '目前缺少可引用的案例。'),
-      now,
-    )
-    post(p, 'designer', '纯功能列表可能显得抽象。可以把第一步画成一张卡片，再用箭头表现交接。', now)
-  } else {
-    post(p, 'editor', '如果选功能拆解，我会保留出处，按操作顺序列出关键步骤。', now)
-    post(
-      p,
-      'designer',
-      '如果选用户故事，我用人物和对话气泡。选功能拆解，我会用步骤卡片。两版都跟随正文标题。',
-      now,
-    )
-  }
-  for (let i = first; i < p.posts.length; i++) {
-    const by = p.posts[i].by
-    if (by !== 'CEO') scriptedSpeech(c, p.members[by].id, `m3-${p.id}-${i}`)
-  }
-  if (p.round >= p.limit) pauseMeeting(c, p, now)
 }
 function recordQuestion(p: Project, now: number, { message, target, challenge }: Question) {
   if (p.reply) throw Error('请等待这次发言结束')
@@ -323,6 +223,7 @@ function recordQuestion(p: Project, now: number, { message, target, challenge }:
 export function askModel(p: Project, now: number, question: Question, model: string) {
   if (p.stage !== 'meeting') throw Error('已停止讨论，不能继续请求模型')
   const by = recordQuestion(p, now, question)
+  delete p.error
   p.reply = { by, id: uid(), model }
   return p.reply
 }
@@ -337,52 +238,25 @@ export function recordReply(
   if (p.stage !== 'meeting' || !p.reply || p.reply.id !== id) return false
   const { by, model } = p.reply
   delete p.reply
-  if (usage) p.posts.push({ by, time: now, text: answer.trim().slice(0, 800), model, usage })
-  else post(p, 'secretary', p.members[by].name + '未能完成这次发言。' + answer.slice(0, 350), now)
-  finishRound(c, p, now)
+  if (!usage || !answer.trim()) {
+    p.error = p.members[by].name + '未能完成这次发言。' + answer.slice(0, 350)
+    return true
+  }
+  p.posts.push({ by, time: now, text: answer.trim().slice(0, 800), model, usage })
+  p.round++
+  if (p.round === p.limit) pauseMeeting(c, p, now)
   return true
 }
-function finishRound(c: Company, p: Project, now: number) {
-  p.round++
-  p.next = now + turnTime
-  if (p.round === p.limit) pauseMeeting(c, p, now)
-}
 export function speak(
-  c: Company,
+  _c: Company,
   p: Project,
   now: number,
   message: string,
   target: Role | 'all',
   challenge: boolean,
 ) {
-  const role = recordQuestion(p, now, { message, target, challenge })
-  if (p.stage !== 'meeting') return
-  // A named intervention replaces the next scheduled turn. After the limit,
-  // only the CEO can add notes. No hidden conversations run in the background.
-  const reply = {
-    editor: challenge
-      ? '仅靠故事无法说明怎么用。建议补上具体步骤，比如“' + excerpt(p) + '”。'
-      : '我会从资料中取证。' +
-        (cases(p).length ? '有一条候选案例，仍需你核对。' : '没有明确案例，请补充或改选功能方案。'),
-    designer: challenge
-      ? '长标题挤占了封面空间，我会把画面集中在一个动作上。'
-      : '封面沿用正文标题。功能版用卡片和箭头，故事版用人物和对话。',
-    secretary: challenge
-      ? '尚未确认的内容不能直接发布。正文与封面会先交你复核。'
-      : '截止时间为' + p.due + '，' + p.members.lead.name + '负责交付，项目不会自动发布。',
-    lead: challenge
-      ? '先看相反的风险。功能开场容易堆术语，故事开场需要可信的案例。' +
-        (cases(p).length ? '请确认案例能否引用。' : '建议优先采用功能拆解。')
-      : '已记入纪要。' +
-        p.members.editor.name +
-        '先给出正文和标题，' +
-        p.members.designer.name +
-        '再接手封面。请在拍板时确认取舍。',
-  }[role]
-  const staff = c.staff.find((s) => s.id === p.members[role].id)
-  scriptedSpeech(c, p.members[role].id, `m3-${p.id}-${p.posts.length}`)
-  post(p, role, (staff ? personalities[personality(staff)].voice : '') + reply, now)
-  finishRound(c, p, now)
+  // Saving a note does not authorize an employee turn.
+  recordQuestion(p, now, { message, target, challenge })
 }
 export function dispatch(c: Company, p: Project, choice: Omit<Decision, 'time'>, now: number) {
   if (!meeting(p) || p.tasks || p.decision || p.reply) throw Error('该项目已经决策或结束')
@@ -408,12 +282,6 @@ export function dispatch(c: Company, p: Project, choice: Omit<Decision, 'time'>,
   p.tasks.designer.input = p.tasks.editor.id
   p.stage = 'writing'
   post(p, 'CEO', '采用「' + routes[choice.route] + '」。' + p.decision.reason, now)
-  post(
-    p,
-    'lead',
-    '决策已记录。正文交给' + p.members.editor.name + '，封面等正文提交后再开始。',
-    now,
-  )
   log(c, 'CEO 选定了「' + routes[choice.route] + '」，已派发正文与封面任务')
 }
 export function cancelProject(c: Company, p: Project, now: number) {
@@ -453,10 +321,6 @@ export function interruptProjects(
       p.error = '执行因页面关闭而中断。请核对上次结果后手动重试。'
     }
   }
-}
-export function tickMeetings(c: Company, now: number) {
-  for (const p of c.projects || [])
-    if (p.stage === 'meeting' && !p.reply && now >= p.next) nextRound(c, p, now)
 }
 function text(s: unknown, n: number) {
   return typeof s === 'string' && s.trim().length > 0 && s.length <= n
@@ -505,7 +369,7 @@ export function validProjects(c: Company, busy: Set<string>) {
       !Object.hasOwn(stages, p.stage) ||
       !time(p.next) ||
       !Number.isInteger(p.round) ||
-      p.round < 1 ||
+      p.round < 0 ||
       p.round > p.limit ||
       (p.stage === 'meeting' && p.round >= p.limit) ||
       !Array.isArray(p.posts) ||

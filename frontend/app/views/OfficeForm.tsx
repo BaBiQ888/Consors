@@ -147,7 +147,6 @@ export function OfficeForm({
           </label>
         </>
       )}
-      {modal === 'cancel' && <p>取消后将移除这条演示记录，员工可以接收新任务。</p>}
       {modal === 'remove' && <p>移除后可以在布置面板中撤销。</p>}
       {error && (
         <p className="error" role="alert">
@@ -162,7 +161,6 @@ export function OfficeForm({
             department: '确认创建',
             hire: '确认入职',
             edit: '保存档案',
-            cancel: '确认取消',
             remove: '确认移除',
           }[modal]
         }
@@ -173,8 +171,6 @@ export function OfficeForm({
 
 function isFormDialog(
   value: Dialog,
-): value is 'cancel' | 'remove' | 'department' | 'hire' | 'edit' | 'rename' | 'create' {
-  return ['cancel', 'remove', 'department', 'hire', 'edit', 'rename', 'create'].includes(
-    value,
-  )
+): value is 'remove' | 'department' | 'hire' | 'edit' | 'rename' | 'create' {
+  return ['remove', 'department', 'hire', 'edit', 'rename', 'create'].includes(value)
 }

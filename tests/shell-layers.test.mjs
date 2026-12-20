@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { load } from './load.mjs'
 
 const [
-  { commitCompany, advanceWorkspace },
+  { commitCompany },
   { applyOfficeCommand, commitOfficeCommand },
   { routeChange, handoff, selectModule },
   { changeProject },
@@ -95,16 +95,25 @@ test('表单 · 过期员工、已占用的工位不允许删除或回写', () =
   assert.deepEqual(c, original)
 })
 
-test('前端时钟 · 无到期事件不复制存档，演示任务只推进一次', () => {
+test('界面提交 · 修改公司时保留旧版任务原样，不按时间虚构验收或回执', () => {
   const data = state(),
     c = data.companies[0]
-  const now = Date.now()
-  addTask(c, c.staff[0].id, '检查合同', now)
-  assert.equal(advanceWorkspace(data, now), undefined)
-  const result = advanceWorkspace(data, now + 60000)
-  assert.equal(result.fresh.companies[0].tasks[0].state, 'review')
-  assert.equal(c.tasks[0].state, 'doing')
-  assert.equal(advanceWorkspace(result.fresh, now + 70000), undefined)
+  addTask(c, c.staff[0].id, '检查合同', 1000)
+  const original = structuredClone(c)
+  const result = commitCompany(
+    data,
+    data.active,
+    (draft) => {
+      draft.name = '新名称'
+    },
+    () => true,
+    90000,
+  )
+  assert.deepEqual(result.tasks, original.tasks)
+  assert.deepEqual(result.events, original.events)
+  assert.deepEqual(c, original)
+  assert.throws(() => applyOfficeCommand(c, { modal: 'cancel', task: c.tasks[0].id, val: () => '' }))
+  assert.deepEqual(c, original)
 })
 
 test('工作台导航 · 员工页签复用同一宿主，带新材料或离开工作台进入确认路径', () => {

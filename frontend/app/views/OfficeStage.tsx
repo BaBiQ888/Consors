@@ -151,7 +151,7 @@ export function OfficeStage({
               </button>
             ))}
           {tags && !isBuild && c.staff.map(pin)}
-          {tags && !isBuild && (cameraRoom === 'tea' || cameraRoom === 'ceo') && (
+          {tags && !isBuild && cameraRoom === 'ceo' && (
             <span className="scene-line" data-pin="smalltalk" hidden />
           )}
           {!isBuild &&

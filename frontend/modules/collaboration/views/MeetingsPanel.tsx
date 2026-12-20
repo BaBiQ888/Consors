@@ -4,7 +4,9 @@ import { Check, Download, MessageSquareText, Plus } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { fileName } from '../../../../shared/domain/platform/work'
 import { profileOf } from '../../../../shared/domain/employees/agent'
-import { gateway } from '../../employees/application/pi'
+import { currentModel, gateway } from '../../employees/application/pi'
+import { employeeVersion } from '../../employees/application/entryActor'
+import { remaining as availableCalls } from '../../platform/application/duty'
 import { SessionNotice } from '../../employees/views/SessionNotice'
 import { supportsEntries } from '../../employees/hooks/entryClient'
 import { EntryWork } from '../../employees/views/EntryWork'
@@ -31,6 +33,25 @@ import {
 } from '../../../../shared/domain/collaboration/meetings'
 
 type RoomProps = ModuleProps & { m: Meeting }
+
+function speakers(c: ModuleProps['c'], m: Meeting) {
+  return m.members.map((s) => {
+    const staff = c.staff.find((p) => p.id === s.id)
+    const version = employeeVersion(c, s.id, 'meeting')
+    const active = staff && version && staff.role === s.role && staff.name === s.name && isFree(c, s.id)
+    const route = active && staff ? gateway(staff, 'meeting') : null
+    return {
+      ...s,
+      local: !!active && !!staff && profileOf(staff).tools.includes('build_brief'),
+      route,
+      version,
+    }
+  })
+}
+
+function consentKey(people: ReturnType<typeof speakers>) {
+  return JSON.stringify(people.map((p) => [p.version, p.route?.model, p.route?.destination]))
+}
 
 function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: string) => void }) {
   const [name, setName] = useState(seed?.name.slice(0, 60) || '')
@@ -73,7 +94,7 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
           members,
           // Meeting storage bounds are separate from each topic's explicit model permission.
           rounds: 3,
-          limit: model ? 12 : 0,
+          limit: 12,
         })
       })
     )
@@ -201,10 +222,10 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
         </button>
       </div>
       <p className="ws-muted">
-        本机按资料行号和员工风格组织发言。
+        召开会议只保存资料和议题。
         {model
           ? '使用模型须在每个议题单独启用，仍受公司预算限制。'
-          : '配置模型并通过本机服务启动，可开启模型发言。'}
+          : '连接模型后才能请员工发言。你可以先记录意见或暂缓议题。'}
       </p>
     </div>
   )
@@ -235,11 +256,11 @@ function Topic({
     })?.id || '',
   )
   const [format, setFormat] = useState<Format>('执行清单')
-  const [paid, setPaid] = useState(false)
+  const [approval, setApproval] = useState('')
   const [busy, setBusy] = useState(false)
   const entry = topicSource(c, m, index)
-  const mode = useEntryMode('按人发言 · 本地或模型', () => {
-    setPaid(false)
+  const mode = useEntryMode('按人发言 · 使用员工模型', () => {
+    setApproval('')
     setBy('')
   }, { enabled: !d && !!entry.members.length, busy })
   const [error, setError] = useState('')
@@ -249,17 +270,20 @@ function Topic({
   useEffect(() => {
     if (room.current) room.current.scrollTop = room.current.scrollHeight
   }, [issue.posts.length])
-  const people = m.members.map((s) => {
-    const staff = c.staff.find((p) => p.id === s.id)
-    const absent = !staff || staff.role !== s.role || staff.name !== s.name || !isFree(c, s.id)
-    return {
-      ...s,
-      local: !absent && profileOf(staff).tools.includes('build_brief'),
-      model: !absent && gateway(staff, 'meeting')?.model,
-      destination: !absent && gateway(staff, 'meeting')?.destination,
-    }
-  })
+  const people = speakers(c, m)
+  const approvalKey = consentKey(people)
+  const authorized = approvalKey === approval
   const voices = people.filter((p) => remaining.some((s) => p.id === s.id))
+  const allowed = new Set(people.filter((p) => p.route).map((p) => p.id))
+  const blocked = !model
+    ? '请先连接员工模型。仍可记录意见或暂缓本题。'
+    : !voices.some((p) => p.route && (!by || p.id === by))
+      ? '没有可发言的员工，请核对模型连接、权限和在岗状态。'
+      : m.calls >= m.limit
+        ? '本场模型预算已用完，请直接决策或暂缓本题。'
+        : !availableCalls(c, m.id)
+          ? '公司或会议模型额度不足。'
+          : undefined
   const latest = issue.posts.filter((p) => p.by)
   function pause() {
     controller.current?.abort()
@@ -267,7 +291,15 @@ function Topic({
     setBusy(false)
   }
   async function speak(auto: boolean) {
-    if (mode.autonomous || controller.current || (paid && !model)) return
+    if (mode.autonomous || controller.current || !model || !authorized || blocked) return
+    function checkApproval(team: ModuleProps['c']) {
+      const live = findMeeting(team, m.id)
+      if (
+        consentKey(speakers(team, live)) !== approval ||
+        people.some((p) => p.route && !currentModel(p.route))
+      )
+        throw Error('参会人、权限或模型已变化，请重新核对。')
+    }
     const runner = new AbortController()
     controller.current = runner
     setBusy(true)
@@ -279,35 +311,29 @@ function Topic({
         let next = false
         if (
           !mutate((team) => {
+            checkApproval(team)
+            if (!availableCalls(team, m.id)) throw Error('公司或会议模型额度不足。')
             turn = beginTurn(
               team,
               m.id,
               index,
-              paid ? 'model' : 'local',
+              'model',
               first && by ? by : undefined,
               first && stance ? stance : undefined,
+              allowed,
             )
-            if (!paid) next = finishTurn(team, turn)
           })
         )
           break
-        if (paid && model) {
-          const result = await model(
-            turn.by,
-            turn.prompt,
-            turn.source,
-            runner.signal,
-            'reply',
-            m.id,
-          )
-          if (
-            runner.signal.aborted ||
-            !mutate((team) => {
-              next = finishTurn(team, turn, result)
-            })
-          )
-            break
-        }
+        const result = await model(turn.by, turn.prompt, turn.source, runner.signal, 'reply', m.id)
+        if (
+          runner.signal.aborted ||
+          !mutate((team) => {
+            checkApproval(team)
+            next = finishTurn(team, turn, result)
+          })
+        )
+          break
         setBy('')
         setStance('')
         if (!next || !auto) break
@@ -315,7 +341,10 @@ function Topic({
         await new Promise((resolve) => setTimeout(resolve, 1050))
       }
     } catch (e) {
-      if (!runner.signal.aborted) setError((e as Error).message)
+      if (!runner.signal.aborted) {
+        setApproval('')
+        setError((e as Error).message)
+      }
     } finally {
       if (controller.current === runner && !runner.signal.aborted) pause()
     }
@@ -324,7 +353,7 @@ function Topic({
     pause()
     if (mutate((team) => interject(findMeeting(team, m.id), index, comment))) {
       setComment('')
-      setPaid(false)
+      setApproval('')
       setError('')
     }
   }
@@ -338,7 +367,6 @@ function Topic({
       notify(dispatch ? '已生成交付文件，请打开任务验收。' : '已记录暂缓原因。')
   }
   const nameOf = (id: string) => m.members.find((x) => x.id === id)?.name || 'CEO'
-  const capped = paid && m.calls >= m.limit
   const lead = d?.owner || by || (mode.autonomous
     ? entry.members[0] : owner || entry.members[0]) || ''
   const inProgress = busy ? '请先暂停讨论或等待当前发言结束。' : undefined
@@ -360,8 +388,8 @@ function Topic({
                 <span>选一名参会人负责本题，员工可按需要向获准的同事咨询。</span>
               ) : (
                 <>
-                  <b>先听听团队的提案</b>
-                  <span>自动讨论时可以随时暂停、插话或提前决定。</span>
+                  <b>等待发言</b>
+                  <span>你可以先记录意见。员工只会在授权后使用模型发言。</span>
                 </>
               )}
             </div>
@@ -372,7 +400,7 @@ function Topic({
                 <b>{nameOf(p.by)}</b>{' '}
                 <span className={p.kind === '反驳' ? 'm16-opposition' : ''}>
                   {p.kind}
-                  {p.by && (p.mode === 'local' ? ' · 本机' : ' · 模型')}
+                  {p.by && (p.mode === 'local' ? ' · 历史本地发言' : ' · 模型')}
                 </span>
                 <time>
                   {new Date(p.at).toLocaleTimeString('zh-CN', {
@@ -407,7 +435,7 @@ function Topic({
               >
                 <option value="">按岗位自动点名</option>
                 {voices.map((s) => (
-                  <option key={s.id} value={s.id} disabled={paid ? !s.model : !s.local}>
+                  <option key={s.id} value={s.id} disabled={!s.route}>
                     {s.name} · {s.role}
                   </option>
                 ))}
@@ -426,20 +454,17 @@ function Topic({
             </div>
             <SessionNotice
               c={c}
-              owner={by || people.filter((p) => p.local || p.model).map((p) => p.id)}
+              owner={by || [...allowed]}
               kind="reply"
             />
-            {!!m.limit && model && (
+            {model && (
               <div className="m16-note">
                 <label className="m16-consent">
                   <input
                     type="checkbox"
-                    disabled={busy || (!paid && m.calls >= m.limit)}
-                    checked={paid}
-                    onChange={(e) => {
-                      setBy('')
-                      setPaid(e.target.checked)
-                    }}
+                    disabled={busy || !!blocked}
+                    checked={authorized}
+                    onChange={(e) => setApproval(e.target.checked ? approvalKey : '')}
                   />
                   授权本题使用模型发言，可能产生费用
                 </label>
@@ -449,8 +474,8 @@ function Topic({
                 </p>
                 <p>
                   {people
-                    .filter((p) => p.model)
-                    .map((s) => s.name + ' · ' + s.model + ' · ' + s.destination)
+                    .filter((p) => p.route)
+                    .map((s) => s.name + ' · ' + s.route?.model + ' · ' + s.route?.destination)
                     .join('，') || '没有可用的模型发言人。'}
                 </p>
                 <button onClick={openBudget}>查看公司与会议预算</button>
@@ -463,15 +488,15 @@ function Topic({
                 </button>
               ) : (
                 <>
-                  <button className="ws-primary" disabled={capped} onClick={() => void speak(true)}>
+                  <button className="ws-primary" disabled={!!blocked || !authorized} onClick={() => void speak(true)}>
                     自动讨论本题
                   </button>
-                  <button className="ws-btn" disabled={capped} onClick={() => void speak(false)}>
+                  <button className="ws-btn" disabled={!!blocked || !authorized} onClick={() => void speak(false)}>
                     发言一次
                   </button>
                 </>
               )}
-              {capped && <span className="ws-muted">本场模型预算已用完，可关闭模型发言或直接决策。</span>}
+              {!busy && blocked && <span className="ws-muted" role="status">{blocked}</span>}
             </div>
           </>
         )}
@@ -528,7 +553,7 @@ function Topic({
               })
             )
               throw Error('议题已变化或保存失败，请重新核对。')
-            setPaid(false)
+            setApproval('')
           }}
         />
         <WorkTransfer

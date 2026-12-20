@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
@@ -58,13 +59,16 @@ test('M7 recognises supported deliverables, explains constraints, skips busy emp
     ['阿言', '小满', '小满', '阿禾'],
   )
   addTask(c, c.staff[2].id, '暂时占用', 1)
+  pendingWork(c.tasks[0])
   addTask(c, c.staff[3].id, '暂时占用', 1)
+  pendingWork(c.tasks[0])
   const plan = recommend(c, allSkills)
   assert.deepEqual(
     participants(plan).map((m) => m.name),
     ['林夏', '小满'],
   )
   addTask(c, c.staff[0].id, '占用', 1)
+  pendingWork(c.tasks[0])
   assert.equal(recommend(c, allSkills), undefined)
 })
 test('M7 only an authorized, current, available local team can run. Members remain reserved until delivery', () => {
@@ -212,7 +216,8 @@ test('M7 recommendations improve after proven work, demo tasks and unapproved dr
   const id = addTask(team(), x.id, '演示', 1)
   const task = team().tasks.find((t) => t.id === id)
   task.state = 'review'
-  transition(team(), task, 'accept', Date.now())
+  assert.throws(() => transition(team(), task, 'accept', Date.now()), /仅供查看/)
+  task.state = 'done'
   assert.equal(career(team(), x.id).total, 0)
   const t = await run({ owner: x.id, source, engine: 'extract', prompt: '摘要', authorized: true })
   assert.equal(career(team(), x.id).total, 0)

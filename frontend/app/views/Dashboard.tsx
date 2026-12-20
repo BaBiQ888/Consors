@@ -30,7 +30,6 @@ export function Dashboard({
   interaction,
   mission,
   note,
-  now,
   open,
   operate,
   page,
@@ -54,7 +53,6 @@ export function Dashboard({
   | 'interaction'
   | 'mission'
   | 'note'
-  | 'now'
   | 'open'
   | 'operate'
   | 'page'
@@ -65,6 +63,7 @@ export function Dashboard({
   | 'status'
   | 'taskPage'
 >) {
+  const latest = c.tasks.find((t) => t.work && t.state === 'review') ?? c.tasks.find((t) => t.work)
   return (
     <>
       {page === 'home' && (
@@ -120,7 +119,7 @@ export function Dashboard({
               文件中心 <ChevronRight />
             </button>
           )}
-          {c.tasks.length > 0 && (
+          {latest && (
             <>
               <div className="sub divider">
                 <h3>最新项目</h3>
@@ -129,12 +128,7 @@ export function Dashboard({
                   <ChevronRight />
                 </button>
               </div>
-              <TaskRow
-                v={c.tasks.find((t) => t.state === 'review') || c.tasks[0]}
-                c={c}
-                now={now}
-                taskPage={taskPage}
-              />
+              <TaskRow v={latest} c={c} taskPage={taskPage} />
             </>
           )}
           <details className="office-more">

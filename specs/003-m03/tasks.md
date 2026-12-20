@@ -29,7 +29,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [x] 核对本机行为。[project.test.mjs](../../tests/project.test.mjs) 秘书摘录、主管分工、编辑交稿、设计师按标题交接。任务编号与输入对应，汇报关系不变。 2026-12-19 [专项](../../tests/duty-concurrency.test.mjs)验证编辑与设计师分阶段共用员工调度器。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
-### A07 会议出现分歧 · 本机通过
+### A07 项目讨论与决策 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 点名反驳后暂停等待决策。[project.test.mjs](../../tests/project.test.mjs) 重复提交决策不再派工。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 和 [project.test.mjs](../../tests/project.test.mjs) 验证新会议无台词，留言不代答，仅匹配的模型回执生成发言，同一决策只派一次。
+- 验证边界。真实上游回复质量
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)

@@ -70,9 +70,10 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
   const profile = profileOf(e)
   const info = gateway(e)
   const [auto, setAuto] = useState(!!retry?.work?.auto)
-  const [engine, setEngine] = useState<Engine>(
+  const [selectedEngine, setEngine] = useState<Engine>(
     retry?.work?.engine === 'model' && info ? 'model' : 'extract',
   )
+  const engine: Engine = auto ? 'model' : selectedEngine
   const [prompt, setPrompt] = useState(retry?.work?.prompt || initialGoal || '')
   const [audit, setAudit] = useState(!!retry?.work?.audit)
   const [files, setFiles] = useState<Document[]>(() => (audit && pending ? unpack(pending) : []))
@@ -118,7 +119,7 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
   }
   function submit(ev: FormEvent) {
     ev.preventDefault()
-    if (mode.autonomous) return
+    if (mode.autonomous || denied || (engine === 'model' && !info)) return
     try {
       if (busy) throw Error('这名员工已有任务，请选择其他员工或等待任务完成')
       if (!prompt.trim()) throw Error('请写下工作要求')
@@ -156,7 +157,7 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
             value={person}
             onChange={(ev) => {
               setPerson(ev.target.value)
-              if (audit || auto) setEngine('extract')
+              if (audit) setEngine('extract')
               shareStyle(false)
               authorize(false)
             }}
@@ -223,7 +224,6 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
             setAuto(true)
             setAudit(false)
             shareStyle(false)
-            setEngine('extract')
             authorize(false)
             setIssue('')
           }}
@@ -232,7 +232,7 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
           自主处理
         </button>
       </div>
-      {!mode.autonomous && denied && !auto ? (
+      {!mode.autonomous && denied ? (
         <p className="intro">{denied}</p>
       ) : !mode.autonomous && engine === 'model' && !info ? (
         profile.model ? (
@@ -260,7 +260,7 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
                 '员工可依据资料选择工具、请求协作或等待补充证据。'
               ) : auto ? (
                 <>
-                  {engine === 'model' ? '模型' : '本地规则'}从已授权工具中选一项。
+                  模型从已授权工具中选一项。
                   <br />
                   {allowed.map((k) => actions[k]).join(' · ')}
                 </>
@@ -351,23 +351,6 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
                 changeMaterial('', '')
               }}
             />
-          )}
-          {!mode.autonomous && auto && info && (
-            <label>
-              决策方式
-              <select
-                aria-label="决策方式"
-                value={engine}
-                onChange={(e) => {
-                  setEngine(e.target.value as Engine)
-                  authorize(false)
-                  shareStyle(false)
-                }}
-              >
-                <option value="extract">本地规则 · 不调用模型</option>
-                <option value="model">{info.model} · 允许一次工具选择</option>
-              </select>
-            </label>
           )}
           {!mode.autonomous && audit && info && (
             <label>
@@ -597,7 +580,7 @@ export function Receipt({
         <div className="agent-choice">
           <b>
             <Waypoints size={16} />
-            自主处理 · {w.engine === 'model' ? '模型选择' : '本地规则'}
+            {w.engine === 'model' ? '自主处理 · 模型选择' : '历史记录 · 本地规则'}
           </b>
           {w.auto.decision && <strong>{actions[w.auto.decision.tool]}</strong>}
           <small>本次可用工具</small>

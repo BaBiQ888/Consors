@@ -143,6 +143,13 @@ test('M81 · 群聊从当前草稿和点名员工原地授权，单独引用已�
   await wait()
   await ui.click('立项并开会')
   await until(ui, () => ui.d.querySelector('[aria-label="点名"]'))
+  assert.deepEqual(ui.company().projects[0].posts, [])
+  await edit(ui, '执行方式', 'legacy')
+  await edit(ui, '群聊消息', '请核对图书室开放通知。')
+  await ui.click('发送消息')
+  assert.deepEqual(ui.company().projects[0].posts.map((m) => m.by), ['CEO'])
+  assert.equal(ui.seen.length, 0)
+  await edit(ui, '执行方式', 'autonomous')
   await edit(ui, '点名', 'editor')
   const goal = '请核实开放日期'
   await edit(ui, '群聊消息', goal)

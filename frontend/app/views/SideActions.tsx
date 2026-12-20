@@ -1,11 +1,8 @@
 import {
   Check,
-  CheckCheck,
   FileText,
   MessageCircle,
   MessagesSquare,
-  Pause,
-  Play,
   Plus,
   UserRoundPlus,
 } from 'lucide-react'
@@ -13,7 +10,7 @@ import { WorkActions } from '../../modules/employees/views/Delivery'
 import { type ShellState } from '../hooks/useShell'
 
 export function SideActions({
-  action,
+  acceptTask,
   c,
   current,
   delegate,
@@ -34,7 +31,7 @@ export function SideActions({
   taskPage,
 }: Pick<
   ShellState,
-  | 'action'
+  | 'acceptTask'
   | 'c'
   | 'current'
   | 'delegate'
@@ -116,35 +113,9 @@ export function SideActions({
                 ? mission(t.id)
                 : privateChat(t.owner, t.id)
           }
-          accept={() => action('accept')}
+          accept={acceptTask}
         />
       )}
-      {page === 'task' &&
-        t &&
-        !t.work &&
-        (t.state === 'review' ? (
-          <div className="pair">
-            <button className="secondary" onClick={() => action('revise')}>
-              退回修改
-            </button>
-            <button className="primary" onClick={() => action('accept')}>
-              <CheckCheck />
-              验收通过
-            </button>
-          </div>
-        ) : t.state === 'done' ? (
-          primary
-        ) : t.state === 'paused' ? (
-          <button className="primary wide" onClick={() => action('resume')}>
-            <Play />
-            继续任务
-          </button>
-        ) : (
-          <button className="secondary wide" onClick={() => action('pause')}>
-            <Pause />
-            暂停任务
-          </button>
-        ))}
       {page === 'build' && (
         <button className="primary wide" onClick={() => go('home')}>
           <Check />

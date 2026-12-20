@@ -1,3 +1,4 @@
+import { pendingWork, readyForReview } from './office-work.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from './load.mjs'
@@ -50,43 +51,42 @@ test('every default employee can reach the kitchenette without crossing furnitur
         assert.ok(Math.abs(p.x - f.x) >= f.w / 2 || Math.abs(p.z - f.z) >= f.d / 2)
   }
 })
-test('one task at a time, paused progress survives reload, revisions archive once', () => {
-  const c = m.makeCompany('c', true),
-    owner = c.staff[2].id
-  m.addTask(c, owner, '撰写正文', 10)
-  const t = c.tasks[0]
-  assert.throws(() => m.addTask(c, owner, '并行', 12))
-  assert.throws(() => m.addTask(c, 'unknown', 'bad', 12))
-  m.transition(c, t, 'pause', 10010)
-  assert.equal(m.progress(t, 80000), 10000 / 45000)
-  const saved = JSON.parse(JSON.stringify(c)),
-    job = saved.tasks[0]
+test('legacy tasks are read-only and cannot block work, fabricate a receipt or log progress', () => {
+  const c = m.makeCompany('c', true)
+  const owner = c.staff[2].id
+  for (const state of ['doing', 'paused', 'review', 'done']) {
+    m.addTask(c, owner, '原记录', 10)
+    c.tasks[0].state = state
+  }
+  const saved = m.restore(m.backup(c), [])
+  const original = structuredClone(saved)
   m.advance(saved, 90000)
-  assert.equal(job.state, 'paused')
-  m.transition(saved, job, 'resume', 90000)
-  m.advance(saved, 124999)
-  assert.equal(job.state, 'doing')
-  m.advance(saved, 125000)
-  assert.equal(job.state, 'review')
-  m.advance(saved, 126000)
-  assert.equal(saved.events.length, 2)
-  m.transition(saved, job, 'revise', 127000)
-  assert.equal(job.round, 2)
-  m.advance(saved, 172001)
-  m.transition(saved, job, 'accept', 172100)
-  assert.equal(job.state, 'done')
-  assert.throws(() => m.transition(saved, job, 'cancel', 173000))
+  for (const t of saved.tasks) {
+    for (const action of ['resume', 'pause', 'accept', 'revise', 'cancel'])
+      assert.throws(() => m.transition(saved, t, action, 91000), /仅供查看/)
+    assert.equal(m.progress(t, 90000), 0)
+  }
+  assert.deepEqual(saved, original)
+  m.addTask(saved, owner, '撰写正文', 92000)
+  pendingWork(saved.tasks[0])
+  assert.throws(() => m.addTask(saved, owner, '并行', 93000))
+  assert.throws(() => m.addTask(saved, 'unknown', 'bad', 94000))
+  assert.deepEqual(m.restore(m.backup(saved), []).tasks.slice(1), original.tasks)
 })
-test('cancel releases the employee and handling two projects cannot create parallel execution', () => {
-  const c = m.makeCompany('c', true),
-    o = c.staff[1].id
-  m.addTask(c, o, 'A', 0)
-  m.advance(c, 50000)
-  m.addTask(c, o, 'B', 51000)
-  assert.throws(() => m.transition(c, c.tasks[1], 'revise', 52000))
-  m.transition(c, c.tasks[0], 'cancel', 52000)
-  m.transition(c, c.tasks[0], 'revise', 53000)
-  assert.equal(c.tasks[0].state, 'doing')
+test('only a delivered task can be accepted, exactly once', () => {
+  const c = m.makeCompany('c', true)
+  m.addTask(c, c.staff[1].id, '交付', 0)
+  const t = c.tasks[0]
+  pendingWork(t)
+  m.advance(c, 100000)
+  assert.equal(t.state, 'doing')
+  assert.throws(() => m.transition(c, t, 'accept', 101000))
+  readyForReview(t)
+  m.transition(c, t, 'accept', 102000)
+  assert.equal(t.state, 'done')
+  assert.equal(t.work.step, '已归档')
+  assert.throws(() => m.transition(c, t, 'accept', 103000))
+  assert.throws(() => m.transition(c, t, 'cancel', 103000))
 })
 test('pet play areas remain clear after hiring and moving furniture', () => {
   const c = m.makeCompany('c', true)

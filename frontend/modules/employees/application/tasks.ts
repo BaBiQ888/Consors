@@ -32,7 +32,7 @@ export class WorkQueue {
     const team = s.companies.find((v) => v.id === s.active)!
     const staff = team.staff.find((y) => y.id === a.owner)
     if (!staff) throw Error('当前员工已变更')
-    if (a.auto && (a.audit || a.plan)) throw Error('请确认自主处理方式')
+    if (a.auto && (a.audit || a.plan || a.engine !== 'model')) throw Error('自主处理需要员工模型')
     const d = a.delegation
     if (d !== undefined) {
       if (!a.authorized || a.auto || a.plan || a.audit || a.prompt.length > 600 || !a.prompt.trim())
@@ -62,11 +62,9 @@ export class WorkQueue {
           ? '本地团队简报'
           : a.engine === 'model'
             ? gateway(staff)?.model
-            : a.auto
-              ? '本地自主处理'
-              : a.audit
-                ? '本地核查'
-                : '本地摘录'
+            : a.audit
+              ? '本地核查'
+              : '本地摘录'
     if (!label) throw Error('没有连接模型服务')
     if (!a.prompt || a.prompt.length > 1200) throw Error('请填写 1 到 1200 字的工作要求')
     if (reserved(team, a.owner) || team.tasks.some((y) => occupiedBy(y, a.owner)))

@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM, VirtualConsole } from 'jsdom'
@@ -108,6 +109,7 @@ test('M27 · a handoff contains only the new material, selected target and a dep
   assert.throws(() => verifyRoutine(c, ref, supervisor.id), /主管/)
   delete supervisor.agent
   model.addTask(c, supervisor.id, '在办任务', Date.now())
+  pendingWork(c.tasks[0])
   assert.throws(() => verifyRoutine(c, ref, supervisor.id), /主管/)
 })
 

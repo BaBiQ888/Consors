@@ -116,7 +116,7 @@ export function restore(raw: string, existing: Company[]): Company {
     )
       return fail()
   }
-  // Inactive employees can only be referenced by finished work.
+  // Inactive employees can be referenced by finished work and read-only legacy records.
   if (
     c.m17 !== undefined &&
     (!Array.isArray(c.m17?.departed) ||
@@ -127,7 +127,7 @@ export function restore(raw: string, existing: Company[]): Company {
   const archive = c.m17 ? { ...c, staff: [...c.staff, ...c.m17.departed] } : c
   const running = new Set<string>()
   for (const t of c.tasks) {
-    const owners = ['done', 'stopped', 'failed'].includes(t.state) ? archive : c
+    const owners = !t.work || ['done', 'stopped', 'failed'].includes(t.state) ? archive : c
     if (
       !str(t.title, 160) ||
       !owners.staff.some((e) => e?.id === t.owner) ||

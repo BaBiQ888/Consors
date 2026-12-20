@@ -1,3 +1,4 @@
+import { busyTask } from './office-work.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Group } from 'three'
@@ -48,7 +49,7 @@ test('M9 a blocked second tea seat or too few idle people leave the pair at thei
   assert.match(life.startVisit(c, actors, 'chat', 0, '').error, /通道/)
   assert.ok(people.every((a) => !a.trip && !a.target && !a.path.length))
   c.items.pop()
-  c.tasks = c.staff.slice(0, 2).map((e, i) => ({ owner: e.id, state: i ? 'doing' : 'paused' }))
+  c.tasks = c.staff.slice(0, 2).map((e) => busyTask(e.id))
   assert.match(life.startVisit(c, actors, 'chat', 0, c.staff[2].id).error, /两位/)
   assert.equal(life.startVisit(c, actors, 'chat', 0, '').names, '阿言、阿禾')
   assert.match(life.startVisit(c, actors, 'coffee', 0, '').error, /茶水间有人/)
@@ -65,9 +66,10 @@ test('M9 waiting for a partner does not consume chat time, a new task or departu
   life.walk(people[0].root, people[0].path, 30)
   assert.equal(life.finished(trip, actors, c, 50), false)
   assert.equal(life.finished(trip, actors, c, 62), false)
+  assert.equal(life.speech(trip, c, 62), undefined)
   assert.equal(life.finished(trip, actors, c, 63), true)
   assert.equal(model.backup(c), saved)
-  c.tasks.push({ owner: c.staff[1].id, state: 'doing' })
+  c.tasks.push(busyTask(c.staff[1].id))
   assert.ok(life.finished(trip, actors, c, 52))
   c.tasks.pop()
   actors.delete(c.staff[0].id)
@@ -106,7 +108,7 @@ test('M9 a coffee break can turn into a chat without losing the original visit o
   life.startVisit(c, actors, 'coffee', 0, '')
   life.walk(people[0].root, people[0].path, 30)
   const coffee = people[0].trip
-  c.tasks = c.staff.slice(1).map((e) => ({ owner: e.id, state: 'paused' }))
+  c.tasks = c.staff.slice(1).map((e) => busyTask(e.id))
   assert.match(life.startVisit(c, actors, 'chat', 1, '').error, /两位/)
   assert.equal(people[0].trip, coffee)
   c.tasks.pop()
@@ -118,9 +120,10 @@ test('M9 a coffee break can turn into a chat without losing the original visit o
 test('M9 an office briefing reflects only the reporting employee’s own task counts, after arrival', () => {
   const { c, actors, people } = team()
   c.tasks = ['done', 'review', 'review', 'failed', 'done'].map((state, i) => ({
-    owner: c.staff[i === 4 ? 1 : 0].id,
+    ...busyTask(c.staff[i === 4 ? 1 : 0].id, 'job' + i),
     state,
   }))
+  c.tasks.push({ owner: c.staff[0].id, state: 'review' })
   const before = JSON.stringify(c)
   life.startVisit(c, actors, 'brief', 0, '')
   const trip = people[0].trip

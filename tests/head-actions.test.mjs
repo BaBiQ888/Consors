@@ -55,6 +55,38 @@ test('姓名牌悬停只给出操作，选择聊天才进入对应员工，不�
   assert.equal(ui.company().tasks.length, 0)
 })
 
+test('姓名牌随员工走开时保留原位菜单，指针真正离开后才收起', async (t) => {
+  const { ui, a, canvas, menu, select } = await office(t)
+  let left = 60
+  a.getBoundingClientRect = () => new ui.w.DOMRect(left, 100, 60, 28)
+  const pointAt = (el, type, x, y, relatedTarget = null) =>
+    el.dispatchEvent(
+      new ui.w.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, relatedTarget }),
+    )
+  pointAt(a, 'pointerover', 90, 110, canvas)
+  await delay(180)
+  assert.equal(menu()?.dataset.owner, a.dataset.officeOwner)
+  const card = menu()
+  const position = card.style.left
+
+  // A moving projection can emit pointerout without a physical mouse move.
+  left = 400
+  pointAt(a, 'pointerout', 90, 110, canvas)
+  await delay(360)
+  assert.ok(menu() === card)
+  assert.equal(menu().style.left, position)
+  pointAt(canvas, 'pointermove', 92, 109)
+  await delay(470)
+  assert.ok(menu() === card)
+  await select('more')
+  assert.ok(card.querySelector('[data-action="profile"]'))
+  assert.equal(card.dataset.owner, a.dataset.officeOwner)
+  pointAt(canvas, 'pointermove', 2, 2)
+  await delay(470)
+  assert.equal(menu(), null)
+  assert.equal(ui.company().tasks.length, 0)
+})
+
 test('三维人物本体悬停与轻点均能选择，关闭姓名标签后仍可交代工作', async (t) => {
   const { ui, a, canvas, get, menu, point, select } = await office(t)
   await ui.click('姓名标签')

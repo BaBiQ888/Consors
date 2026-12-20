@@ -1,3 +1,4 @@
+import { readyForReview } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM, VirtualConsole } from 'jsdom'
@@ -45,7 +46,7 @@ const taskCompany = () => {
   const c = company()
   const t = Date.now() - 60000
   model.addTask(c, c.staff[0].id, '整理首发记录', t)
-  model.advance(c, Date.now())
+  readyForReview(c.tasks[0])
   return c
 }
 const example = (target = 'b'.repeat(32)) => ({

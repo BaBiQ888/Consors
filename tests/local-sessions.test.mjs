@@ -16,6 +16,7 @@ const modules = {
   planning: 'shared/domain/employees/plan',
   transactions: 'frontend/app/application/transactions',
   companies: 'frontend/app/hooks/useCompanies',
+  examples: 'frontend/demos/demo',
   dispatch: 'frontend/modules/platform/application/dispatch',
   workspace: 'frontend/modules/platform/application/workspace',
   tasks: 'frontend/modules/employees/application/tasks',
@@ -60,6 +61,7 @@ const {
   planning,
   transactions,
   companies,
+  examples,
   dispatch,
   workspace,
   tasks,
@@ -144,7 +146,7 @@ function companyActions(s, online) {
   return actions
 }
 
-test('切回到期的选题会，服务版由时钟登记发言，离线版沿用原会话', async () => {
+test('切回带有旧时钟的选题会，服务版与离线版都不会代员工发言', async () => {
   const s = context()
   const target = office.makeCompany('第二家公司', true)
   const start = await prepare(target)
@@ -154,31 +156,30 @@ test('切回到期的选题会，服务版由时钟登记发言，离线版沿�
   const before = structuredClone(s.company())
   assert.equal(companyActions(s, true).switchTo(target), true)
   const active = s.read().companies[1]
-  assert.equal(active.projects[0].round, 1)
-  assert.equal(active.pendingSpeeches.length, 4)
+  assert.equal(active.projects[0].round, 0)
+  assert.deepEqual(active.projects[0].posts, [])
+  assert.equal(active.pendingSpeeches, undefined)
   assert.equal(active.employeeSessions, undefined)
-  const { fresh } = transactions.advanceWorkspace(s.read(), Date.now(), true)
-  assert.equal(fresh.companies[1].projects[0].round, 2)
-  assert.equal(fresh.companies[1].pendingSpeeches.length, 7)
-  assert.equal(fresh.companies[1].employeeSessions, undefined)
-  assert.deepEqual(fresh.companies[0], before)
+  assert.deepEqual(s.company(), before)
 
   const local = context()
   const other = office.makeCompany('离线公司', true)
   const p = (await prepare(other))(other)
   const editor = p.members.editor.id
+  setEmployeePreference(other, editor, '保留核对记录')
   const prior = employeeSession(other, editor)
   p.next = 1
   local.read().companies.push(other)
   assert.equal(companyActions(local, false).switchTo(other), true)
   const switched = local.read().companies[1]
-  assert.equal(switched.projects[0].round, 2)
+  assert.equal(switched.projects[0].round, 0)
+  assert.deepEqual(switched.projects[0].posts, [])
   assert.equal(employeeSession(switched, editor).id, prior.id)
-  assert.equal(employeeSession(switched, editor).turns, prior.turns + 1)
+  assert.equal(employeeSession(switched, editor).turns, prior.turns)
   assert.equal(switched.pendingSpeeches, undefined)
 })
 
-test('服务版审阅示例隔离执行，保留批准版本，不派单或导入离线会话', async (t) => {
+test('服务版没有审阅示例入口，开发夹具仍可隔离生成，保留批准版本，不外发', async (t) => {
   globalThis.document = { querySelector: () => ({ dataset: { token: 'duty' } }) }
   t.after(() => {
     delete globalThis.document
@@ -187,15 +188,16 @@ test('服务版审阅示例隔离执行，保留批准版本，不派单或导�
   const s = context()
   const company = s.company()
   const before = structuredClone(company)
-  await companyActions(s, true).demo()
-  assert.equal(s.read().companies.length, 2, s.notices.join('\n'))
+  assert.equal(companyActions(s, true).demo, undefined)
+  const example = await examples.makeDemo()
+  assert.equal(s.read().companies.length, 1)
   assert.deepEqual(s.company(), before)
-  const example = s.read().companies[1]
-  assert.equal(s.read().active, example.id)
+  assert.equal(s.read().active, company.id)
+  assert.notEqual(example.id, company.id)
   assert.equal(example.projects.length, 2)
   assert.equal(example.projects[0].review.versions.length, 2)
   assert.equal(example.projects[1].review.approvals.at(-1).version, 2)
-  assert.equal(example.employeeSessions, undefined)
+  assert.ok(example.employeeSessions.every((session) => session.lastKind !== 'reply'))
   assert.equal(example.pendingSpeeches, undefined)
   assert.equal(example.duty, undefined)
   assert.equal(network.mock.callCount(), 0)
@@ -231,16 +233,16 @@ test('私聊、两种会议、正文和返工延续同一个编辑，封面独�
   assert.equal(session().turns, 1)
   assert.equal(session().lastKind, 'private')
   const p = (await prepare(s.company()))(s.company())
-  assert.equal(session().turns, 2)
+  assert.equal(session().turns, 1)
   projects.speak(s.company(), p, Date.now(), '怎样安排开场？', 'editor', false)
-  assert.equal(session().turns, 3)
-  assert.equal(session().lastKind, 'reply')
+  assert.equal(session().turns, 1)
+  assert.equal(session().lastKind, 'private')
   await new team.TeamQueue().launch(s, p.id, choice)
   assert.equal(s.current().stage, 'review')
-  assert.equal(session().turns, 4)
+  assert.equal(session().turns, 2)
   assert.equal(session().lastKind, 'article')
   assert.equal(employeeSession(s.company(), designer).lastKind, 'cover')
-  assert.equal(employeeSession(s.company(), designer).turns, 2)
+  assert.equal(employeeSession(s.company(), designer).turns, 1)
   await new revision.RevisionQueue().start(s, s.company().id, p.id, 1, {
     note: '先抛出读者找引语的困难。',
     action: 'question',
@@ -249,13 +251,13 @@ test('私聊、两种会议、正文和返工延续同一个编辑，封面独�
     title: '',
   })
   assert.equal(s.current().review.versions.length, 2)
-  assert.equal(session().turns, 5)
+  assert.equal(session().turns, 3)
   assert.equal(session().lastKind, 'revision')
   const key = convene(s.company())
   const turn = meetings.beginTurn(s.company(), key, 0, 'local', editor)
-  meetings.finishTurn(s.company(), turn)
-  assert.throws(() => meetings.finishTurn(s.company(), turn), /已更新/)
-  assert.equal(session().turns, 6)
+  meetings.finishTurn(s.company(), turn, '存档中的旧发言')
+  assert.throws(() => meetings.finishTurn(s.company(), turn, '存档中的旧发言'), /已更新/)
+  assert.equal(session().turns, 4)
   assert.equal(session().id, id)
   assert.equal(session().preference, '每条建议保留资料行号')
   assert.equal(s.company().employeeSessions.filter((x) => x.owner === editor).length, 1)
@@ -416,7 +418,7 @@ test('服务会议只在成功保存后发送员工与发言编号，失败重�
   const key = convene(c)
   const owner = c.staff[0].id
   const speak = (team) =>
-    meetings.finishTurn(team, meetings.beginTurn(team, key, 0, 'local', owner))
+    meetings.finishTurn(team, meetings.beginTurn(team, key, 0, 'local', owner), '历史会议记录')
   assert.equal(
     transactions.commitCompany(s.read(), c.id, speak, () => false, Date.now(), true),
     undefined,
@@ -448,17 +450,13 @@ test('服务会议只在成功保存后发送员工与发言编号，失败重�
   client.clear()
 })
 
-test('服务版选题会开会和时钟发言使用稳定编号，模型回执与 CEO 留言不重复登记', async () => {
+test('服务版选题会只记录实际消息，模型回执与 CEO 留言不重复登记', async () => {
   const s = context()
   const c = s.company()
   const begin = await prepare(c)
   const first = transactions.commitCompany(s.read(), c.id, begin, s.save, Date.now(), true)
-  assert.equal(first.pendingSpeeches.length, 4)
-  const p = first.projects[0]
-  const next = transactions.advanceWorkspace(s.read(), p.next, true).fresh
-  s.save(next)
-  assert.equal(s.company().pendingSpeeches.length, 7)
-  assert.equal(new Set(s.company().pendingSpeeches.map((x) => x.id)).size, 7)
+  assert.equal(first.pendingSpeeches, undefined)
+  assert.deepEqual(s.current().posts, [])
   const reply = projects.askModel(
     s.current(),
     Date.now(),
@@ -470,7 +468,9 @@ test('服务版选题会开会和时钟发言使用稳定编号，模型回执�
     output: 1,
   })
   projects.speak(s.company(), s.current(), Date.now(), '会后补充', 'all', false)
-  assert.equal(s.company().pendingSpeeches.length, 7)
+  assert.equal(s.company().pendingSpeeches, undefined)
+  assert.deepEqual(s.current().posts.map((m) => m.by), ['CEO', 'editor', 'CEO'])
+  assert.equal(s.current().round, 1)
   assert.equal(s.company().employeeSessions, undefined)
 })
 
@@ -587,7 +587,7 @@ test('两种会议的模型请求传递实际发言员工，返回时不重记�
   assert.equal(ticket.scope.company, c.id)
   assert.equal(ticket.kind, 'reply')
   assert.equal(s.company().employeeSessions, undefined)
-  assert.equal(s.company().pendingSpeeches.length, 4)
+  assert.equal(s.company().pendingSpeeches, undefined)
 })
 
 test('离开页面后，迟到的服务回执不能清除尚未确认的发言', async () => {

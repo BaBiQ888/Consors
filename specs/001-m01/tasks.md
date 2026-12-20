@@ -27,7 +27,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A02 操作办公室 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 从场景选人、拖动工位、撤销并重载，演示任务暂停后恢复、返工和验收。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。
 - 验证边界。触控拖动体验
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 

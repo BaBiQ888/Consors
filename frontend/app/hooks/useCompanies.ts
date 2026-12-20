@@ -1,4 +1,4 @@
-import { type Company, type Save, advance, restore } from '../../../shared/domain/office/model'
+import { type Company, type Save, restore } from '../../../shared/domain/office/model'
 import { exportSnapshot } from '../../modules/platform/application/cloud'
 import { useRef } from 'react'
 import { type Session } from './useSession'
@@ -36,9 +36,6 @@ export function useCompanies({
         delete added.employeeSessions
       }
     }
-    // The service clock stages overdue speeches with the same bounded retry
-    // queue as ordinary meetings. Switching must never create a local session.
-    advance(s.companies.find((x) => x.id === s.active)!, Date.now(), !duty)
     if (!save(s, !!base)) return false
     duty?.check(true)
 

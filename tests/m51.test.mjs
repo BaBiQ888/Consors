@@ -1,3 +1,4 @@
+import { busyTask } from './office-work.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from './load.mjs'
@@ -71,7 +72,7 @@ test('M51 · 逐项拒绝和接受限制到本轮候选，禁止兜圈、重放�
 test('M51 · 本地任务、值班预留、员工权限和主管身份均在委派与交付时生效', () => {
   const c = company(),
     [assistant, lead, editor, designer] = c.staff
-  c.tasks.push({ id: 'existing', state: 'paused', owner: editor.id })
+  c.tasks.push(busyTask(editor.id, 'existing'))
   c.duty = { ledger: { teams: [{ id: 'other', members: [designer.id] }], jobs: [] } }
   assert.deepEqual(
     api.pool51(c, lead.id).map((s) => s.id),

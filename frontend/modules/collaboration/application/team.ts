@@ -61,8 +61,7 @@ export function minutes(p: Project) {
       roles
         .map((k) => p.members[k].name + '（' + duties[k] + ' · ' + p.members[k].dept + '）')
         .join('、'),
-    '## 分歧与决定',
-    '功能拆解便于快速上手，用户故事需要可核实的案例。',
+    '## 项目决定',
     d
       ? 'CEO 选择「' +
         routes[d.route] +
@@ -88,7 +87,7 @@ export function minutes(p: Project) {
       (m) =>
         new Date(m.time).toLocaleString('zh-CN', { hour12: false }) +
         '　' +
-        (m.by === 'CEO' ? 'CEO' : p.members[m.by].name) +
+        (m.by === 'CEO' ? 'CEO' : (m.model ? '' : '项目记录 · ') + p.members[m.by].name) +
         (m.model ? ' · ' + m.model : '') +
         '　' +
         m.text,

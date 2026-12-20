@@ -25,7 +25,6 @@ export function useForms({
   setSelected,
   staffPage,
   switchTo,
-  task,
   template,
   toast,
 }: Pick<
@@ -46,7 +45,6 @@ export function useForms({
   | 'setSelected'
   | 'staffPage'
   | 'switchTo'
-  | 'task'
   | 'template'
   | 'toast'
 >) {
@@ -84,15 +82,12 @@ export function useForms({
 
     commitOfficeCommand(
       mutate,
-      (team) => applyOfficeCommand(team, { modal, val, employee, task, selected, look }),
+      (team) => applyOfficeCommand(team, { modal, val, employee, selected, look }),
       (result) => {
         switch (result.kind) {
           case 'team':
             go('team')
             toast('部门已创建')
-            break
-          case 'projects':
-            go('projects')
             break
           case 'staff':
             resetLayout()

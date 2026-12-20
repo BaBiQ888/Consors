@@ -28,7 +28,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A23 员工活动与中断 · 本机通过
 
-- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 两人到齐后才计时，派工或新会议立即打断，汇报只统计本人任务。离线界面活动未触发网络请求。
+- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A24 宠物与空间边界 · 本机通过

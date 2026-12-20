@@ -60,6 +60,7 @@ type Anchor = {
   x: number
   top: number
   bottom: number
+  pin?: DOMRect
   close: (restore?: boolean) => void
   stay: () => void
   leave: () => void
@@ -110,6 +111,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
       active = {
         id,
         via,
+        pin,
         x: pin ? pin.left + pin.width / 2 : x,
         top: pin?.top ?? y - 18,
         bottom: pin?.bottom ?? y + 16,
@@ -121,6 +123,12 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
     }
     function badge(target: EventTarget | null) {
       return target instanceof Element ? target.closest<HTMLElement>('[data-office-owner]') : null
+    }
+    // A walking badge can move out from under a stationary pointer. Keep its
+    // original hit area until the pointer moves away or enters the menu.
+    function overOriginalPin(x: number, y: number) {
+      const pin = active?.pin
+      return pin && x >= pin.left && x <= pin.right && y >= pin.top && y <= pin.bottom
     }
     function enter(e: PointerEvent) {
       if (e.buttons || e.pointerType === 'touch' || (active && active.via !== 'hover')) return
@@ -142,6 +150,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
         intent = undefined
         const id = world.current?.staffAt({ clientX: x, clientY: y })
         if (id) open(id, 'hover', x, y)
+        else if (overOriginalPin(x, y)) stay()
         else leave()
       }, 110)
     }
@@ -150,6 +159,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
         return
       clearTimeout(intent)
       intent = undefined
+      if (e.relatedTarget === scene && overOriginalPin(e.clientX, e.clientY)) return stay()
       leave()
     }
     function key(e: KeyboardEvent) {

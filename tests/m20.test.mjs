@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -141,8 +142,12 @@ test('M20 无员工或全员忙碌时不冒泡，空闲提示只读', () => {
   assert.match(cue.text, /愿望/)
   assert.deepEqual(c, before)
   m.addTask(c, a.id, '写稿', now)
+  pendingWork(c.tasks[0])
   assert.notEqual(life.officeLife(c, now).staff, a.id)
-  for (const s of c.staff.slice(1)) m.addTask(c, s.id, '写稿', now)
+  for (const s of c.staff.slice(1)) {
+    m.addTask(c, s.id, '写稿', now)
+    pendingWork(c.tasks[0])
+  }
   assert.equal(life.officeLife(c, now), undefined)
 })
 

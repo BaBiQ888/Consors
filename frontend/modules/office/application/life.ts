@@ -79,14 +79,9 @@ function reportTask(c: Company, attempt: string) {
       ['review', 'blocked', 'failed'].includes(t.state),
   )
 }
-const conversation = ['今天喝什么？', '试试新的咖啡豆吧。', '好香，有点像坚果。', '给大家也留一点！']
 const chatDuration = 13
 export function speech(trip: Trip, c: Company, time: number) {
   if (!trip.until || time >= trip.until) return
-  if (trip.kind === 'chat') {
-    const i = Math.max(0, Math.floor((1 - (trip.until - time) / chatDuration) * conversation.length))
-    return { speaker: trip.ids[i % 2], line: conversation[i] }
-  }
   if (trip.kind === 'brief') {
     const speaker = trip.ids[0]
     if (trip.report) {
@@ -105,14 +100,12 @@ export function speech(trip: Trip, c: Company, time: number) {
               (risks ? '有 ' + risks + ' 条风险请你核对。' : '请你验收。')
       return { speaker, line }
     }
-    const tasks = c.tasks.filter((t) => t.owner === speaker)
+    const tasks = c.tasks.filter((t) => t.work && t.owner === speaker)
     const approved = tasks.filter((t) => t.state === 'done').length
     const review = tasks.filter((t) => t.state === 'review').length
     return {
       speaker,
-      line: tasks.length
-        ? '我负责的任务中，' + approved + ' 项已验收，' + review + ' 项待验收。'
-        : '我还没接到任务，随时可以开始。',
+      line: '工作记录 · ' + approved + ' 项已验收，' + review + ' 项待验收。',
     }
   }
 }

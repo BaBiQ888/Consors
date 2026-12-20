@@ -6,7 +6,7 @@ import { employeeVersion } from '../application/entryActor'
 import { modelFor } from '../../platform/application/workspace'
 import { remaining, type DutyClient } from '../../platform/application/duty'
 
-type Exchange = { message: string; reply: string; local: boolean }
+type Exchange = { message: string; reply: string }
 type Thread = {
   actor: string
   text: string
@@ -21,15 +21,11 @@ type Context = {
   duty: DutyClient | null
   dutyError: string
 }
-const greeting =
-  /^(?:你[好呀]|您好|大家好|你好呀|你好啊|早[啊呀安]?|早上好|上午好|中午好|下午好|晚上好|在[吗嘛么不在]|在不在|嗨|哈[喽啰罗]|hi|hello|hey|hello there)[\s~～!！?？。.，,、]*$/iu
-
 function history(log: Exchange[]) {
-  // Never send local notices, failed messages, files or unrelated work to the model.
+  // Only successful replies from this employee can enter the next request.
   const rows: { message: string; reply: string }[] = []
   for (let i = log.length - 1; i >= 0 && rows.length < 6; i--) {
     const row = log[i]
-    if (row.local) continue
     rows.unshift({ message: row.message, reply: row.reply.slice(0, 1600) })
     if (JSON.stringify(rows).length > 18000) {
       rows.shift()
@@ -53,7 +49,8 @@ function availability(ctx: Context, person: Staff) {
   } catch {
     return { notice: '员工未开启模型写作权限', action: 'settings' } as const
   }
-  if (!duty || !gateway(person)) return { notice: '尚未连接员工模型', action: 'models' } as const
+  if (!duty) return { notice: '请从本机服务打开办公室', action: 'models' } as const
+  if (!gateway(person)) return { notice: '尚未连接员工模型', action: 'models' } as const
   if (dutyError) return { notice: '暂时无法连接服务', action: 'refresh' } as const
   if (!c.duty?.ledger) return { notice: '正在同步公司预算', action: 'refresh' } as const
   if (!remaining(c)) return { notice: '公司模型额度不足', action: 'budget' } as const
@@ -81,7 +78,7 @@ export function useStaffChat(ctx: Context) {
     [c.id],
   )
 
-  return (person: Staff, status: string) => {
+  return (person: Staff) => {
     const id = person.id
     const key = actor(c, id)
     const existing = threads.current.get(id)
@@ -93,8 +90,8 @@ export function useStaffChat(ctx: Context) {
       threads.current.set(id, item)
       update()
     }
-    function record(message: string, reply: string, local: boolean) {
-      item.log = [...item.log.slice(-11), { message, reply: reply.slice(0, 12000), local }]
+    function record(message: string, reply: string) {
+      item.log = [...item.log.slice(-11), { message, reply: reply.slice(0, 12000) }]
       item.text = ''
       item.problem = undefined
     }
@@ -113,19 +110,7 @@ export function useStaffChat(ctx: Context) {
       }
       const live = read()
       if (live.id !== c.id || actor(live, id) !== key) return
-      if (unavailable || !duty || !model) {
-        if (greeting.test(message)) {
-          record(
-            message,
-            '你好！我是' + person.name + '，' + person.role + '。我现在' + status + '。',
-            true,
-          )
-        } else {
-          item.problem =
-            '消息已保留，尚未发送。' + (unavailable?.notice ?? '暂时无法使用模型') + '。'
-        }
-        return save()
-      }
+      if (unavailable || !duty || !model) return
       if (!currentModel(model) || !remaining(live)) {
         item.problem = '模型或额度已变化，请重新核对后发送。'
         return save()
@@ -146,7 +131,7 @@ export function useStaffChat(ctx: Context) {
         )
         if (threads.current.get(id) !== item || actor(read(), id) !== key) return
         controller.signal.throwIfAborted()
-        record(message, answer, false)
+        record(message, answer)
       } catch (error) {
         if (threads.current.get(id) !== item) return
         item.problem = controller.signal.aborted

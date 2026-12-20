@@ -1,9 +1,7 @@
-import { Check, Clock3, UsersRound } from 'lucide-react'
+import { UsersRound } from 'lucide-react'
 import { Receipt } from '../../modules/employees/views/Delivery'
-import { StaffRow } from './Rows'
-import { Status, clock, meter, taskLabel } from './display'
+import { clock, states } from './display'
 import { Teaching } from '../../modules/employees/views/Career'
-import { progress } from '../../../shared/domain/office/model'
 import { type ShellState } from '../hooks/useShell'
 
 export function TaskPage({
@@ -11,13 +9,11 @@ export function TaskPage({
   former,
   mission,
   mutate,
-  now,
   open,
   operate,
   page,
   setTags,
   staffPage,
-  status,
   t,
   taskOwner,
   world,
@@ -27,13 +23,11 @@ export function TaskPage({
   | 'former'
   | 'mission'
   | 'mutate'
-  | 'now'
   | 'open'
   | 'operate'
   | 'page'
   | 'setTags'
   | 'staffPage'
-  | 'status'
   | 't'
   | 'taskOwner'
   | 'world'
@@ -98,57 +92,13 @@ export function TaskPage({
           )}
         </>
       )}
-      {page === 'task' && t && !t.work && taskOwner && (
+      {page === 'task' && t && !t.work && (
         <>
-          <p className="demo-note">
-            <Clock3 size={16} />
-            本地演示 · 不调用模型或产生费用
-          </p>
           <h2 className="taskname">{t.title}</h2>
-          {former ? (
-            <p className="description">{taskOwner.name} · 已离岗</p>
-          ) : (
-            <StaffRow p={taskOwner} status={status} staffPage={staffPage} />
-          )}
-          <div className="task-progress">
-            <div className="line">
-              <Status label={taskLabel(t)} />
-              <small>
-                {clock(t.created)} 派发
-              </small>
-            </div>
-            {meter(t, now)}
-          </div>
-          <div className="steps">
-            {['接收任务', '整理需求', '模拟执行', '提交验收', '完成归档'].map((s, i) => {
-              const stage =
-                t.state === 'done'
-                  ? 5
-                  : t.state === 'review'
-                    ? 3
-                    : Math.min(2, Math.floor(progress(t, now) * 3))
-              return (
-                <div key={s} className={i < stage ? 'complete' : i === stage ? 'current' : ''}>
-                  <i>{i < stage ? <Check size={12} /> : i + 1}</i>
-                  {s}
-                </div>
-              )
-            })}
-          </div>
-          {['review', 'done'].includes(t.state) && (
-            <div className="intro">
-              <b>演示回执</b>
-              <p>
-                {taskOwner.name} 已完成「{t.title}
-                」的流程演示。此演示不生成文件，可在“私聊交付”中处理资料。
-              </p>
-            </div>
-          )}
-          {t.state !== 'done' && (
-            <button className="link danger" onClick={() => open('cancel')}>
-              取消任务
-            </button>
-          )}
+          <p className="description">
+            {taskOwner?.name || '原负责人'} · {clock(t.created)} · 当时状态为{states[t.state]}
+          </p>
+          <p className="intro">旧版记录仅供查看，没有实际交付内容，不会继续执行。</p>
         </>
       )}
     </>

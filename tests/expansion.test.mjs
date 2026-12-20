@@ -51,7 +51,7 @@ async function openGrowth(t, bridge) {
   return ui
 }
 
-test('M20–M24 · existing companies, staff birthday, training, first floor, sandbox purchases, role switch and approval', async (t) => {
+test('M20–M24 · existing companies, staff birthday, training, first floor, template hiring and installation, role switch and approval', async (t) => {
   const ui = await openGrowth(t)
   const original = ui.state().companies[0]
   const before = ui.company()
@@ -68,20 +68,19 @@ test('M20–M24 · existing companies, staff birthday, training, first floor, sa
   assert.deepEqual(offices.groundTheme(ui.company()), { floor: '#d2e6eb', wall: '#cee0f2' })
   await click(
     ui,
-    '订阅与市场',
-    '升级到团队版',
-    '确认变更',
-    '取消订阅',
-    '确认变更',
+    '员工与技能',
     '员工市场',
     '查看并录用',
     '确认入职',
     '技能市场',
     '预览并安装',
     '确认安装',
-    '账单明细',
+    '使用记录',
   )
-  assert.match(ui.d.querySelector('.m24-ledger').textContent, /\$6\.75/)
+  assert.match(screen(ui).textContent, /已安装的指令包/)
+  assert.match(screen(ui).textContent, /最近人事记录/)
+  assert.doesNotMatch(screen(ui).textContent, /模拟|套餐|试算|订阅|账单|\$/)
+  assert.deepEqual(ui.company().m24, before.m24)
   assert.equal(ui.company().staff.length, 6)
   assert.equal(ui.company().m14.installed.length, 2)
   assert.ok(ui.company().m14.installed.every((x) => !x.owners.length))

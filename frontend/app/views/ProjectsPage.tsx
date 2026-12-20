@@ -15,7 +15,6 @@ export function ProjectsPage({
   live,
   match,
   mission,
-  now,
   open,
   operate,
   page,
@@ -35,7 +34,6 @@ export function ProjectsPage({
   | 'live'
   | 'match'
   | 'mission'
-  | 'now'
   | 'open'
   | 'operate'
   | 'page'
@@ -84,7 +82,7 @@ export function ProjectsPage({
               '进行中',
               '待验收',
               '已完成',
-              '已暂停',
+              ...(c.tasks.some((task) => !task.work) ? ['历史记录'] : []),
               '待授权',
               '待补资料',
               '失败',
@@ -101,7 +99,7 @@ export function ProjectsPage({
           {c.tasks
             .filter((v) => filter === '全部' || taskLabel(v) === filter)
             .map((v) => (
-              <TaskRow key={v.id} v={v} c={c} now={now} taskPage={taskPage} />
+              <TaskRow key={v.id} v={v} c={c} taskPage={taskPage} />
             ))}
           {!projects.some(match) &&
             !c.tasks.some((v) => filter === '全部' || taskLabel(v) === filter) &&

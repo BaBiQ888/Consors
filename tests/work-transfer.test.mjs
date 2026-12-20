@@ -13,7 +13,8 @@ async function until(check) {
   assert.fail('未出现预期的派工界面')
 }
 
-async function hosted(t, initial) {
+async function hosted(t, initial, holdSpeech) {
+  let funded = false
   const settings = config({ CONSORS_MODEL: 'transfer-fixture' }, true)
   const duty = openDuty({ path: ':memory:', settings, transport: assert.fail })
   t.after(() => duty.close())
@@ -23,7 +24,21 @@ async function hosted(t, initial) {
     client: 'e'.repeat(48),
     async fetch(url, opts) {
       const body = JSON.parse(opts.body)
-      if (url === '/api/duty') return Response.json(await duty.request(body))
+      if (url === '/api/duty') {
+        if (holdSpeech && !funded) {
+          await duty.request({
+            client: body.client, company: body.company, action: 'limit', target: '', calls: 1, usd: null,
+          })
+          funded = true
+        }
+        if (holdSpeech && body.action === 'submit') {
+          holdSpeech.push({ ticket: body.ticket, signal: opts.signal })
+          return new Promise((_, reject) =>
+            opts.signal.addEventListener('abort', () => reject(opts.signal.reason), { once: true }),
+          )
+        }
+        return Response.json(await duty.request(body))
+      }
       assert.equal(url, '/api/harness')
       requests.push(body)
       if (body.op === 'record') return Response.json({ session: { owner: body.owner } })
@@ -45,26 +60,6 @@ async function expand(ui) {
   await ui.click('转自主派工', '.hr-transfer summary')
   await until(() => ui.d.querySelector('.hr-transfer .rewrite-preview'))
   assert.equal(ui.d.querySelector('.hr-panel'), null)
-}
-
-// A local meeting records speech identifiers during the setup action.
-// Account for these writes before checking the draft's read-only boundary.
-function checkSpeeches(ui, prefix, authors) {
-  const c = ui.company()
-  assert.ok(ui.requests.length)
-  for (const row of ui.requests.splice(0)) {
-    assert.ok(row.id.startsWith(prefix))
-    const index = Number(row.id.slice(prefix.length))
-    assert.ok(authors[index])
-    assert.deepEqual(row, {
-      op: 'record',
-      kind: 'reply',
-      owner: authors[index],
-      id: prefix + index,
-      client: 'e'.repeat(48),
-      company: c.id,
-    })
-  }
 }
 
 async function openDraft(ui, { owner, goal, id, name, text = '' }) {
@@ -126,7 +121,12 @@ async function inspect(t, state) {
 }
 
 test('旧智能处理回执仅带目标，保留来源与负责人，不复用授权或自动派工', async (t) => {
-  const ui = await inspect(t, await receipt(t, '自主处理'))
+  // Historical auto receipts are readable, but no new rule-based decisions are offered.
+  const state = await receipt(t, '本地摘录')
+  const work = state.companies.find((c) => c.id === state.active).tasks[0].work
+  work.name = '本地自主处理'
+  work.auto = { tools: ['build_brief', 'request_material'], decision: { tool: 'build_brief' } }
+  const ui = await inspect(t, state)
   const task = ui.company().tasks[0]
   assert.equal(ui.d.querySelector('.hr-transfer input').checked, false)
   assert.equal(ui.requests.length, 0)
@@ -165,12 +165,13 @@ test('资料核查只在勾选后带入核查稿，不附带原始文件', async
 
 test('项目群聊点名变化清除资料选择，只带入最后一条消息', async (t) => {
   const ui = await hosted(t)
-  const p = await project(ui)
-  checkSpeeches(
-    ui,
-    'm3-' + p.id + '-',
-    p.posts.map((m) => p.members[m.by].id),
-  )
+  const room = await project(ui)
+  assert.deepEqual(room.posts, [])
+  await change(ui, '群聊消息', '请仅引用本条会议留言。')
+  await ui.click('发送消息')
+  const p = ui.company().projects[0]
+  assert.deepEqual(p.posts.map((m) => m.by), ['CEO'])
+  assert.ok(!ui.requests.some((r) => r.op === 'record'))
   const selected = () => ui.d.querySelector('.hr-transfer input')
   await expand(ui)
   selected().click()
@@ -223,7 +224,8 @@ test('项目返工以当前批注和指定行建立草稿，原稿与未提交�
 })
 
 test('智能会议阻止讨论中或有未提交意见时跳转，不自动拍板', async (t) => {
-  const ui = await hosted(t)
+  const sent = []
+  const ui = await hosted(t, undefined, sent)
   await ui.click('经营工作台', 'nav button')
   await ui.click('智能会议', '.ws-menu button')
   await fillMeeting(ui)
@@ -231,15 +233,21 @@ test('智能会议阻止讨论中或有未提交意见时跳转，不自动拍�
   await wait()
   await ui.click('召开会议')
   await expand(ui)
+  assert.equal(ui.btn('自动讨论本题').disabled, true)
+  await until(() => !ui.d.querySelector('.m16-consent input').disabled)
+  ui.d.querySelector('.m16-consent input').click()
+  await wait()
   await ui.click('自动讨论本题')
+  await until(() => sent.length === 1)
+  assert.equal(sent[0].ticket.kind, 'reply')
   assert.equal(ui.d.querySelector('.hr-transfer button'), null)
   await ui.click('暂停讨论')
   const current = ui.company().m16.meetings[0]
-  checkSpeeches(
-    ui,
-    'm16-' + current.id + '-0-',
-    current.issues[0].posts.map((m) => m.by),
-  )
+  assert.equal(sent[0].signal.aborted, true)
+  assert.equal(sent[0].ticket.target, current.id)
+  assert.equal(current.calls, 1)
+  assert.deepEqual(current.issues[0].posts, [])
+  assert.ok(!ui.requests.some((request) => request.op === 'record'))
   await change(ui, 'CEO 意见', '确认数据')
   assert.equal(ui.d.querySelector('.hr-transfer button'), null)
   await ui.click('插话')

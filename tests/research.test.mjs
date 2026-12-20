@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { JSDOM } from 'jsdom'
@@ -138,6 +139,7 @@ test('Research · all-or-nothing saves, duplicate submission, expired consent an
   const next = fixture()
   const paused = await produce(next.c, next.req)
   mod.addTask(next.c, next.req.pool[0], '其他任务', Date.now())
+  pendingWork(next.c.tasks[0])
   assert.throws(() => paused.commit(next.c), /变|权限|范围/)
   assert.equal(next.c.m18, undefined)
   const ac = new AbortController()

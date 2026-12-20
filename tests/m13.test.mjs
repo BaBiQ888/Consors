@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
@@ -121,6 +122,7 @@ test('M13 拒绝过期权限、名单越界、未知字段、空行、提前引�
   await assert.rejects(run([], { authorized: false }), /授权/)
   await assert.rejects(run([], { pool: [lead.id] }), /权限/)
   m.addTask(c, sec.id, '外部工作', Date.now())
+  pendingWork(c.tasks[0])
   await assert.rejects(run([], { pool: [sec.id] }), /权限/)
   editor.agent = { ...a.defaults(), model: null }
   await assert.rejects(run(), /本地/)

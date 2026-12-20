@@ -26,5 +26,4 @@ export type Dialog =
   | 'hire'
   | 'edit'
   | 'help'
-  | 'cancel'
   | 'remove'

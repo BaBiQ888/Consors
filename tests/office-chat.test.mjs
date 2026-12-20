@@ -25,11 +25,11 @@ async function until(ui, check) {
 
 // Use the shipped page and the real employee queue and ledger. Only the
 // provider transport is controlled, with no network access or copied secrets.
-async function office(t, calls, reply) {
+async function office(t, calls, reply, profile = {}) {
   const initial = firstSave()
   const team = initial.companies[0]
   const lin = team.staff.find((s) => s.name === '林夏')
-  lin.agent = { ...defaults(), system: instruction }
+  lin.agent = { ...defaults(), system: instruction, ...profile }
   const scope = { client: 'e'.repeat(48), company: team.id }
   const settings = config({ CONSORS_MODEL: 'office-chat-controlled' })
   const store = open72(':memory:')
@@ -119,7 +119,7 @@ async function office(t, calls, reply) {
   return { ...ui, lin, session, seen, commands, ledger, board, open, send, log, input }
 }
 
-test('员工聊天 · 默认零额度仍可本机问候，不派工、不改额度、不请求模型', async (t) => {
+test('员工聊天 · 零额度时问候与其他消息都保留草稿，不生成回复、不派工或调整预算', async (t) => {
   const ui = await office(t, 0, assert.fail)
   await ui.fill('#employee-message', '你好')
   const enter = (extra) =>
@@ -138,11 +138,15 @@ test('员工聊天 · 默认零额度仍可本机问候，不派工、不改额�
   await wait()
   assert.equal(ui.input().value, '你好')
   assert.equal(enter(), false)
-  await until(ui, () => ui.log().includes('你好') && ui.log().includes(ui.lin.role))
-  assert.match(ui.d.querySelector('.staff-chat').textContent, /本机/)
+  await wait()
+  assert.equal(ui.input().value, '你好')
+  assert.equal(ui.btn('发送', '.staff-chat button').disabled, true)
+  assert.match(ui.d.querySelector('.staff-chat-note').textContent, /草稿未发送/)
+  assert.equal(ui.d.querySelector('.staff-exchange'), null)
+  assert.doesNotMatch(ui.log(), /你好|本机问候/)
   await ui.fill('#employee-message', '请分析这个月的销售趋势')
-  await ui.click('发送', '.staff-chat button')
-  await until(ui, () => /尚未发送/.test(ui.d.querySelector('.staff-chat').textContent))
+  assert.equal(ui.btn('发送', '.staff-chat button').disabled, true)
+  assert.equal(ui.d.querySelector('.staff-exchange'), null)
   assert.match(ui.d.querySelector('.staff-chat').textContent, /预算|额度/)
   assert.equal(ui.input().value, '请分析这个月的销售趋势')
   await ui.click('设置预算', '.staff-chat button')
@@ -154,6 +158,27 @@ test('员工聊天 · 默认零额度仍可本机问候，不派工、不改额�
   assert.deepEqual(ui.company().tasks, [])
   assert.deepEqual(ui.seen, [])
   assert.ok(!ui.commands.some((c) => c.op === 'submit' || ['submit', 'limit'].includes(c.action)))
+})
+
+test('员工聊天 · 未连接服务时只保留输入，不生成本机回复', async (t) => {
+  const ui = await run(t, firstSave())
+  await ui.click('查看林夏')
+  await ui.fill('#employee-message', '你好')
+  assert.equal(ui.btn('发送', '.staff-chat button').disabled, true)
+  assert.match(ui.d.querySelector('.staff-chat-note').textContent, /本机服务.*草稿未发送/)
+  assert.equal(ui.d.querySelector('.staff-exchange'), null)
+  assert.equal(ui.d.querySelector('#employee-message').value, '你好')
+})
+
+test('员工聊天 · 员工禁止模型时有余额也不代答或切换到其他模型', async (t) => {
+  const ui = await office(t, 2, assert.fail, { model: null })
+  await ui.fill('#employee-message', 'hello')
+  assert.equal(ui.btn('发送', '.staff-chat button').disabled, true)
+  assert.match(ui.d.querySelector('.staff-chat-note').textContent, /员工设置/)
+  assert.equal(ui.d.querySelector('.staff-exchange'), null)
+  assert.equal(ui.input().value, 'hello')
+  assert.deepEqual(ui.seen, [])
+  assert.equal(ui.ledger().jobs.length, 0)
 })
 
 test('员工聊天 · 复用会议会话和已确认偏好，等待期间防重，其他员工可独立回复', async (t) => {
@@ -266,23 +291,26 @@ test('员工聊天 · 停止已发出的请求，迟到回复不进入记录，�
   assert.equal(ui.commands.filter((c) => c.action === 'stop').length, 1)
 })
 
-test('员工聊天 · 手动保存预算不补发消息，明确发送后只调用一次，不携带本机问候', async (t) => {
+test('员工聊天 · 手动保存预算不补发问候，主动发送后仅显示一次模型回执', async (t) => {
   const ui = await office(t, 0, (text) => '我收到的是' + text)
-  await ui.send('你好')
-  assert.match(ui.log(), /本机问候/)
-  await ui.send('可以聊聊吗')
+  await ui.fill('#employee-message', '你好')
+  assert.equal(ui.btn('发送', '.staff-chat button').disabled, true)
+  assert.equal(ui.d.querySelector('.staff-exchange'), null)
   await ui.click('设置预算', '.staff-chat button')
   const cap = ui.d.querySelector('dialog .duty-budget [name="calls"]')
   await ui.fill(cap, '2')
   await ui.click('保存预算', 'dialog button')
   await until(ui, () => ui.company().duty.ledger.limits[''].calls === 2)
   await ui.click('关闭', 'dialog button')
-  assert.equal(ui.input().value, '可以聊聊吗')
+  assert.equal(ui.input().value, '你好')
   assert.equal(ui.seen.length, 0)
   assert.equal(ui.ledger().jobs.length, 0)
   await ui.click('发送', '.staff-chat button')
-  await until(ui, () => ui.log().includes('我收到的是可以聊聊吗'))
+  await until(ui, () => ui.log().includes('我收到的是你好'))
   assert.equal(ui.seen.length, 1)
+  assert.equal(ui.seen[0].data.message, '你好')
+  assert.equal(ui.all('.staff-received').length, 1)
+  assert.equal(ui.d.querySelector('.staff-received').textContent, '我收到的是你好')
   assert.deepEqual(ui.seen[0].data.history, [])
   assert.equal(ui.ledger().totals.used, 1)
   assert.equal(ui.company().tasks.length, 0)

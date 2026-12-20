@@ -1,3 +1,4 @@
+import { pendingWork } from './office-work.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
@@ -73,6 +74,7 @@ test('M11 eligibility requires leadership, idle time and scoped tools, and conse
   assert.throws(() => start(), /变化/)
   c.staff[2].boss = lead.id
   m.addTask(c, c.staff[3].id, '设计进行中', Date.now())
+  pendingWork(c.tasks[0])
   assert.throws(() => start(), /变化/)
   assert.equal(tickets.length, 0)
 })

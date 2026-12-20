@@ -241,7 +241,7 @@ export function ProjectForm({
       </div>
       <label className="grant">
         <input type="checkbox" checked={authorized} onChange={(e) => authorize(e.target.checked)} />
-        允许秘书读取此资料，向项目组共享摘录。摘录、群聊和交付物保存在本地。会议默认按本地规则进行，模型发言需单独授权。
+        允许秘书读取此资料，向项目组共享摘录。摘录、群聊和交付物保存在本地。立项不会触发员工发言，使用模型需另行授权。
       </label>
       {(issue || error) && (
         <p className="error" role="alert">

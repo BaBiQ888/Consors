@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。beginTurn 先扣本场模型次数，finishTurn 再查人员与序列。暂停会中断等待，已发请求仍可能计费。decide 在同一次公司更新中生成待验收工作单并记录关联编号。
+remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。按议题授权后，beginTurn 检查权限并计入本场申请次数，finishTurn 再查人员、权限与序列。暂停或切换议题会中断等待，已发请求仍可能计费。离线、未授权或额度不足时可以记意见或暂缓，不生成员工台词。decide 在同一次公司更新中生成待验收工作单并记录关联编号。
 
 ## 异常与验证
 
@@ -26,7 +26,7 @@ remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。begi
 
 ## 0.74.0 执行与资源约束
 
-模型按发言人进入值班服务。脚本发言在存档成功后按唯一编号登记，离线时写本地摘要。只保存重试所需编号。
+模型按发言人进入值班服务。0.100.2 起保留旧脚本发言的历史归属和未完成的登记，不再生成新的本地发言。
 
 [实现](../../frontend/modules/platform/application/speechReceipts.ts) · [设计与恢复](../../docs/architecture/local-sessions.md) · [local-sessions.test.mjs](../../tests/local-sessions.test.mjs)
 

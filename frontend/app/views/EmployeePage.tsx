@@ -25,7 +25,6 @@ export function EmployeePage({
   enterProject,
   go,
   mutate,
-  now,
   open,
   operate,
   page,
@@ -49,7 +48,6 @@ export function EmployeePage({
   | 'enterProject'
   | 'go'
   | 'mutate'
-  | 'now'
   | 'open'
   | 'operate'
   | 'page'
@@ -126,7 +124,7 @@ export function EmployeePage({
           {chatting &&
             (interaction.active(e.id) ? (
               <StaffChat
-                chat={staffChat(e, status(e.id))}
+                chat={staffChat(e)}
                 name={e.name}
                 budget={showBudget}
                 settings={() => interaction.choose(e.id, 'settings')}
@@ -233,7 +231,7 @@ export function EmployeePage({
                   <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
                 ))}
               {related.slice(0, count).map((v) => (
-                <TaskRow key={v.id} v={v} c={c} now={now} taskPage={taskPage} />
+                <TaskRow key={v.id} v={v} c={c} taskPage={taskPage} />
               ))}
               {related.length > count && (
                 <button className="link" onClick={() => show(count + 6)}>

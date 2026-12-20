@@ -31,7 +31,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A20 自主选择工具 · 本机通过
 
-- [x] 核对本机行为。[agent.test.mjs](../../tests/agent.test.mjs) 覆盖摘录、核查、分工建议、撰稿、求助。[interface.test.mjs](../../tests/interface.test.mjs) 建议转入团队任务时不沿用旧资料授权。
+- [x] 核对本机行为。[agent.test.mjs](../../tests/agent.test.mjs) 覆盖工具授权与检查。[interface.test.mjs](../../tests/interface.test.mjs) 验证自主处理走模型，建议转入团队任务不沿用旧资料授权。
 - 验证边界。真实模型工具选择质量
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 

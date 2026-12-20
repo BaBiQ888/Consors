@@ -122,7 +122,7 @@ export const modules = [
   { id: 21, name: '公司扩张', Icon: Building2, Panel: M21 },
   { id: 22, name: '云端同步', Icon: Cloud, Panel: M22 },
   { id: 23, name: '公司间协作', Icon: Handshake, Panel: M23 },
-  { id: 24, name: '订阅与市场', Icon: Store, Panel: M24 },
+  { id: 24, name: '员工与技能', Icon: Store, Panel: M24 },
   { id: 25, name: '行业模板', Icon: Factory, Panel: M25 },
   { id: 26, name: '工作复盘', Icon: History, Panel: M26 },
   { id: 27, name: '部门流程', Icon: ListChecks, Panel: M27 },

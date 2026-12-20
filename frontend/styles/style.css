@@ -206,12 +206,9 @@ p.description {
 .stats,
 .status,
 .task-status,
-.meter,
 .guide p,
-.demo-note,
 .intro,
 .identity,
-.steps > div,
 .department h3 {
   display: flex;
   align-items: center;
@@ -751,16 +748,6 @@ dd {
   color: var(--green);
   font-weight: 600;
 }
-.demo-note {
-  gap: 7px;
-  color: #986129;
-  font-size: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  line-height: 1.5;
-  background: #fcf2dc;
-  margin: 9px 0 14px;
-}
 .task-row {
   padding: 12px;
   flex-direction: column;
@@ -783,68 +770,10 @@ dd {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.meter {
-  width: 100%;
-  gap: 10px;
-}
-.meter > div {
-  height: 6px;
-  border-radius: 8px;
-  background: #dce4d9;
-  overflow: hidden;
-  flex: auto;
-}
-.meter span {
-  height: 100%;
-  display: block;
-  background: #43836b;
-  border-radius: 8px;
-  transition: width 0.4s;
-}
-.task-progress {
-  margin: 14px 0 10px;
-}
-.task-progress .line {
-  margin-bottom: 10px;
-}
 .taskname {
   overflow-wrap: anywhere;
   font-size: 18px;
   margin: 6px 0 10px;
-}
-.steps {
-  border-block: 1px solid var(--line);
-  padding: 5px 0;
-  margin: 18px 0;
-}
-.steps > div {
-  gap: 10px;
-  margin: 11px 0;
-  color: #89918a;
-  font-size: 13px;
-}
-.steps i {
-  font: normal 11px sans-serif;
-  display: grid;
-  place-content: center;
-  border-radius: 50%;
-  width: 21px;
-  height: 21px;
-  background: #f0f3eb;
-}
-.steps .complete,
-.steps .current {
-  color: var(--green);
-}
-.complete i {
-  background: #d8eede;
-}
-.steps .current {
-  font-weight: 650;
-}
-.current i {
-  background: var(--green);
-  color: white;
 }
 .danger {
   color: #ad5140;
