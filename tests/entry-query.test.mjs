@@ -317,3 +317,43 @@ for (const kind of ['private', 'team', 'meeting', 'revision', 'chat', 'schedule'
     assert.ok(seen.at(-1).includes('周六'))
   })
 }
+
+test('M81 原入口只预览本单审批，确认和核账复核来源版本、根单和调用', async () => {
+  const { board } = await import('../backend/dist/modules/employees/adapters/board.js')
+  const pending = { id: 'pending', name: 'mcp_lookup', args: { text: '核对日期' } }
+  const child = root('peer', { origin: undefined, root: 'lead', parent: 'lead', phase: 'approval', pending })
+  const state = { company, sessions: [], employees: [], tasks: [
+    root('lead'), child, root('other', { phase: 'approval', pending: { ...pending, id: 'outside' } }),
+  ] }
+  const calls = []
+  const request = workOrders({
+    store: { read: () => state },
+    available: () => true,
+    snapshot: (data) => board(data, { key, preview: (_, _task, p) => {
+      assert.equal(p.id, pending.id)
+      return { origin: 'https://example.invalid', label: '合成服务', tool: 'read' }
+    } }),
+    runtime: {
+      confirm: (...args) => calls.push(args),
+      stopMany: (_key, ids, fn) => { assert.deepEqual(ids, ['peer']); fn(state) },
+    },
+  })
+  const read = { client, company, op: 'entryPending', id: 'lead', origin: bound }
+  await assert.rejects(request({ ...read, origin: { ...bound, id: 'other' } }))
+  const result = await request(read)
+  assert.equal(result.pending.destination.tool, 'read')
+  assert.equal(result.pending.args.text, '核对日期')
+  assert.doesNotMatch(JSON.stringify(result), /不传|outside|source|history/)
+  const decision = { ...read, op: 'confirm', root: 'lead', id: 'peer', call: pending.id, allow: false }
+  await assert.rejects(request({ ...decision, origin: { ...bound, version: 'b'.repeat(64) } }))
+  await assert.rejects(request({ ...decision, root: 'other' }))
+  await assert.rejects(request({ ...decision, call: 'old' }))
+  assert.deepEqual(await request(decision), { accepted: true, id: 'peer', call: 'pending' })
+  assert.equal(calls.length, 1)
+  child.phase = 'uncertain'
+  const resolve = { ...decision, op: 'resolve', approved: true }
+  await assert.rejects(request({ ...resolve, approved: false }))
+  assert.equal((await request(resolve)).accepted, true)
+  assert.equal(child.phase, 'stopped')
+  await assert.rejects(request(resolve))
+})

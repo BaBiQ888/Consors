@@ -177,6 +177,7 @@ export function GoalProjectRoom({
             members={members}
             goal={goalInstruction(p)}
             material={p.material}
+            blocked={archived ? '请先恢复项目。' : undefined}
             readOnly={!assigning || !enabled}
             office={{ submitted: () => assign(false) }}
           />

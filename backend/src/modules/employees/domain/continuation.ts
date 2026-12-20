@@ -12,6 +12,14 @@ export const sameWork = (a: WorkRequest, b: WorkRequest) =>
   !!a.negotiation === !!b.negotiation &&
   !!a.parallelReviews === !!b.parallelReviews
 
+// An explicitly reauthorized source can keep its own navigation link.
+// A desk follow-up without an origin stays outside the entry index.
+export function sameSource(previous: Pick<WorkTask, 'origin'>, next: Pick<WorkTask, 'origin'>) {
+  const a = previous.origin, b = next.origin
+  return !b || (!!a?.version && a.version === b.version && a.kind !== 'schedule' &&
+    a.kind === b.kind && a.id === b.id && a.topic === b.topic)
+}
+
 // A continuation creates an independent root. The caller supplies every
 // permission again. Never resume an old tool call or copy the old journal.
 export function priorHelp(tasks: WorkTask[], order: WorkRequest & { continuedFrom: string }) {
@@ -39,10 +47,10 @@ export function checkContinuations(tasks: WorkTask[], wasRemoved?: (id: string) 
       else check(pos > index && tasks[pos]?.continuedFrom === t.id)
     }
     if (prior !== undefined) {
-      check(root(t) && id(prior) && !t.origin && prior !== next)
+      check(root(t) && id(prior) && prior !== next && (!t.origin || t.origin.version))
       const pos = positions.get(prior)
       if (pos === undefined) check(!wasRemoved || wasRemoved(prior))
-      else check(pos < index && tasks[pos]?.continuedBy === t.id && sameWork(tasks[pos], t))
+      else check(pos < index && tasks[pos]?.continuedBy === t.id && sameWork(tasks[pos], t) && sameSource(tasks[pos], t))
     }
   }
 }

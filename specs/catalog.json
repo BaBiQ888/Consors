@@ -134,7 +134,9 @@
         "shared/application/dispatch.ts",
         "shared/domain/projects/review.ts",
         "frontend/modules/projects/views/RevisionForm.tsx",
-        "frontend/modules/projects/views/usePngDownload.ts"
+        "frontend/modules/projects/views/usePngDownload.ts",
+        "shared/domain/projects/fileVersions.ts",
+        "frontend/modules/employees/views/DeliveryReader.tsx"
       ],
       "tests": [
         "tests/review.test.mjs",
@@ -143,7 +145,8 @@
         "tests/domain-layers.test.mjs",
         "tests/session-ui.test.mjs",
         "tests/cover-export.test.mjs",
-        "tests/work-transfer.test.mjs"
+        "tests/work-transfer.test.mjs",
+        "tests/file-versions.test.mjs"
       ],
       "criteria": [
         "A08",
@@ -503,7 +506,8 @@
       "files": [
         "frontend/modules/knowledge/views/LibraryPanel.tsx",
         "shared/domain/employees/agent.ts",
-        "shared/domain/knowledge/library.ts"
+        "shared/domain/knowledge/library.ts",
+        "frontend/modules/knowledge/views/ServerLibrary.tsx"
       ],
       "tests": [
         "tests/m15.test.mjs"
@@ -2783,7 +2787,8 @@
         "frontend/app/views/OfficeNote.tsx",
         "frontend/app/workbench/ModuleMenu.tsx",
         "frontend/modules/employees/application/deliveryTitle.ts",
-        "frontend/modules/employees/views/DeliveryReader.tsx"
+        "frontend/modules/employees/views/DeliveryReader.tsx",
+        "frontend/modules/employees/views/EntryActions.tsx"
       ],
       "tests": [
         "tests/entry-consent.test.mjs",
@@ -2799,7 +2804,9 @@
         "tests/m35.test.mjs",
         "tests/postgres.test.mjs",
         "tests/head-actions.test.mjs",
-        "tests/office-interaction.test.mjs"
+        "tests/office-interaction.test.mjs",
+        "tests/entry-feedback-ui.test.mjs",
+        "tests/delivery-outcome.test.mjs"
       ],
       "criteria": [
         "A119",
@@ -3231,7 +3238,9 @@
         "backend/src/modules/employees/domain/orders.ts",
         "backend/src/modules/employees/application/entry.ts",
         "backend/src/modules/employees/application/scheduler.ts",
-        "backend/src/modules/employees/application/recovery-policy.ts"
+        "backend/src/modules/employees/application/recovery-policy.ts",
+        "frontend/modules/employees/application/chatHistory.ts",
+        "frontend/modules/employees/hooks/useStaffChat.ts"
       ],
       "tests": [
         "tests/entry-mode.test.mjs",
@@ -3240,7 +3249,8 @@
         "tests/entry-feedback.test.mjs",
         "tests/entry-runtime.test.mjs",
         "tests/loop-parity.test.mjs",
-        "tests/sdk-integration.test.mjs"
+        "tests/sdk-integration.test.mjs",
+        "tests/office-chat.test.mjs"
       ],
       "criteria": [
         "A140",
@@ -3631,7 +3641,9 @@
         "frontend/modules/employees/views/HarnessDesk.tsx",
         "backend/src/modules/knowledge/domain/retrieval.ts",
         "frontend/modules/knowledge/application/retrieval.ts",
-        "shared/contracts/knowledge.ts"
+        "shared/contracts/knowledge.ts",
+        "frontend/modules/knowledge/views/ServerLibrary.tsx",
+        "backend/src/modules/knowledge/application/operator.ts"
       ],
       "tests": [
         "tests/knowledge.test.mjs",

@@ -27,6 +27,7 @@ import { validM19 } from '../organization/finance'
 import { allowed, layoutError } from './layout'
 import { validAgent } from '../employees/agent'
 import { validPreferences } from '../projects/review'
+import { validFileVersions } from '../projects/fileVersions'
 import { isReceipt } from '../platform/work'
 export const storeKey = 'consors:workspaces:v1'
 export function backup(c: Company) {
@@ -129,7 +130,7 @@ export function restore(raw: string, existing: Company[]): Company {
   for (const t of c.tasks) {
     const owners = !t.work || ['done', 'stopped', 'failed'].includes(t.state) ? archive : c
     if (
-      !str(t.title, 160) ||
+      !str(t.title, 160) || !validFileVersions(t) ||
       !owners.staff.some((e) => e?.id === t.owner) ||
       !(
         t.work

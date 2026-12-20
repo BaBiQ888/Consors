@@ -6,6 +6,8 @@
 
 [目标项目](../guides/projects.md#核对预算和交接)支持截止日期、验收条件、独立预算、交接和可恢复归档。即时派工可[按员工选择记忆和经验](../M81.md#只给本单开放记忆和经验)。更新本机服务并刷新工作台后使用。[分模块复验](../acceptance/goal-projects.md)
 
+[聊天](../guides/personal.md)可按员工选择在本机保留。工作卡片可[直接处理审批、异常回执、续办与返工](../M81.md#直接处理工作)。服务端知识库增加[本机管理页](../M98.md#在工作台管理服务端知识库)。[Markdown 文件](../guides/projects.md#查看交付文件的版本)可比较、恢复并重新批准。[分模块复验](../acceptance/office-follow-up.md)
+
 ## 未发布 · 后端工程
 
 macOS 可用 [`make api-up` 管理独立 API](../guides/macos-api.md)，关闭终端后本次登录期间继续运行。支持核对进程身份、停机和重启。原有开发命令与数据目录保持兼容。[分模块复验](../acceptance/macos-api.md)

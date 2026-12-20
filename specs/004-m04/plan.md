@@ -2,7 +2,7 @@
 
 ## 职责与边界
 
-管理团队稿件的批注、修订、比较、指定版本批准与恢复。批准仅归档，正文与封面由用户下载。部门经验只保存 CEO 确认的开头写法，私聊稿件保留单稿流程。
+管理团队稿件的批注、修订、比较、指定版本批准与恢复。批准仅归档，正文与封面由用户下载。部门经验只保存 CEO 确认的开头写法，普通 Markdown 交付采用独立的文件版本记录。
 
 ## 入口与依赖
 
@@ -42,3 +42,7 @@
 ## 与 M76 工作状态的关系
 
 返工草稿保留当前批注，可再选目标行。派工不自动修改项目稿，也不触发返工提交。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/projects/views/RevisionForm.tsx)与[复验用例](../../tests/work-transfer.test.mjs)。
+
+## 普通交付版本
+
+[文件规则](../../shared/domain/projects/fileVersions.ts)以任务和尝试编号定位文件，旧正文按需视作 V1。修改时核对父版本、正文和版本数，过期草稿拒绝覆盖。批准前保留已发布正文，恢复复制历史正文为待审版本。归档索引用原交稿识别已采用文件。公司存档校验版本关系、内容和容量。[阅读器](../../frontend/modules/employees/views/DeliveryReader.tsx)复用逐行比较，历史随公司保存。[用例](../../tests/file-versions.test.mjs) · [回退](../../docs/acceptance/office-follow-up.md)

@@ -47,8 +47,8 @@ const reader = (item: unknown): item is Reader =>
 const project = (item: unknown): item is Project | null =>
   item === null || (record(item) && Object.keys(item).length === 2 && code(item.id) && token(item.version))
 
-// This control plane is available only to the local database operator.
-// No tool, employee or HTTP request can publish or widen a grant.
+// Both the host CLI and the explicitly enabled operator panel enter here.
+// The employee search tool has no access to the administration port.
 export function manage(admin: KnowledgeAdmin, data: unknown, lookup?: KnowledgeReader) {
   check(record(data))
   const { op, space, company, approved, id, expected } = data

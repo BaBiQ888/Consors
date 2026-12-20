@@ -5,7 +5,7 @@ import { entryBudgetTarget, validWorkOrigin } from '../../../../../shared/contra
 import { isMemoryToken } from '../../../../../shared/contracts/memory.ts'
 import { exact, object } from './schema.ts'
 import { linkDelivery, priorDelivery, reworkFields } from './delivery-review.ts'
-import { priorHelp, type WorkRequest } from './continuation.ts'
+import { sameSource, priorHelp, type WorkRequest } from './continuation.ts'
 
 export type AdmissionInput = Record<string, unknown>
 export interface AdmissionPolicy {
@@ -99,7 +99,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
   check(d.goalBudget === undefined, '项目预算由原工作单确定。')
   check(d.continuedBy === undefined, '后续工作单编号由服务记录。')
   if (d.op === 'continue')
-    check(code(continuedFrom) && origin === undefined, '请核对原求助工作单。')
+    check(code(continuedFrom), '请核对原求助工作单。')
   else check(continuedFrom === undefined, '请使用补料续办入口。')
   if (origin !== undefined) {
     check(
@@ -203,10 +203,11 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
       )
     }
   }
-  // Follow-ups have new permissions and no entry write-back. Keep just
-  // the original accounting key, even when the predecessor is later removed.
+  // A desk follow-up keeps the original goal budget even if the predecessor
+  // is removed. An entry follow-up must match every part of its source.
   const previous = prior || delivery
-  const goalBudget = previous ? previous.goalBudget ??
+  if (previous) check(sameSource(previous, { origin }), '原入口或工作版本已变化，请重新核对。')
+  const goalBudget = previous && !origin ? previous.goalBudget ??
     (previous.origin?.kind === 'team' ? entryBudgetTarget(previous.origin) : undefined) : undefined
   if (prior) prior.continuedBy = id
   s.employees = [...s.employees.filter((e) => !team.includes(e.id)), ...members]

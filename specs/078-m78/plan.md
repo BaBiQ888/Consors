@@ -46,3 +46,5 @@
 - [交付事务](../../tests/delivery-review.test.mjs)、[旧稿工具](../../tests/rework-tools.test.mjs)、[界面](../../tests/delivery-review-desk.test.mjs)与[本机 HTTP](../../tests/harness.test.mjs)覆盖版本竞争、损坏快照、先清原单、重启后恢复、受控决策与求助续办。回执未知先查看当前记录，不自动重发。
 - [工作摘要](../../tests/work-status-harness.test.mjs)、[状态界面](../../tests/work-status-desk.test.mjs)、[续办](../../tests/continuation.test.mjs)、[决策循环](../../tests/work-loop.test.mjs)和[统一会话](../../tests/unified-sessions.test.mjs)分别核对旧表升级、权限、历史分页、核账与员工并行。真实模型、长期资源占用与实机表现另行验证。
 - 升级前停服备份数据库与浏览器存档，前后端同步切换。回退时停止新派工，核对在途操作与账目，保留升级期间的证据，再恢复旧程序和配套备份。旧程序无法维护新决定，避免混用。
+
+[原入口返工](../081-m81/plan.md#从工作卡片处理待办)复用相同的交付版本和旧稿授权检查。带来源的后续单在接单与恢复时核对原根单的入口、议题和版本。

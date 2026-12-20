@@ -56,3 +56,9 @@ SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks`
 [归档](../../frontend/modules/employees/views/EntryArchive.tsx)用[正文标题](../../frontend/modules/employees/application/deliveryTitle.ts)或员工名与交稿时间命名，允许保存前改名。任务标题、日志和下载文件名不再截取原指令。保存后按员工、工作单编号和正文核对归档件，可直接打开[只读预览](../../frontend/modules/employees/views/DeliveryReader.tsx)或下载。旧文件不改名，不会为命名调用模型。回退界面后，已归档文件可在文件中心继续查看。
 
 复验关注[头顶动作](../../tests/head-actions.test.mjs)、[工作台搜索](../../tests/office-interaction.test.mjs)与[原入口派工和归档](../../tests/entry-private.test.mjs)。
+
+## 从工作卡片处理待办
+
+[操作面板](../../frontend/modules/employees/views/EntryActions.tsx)只在来源和人员仍匹配时挂载。显式请求 `entryPending` 时服务读取有界工作快照，仅对本单工作树复用工具预览，返回待办标识和单次操作。确认与核账沿用原有运行时，另核对来源、根单与调用编号，只回短回执。普通列表不含参数。
+
+即时补料与返工经[授权面板](../../frontend/modules/employees/views/EntryConsent.tsx)以独立编号提交，同来源同版本的新单仍由来源索引读取。员工后台无来源的后续单维持原规则。见[操作测试](../../tests/entry-feedback-ui.test.mjs)、[来源检查](../../tests/entry-query.test.mjs)、[重启用例](../../tests/delivery-outcome.test.mjs)与[回退](../../docs/acceptance/office-follow-up.md)。

@@ -39,6 +39,8 @@ export function transition(
   if (!t.work) throw Error('这条历史记录仅供查看。')
   if (action !== 'accept' || t.state !== 'review' || !t.work.body)
     throw Error('请先确认任务有可验收的交付内容。')
+  const latest = t.fileVersions?.at(-1)
+  if (latest) latest.approved = true
   t.state = 'done'
   t.work.step = '已归档'
 }

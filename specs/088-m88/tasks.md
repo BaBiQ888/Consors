@@ -21,6 +21,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/entry-runtime.test.mjs](../../tests/entry-runtime.test.mjs)
 - [tests/loop-parity.test.mjs](../../tests/loop-parity.test.mjs)
 - [tests/sdk-integration.test.mjs](../../tests/sdk-integration.test.mjs)
+- [tests/office-chat.test.mjs](../../tests/office-chat.test.mjs)
 
 ## 逐项记录
 

@@ -4,6 +4,7 @@ import { library } from '../../../../shared/domain/knowledge/audit'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { gateway } from '../../employees/application/pi'
 import type { Company } from '../../../../shared/domain/office/model'
+import { ServerLibrary } from './ServerLibrary'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
   allowedFor,
@@ -221,7 +222,7 @@ function CitationSource({ hit, text }: { hit: Excerpt; text: string }) {
   )
 }
 
-type Tab = 'search' | 'add' | 'manage'
+type Tab = 'search' | 'add' | 'manage' | 'server'
 export default function M15({ c, mutate, notify, model, seed, share, navigate }: ModuleProps) {
   const docs = c.m15?.docs ?? []
   const [tab, setTab] = useState<Tab>(seed ? 'add' : 'search')
@@ -391,6 +392,8 @@ export default function M15({ c, mutate, notify, model, seed, share, navigate }:
         >
           <FilePlus2 /> 收录知识
         </button>
+        <button type="button" className="ws-btn" aria-pressed={tab === 'server'} disabled={reading}
+          onClick={() => open('server')}>服务端知识库</button>
         {navigate && tab === 'search' && (
           <button className="ws-btn" disabled={pending || reading} onClick={() => navigate(38)}>
             混合检索
@@ -398,6 +401,7 @@ export default function M15({ c, mutate, notify, model, seed, share, navigate }:
         )}
       </div>
 
+      {tab === 'server' && <ServerLibrary key={c.id} c={c} />}
       {tab === 'add' && (
         <section className="ws-card ws-stack">
           <h3>收录资料或长期经验</h3>

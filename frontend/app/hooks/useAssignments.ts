@@ -4,6 +4,7 @@ import { type Company, type Task, log, transition } from '../../../shared/domain
 import { type Launch } from '../../modules/projects/views/ProjectForms'
 import { type Project } from '../../../shared/domain/collaboration/project'
 import { type TemplateId } from '../../../shared/domain/office/industries'
+import { saveFileVersion, type FileEdit } from '../../../shared/domain/projects/fileVersions'
 import { resetRoutineChecks } from '../../../shared/domain/projects/procedures'
 import { useState } from 'react'
 import { type Session } from './useSession'
@@ -123,16 +124,17 @@ export function useAssignments({
       setError((err as Error).message)
     }
   }
-  function saveBody(body: string) {
+  function saveBody(body: string, edit: FileEdit) {
     if (
       mutate((x) => {
         const job = x.tasks.find((y) => y.id === task)
-        if (!job?.work || job.state !== 'review' || !body.trim())
-          throw Error('文件已归档或内容为空')
-        if (job.work.body !== body) resetRoutineChecks(x, job.id)
-        job.work.body = body
-        log(x, '编辑了「' + job.title + '」的交付稿')
-      }, '交付稿已保存')
+        if (!job?.work || x.id !== c.id) throw Error('请重新打开文件。')
+        const previous = job.work.body
+        saveFileVersion(job, body, edit)
+        if (previous !== job.work.body) resetRoutineChecks(x, job.id)
+        const action = edit.operation === 'approve' ? '批准' : edit.operation === 'restore' ? '恢复' : '保存'
+        log(x, action + '「' + job.title + '」V' + (job.fileVersions?.length ?? 1))
+      }, edit.operation === 'approve' ? '已批准文件新版' : '交付稿已保存')
     )
       close()
   }

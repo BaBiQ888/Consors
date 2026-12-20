@@ -233,3 +233,101 @@ test('M98 A170 和 M38 共用离线概念，跨语言召回仍先过滤项目和
   }
   assert.equal(lib.reader.search(scope, 'refunds'), undefined)
 })
+
+test('M98 管理面板须单独启用，按当前空间和本人会话收录、换版、撤权和删除', async (t) => {
+  const lib = library(t)
+  const credential = 'e'.repeat(64)
+  const env = { CONSORS_KNOWLEDGE_DB: lib.path, CONSORS_KNOWLEDGE_ADMIN_TOKEN: credential }
+  const disabled = fixture(t, undefined, { env: { CONSORS_KNOWLEDGE_DB: lib.path } })
+  const f = fixture(t, undefined, { env })
+  const op = 'knowledgeAdmin'
+  const run = (input) => f.request({ op, credential, input })
+  await assert.rejects(disabled.request({ op, credential, input: { op: 'list' } }))
+  await assert.rejects(f.request({ op, credential: '0'.repeat(64), input: { op: 'list' } }))
+  await assert.rejects(run(list))
+  const { session } = await f.request({ op: 'record', owner: 'lin', kind: 'reply', id: 'kb/one' })
+  const readers = [{ owner: 'lin', session: session.id }]
+  assert.deepEqual(await run({ op: 'list' }), { items: [], readers })
+  const input = { op: 'put', title: put.title, body: put.body, id: put.id, expected: null,
+    project, approved: true, readers }
+  await assert.rejects(run({ ...input, readers: [reader] }))
+  await assert.rejects(run({ ...input, approved: false }))
+  const { revision } = await run(input)
+  const view = await run({ op: 'list' })
+  assert.equal(view.items[0].readers, 1)
+  assert.doesNotMatch(JSON.stringify(view), /紫藤厅|e{64}/)
+  await assert.rejects(run(input))
+  const changed = await run({ ...input, expected: revision, body: '新版' })
+  const revoke = { op: 'revoke', id: put.id, approved: true, expected: changed.revision }
+  await assert.rejects(run({ ...revoke, expected: revision }))
+  await run(revoke)
+  const revoked = (await run({ op: 'list' })).items[0]
+  assert.equal(revoked.readers, 0)
+  await run({ ...revoke, op: 'delete', expected: revoked.revision })
+  assert.deepEqual((await run({ op: 'list' })).items, [])
+})
+
+test('M98 本机管理页按读者显式收录、撤权，原文与凭据不进浏览器存储', async (t) => {
+  const { JSDOM } = await import('jsdom')
+  const { build } = await import('esbuild')
+  const { fillField } = await import('./manual-input.mjs')
+  const { renderPage } = await import('../shared/dist/contracts/session.js')
+  const lib = library(t)
+  const token = '8'.repeat(64)
+  const f = fixture(t, undefined, { env: { CONSORS_KNOWLEDGE_DB: lib.path, CONSORS_KNOWLEDGE_ADMIN_TOKEN: token } })
+  const { session } = await f.request({ op: 'record', owner: 'lin', kind: 'reply', id: 'kb/demo' })
+  const page = renderPage('<head></head><main></main>', {
+    duty: true, entryWork: 1, agentRuntime: ['harness'], token: 'demo',
+  })
+  const dom = new JSDOM(page, { url: 'http://127.0.0.1:4399/', runScripts: 'outside-only' })
+  const w = dom.window, d = w.document
+  t.after(() => w.close())
+  const commands = []
+  w.localStorage.setItem('consors:duty:v1', 'a'.repeat(48))
+  Object.assign(w, { TextEncoder, TextDecoder, AbortController, AbortSignal,
+    fetch: async (_, opts) => {
+      const { command } = JSON.parse(opts.body)
+      assert.equal(command.op, 'knowledgeAdmin')
+      commands.push(command.input.op)
+      const receipt = await f.request(command)
+      return Response.json({ version: 1, source: 'harness', action: command.op, receipt })
+    },
+  })
+  const bundle = await build({
+    stdin: { loader: 'tsx', resolveDir: process.cwd(), contents: [
+      "import {createRoot} from 'react-dom/client'",
+      "import {ServerLibrary} from './frontend/modules/knowledge/views/ServerLibrary'",
+      "import {makeCompany} from './shared/domain/office/model'",
+      "const c=makeCompany('临时公司',true); c.id='venue'; c.staff[0].id='lin'",
+      "createRoot(document.querySelector('main')).render(<ServerLibrary c={c}/>)",
+    ].join('\n') }, bundle: true, write: false, format: 'iife', jsx: 'automatic', minify: true,
+  })
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 40))
+  w.eval(bundle.outputFiles[0].text)
+  await wait()
+  const button = (text) => [...d.querySelectorAll('button')].find((b) => b.textContent === text)
+  const click = async (el) => {
+    assert.ok(el && !el.disabled, d.body.textContent.slice(-200))
+    el.click()
+    await wait()
+  }
+  await fillField(d.querySelector('input[type=password]'), token)
+  await click(button('连接知识库'))
+  await fillField(d.querySelector('[aria-label="服务端资料编号"]'), 'venue1')
+  await fillField(d.querySelector('[aria-label="服务端标题"]'), '会务')
+  await fillField(d.querySelector('textarea'), '紫藤厅')
+  assert.ok(button('确认新增资料').disabled)
+  await click(d.querySelector('input[type=checkbox]'))
+  await click([...d.querySelectorAll('input[type=checkbox]')].at(-1))
+  await click(button('确认新增资料'))
+  const who = { ...tenant, project: null, owner: 'lin', session: session.id }
+  assert.equal(lib.reader.available(who), true)
+  await click(button('撤销全部读者'))
+  await click(d.querySelector('input[type=checkbox]'))
+  await click(button('确认撤销全部读者'))
+  assert.equal(lib.reader.available(who), false)
+  assert.deepEqual(commands, ['list', 'put', 'list', 'revoke', 'list'])
+  assert.doesNotMatch(JSON.stringify([w.localStorage, w.sessionStorage]), /紫藤厅|8{64}/)
+  await click(button('断开连接'))
+  assert.equal(d.querySelector('input[type=password]').value, '')
+})

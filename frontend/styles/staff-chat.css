@@ -168,3 +168,18 @@
     max-height: 30dvh;
   }
 }
+
+.staff-chat-retain {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  justify-content: start;
+  gap: 7px;
+  cursor: pointer;
+}
+.staff-chat-retain input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 2px 0;
+  accent-color: #306f54;
+}

@@ -99,7 +99,9 @@ export function EmployeeDialog({
           error={error}
         />
       ) : modal === 'reader' ? (
-        <Reader task={t!} save={saveBody} />
+        <Reader key={JSON.stringify([c.id, t!.id, t!.work?.attempt])} task={t!} save={saveBody}
+          project={c.goalProjects?.find((p) => p.files.includes(t!.work!.attempt))?.title}
+          owner={c.staff.find((s) => s.id === t!.owner)?.name} />
       ) : null}
     </>
   )

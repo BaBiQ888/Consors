@@ -18,7 +18,7 @@ function archived(c: Company, item: EntryResult) {
       t.state === 'done' &&
       t.owner === item.owner &&
       t.work?.attempt === item.id &&
-      t.work.body === item.result,
+      (t.fileVersions?.[0]?.body ?? t.work.body) === item.result,
   )
 }
 

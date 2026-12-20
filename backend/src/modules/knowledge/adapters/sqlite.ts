@@ -48,7 +48,7 @@ function use<T>(path: string, write: boolean, run: (db: DatabaseSync) => T) {
 const nextRevision = () => randomBytes(16).toString('hex')
 export function knowledgeAdmin(path: string): KnowledgeAdmin {
   return {
-    list: ({ space, company }) => use(path, false, (db) => db.prepare(
+    list: ({ space, company }) => isAbsolute(path) && !lstatSync(path, { throwIfNoEntry: false }) ? [] : use(path, false, (db) => db.prepare(
       'SELECT s.id,s.title,s.revision,s.project,s.version,count(r.owner) AS readers FROM sources s ' +
       'LEFT JOIN readers r USING(space,company,id) WHERE s.space=? AND s.company=? GROUP BY s.id ORDER BY s.id LIMIT 32',
     ).all(space, company)),

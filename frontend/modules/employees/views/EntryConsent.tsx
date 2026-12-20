@@ -35,6 +35,7 @@ type Props = {
   members?: string[]
   officePartner?: string
   fixedGoal?: boolean
+  follow?: { id: string; deliveryVersion?: string }
   blocked?: string
   canWrite?: () => boolean
   onSubmitted: (id: string, reconciled?: boolean) => void
@@ -54,9 +55,12 @@ export function EntryConsent(props: Props) {
 
 function Consent(props: Props & { scope: string }) {
   const { c, owner, origin, material = '', members, blocked, onSubmitted, schedule, scope } = props
+  const { follow } = props
+  const [feedback, comment] = useState('')
+  const [includeDraft, allowDraft] = useState(false)
   const [goal, setGoal] = useState(props.goal)
   const [content, setContent] = useState(material)
-  const [attach, include] = useState(!!schedule)
+  const [attach, include] = useState(!!schedule || !!follow)
   const { officePartner } = props
   function rosterIds() {
     return !schedule && officePartner && officePartner !== owner && members?.includes(officePartner)
@@ -90,7 +94,7 @@ function Consent(props: Props & { scope: string }) {
   useLayoutEffect(() => {
     setGoal(props.goal)
     setContent(material)
-    include(!!schedule)
+    include(!!schedule || !!follow)
     select(rosterIds())
     permit([])
     sign(undefined)
@@ -153,9 +157,15 @@ function Consent(props: Props & { scope: string }) {
     origin,
     approved: true,
   }
-  const signature = JSON.stringify([order, schedule?.summary])
+  const action = follow?.deliveryVersion
+    ? { op: 'rework', reworkOf: follow.id, deliveryVersion: follow.deliveryVersion, feedback: feedback.trim(),
+        ...(includeDraft ? { includeDraft: true } : {}) }
+    : follow ? { op: 'continue', continuedFrom: follow.id } : { op: 'submit' }
+  const signature = JSON.stringify([order, schedule?.summary, action])
   function problem() {
     if (blocked) return blocked
+    if (follow?.deliveryVersion && (!feedback.trim() || invalid.test(feedback))) return '请填写返工反馈。'
+    if (follow && !follow.deliveryVersion && !source.trim()) return '请填写补充后的完整资料。'
     if (memory.issue) return memory.issue
     if (!roster) return '请先核对员工配置和插件目录。'
     if (!schedule && !origin.version) return '工作来源尚未核对。'
@@ -210,7 +220,7 @@ function Consent(props: Props & { scope: string }) {
       if (
         !supportsEntries() ||
         !currentModel(consent.model) ||
-        JSON.stringify([current, schedule?.summary]) !== consent.signature
+        JSON.stringify([current, schedule?.summary, action]) !== consent.signature
       )
         throw Error('员工、模型或工具已变化，请重新核对。')
       localStorage.setItem(marker68(c.id), '1')
@@ -219,8 +229,9 @@ function Consent(props: Props & { scope: string }) {
       } else {
         rememberPending(scope, id)
         sent = true
-        const ack = await callHarness(c.id, { ...order, op: 'submit' }, AbortSignal.timeout(10000))
-        if (ack?.accepted !== true || ack.id !== id) throw Error('接单回执不匹配。')
+        const ack = await callHarness(c.id, { ...order, ...action }, AbortSignal.timeout(10000))
+        if (ack?.accepted !== true || ack.id !== id ||
+            (follow && (follow.deliveryVersion ? ack.reworkOf : ack.continuedFrom) !== follow.id)) throw Error('接单回执不匹配。')
         clearPending(scope, id)
       }
       sent = false
@@ -281,6 +292,17 @@ function Consent(props: Props & { scope: string }) {
         </>
       ) : (
         <>
+          {follow && <small>新单单独授权和计费。原单资料与工具不会自动转交，请在下方填写本次完整资料。</small>}
+          {follow?.deliveryVersion && (
+            <>
+              <label className="ws-field">返工反馈
+                <textarea aria-label="返工反馈" value={feedback} rows={3} maxLength={800}
+                  disabled={busy} onChange={(e) => comment(e.target.value)} />
+              </label>
+              <label><input type="checkbox" checked={includeDraft} disabled={busy}
+                onChange={(e) => allowDraft(e.target.checked)} />允许负责人按需查阅本版旧稿</label>
+            </>
+          )}
           {schedule && <strong>{schedule.summary}</strong>}
           <label className="ws-field">
             工作目标
@@ -448,7 +470,7 @@ function Consent(props: Props & { scope: string }) {
             我已核对参与人、模型、资料和费用范围，授权{schedule ? '本计划' : '本单'}
           </label>
           <button type="button" className="ws-btn" disabled={!approved || busy} onClick={submit}>
-            {busy ? '正在提交…' : schedule ? '授权并创建自主计划' : '授权并自主执行'}
+            {busy ? '正在提交…' : schedule ? '授权并创建自主计划' : follow?.deliveryVersion ? '授权并退回返工' : follow ? '授权并补料续办' : '授权并自主执行'}
           </button>
         </>
       )}

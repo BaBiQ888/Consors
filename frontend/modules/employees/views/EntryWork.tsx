@@ -4,6 +4,7 @@ import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import { goalProjectId, validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { invalidateWork, listenForWork } from '../hooks/useWorkStatus'
 import { EntryConsent } from './EntryConsent'
+import { EntryActions } from './EntryActions'
 import { EntryFeedback } from './EntryFeedback'
 import { phases68, workLabel } from '../hooks/harnessClient'
 import { wakeElapsed } from './WakeControl'
@@ -304,6 +305,10 @@ function EntryBody(props: Props & { scope: string }) {
               <p>{item.next}</p>
               {valid && !disabled && !blocked && (!members || members.includes(item.owner)) && (
                 <EntryFeedback c={c} item={item} refresh={refresh} notify={notify} />
+              )}
+              {valid && !disabled && !blocked && (!members || members.includes(item.owner)) && (
+                <EntryActions key={JSON.stringify([id, attention, item.updated, deliveryVersion])}
+                  {...{ c, item, members, refresh, notify }} />
               )}
               {item.result && <div className="entry-result">{item.result}</div>}
               {item.truncated && phase === 'done' && <small>请到员工后台核对完整交稿。</small>}

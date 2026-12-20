@@ -117,6 +117,7 @@ async function office(t, calls, reply, profile = {}, options = {}) {
     await wait()
   }
   for (const [key, value] of options.cache ?? []) ui.w.sessionStorage.setItem(key, value)
+  for (const [key, value] of options.saved ?? []) ui.w.localStorage.setItem(key, value)
   await open('林夏')
   return { ...ui, lin, session, seen, commands, ledger, board, open, send, log, input }
 }
@@ -419,4 +420,35 @@ test('员工聊天 · 手动保存预算不补发问候，主动发送后仅显�
   assert.deepEqual(ui.seen[0].data.history, [])
   assert.equal(ui.ledger().totals.used, 1)
   assert.equal(ui.company().tasks.length, 0)
+})
+
+test('员工聊天 · 本机续聊须主动启用，重开沿用普通对话，清空和换岗阻止复用', async (t) => {
+  const initial = firstSave()
+  const page = (saved = [], profile = {}) => office(t, 3, (text) => '答复' + text,
+    profile, { initial: structuredClone(initial), saved })
+  const first = await page()
+  const toggle = (ui) => ui.d.querySelector('[aria-label="在此浏览器保留聊天"]')
+  const stored = (ui) => Object.entries(ui.w.localStorage).filter(([key]) => key.startsWith('consors:chat:'))
+  await first.send('周六读书')
+  await until(first, () => first.log().includes('答复周六读书'))
+  assert.deepEqual(stored(first), [])
+  await until(first, () => toggle(first) && !toggle(first).disabled)
+  toggle(first).click()
+  await until(first, () => stored(first).length === 1)
+  const snapshot = stored(first)
+  assert.doesNotMatch(JSON.stringify(snapshot), /e{48}|先回应对方/)
+  const next = await page(snapshot)
+  await until(next, () => next.log().includes('答复周六读书'))
+  assert.equal(next.seen.length, 0)
+  await next.send('几点')
+  await until(next, () => next.log().includes('答复几点'))
+  assert.equal(next.seen[0].data.history[0].message, '周六读书')
+  await next.click('清空本机聊天', '.staff-chat button')
+  assert.deepEqual(stored(next), [])
+  assert.doesNotMatch(JSON.stringify(Object.entries(next.w.sessionStorage)), /周六读书|几点/)
+  const changed = await page(snapshot, { system: '新职务' })
+  await changed.send('您好')
+  await until(changed, () => changed.log().includes('答复您好'))
+  assert.deepEqual(changed.seen[0].data.history, [])
+  assert.deepEqual(stored(changed), [])
 })

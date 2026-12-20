@@ -21,6 +21,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/session-ui.test.mjs](../../tests/session-ui.test.mjs)
 - [tests/cover-export.test.mjs](../../tests/cover-export.test.mjs)
 - [tests/work-transfer.test.mjs](../../tests/work-transfer.test.mjs)
+- [tests/file-versions.test.mjs](../../tests/file-versions.test.mjs)
 
 ## 逐项记录
 

@@ -60,6 +60,7 @@ export interface PersonalCommand {
   d: EmployeeCommand
 }
 export interface CommandServices {
+  knowledgeAdmin?: import('../../knowledge/application/operator.ts').Operator
   store: EmployeeStore
   sessions?: Sessions
   runtime: SchedulerPort

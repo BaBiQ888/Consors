@@ -46,7 +46,9 @@ export function FileCenter({
         staff: t.work?.plan
           ? participants(t.work.plan)
           : [t.owner, ...(t.work?.collaboration?.workers || [])].map((id) => staffRecord(c, id)!),
-        status: t.state === 'done' ? '已批准' : '待验收',
+        status: t.state === 'done' && t.fileVersions?.at(-1)?.approved !== false ? '已批准' : '待验收',
+        fileVersion: t.fileVersions?.length ?? 1,
+        project: c.goalProjects?.find((p) => p.files.includes(t.work!.attempt))?.title,
         info: t.work?.collaboration
           ? '模型协作 · 团队交付'
           : t.work?.delegation
@@ -56,7 +58,7 @@ export function FileCenter({
               : t.work?.auto
                 ? '自主处理 · Markdown'
                 : '私聊 · Markdown',
-        at: t.work?.finished || t.created,
+        at: t.fileVersions?.at(-1)?.at || t.work?.finished || t.created,
         go: () => privateFile(t.id),
       })),
   ].sort((a, b) => b.at - a.at)
@@ -64,7 +66,7 @@ export function FileCenter({
     (y) =>
       (!state || state === y.status) &&
       (!department || y.staff.some((s) => s.dept === department)) &&
-      [y.title, ...y.staff.map((o) => o.name)]
+      [y.title, 'project' in y ? y.project : '', ...y.staff.map((o) => o.name)]
         .join(' ')
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -109,7 +111,7 @@ export function FileCenter({
           {r.info.includes('私聊') ? <FileText size={19} /> : <Files size={19} />}
           <div>
             <strong>{r.title}</strong>
-            <small>{r.info}</small>
+            <small>{r.info}{'fileVersion' in r && ' · V' + r.fileVersion}{'project' in r && r.project && ' · ' + r.project}</small>
             <small>
               {r.status} · {r.staff.map((s) => s.name).join('、')}
             </small>

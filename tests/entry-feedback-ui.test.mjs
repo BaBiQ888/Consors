@@ -82,6 +82,8 @@ async function screen(t, options = {}) {
     let receipt
     if (command.op === 'entry') {
       receipt = { version: 1, revision: 'b'.repeat(64), items: [item], more: false }
+    } else if (options.action) {
+      receipt = options.action(command)
     } else if (command.op === 'entryWait') {
       receipt = await (options.question?.(wait, init.signal) ?? wait)
     } else {
@@ -228,4 +230,43 @@ test('M88 单号不符不展示问题，回执不明禁止自动重发，用户�
   const writes = u.requests.filter(c => c.op === 'entryEvidence')
   assert.equal(writes.length, 2)
   assert.equal(writes[0].eventId, writes[1].eventId)
+})
+
+test('M81 原入口按需核对工具审批和异常回执，必须选择本次操作，禁止连点重发', async (t) => {
+  const attention = { id: 'child', owner: 'lin', phase: 'approval' }
+  const pending = { id: 'one', name: 'read', args: { query: '开馆日期' },
+    destination: { origin: 'https://example.invalid', label: '日程', tool: 'read' } }
+  const u = await screen(t, {
+    item: { wake: undefined, phase: 'waiting', attention },
+    action(cmd) {
+      if (cmd.op === 'entryPending') return { root: 'root', ...attention, pending }
+      return { accepted: true, id: cmd.id, call: cmd.call }
+    },
+  })
+  assert.doesNotMatch(u.d.body.textContent, /开馆日期/)
+  u.button('核对工具审批').click()
+  await until(() => u.button('确认执行一次'))
+  assert.match(u.d.body.textContent, /开馆日期/)
+  const confirm = u.button('确认执行一次')
+  assert.equal(confirm.disabled, true)
+  u.get('.hr-warn input').click()
+  await until(() => !confirm.disabled)
+  confirm.click()
+  confirm.click()
+  await until(() => u.requests.some((cmd) => cmd.op === 'confirm'))
+  const calls = u.requests.filter((cmd) => cmd.op === 'confirm')
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0].origin, origin)
+  assert.equal(calls[0].call, 'one')
+  assert.equal(calls[0].root, 'root')
+  attention.phase = 'uncertain'
+  u.button('刷新进度').click()
+  await until(() => u.button('核对异常回执'))
+  u.button('核对异常回执').click()
+  await until(() => u.button('核对并结束'))
+  assert.equal(u.button('核对并结束').disabled, true)
+  u.get('.hr-warn input').click()
+  u.button('核对并结束').click()
+  await until(() => u.requests.some((cmd) => cmd.op === 'resolve'))
+  assert.equal(u.requests.filter((cmd) => cmd.op === 'resolve').length, 1)
 })

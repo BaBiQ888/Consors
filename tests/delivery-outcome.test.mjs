@@ -166,3 +166,27 @@ test('M5 目标项目跨单、补料和返工共用项目上限，普通团队�
   assert.equal(f.ledger().jobs.filter((r) => r.target === target).length, 3)
   await assert.rejects(f.request({ ...submit('fake'), goalBudget: target }))
 })
+
+test('M81 原入口补料与返工须同来源同版本，重启能查到新单并验收', async (t) => {
+  const f = office(t, () => f.requests.length === 1
+    ? call('help', { text: '补充时间' }) : call('finish', { text: '周五上午报名。' }))
+  assert.equal((await f.run('one')).phase, 'help')
+  const follow = { ...submit('two'), op: 'continue', continuedFrom: 'one', source: '周五上午。' }
+  await assert.rejects(f.request({ ...follow, origin: { ...origin, id: 'second' } }))
+  await f.request(follow)
+  const draft = await f.wait('two')
+  const redo = { ...submit('three'), op: 'rework', reworkOf: draft.id, deliveryVersion: draft.deliveryVersion,
+    feedback: '标注时间', source: '', includeDraft: true }
+  await assert.rejects(f.request({ ...redo, origin: { ...origin, version: 'f'.repeat(64) } }))
+  await f.request(redo)
+  await f.wait('three')
+  f.close()
+  f.open()
+  const read = () => f.request({ op: 'entry', origin: { kind: 'private', id: 'lin' } })
+  const { items } = await read()
+  assert.deepEqual(items.map((row) => row.id), ['three', 'two', 'one'])
+  assert.equal(items[1].review.successor, 'three')
+  await f.request({ op: 'acceptDelivery', id: 'three', deliveryVersion: items[0].deliveryVersion, approved: true })
+  assert.equal((await read()).items[0].review.decision, 'accepted')
+  assert.equal(f.requests.length, 3)
+})

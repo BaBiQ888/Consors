@@ -70,3 +70,7 @@
 ## 办公室入口一致性
 
 通用项目以用户目标和授权成员为起点，文章模板由用户明确选择。群聊默认留言，发起自主工作时单独确认材料与权限。私聊、群聊、项目和会议复用工作单接口。新版模型工单按[结构化交付约定](../071-m71/plan.md)确认目标结果，接入[内置工具授权](../069-m69/plan.md)，交稿、求助与验收通过[统一状态](../076-m76/plan.md)同步。聊天只允许在本人私聊范围内按次引用获准的交稿。见[实测与回退](../../docs/acceptance/office-fixes.md)。
+
+## 聊天保留
+
+[聊天缓存](../../frontend/modules/employees/application/chatHistory.ts)以公司和员工分区，默认仅标签页，明确选择后保留到同源本机存储。单项不超过 20 万字符，只存本人最近 12 组成功普通问答与配置摘要。排除草稿和引用交稿的对话。[会话控制](../../frontend/modules/employees/hooks/useStaffChat.ts)在发送前与收到回复后检查本机副本，其他页面更改时提示核对。单次请求最多带入 6 组。[用例](../../tests/office-chat.test.mjs) · [复验](../../docs/acceptance/office-follow-up.md)

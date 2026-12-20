@@ -26,3 +26,7 @@
 - A168 [管理命令和仓储](../../tests/knowledge.test.mjs)覆盖显式确认、修订冲突、出处失效、撤销、删除和重新收录。
 - A169 [工具与受控模型](../../tests/knowledge.test.mjs)覆盖项目版本、空间、员工、邀请和应用隔离，核查工作单不留正文、原会话停用、发送前与在途撤权。
 - A170 [检索与配额](../../tests/knowledge.test.mjs)比较合成问题的候选召回和重排首位，[既有混合检索](../../tests/m38.test.mjs)核对词典兼容性，检查长行、Unicode、输入边界和损坏库。无法打开时本轮省略可选工具，如已准备发送的引用无法复核则中止该轮。停止服务、移除配置即可回退，主库无需迁移。
+
+## 可选管理页
+
+[本机管理页](../../frontend/modules/knowledge/views/ServerLibrary.tsx)通过工作台命令发送显式操作。[装配](../../backend/src/modules/employees/runtime.ts)仅在配置数据库及独立管理凭据时注入[管理用例](../../backend/src/modules/knowledge/application/operator.ts)。工作台身份决定空间，命令不能提供空间。列目录只读元数据和当前员工会话编号，写入前核对读者会话。项目范围与返工入口复用版本摘要。管理凭据为主机级权限，禁止交给工具、员工模型或共用账号。管理页不提供读回原文或单独查证命令。[测试](../../tests/knowledge.test.mjs) · [限制与回退](../../docs/acceptance/office-follow-up.md)

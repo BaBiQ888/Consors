@@ -268,7 +268,12 @@ export function StaffChat({
       ) : (
         <small className="staff-chat-note">发送可能产生模型费用。</small>
       )}
-      {chat.temporary && <small role="status">标签页存储不可用，聊天记录可能无法保存或清除。</small>}
+      {chat.temporary && <small role="status">浏览器存储不可用，聊天记录可能无法保存或清除。</small>}
+      <label className="staff-chat-note staff-chat-retain">
+        <input type="checkbox" aria-label="在此浏览器保留聊天" disabled={!!pending || !chat.scope}
+          checked={!!chat.retained} onChange={(e) => chat.keep(e.target.checked)} />
+        在此浏览器保留聊天 · 最近 12 组，公共设备请勿开启
+      </label>
       <div className="staff-chat-tools">
         <details>
           <summary>
@@ -276,7 +281,7 @@ export function StaffChat({
           </summary>
           <p>
             按 Enter 发送，Shift + Enter
-            换行。聊天不派工，不读取便签和文件。最近十二组普通对话暂存在此标签页，刷新后可恢复，清空后不再带入。引用交稿的对话不缓存、不带入下次发送。
+            换行。聊天不派工，不读取便签和文件。普通对话默认仅在此标签页恢复。开启保留会把最近十二组存到本机，重新打开时带入。取消保留会删除本机副本，仅留此页。引用交稿的对话不缓存、不带入下次发送。
           </p>
           {!unavailable && model && (
             <p>
@@ -285,12 +290,12 @@ export function StaffChat({
             </p>
           )}
         </details>
-        {!!log.length && !pending && (
+        {(!!log.length || !!chat.retained) && !pending && (
           <button className="link" type="button" onClick={() => {
             drafts.quote(false)
             chat.clear()
           }}>
-            <Trash2 size={13} /> 清空本页聊天
+            <Trash2 size={13} /> {chat.retained ? '清空本机聊天' : '清空本页聊天'}
           </button>
         )}
       </div>

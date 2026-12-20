@@ -63,6 +63,12 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
     if (d.op === 'entryWait' || d.op === 'entryEvidence')
       return entryFeedback({ store, persist: this.#persist }, key, d)
     const space = spaceOf(key)
+    if (d.op === 'knowledgeAdmin') {
+      const operator = this.#services.knowledgeAdmin
+      check(operator, '管理员尚未启用知识库管理。')
+      return operator(d.credential, d.input, { space, company: d.company },
+        () => store.sessionStore.list(space).map(({ owner, id }) => ({ owner, session: id })))
+    }
     if (['memory', 'memoryIndex', 'saveMemory', 'forgetMemory'].includes(d.op))
       return memoryCommand({ store, runtime, key, space, d })
     if (['experience', 'remember', 'forget'].includes(d.op))
@@ -92,6 +98,20 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
     }
 
     if (d.op === 'read') return render(s, revision)
+    if (d.op === 'entryPending') {
+      const root = s.tasks.find((row) => row.id === d.id)
+      check(root)
+      checkEntryStop(root, d)
+      const tasks = s.tasks.filter((row) => row.root === root.id)
+      const target = tasks.find((row) => row.phase === 'uncertain') ??
+        tasks.find((row) => row.phase === 'approval')
+      check(target?.pending, '待处理操作已变化，请刷新进度。')
+      // Preview only this tree, using the same tool and destination checks as the desk.
+      const view = await snapshot({ ...s, tasks }, key)
+      const job = view.tasks.find((row) => row.id === target.id)
+      check(job?.pending)
+      return { root: root.id, id: job.id, owner: job.owner, phase: job.phase, pending: job.pending }
+    }
     if (d.op === 'wake') {
       const ack = wakeCommand(s, d)
       if (!ack.duplicate) {
@@ -140,6 +160,12 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
     } else {
       const task = find(s, typeof d.id === 'string' ? d.id : undefined)
       check(task, '此工作单已不存在。')
+      const atEntry = (d.op === 'confirm' || d.op === 'resolve') && d.origin !== undefined
+      if (atEntry) {
+        const root = rootOf(s, task)
+        check(root && d.root === root.id)
+        checkEntryStop(root, { op: d.op, client: d.client, company: d.company, id: root.id, origin: d.origin })
+      }
       if (d.op === 'stop') {
         if (d.origin !== undefined) checkEntryStop(task, d)
         runtime.stop(key, task.id)
@@ -191,6 +217,7 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
         s.removed = [...(s.removed || []), task.id]
         store.write(key, s)
       } else check(false, '不支持的操作。')
+      if (atEntry) return { accepted: true, id: task.id, call: d.call }
     }
     return render(store.read(key) ?? s, store.revision?.(key))
   }

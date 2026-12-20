@@ -428,3 +428,45 @@ test('办公室 · 交稿同步待办、定位原单，验收后同屏两处都�
   assert.equal(ui.ledger().totals.used, 2)
   assert.equal(ui.orders().length, 1)
 })
+
+test('M81 私聊原入口补齐资料再退回返工，两次重新授权后验收新版', async (t) => {
+  const ui = await hosted(t)
+  await ui.click('私聊交付')
+  await edit(ui, '工作要求', '核对开放日期')
+  const first = await authorize(ui, 'private', false)
+  assert.match(first().textContent, /补料续办/)
+  async function follow(record, redo) {
+    const label = redo ? '退回返工' : '补料续办'
+    const button = () => [...record().querySelectorAll('button')].find((b) => b.textContent === label)
+    await until(ui, button)
+    button().click()
+    const field = (name) => record().querySelector('[aria-label="' + name + '"]')
+    await until(ui, () => field('本次自主资料'))
+    const consent = () => field('授权本次自主工作')
+    assert.equal(consent().checked, false)
+    assert.equal(consent().disabled, true)
+    const type = async (name, value) => {
+      const el = field(name)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+      el.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
+      await wait()
+    }
+    if (redo) await type('返工反馈', '明确开放日')
+    await type('本次自主资料', '书店周五开放。')
+    await until(ui, () => !consent().disabled)
+    consent().click()
+    await wait()
+    await ui.click('授权并' + label)
+    const sent = () => ui.commands.find((cmd) => cmd.op === (redo ? 'rework' : 'continue'))
+    await until(ui, sent)
+    assert.deepEqual(sent().origin, ui.orders()[0].origin)
+    const next = () => ui.d.querySelector('[data-entry-order="' + sent().id + '"]')
+    await until(ui, () => next()?.querySelector('[aria-label="确认验收本单"]'))
+    return next
+  }
+  const second = await follow(first, false)
+  const third = await follow(second, true)
+  await accept(ui, third)
+  assert.equal(ui.commands.filter((cmd) => ['submit', 'continue', 'rework'].includes(cmd.op)).length, 3)
+  assert.equal(ui.seen.length, 6)
+})

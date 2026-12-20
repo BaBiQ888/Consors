@@ -17,6 +17,7 @@ type Thread = {
   log: ChatExchange[]
   restoring?: Promise<void>
   scope?: string
+  retained?: string | null
   temporary?: boolean
   pending?: { message: string; controller: AbortController }
   problem?: string
@@ -85,7 +86,7 @@ export function useStaffChat(ctx: Context) {
     }
     for (const [id, item] of threads.current) {
       if (item.actor === actor(c, id)) continue
-      forgetChat(chatSlot(c.id, id))
+      forgetChat(chatSlot(c.id, id), true)
       threads.current.delete(id)
       item.pending?.controller.abort()
     }
@@ -111,14 +112,14 @@ export function useStaffChat(ctx: Context) {
       if (item.restoring) return item.restoring
       threads.current.set(id, item)
       if (!key || !duty || unavailable?.action === 'settings') {
-        forgetChat(slot)
+        forgetChat(slot, !!key && !!duty)
         return
       }
       item.restoring = entryDigest(key).then((scope) => {
         if (threads.current.get(id) !== item || actor(read(), id) !== key) return
         item.scope = scope
-        item.log = restoreChat(slot, scope)
-        if (item.log.length) update()
+        Object.assign(item, restoreChat(slot, scope))
+        update()
       }).catch(() => {
         if (threads.current.get(id) !== item) return
         item.temporary = true
@@ -138,10 +139,28 @@ export function useStaffChat(ctx: Context) {
       threads.current.set(id, item)
       update()
     }
+    function currentHistory() {
+      if (item.retained === undefined) return true
+      try {
+        if (localStorage.getItem(slot) === item.retained) return true
+        Object.assign(item, restoreChat(slot, item.scope!))
+      } catch {
+        item.temporary = true
+        item.log = []
+      }
+      item.problem = '其他页面更改了聊天记录，请核对后再发送。'
+      save()
+      return false
+    }
+    function persist(keep: boolean) {
+      const saved = item.scope ? storeChat(slot, item.scope, item.log, keep) : undefined
+      item.temporary = saved === undefined
+      item.retained = saved
+    }
     function record(message: string, reply: string, quoted: boolean) {
       const response = reply.slice(0, 12000).replace(/[\ud800-\udbff]$/, '')
       item.log = [...item.log.slice(-11), { message, reply: response, ...(quoted && { quoted: true as const }) }]
-      item.temporary = !item.scope || !storeChat(slot, item.scope, item.log)
+      if (item.retained !== undefined) persist(!!item.retained)
       item.text = ''
       item.problem = undefined
     }
@@ -180,6 +199,7 @@ export function useStaffChat(ctx: Context) {
         controller.signal.throwIfAborted()
         if (threads.current.get(id) !== item || actor(read(), id) !== key ||
           !currentModel(model) || !remaining(read())) throw Error('员工、模型或额度已变化，请重新核对。')
+        if (!currentHistory()) return
         const rows = history(item.log)
         const encode = () => JSON.stringify({ name: person.name, history: rows, message, draft })
         let source = encode()
@@ -197,6 +217,11 @@ export function useStaffChat(ctx: Context) {
         )
         if (threads.current.get(id) !== item || actor(read(), id) !== key) return
         controller.signal.throwIfAborted()
+        if (!currentHistory()) {
+          item.problem = '聊天记录已在别处变化，本次回复未存入。请求可能已计费，请勿重复发送。'
+          item.text = ''
+          return
+        }
         record(message, answer, !!quoted)
       } catch (error) {
         if (threads.current.get(id) !== item) return
@@ -223,10 +248,16 @@ export function useStaffChat(ctx: Context) {
       deliveries,
       refresh: () => duty?.check(true),
       stop: () => item.pending?.controller.abort(),
+      keep: (enabled: boolean) => {
+        if (!item.scope || item.pending || !currentHistory()) return
+        persist(enabled)
+        save()
+      },
       clear: () => {
         if (item.pending) return
         item.log = []
-        item.temporary = !forgetChat(slot)
+        item.temporary = !forgetChat(slot, true)
+        item.retained = null
         item.problem = undefined
         save()
       },

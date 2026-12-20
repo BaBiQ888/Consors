@@ -61,6 +61,7 @@ export type Task = {
   elapsed: number
   state: 'doing' | 'paused' | 'review' | 'done' | 'blocked' | 'failed' | 'stopped'
   work?: Work
+  fileVersions?: import('../projects/fileVersions').FileVersion[]
   round: number
 }
 export type Company = {

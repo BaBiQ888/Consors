@@ -26,7 +26,8 @@ import { experienceTools, executeExperience } from './application/experience-too
 import { executeRework, reworkTools } from './application/rework-tools.ts'
 import { executeMemory, memoryTools, readMemory } from './application/memory-tools.ts'
 import { knowledgeProvider, readKnowledge } from './application/knowledge-tools.ts'
-import { knowledgeReader } from '../knowledge/adapters/sqlite.ts'
+import { knowledgeOperator } from '../knowledge/application/operator.ts'
+import { knowledgeAdmin, knowledgeReader } from '../knowledge/adapters/sqlite.ts'
 import { toolDirectory } from './application/tool-directory.ts'
 import { decideTurn } from './planner.ts'
 import { openEmployeeRepository } from './repository.ts'
@@ -173,6 +174,9 @@ export function openHarness({
   for (const key of store.keys()) runtime.kick(key)
 
   const { request, openWork } = employeeCommands({
+    knowledgeAdmin: env.CONSORS_KNOWLEDGE_DB
+      ? knowledgeOperator(knowledgeAdmin(env.CONSORS_KNOWLEDGE_DB), env.CONSORS_KNOWLEDGE_ADMIN_TOKEN)
+      : undefined,
     readStatus: workStatusReader(store, duty, correlate),
     restrictSchedules: duty?.restrictSchedules,
     store,

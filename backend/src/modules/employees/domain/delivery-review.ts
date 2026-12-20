@@ -3,7 +3,7 @@ import type { WorkRequest } from './continuation.ts'
 import {
   delivered, deliveryBlocker, feedbackIssue, materialIssue, openDeliveryRoots,
 } from '../../../../../shared/contracts/work-order.ts'
-import { sameWork } from './continuation.ts'
+import { sameSource, sameWork } from './continuation.ts'
 import { check, exact, id } from './schema.ts'
 import { hash } from './turns.ts'
 
@@ -57,7 +57,7 @@ export function reworkFields(d: Record<string, unknown>): Rework | undefined {
     return
   }
   check(
-    id(reworkOf) && reworkOf !== d.id && version(deliveryVersion) && d.origin === undefined &&
+    id(reworkOf) && reworkOf !== d.id && version(deliveryVersion) &&
       (includeDraft === undefined || (includeDraft === true && d.engine === 'model')),
     '请核对返工来源、交稿版本和旧稿授权。',
   )
@@ -117,7 +117,7 @@ export function checkDeliveries(tasks: WorkTask[], key: string, wasRemoved?: (id
     }
     if (!hasRework(task)) continue
     check(!task.parent && task.id === task.root && id(reworkOf) && !returned.has(reworkOf) &&
-      task.origin === undefined && task.continuedFrom === undefined && !feedbackIssue(task.feedback))
+      (!task.origin || task.origin.version) && task.continuedFrom === undefined && !feedbackIssue(task.feedback))
     returned.add(reworkOf)
     if (includeDraft === undefined) check(priorDraft === undefined)
     else check(includeDraft === true && task.engine === 'model' && validDraft(priorDraft))
@@ -126,7 +126,7 @@ export function checkDeliveries(tasks: WorkTask[], key: string, wasRemoved?: (id
     if (pos === undefined) check(!wasRemoved || wasRemoved(reworkOf))
     else {
       const previous = tasks[pos]
-      check(previous && pos < i && previous.review?.successor === task.id && sameWork(previous, task))
+      check(previous && pos < i && previous.review?.successor === task.id && sameWork(previous, task) && sameSource(previous, task))
       if (includeDraft) check(previous.result === priorDraft)
       if (task.engine === 'local') check(!materialIssue(previous, task.source))
     }

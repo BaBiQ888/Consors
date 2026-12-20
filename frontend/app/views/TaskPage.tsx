@@ -40,6 +40,11 @@ export function TaskPage({
           {t.state === 'done' && !former && (
             <Teaching key={t.id} c={c} t={t} change={mutate} open={staffPage} />
           )}
+          {t.state === 'done' && t.fileVersions?.at(-1)?.approved === false && (
+            <button className="secondary wide" onClick={() => open('reader')}>
+              查看待审文件 V{t.fileVersions.length} · 当前下载仍为已批准稿
+            </button>
+          )}
           <Receipt
             company={c}
             task={t}
