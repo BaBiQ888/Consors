@@ -9,7 +9,7 @@ full := $(wildcard scripts/develop.mjs)
 source := $(wildcard scripts/test-module.mjs)
 checks := check-harness check-delivery check-market check-aftercare check-workflow check-agents check-collaboration
 
-ifneq ($(word 2,$(filter test monitor-soak $(checks),$(MAKECMDGOALS))),)
+ifneq ($(word 2,$(filter test pg-test monitor-soak $(checks),$(MAKECMDGOALS))),)
 $(error 每次只运行一个模块的测试或验收，请分开执行)
 endif
 
@@ -47,6 +47,11 @@ ifneq ($(full),)
 		'  check-collaboration  协作'
 endif
 ifneq ($(source),)
+	@printf '%s\n' '本机 Docker 开发库 · 独立数据目录' \
+		'  dev-pg      启动 PostgreSQL、网页和 API（4499 / 4498）' \
+		'  pg-up       仅启动 PostgreSQL（127.0.0.1:55432）' \
+		'  pg-shell    进入开发库 psql' '  pg-test     单独运行存储模块的 PG 用例' \
+		'  pg-stop     停止开发库并保留卷'
 	@printf '%s\n' '源码维护 · 首次使用先执行 npm ci 和 make build' \
 		'  build       构建网页、后端及验收产物' '  check       静态检查和设计校验' \
 		'  test        单模块回归，如 make test FILE=tests/split.test.mjs PATTERN=端口冲突' \
@@ -88,6 +93,10 @@ $(checks):
 endif
 
 ifneq ($(source),)
+.PHONY: dev-pg pg-up pg-shell pg-test pg-stop
+dev-pg pg-up pg-shell pg-test pg-stop:
+	sh deploy/dev-postgres.sh $@
+
 .PHONY: build check test check-package pack monitor-soak
 monitor-soak:
 	node scripts/monitor-soak.mjs --seconds=2 --interval-ms=250 --inject

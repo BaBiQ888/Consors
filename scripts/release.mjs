@@ -92,6 +92,9 @@ const required = [
 const extra = [
   '.dockerignore',
   'deploy/compose.yaml',
+  'deploy/compose.dev.yaml',
+  'deploy/init-dev.sql',
+  'deploy/dev-postgres.sh',
   'deploy/Dockerfile',
   'deploy/init-database.sql',
   'deploy/start-station.sh',

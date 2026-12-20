@@ -57,6 +57,11 @@ test('维护入口 · 默认仅列出帮助，启动和专项验收映射到独�
   assert.notEqual(make('-n', '-j4', 'test', 'check-harness').status, 0)
   assert.notEqual(make('-n', 'check-harness', 'check-delivery').status, 0)
   assert.notEqual(make('-n', 'test', 'monitor-soak').status, 0)
+  assert.notEqual(make('-n', 'pg-test', 'test').status, 0)
+  for (const name of ['dev-pg', 'pg-up', 'pg-test', 'pg-shell', 'pg-stop']) {
+    assert.ok(help.stdout.includes('  ' + name + ' '))
+    assert.equal(make('-n', name).stdout.trim(), 'sh deploy/dev-postgres.sh ' + name)
+  }
 })
 
 test('维护入口 · 分包只列实际入口，文件和正则原样交给单模块校验器', optional, (t) => {
@@ -68,7 +73,7 @@ test('维护入口 · 分包只列实际入口，文件和正则原样交给单�
   writeFileSync(join(root, 'backend/dist/start.js'), '')
   const help = run().stdout
   assert.match(help, /backend/)
-  assert.doesNotMatch(help, /frontend|check-harness|test|dev/)
+  assert.doesNotMatch(help, /frontend|check-harness|test|dev|pg-up/)
   assert.notEqual(run('-n', 'frontend').status, 0)
   mkdirSync(join(root, 'scripts'))
   writeFileSync(

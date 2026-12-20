@@ -11,6 +11,7 @@
 
 - [启动层](../../backend/src/bootstrap/services.ts)读取[配置](../../backend/src/infrastructure/storage/config.ts)，[统一装配](../../backend/src/bootstrap/wiring.ts)创建员工、值班和组织服务。[本机工具](../../backend/src/modules/tools/local-adapters.ts)只把服务器已绑定的端点交给办公线程。
 - [连接池](../../backend/src/infrastructure/storage/postgres.ts)只在 PostgreSQL 路径动态加载固定版本的 pg。[运行组](../../backend/src/bootstrap/postgres-services.ts)把结构化请求交给[工作线程](../../backend/src/bootstrap/service-worker.ts)。[数据库接口](../../backend/src/infrastructure/storage/database.ts)只允许在工作线程等待 SQL。主线程处理 HTTP、异步 I/O 和结果转送，参数及结果仍有序列化开销。
+- [本机开发入口](../../deploy/dev-postgres.sh)按源码目录区分 Compose 项目与卷。[开发配置](../../deploy/compose.dev.yaml)只继承团队部署的数据库服务，绑定回环端口，复用应用角色与探针。[初始化](../../deploy/init-dev.sql)另建集成测试库。工作台沿用双进程入口，在独立工作目录运行，仅注入调试端口和本地数据库配置。启动失败即退出，普通工作台和团队部署保持原配置。
 - [员工存储](../../backend/src/modules/employees/adapters/postgres.ts)与[共享行仓库](../../backend/src/modules/employees/adapters/employee-rows.ts)保留原会话、记忆和工作状态。[值班存储](../../backend/src/modules/workforce/persistence/postgres.ts)与[分页查询](../../backend/src/modules/workforce/persistence/rows.ts)兼容预算、增量与团队排期。[站点数据](../../backend/src/modules/organization/persistence/schema.ts)保留账号、协作、租约和计费。[临时资源入口](../../backend/src/infrastructure/ports/index.ts)按已验证身份绑定[契约](../../backend/src/infrastructure/ports/contract.ts)和[本地实现](../../backend/src/infrastructure/ports/in-process.ts)。
 
 ## 数据与接口

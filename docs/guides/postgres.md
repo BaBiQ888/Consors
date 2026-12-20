@@ -2,6 +2,21 @@
 
 默认使用 SQLite。单机使用保留原配置即可。需要统一管理数据库时，可为工作台或独立同步站选用 PostgreSQL。每个域同一时间只允许一个 Consors 服务持有。独立同步站不执行本机员工任务。
 
+## 用 Docker 调试本机工作台
+
+仅适用于完整源码。准备本机 Docker、Compose v2（支持 `up --wait-timeout`）、OpenSSL、GNU Make 和 Node.js 22.13+。首次检出先执行 `npm ci` 和 `make build`，随后在仓库根目录执行 `make dev-pg`。数据库就绪后，宿主机启动 API（4498）和[调试工作台](http://127.0.0.1:4499/)。无需改动根目录的 `.env.local`。
+
+| 命令 | 用途 |
+| --- | --- |
+| `make pg-up` | 只启动开发库，监听 `127.0.0.1:55432`。数据库为 `consors`，角色为 `consors_app` |
+| `make pg-shell` | 进入容器中的 psql。工作台首次启动后执行 `\dn`，应能看到 `consors_cloud`、`consors_employees` 和 `consors_duty`。用 `\q` 退出 |
+| `make pg-test` | 在独立的 `consors_test` 库运行存储模块的两项 PG 集成用例。仅使用合成账号和工单，结束时清理随机测试 schema。确认通过 2 项且没有跳过 |
+| `make pg-stop` | 先用 Ctrl+C 退出工作台，再停数据库，保留卷和本机密码。下次仍用 `make dev-pg` |
+
+开发库从空卷开始，不自动导入 SQLite、模型配置或浏览器存档。左上角公司菜单选择“导入存档”，可试用源码中的 `docs/examples/M7-成长示例.json`。导入的公司属于当前浏览器，验证服务端写入请使用 `make pg-test`。调试工作目录为 `.consors/pg-dev/office`，仅使用合成材料。需要模型时单独配置测试连接。
+
+首次启动在 `.consors/pg-dev/secrets` 生成随机密码。请保管该目录，勿提交或分享。Compose 项目名取决于仓库绝对路径，移动目录会改变卷名。端口冲突、容器未就绪或密码缺失时先检查 Docker 上下文、端口和原密码文件，不要删除已有卷。要回到原工作台，停掉调试服务后执行 `make dev`。两边的数据不会自动合并。
+
 ## 新建 PostgreSQL 服务
 
 从源码或带有依赖清单的后端包运行 `npm ci --omit=dev --ignore-scripts`。源码开发若需要构建和测试，使用 `npm ci`。准备单独的空数据库和可连接、可创建 schema 的专用非超级用户，启用 PL/pgSQL。使用直接连接或会话级连接池。将下列配置放入本机 `.env.local`，只在服务器上填写自己的地址和密码文件。

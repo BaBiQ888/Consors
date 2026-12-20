@@ -1,0 +1,22 @@
+# Reuse the station's database image, restricted app role and readiness probe.
+# Only the development project publishes a database port to the host.
+services:
+  database:
+    extends:
+      file: compose.yaml
+      service: database
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ./init-dev.sql:/docker-entrypoint-initdb.d/20-dev.sql:ro
+    restart: "no"
+
+networks:
+  storage: {}
+volumes:
+  data: {}
+secrets:
+  consors_admin:
+    file: ../.consors/pg-dev/secrets/admin
+  consors_db:
+    file: ../.consors/pg-dev/secrets/database
