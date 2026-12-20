@@ -45,3 +45,4 @@
 | 各阶段交付了什么，有哪些限制 | [里程碑与功能入口](history/milestones.md) |
 | 哪次提交改了这个功能，相关文档在哪里 | [按主题查提交](history/commits.md) |
 | 具体测过什么，还有什么要验证 | [验收与待复验清单](acceptance/README.md) |
+| 员工聊天、交稿与验收有哪些体验问题 | [办公室跨入口实测](acceptance/office-usability.md) |
