@@ -37,3 +37,7 @@
 - [配置与运行组](../../tests/storage.test.mjs)覆盖拒绝隐式切换、工作线程、取消、关闭及请求上限。[数据库专项](../../tests/postgres.test.mjs)按单域筛选，覆盖事务回滚、版本迁移及[跨域导入](../../tests/transfer-storage.mjs)。[组织对照](../../tests/organization-postgres.test.mjs)、[值班增量](../../tests/ledger-performance.test.mjs)、[单一会话](../../tests/unified-sessions.test.mjs)和[记忆撤权](../../tests/memory-store.test.mjs)单独执行。
 - [资源契约](../../tests/resource-ports.test.mjs)验证拒绝越权、过期、替换、背压和释放。[部署检查](../../tests/team-deploy.test.mjs)覆盖 Compose 配置与健康探针。原生多进程锁、跨网络故障、长时间内存曲线和容器恢复另测。
 - 数据库失联时拒绝新请求，检查已发模型调用、租约和费用再重启。停服并封存两端数据和版本。按[回退步骤](../../docs/guides/postgres.md)对账后恢复同一时点的备份，重新执行撤权和遗忘，禁止将两边未合并的副本同时设为写入源。
+
+## 非默认端口与恢复
+
+[健康探针](../../deploy/health.mjs)与[独立站配置](../../backend/src/bootstrap/station-settings.ts)共用端口约定，默认 4400。命令行仅访问容器内回环地址，沿用原有 Host 检查。[部署测试](../../tests/team-deploy.test.mjs)在临时端口调用真实命令，另见[隔离复验](../../docs/acceptance/local-verification.md)。

@@ -42,8 +42,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - 验证边界。仅受控模型，不含真实供应商对证据的判断
 - [查看原始验收记录](../../docs/acceptance/M90-M90.md)
 
-### A148 记忆存储升级与迁移 · 部分验证
+### A148 记忆存储升级与迁移 · 本机通过
 
-- [x] 核对本机行为。[旧库升级](../../tests/memory-layers.test.mjs)和[恢复](../../tests/storage-migration.test.mjs)覆盖 SQLite 版本升级、失败回滚和目录保留。
-- [ ] 继续复验。原生 PostgreSQL 临时实例在 initdb 阶段被拒绝分配共享内存。需独立临时库运行员工域和跨库导入
+- [x] 核对本机行为。[旧库升级](../../tests/memory-layers.test.mjs)和[恢复](../../tests/storage-migration.test.mjs)覆盖 SQLite 版本升级、失败回滚和目录保留。[隔离复验](../../docs/acceptance/local-verification.md)运行原生 PostgreSQL 员工升级与跨库导入，核对分层、隔离及失败回滚。
+- 验证边界。使用 PostgreSQL 15.15 测试库，未测生产数据量
 - [查看原始验收记录](../../docs/acceptance/M90-M90.md)

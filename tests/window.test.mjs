@@ -14,7 +14,7 @@ const open = cmd('open', { confirmed: true, origin })
 const read = (ticket) => cmd('receive', { confirmed: true, ticket })
 const close = (ticket) => cmd('close', { confirmed: true, ticket })
 const text = '场次,余位\n上午,24\n下午,8'
-function driver() {
+function driver(onClose = () => {}) {
   const page = new EventEmitter()
   page.url = () => origin + '/events'
   page.goto = async (url) => assert.equal(url, origin + '/')
@@ -24,6 +24,7 @@ function driver() {
     closes = 0
   browser.close = async () => {
     closes++
+    await onClose()
     page.removeAllListeners()
     browser.removeAllListeners()
   }
@@ -68,6 +69,14 @@ function driver() {
   }
   return { handle, download, handlers, launches: () => launches, closes: () => closes }
 }
+
+test('M49 · 关闭专用窗口失败不确认成功，旧票据不能重用', async () => {
+  const d = driver(() => { throw Error('fixture') })
+  const { ticket } = await d.handle(open)
+  await assert.rejects(d.handle(close(ticket)), /无法确认专用窗口已关闭/)
+  await assert.rejects(d.handle(read(ticket)), /关闭/)
+  assert.equal(d.closes(), 1)
+})
 
 test('M49 · visible session requires a separate trusted site, explicit authorization and public DNS', async () => {
   const empty = createWindow({ env: { CONSORS_DYNAMIC_ORIGINS: origin } })
@@ -132,7 +141,9 @@ test('M49 → 50 · pagehide clears the trusted window and preview, a new window
       assert.equal(path, '/api/dynamic')
       const action = JSON.parse(opts.body)
       if (action.op === 'close') closeRequests.push(opts.keepalive)
-      return Response.json(await d.handle(action))
+      const result = await d.handle(action)
+      if (action.op === 'close' && closeRequests.length === 2) return Response.json({})
+      return Response.json(result)
     },
   })
   async function until(condition) {
@@ -172,8 +183,15 @@ test('M49 → 50 · pagehide clears the trusted window and preview, a new window
   await until(() => btn('读取最近下载的 CSV'))
   await d.download()
   await hit('读取最近下载的 CSV')
+  await hit('结束并清除会话')
+  await until(() => ui.d.querySelector('.m49-assisted').textContent.includes('无法确认专用窗口已关闭'))
+  assert.ok(!ui.d.querySelector('.m49-assisted pre') && !btn('转交已核对的 CSV'))
+  await hit('确认访问并打开窗口')
+  await until(() => btn('读取最近下载的 CSV'))
+  await d.download()
+  await hit('读取最近下载的 CSV')
   await hit('转交已核对的 CSV')
   await until(() => ui.d.querySelector('[aria-label="工作文件内容"]')?.value === text)
-  assert.equal(d.closes(), 2)
+  assert.equal(d.closes(), 3)
   assert.doesNotMatch(JSON.stringify(ui.state()), /example\.org|table\.csv/)
 })

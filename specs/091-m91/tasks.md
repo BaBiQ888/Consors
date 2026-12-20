@@ -25,8 +25,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - 验证边界。模拟驱动不代表原生数据库
 - [查看原始验收记录](../../docs/acceptance/M91-M91.md)
 
-### A150 原生争用与备份恢复 · 部分验证
+### A150 原生争用与备份恢复 · 本机通过
 
-- [x] 核对本机行为。[恢复演练](../../tests/postgres-recovery.test.mjs)已核对隔离门禁和 SQLite 两次重启的回执不重复。
-- [ ] 继续复验。原生 PostgreSQL 双进程争锁、断流、索引查询、备份还原与重启接管仍需独立实例
+- [x] 核对本机行为。[恢复演练](../../tests/postgres-recovery.test.mjs)已核对隔离门禁和 SQLite 两次重启的回执不重复。[隔离复验](../../docs/acceptance/local-verification.md)在原生 PostgreSQL 15.15 上核对双进程争锁、断流、索引、备份、恢复和重启后的单一未知回执。
+- 验证边界。仅单实例与可控网络中继，未做生产主备切换
 - [查看原始验收记录](../../docs/acceptance/M91-M91.md)

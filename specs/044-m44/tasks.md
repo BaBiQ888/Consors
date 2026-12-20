@@ -22,8 +22,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ## 逐项记录
 
-### A63 核对数字与运行程序 · 部分验证
+### A63 核对数字与运行程序 · 本机通过
 
-- [x] 核对本机行为。[automation.test.mjs](../../tests/automation.test.mjs) 仅传整数 24 与 8，本机 Python 和 Node.js 均得 32。[m44.test.mjs](../../tests/m44.test.mjs) 用受控 Docker 接口验证镜像、依赖、输入及单次凭证，软链启动自检遇到无效镜像会退出 1。
-- [ ] 继续复验。本机 Docker 守护进程无法连接，尚未实跑两种自定义容器
+- [x] 核对本机行为。[automation.test.mjs](../../tests/automation.test.mjs) 仅传整数 24 与 8，本机 Python 和 Node.js 均得 32。[m44.test.mjs](../../tests/m44.test.mjs) 用受控 Docker 接口验证镜像、依赖、输入及单次凭证，软链启动自检遇到无效镜像会退出 1。[隔离复验](../../docs/acceptance/local-verification.md)在禁网、只读的 Python 和 Node.js 容器核对中位数 120 和文件总计 420。
+- 验证边界。仅内置离线依赖，未测第三方包
 - [查看原始验收记录](../../docs/acceptance/M36-M47.md)

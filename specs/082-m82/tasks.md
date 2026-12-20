@@ -43,6 +43,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A124 时限、恢复和跨入口进度 · 部分验证
 
-- [x] 核对本机行为。[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。
-- [ ] 继续复验。真实供应商计费、原生 PostgreSQL 多进程故障和长期负载仍待验证
+- [x] 核对本机行为。[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。
+- [ ] 继续复验。该模块独有的在途故障仍需逐场景复验。邀请中断、真实计费与长期负载待测
 - [查看原始验收记录](../../docs/acceptance/M82-M82.md)

@@ -5,7 +5,7 @@ import { type Environment, exact, record } from './input.ts'
 import { randomBytes } from 'node:crypto'
 import { resolve4 } from 'node:dns/promises'
 import { isIPv4 } from 'node:net'
-import { denied, engine, origins, readDownload } from './browser.ts'
+import { closeBrowser, denied, engine, origins, readDownload } from './browser.ts'
 
 const ttl = 10 * 60 * 1000
 const maxBytes = 64 * 1024
@@ -16,7 +16,8 @@ interface WindowSession {
   csv?: string
   timer?: NodeJS.Timeout
   closed?: boolean
-  browser?: Browser
+  launch?: Promise<Browser>
+  closing?: Promise<boolean>
   download?: AbortController
 }
 type WindowOptions = {
@@ -60,14 +61,16 @@ class WindowService {
     this.#options = { env, lookup, load, lifetime }
   }
 
-  async #dispose(s: WindowSession) {
-    if (!s || s.closed) return
+  #dispose(s: WindowSession) {
+    if (s.closing) return s.closing
     s.closed = true
     s.download?.abort()
     clearTimeout(s.timer)
     s.csv = undefined
-    if (this.#live === s) this.#live = undefined
-    await s.browser?.close().catch(() => {})
+    s.closing = closeBrowser(s.launch).finally(() => {
+      if (this.#live === s) this.#live = undefined
+    })
+    return s.closing
   }
   async #open(s: WindowSession, signal?: AbortSignal) {
     const { lookup, load, env } = this.#options
@@ -76,7 +79,7 @@ class WindowService {
     check(ips.length && ips.every((ip) => isIPv4(ip) && !denied.check(ip)))
     const { chromium, path } = load(env)
     check(!s.closed)
-    const browser = await chromium.launch({
+    s.launch = chromium.launch({
       executablePath: path,
       headless: false,
       chromiumSandbox: true,
@@ -94,11 +97,8 @@ class WindowService {
         '--host-resolver-rules=MAP ' + domain + ' ' + ips[0] + ', MAP * ~NOTFOUND',
       ],
     })
-    if (s.closed || signal?.aborted) {
-      await browser.close()
-      throw Error()
-    }
-    s.browser = browser
+    const browser = await s.launch
+    check(!s.closed && !signal?.aborted)
     browser.on('disconnected', () => void this.#dispose(s))
     const context = await browser.newContext({
       permissions: [],
@@ -183,7 +183,7 @@ class WindowService {
         await this.#open(s, signal)
         return { ticket: s.ticket }
       } catch {
-        await this.#dispose(s)
+        check(await this.#dispose(s), '无法确认专用窗口已关闭，请本人核对。')
         throw Error('专用窗口未打开。请检查站点、公开网络、桌面环境和本机浏览器。')
       } finally {
         signal?.removeEventListener('abort', abort)
@@ -197,7 +197,7 @@ class WindowService {
     const s = this.#live
     check(s && !s.closed && data.ticket === s.ticket, '窗口已关闭或已超时，请重新打开。')
     if (data.op === 'close') {
-      await this.#dispose(s)
+      check(await this.#dispose(s), '无法确认专用窗口已关闭，请本人核对。')
       return { closed: true }
     }
     check(

@@ -147,6 +147,44 @@ test('M50 offline data reloads across tasks, denies invalid state and preserves 
   assert.equal(storage.getItem(key), JSON.stringify(raw))
 })
 
+test('M50 Docker · 重开后只传所选文件，产物入库且拒绝旧版本', {
+  skip: process.env.CONSORS_TEST_DOCKER !== '1' && '需要显式允许本机 Docker',
+  timeout: 30000,
+}, async (t) => {
+  const { send, directory } = await fixture(t)
+  await send(env(sum))
+  const script = m.starter('python', ['report.md'])
+  script.code = [
+    'from pathlib import Path',
+    'from consors_stats import summary',
+    'import json',
+    'sizes = [f.stat().st_size for f in Path("input").iterdir()]',
+    'Path("output/manifest.json").write_text(json.dumps(summary(sizes)))',
+  ].join('\n')
+  const program = { action: 'program', id: 'main', version: 1, run: 'preset', script }
+  await send(env(program))
+  const reopen = () => createWorkspace({ directory })(env(open))
+  const { page, head } = await reopen()
+  assert.deepEqual(page.program, script)
+  const run = createRuntime({ env: {} })
+  const job = s.task(page, page.program)
+  const plan = await run({ action: 'preview', job })
+  s.matchVersions(page.program, plan.packages)
+  const command = { action: 'run', job, token: plan.token, confirmed: true }
+  const { ok, files } = await run(command)
+  assert.equal(ok, true)
+  assert.deepEqual(files.map((file) => file.name), ['manifest.json'])
+  const { count, total } = JSON.parse(files[0].text)
+  assert.equal(count, 1)
+  assert.equal(total, Buffer.byteLength(s.summarize(csv)))
+  await assert.rejects(run(command), /失效/)
+  const save = env({ ...program, action: 'capture', version: head, files })
+  const saved = await send(save)
+  await assert.rejects(send(save), /版本|更新/)
+  assert.deepEqual(await reopen(), saved)
+  assert.ok(saved.page.files.some((file) => file.name === files[0].name && file.text === files[0].text))
+})
+
 test('M50 saved runtime pins package versions, stages selected files only and imports successful outputs atomically', async (t) => {
   const { send } = await fixture(t)
   const req = (cmd) => send(env(cmd))

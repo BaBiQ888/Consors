@@ -25,10 +25,10 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ## 逐项记录
 
-### A113 双库与迁移 · 部分验证
+### A113 双库与迁移 · 本机通过
 
-- [x] 核对本机行为。[三域数据库和迁移](../../tests/postgres.test.mjs)验证同一员工、记忆撤销、费用、权限和导入回滚。[服务](../../tests/storage.test.mjs)验证启动和错误语义。
-- [ ] 继续复验。SQLite 与嵌入式 PostgreSQL 已测，原生 PostgreSQL 独占锁、网络故障和跨进程恢复待测
+- [x] 核对本机行为。[三域数据库和迁移](../../tests/postgres.test.mjs)验证同一员工、记忆撤销、费用、权限和导入回滚。[服务](../../tests/storage.test.mjs)验证启动和错误语义。[隔离复验](../../docs/acceptance/local-verification.md)用 PostgreSQL 15.15 实跑四域、双进程争锁、断流和接管。
+- 验证边界。临时单实例，未测生产主备集群
 - [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)
 
 ### A114 资源接口与背压 · 本机通过
@@ -39,6 +39,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A115 部署与运行 · 部分验证
 
-- [x] 核对本机行为。[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。
-- [ ] 继续复验。Docker 守护进程未运行，容器启动、卷恢复、生产网络与长期压力待测
+- [x] 核对本机行为。[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。[隔离复验](../../docs/acceptance/local-verification.md)通过非默认端口启动独立站，核对探针、新目录备份还原、会话和存档版本。
+- [ ] 继续复验。临时绑定目录使用 PostgreSQL 15.15。指定 16.11 镜像、命名卷、生产网络和长期压力待测
 - [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)

@@ -1342,7 +1342,7 @@
       "title": "代码运行",
       "folder": "specs/044-m44/",
       "scope": "数字交叉核对、隔离程序与文件交付",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "frontend/app/Operations.tsx",
         "frontend/modules/tools/views/Recipes.tsx",
@@ -1481,7 +1481,7 @@
       "title": "动态浏览器",
       "folder": "specs/049-m49/",
       "scope": "动态站点、登录态、采集与文件交接",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "frontend/modules/tools/views/DynamicBrowserPanel.tsx",
         "frontend/modules/tools/views/DynamicBrowserWindow.tsx",
@@ -1494,7 +1494,8 @@
         "tests/window.test.mjs",
         "tests/gateway-layers.test.mjs",
         "tests/transport-layers.test.mjs",
-        "tests/storage-performance.test.mjs"
+        "tests/storage-performance.test.mjs",
+        "tests/chromium.test.mjs"
       ],
       "criteria": [
         "A68"
@@ -1512,7 +1513,7 @@
       "title": "持久工作区",
       "folder": "specs/050-m50/",
       "scope": "版本与隔离、依赖和产物复用",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "frontend/modules/platform/views/PersistentWorkspacePanel.tsx",
         "shared/contracts/handoff.ts",
@@ -2645,7 +2646,8 @@
         "backend/src/infrastructure/ports/in-process.ts",
         "backend/src/infrastructure/storage/sqlite-version.ts",
         "scripts/migrate-storage.mjs",
-        "scripts/storage-import.mjs"
+        "scripts/storage-import.mjs",
+        "backend/src/bootstrap/station-settings.ts"
       ],
       "tests": [
         "tests/storage.test.mjs",
@@ -3327,7 +3329,7 @@
       "title": "长期记忆分层、压缩、检索与遗忘",
       "folder": "specs/090-m90/",
       "scope": "本人分层目录、按需检索、保留来源的人工压缩与撤权",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "frontend/modules/employees/views/MemoryDesk.tsx",
         "frontend/modules/employees/views/MemoryLayers.tsx",
@@ -3380,7 +3382,7 @@
       "title": "原生 PostgreSQL、连接池与故障恢复",
       "folder": "specs/091-m91/",
       "scope": "限制连接、空闲探测、故障停写和恢复演练",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "backend/src/bootstrap/postgres-services.ts",
         "backend/src/infrastructure/storage/config.ts",
@@ -3558,7 +3560,7 @@
       "title": "浏览器自主操作、桌面控制与安全沙箱",
       "folder": "specs/096-m96/",
       "scope": "公开网页接管、受限桌面和隔离运算",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "frontend/modules/employees/views/HarnessDesk.tsx",
         "frontend/modules/employees/hooks/harnessClient.ts",
@@ -3573,7 +3575,8 @@
         "backend/src/modules/employees/application/scheduler.ts"
       ],
       "tests": [
-        "tests/m96.test.mjs"
+        "tests/m96.test.mjs",
+        "tests/chromium.test.mjs"
       ],
       "criteria": [
         "A162",
@@ -4295,9 +4298,9 @@
     "A63": {
       "file": "M36-M47.md",
       "id": "M44",
-      "state": "部分验证",
-      "proof": "[automation.test.mjs](../../tests/automation.test.mjs) 仅传整数 24 与 8，本机 Python 和 Node.js 均得 32。[m44.test.mjs](../../tests/m44.test.mjs) 用受控 Docker 接口验证镜像、依赖、输入及单次凭证，软链启动自检遇到无效镜像会退出 1。",
-      "gap": "本机 Docker 守护进程无法连接，尚未实跑两种自定义容器",
+      "state": "本机通过",
+      "proof": "[automation.test.mjs](../../tests/automation.test.mjs) 仅传整数 24 与 8，本机 Python 和 Node.js 均得 32。[m44.test.mjs](../../tests/m44.test.mjs) 用受控 Docker 接口验证镜像、依赖、输入及单次凭证，软链启动自检遇到无效镜像会退出 1。[隔离复验](../../docs/acceptance/local-verification.md)在禁网、只读的 Python 和 Node.js 容器核对中位数 120 和文件总计 420。",
+      "gap": "仅内置离线依赖，未测第三方包",
       "scenario": "核对数字与运行程序",
       "condition": "只将授权的整数列交给两个固定程序核算。自定义程序先核对语言、镜像、输入和依赖，单次授权后在本机容器执行"
     },
@@ -4340,18 +4343,18 @@
     "A68": {
       "file": "M48-M59.md",
       "id": "M49",
-      "state": "部分验证",
-      "proof": "[m49.test.mjs](../../tests/m49.test.mjs) 验证演练表单、刷新保留登录、CSV 上传下载与 30 行转交。[window.test.mjs](../../tests/window.test.mjs) 模拟专用窗口和整页离开，清除会话与预览后重新打开。",
-      "gap": "独立 Chrome 启动时 SIGABRT 退出，匿名动态站点和本人操作窗口待实测",
+      "state": "本机通过",
+      "proof": "[m49.test.mjs](../../tests/m49.test.mjs) 验证演练表单、刷新保留登录、CSV 上传下载与 30 行转交。[window.test.mjs](../../tests/window.test.mjs) 模拟专用窗口和整页离开，清除会话与预览后重新打开。[隔离复验](../../docs/acceptance/local-verification.md)用真实 Chrome 核对动态脚本、登录隔离、上传下载与专用可见窗口的单次读取。受控异常验证关闭失败提示。",
+      "gap": "合成页面，不含外部业务站点或真实登录",
       "scenario": "操作动态页面",
       "condition": "填表、点击、保留登录状态、上传与下载 CSV。区分内置演练、匿名动态页面和本人操作的专用窗口，退出后清除会话"
     },
     "A69": {
       "file": "M48-M59.md",
       "id": "M50",
-      "state": "部分验证",
-      "proof": "[m50.test.mjs](../../tests/m50.test.mjs) 验证 SQLite 重开与离线读回、恢复旧版、拒绝冲突和隔离公司。受控运行仅传选定输入并检查依赖版本。",
-      "gap": "本机无法连接 Docker 守护进程，独立容器待实跑",
+      "state": "本机通过",
+      "proof": "[m50.test.mjs](../../tests/m50.test.mjs) 验证 SQLite 重开与离线读回、恢复旧版、拒绝冲突和隔离公司。受控运行仅传选定输入并检查依赖版本。[隔离复验](../../docs/acceptance/local-verification.md)在工作区重开后用 Python 容器只读所选报告，核对字节数、回写、重放和版本冲突。",
+      "gap": "实际容器使用内置 1.0.0 统计依赖",
       "scenario": "跨任务使用同一工作区",
       "condition": "保存输入和产物，关页重开后可读回。可恢复历史版本、拒绝冲突写入，按授权在独立容器中使用选定文件和依赖"
     },
@@ -4422,8 +4425,8 @@
       "file": "M48-M59.md",
       "id": "M58",
       "state": "部分验证",
-      "proof": "[m58.test.mjs](../../tests/m58.test.mjs) 实际写入并读回 Word、Excel 和纯文本。拒绝覆盖、过期或重放，打开须另行确认，替身校验应用和路径。",
-      "gap": "Mac 原生应用启动、Office 编辑和排版",
+      "proof": "[m58.test.mjs](../../tests/m58.test.mjs) 实际写入并读回 Word、Excel 和纯文本。拒绝覆盖、过期或重放，打开须另行确认，替身校验应用和路径。[隔离复验](../../docs/acceptance/local-verification.md)用本机交付接口打开 Word 和 Excel 样例，拒绝重复授权，系统文本转换核对 Word 正文。",
+      "gap": "原生编辑接口超时，Word 与 Excel 编辑、分页和字体待确认",
       "scenario": "本机文稿交付",
       "condition": "导出可读的 Word、Excel 和文本文件。预览后单次授权写入，禁止覆盖，打开应用另行确认"
     },
@@ -4745,9 +4748,9 @@
     "A113": {
       "file": "M79.5-M79.5.md",
       "id": "M79.5",
-      "state": "部分验证",
-      "proof": "[三域数据库和迁移](../../tests/postgres.test.mjs)验证同一员工、记忆撤销、费用、权限和导入回滚。[服务](../../tests/storage.test.mjs)验证启动和错误语义。",
-      "gap": "SQLite 与嵌入式 PostgreSQL 已测，原生 PostgreSQL 独占锁、网络故障和跨进程恢复待测",
+      "state": "本机通过",
+      "proof": "[三域数据库和迁移](../../tests/postgres.test.mjs)验证同一员工、记忆撤销、费用、权限和导入回滚。[服务](../../tests/storage.test.mjs)验证启动和错误语义。[隔离复验](../../docs/acceptance/local-verification.md)用 PostgreSQL 15.15 实跑四域、双进程争锁、断流和接管。",
+      "gap": "临时单实例，未测生产主备集群",
       "scenario": "双库与迁移",
       "condition": "SQLite 保持默认，显式选择 PostgreSQL，工作台三域和独立站版本化建表。保留会话、记忆、额度和历史顺序，导入失败回滚并拒绝覆盖"
     },
@@ -4764,8 +4767,8 @@
       "file": "M79.5-M79.5.md",
       "id": "M79.5",
       "state": "部分验证",
-      "proof": "[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。",
-      "gap": "Docker 守护进程未运行，容器启动、卷恢复、生产网络与长期压力待测",
+      "proof": "[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。[隔离复验](../../docs/acceptance/local-verification.md)通过非默认端口启动独立站，核对探针、新目录备份还原、会话和存档版本。",
+      "gap": "临时绑定目录使用 PostgreSQL 15.15。指定 16.11 镜像、命名卷、生产网络和长期压力待测",
       "scenario": "部署与运行",
       "condition": "独立站容器与数据库隔离，探针不领取工作。执行站点与办公线程验证，检查连接上限、超时、恢复、内存与备份回退"
     },
@@ -4791,8 +4794,8 @@
       "file": "M80-M80.md",
       "id": "M80",
       "state": "部分验证",
-      "proof": "[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。",
-      "gap": "原生 PostgreSQL 多进程故障、真实外部工具和供应商账单待复验",
+      "proof": "[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
+      "gap": "该模块独有的在途故障仍需逐场景复验。真实外部工具和账单待核对",
       "scenario": "重放与恢复",
       "condition": "相同输入切换入口、重启后不重复发送、计费或追加事件。旧票据兼容，已发未知停下核对，验证两种存储和外部链路故障恢复"
     },
@@ -4818,8 +4821,8 @@
       "file": "M81-M81.md",
       "id": "M81",
       "state": "部分验证",
-      "proof": "[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。",
-      "gap": "原生 PostgreSQL 多进程故障、连续七天实跑和真实供应商对账仍待验证",
+      "proof": "[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
+      "gap": "该模块独有的在途故障仍需逐场景复验。七天跨日调度和实账待核对",
       "scenario": "周期授权和恢复",
       "condition": "次数、期限、试跑和实际发送受约束，暂停或撤销阻止新调用，未决不重发。核对双库恢复、跨日执行和真实外部计费"
     },
@@ -4845,8 +4848,8 @@
       "file": "M82-M82.md",
       "id": "M82",
       "state": "部分验证",
-      "proof": "[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。",
-      "gap": "真实供应商计费、原生 PostgreSQL 多进程故障和长期负载仍待验证",
+      "proof": "[回应期限](../../tests/invitation-deadlines.test.mjs)、[恢复](../../tests/invitation-journal.test.mjs)、[工作台](../../tests/invitation-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)覆盖过期、撤权、未知回执、重启、状态与存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
+      "gap": "该模块独有的在途故障仍需逐场景复验。邀请中断、真实计费与长期负载待测",
       "scenario": "时限、恢复和跨入口进度",
       "condition": "邀请超时、撤权、迟到回信及重启不重复执行或计费。已发未知回执由用户核账。原入口、员工后台和统一状态可追溯。验证双库恢复及真实供应商故障"
     },
@@ -4872,8 +4875,8 @@
       "file": "M83-M83.md",
       "id": "M83",
       "state": "部分验证",
-      "proof": "[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。",
-      "gap": "外部供应商实账、原生 PostgreSQL 多进程故障和长期资源占用另测",
+      "proof": "[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
+      "gap": "该模块独有的在途故障仍需逐场景复验。真实外部回执、账单及长期占用待测",
       "scenario": "外部操作与恢复",
       "condition": "每次外部操作单独核对参数、目的地与凭据。发送前和返回时复查。超时、撤权、目录冲突、输出截断与重启均可追溯。已发未知回执不重发，核对外部服务及双库恢复"
     },
@@ -4899,8 +4902,8 @@
       "file": "M84-M84.md",
       "id": "M84",
       "state": "部分验证",
-      "proof": "[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。",
-      "gap": "原生 PostgreSQL 多进程故障、长期堆占用、外部供应商实账未测",
+      "proof": "[完整性与风暴](../../tests/wake-integrity.test.mjs)、[协议切换](../../tests/runtime-parity.test.mjs)、[重启重放](../../tests/wake-replay.test.mjs)及[员工数据库](../../tests/employee-postgres.test.mjs)验证重复、过期、未知回执、撤权和回滚。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
+      "gap": "该模块独有的在途故障仍需逐场景复验。事件积压下的长期堆占用和实账待核对",
       "scenario": "重放与恢复",
       "condition": "按工作与订阅版本关联，重复或乱序事件不得追加决策和费用。重启、撤权、到期、积压和在途失联不导致越权重发，验证事件风暴、资源回收及双库一致性"
     },
@@ -4926,8 +4929,8 @@
       "file": "M85-M85.md",
       "id": "M85",
       "state": "部分验证",
-      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。",
-      "gap": "原生 PostgreSQL 故障切换、生产连接池和长期内存走势待实测",
+      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。",
+      "gap": "该模块独有的在途故障仍需逐场景复验。生产连接池、主备切换和长期内存走势待测",
       "scenario": "升级与故障恢复",
       "condition": "验证旧库升级、异常回滚、备份恢复、跨库迁移以及正文损坏时的拒绝行为。检查原生 PostgreSQL 故障恢复及长时间运行表现"
     },
@@ -5060,9 +5063,9 @@
     "A148": {
       "file": "M90-M90.md",
       "id": "M90",
-      "state": "部分验证",
-      "proof": "[旧库升级](../../tests/memory-layers.test.mjs)和[恢复](../../tests/storage-migration.test.mjs)覆盖 SQLite 版本升级、失败回滚和目录保留。",
-      "gap": "原生 PostgreSQL 临时实例在 initdb 阶段被拒绝分配共享内存。需独立临时库运行员工域和跨库导入",
+      "state": "本机通过",
+      "proof": "[旧库升级](../../tests/memory-layers.test.mjs)和[恢复](../../tests/storage-migration.test.mjs)覆盖 SQLite 版本升级、失败回滚和目录保留。[隔离复验](../../docs/acceptance/local-verification.md)运行原生 PostgreSQL 员工升级与跨库导入，核对分层、隔离及失败回滚。",
+      "gap": "使用 PostgreSQL 15.15 测试库，未测生产数据量",
       "scenario": "记忆存储升级与迁移",
       "condition": "SQLite 旧目录原位升级，保留原标识、权限版本、来源和索引，失败回滚。原生 PostgreSQL 复验员工库及跨库导入并检查独立性"
     },
@@ -5078,9 +5081,9 @@
     "A150": {
       "file": "M91-M91.md",
       "id": "M91",
-      "state": "部分验证",
-      "proof": "[恢复演练](../../tests/postgres-recovery.test.mjs)已核对隔离门禁和 SQLite 两次重启的回执不重复。",
-      "gap": "原生 PostgreSQL 双进程争锁、断流、索引查询、备份还原与重启接管仍需独立实例",
+      "state": "本机通过",
+      "proof": "[恢复演练](../../tests/postgres-recovery.test.mjs)已核对隔离门禁和 SQLite 两次重启的回执不重复。[隔离复验](../../docs/acceptance/local-verification.md)在原生 PostgreSQL 15.15 上核对双进程争锁、断流、索引、备份、恢复和重启后的单一未知回执。",
+      "gap": "仅单实例与可控网络中继，未做生产主备切换",
       "scenario": "原生争用与备份恢复",
       "condition": "两个进程不能同时获得同一员工域写入权，断流后核对锁、重启和还原的会话、索引、用量及未决回执不重复"
     },
@@ -5124,7 +5127,7 @@
       "file": "M93-M93.md",
       "id": "M93",
       "state": "部分验证",
-      "proof": "[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。",
+      "proof": "[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。[隔离复验](../../docs/acceptance/local-verification.md)短测 20 秒共 40 批，注入告警后恢复，sevenDays 为 false。",
       "gap": "尚无连续七天无缺口的完整数据和趋势复核",
       "scenario": "连续七天趋势",
       "condition": "在隔离环境获得七天连续采样，核对资源增长和告警变化，运行中止、时钟异常或缺采不得记作完整通过"
@@ -5186,27 +5189,27 @@
     "A162": {
       "file": "M96-M96.md",
       "id": "M96",
-      "state": "部分验证",
-      "proof": "[模块测试](../../tests/m96.test.mjs)通过受控域名和浏览器端口核对同源、敏感输入框交还本人、取消及撤权时清理。",
-      "gap": "真实 Chromium 登录接管尚待隔离实机复验",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/m96.test.mjs)通过受控域名和浏览器端口核对同源、敏感输入框交还本人、取消及撤权时清理。[隔离复验](../../docs/acceptance/local-verification.md)用真实 Chrome 执行合成脚本，遇口令框先断开浏览器再请求本人接管，未传递正文或票据。",
+      "gap": "仅合成登录页面，不执行真实登录",
       "scenario": "匿名浏览与人工接管",
       "condition": "逐次确认限定来源和路径，遇敏感步骤关闭匿名窗口并请求本人处理，实机核对登录接管"
     },
     "A163": {
       "file": "M96-M96.md",
       "id": "M96",
-      "state": "部分验证",
-      "proof": "[模块测试](../../tests/m96.test.mjs)通过临时目录核对文本隔离及同名保护，合成容器执行验证数字列、结果和清理请求。",
-      "gap": "未启动真实 Docker 或访达，尚待确认文件边界与容器回收",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/m96.test.mjs)通过临时目录核对文本隔离及同名保护，合成容器执行验证数字列、结果和清理请求。[隔离复验](../../docs/acceptance/local-verification.md)通过访达显示临时文件并拒绝覆盖，真实 Docker 只计算 10、23，返回 33 和 16.5 后无新增容器。",
+      "gap": "仅本机文本文件及内置统计依赖",
       "scenario": "桌面与容器隔离",
       "condition": "按工作单隔离文本文件，禁止自定宿主路径或注入命令，在受限容器核对计算结果与清理"
     },
     "A164": {
       "file": "M96-M96.md",
       "id": "M96",
-      "state": "部分验证",
-      "proof": "[模块测试](../../tests/m96.test.mjs)覆盖受控取消、撤权、超时和关闭失败。对应流程会清理资源或暂停，旧确认不能复用。",
-      "gap": "待实机中断后确认无浏览器进程、容器及资源残留",
+      "state": "本机通过",
+      "proof": "[模块测试](../../tests/m96.test.mjs)覆盖受控取消、撤权、超时和关闭失败。对应流程会清理资源或暂停，旧确认不能复用。[隔离复验](../../docs/acceptance/local-verification.md)验证启动中取消后 Chrome 主进程退出，可再次打开，运行中的 Docker 容器中止后已移除且票据不能重用。",
+      "gap": "撤权与超时通过受控驱动验证，未模拟宿主机掉电",
       "scenario": "取消、撤权与不明回执",
       "condition": "执行前复核，撤权、取消和超时释放资源。未知副作用暂停等待核对，不自动重发"
     },
@@ -5232,8 +5235,8 @@
       "file": "M97-M97.md",
       "id": "M97",
       "state": "部分验证",
-      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。",
-      "gap": "真实仓库、群聊及 Word 和 Excel 原生编辑、分页和字体待复验",
+      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。[隔离复验](../../docs/acceptance/local-verification.md)已在 Mac 调用 Word 和 Excel 打开样例，未确认原生编辑。",
+      "gap": "真实仓库、群聊与 Office 编辑、分页及字体仍需复验",
       "scenario": "仓库、群聊与办公交付",
       "condition": "仅限预设仓库和已确认群聊，核对 Word 与 Excel 下载内容并在原生应用验证编辑和排版"
     },

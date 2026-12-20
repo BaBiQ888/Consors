@@ -1,9 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { setImmediate as tick } from 'node:timers/promises'
+import { promisify } from 'node:util'
+import { setImmediate as tick, setTimeout as pause } from 'node:timers/promises'
 import { sandboxItems } from '../shared/dist/contracts/sandbox.js'
 import { createEmployeeSandbox } from '../backend/dist/modules/tools/sandbox.js'
 import { createDynamic } from '../backend/dist/modules/tools/browser.js'
@@ -141,6 +144,61 @@ test('A163 · 仅交付本次 UTF-8 文件，同名不覆盖，员工、客户�
   await assert.rejects(run(request(save, { ...args, name: '../host' })))
   await assert.rejects(run(request(save, { ...args, mode: 'open' })))
   assert.equal(launched.length, 4)
+})
+
+test('A163 · 访达显示本单文本，拒绝覆盖及越界路径', {
+  skip: process.env.CONSORS_TEST_FINDER !== '1' && '需要显式允许在 Mac 显示临时文件',
+}, async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'consors-reveal-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const run = createEmployeeSandbox({ desktop: createDesktop({ directory }) })
+  const args = { mode: 'reveal', name: '验收样例', text: '合计 33' }
+  const result = await run(request(save, args))
+  assert.equal(JSON.parse(result).name, '验收样例.txt')
+  assert.doesNotMatch(result, /nonce|folder|client|path/)
+  await assert.rejects(run(request(save, { ...args, text: '不可覆盖' })))
+  await assert.rejects(run(request(save, { ...args, name: '../other' })))
+})
+
+test('A163/A164 · Docker 实算后中断在运行的容器，回收后票据失效', {
+  skip: process.env.CONSORS_TEST_DOCKER !== '1' && '需要显式允许本机 Docker',
+  timeout: 45000,
+}, async (t) => {
+  const config = await mkdtemp(join(tmpdir(), 'consors-docker-'))
+  t.after(() => rm(config, { recursive: true, force: true }))
+  const socket = existsSync('/var/run/docker.sock') ? '/var/run/docker.sock' : join(homedir(), '.docker/run/docker.sock')
+  const list = async () => {
+    const { stdout } = await promisify(execFile)('docker', [
+      '--config', config, '--host', 'unix://' + socket, 'ps', '-a', '--filter', 'name=consors-m44-',
+      '--format', '{{.Names}} {{.State}}',
+    ], { timeout: 3000 })
+    return stdout.trim().split('\n').filter(Boolean)
+  }
+  const before = new Set((await list()).map((row) => row.split(' ')[0]))
+  const added = async () => (await list()).filter((row) => !before.has(row.split(' ')[0]))
+  const runtime = createRuntime({ env: {} })
+  const run = createEmployeeSandbox({ runtime })
+  const result = await run(request(stats, { values: [10, 23] }))
+  assert.deepEqual(JSON.parse(result), { count: 2, total: 33, median: 16.5 })
+  assert.deepEqual(await added(), [])
+
+  const job = { language: 'javascript', code: 'setTimeout(() => {}, 7000)', files: [], packages: [] }
+  const { token } = await runtime({ action: 'preview', job })
+  const command = { action: 'run', token, job, confirmed: true }
+  const stop = new AbortController()
+  const pending = assert.rejects(runtime(command, stop.signal), /停止/)
+  try {
+    const deadline = Date.now() + 5000
+    while (!(await added()).some((row) => row.endsWith(' running'))) {
+      assert.ok(Date.now() < deadline, '未观察到运行中的容器')
+      await pause(80)
+    }
+  } finally {
+    stop.abort()
+    await pending
+  }
+  assert.deepEqual(await added(), [])
+  await assert.rejects(runtime(command), /失效/)
 })
 
 test('A163/A164 · 隔离容器仅读数字列，拒绝错误回执，中止后按随机容器名清理', async () => {

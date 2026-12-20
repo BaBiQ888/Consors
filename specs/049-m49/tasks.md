@@ -19,11 +19,12 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [tests/transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
 - [tests/storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+- [tests/chromium.test.mjs](../../tests/chromium.test.mjs)
 
 ## 逐项记录
 
-### A68 操作动态页面 · 部分验证
+### A68 操作动态页面 · 本机通过
 
-- [x] 核对本机行为。[m49.test.mjs](../../tests/m49.test.mjs) 验证演练表单、刷新保留登录、CSV 上传下载与 30 行转交。[window.test.mjs](../../tests/window.test.mjs) 模拟专用窗口和整页离开，清除会话与预览后重新打开。
-- [ ] 继续复验。独立 Chrome 启动时 SIGABRT 退出，匿名动态站点和本人操作窗口待实测
+- [x] 核对本机行为。[m49.test.mjs](../../tests/m49.test.mjs) 验证演练表单、刷新保留登录、CSV 上传下载与 30 行转交。[window.test.mjs](../../tests/window.test.mjs) 模拟专用窗口和整页离开，清除会话与预览后重新打开。[隔离复验](../../docs/acceptance/local-verification.md)用真实 Chrome 核对动态脚本、登录隔离、上传下载与专用可见窗口的单次读取。受控异常验证关闭失败提示。
+- 验证边界。合成页面，不含外部业务站点或真实登录
 - [查看原始验收记录](../../docs/acceptance/M48-M59.md)

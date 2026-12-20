@@ -33,6 +33,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A167 仓库、群聊与办公交付 · 部分验证
 
-- [x] 核对本机行为。[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。
-- [ ] 继续复验。真实仓库、群聊及 Word 和 Excel 原生编辑、分页和字体待复验
+- [x] 核对本机行为。[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。[隔离复验](../../docs/acceptance/local-verification.md)已在 Mac 调用 Word 和 Excel 打开样例，未确认原生编辑。
+- [ ] 继续复验。真实仓库、群聊与 Office 编辑、分页及字体仍需复验
 - [查看原始验收记录](../../docs/acceptance/M97-M97.md)

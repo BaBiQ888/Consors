@@ -34,3 +34,5 @@
 按客户端与公司隔离内容，版本通过复合外键引用工作区和文件。只加载所选版本正文。迁移失败回滚，清理最后一个引用时回收内容。
 
 [实现](../../backend/src/modules/tools/workspace-store.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+
+[工作区测试](../../tests/m50.test.mjs)可选择本机 Docker 路径。重开后重新核对依赖，从报告字节数验证所选输入，回写仍使用版本检查。见[复验记录](../../docs/acceptance/local-verification.md)。

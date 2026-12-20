@@ -80,3 +80,7 @@ docker compose -f deploy/compose.yaml up --build --wait station
 ## 验证范围
 
 使用 `make test FILE=tests/team-deploy.test.mjs` 校验构建清单、Compose 解析和隔离服务的 HTTP 探针。缺少 Compose v2 时解析用例跳过。镜像拉取、Linux 构建、容器权限、卷恢复和外部 HTTPS 需要在对应的部署环境另验。
+
+## 自定义同步站端口
+
+默认端口为 4400。如需改用其他空闲端口，同时修改站点的 `CONSORS_CLOUD_PORT` 和回环端口映射，容器内外保持一致。重新构建站点镜像。健康探针读取容器内配置，端口超出 1024 至 65535 时检查失败。见[隔离恢复记录](../acceptance/local-verification.md)。

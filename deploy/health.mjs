@@ -38,6 +38,8 @@ export function probe(port, origin) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const ok = await probe(4400, process.env.CONSORS_CLOUD_ORIGIN)
+  const port = Number(process.env.CONSORS_CLOUD_PORT || 4400)
+  const ok = Number.isInteger(port) && port >= 1024 && port <= 65535 &&
+    await probe(port, process.env.CONSORS_CLOUD_ORIGIN)
   process.exitCode = ok ? 0 : 1
 }

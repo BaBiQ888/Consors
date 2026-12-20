@@ -44,6 +44,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A118 重放与恢复 · 部分验证
 
-- [x] 核对本机行为。[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。
-- [ ] 继续复验。原生 PostgreSQL 多进程故障、真实外部工具和供应商账单待复验
+- [x] 核对本机行为。[回环对照](../../tests/runtime-parity.test.mjs)验证同一工作在两种协议和重启后的事件、费用与会话。[进程恢复](../../tests/m72.test.mjs)与[数据库](../../tests/postgres.test.mjs)另验未决调用和存储。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。
+- [ ] 继续复验。该模块独有的在途故障仍需逐场景复验。真实外部工具和账单待核对
 - [查看原始验收记录](../../docs/acceptance/M80-M80.md)

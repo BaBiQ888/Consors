@@ -44,6 +44,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A127 外部操作与恢复 · 部分验证
 
-- [x] 核对本机行为。[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。
-- [ ] 继续复验。外部供应商实账、原生 PostgreSQL 多进程故障和长期资源占用另测
+- [x] 核对本机行为。[传输层](../../tests/tool-transport.test.mjs)、[回环调用](../../tests/m69.test.mjs)、[审批明细](../../tests/tool-desk.test.mjs)和[数据库](../../tests/postgres.test.mjs)验证凭据、逐次审批、超时、截断、迟到回执和重启。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。
+- [ ] 继续复验。该模块独有的在途故障仍需逐场景复验。真实外部回执、账单及长期占用待测
 - [查看原始验收记录](../../docs/acceptance/M83-M83.md)

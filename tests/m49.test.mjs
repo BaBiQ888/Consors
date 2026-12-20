@@ -281,6 +281,32 @@ test('M49 · dynamic site loads via the pinned GET relay, no cookies, cross-orig
   assert.equal(log.length, 1)
   await run({ action: 'close', session: page.session, confirmed: true })
 })
+test('M49 · 启动时取消要等浏览器关闭，关闭失败不能回报已关闭', async () => {
+  const launch = Promise.withResolvers()
+  const closed = Promise.withResolvers()
+  const run = createDynamic({ load: () => ({ chromium: { launch: () => launch.promise } }) })
+  const controller = new AbortController()
+  let finished = false, closes = 0
+  const pending = run(open, controller.signal).finally(() => { finished = true })
+  const result = assert.rejects(pending, /停止/)
+  controller.abort()
+  await sleep(0)
+  assert.equal(finished, false)
+  launch.resolve({ close: () => { closes++; return closed.promise } })
+  await sleep(0)
+  assert.equal(finished, false)
+  assert.equal(closes, 1)
+  closed.resolve()
+  await result
+  assert.equal(closes, 1)
+
+  const fail = createDynamic({ load: () => ({ chromium: { launch: async () => ({
+    newContext: async () => { throw Error('fixture') },
+    close: async () => { throw Error('fixture') },
+  }) } }) })
+  await assert.rejects(fail(open), /无法确认浏览器已关闭/)
+})
+
 test('M49 · cancellations and idle expiry release isolated resources without exposing launch logs', async () => {
   const { load, state } = transport()
   const run = createDynamic({ load, ttl: 35 })

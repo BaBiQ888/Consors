@@ -47,6 +47,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A121 周期授权和恢复 · 部分验证
 
-- [x] 核对本机行为。[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。
-- [ ] 继续复验。原生 PostgreSQL 多进程故障、连续七天实跑和真实供应商对账仍待验证
+- [x] 核对本机行为。[计划](../../tests/entry-schedule.test.mjs)、[面板](../../tests/entry-team.test.mjs)与[数据库](../../tests/postgres.test.mjs)覆盖授权次数、停止、未决回执、重启、跨页和私有检查点。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。
+- [ ] 继续复验。该模块独有的在途故障仍需逐场景复验。七天跨日调度和实账待核对
 - [查看原始验收记录](../../docs/acceptance/M81-M81.md)

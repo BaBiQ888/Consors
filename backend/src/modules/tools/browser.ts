@@ -48,7 +48,7 @@ interface Session {
   stopped?: boolean
   controls?: Control[]
   address?: string
-  browser?: Browser
+  launch?: Promise<Browser>
   page?: BrowserPage
 }
 
@@ -506,6 +506,18 @@ function validate(cmd: unknown): asserts cmd is BrowserCommand {
     ) && exact(cmd, fields),
   )
 }
+// A rejected launch has no browser handle. A rejected close is an unknown outcome.
+export async function closeBrowser(launch?: Promise<Browser>): Promise<boolean> {
+  const browser = await launch?.catch(() => undefined)
+  if (!browser) return true
+  try {
+    await browser.close()
+    return true
+  } catch {
+    return false
+  }
+}
+
 class DynamicBrowserService {
   readonly #sessions = new Map<string, Session>()
   readonly #options: Required<DynamicOptions>
@@ -521,11 +533,16 @@ class DynamicBrowserService {
   async #dispose(s: Session) {
     if (!s.stopped) {
       s.stopped = true
-      this.#active--
       clearTimeout(s.timer)
       if (s.ticket) this.#sessions.delete(s.ticket)
       s.lifecycle.abort()
-      if (s.browser) return s.browser.close().then(() => true, () => false)
+      // Cancellation may win the race while Playwright still starts a process.
+      // Keep its slot until launch and disposal have both settled.
+      try {
+        return await closeBrowser(s.launch)
+      } finally {
+        this.#active--
+      }
     }
     return true
   }
@@ -541,7 +558,7 @@ class DynamicBrowserService {
     )
     let browser: Browser
     try {
-      browser = await chromium.launch({
+      s.launch = chromium.launch({
         executablePath: path,
         headless: true,
         chromiumSandbox: true,
@@ -555,15 +572,12 @@ class DynamicBrowserService {
           '--proxy-bypass-list=<-loopback>',
         ],
       })
+      browser = await s.launch
     } catch {
       throw new Problem('Chromium 启动失败。请检查本机浏览器路径和执行权限，或切换本页演练。')
     }
-    if (signal.aborted || s.stopped) {
-      await browser.close()
-      throw Error()
-    }
-    s.browser = browser
-    const ctx = await s.browser.newContext({
+    if (signal.aborted || s.stopped) throw Error()
+    const ctx = await browser.newContext({
       serviceWorkers: 'block',
       acceptDownloads: s.site === 'demo',
       permissions: [],
@@ -644,7 +658,7 @@ class DynamicBrowserService {
       s.timer.unref()
       return { ...view, session: s.ticket }
     } catch (e) {
-      await this.#dispose(s)
+      ensure(await this.#dispose(s), '无法确认浏览器已关闭，请本人核对。')
       throw e instanceof Problem
         ? e
         : new Problem('浏览器未能完成操作，已关闭会话。请检查浏览器环境与站点后重新打开。')

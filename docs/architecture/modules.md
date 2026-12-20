@@ -582,7 +582,7 @@
 | [backend/src/bootstrap/postgres-services.ts](../../backend/src/bootstrap/postgres-services.ts) | 9 / 1 | [M79.5](../../specs/079-m79.5/plan.md)、[M86](../../specs/086-m86/plan.md)、[M91](../../specs/091-m91/plan.md)、[M93](../../specs/093-m93/plan.md)、[M98](../../specs/098-m98/plan.md) |
 | [backend/src/bootstrap/service-worker.ts](../../backend/src/bootstrap/service-worker.ts) | 7 / 0 | [M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/src/bootstrap/services.ts](../../backend/src/bootstrap/services.ts) | 12 / 1 | [M72](../../specs/072-m72/plan.md)、[M79.5](../../specs/079-m79.5/plan.md)、[M80](../../specs/080-m80/plan.md)、[M86](../../specs/086-m86/plan.md)、[M100](../../specs/100-m100/plan.md) |
-| [backend/src/bootstrap/station-settings.ts](../../backend/src/bootstrap/station-settings.ts) | 3 / 1 | [M31](../../specs/031-m31/plan.md) |
+| [backend/src/bootstrap/station-settings.ts](../../backend/src/bootstrap/station-settings.ts) | 3 / 1 | [M31](../../specs/031-m31/plan.md)、[M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/src/bootstrap/wiring.ts](../../backend/src/bootstrap/wiring.ts) | 9 / 2 | [M68](../../specs/068-m68/plan.md)、[M79.5](../../specs/079-m79.5/plan.md)、[M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md)、[M92](../../specs/092-m92/plan.md)、[M93](../../specs/093-m93/plan.md) |
 | [backend/src/bootstrap/worker-protocol.ts](../../backend/src/bootstrap/worker-protocol.ts) | 4 / 2 | [M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/src/generation.ts](../../backend/src/generation.ts) | 4 / 4 | [M33](../../specs/033-m33/plan.md) |

@@ -21,8 +21,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ## 逐项记录
 
-### A69 跨任务使用同一工作区 · 部分验证
+### A69 跨任务使用同一工作区 · 本机通过
 
-- [x] 核对本机行为。[m50.test.mjs](../../tests/m50.test.mjs) 验证 SQLite 重开与离线读回、恢复旧版、拒绝冲突和隔离公司。受控运行仅传选定输入并检查依赖版本。
-- [ ] 继续复验。本机无法连接 Docker 守护进程，独立容器待实跑
+- [x] 核对本机行为。[m50.test.mjs](../../tests/m50.test.mjs) 验证 SQLite 重开与离线读回、恢复旧版、拒绝冲突和隔离公司。受控运行仅传选定输入并检查依赖版本。[隔离复验](../../docs/acceptance/local-verification.md)在工作区重开后用 Python 容器只读所选报告，核对字节数、回写、重放和版本冲突。
+- 验证边界。实际容器使用内置 1.0.0 统计依赖
 - [查看原始验收记录](../../docs/acceptance/M48-M59.md)

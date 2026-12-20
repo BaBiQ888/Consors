@@ -39,6 +39,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A133 升级与故障恢复 · 部分验证
 
-- [x] 核对本机行为。[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。
-- [ ] 继续复验。原生 PostgreSQL 故障切换、生产连接池和长期内存走势待实测
+- [x] 核对本机行为。[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。
+- [ ] 继续复验。该模块独有的在途故障仍需逐场景复验。生产连接池、主备切换和长期内存走势待测
 - [查看原始验收记录](../../docs/acceptance/M85-M85.md)

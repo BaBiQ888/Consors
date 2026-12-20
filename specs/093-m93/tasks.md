@@ -35,6 +35,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A155 连续七天趋势 · 部分验证
 
-- [x] 核对本机行为。[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。
+- [x] 核对本机行为。[连续观测脚本](../../scripts/monitor-soak.mjs)已完成短测和七天配置中止清理验证。[隔离复验](../../docs/acceptance/local-verification.md)短测 20 秒共 40 批，注入告警后恢复，sevenDays 为 false。
 - [ ] 继续复验。尚无连续七天无缺口的完整数据和趋势复核
 - [查看原始验收记录](../../docs/acceptance/M93-M93.md)

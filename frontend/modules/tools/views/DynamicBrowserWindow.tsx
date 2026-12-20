@@ -9,7 +9,7 @@ function closeWindow(ticket: string) {
   return post49(
     { action: 'window', op: 'close', confirmed: true, ticket },
     AbortSignal.timeout(6000),
-  ).catch(() => {})
+  ).then((result) => result.closed === true, () => false)
 }
 
 export default function M49Window({
@@ -61,11 +61,12 @@ export default function M49Window({
     wait(true)
     try {
       if (op === 'close') {
-        await closeWindow(ticket.current)
+        const closed = await closeWindow(ticket.current)
         if (ctl.signal.aborted) return
         ticket.current = ''
         preview('')
         show(false)
+        if (!closed) throw Error('无法确认专用窗口已关闭，请本人核对。')
         record('结束专用窗口')
         return
       }

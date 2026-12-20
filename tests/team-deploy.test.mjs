@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { promisify } from 'node:util'
+import { execFile, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -127,6 +128,12 @@ test('独立同步站 · 小请求健康探针区分真实节点拒绝、Host �
   await once(server, 'listening')
   const { port } = server.address()
   assert.equal(await probe(port, origin), true)
+  const runProbe = (value) => promisify(execFile)(process.execPath, ['deploy/health.mjs'], {
+    env: { CONSORS_CLOUD_PORT: value, CONSORS_CLOUD_ORIGIN: origin },
+    timeout: 5000,
+  })
+  await runProbe(String(port))
+  await assert.rejects(runProbe('65536'), { code: 1 })
   assert.equal(await probe(port, ''), false)
   hub.close()
   closed = true

@@ -30,3 +30,7 @@
 浏览器下载由单次操作持有读流。替换或关闭时取消旧流并核对结果归属，避免旧内容滞留或覆盖当前下载。
 
 [实现](../../backend/src/modules/tools/browser.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
+
+## 关闭与中断
+
+[匿名浏览器](../../backend/src/modules/tools/browser.ts)与[专用窗口](../../backend/src/modules/tools/window.ts)持有启动中的 Promise，等待启动结算后关闭，清理期间保留并发名额。专用窗口的关闭、断开和超时共用清理结果。[操作面板](../../frontend/modules/tools/views/DynamicBrowserWindow.tsx)无论回执如何都丢弃本轮票据与预览，仅在明确关闭后记录成功。用[浏览器实测](../../tests/chromium.test.mjs)核对关闭、进程退出和下载，用[窗口测试](../../tests/window.test.mjs)核对异常回执。
