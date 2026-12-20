@@ -8,6 +8,8 @@ const { auditPrompt } = await load('shared/domain/knowledge/audit.ts')
 const { exampleGoal } = await load('shared/domain/collaboration/teamwork.ts')
 
 export async function fillProject(ui) {
+  if (ui.d.querySelector('[aria-label="项目类型"]'))
+    await ui.click('首发文章模板', '[aria-label="项目类型"] button')
   await ui.fill('[aria-label="项目标题"]', sampleTitle)
   await ui.fill('[aria-label="项目目标"]', sampleGoal)
   await ui.fill('[aria-label="项目资料"]', sampleMaterial)

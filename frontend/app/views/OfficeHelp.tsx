@@ -39,7 +39,7 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         </p>
         <p>
           <MessagesSquare />
-          点击“会议”，新建协作项目。秘书召集选题会，你可以在群聊中点名、要求反驳、拍板，最后打开项目文件验收。
+          在“会议”或“项目”里新建协作项目，交代目标，选择负责人。核对权限后再派工。需要正文和封面时，选择“首发文章模板”召开选题会。
         </p>
         <p>
           <Building2 />
@@ -47,7 +47,7 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         </p>
         <p>
           <MousePointer2 />
-          悬停在员工头上，从“更多操作”选择“私聊交付”。填入工作要求和资料，确认授权后发送，打开交付稿编辑或下载。
+          悬停在员工头上选择“交代工作”。填写目标和资料，核对派工后授权。验收后可另存、打开或下载文件。
         </p>
         <p>
           <Move />

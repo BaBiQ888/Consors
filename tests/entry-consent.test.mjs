@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { api } from '../shared/dist/contracts/api.js'
 import { renderPage } from '../shared/dist/contracts/session.js'
+import { load } from './load.mjs'
 
 const bundle = await build({
   stdin: {
@@ -187,6 +188,42 @@ test('M81 原入口只授权负责人，不带材料、记忆、工具和其他�
   assert.deepEqual(u.submitted, [cmd.id])
   assert.equal(u.w.sessionStorage.length, 0)
   assert.equal(u.w.localStorage.getItem('consors:harness:v1:studio'), '1')
+})
+
+test('M81 内置文字工具按员工勾选，撤权清空本单选择，网页工具和其他公司权限不带入', async (t) => {
+  const { localCatalog } = await load('shared/domain/tools/skills.ts')
+  const c = company()
+  c.m14.installed = localCatalog.map((item) => ({
+    item, issuer: item.id === 'mask' ? 'other' : c.id, owners: ['a', 'b'],
+  }))
+  c.staff[1].agent = { model: '', system: '', tools: ['draft_markdown'] }
+  const u = await screen(t, { props: { c } })
+  await u.ready()
+  const actions = () => u.find('会议行动清单授权给林')
+  assert.ok(actions().closest('details').open)
+  assert.equal(actions().checked, false)
+  assert.equal(u.find('网页正文授权给林'), null)
+  assert.equal(u.find('文档脱敏授权给林'), null)
+  await u.click(u.find('允许何参与本单'))
+  await u.ready()
+  assert.equal(u.find('会议行动清单授权给何'), null)
+  assert.ok(u.find('表格排版授权给何'))
+  await u.click(actions())
+  await u.confirm()
+  const revoked = structuredClone(c)
+  revoked.m14.installed.find((v) => v.item.id === 'actions').owners = []
+  await u.render({ ...u.props, c: revoked })
+  assert.equal(actions(), null)
+  assert.equal(u.checkbox().checked, false)
+  await u.render(u.props)
+  assert.equal(actions().checked, false)
+  await u.click(actions())
+  await u.confirm()
+  await u.submit()
+  const { grants } = u.requests.find((r) => r.op === 'submit')
+  assert.deepEqual(grants, [{
+    kind: 'local', id: 'local:actions', item: localCatalog.find((item) => item.id === 'actions'), owners: ['a'],
+  }])
 })
 
 test('M81 明确选择参与人、资料和每位员工的工具，变更工作版本清除授权', async (t) => {

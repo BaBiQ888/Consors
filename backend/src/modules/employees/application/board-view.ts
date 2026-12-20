@@ -19,7 +19,7 @@ type PublicCall = Pick<ToolCall, 'id' | 'name' | 'args'> & {
 export type PublicTask = Omit<WorkTask,
   | 'grants' | 'pins' | 'fingerprint' | 'receipts' | 'experience' | 'memories' | 'pending'
   | 'priorDraft' | 'draftRead' | 'memoryIndex' | 'reworkSeal' | 'wake' | 'waitCount'
-  | 'openVersion' | 'source'
+  | 'openVersion' | 'outcomeVersion' | 'source'
 > & {
   source?: string
   wake?: PublicWake

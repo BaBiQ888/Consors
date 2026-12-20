@@ -1,3 +1,4 @@
+import { supportsEntryFeedback } from '../../modules/platform/application/workspace'
 import { type Assignment } from '../../modules/employees/views/Delivery'
 import { type Company, type Task, log, transition } from '../../../shared/domain/office/model'
 import { type Launch } from '../../modules/projects/views/ProjectForms'
@@ -52,7 +53,7 @@ export function useAssignments({
   const [suggestion, setSuggestion] = useState<Task>()
   const [retryId, setRetryId] = useState('')
   function startProject() {
-    if (live) enterProject(live.id)
+    if (live && !supportsEntryFeedback()) enterProject(live.id)
     else open('proposal')
   }
   function createProject(commit: (x: Company) => Project) {

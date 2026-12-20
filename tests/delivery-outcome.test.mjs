@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { deliveryIssue } from '../backend/dist/modules/employees/domain/decision.js'
+import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
+
+const origin = { kind: 'private', id: 'lin', version: 'd'.repeat(64) }
+const submit = (id) => ({
+  op: 'submit', engine: 'model', approved: true, owner: 'lin', id, origin,
+  limit: 4, goal: '按要求完成报名工作', source: '周五报名。', grants: [],
+  employees: people.slice(0, 1),
+  routes: [{ owner: 'lin', alias: settings.model, model: settings.model,
+    destination: new URL(settings.endpoint).origin }],
+})
+
+function office(t, decide) {
+  const requests = []
+  const f = fixture(t, async (_, { body }) => {
+    const request = JSON.parse(body)
+    requests.push(request)
+    return decide(JSON.parse(request.messages.at(-1).content), request)
+  })
+  f.ledger({ action: 'limit', target: '', calls: 16, usd: null })
+  async function wait(id) {
+    const matches = (task) => task.id === id && ['done', 'help'].includes(task.phase)
+    return (await f.read((tasks) => tasks.some(matches))).tasks.find(matches)
+  }
+  async function run(id) {
+    await f.request(submit(id))
+    return wait(id)
+  }
+  return { ...f, run, wait, requests }
+}
+
+const note = '请先为本单开通指定技能。'
+const plain = () => Response.json({
+  choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: note } }],
+  usage: { prompt_tokens: 7, completion_tokens: 4 },
+})
+const untyped = () => call('finish', { text: note, outcome: undefined })
+
+test('M71 新入口只把明确完成的成果送验收，阻塞、缺失类型和纯文本保留说明且不重试', async (t) => {
+  const answers = [
+    plain,
+    untyped,
+    () => call('finish', { outcome: 'blocked', text: note }),
+    () => call('finish', { outcome: 'tool', text: note }),
+    () => call('help', { text: note }),
+    () => call('finish', { outcome: 'draft', text: '海报句子：无法到场也可以线上报名。' }),
+  ]
+  const f = office(t, () => answers.shift()())
+  await assert.rejects(f.request({ ...submit('forged'), outcomeVersion: 0 }))
+  for (const id of ['plain', 'missing', 'blocked', 'empty', 'help']) {
+    const task = await f.run(id)
+    assert.equal(task.phase, 'help')
+    assert.ok(task.result.includes(note))
+    assert.equal(task.history.at(-1).type, 'help')
+    assert.equal(task.deliveryVersion, undefined)
+    assert.equal(task.attempts, 1)
+    assert.deepEqual(task.usage, { input: 7, output: 4, unknown: 0 })
+  }
+  const draft = await f.run('draft')
+  assert.equal(draft.phase, 'done')
+  assert.ok(draft.deliveryVersion)
+  assert.equal(draft.outcomeVersion, undefined)
+  const finish = f.requests[0].tools.find((t) => t.function.name === 'finish').function
+  assert.ok(finish.parameters.required.includes('outcome'))
+  assert.equal(f.ledger().totals.used, 6)
+})
+
+test('M71 指定工具须在本项成功执行，其他工作单和其他工具的证据不能代替', async (t) => {
+  let named = ['read_source'], read = true
+  const f = office(t, ({ history }) => {
+    if (read && !history.length) return call('read_source')
+    return call('finish', { outcome: 'tool', toolNames: named, text: '周五报名。' })
+  })
+  const done = await f.run('source')
+  assert.equal(done.phase, 'done')
+  assert.ok(done.deliveryVersion)
+  read = false
+  assert.equal((await f.run('other_order')).phase, 'help')
+  read = true
+  named = ['read_source', 'local_actions_0123456789abcdef']
+  const blocked = await f.run('absent')
+  assert.equal(blocked.phase, 'help')
+  assert.match(blocked.result, /缺少指定工具/)
+  assert.equal(blocked.deliveryVersion, undefined)
+  assert.equal(done.session, blocked.session)
+  assert.equal(f.ledger().totals.used, 5)
+})
+
+test('M71 最新一次失败、截断、审批中、版本变化和撤权均不能作为工具交付依据', () => {
+  const name = 'local_actions_0123456789abcdef'
+  const contract = { family: 'builtin', version: '1', risk: 'read', approval: 'none' }
+  const tools = [{ name, contract }]
+  const tool = { name, type: 'tool', call: 'evidence', text: 'ok',
+    audit: { ...contract, code: 'OK', bytes: 2, truncated: false } }
+  assert.equal(deliveryIssue([name], [tool], tools), undefined)
+  assert.ok(deliveryIssue([name], [], tools))
+  assert.ok(deliveryIssue([name], [tool], []))
+  for (const last of [
+    { ...tool, type: 'approval' },
+    { ...tool, type: 'error' },
+    { ...tool, audit: undefined },
+    { ...tool, audit: { ...tool.audit, truncated: true } },
+    { ...tool, audit: { ...tool.audit, version: '2' } },
+  ]) assert.ok(deliveryIssue([name], [tool, last], tools))
+})
+
+test('M71 升级前排队单沿用原协议，重启后新订单继续要求声明结果', async (t) => {
+  const f = office(t, plain)
+  // The scheduler enters its first lane on setImmediate. Save queued work
+  // before it starts and reproduce a stored order predating outcomeVersion.
+  await f.request(submit('older'))
+  await f.request(submit('newer'))
+  f.close()
+  const db = open72(f.path)
+  try {
+    const state = db.read(key)
+    assert.ok(state.tasks.every((task) => task.phase === 'queued' && task.outcomeVersion === 1))
+    delete state.tasks.find((q) => q.id === 'older').outcomeVersion
+    db.write(key, state)
+  } finally {
+    db.close()
+    f.open()
+  }
+  assert.equal((await f.wait('older')).phase, 'done')
+  assert.equal((await f.wait('newer')).phase, 'help')
+  assert.equal(f.ledger().totals.used, 2)
+})

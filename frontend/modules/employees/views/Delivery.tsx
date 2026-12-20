@@ -1,3 +1,5 @@
+import { download } from './DeliveryReader'
+export { download, Reader } from './DeliveryReader'
 import { readMaterial } from '../application/readMaterial'
 import { useEntryMode } from './EntryMode'
 import { SupervisorMessage } from './SupervisorPanel'
@@ -35,7 +37,6 @@ import {
   FileSearch,
   Cloud,
   ShieldCheck,
-  Download,
   Square,
   Send,
   Check,
@@ -47,7 +48,6 @@ import { uid, type Company, type Task, type Staff } from '../../../../shared/dom
 import { gateway } from '../application/pi'
 import {
   validateSource,
-  fileName,
   type Material,
   type Engine,
 } from '../../../../shared/domain/platform/work'
@@ -474,50 +474,6 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
         verifyCurrent={(live) => !!versionKey && employeeVersion(live, person, kind) === versionKey}
       />
     </>
-  )
-}
-export function download(t: Task, body = t.work?.body) {
-  if (!body) return
-  const a = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }))
-  a.href = url
-  a.download = fileName(t.title)
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 15000)
-}
-export function Reader({ task, save }: { task: Task; save: (body: string) => void }) {
-  const [body, setBody] = useState(task.work!.body!)
-  const editable = task.state === 'review'
-  return (
-    <div className="reader">
-      <div className="line">
-        <FileText size={18} />
-        <strong>{fileName(task.title)}</strong>
-        <small>{body.length} 字符</small>
-      </div>
-      <textarea
-        value={body}
-        aria-label="Markdown 正文"
-        readOnly={!editable}
-        maxLength={80000}
-        onChange={(ev) => setBody(ev.target.value)}
-        spellCheck={false}
-      />
-      <div className="pair">
-        <button className="secondary" disabled={!body.trim()} onClick={() => download(task, body)}>
-          <Download />
-          下载 Markdown
-        </button>
-        {editable && (
-          <button className="primary" disabled={!body.trim()} onClick={() => save(body)}>
-            <Check />
-            保存修改
-          </button>
-        )}
-      </div>
-    </div>
   )
 }
 export function Receipt({

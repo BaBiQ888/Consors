@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { AttentionContext } from '../../employees/hooks/useWorkStatus'
 import { Bell } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
 import {
@@ -12,6 +13,7 @@ import {
 import {
   accountNotices,
   companyNotices,
+  workNotices,
   entries,
   keyPrefix,
   type Entry,
@@ -242,13 +244,16 @@ export function useInbox(c: Company) {
   const version = useSyncExternalStore(subscribe, snapshot)
   const account = session()
   const active = account && account === owner
-  const local = useMemo(() => companyNotices(c), [c])
+  const attention = useContext(AttentionContext)
+  const orders = attention?.page?.items
+  const local = useMemo(() => [...companyNotices(c), ...workNotices(c, orders ?? [])], [c, orders])
   const items = useMemo(
     () => entries([...local, ...(active ? remote : [])], markers),
     [local, active, version],
   )
   return {
     items,
+    attention,
     account,
     loading: !!active && !!request,
     issue: active ? issue : '',

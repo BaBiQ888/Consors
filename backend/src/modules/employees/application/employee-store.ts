@@ -64,6 +64,7 @@ interface MemoryRepository {
 }
 
 export interface StatusFilter {
+  attention?: boolean
   owner?: string
   limit: number
   before?: { active: 0 | 1; updated: number; id: string }

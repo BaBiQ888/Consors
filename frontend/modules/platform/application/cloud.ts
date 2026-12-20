@@ -225,7 +225,8 @@ export function inspectSnapshot(raw: string, remote?: CloudItem): CloudPreview {
     bytes,
     staff: company.staff.length,
     tasks: company.tasks.length,
-    projects: (company.projects?.length || 0) + (company.portfolio?.projects.length || 0),
+    projects: (company.projects?.length || 0) + (company.goalProjects?.length || 0) +
+      (company.portfolio?.projects.length || 0),
   }
 }
 

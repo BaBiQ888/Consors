@@ -86,12 +86,19 @@ function project(tasks: WorkTask[], superseded: ReadonlySet<string>) {
 
 // Generated columns make all three parts of the seek key ascending, including
 // IDs tied at one timestamp. Never scan earlier pages to find a cursor.
-export function workStatusQuery(byOwner: boolean, paged: boolean) {
+export function workStatusQuery(byOwner: boolean, paged: boolean, attention = false) {
+  // Filter committed summaries before LIMIT, independent of model call volume.
+  const actionable = attention
+    ? `AND ((w.id=w.root AND (w.delivery='pending' OR w.status='help'))
+        OR w.status IN ('uncertain','approval','listening','quietListening',
+                        'quiet_evidence','quiet_reply','quiet_approval'))`
+    : ''
   return `SELECT w.id,w.root,w.owner,w.status,w.updated,w.engine,w.attempts,w.waiting,
     r.used,r.quota,r.origin_kind,r.origin_id,w.delivery,w.rework
     FROM employee_work_status w
     JOIN employee_work_status r ON r.space=w.space AND r.id=w.root
     WHERE w.space=?${byOwner ? ' AND w.owner=?' : ''}
+    ${actionable}
     ${paged ? 'AND (w.closed,w.reverse_time,w.id) > (?,?,?)' : ''}
     ORDER BY w.closed,w.reverse_time,w.id LIMIT ?`
 }
@@ -193,7 +200,12 @@ export function workStatusRows(db: Database) {
   const prepare = (owner: boolean, paged: boolean) => db.prepare<JoinedStatus>(workStatusQuery(owner, paged))
   const all = [prepare(false, false), prepare(false, true)] as const
   const one = [prepare(true, false), prepare(true, true)] as const
-  function list(space: string, { owner, limit, before }: StatusFilter) {
+  const attentionPage = [
+    db.prepare<JoinedStatus>(workStatusQuery(false, false, true)),
+    db.prepare<JoinedStatus>(workStatusQuery(false, true, true)),
+  ] as const
+  function list(space: string, { owner, limit, before, attention }: StatusFilter) {
+    check(!attention || owner === undefined, '待办按公司读取。')
     check(Number.isInteger(limit) && limit >= 1 && limit <= 51, '请核对工作状态查询上限。')
     check(owner === undefined || id(owner), '请核对工作状态员工编号。')
     const args: (number | string)[] = owner === undefined ? [space] : [space, owner]
@@ -207,7 +219,7 @@ export function workStatusRows(db: Database) {
       )
       args.push(1 - before.active, -before.updated, before.id)
     }
-    const query = (owner === undefined ? all : one)[before === undefined ? 0 : 1]
+    const query = (attention ? attentionPage : owner === undefined ? all : one)[before === undefined ? 0 : 1]
     return query
       .all(...args, limit)
       .map(({ quota, origin_kind, origin_id, delivery, rework, ...row }) => ({

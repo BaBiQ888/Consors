@@ -110,7 +110,7 @@ export function useWorkbench(
     openTask,
     openProject: props.openProject,
     openStaff,
-    openBudget,
+    openBudget: props.openOffice && duty ? () => guard(() => props.openOffice?.('budget')) : openBudget,
     navigate: (module) => change(module),
     openWork: (root) => change(72, { name: '工作单编号', text: '', workRoot: root }),
     canWrite: props.canWrite,

@@ -65,6 +65,16 @@ type Receipt = {
 }
 export type M14Data = { installed: Grant[]; receipts: Receipt[] }
 export const localCatalog: Definition[] = builtins.map((v) => ({ ...v, type: 'local' }))
+// Only these pure text operations can run without a browser document. New
+// market entries need an explicit decision before entering a work order.
+export const staffTextCatalog = localCatalog.filter(
+  (item) => item.type === 'local' && ['actions', 'mask', 'table'].includes(item.id),
+)
+
+export function allowsTextTool(id: string, abilities: readonly string[]) {
+  return staffTextCatalog.some((item) => item.id === id) &&
+    (id !== 'actions' || abilities.includes('build_brief'))
+}
 
 const field = (v: unknown, size: number) =>
   typeof v === 'string' && !!v.trim() && v.length <= size && !v.includes('\0')
@@ -302,7 +312,7 @@ export function authorize(c: Company, owner: string, id: string) {
 }
 export function authorizedLocalTools(c: Company, owner: string): Local[] {
   return builtins.filter(({ id }) => {
-    if (id === 'html') return false
+    if (!staffTextCatalog.some((item) => item.id === id)) return false
     try {
       return authorize(c, owner, id).type === 'local'
     } catch {
@@ -351,13 +361,22 @@ export function runLocalTool(
   doc?: TemplateDocument,
 ): string {
   if (authorize(c, owner, id).type !== 'local') throw Error('仅支持已授权的内置工具')
+  if (id === 'html') {
+    if (!field(input, 30000)) throw Error('请输入 1 至 30,000 字')
+    return plainPage(input, doc)
+  }
+  return transformText(id, input)
+}
+
+// No company state, file handles or network access. Both the market and
+// the service validate the selected owner before entering this function.
+export function transformText(id: string, input: string): string {
   if (!field(input, 30000)) throw Error('请输入 1 至 30,000 字')
   if (id === 'mask')
     return input
       .replace(/(?<!\d)\d{17}[\dXx](?!\d)/g, '〔身份证号〕')
       .replace(/(?<!\d)(?:\+?86[ -]?)?1[3-9]\d[ -]?\d{4}[ -]?\d{4}(?!\d)/g, '〔手机号〕')
       .replace(/[\w.+%-]{1,128}@[\w.-]{1,255}\.[a-z]{2,63}/gi, '〔邮箱〕')
-  if (id === 'html') return plainPage(input, doc)
   if (id === 'table') {
     const rows = input
       .replace(/[\r\n]+$/, '')
@@ -372,7 +391,7 @@ export function runLocalTool(
       .join('\n')
   }
   if (id === 'actions') {
-    const { actions, risks } = collect('', { id: owner, name: '会议记录', text: input }, true)
+    const { actions, risks } = collect('', { id, name: '会议记录', text: input }, true, undefined, 'actions')
     if (!actions.length && !risks.length) throw Error('没有识别出待办或风险，请检查会议原文')
     return [
       '## 待办',

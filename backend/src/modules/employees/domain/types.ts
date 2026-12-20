@@ -29,6 +29,7 @@ export interface SkillItem extends Capability {
   body: string
 }
 export type Grant = { id: string; owners: string[] } & (
+  | { kind: 'local'; item: Capability & { type: 'local' } }
   | { kind: 'plugin'; item: Plugin }
   | { kind: 'mcp'; item: McpItem }
   | { kind: 'skill'; item: SkillItem }
@@ -99,7 +100,8 @@ export interface Usage {
 }
 export type Decision =
   | { action: 'tool'; name: string; args: Record<string, unknown>; usage?: Usage }
-  | { action: 'finish' | 'help'; text: string; usage?: Usage }
+  | { action: 'finish'; text: string; usage?: Usage; toolNames?: string[] }
+  | { action: 'help'; text: string; usage?: Usage }
 
 export type HistoryType =
   | 'create' | 'finish' | 'help' | 'error' | 'tool' | 'approval' | 'recovery' | 'uncertain'
@@ -174,6 +176,7 @@ export interface WorkTask {
   deliveryVersion?: string
   origin?: WorkOrigin
   openVersion?: 1
+  outcomeVersion?: 1
   parallelReviews?: boolean
   negotiation?: boolean
   continuedFrom?: string
@@ -211,6 +214,7 @@ export type DecisionTask = Pick<WorkTask,
   source?: string
   inviteDeadline?: number
   remaining?: number
+  outcomeVersion?: 1
   revisedSource?: boolean
 }
 export type RootTask = WorkTask & Required<Pick<WorkTask, 'pins' | 'grants' | 'fingerprint'>>

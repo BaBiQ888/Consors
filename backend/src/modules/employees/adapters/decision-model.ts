@@ -61,6 +61,7 @@ export const chatCompletions: DecisionModelAdapter = {
 }
 
 export async function runDecisionModel({
+  outcomeVersion,
   alias,
   system,
   input,
@@ -76,7 +77,7 @@ export async function runDecisionModel({
   let codec: ReturnType<typeof wire>
   try {
     route = routeFor(settings, alias)
-    functions = catalog(tools)
+    functions = catalog(tools, outcomeVersion)
     if (modelAdapter.version !== 1 || typeof modelAdapter.decode !== 'function') throw Error()
     codec = wire(route)
     const nativeBody = codec.encode({ system, input, tools: functions }, false)
@@ -122,5 +123,5 @@ export async function runDecisionModel({
   } catch {
     throw Error('模型回执转换失败，请先核对用量。')
   }
-  return interpret(decoded, functions, key)
+  return interpret(decoded, functions, key, outcomeVersion)
 }

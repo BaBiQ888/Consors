@@ -21,6 +21,7 @@ export function workbenchBindings({
   resetLayout,
   save,
   setWorkspace,
+  showBudget,
   showBrief,
   staffPage,
   switchTo,
@@ -43,6 +44,7 @@ export function workbenchBindings({
   | 'resetLayout'
   | 'save'
   | 'setWorkspace'
+  | 'showBudget'
   | 'showBrief'
   | 'staffPage'
   | 'switchTo'
@@ -134,6 +136,12 @@ export function workbenchBindings({
       return ok
     },
     close: () => setWorkspace(null),
+    openOffice: (target) => {
+      if (dataRef.current.active !== c.id) return
+      setWorkspace(null)
+      if (target === 'budget') showBudget()
+      else go(target)
+    },
     openProject: (id) => {
       if (
         dataRef.current.active !== c.id ||

@@ -76,6 +76,9 @@ function fixture(
 }
 const replies = (task) => task.history.filter((e) => e.type === 'reply')
 function call(name, args = {}) {
+  // Model a deliberate draft submission. Protocol compatibility and missing
+  // outcome fields are exercised with raw provider replies in delivery-outcome.
+  if (name === 'finish' && !Object.hasOwn(args, 'outcome')) args = { outcome: 'draft', ...args }
   return Response.json({
     choices: [
       {

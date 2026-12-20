@@ -105,6 +105,28 @@ test('工作台 · 默认收起目录，无示例或编号，按名称搜索，�
   assert.equal(ui.d.querySelector('#employee-goal'), null)
 })
 
+test('工作台 · 搜索聊天、文件和任务可直达业务入口，离线预算提示模型设置', async (t) => {
+  const ui = await run(t)
+  await ui.click('经营工作台')
+  ui.d.querySelector('.ws-directory summary').click()
+  await ui.fill('.ws-directory input', '任务')
+  assert.ok(ui.btn('工作状态', '.ws-directory button'))
+  await ui.fill('.ws-directory input', '预算')
+  assert.ok(ui.btn('模型中心', '.ws-directory button'))
+  await ui.fill('.ws-directory input', ' 聊天 ')
+  await ui.click('找员工聊天', '.ws-directory button')
+  assert.equal(ui.d.querySelector('.operations'), null)
+  ui.d.querySelector('aside .row[data-office-owner]').click()
+  await wait()
+  assert.ok(ui.d.querySelector('#employee-message'))
+  await ui.click('经营工作台')
+  ui.d.querySelector('.ws-directory summary').click()
+  await ui.fill('.ws-directory input', '文件')
+  await ui.click('文件中心', '.ws-directory button')
+  assert.ok(ui.d.querySelector('.file-center [aria-label="搜索文件"]'))
+  assert.equal(ui.company().tasks.length, 0)
+})
+
 test('办公室 · 拖入文件不自动分享，资料隔离并可移除，拒绝无效文件和过期读取', async (t) => {
   const ui = await run(t)
   const [a, b] = ui.all('.pin[data-office-owner]')

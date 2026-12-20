@@ -9,7 +9,7 @@ import { code, check } from '../domain/orders.ts'
 import { hash } from '../domain/turns.ts'
 import { describeWork, compareWork, workPosition } from '../domain/work-status.ts'
 
-const allowed = new Set(['op', 'client', 'company', 'owner', 'limit', 'ifRevision', 'cursor'])
+const allowed = new Set(['op', 'client', 'company', 'owner', 'limit', 'ifRevision', 'cursor', 'attention'])
 const stale = '工作状态或筛选条件已变化，请刷新第一页。'
 
 // One signed continuation per page, no per-reader registry. Store the last
@@ -49,9 +49,10 @@ export function workStatusReader(
     return { duty, harness }
   }
   return (key: string, d: EmployeeCommand) => {
-    const { client, company, owner, limit = 20, ifRevision, cursor } = d
+    const { client, company, owner, limit = 20, ifRevision, cursor, attention } = d
     check(
       Object.keys(d).every((k) => allowed.has(k)) &&
+        (attention === undefined || (attention === true && owner === undefined)) &&
         (owner === undefined || code(owner)) &&
         typeof limit === 'number' && Number.isSafeInteger(limit) &&
         limit >= 1 &&
@@ -64,7 +65,7 @@ export function workStatusReader(
     )
     check(store.workStatusRevision && duty?.workStatusRevision, '当前服务暂不支持统一工作状态。')
     const query = { client, company, owner, limit: limit + 1 }
-    const a = duty.workStatusRevision(query)
+    const a = attention ? 'attention' : duty.workStatusRevision(query)
     const b = store.workStatusRevision(key)
     const revision = hash([1, key, owner, limit, a, b, ...(epoch ? [epoch] : [])])
     const base = { version: 1, revision }
@@ -72,8 +73,8 @@ export function workStatusReader(
     const positions = resume(cursor, revision)
     // Synchronous reads from the two stores owned by this process. Neither
     // read acknowledges a delivery or calls the original full-board API.
-    const tickets = duty.workStatus({ ...query, before: positions.duty })
-    const orders = store.workStatus(key, { owner, limit: limit + 1, before: positions.harness })
+    const tickets = attention ? { revision: a, items: [] } : duty.workStatus({ ...query, before: positions.duty })
+    const orders = store.workStatus(key, { owner, limit: limit + 1, before: positions.harness, ...(attention ? { attention: true } : {}) })
     check(tickets.revision === a && orders.revision === b, stale)
     const merged = [
       ...tickets.items.map((row) => describeWork('duty', row)),

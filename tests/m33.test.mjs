@@ -419,7 +419,7 @@ test('M33 · UI explains failed calls and switches providers only after confirma
   button('确认切换').click()
   await until(() => w.c.staff[0].agent?.model === 'economy')
   assert.equal(b.sends.length, 0)
-  button('前往模型验收').click()
+  button('查看员工模型与预算').click()
   await until(() => d.querySelector('.m30-target'))
   assert.ok(d.querySelector('.m30-target').textContent.includes(b.origin))
   assert.equal(button('运行本项'), undefined)

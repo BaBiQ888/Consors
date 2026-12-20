@@ -440,3 +440,31 @@ test('M42 · 拒绝通知、存储额度不足和长列表不影响本页筛选�
   assert.equal(query('.m42-bell span').textContent, '1')
   assert.equal(notifications.length, 0)
 })
+
+test('员工工作 · 问候和单步调用静默，同单一条待办，费用异常独立核对', () => {
+  const c = model.firstSave().companies[0]
+  const { id: owner, name } = c.staff[0]
+  const jobs = ['private', 'agent', 'agent', 'agent'].map((kind, i) => ({
+    id: 'turn' + i, target: 'request' + i, owner, updated: i, kind, name: 'model', status: 'done',
+  }))
+  c.duty = { pending: [], ack: [], ledger: { jobs } }
+  assert.deepEqual(inbox.companyNotices(c), [])
+  const root = {
+    source: 'harness', id: 'order', root: 'order', owner, label: '私聊',
+    state: 'done', step: '已交稿，待验收', updated: 20, result: '不得放入通知',
+  }
+  const [review] = inbox.workNotices(c, [root, root])
+  assert.equal(review.level, 'action')
+  assert.equal(review.title, name + ' · 已交稿，待验收')
+  assert.deepEqual(review.destination, { kind: 'work', id: 'order' })
+  assert.doesNotMatch(JSON.stringify(review), /不得放入通知/)
+  const attention = inbox.workNotices(c, [
+    { ...root, state: 'waiting', step: '等待补料' },
+    { ...root, id: 'sub', state: 'approval', step: '等待工具确认' },
+  ])
+  assert.equal(attention.length, 1)
+  assert.match(attention[0].title, /等待工具确认/)
+  assert.notEqual(attention[0].id, review.id)
+  jobs[0].status = 'uncertain'
+  assert.deepEqual(inbox.companyNotices(c).map((n) => n.destination.kind), ['budget'])
+})

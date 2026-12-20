@@ -5,6 +5,7 @@ import { setImmediate as tick } from 'node:timers/promises'
 import { toolName69 } from '../backend/dist/modules/employees/application/tools.js'
 import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import { call, fixture, people, settings } from './work-order-fixture.mjs'
+import { load } from './load.mjs'
 
 const grant = (kind, item, owner) => ({ id: kind + ':' + item.id, kind, item, owners: [owner] })
 const plugin = grant(
@@ -63,6 +64,34 @@ function checkTool(event, family, risk, truncated = false) {
   assert.equal(event.audit.bytes, Buffer.byteLength(event.text))
   assert.equal(event.audit.truncated, truncated)
 }
+
+test('M83 会议行动清单通过派工目录执行并留下只读工具回执', async (t) => {
+  const { localCatalog } = await load('shared/domain/tools/skills.ts')
+  const actions = grant('local', localCatalog.find((v) => v.id === 'actions'), 'lin')
+  const name = toolName69(actions)
+  const text = '周四由阿言提交签到清单，周五林夏确认场地。'
+  const f = fixture(t, async (_, { body }) => {
+    const { history, offered } = view(body)
+    assert.ok(offered.includes(name))
+    if (!history.length) return call(name, { text })
+    const last = history.at(-1)
+    if (last.type !== 'tool' || !last.text.includes('确认场地')) return help('请核对工具结果。')
+    return call('finish', { outcome: 'tool', toolNames: [name], text: last.text })
+  })
+  f.ledger({ action: 'limit', target: '', calls: 2, usd: null })
+  await f.request({
+    ...order('meetingcheck', [actions], ''),
+    goal: '请实际使用会议行动清单，整理以下待办：' + text,
+    origin: { kind: 'private', id: 'lin', version: 'a'.repeat(64) },
+  })
+  const task = await wait(f, 'done')
+  const logs = events(task)
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].name, name)
+  checkTool(logs[0], 'builtin', 'read')
+  assert.equal(task.result.match(/- \[ \]/g)?.length, 2)
+  assert.equal(task.result, logs[0].text)
+})
 
 test('M83 同一目标按员工授权技能和插件，材料变化后从交稿改为求助', async (t) => {
   const seen = []

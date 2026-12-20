@@ -146,7 +146,7 @@ export function EmployeePage({
               operate={operate}
             />
           )}
-          {tracking && duty && (
+          {(tracking || history) && duty && (
             <EmployeeWorkStatus
               c={c}
               owner={e.id}
@@ -223,7 +223,7 @@ export function EmployeePage({
           {(history || tracking) && (
             <>
               <div className="sub divider">
-                <h3>任务记录</h3>
+                <h3>{duty ? '项目与归档记录' : '任务记录'}</h3>
               </div>
               {projects
                 .filter((p) => participant(p, e.id))
@@ -239,7 +239,7 @@ export function EmployeePage({
                 </button>
               )}
               {!projects.some((p) => participant(p, e.id)) && !related.length && (
-                <p className="description">还没有任务记录。</p>
+                <p className="description">{duty ? '暂无项目或归档文件。' : '还没有任务记录。'}</p>
               )}
             </>
           )}

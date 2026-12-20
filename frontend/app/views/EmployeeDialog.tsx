@@ -57,7 +57,7 @@ export function EmployeeDialog({
   return (
     <>
       {modal === 'agentSettings' ? (
-        e && <AgentSettings staff={e} error={error} save={saveAgent} />
+        e && <AgentSettings c={c} staff={e} error={error} save={saveAgent} />
       ) : modal === 'brief' ? (
         duty && (
           <DutyPanel

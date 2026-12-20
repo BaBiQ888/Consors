@@ -1,5 +1,6 @@
 import { ChevronRight, FilePenLine, FileText, UsersRound } from 'lucide-react'
 import { FileCenter } from '../../modules/projects/views/FileCenter'
+import { GoalProjects } from '../../modules/projects/views/GoalProject'
 import { MissionEntry } from '../../modules/employees/views/SupervisorPanel'
 import { ProjectCard, ProjectEntry } from '../../modules/collaboration/views/Meeting'
 import { TaskRow } from './Rows'
@@ -72,6 +73,7 @@ export function ProjectsPage({
           </button>
           <MissionEntry c={c} start={() => mission()} delegate={() => delegate()} />
           <ProjectEntry p={live} start={startProject} open={enterProject} />
+          <GoalProjects c={c} open={enterProject} />
           <button className="link shelf-link" onClick={() => go('library')}>
             <FileText />
             文件中心 <ChevronRight />
@@ -101,10 +103,10 @@ export function ProjectsPage({
             .map((v) => (
               <TaskRow key={v.id} v={v} c={c} taskPage={taskPage} />
             ))}
-          {!projects.some(match) &&
+          {!(filter === '全部' && c.goalProjects?.length) && !projects.some(match) &&
             !c.tasks.some((v) => filter === '全部' || taskLabel(v) === filter) &&
             empty(
-              filter === '全部' ? '点击“私聊交付”，从一份参考资料开始' : '暂无' + filter + '的任务',
+              filter === '全部' ? '暂无其他任务' : '暂无' + filter + '的任务',
             )}
         </>
       )}

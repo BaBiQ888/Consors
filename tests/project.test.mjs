@@ -221,3 +221,40 @@ test('A12 explicit lack of a real case or source keeps the meeting waiting for C
   p.dispatch(c, project, { ...choice, route: 'story', evidence }, Date.now())
   assert.equal(project.decision.evidence, evidence)
 })
+
+test('M3 · 目标项目不占用员工，导入拒绝串单文件、未知授权和越界资料', async () => {
+  const c = team()
+  const input = { title: '报名流程', goal: '核对报名资料', owner: c.staff[0].id, material: '姓名和场次' }
+  const id = p.startGoalProject(c, input)
+  assert.equal(p.reserved(c, input.owner), undefined)
+  assert.equal(c.goalProjects[0].id, id)
+  assert.equal(c.tasks.length, 0)
+  assert.deepEqual(m.restore(m.backup(c), []).goalProjects, c.goalProjects)
+  assert.throws(() => p.startGoalProject(c, { ...input, owner: 'none' }))
+  assert.throws(() => p.startGoalProject(c, { ...input, material: 'x'.repeat(12001) }))
+  const [record] = c.goalProjects
+  for (const row of [{ ...record, files: ['absent'] }, { ...record, approved: true }, { ...record, id: 'collaboration' }])
+    assert.throws(() => m.restore(m.backup({ ...c, goalProjects: [row] }), []))
+  assert.throws(() => m.restore(m.backup({ ...c, goalProjects: [record, record] }), []))
+})
+
+test('M16 · 项目讨论成员可受邀，准备发言者与正在交付的员工仍保留占用保护', async () => {
+  const meetings = await load('shared/domain/collaboration/meetings.ts')
+  const c = team()
+  const room = await open(c)
+  const employees = c.staff.map((s) => s.id)
+  assert.ok(employees.every((id) => meetings.isFree(c, id)))
+  const id = meetings.convene(c, {
+    title: '报名流程核对', topics: ['何时开放？'], source: '周五开放，需提前预约。',
+    sourceName: '通知', members: employees, rounds: 1, limit: 1,
+  })
+  assert.ok(id)
+  assert.equal(c.m16.meetings[0].calls, 0)
+  const lead = room.members.lead.id
+  room.reply = { by: 'lead' }
+  assert.equal(meetings.isFree(c, lead), false)
+  assert.equal(meetings.isFree(c, room.members.designer.id), true)
+  delete room.reply
+  p.dispatch(c, room, choice, Date.now())
+  assert.equal(meetings.isFree(c, room.members.editor.id), false)
+})

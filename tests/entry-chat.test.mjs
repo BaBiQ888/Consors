@@ -91,7 +91,7 @@ async function edit(ui, label, value) {
 async function submit(ui, kind, goal, target) {
   const root = ui.d.querySelector('[data-entry-kind="' + kind + '"]')
   assert.ok(root)
-  root.querySelector('summary').click()
+  if (root.tagName === 'DETAILS') root.querySelector('summary').click()
   const field = (label) => root.querySelector('[aria-label="' + label + '"]')
   await until(ui, () => field('授权本次自主工作')?.disabled === false)
   assert.equal(field('自主工作目标').value, goal)
@@ -125,7 +125,7 @@ async function submit(ui, kind, goal, target) {
   await wait()
   await ui.click('验收交稿')
   await until(ui, () =>
-    [...root.querySelectorAll('button')].some((b) => b.textContent.includes('引用到')),
+    [...root.querySelectorAll('button')].some((b) => b.textContent.includes(kind === 'team' ? '另存到文件中心' : '引用到')),
   )
   return command
 }
@@ -135,6 +135,7 @@ test('M81 · 群聊从当前草稿和点名员工原地授权，单独引用已�
   await ui.click('会议', 'nav button')
   ui.d.querySelector('.project-entry').click()
   await wait()
+  await ui.click('首发文章模板')
   await edit(ui, '项目标题', '图书室开放通知')
   await edit(ui, '项目目标', '核实开放时间并准备通知')
   await edit(ui, '项目资料', '图书室周五开放，入馆前须预约。\n请编辑核实开放时段。')
@@ -144,7 +145,7 @@ test('M81 · 群聊从当前草稿和点名员工原地授权，单独引用已�
   await ui.click('立项并开会')
   await until(ui, () => ui.d.querySelector('[aria-label="点名"]'))
   assert.deepEqual(ui.company().projects[0].posts, [])
-  await edit(ui, '执行方式', 'legacy')
+  assert.equal(ui.d.querySelector('[aria-label="执行方式"]').value, 'legacy')
   await edit(ui, '群聊消息', '请核对图书室开放通知。')
   await ui.click('发送消息')
   assert.deepEqual(ui.company().projects[0].posts.map((m) => m.by), ['CEO'])
@@ -289,4 +290,66 @@ test('M81 · 议题已变更或已拍板时拒绝写回，CEO 意见仍有限额
   m.issues[0].posts = Array.from({ length: 8 }, () => ({ by: '', text: '意见' }))
   assert.throws(write, /8 条/)
   assert.equal(m.issues[0].posts.length, 8)
+})
+
+test('M3 · 默认目标项目只保存目标，明确授权后从原项目验收和找回文件', async (t) => {
+  const ui = await office(t)
+  await ui.click('会议', 'nav button')
+  ui.d.querySelector('.project-entry').click()
+  await wait()
+  assert.equal(ui.btn('按目标协作').getAttribute('aria-pressed'), 'true')
+  assert.doesNotMatch(ui.d.querySelector('dialog').textContent, /立项并开会|编辑和设计师/)
+  const title = '图书室报名流程'
+  const goal = '提供两列报名核对清单'
+  const owner = ui.company().staff[1].id
+  await edit(ui, '项目标题', title)
+  await edit(ui, '项目目标', goal)
+  await edit(ui, '项目负责人', owner)
+  await edit(ui, '项目资料', '开放日尚未确认')
+  await ui.click('立项并核对派工')
+  await until(ui, () => ui.d.querySelector('[data-entry-kind="team"]'))
+  const record = ui.company().goalProjects[0]
+  assert.equal(record.owner, owner)
+  assert.equal(record.material, '开放日尚未确认')
+  assert.equal(ui.company().projects?.length || 0, 0)
+  assert.equal(ui.issued.length, 0)
+  const command = await submit(ui, 'team', title + '\n' + goal, owner)
+  assert.equal(command.origin.id, record.id)
+  assert.deepEqual(ui.company().goalProjects[0].files, [])
+  await ui.click('另存到文件中心')
+  await until(ui, () => ui.company().goalProjects[0].files.length === 1)
+  assert.deepEqual(ui.company().goalProjects[0].files, [command.id])
+  const copy = restore(backup(ui.company()), [])
+  assert.deepEqual(copy.goalProjects[0], ui.company().goalProjects[0])
+  assert.equal(copy.tasks[0].work.attempt, command.id)
+  await ui.click('会议', 'nav button')
+  await ui.click('打开项目' + title)
+  assert.ok(ui.d.querySelector('aside').textContent.includes(copy.tasks[0].title))
+  await until(ui, () => ui.d.querySelector('[data-entry-order]')?.textContent.includes(citation))
+  assert.equal(ui.issued.length, 1)
+})
+
+test('M16 · 会议室记录可直达早先的智能会议，不复制为新会议或自动发言', async (t) => {
+  const ui = await office(t)
+  await ui.click('会议', 'nav button')
+  await ui.click('智能会议', 'aside button')
+  async function open(title) {
+    await edit(ui, '会议名称', title)
+    await edit(ui, '议题', title + '核对')
+    await edit(ui, '会前资料', '报名需要登记姓名和场次。')
+    ui.d.querySelector('.m16-consent input').click()
+    await wait()
+    await ui.click('召开会议')
+    await until(ui, () => ui.d.querySelector('.m16-discussion'))
+  }
+  await open('第一次报名会')
+  const before = ui.company().m16.meetings[0]
+  await ui.click('新建会议', '.m16 button')
+  await open('第二次报名会')
+  await ui.click('关闭工作台')
+  await ui.click('打开智能会议第一次报名会')
+  await until(ui, () => ui.d.querySelector('[aria-label="选择会议"]')?.value === before.id)
+  assert.equal(ui.company().m16.meetings.length, 2)
+  assert.deepEqual(ui.company().m16.meetings[1], before)
+  assert.equal(ui.seen.length, 0)
 })

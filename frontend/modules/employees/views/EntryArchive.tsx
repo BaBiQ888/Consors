@@ -1,17 +1,19 @@
-import type { ComponentProps } from 'react'
+import { useState, type ComponentProps } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { log, uid } from '../../../../shared/domain/office/journal'
-import { isReceipt } from '../../../../shared/domain/platform/work'
+import { fileName, isReceipt } from '../../../../shared/domain/platform/work'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { archiveTitle, deliveryTitle } from '../application/deliveryTitle'
+import { Reader } from './DeliveryReader'
 import { EntryWork, type EntryResult } from './EntryWork'
 
-type Props = Omit<ComponentProps<typeof EntryWork>, 'applied' | 'onApply' | 'applyLabel'> &
+type Props = Omit<ComponentProps<typeof EntryWork>, 'applied' | 'onApply' | 'applyLabel' | 'archiveControl'> &
   Pick<ModuleProps, 'mutate'> & { verifyCurrent?: (live: Company) => boolean }
 
 // An accepted autonomous draft is copied into the file centre only when
 // requested. No role assignment, M13 checklist or second bill is inferred.
 function archived(c: Company, item: EntryResult) {
-  return c.tasks.some(
+  return c.tasks.find(
     (t) =>
       t.state === 'done' &&
       t.owner === item.owner &&
@@ -20,9 +22,55 @@ function archived(c: Company, item: EntryResult) {
   )
 }
 
+function ArchiveControl({ c, item, disabled, save }: {
+  c: Company
+  item: EntryResult
+  disabled: boolean
+  save: (title: string) => void
+}) {
+  const task = archived(c, item)
+  const [name, rename] = useState(() => deliveryTitle(
+    c.staff.find((p) => p.id === item.owner)?.name || '', item.result, item.updated,
+  ))
+  const [open, show] = useState(false)
+  if (task)
+    return (
+      <div className="ws-stack">
+        <small>已采用 · {fileName(task.title)}</small>
+        <button type="button" className="link" aria-expanded={open} onClick={() => show(!open)}>
+          {open ? '收起文件' : '打开文件'}
+        </button>
+        {open && <Reader task={task} />}
+      </div>
+    )
+  return (
+    <div className="ws-stack">
+      <label className="ws-field">
+        文件名（.md）
+        <input
+          type="text"
+          aria-label="交稿文件名"
+          value={name}
+          maxLength={38}
+          disabled={disabled}
+          onChange={(ev) => rename(ev.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="ws-btn"
+        disabled={disabled || !name.trim()}
+        onClick={() => save(name)}
+      >
+        另存到文件中心
+      </button>
+    </div>
+  )
+}
+
 export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
   const { c, origin } = props
-  function save(item: EntryResult) {
+  function save(item: EntryResult, name?: string) {
     const ok = mutate((live) => {
       if (
         c.id !== live.id ||
@@ -49,6 +97,10 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
       ) {
         if (origin.id !== item.owner) throw Error('仅可归档本人的交稿。')
       } else if (origin.kind !== 'team') throw Error('此入口不支持归档。')
+      const isGoalProject = origin.kind === 'team' && origin.id.startsWith('goal-')
+      const project = isGoalProject ? live.goalProjects?.find((p) => p.id === origin.id) : undefined
+      if (isGoalProject && project?.owner !== item.owner)
+        throw Error('项目或负责人已变化，请核对原工作单。')
       if (live.tasks.length >= 10000 || live.tasks.some((t) => t.work?.attempt === item.id))
         throw Error('文件已存在或工作记录达到上限，请检查文件中心。')
       const label = {
@@ -73,7 +125,7 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
         finished: item.updated,
       }
       if (!isReceipt(work, 'done')) throw Error('交付内容无效，请核对原工作单。')
-      const title = label + ' · ' + item.goal.slice(0, 80)
+      const title = archiveTitle(name || label)
       live.tasks.unshift({
         id: uid(),
         title,
@@ -85,6 +137,7 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
         elapsed: 0,
         work,
       })
+      project?.files.unshift(item.id)
       log(live, '已归档 · ' + title)
     }, '已另存到文件中心')
     if (!ok) throw Error('未能保存交付，请核对公司、员工和存档后重试。')
@@ -93,8 +146,10 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
     <EntryWork
       {...props}
       onApply={save}
-      applied={(item) => archived(c, item)}
-      applyLabel="另存到文件中心"
+      applied={(item) => !!archived(c, item)}
+      archiveControl={(item, disabled, saveFile) => (
+        <ArchiveControl key={item.id} c={c} item={item} disabled={disabled} save={saveFile} />
+      )}
     />
   )
 }

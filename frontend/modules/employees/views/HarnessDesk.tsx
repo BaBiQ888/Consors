@@ -1,3 +1,4 @@
+import { invalidateWork } from '../hooks/useWorkStatus'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -804,6 +805,7 @@ export function HarnessDesk({
               revision = next.revision
               show((current) => ({ ...current, sessions: next.sessions, revision: next.revision }))
             } else {
+              if (revision && revision !== next.revision) invalidateWork(c.id, true)
               revision = next.revision
               show(next)
             }
@@ -913,6 +915,7 @@ export function HarnessDesk({
         show(result)
         ready(true)
       }
+      invalidateWork(c.id, true)
       report('')
       next?.()
     } catch (e) {
@@ -1062,7 +1065,7 @@ export function HarnessDesk({
           <small>{grants.length} 项扩展已选</small>
         </div>
         <p className="ws-muted">
-          默认可读取和查找本单资料、查看参与人、请求复核、委派和发送消息。模型可加载选中的技能说明，调用本地插件或向你申请一次
+          默认可读取和查找本单资料、查看参与人、请求复核、委派和发送消息。勾选后，员工可按需运行内置文字工具、加载技能说明、调用本地插件或向你申请一次
           MCP 操作。
         </p>
         <label>
@@ -1085,7 +1088,7 @@ export function HarnessDesk({
         {registry.map((g) => (
           <div className="hr-capability" key={g.id}>
             <span className="hr-meta">
-              {g.kind === 'mcp' ? 'MCP' : g.kind === 'skill' ? 'Skill' : '插件'}
+              {g.kind === 'local' ? '内置工具' : g.kind === 'mcp' ? 'MCP' : g.kind === 'skill' ? 'Skill' : '插件'}
             </span>
             <h4>{g.item.name}</h4>
             <p className="ws-muted">{g.about}</p>
@@ -1505,7 +1508,7 @@ export function HarnessDesk({
                 {page === 70 ? '同事协作' : '员工后台'}
               </div>
               <b>
-                {unclosed.length} 份未结束 · {waiting.count} 项待处理
+                {unclosed.length} 份进行中 · {waiting.byRoot.size} 项待处理
               </b>
             </div>
             <div className="ws-row">

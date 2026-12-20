@@ -1,8 +1,20 @@
-import { useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 import { validWorkOrigin, workStates } from '../../../../shared/contracts/work-status'
 import { callHarness } from '../../platform/application/workspace'
 
 const limit = 20
+const workChange = 'consors:work-change'
+export function invalidateWork(company: string, fromDesk = false) {
+  window.dispatchEvent(new CustomEvent(workChange, { detail: { company, fromDesk } }))
+}
+export function listenForWork(company: string, refresh: () => void, entry = false) {
+  function sync(event: Event) {
+    const update = (event as CustomEvent).detail
+    if (update?.company === company && (!entry || update.fromDesk)) refresh()
+  }
+  window.addEventListener(workChange, sync)
+  return () => window.removeEventListener(workChange, sync)
+}
 const maxPolls = 60
 const pollDelay = 5000
 const deadline = 10000
@@ -11,7 +23,7 @@ const validId = (value: unknown): value is string =>
 const validText = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 240 && !/[\p{Cc}\p{Cs}]/u.test(value)
 
-type Item = {
+export type WorkItem = {
   source: 'duty' | 'harness'
   id: string
   root: string
@@ -28,13 +40,13 @@ type Item = {
   trace?: string
   origin?: { kind: string; id: string }
 }
-type Page = { revision: string; items: Item[]; nextCursor: string | null; page: number }
+type Page = { revision: string; items: WorkItem[]; nextCursor: string | null; page: number }
 type Read = { page: 1; cursor?: undefined } | { page: number; cursor: string; revision: string }
 const invalid = '工作状态响应不匹配，请刷新首屏。'
 
 // Keep only display fields. Unexpected detail, source text and tool input
 // must never get into component state, even if an older server includes them.
-function project(row: Item, owner?: string) {
+function project(row: WorkItem, owner?: string) {
   if (!row) throw Error(invalid)
   const {
     source,
@@ -140,12 +152,13 @@ function pageFor(
 
 // Mounted with a company/employee key. No shared cache. Pagination replaces
 // the visible page, never appends observations from different revisions.
-export function useWorkStatus(company: string, owner?: string) {
+export function useWorkStatus(company: string, owner?: string, attention = false) {
   const [page, show] = useState<Page>()
   const [pending, setPending] = useState(true)
   const [error, warn] = useState('')
   const [polling, auto] = useState(false)
   const [request, read] = useState<Read>({ page: 1 })
+  useEffect(() => listenForWork(company, () => read({ page: 1 })), [company])
   useEffect(() => {
     let active: AbortController | undefined
     let timer: number | undefined
@@ -155,7 +168,7 @@ export function useWorkStatus(company: string, owner?: string) {
     let scheduled = false
     function schedule() {
       if (!scheduled || document.hidden) return
-      timer = window.setTimeout(refresh, pollDelay)
+      timer = window.setTimeout(refresh, attention ? 15000 : pollDelay)
     }
     function visibility() {
       window.clearTimeout(timer)
@@ -182,6 +195,7 @@ export function useWorkStatus(company: string, owner?: string) {
           company,
           {
             op: 'workStatus',
+            ...(attention ? { attention: true } : {}),
             owner,
             limit,
             cursor: request.cursor,
@@ -197,21 +211,22 @@ export function useWorkStatus(company: string, owner?: string) {
         scheduled =
           request.page === 1 &&
           remaining-- > 0 &&
-          next.items.some((item) =>
-            ['queued', 'running', 'waiting', 'approval', 'budget', 'uncertain'].includes(
-              item.state,
-            ),
-          )
+          (attention ||
+            next.items.some((item) =>
+              ['queued', 'running', 'waiting', 'approval', 'budget', 'uncertain'].includes(item.state),
+            ))
         auto(scheduled)
         schedule()
       } catch (e) {
         if (!controller.signal.aborted)
           fail(
-            e instanceof Error && e.message === invalid
-              ? invalid
-              : request.cursor
-                ? '工作列表可能已变化，请刷新首屏后重新翻页。'
-                : '无法读取工作状态，请检查本机服务后刷新首屏。',
+            attention && e instanceof Error && e.message.includes('工作状态筛选')
+              ? '请重启本机后端以同步工作待办。'
+              : e instanceof Error && e.message === invalid
+                ? invalid
+                : request.cursor
+                  ? '工作列表可能已变化，请刷新首屏后重新翻页。'
+                  : '无法读取工作状态，请检查本机服务后刷新首屏。',
           )
       } finally {
         window.clearTimeout(timeout)
@@ -230,7 +245,7 @@ export function useWorkStatus(company: string, owner?: string) {
       window.clearTimeout(timeout)
       active?.abort()
     }
-  }, [company, owner, request])
+  }, [company, owner, request, attention])
   return {
     page,
     pending,
@@ -243,3 +258,5 @@ export function useWorkStatus(company: string, owner?: string) {
     },
   }
 }
+
+export const AttentionContext = createContext<ReturnType<typeof useWorkStatus> | null>(null)

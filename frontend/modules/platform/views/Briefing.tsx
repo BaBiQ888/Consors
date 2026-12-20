@@ -38,9 +38,15 @@ const name = (c: Company, id: string) => staffRecord(c, id)?.name || '原员工'
 const reportable = new Set(['done', 'needsInput', 'failed', 'budget', 'uncertain'])
 function count(c: Company) {
   const seen = c.duty?.seen || 0
+  const tasks = new Set(c.tasks.map((t) => t.id))
   return (
     c.duty?.ledger?.jobs.reduce(
-      (n, j) => (j.updated > seen && reportable.has(j.status) ? n + 1 : n),
+      (n, j) => {
+        if (j.updated <= seen || !reportable.has(j.status)) return n
+        if (j.status === 'done' && ['private', 'agent', 'reply'].includes(j.kind) && !tasks.has(j.target))
+          return n
+        return n + 1
+      },
       0,
     ) || 0
   )
@@ -435,14 +441,14 @@ export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst }: P
           <article key={r.id} className="duty-row">
             <div className="line">
               <b>
-                {kinds[r.kind]} · {name(c, r.owner)}
+                {r.kind === 'private' && !targets.some((t) => t.id === r.target) ? '员工聊天' : kinds[r.kind]} · {name(c, r.owner)}
                 {r.designer
                   ? ' → ' + name(c, r.designer)
                   : r.team
                     ? '等 ' + r.team.length + ' 人'
                     : ''}
               </b>
-              <small className={'duty-phase ' + r.status}>{phases[r.status]}</small>
+              <small className={'duty-phase ' + r.status}>{r.status === 'done' ? '调用完成' : phases[r.status]}</small>
             </div>
             {targets.some((t) => t.id === r.target) ? (
               <button className="link" onClick={() => jump(r.target)}>

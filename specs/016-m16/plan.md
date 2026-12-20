@@ -39,3 +39,11 @@ remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。按�
 ## 与 M76 工作状态的关系
 
 先处理会议中未提交的意见，再按议题生成草稿。保留原发言登记，派工不代表拍板。见[统一设计](../076-m76/plan.md)、[实现](../../frontend/modules/collaboration/views/MeetingsPanel.tsx)与[复验用例](../../tests/work-transfer.test.mjs)。
+
+## A35 参会资格与记录定位
+
+[会议室](../../frontend/app/views/MeetingPage.tsx)按公司列出选题项目和智能会议。打开记录只传公司、来源类型与会议编号。[会议视图](../../frontend/modules/collaboration/views/MeetingsPanel.tsx)仅在当前公司查到该编号时打开，不自动开会、调用模型或将记录复制到新会议。
+
+[参会资格](../../shared/domain/collaboration/meetings.ts)区分能否加入讨论和能否承担本地交付。选题会中仅参与讨论或等待拍板的员工可以受邀。正在准备发言、团队生产、任务执行或停用时显示相应原因。原项目占用仍约束本地交付，实际发言继续复核身份、授权和员工执行位置。参会不授予原项目资料的访问权。未增加会议存档字段或服务命令。
+
+[资格测试](../../tests/project.test.mjs)检查讨论、发言及生产三种情形。[定位测试](../../tests/entry-chat.test.mjs)从会议室回到非最新会议，核对没有重复记录或额外发言。

@@ -1,3 +1,4 @@
+import { supportsEntryFeedback } from '../../platform/application/workspace'
 import { useEntryMode } from '../../employees/views/EntryMode'
 import { SessionNotice } from '../../employees/views/SessionNotice'
 import { EntryWork } from '../../employees/views/EntryWork'
@@ -71,28 +72,36 @@ export function ProjectEntry({
   start: () => void
   open: (id: string) => void
 }) {
+  const enabled = supportsEntryFeedback()
   return (
-    <button
-      className={'project-entry ' + (p?.stage || '')}
-      onClick={() => (p ? open(p.id) : start())}
-    >
-      <span>
-        <MessagesSquare size={20} />
-      </span>
-      <div>
-        <strong>
-          {!p
-            ? '新建协作项目'
-            : p.stage === 'decision'
-              ? '选题会等你拍板'
-              : p.stage === 'meeting'
-                ? '加入选题会'
-                : stages[p.stage]}
-        </strong>
-        <small>{p ? p.title : '秘书立项 · 跨部门选题会'}</small>
-      </div>
-      {p ? <ChevronRight size={16} /> : <Plus size={17} />}
-    </button>
+    <>
+      {p && enabled && (
+        <button type="button" className="link shelf-link" onClick={start}>
+          <Plus size={16} />新建协作项目
+        </button>
+      )}
+      <button
+        className={'project-entry ' + (p?.stage || '')}
+        onClick={() => (p ? open(p.id) : start())}
+      >
+        <span>
+          <MessagesSquare size={20} />
+        </span>
+        <div>
+          <strong>
+            {!p
+              ? '新建协作项目'
+              : p.stage === 'decision'
+                ? '选题会等你拍板'
+                : p.stage === 'meeting'
+                  ? '加入选题会'
+                  : stages[p.stage]}
+          </strong>
+          <small>{p ? p.title : enabled ? '交代目标，选择负责人' : '首发文章模板 · 选题会'}</small>
+        </div>
+        {p ? <ChevronRight size={16} /> : <Plus size={17} />}
+      </button>
+    </>
   )
 }
 
@@ -218,6 +227,7 @@ export function ProjectRoom({
   const [useModel, setModel] = useState(false)
   const mode = useEntryMode('群聊留言或单次发言', () => setModel(false), {
     enabled: isMeeting && !!entry.members.length,
+    initialLegacy: true,
   })
   useLayoutEffect(() => {
     if (tab === '群聊' && feed.current) feed.current.scrollTop = feed.current.scrollHeight

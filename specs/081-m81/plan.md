@@ -42,3 +42,15 @@ SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks`
 - A119 由[本单授权](../../tests/entry-consent.test.mjs)、[六类证据](../../tests/entry-query.test.mjs)和[旧转派](../../tests/work-transfer.test.mjs)核对行动变化与隔离。
 - A120 由[网页回执](../../tests/entry-client.test.mjs)、[私聊返工](../../tests/entry-private.test.mjs)、[讨论](../../tests/entry-chat.test.mjs)、[团队](../../tests/entry-team.test.mjs)与[回环 HTTP](../../tests/entry-runtime.test.mjs)核对版本、费用和采用。
 - A121 由[调度](../../tests/entry-schedule.test.mjs)、[旧周期](../../tests/m12.test.mjs)、[巡检](../../tests/m35.test.mjs)及[数据库](../../tests/postgres.test.mjs)检查重放、恢复和清理。真实供应商、连续跨日与原生数据库故障待复验。
+
+## 员工操作与成果归档
+
+[头顶菜单](../../frontend/app/views/HeadActions.tsx)保留一个交代工作入口。[员工便签](../../frontend/app/views/OfficeNote.tsx)按动作显示第一步。协作先选在岗同事，也可改为独立完成。交资料先选文件，选择后保留员工草稿，原派工核对仍需明确授权材料。兼容的个人交付表单从「更多交付方式」打开。选择动作、取消选人、收起资料都不会创建工作单。
+
+[工作台搜索](../../frontend/app/workbench/ModuleMenu.tsx)匹配常用词和模块名称。聊天回到员工名单，文件打开文件中心，任务优先匹配工作状态。有本机服务时可直达预算用量。离开编辑中的模块沿用工作台的未保存提醒。搜索不读取聊天和文件内容。
+
+[派工核对](../../frontend/modules/employees/views/EntryConsent.tsx)保留参与人、模型、资料范围和费用影响，服务地址可展开核对。[工作卡片](../../frontend/modules/employees/views/EntryWork.tsx)收起单号和 Token 数，待核账提醒保持可见。验收与另存分开，另存前再次核对公司、来源版本、员工和已验收正文。目标项目还需复核项目负责人，并把已存稿件的工作单编号登记在该项目中。
+
+[归档](../../frontend/modules/employees/views/EntryArchive.tsx)用[正文标题](../../frontend/modules/employees/application/deliveryTitle.ts)或员工名与交稿时间命名，允许保存前改名。任务标题、日志和下载文件名不再截取原指令。保存后按员工、工作单编号和正文核对归档件，可直接打开[只读预览](../../frontend/modules/employees/views/DeliveryReader.tsx)或下载。旧文件不改名，不会为命名调用模型。回退界面后，已归档文件可在文件中心继续查看。
+
+复验关注[头顶动作](../../tests/head-actions.test.mjs)、[工作台搜索](../../tests/office-interaction.test.mjs)与[原入口派工和归档](../../tests/entry-private.test.mjs)。

@@ -14,7 +14,6 @@ export type EmployeeView =
   | 'history'
 export type EmployeeAction =
   | EmployeeView
-  | 'delivery'
   | 'preferences'
   | 'relationships'
   | 'settings'

@@ -59,7 +59,12 @@ export function Operations(props: WorkbenchProps) {
                 经营工作台<small>{c.name}</small>
               </div>
             </div>
-            <ModuleMenu current={selected.id} change={change} />
+            <ModuleMenu
+              current={selected.id}
+              change={change}
+              hasBudget={!!duty}
+              openOffice={props.openOffice && ((target) => guard(() => props.openOffice?.(target)))}
+            />
             <div className="ws-connection">
               <b>{duty ? '本机服务版' : remote ? '独立同步站' : '离线单文件版'}</b>
               {duty

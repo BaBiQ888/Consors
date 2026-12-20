@@ -8,6 +8,8 @@ import { uid, type Company } from '../../../../shared/domain/office/model'
 import { validateSource, limit } from '../../../../shared/domain/platform/work'
 import { gateway } from '../../employees/application/pi'
 import { prepare } from '../../collaboration/application/team'
+import { supportsEntryFeedback, type ModuleProps } from '../../platform/application/workspace'
+import { GoalProjectForm } from './GoalProject'
 import {
   roles,
   duties,
@@ -15,6 +17,7 @@ import {
   cases,
   requiresCase,
   insufficientEvidence,
+  meeting,
   reserved,
   type Project,
   type Role,
@@ -33,15 +36,37 @@ function defaults(c: Company) {
   for (const key of roles) members[key] ??= pool.shift()?.id || ''
   return members
 }
-export function ProjectForm({
-  c,
-  create,
-  error,
-}: {
+type ArticleProps = {
   c: Company
   create: (commit: (c: Company) => Project) => void
   error: string
+}
+export function ProjectForm(props: ArticleProps & Pick<ModuleProps, 'mutate'> & {
+  opened: (id: string) => void
 }) {
+  const [article, chooseArticle] = useState(false)
+  const live = props.c.projects?.find(meeting)
+  if (!supportsEntryFeedback()) return (
+    <>
+      <p className="description">当前仅支持首发文章模板。按目标协作请连接支持自主执行的本机服务。</p>
+      <ArticleForm {...props} />
+    </>
+  )
+  return (
+    <>
+      <div className="engines" role="group" aria-label="项目类型">
+        <button type="button" aria-pressed={!article} onClick={() => chooseArticle(false)}>按目标协作</button>
+        <button type="button" aria-pressed={article} onClick={() => chooseArticle(true)}>首发文章模板</button>
+      </div>
+      <GoalProjectForm {...props} active={!article} />
+      {article && (live
+        ? <p className="description">选题会「{live.title}」还未结束，请先完成讨论或选择按目标协作。</p>
+        : <ArticleForm {...props} />)}
+    </>
+  )
+}
+
+function ArticleForm({ c, create, error }: ArticleProps) {
   const [ids, setIds] = useState(() => defaults(c))
   const [title, setTitle] = useState(''),
     [goal, setGoal] = useState(''),

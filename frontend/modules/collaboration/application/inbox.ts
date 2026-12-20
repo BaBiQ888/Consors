@@ -12,7 +12,7 @@ export type RemoteNotice = {
   level: 'info' | 'action' | 'warning'
 }
 type Destination =
-  | { kind: 'task' | 'project'; id: string }
+  | { kind: 'task' | 'project' | 'work'; id: string }
   | { kind: 'budget' | 'team' }
   | { kind: 'remote'; module: 40 | 41; target?: string }
 type Message = Pick<RemoteNotice, 'at' | 'level' | 'title' | 'detail'> & {
@@ -53,6 +53,40 @@ const projects = {
   cancelled: ['已取消', 'info'],
 } as const
 
+// Only the server's attention view can assert these actions. A successful
+// model invocation alone says nothing about the outcome of the work.
+type PendingWork = {
+  source: string
+  root: string
+  id: string
+  owner: string
+  label: string
+  state: string
+  step: string
+  updated: number
+}
+const rank: Record<string, number> = { uncertain: 5, approval: 4, help: 3, waiting: 2, done: 1 }
+export function workNotices(c: Company, rows: readonly PendingWork[]): Notice[] {
+  const scope = keyPrefix + marker('company', c.id)
+  const roots = new Map<string, PendingWork>()
+  for (const row of rows) {
+    if (row.source !== 'harness' || !Object.hasOwn(rank, row.state)) continue
+    if ((row.state === 'done' || row.state === 'help') && row.id !== row.root) continue
+    const current = roots.get(row.root)
+    if (!current || rank[row.state] > rank[current.state]) roots.set(row.root, row)
+  }
+  return Array.from(roots.values(), (row) => ({
+    id: marker(scope, 'work', row.root, row.id, row.state, row.updated),
+    scope,
+    at: row.updated,
+    source: '员工工作',
+    level: 'action',
+    title: (staffRecord(c, row.owner)?.name || '原员工') + ' · ' + row.step,
+    detail: row.label,
+    destination: { kind: 'work', id: row.root },
+  }))
+}
+
 export function companyNotices(c: Company): Notice[] {
   const scope = keyPrefix + marker('company', c.id)
   const items: Notice[] = []
@@ -91,6 +125,8 @@ export function companyNotices(c: Company): Notice[] {
     } else if (
       !t &&
       !projectIds.has(r.target) &&
+      // Direct chats and individual loop receipts stay in the usage ledger.
+      !['agent', 'private', 'reply'].includes(r.kind) &&
       ['needsInput', 'failed', 'cancelled', 'done'].includes(r.status)
     ) {
       add(['receipt', r.id, r.status], {

@@ -1,3 +1,6 @@
+import { useContext, useEffect } from 'react'
+import { AttentionContext } from '../../modules/employees/hooks/useWorkStatus'
+import { workNotices } from '../../modules/collaboration/application/inbox'
 import Avatar from '../../modules/office/views/Avatar'
 import { taskLabel } from '../views/display'
 import { ChevronRight } from 'lucide-react'
@@ -13,18 +16,32 @@ export function WorkbenchHome({
   change: (id: number, seed?: Seed) => void
 }) {
   const { c } = props
+  const inbox = useContext(AttentionContext)
+  useEffect(() => { inbox?.refresh() }, [])
+  const orders = workNotices(c, inbox?.page?.items ?? [])
   const attention = c.tasks.filter((t) => t.work && ['review', 'blocked', 'failed'].includes(t.state))
+  const total = orders.length + attention.length
   return (
     <div className="ws-overview">
       <section>
         <div className="line">
-          <h3>需要你处理{attention.length ? ' · ' + attention.length : ''}</h3>
+          <h3>需要你处理{total ? ' · ' + total + (inbox?.page?.nextCursor ? '+' : '') : ''}</h3>
           <button className="link" onClick={() => change(76)}>
             全部工作状态 <ChevronRight size={15} />
           </button>
         </div>
-        {attention.length === 0 && <p>暂无待验收或异常的办公室任务。</p>}
-        {attention.slice(0, 3).map((task) => (
+        {inbox?.error ? (
+          <p role="alert">{inbox.error}<button className="link" onClick={inbox.refresh}>重新同步</button></p>
+        ) : !total && <p>{inbox?.pending ? '正在核对待办…' : '暂无待验收或异常的办公室任务。'}</p>}
+        {orders.slice(0, 3).map(({ destination, id, title, detail }) => destination.kind === 'work' && (
+          <button className="ws-attention" key={id}
+            onClick={() => change(72, { name: '工作单编号', text: '', workRoot: destination.id })}>
+            <strong>{title}</strong>
+            <span>{detail}</span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+        {attention.slice(0, Math.max(0, 3 - orders.length)).map((task) => (
           <button className="ws-attention" key={task.id} onClick={() => props.openTask(task.id)}>
             <strong>{task.title}</strong>
             <span>{taskLabel(task)}</span>

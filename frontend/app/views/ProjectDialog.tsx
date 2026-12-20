@@ -9,6 +9,8 @@ export function ProjectDialog({
   clearError,
   close,
   createProject,
+  enterProject,
+  mutate,
   duty,
   error,
   launch,
@@ -24,6 +26,8 @@ export function ProjectDialog({
   | 'clearError'
   | 'close'
   | 'createProject'
+  | 'enterProject'
+  | 'mutate'
   | 'duty'
   | 'error'
   | 'launch'
@@ -38,7 +42,16 @@ export function ProjectDialog({
       {modal === 'proposal' ? (
         <>
           {duty && <BudgetNote c={c} />}
-          <ProjectForm c={c} create={createProject} error={error} />
+          <ProjectForm
+            c={c}
+            create={createProject}
+            error={error}
+            mutate={mutate}
+            opened={(id) => {
+              close()
+              enterProject(id)
+            }}
+          />
         </>
       ) : modal === 'choice' ? (
         project && (

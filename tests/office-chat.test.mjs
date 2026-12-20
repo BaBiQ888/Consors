@@ -8,6 +8,7 @@ import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { api } from '../shared/dist/contracts/api.js'
 import { html, run, wait } from './browser-fixture.mjs'
+import { call } from './work-order-fixture.mjs'
 import { load } from './load.mjs'
 
 const { firstSave } = await load('shared/domain/office/model.ts')
@@ -25,8 +26,8 @@ async function until(ui, check) {
 
 // Use the shipped page and the real employee queue and ledger. Only the
 // provider transport is controlled, with no network access or copied secrets.
-async function office(t, calls, reply, profile = {}) {
-  const initial = firstSave()
+async function office(t, calls, reply, profile = {}, options = {}) {
+  const initial = options.initial ?? firstSave()
   const team = initial.companies[0]
   const lin = team.staff.find((s) => s.name === '林夏')
   lin.agent = { ...defaults(), system: instruction, ...profile }
@@ -62,7 +63,7 @@ async function office(t, calls, reply, profile = {}) {
     settings,
     duty,
     env: {},
-    transport: assert.fail,
+    transport: options.serveOrder ?? assert.fail,
   })
   t.after(() => {
     harness.close()
@@ -115,6 +116,7 @@ async function office(t, calls, reply, profile = {}) {
     button.click()
     await wait()
   }
+  for (const [key, value] of options.cache ?? []) ui.w.sessionStorage.setItem(key, value)
   await open('林夏')
   return { ...ui, lin, session, seen, commands, ledger, board, open, send, log, input }
 }
@@ -270,6 +272,92 @@ test('员工聊天 · 仅携带本人最近六组成功的交流，不在账单�
   await ui.send('只回答新的问题')
   await until(ui, () => ui.log().includes('模型回答-只回答新的问题'))
   assert.doesNotMatch(JSON.stringify(ui.seen.at(-1).data), /故障消息/)
+})
+
+test('员工聊天 · 同一标签页重载恢复，清空有效，岗位变化后不读旧对话', async (t) => {
+  const initial = firstSave()
+  const loadPage = (cache = [], profile = {}) =>
+    office(t, 2, (text) => '已收到' + text, profile, { initial: structuredClone(initial), cache })
+  const first = await loadPage()
+  await first.send('山茶读本')
+  await until(first, () => first.log().includes('已收到山茶读本'))
+  await first.fill('#employee-message', '未发送的草稿')
+  const cache = Object.entries(first.w.sessionStorage)
+  assert.match(JSON.stringify(cache), /山茶读本/)
+  assert.doesNotMatch(JSON.stringify(cache), /未发送的草稿|先回应对方|e{48}/)
+  assert.doesNotMatch(JSON.stringify(first.state()), /山茶读本/)
+
+  const second = await loadPage(cache)
+  await until(second, () => second.log().includes('已收到山茶读本'))
+  assert.equal(second.seen.length, 0)
+  assert.equal(second.input().value, '')
+  await second.send('还记得吗')
+  await until(second, () => second.log().includes('已收到还记得吗'))
+  assert.deepEqual(second.seen[0].data.history, [
+    { message: '山茶读本', reply: '已收到山茶读本' },
+  ])
+  await second.click('清空本页聊天', '.staff-chat button')
+  assert.doesNotMatch(JSON.stringify(Object.entries(second.w.sessionStorage)), /山茶读本|还记得吗/)
+
+  const changed = await loadPage(cache, { system: '新的岗位说明' })
+  await changed.send('换个话题')
+  await until(changed, () => changed.log().includes('已收到换个话题'))
+  assert.deepEqual(changed.seen[0].data.history, [])
+  assert.doesNotMatch(changed.log(), /山茶读本/)
+})
+
+test('员工聊天 · 本人近期交稿可下载，引用仅发一次，原单清除后复核拒发', async (t) => {
+  const result = '# 松风邀请函\n\n周五下午三点在晴川厅见。'
+  const ui = await office(t, 6, (text) => '回复' + text, {}, {
+    serveOrder: async () => call('finish', { text: result, outcome: 'draft' }),
+  })
+  await ui.click('交代工作', '.staff-views button')
+  await ui.fill('#employee-goal', '写一封邀请函，指令不应出现在聊天里')
+  await ui.click('核对派工')
+  const consent = () => ui.d.querySelector('[aria-label="授权本次自主工作"]')
+  await until(ui, () => consent() && !consent().disabled)
+  consent().click()
+  await wait()
+  await ui.click('授权并自主执行')
+  let order
+  for (let n = 0; n < 120; n++) {
+    order = (await ui.board({ op: 'read' })).tasks.find((x) => x.phase === 'done')
+    if (order) break
+    await wait()
+  }
+  assert.equal(order?.owner, ui.lin.id)
+  await ui.click('聊天', '.staff-views button')
+  const drafts = '.staff-chat-drafts'
+  const buttons = drafts + ' button'
+  await until(ui, () => ui.d.querySelector(drafts))
+  ui.d.querySelector(drafts + ' summary').click()
+  await ui.click('下载 Markdown', buttons)
+  await until(ui, () => ui.downloads.length)
+  assert.equal(await ui.downloads[0].blob.text(), result)
+  assert.equal(ui.downloads[0].name, '松风邀请函.md')
+  assert.equal(ui.seen.length, 0)
+  await ui.send('先打招呼')
+  await until(ui, () => ui.log().includes('回复先打招呼'))
+  assert.equal(ui.seen[0].data.draft, undefined)
+  await ui.click('引用这份稿', buttons)
+  await ui.send('请复核交稿')
+  await until(ui, () => ui.log().includes('回复请复核交稿'))
+  assert.equal(ui.seen[1].data.draft, result)
+  assert.doesNotMatch(JSON.stringify(ui.seen[1]), /指令不应出现在聊天里/)
+  await ui.send('只聊别的')
+  await until(ui, () => ui.log().includes('回复只聊别的'))
+  assert.doesNotMatch(JSON.stringify(ui.seen[2]), /晴川厅|请复核交稿/)
+  assert.doesNotMatch(JSON.stringify(Object.entries(ui.w.sessionStorage)), /晴川厅|请复核交稿/)
+  await ui.open('阿禾')
+  assert.equal(ui.d.querySelector(drafts), null)
+  await ui.open('林夏')
+  await until(ui, () => ui.d.querySelector(drafts))
+  await ui.click('引用这份稿', buttons)
+  await ui.board({ op: 'remove', id: order.id, approved: true })
+  await ui.send('原工单已清除')
+  await until(ui, () => ui.log().includes('未自动重发'))
+  assert.equal(ui.seen.length, 3)
+  assert.equal(ui.input().value, '原工单已清除')
 })
 
 test('员工聊天 · 代理拒绝连接时显示安全提示、保留草稿且不补发', async (t) => {

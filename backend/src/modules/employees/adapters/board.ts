@@ -34,7 +34,7 @@ export async function board(s: WorkState, { toolName, preview, key }: BoardOptio
     s.tasks.map(async (t) => {
       const {
         grants, pins, fingerprint, receipts, experience, memories, pending, priorDraft, reworkSeal,
-        wake, lastWake, waitCount, openVersion, draftRead, memoryIndex,
+        wake, lastWake, waitCount, openVersion, outcomeVersion, draftRead, memoryIndex,
         ...visible
       } = t
       const data: PublicTask = visible

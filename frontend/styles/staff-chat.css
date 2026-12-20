@@ -139,6 +139,27 @@
 .staff-chat-tools p {
   margin: 5px 0;
 }
+.staff-chat-drafts {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f2f6ef;
+  font-size: 13px;
+}
+.staff-chat-drafts summary {
+  cursor: pointer;
+  color: #265c46;
+}
+.staff-chat-drafts select {
+  margin-top: 8px;
+  width: 100%;
+}
+.staff-draft-body {
+  max-height: min(190px, 28dvh);
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  line-height: 1.6;
+}
 @media (max-width: 640px) {
   .staff-compose textarea {
     font-size: 16px;

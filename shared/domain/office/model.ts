@@ -22,7 +22,7 @@ import type { Profile } from '../employees/agent'
 import type { Memory, Persona, grades } from './people'
 import type { Duty } from '../../application/duty'
 import type { Preference } from '../projects/review'
-import type { Project } from '../collaboration/project'
+import type { GoalProject, Project } from '../collaboration/project'
 import type { Work } from '../platform/work'
 
 // This is the public company data contract. Internal consumers of operations
@@ -93,6 +93,7 @@ export type Company = {
   tasks: Task[]
   duty?: Duty
   projects?: Project[]
+  goalProjects?: GoalProject[]
   preferences?: Preference[]
   events: { time: number; text: string }[]
 }

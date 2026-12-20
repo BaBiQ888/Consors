@@ -26,6 +26,7 @@ const labels: Record<Filter, string> = {
   info: '进展',
 }
 const destinations = {
+  work: '查看工作单',
   task: '查看任务',
   project: '查看项目',
   budget: '秘书简报',
@@ -36,12 +37,13 @@ const icons = { action: Clock3, warning: CircleAlert, info: MailOpen }
 
 export default function M42Panel(props: ModuleProps) {
   const { c, notify, navigate } = props
-  const { items, account, loading, issue, supported, enabled, toggle, temporary } = useInbox(c)
+  const { items, attention, account, loading, issue, supported, enabled, toggle, temporary } = useInbox(c)
   const [filter, setFilter] = useState<Filter>('all')
   const [origin, setOrigin] = useState<'all' | 'company' | 'account'>('all')
   const [limit, setLimit] = useState(pageSize)
   useEffect(() => {
     void refresh()
+    attention?.refresh()
   }, [])
   useEffect(() => setLimit(pageSize), [filter, origin, account, c.id])
   const visible = select(items, filter, origin)
@@ -61,6 +63,8 @@ export default function M42Panel(props: ModuleProps) {
     }
     mark([item], true)
     switch (dest.kind) {
+      case 'work':
+        return props.openWork ? props.openWork(dest.id) : navigate?.(76)
       case 'task':
         return props.openTask(dest.id)
       case 'project':
@@ -126,6 +130,12 @@ export default function M42Panel(props: ModuleProps) {
               : '本浏览器暂不支持系统提醒。'}
           </p>
           {issue && <p role="alert">{issue}</p>}
+          {attention?.error && (
+            <p role="alert">{attention.error}<button className="link" onClick={attention.refresh}>重新同步</button></p>
+          )}
+          {attention?.page?.nextCursor && (
+            <button className="link" onClick={() => navigate?.(76)}>还有更多待办，查看全部工作状态</button>
+          )}
           {temporary && <p role="alert">浏览器存储不可用，已读标记可能在刷新后丢失。</p>}
         </div>
       </section>

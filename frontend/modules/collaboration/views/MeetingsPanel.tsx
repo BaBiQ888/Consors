@@ -22,6 +22,7 @@ import {
   formats,
   interject,
   isFree,
+  meetingAccess,
   minutes,
   reference,
   remainingSpeakers,
@@ -38,11 +39,12 @@ function speakers(c: ModuleProps['c'], m: Meeting) {
   return m.members.map((s) => {
     const staff = c.staff.find((p) => p.id === s.id)
     const version = employeeVersion(c, s.id, 'meeting')
-    const active = staff && version && staff.role === s.role && staff.name === s.name && isFree(c, s.id)
+    const access = meetingAccess(c, s.id)
+    const active = staff && version && staff.role === s.role && staff.name === s.name && access.available
     const route = active && staff ? gateway(staff, 'meeting') : null
     return {
       ...s,
-      local: !!active && !!staff && profileOf(staff).tools.includes('build_brief'),
+      local: !!active && access.assignable && !!staff && profileOf(staff).tools.includes('build_brief'),
       route,
       version,
     }
@@ -170,14 +172,14 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
           <div className="m16-people">
             {c.staff.map((s) => {
               const selected = members.includes(s.id)
-              const free = isFree(c, s.id)
+              const access = meetingAccess(c, s.id)
               const local = profileOf(s).tools.includes('build_brief')
               return (
                 <button
                   key={s.id}
                   className="m16-member"
                   aria-pressed={selected}
-                  disabled={!selected && (!free || members.length >= 6)}
+                  disabled={!selected && (!access.available || members.length >= 6)}
                   onClick={() => {
                     setAccepted(false)
                     setMembers(selected ? members.filter((k) => k !== s.id) : [...members, s.id])
@@ -188,7 +190,7 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
                     {selected && <Check size={14} />}
                   </b>
                   <span>
-                    {s.role} · {!free ? '忙碌' : local ? '可摘录' : '无摘录权'}
+                    {s.role} · {access.reason || (local ? '可摘录' : '无摘录权')}
                   </span>
                 </button>
               )
@@ -212,7 +214,7 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
             !accepted ||
             !name.trim() ||
             !agenda.length ||
-            members.length < 2 ||
+            members.length < 2 || members.some((id) => !isFree(c, id)) ||
             typeof preview === 'string' ||
             !preview.length
           }
@@ -252,7 +254,7 @@ function Topic({
   const [owner, setOwner] = useState(
     m.members.find((s) => {
       const staff = c.staff.find((x) => x.id === s.id)
-      return staff && isFree(c, s.id) && profileOf(staff).tools.includes('build_brief')
+      return staff && meetingAccess(c, s.id).assignable && profileOf(staff).tools.includes('build_brief')
     })?.id || '',
   )
   const [format, setFormat] = useState<Format>('执行清单')
@@ -628,10 +630,11 @@ function Topic({
             </label>
             <p className="ws-muted">
               派工后，负责人用本题记录和共享摘录在本机整理一份 Markdown 文件，交给你验收。
+              {!people.some((p) => p.local) && '当前没有可派工的成员，请核对项目占用或摘录权限。'}
             </p>
             <button
               className="ws-primary"
-              disabled={!note.trim() || !owner || !latest.length}
+              disabled={!note.trim() || !people.some((p) => p.id === owner && p.local) || !latest.length}
               onClick={() => vote(true)}
             >
               拍板并派工
@@ -749,7 +752,11 @@ function Room(props: RoomProps & { leave: () => void }) {
 
 export default function M16(props: ModuleProps) {
   const list = props.c.m16?.meetings || []
-  const [id, enter] = useState(props.seed ? '' : list[0]?.id || '')
+  const link = props.seed?.transfer
+  const linked = link?.company === props.c.id && link.origin.kind === 'meeting'
+    ? list.find((m) => m.id === link.origin.id)?.id
+    : undefined
+  const [id, enter] = useState(linked || (props.seed ? '' : list[0]?.id || ''))
   const current = list.find((m) => m.id === id)
   return (
     <div className="ws-stack m16">
@@ -772,7 +779,7 @@ export default function M16(props: ModuleProps) {
       {current ? (
         <Room key={current.id} {...props} m={current} leave={() => enter('')} />
       ) : (
-        <Setup {...props} enter={enter} />
+        <Setup {...props} seed={link ? undefined : props.seed} enter={enter} />
       )}
     </div>
   )

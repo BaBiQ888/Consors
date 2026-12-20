@@ -91,6 +91,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
     check(limit >= required, '本次多人演练至少需要 ' + required + ' 轮。')
   }
   const { experience, memories, origin, continuedFrom } = d
+  check(d.outcomeVersion === undefined, '交付协议由平台确定。')
   check(d.memoryIndex === undefined && d.memoryLayers === undefined && d.memoryOwners === undefined, '记忆目录由服务提供。')
   if (memories !== undefined)
     check(validMemoryRefs(s, team, engine, memories), '请核对长期记忆授权与员工会话。')
@@ -208,6 +209,9 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
     id,
     root: id,
     ...(policy.openWork ? { openVersion: 1 } : {}),
+    // Keep the contract of in-flight orders across upgrades. Only newly
+    // admitted versioned entries and their follow-up work opt in here.
+    ...(engine === 'model' && (origin?.version || prior || rework) ? { outcomeVersion: 1 } : {}),
     owner,
     goal,
     source,

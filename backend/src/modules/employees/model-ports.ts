@@ -33,6 +33,7 @@ export interface DecisionModelAdapter {
 }
 
 export interface ModelRequest {
+  outcomeVersion?: 1
   alias: string
   system: string
   input: string

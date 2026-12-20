@@ -10,6 +10,7 @@ import { record, type Turn } from '../../../../../shared/contracts/agent-runtime
 import { randomUUID } from 'node:crypto'
 import { connectionHint } from '../../../application/model-provider.ts'
 import { auditTool } from '../domain/tool-audit.ts'
+import { deliveryIssue } from '../domain/decision.ts'
 import { toolErrorCode } from '../domain/tool-contract.ts'
 import { createKernel } from '../../runtime/kernel.ts'
 import {
@@ -159,6 +160,14 @@ export class EmployeeScheduler implements SchedulerPort {
       return this.#services.tools(state, task).find((t) => t.name === name)
     } catch {
       return
+    }
+  }
+  #checkDelivery(state: WorkState, task: WorkTask, names?: string[]) {
+    if (!names) return
+    try {
+      return deliveryIssue(names, task.history, this.#services.tools(state, task))
+    } catch {
+      return '无法核对交稿所需的工具授权，请检查本单的工具记录。'
     }
   }
   #validArgs(tool: ToolDefinition, args: unknown) {
@@ -352,6 +361,7 @@ export class EmployeeScheduler implements SchedulerPort {
     } = task
     const context: DecisionTask = visible
     if (task.engine === 'model') {
+      if (find(state, task.root)?.outcomeVersion === 1) context.outcomeVersion = 1
       const request = pendingInvite(task)
       if (request) {
         delete context.source
@@ -395,7 +405,8 @@ export class EmployeeScheduler implements SchedulerPort {
         else if ((answer?.action === 'finish' || answer?.action === 'help') && validText(answer.text)) {
           const blocked = answer.action === 'finish' && (
             (pendingInvite(target) && '尚未接受协作邀请，未采用交稿。') ||
-            unfinishedInvitations(target) || unfinishedPlan(target)
+            unfinishedInvitations(target) || unfinishedPlan(target) ||
+            this.#checkDelivery(fresh, target, answer.toolNames)
           )
           if (blocked) this.#complete(fresh, target, blocked)
           // Distinguish a deliberate request for help from a platform stop

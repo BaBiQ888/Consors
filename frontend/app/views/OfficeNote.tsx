@@ -84,6 +84,74 @@ export function EmployeeAssignment({
   const tracking = employeeView === 'status'
   const reviewing = supported && interaction.review === id && !!version
   const others = c.staff.filter((p) => p.id !== id && interaction.active(p.id))
+  const choosingPartner = employeeView === 'collaborate' && !partner
+  const choosingFile = employeeView === 'file' && !material
+  const legacyDelivery = (
+    <button className={supported ? 'link' : 'primary wide'} onClick={() => privateChat(id)}>
+      私聊交付
+    </button>
+  )
+  const attachment = material ? (
+    <div className="note-line office-file">
+      <span>
+        {material.name} · {material.text.length} 字
+      </span>
+      <button className="link" onClick={() => interaction.edit(id, { goal, partner })}>
+        移除资料
+      </button>
+    </div>
+  ) : (
+    <label className="office-attach">
+      <Paperclip size={14} />
+      {choosingFile ? '选择 TXT 或 Markdown 文件' : '添加资料，也可拖文件给小人'}
+      <input
+        type="file"
+        aria-label="添加便签资料"
+        accept=".txt,.md,.markdown"
+        onChange={(ev) => {
+          const file = ev.currentTarget.files?.[0]
+          if (file) void interaction.attach(id, file)
+          ev.currentTarget.value = ''
+        }}
+      />
+    </label>
+  )
+  const roster = (!!others.length || partner) && (
+    <select
+      aria-label="邀请协作同事"
+      value={partner || ''}
+      onChange={(ev) =>
+        interaction.edit(id, { ...draft, partner: ev.target.value || undefined })
+      }
+    >
+      <option value="">{employeeView === 'collaborate' ? '请选择协作同事' : '独立完成 · 可邀请同事'}</option>
+      {partner && !interaction.active(partner) && (
+        <option value={partner}>同事已离岗</option>
+      )}
+      {others.map((p) => (
+        <option key={p.id} value={p.id}>
+          邀请{p.name} · {p.role}
+        </option>
+      ))}
+    </select>
+  )
+  const goalField = choosingPartner ? (
+    <button type="button" className="link" onClick={() => interaction.choose(id, 'task')}>
+      改为独立完成
+    </button>
+  ) : (
+    <>
+      <label htmlFor="employee-goal">{partner ? '协作目标' : '交给' + e.name + '的事'}</label>
+      <textarea
+        id="employee-goal"
+        rows={3}
+        maxLength={1200}
+        placeholder="说说目标、要求和希望拿到的结果…"
+        value={goal}
+        onChange={(ev) => interaction.edit(id, { ...draft, goal: ev.target.value })}
+      />
+    </>
+  )
   let blocked = version ? undefined : '该员工当前不在岗。'
   if (partner && !interaction.active(partner)) blocked = '协作同事已离岗，请重新选择。'
   try {
@@ -104,80 +172,40 @@ export function EmployeeAssignment({
         </div>
       ) : (
         <section className="office-note">
-          <label htmlFor="employee-goal">交给{e.name}的事</label>
-          <textarea
-            id="employee-goal"
-            rows={3}
-            maxLength={1200}
-            placeholder="说说目标、要求和希望拿到的结果…"
-            value={goal}
-            onChange={(ev) => interaction.edit(id, { ...draft, goal: ev.target.value })}
-          />
-          {(!!others.length || partner) && (
-            <select
-              aria-label="邀请协作同事"
-              value={partner || ''}
-              onChange={(ev) =>
-                interaction.edit(id, { ...draft, partner: ev.target.value || undefined })
-              }
-            >
-              <option value="">独立完成 · 可邀请同事</option>
-              {partner && !interaction.active(partner) && (
-                <option value={partner}>同事已离岗</option>
+          {choosingPartner && (
+            <strong>{others.length ? '选择一位同事与' + e.name + '协作' : '暂时没有其他在岗同事'}</strong>
+          )}
+          {choosingFile && <small>资料只会加入{e.name}的草稿，核对授权后才能使用。</small>}
+          {choosingFile && attachment}
+          {employeeView === 'collaborate' && roster}
+          {goalField}
+          {!choosingPartner && !choosingFile && (
+            <>
+              {employeeView !== 'collaborate' && roster}
+              {attachment}
+            </>
+          )}
+          {!choosingPartner && !choosingFile && (
+            <div className="note-line">
+              {!partner && (supported ? (
+                <details>
+                  <summary>更多交付方式</summary>
+                  {legacyDelivery}
+                </details>
+              ) : legacyDelivery)}
+              {supported && (
+                <button
+                  className="primary"
+                  disabled={!goal.trim() || !!blocked}
+                  onClick={() => interaction.setReview(id)}
+                >
+                  核对派工
+                </button>
               )}
-              {others.map((p) => (
-                <option key={p.id} value={p.id}>
-                  邀请{p.name} · {p.role}
-                </option>
-              ))}
-            </select>
-          )}
-          {material ? (
-            <div className="note-line office-file">
-              <span>
-                {material.name} · {material.text.length} 字
-              </span>
-              <button className="link" onClick={() => interaction.edit(id, { goal, partner })}>
-                移除资料
-              </button>
             </div>
-          ) : (
-            <label className="office-attach">
-              <Paperclip size={14} />
-              添加资料，也可拖文件给小人
-              <input
-                type="file"
-                aria-label="添加便签资料"
-                accept=".txt,.md,.markdown"
-                onChange={(ev) => {
-                  const file = ev.currentTarget.files?.[0]
-                  if (file) void interaction.attach(id, file)
-                  ev.currentTarget.value = ''
-                }}
-              />
-            </label>
           )}
-          <div className="note-line">
-            {!partner && (
-              <button
-                className={supported ? 'link' : 'primary wide'}
-                onClick={() => privateChat(id)}
-              >
-                私聊交付
-              </button>
-            )}
-            {supported && (
-              <button
-                className="primary"
-                disabled={!goal.trim() || !!blocked}
-                onClick={() => interaction.setReview(id)}
-              >
-                核对派工
-              </button>
-            )}
-          </div>
           {supported && blocked && <small role="status">{blocked}</small>}
-          {!supported && (
+          {!supported && !choosingPartner && !choosingFile && (
             <small>
               {partner ? '协作派工需要配置本机模型。' : '当前可用本地交付。'}
               {duty && (

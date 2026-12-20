@@ -35,6 +35,14 @@ const format = new Intl.DateTimeFormat('zh-CN', {
 
 function StatusPage({ c, owner, onOpen, onDuty }: Props) {
   const { page, pending, error, polling, refresh, next } = useWorkStatus(c.id, owner)
+  const tasks = new Set(c.tasks.map((t) => t.id))
+  const records = new Set(c.duty?.ledger?.jobs?.map((j) => j.id))
+  // A synchronous exchange and an internal model turn have no task to reopen.
+  // Keep their accounting records available in the budget panel.
+  const visible = page?.items.filter((row) => !(
+    row.source === 'duty' && row.state === 'done' && records.has(row.id) &&
+    ['private', 'agent', 'reply'].includes(row.kind) && (!row.target || !tasks.has(row.target))
+  )) ?? []
   const byId = new Map(c.staff.map((person) => [person.id, person.name]))
   return (
     <div aria-busy={pending} className="hr-status-page">
@@ -46,7 +54,7 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
               ? '未能更新工作状态'
               : page && (
                   <>
-                    第 {page.page} 页 · {page.items.length} 项 ·{' '}
+                    第 {page.page} 页 · {visible.length} 项 ·{' '}
                     {polling ? '自动刷新中' : '手动刷新'}
                   </>
                 )}
@@ -61,10 +69,10 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
           {page && ' 以下是上次成功读取的状态。'}
         </p>
       )}
-      {page && !page.items.length && !error && <p>暂无服务端工作记录。</p>}
-      {!!page?.items.length && (
+      {page && !visible.length && !error && <p>暂无服务端工作记录。</p>}
+      {!!visible.length && (
         <ul className="hr-status-list" aria-label="状态摘要">
-          {page.items.map((row) => {
+          {visible.map((row) => {
             const at = new Date(row.updated)
             // The service knows whether a delivery is still awaiting review.
             // Keep the terminal state for paging, but show its actual step.
@@ -88,7 +96,8 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
                         : labels[row.state]}
                   </span>
                 </div>
-                <div className="hr-meta">
+                <details className="hr-meta">
+                  <summary>技术详情</summary>
                   {row.source === 'harness' ? '工作单' : '值班回执'} <code>{row.id}</code>
                   {row.trace && <span> · 诊断编号 <code>{row.trace}</code></span>}
                   {row.root !== row.id && (
@@ -104,7 +113,7 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
                       <code>{row.origin.id}</code>
                     </>
                   )}
-                </div>
+                </details>
                 {detail && <p>{detail}</p>}
                 {row.reason && <p>{row.reason}</p>}
                 {row.next && <p className="hr-status-next">下一步 · {row.next}</p>}

@@ -81,6 +81,9 @@ export function validate(
   for (const t of state.tasks) {
     check(phases.has(t.phase) && ['model', 'local'].includes(t.engine) && Array.isArray(t.history))
     check(t.history.every(validToolAudit) && validWakeJournal(t))
+    if (t.outcomeVersion !== undefined)
+      check(t.outcomeVersion === 1 && !t.parent && t.engine === 'model' &&
+        (t.origin?.version || t.continuedFrom || t.reworkOf))
     if (t.session !== undefined) check(owners.get(t.owner) === t.session)
     if (t.origin !== undefined)
       check(

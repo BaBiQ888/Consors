@@ -5,7 +5,7 @@ import { log, uid } from '../office/journal'
 import type { Company, Staff } from '../office/model'
 import { addTask } from '../office/tasks'
 import { occupiedBy, personality, styleInstruction } from '../office/people'
-import { reserved } from './project'
+import { meeting, occupation, reserved } from './project'
 import { validateSource } from '../platform/work'
 
 export const stances = ['提案', '反驳', '回应', '补充'] as const
@@ -61,8 +61,21 @@ export const remainingSpeakers = (m: Meeting, i: Issue) => {
   const taken = i.posts.filter((p) => p.by).slice((currentRound(m, i) - 1) * m.members.length)
   return m.members.filter((s) => !taken.some((p) => p.by === s.id))
 }
-export const isFree = (c: Company, person: string) =>
-  !reserved(c, person) && !c.tasks.some((t) => occupiedBy(t, person))
+// Membership in a discussion does not reserve the worker's speaking turn.
+// Deliveries still use the stricter task reservation in addTask.
+export function meetingAccess(c: Company, person: string) {
+  if (c.m17?.suspended.includes(person)) return { available: false, assignable: false, reason: '已停用' }
+  if (c.tasks.some((t) => occupiedBy(t, person))) return { available: false, assignable: false, reason: '正在执行任务' }
+  const project = reserved(c, person)
+  if (!project) return { available: true, assignable: true, reason: '' }
+  if (!('teamRun' in project) && meeting(project)) {
+    if (project.reply && project.members[project.reply.by].id === person)
+      return { available: false, assignable: false, reason: '正在准备项目发言' }
+    return { available: true, assignable: false, reason: '参与项目讨论，可邀请' }
+  }
+  return { available: false, assignable: false, reason: occupation(c, person) }
+}
+export const isFree = (c: Company, person: string) => meetingAccess(c, person).available
 
 function validIssue(i: Issue, m: Meeting, c: Company, tasks: Set<string>) {
   if (

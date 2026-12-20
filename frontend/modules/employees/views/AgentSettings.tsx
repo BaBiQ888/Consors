@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   BookOpen,
   Check,
@@ -10,9 +10,10 @@ import {
   SlidersHorizontal,
   ShieldCheck,
 } from 'lucide-react'
-import type { Staff } from '../../../../shared/domain/office/model'
+import type { Company, Staff } from '../../../../shared/domain/office/model'
 import { abilities, access, profileOf, defaults, type Profile } from '../../../../shared/domain/employees/agent'
 import { gateway } from '../application/pi'
+import { imported69, useToolRevision } from '../hooks/harnessClient'
 import { personality, personalities } from '../../../../shared/domain/office/people'
 import Avatar from '../../office/views/Avatar'
 
@@ -50,15 +51,25 @@ export function AgentEntry({ staff, open }: { staff: Staff; open: () => void }) 
   )
 }
 export function AgentSettings({
+  c,
   staff,
   save,
   error,
 }: {
+  c: Company
   staff: Staff
   save: (p: Profile) => void
   error: string
 }) {
   const [p, update] = useState(() => profileOf(staff))
+  const revision = useToolRevision(c.id)
+  const extensions = useMemo(() => {
+    try {
+      return imported69(c).filter((g) => g.owners.includes(staff.id))
+    } catch {
+      return undefined
+    }
+  }, [c, staff.id, revision])
   const info = gateway()
   const chosen = info?.routes.find((r) => r.alias === (p.model || info.model))
   const fixed = p.model !== null && !!p.model
@@ -147,7 +158,7 @@ export function AgentSettings({
         </section>
         <section className="agent-tools">
           <div className="line">
-            <b>工具权限</b>
+            <b>基础工具权限</b>
             <small>
               已开启 {p.tools.length} / {abilities.length}
             </small>
@@ -176,7 +187,14 @@ export function AgentSettings({
               </label>
             )
           })}
-          <small>员工始终可以请求补资料。每次派工都要单独授权，修改设置只影响新任务。</small>
+          <details>
+            <summary>可选扩展工具 · {extensions?.length ?? '读取失败'}</summary>
+            {extensions?.map((g) => <p key={g.id}>{g.item.name}</p>)}
+            <small>
+              按已保存的权限显示。在技能市场或插件中心分配后，派工时勾选本单可用的工具。
+              修改权限可能停止进行中的工作。
+            </small>
+          </details>
         </section>
       </div>
       {error && (

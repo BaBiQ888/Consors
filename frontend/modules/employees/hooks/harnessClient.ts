@@ -7,6 +7,7 @@ import {
   orderEnded,
 } from '../../../../shared/contracts/work-order'
 import { profileOf } from '../../../../shared/domain/employees/agent'
+import { allowsTextTool, staffTextCatalog } from '../../../../shared/domain/tools/skills'
 import { sandboxConnector, sandboxItems } from '../../../../shared/contracts/sandbox'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'
@@ -246,6 +247,8 @@ export function workAttention(tasks: Job68[]) {
     if (job.phase === 'uncertain') return 3
     if (job.phase === 'approval') return 2
     if (job.phase === 'listening' || job.wake?.quiet) return 1
+    if (job.id === job.root && ((job.phase === 'done' && job.deliveryVersion && !job.review) ||
+      (job.phase === 'help' && !job.continuedBy))) return 1
     return 0
   }
   let count = 0
@@ -344,16 +347,23 @@ export function person68(s: Company['staff'][number]) {
   return { id: s.id, name: s.name, role: s.role, profile: profileOf(s) }
 }
 export function imported69(c: Company, sandbox = false) {
-  const staff = active68(c).map((s) => s.id)
+  const eligible = new Map(active68(c).map((s) => [s.id, s]))
+  const staff = [...eligible.keys()]
   const m14 = (c.m14?.installed ?? []).flatMap((g) => {
     const kind = g.item.type
-    if (g.issuer !== c.id || !(kind === 'mcp' || kind === 'skill')) return []
+    if (g.issuer !== c.id || !(kind === 'mcp' || kind === 'skill' || kind === 'local')) return []
     if (g.item.type === 'mcp' && g.item.connector === sandboxConnector) return []
+    if (kind === 'local' && !staffTextCatalog.some((item) =>
+      item.id === g.item.id && item.name === g.item.name && item.about === g.item.about,
+    )) return []
     return [
       {
         kind,
         id: kind + ':' + g.item.id,
-        owners: g.owners.filter((id) => staff.includes(id)),
+        owners: g.owners.filter((id) => {
+          const person = eligible.get(id)
+          return person && (kind !== 'local' || allowsTextTool(g.item.id, profileOf(person).tools))
+        }),
         item: g.item,
         about: g.item.about,
       },

@@ -15,6 +15,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 ```
 
 - [tests/m69.test.mjs](../../tests/m69.test.mjs)
+- [tests/entry-consent.test.mjs](../../tests/entry-consent.test.mjs)
+- [tests/tool-runtime.test.mjs](../../tests/tool-runtime.test.mjs)
 - [tests/employee-layers.test.mjs](../../tests/employee-layers.test.mjs)
 - [tests/tool-stream-cleanup.test.mjs](../../tests/tool-stream-cleanup.test.mjs)
 - [tests/decision-adapter.test.mjs](../../tests/decision-adapter.test.mjs)

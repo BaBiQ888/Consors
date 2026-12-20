@@ -91,7 +91,8 @@ export default function M33Panel({
   const incoming = tokens(input)
   const outgoing = tokens(output)
   const valid = incoming <= 1e6 && outgoing <= 1e6 && incoming + outgoing > 0
-  const best = economical(routes, incoming, outgoing, failed ? entry.name : undefined)
+  const compare = routes.length > 1
+  const best = compare ? economical(routes, incoming, outgoing, failed ? entry.name : undefined) : undefined
   const zero = ledger?.limits['']?.usd != null && route?.prices === null
   const select = (alias?: string) => {
     authorize(undefined)
@@ -124,7 +125,7 @@ export default function M33Panel({
           <h3>
             {new Set(routes.map((r) => r.destination)).size} 个服务地址 · {routes.length} 个模型
           </h3>
-          <p>默认使用 {info.model}。以下配置来自本机，选择或比价均不发起请求。</p>
+          <p>默认使用 {info.model}。查看配置和估算费用不会发起模型请求。</p>
         </div>
         <button className="ws-btn" onClick={openBudget}>
           {ledger ? '剩余 ' + remaining(c) + ' 次' : '同步中'} · 查看预算
@@ -184,7 +185,7 @@ export default function M33Panel({
       <section className="ws-card ws-stack">
         <div className="ws-row">
           <CircleDollarSign size={19} />
-          <h3>按一次请求比价</h3>
+          <h3>{compare ? '按一次请求比价' : '估算单次费用'}</h3>
           <label className="m33-size">
             输入 Token
             <input
@@ -213,11 +214,11 @@ export default function M33Panel({
           </label>
         </div>
         <p className="ws-muted">
-          美元单价按每百万 Token 计。只比较已报价模型{failed && '，推荐时排除刚才失败的模型'}。
+          美元单价按每百万 Token 计。{compare && (failed ? '只比较已报价模型，推荐时排除刚才失败的模型。' : '只比较已报价模型。')}
           预估不代表可用性、效果或实际账单。设置金额上限后，未报价模型会暂停。
         </p>
         {!valid && <p className="ws-alert">每项请填 0 至 100 万的整数，合计应大于零。</p>}
-        {valid && !best && <p className="ws-muted">暂无可推荐的已报价模型。</p>}
+        {compare && valid && !best && <p className="ws-muted">暂无可推荐的已报价模型。</p>}
         <div className="m33-options">
           {routes.map((r) => {
             const estimate = quote(r, incoming, outgoing)
@@ -305,7 +306,7 @@ export default function M33Panel({
         {navigate && (
           <div className="ws-row">
             <button className="ws-btn" onClick={() => navigate(30)}>
-              前往模型验收 <ArrowRight size={15} />
+              查看员工模型与预算 <ArrowRight size={15} />
             </button>
             <small className="ws-muted">查看模型配置、权限和近期调用记录。</small>
           </div>

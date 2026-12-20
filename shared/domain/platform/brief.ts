@@ -22,7 +22,11 @@ export function collect(
   m: Material,
   expanded = false,
   accept?: (value: string) => boolean,
+  format: 'document' | 'actions' = 'document',
 ) {
+  const separator = format === 'actions'
+    ? /(?<=[。！？；])|(?<=[.!?])\s+|[，,](?=\s*周[一二三四五六日天])/u
+    : /(?<=[。！？；])|(?<=[.!?])\s+/u
   const items: Sentence[] = [],
     seen = new Set<string>(),
     counts = new Map<string, number>(),
@@ -30,7 +34,7 @@ export function collect(
   m.text.split(/\r\n?|\n/).forEach((raw, i) => {
     if (/^\s*#{1,6}\s/.test(raw)) return
     const clean = raw.replace(/^\s*([-*+] |\d+[.)、] |>{1,3} )/, '').trim()
-    for (const s of clean.split(/(?<=[。！？；])|(?<=[.!?])\s+/u)) {
+    for (const s of clean.split(separator)) {
       const value = s.trim()
       if (value.length < 3 || seen.has(value) || (accept && !accept(value))) continue
       seen.add(value)
@@ -72,6 +76,7 @@ export function collect(
     )
       issues.push(item)
     else if (
+      (format === 'actions' && /周[一二三四五六日天].{0,20}确认/.test(item.value)) ||
       /负责|提交|截止|跟进|安排|需[要由在]|完成|推进|落实|交付|对接|排期|定于|计划于|TODO|action item|due by/i.test(
         item.value,
       )

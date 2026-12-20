@@ -66,3 +66,7 @@
 - A140 用[入口选择](../../tests/entry-mode.test.mjs)及[目标与主管](../../tests/entry-goals.test.mjs)检查默认方式、独立授权、资格变化及兼容入口。
 - A141 用[客户端](../../tests/entry-feedback-ui.test.mjs)、[服务端](../../tests/entry-feedback.test.mjs)和[请求协议](../../tests/entry-runtime.test.mjs)检查明确确认、状态失效、来源隔离和重放。见[前端设计](../../docs/architecture/entry-feedback-ui.md)和[服务端设计](../../docs/architecture/entry-feedback.md)。
 - A142 用[跨入口工作循环](../../tests/loop-parity.test.mjs)和[SDK 联调](../../tests/sdk-integration.test.mjs)核对同一会话、用量、停止和撤权。[受控证据](../../docs/architecture/loop-parity.md)沿用 M87 合成场景，不能证明真实模型自主性、生产负载或实际扣费。
+
+## 办公室入口一致性
+
+通用项目以用户目标和授权成员为起点，文章模板由用户明确选择。群聊默认留言，发起自主工作时单独确认材料与权限。私聊、群聊、项目和会议复用工作单接口。新版模型工单按[结构化交付约定](../071-m71/plan.md)确认目标结果，接入[内置工具授权](../069-m69/plan.md)，交稿、求助与验收通过[统一状态](../076-m76/plan.md)同步。聊天只允许在本人私聊范围内按次引用获准的交稿。见[实测与回退](../../docs/acceptance/office-fixes.md)。

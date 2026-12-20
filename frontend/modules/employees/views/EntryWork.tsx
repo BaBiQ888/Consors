@@ -1,7 +1,8 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status'
+import { invalidateWork, listenForWork } from '../hooks/useWorkStatus'
 import { EntryConsent } from './EntryConsent'
 import { EntryFeedback } from './EntryFeedback'
 import { phases68, workLabel } from '../hooks/harnessClient'
@@ -31,7 +32,8 @@ type Props = {
   blocked?: string
   readOnly?: boolean
   office?: { partner?: string; submitted: () => void }
-  onApply?: (item: EntryResult) => void
+  onApply?: (item: EntryResult, title?: string) => void
+  archiveControl?: (item: EntryResult, disabled: boolean, save: (name: string) => void) => ReactNode
   applied?: (item: EntryResult) => boolean
   applyLabel?: string
   applyBlocked?: string
@@ -93,6 +95,7 @@ function useEntryList(company: string, { kind, id, topic }: WorkOrigin) {
   const [page, set] = useState<EntryPage>()
   const [issue, report] = useState('')
   const [reload, change] = useState(0)
+  useEffect(() => listenForWork(company, () => change((n) => n + 1), true), [company])
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -108,6 +111,7 @@ function useEntryList(company: string, { kind, id, topic }: WorkOrigin) {
         if (controller.signal.aborted) return
         report('')
         if (!result.unchanged) {
+          if (previous || reload) invalidateWork(company)
           previous = result
           set(result)
         }
@@ -142,7 +146,7 @@ function EntryBody(props: Props & { scope: string }) {
     latest.current = { props, version, canWrite }
   })
   useLayoutEffect(() => () => flight.current?.abort(), [])
-  async function act(item: EntryItem, action: 'accept' | 'apply' | 'stop') {
+  async function act(item: EntryItem, action: 'accept' | 'apply' | 'stop', name?: string) {
     if (flight.current || issue) return
     const check = () => {
       if (latest.current.canWrite && !latest.current.canWrite())
@@ -168,7 +172,7 @@ function EntryBody(props: Props & { scope: string }) {
           now.applied?.(fresh)
         )
           throw Error('来源已变化或已采用这份稿件，请核对原记录。')
-        now.onApply(fresh)
+        now.onApply(fresh, name)
         notify('已采用验收稿。')
       } else {
         await updateEntry(c.id, item, action, controller.signal)
@@ -208,8 +212,8 @@ function EntryBody(props: Props & { scope: string }) {
             blocked || (version === '' ? '无法核对来源版本，请在安全的本机页面打开。' : undefined)
           }
           canWrite={canWrite}
-          onSubmitted={(id, reconciled) => {
-            notify('已接单 · ' + id)
+          onSubmitted={(_id, reconciled) => {
+            notify('已接单，可在下方查看进度。')
             if (!reconciled) props.office?.submitted()
             refresh()
           }}
@@ -248,11 +252,11 @@ function EntryBody(props: Props & { scope: string }) {
                 </strong>
                 <span>{item.goal}</span>
               </summary>
-              <small>
-                单号 {id} · 输入 {usage.input} / 输出{' '}
-                {usage.output} Token
-                {usage.unknown ? ' · ' + usage.unknown + ' 笔用量待核对' : ''}
-              </small>
+              {usage.unknown > 0 && <small>{usage.unknown} 笔用量待核对</small>}
+              <details>
+                <summary>用量与单号</summary>
+                <small>单号 {id} · 输入 {usage.input} / 输出 {usage.output} Token</small>
+              </details>
               {item.dissent && (
                 <p>
                   协作异议
@@ -349,12 +353,14 @@ function EntryBody(props: Props & { scope: string }) {
                 {deliveryVersion &&
                   review?.decision === 'accepted' &&
                   props.onApply &&
-                  (applied ? (
-                    <small>已采用</small>
-                  ) : !valid || props.applyBlocked ? (
+                  (!applied && (!valid || props.applyBlocked) ? (
                     <small>
                       {props.applyBlocked || '来源版本已变化，保留交稿，无法直接采用。'}
                     </small>
+                  ) : props.archiveControl ? (
+                    props.archiveControl(item, disabled, (name) => void act(item, 'apply', name))
+                  ) : applied ? (
+                    <small>已采用</small>
                   ) : (
                     <button
                       type="button"

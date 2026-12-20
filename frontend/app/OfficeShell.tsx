@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react'
+import { supportsEntryFeedback } from '../modules/platform/application/workspace'
+import { AttentionContext, useWorkStatus } from '../modules/employees/hooks/useWorkStatus'
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
@@ -10,6 +13,12 @@ import { VersionDialog } from './views/VersionDialog'
 import { type WorkspaceStore } from '../modules/platform/application/storage'
 import { useShell } from './hooks/useShell'
 
+// A single company-scoped read feeds the two bells, the overview and the inbox.
+function AttentionProvider({ company, children }: { company: string; children: ReactNode }) {
+  const attention = useWorkStatus(company, undefined, true)
+  return <AttentionContext.Provider value={attention}>{children}</AttentionContext.Provider>
+}
+
 export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
   const state = useShell(storage)
   const { hidden, period, notice, workbench, c } = state
@@ -20,7 +29,7 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
     // Keep the source mounted under the modal. No ticket or draft is changed.
     state.operate(71, seed)
   }
-  return (
+  const office = (
     <WorkEntryProvider
       prepare={workbench ? null : prepare}
       canWrite={() => !workbench && state.canWrite()}
@@ -41,4 +50,7 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
       </main>
     </WorkEntryProvider>
   )
+  return supportsEntryFeedback() ? (
+    <AttentionProvider key={c.id} company={c.id}>{office}</AttentionProvider>
+  ) : office
 }

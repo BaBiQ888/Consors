@@ -1,5 +1,6 @@
 import { ChevronRight, MessagesSquare } from 'lucide-react'
 import { ProjectCard, ProjectEntry, ProjectRoom } from '../../modules/collaboration/views/Meeting'
+import { GoalProjectRoom, GoalProjects } from '../../modules/projects/views/GoalProject'
 import { empty } from './display'
 import { runStatus } from '../../modules/platform/application/duty'
 import { type ShellState } from '../hooks/useShell'
@@ -13,6 +14,9 @@ export function MeetingPage({
   operate,
   page,
   project,
+  projectId,
+  mutate,
+  taskPage,
   projects,
   startProject,
   updateProject,
@@ -26,10 +30,18 @@ export function MeetingPage({
   | 'operate'
   | 'page'
   | 'project'
+  | 'projectId'
+  | 'mutate'
+  | 'taskPage'
   | 'projects'
   | 'startProject'
   | 'updateProject'
 >) {
+  const goal = page === 'room' && c.goalProjects?.find((p) => p.id === projectId)
+  const meetings = c.m16?.meetings ?? []
+  if (goal) return (
+    <GoalProjectRoom key={goal.id} p={goal} c={c} mutate={mutate} openTask={taskPage} />
+  )
   return (
     <>
       {page === 'room' && project && (
@@ -55,16 +67,29 @@ export function MeetingPage({
             <ChevronRight />
           </button>
           <p className="description">
-            选题会立项后可留言或授权员工发言。由 CEO 拍板派工。
+            按目标派工，或开会讨论。选择首发文章模板可以召开选题会。
           </p>
+          <GoalProjects c={c} open={enterProject} />
           <div className="sub divider">
             <h3>会议记录</h3>
             <MessagesSquare size={16} />
           </div>
+          {meetings.map((m) => (
+            <button className="project-card" key={m.id} aria-label={'打开智能会议' + m.title}
+              onClick={() => operate(16, {
+                name: '会议记录', text: '', transfer: { company: c.id, origin: { kind: 'meeting', id: m.id } },
+              })}>
+              <strong>{m.title}</strong>
+              <span className="line">
+                <small>智能会议 · 已处理 {m.issues.filter((issue) => issue.resolution).length}/{m.issues.length} 项议题</small>
+                <ChevronRight size={15} />
+              </span>
+            </button>
+          ))}
           {projects.map((p) => (
             <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
           ))}
-          {!projects.length && empty('创建一个项目，邀请团队到会议桌旁讨论')}
+          {!projects.length && !meetings.length && empty('暂无会议记录，可邀请同事开会讨论。')}
         </>
       )}
     </>

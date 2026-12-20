@@ -91,7 +91,10 @@
         "frontend/modules/collaboration/views/Meeting.tsx",
         "shared/domain/collaboration/project.ts",
         "frontend/modules/collaboration/application/team.ts",
-        "frontend/app/hooks/useCompanies.ts"
+        "frontend/app/hooks/useCompanies.ts",
+        "frontend/modules/projects/views/GoalProject.tsx",
+        "frontend/app/views/MeetingPage.tsx",
+        "frontend/modules/employees/views/EntryWork.tsx"
       ],
       "tests": [
         "tests/project.test.mjs",
@@ -100,7 +103,8 @@
         "tests/domain-layers.test.mjs",
         "tests/duty-concurrency.test.mjs",
         "tests/local-sessions.test.mjs",
-        "tests/work-transfer.test.mjs"
+        "tests/work-transfer.test.mjs",
+        "tests/entry-chat.test.mjs"
       ],
       "criteria": [
         "A06",
@@ -524,14 +528,17 @@
         "shared/domain/employees/agent.ts",
         "shared/domain/collaboration/meetings.ts",
         "frontend/modules/platform/application/speechReceipts.ts",
-        "backend/src/modules/workforce/application/duty.ts"
+        "backend/src/modules/workforce/application/duty.ts",
+        "frontend/app/views/MeetingPage.tsx"
       ],
       "tests": [
         "tests/m16.test.mjs",
         "tests/domain-layers.test.mjs",
         "tests/local-sessions.test.mjs",
         "tests/ledger-performance.test.mjs",
-        "tests/work-transfer.test.mjs"
+        "tests/work-transfer.test.mjs",
+        "tests/project.test.mjs",
+        "tests/entry-chat.test.mjs"
       ],
       "criteria": [
         "A35"
@@ -1041,7 +1048,8 @@
         "tests/gateway.test.mjs",
         "tests/service-resources.test.mjs",
         "tests/split.test.mjs",
-        "tests/macos-api.test.mjs"
+        "tests/macos-api.test.mjs",
+        "tests/entry-private.test.mjs"
       ],
       "criteria": [
         "A52"
@@ -1998,6 +2006,9 @@
         "backend/src/modules/employees/application/scheduler.ts",
         "frontend/modules/employees/hooks/useStaffChat.ts",
         "frontend/modules/platform/application/workspace.ts",
+        "frontend/modules/employees/application/chatHistory.ts",
+        "frontend/modules/employees/hooks/chatDelivery.ts",
+        "frontend/modules/employees/views/StaffChat.tsx",
         "frontend/modules/employees/hooks/harnessClient.ts",
         "frontend/app/workbench/navigation.ts",
         "backend/src/modules/employees/domain/turns.ts",
@@ -2013,6 +2024,7 @@
         "backend/src/modules/employees/domain/session.ts"
       ],
       "tests": [
+        "tests/office-chat.test.mjs",
         "tests/m68.test.mjs",
         "tests/shell-layers.test.mjs",
         "tests/gateway-layers.test.mjs",
@@ -2059,11 +2071,15 @@
         "backend/src/modules/employees/adapters/mcp.ts",
         "shared/plugins/m55-sdk.mjs",
         "backend/src/modules/tools/registry.ts",
+        "shared/domain/tools/skills.ts",
+        "shared/application/execution.ts",
         "backend/src/modules/employees/application/tool-directory.ts",
         "backend/src/modules/employees/application/loop-state.ts"
       ],
       "tests": [
         "tests/m69.test.mjs",
+        "tests/entry-consent.test.mjs",
+        "tests/tool-runtime.test.mjs",
         "tests/employee-layers.test.mjs",
         "tests/tool-stream-cleanup.test.mjs",
         "tests/decision-adapter.test.mjs",
@@ -2129,6 +2145,7 @@
         "backend/src/modules/employees/domain/decision.ts",
         "backend/src/modules/employees/domain/rehearsal.ts",
         "backend/src/modules/employees/adapters/models.ts",
+        "backend/src/modules/employees/domain/orders.ts",
         "backend/src/modules/employees/application/scheduler.ts",
         "backend/src/modules/employees/domain/negotiation.ts",
         "backend/src/modules/employees/adapters/decision-model.ts",
@@ -2395,7 +2412,8 @@
         "backend/src/modules/employees/application/planner.ts",
         "backend/src/modules/employees/domain/orders.ts",
         "backend/src/modules/employees/domain/turns.ts",
-        "backend/src/modules/employees/application/plan-journal.ts"
+        "backend/src/modules/employees/application/plan-journal.ts",
+        "frontend/modules/employees/views/EntryWork.tsx"
       ],
       "tests": [
         "tests/work-loop.test.mjs",
@@ -2757,7 +2775,12 @@
         "backend/src/modules/employees/application/entry.ts",
         "backend/src/modules/employees/adapters/models.ts",
         "backend/src/modules/workforce/application/duty.ts",
-        "backend/src/modules/workforce/application/recurring.ts"
+        "backend/src/modules/workforce/application/recurring.ts",
+        "frontend/app/views/HeadActions.tsx",
+        "frontend/app/views/OfficeNote.tsx",
+        "frontend/app/workbench/ModuleMenu.tsx",
+        "frontend/modules/employees/application/deliveryTitle.ts",
+        "frontend/modules/employees/views/DeliveryReader.tsx"
       ],
       "tests": [
         "tests/entry-consent.test.mjs",
@@ -2771,7 +2794,9 @@
         "tests/entry-schedule.test.mjs",
         "tests/m12.test.mjs",
         "tests/m35.test.mjs",
-        "tests/postgres.test.mjs"
+        "tests/postgres.test.mjs",
+        "tests/head-actions.test.mjs",
+        "tests/office-interaction.test.mjs"
       ],
       "criteria": [
         "A119",

@@ -5,6 +5,7 @@ export {
   steps as m30Steps,
 } from '../domain/quality/modelCheck'
 export { prepareTeam, runTeam } from '../domain/platform/backgroundTeams'
+export { allowsTextTool, staffTextCatalog, transformText } from '../domain/tools/skills'
 import { runDelegation } from './runDelegation'
 export { assignmentTool, plannerInput } from '../domain/employees/supervision'
 import { validateAccess } from '../domain/employees/agent'

@@ -28,6 +28,7 @@ import {
   recordTool,
   revisionChanges,
   runLocalTool,
+  staffTextCatalog,
   sameTool,
   setGrant,
   uninstall,
@@ -408,6 +409,13 @@ export default function M14(props: ModuleProps) {
               </button>
             )}
             <p className="ws-muted">{item.about}</p>
+            {item.type === 'local' && (
+              <small>
+                {staffTextCatalog.some((v) => v.id === item.id)
+                  ? '授权后可手动运行。派工时在「选用扩展工具」勾选员工，员工才能在本单按需调用。'
+                  : '仅可在浏览器中手动运行，员工派工时不可用。'}
+              </small>
+            )}
             {duty && !connectors && item.type !== 'local' && item.type !== 'skill' && (
               <button className="ws-btn" disabled={locked} onClick={() => discover()}>
                 读取本机配置

@@ -18,6 +18,43 @@ export type Role = (typeof roles)[number]
 export const duties = { secretary: '秘书', lead: '主管', editor: '编辑', designer: '设计师' }
 export type Members = Record<Role, Pick<Staff, 'id' | 'name' | 'look' | 'dept'>>
 export type Route = 'feature' | 'story'
+// A goal is a source for independently authorized team orders. Only the
+// runtime can report progress. Storing a project never books an employee.
+export type GoalProject = {
+  id: string
+  title: string
+  goal: string
+  owner: string
+  material: string
+  created: number
+  files: string[]
+}
+type GoalInput = Pick<GoalProject, 'title' | 'goal' | 'owner' | 'material'>
+const maxGoalProjects = 64
+function validGoal(input: GoalInput) {
+  return (
+    text(input.title, 48) && text(input.goal, 1100) &&
+    typeof input.material === 'string' && input.material.length <= 12000 &&
+    [input.title, input.goal, input.material].every(
+      (s) => !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u.test(s),
+    )
+  )
+}
+
+export function startGoalProject(c: Company, input: GoalInput) {
+  if ((c.goalProjects?.length ?? 0) >= maxGoalProjects)
+    throw Error('目标项目数量已达上限，请打开已有项目继续派工。')
+  if (!validGoal(input)) throw Error('请核对项目标题、目标与资料内容。')
+  if (!c.staff.some((s) => s.id === input.owner) || c.m17?.suspended.includes(input.owner))
+    throw Error('请重新选择在岗的项目负责人。')
+  const id = 'goal-' + uid()
+  const { title, goal, owner, material } = input
+  ;(c.goalProjects ??= []).unshift({
+    id, title: title.trim(), goal: goal.trim(), owner, material, created: Date.now(), files: [],
+  })
+  log(c, '建立目标项目「' + title.trim() + '」')
+  return id
+}
 export const routes = { feature: '功能拆解', story: '用户故事' }
 export const stages = {
   meeting: '讨论中',
@@ -350,6 +387,26 @@ function validBase(p: Project) {
 
 // Imported files can contain text and receipts, never live permissions or executable markup.
 export function validProjects(c: Company, busy: Set<string>) {
+  if (c.goalProjects !== undefined) {
+    if (!Array.isArray(c.goalProjects) || c.goalProjects.length > maxGoalProjects) return false
+    const scopes = new Set<string>()
+    const owners = new Map(c.tasks.filter((t) => t.state === 'done' && t.work)
+      .map((t) => [t.work!.attempt, t.owner]))
+    for (const p of c.goalProjects) {
+      if (
+        !p || !validGoal(p) || !time(p.created) ||
+        typeof p.id !== 'string' || !/^goal-[a-zA-Z0-9]{1,59}$/.test(p.id) ||
+        scopes.has(p.id) || !staffRecord(c, p.owner) ||
+        !Array.isArray(p.files) || p.files.length > owners.size ||
+        Object.keys(p).some((key) => !['id', 'title', 'goal', 'owner', 'material', 'created', 'files'].includes(key))
+      ) return false
+      scopes.add(p.id)
+      for (const attempt of p.files) {
+        if (typeof attempt !== 'string' || owners.get(attempt) !== p.owner) return false
+        owners.delete(attempt)
+      }
+    }
+  }
   if (c.projects === undefined) return true
   if (!Array.isArray(c.projects) || c.projects.length > 1000) return false
   const ids = new Set(c.tasks.map((t) => t.id))

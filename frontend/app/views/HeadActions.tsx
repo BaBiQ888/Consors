@@ -5,7 +5,6 @@ import {
   ClipboardList,
   Contact,
   Ellipsis,
-  FileCheck2,
   Heart,
   History,
   MessageCircle,
@@ -45,7 +44,6 @@ const primary = [
 const secondary = [
   ['profile', '员工档案', Contact],
   ['history', '任务记录', History],
-  ['delivery', '私聊交付', FileCheck2],
   ['preferences', '会话偏好', SlidersHorizontal],
   ['relationships', '同事关系', Heart],
   ['settings', '模型工具', Settings2],
@@ -278,7 +276,7 @@ export function HeadActions(props: Props) {
             disabled={
               (action === 'edit' && editingLocked) ||
               (!available &&
-                ['chat', 'task', 'collaborate', 'file', 'delivery', 'preferences'].includes(action))
+                ['chat', 'task', 'collaborate', 'file', 'preferences'].includes(action))
             }
             onClick={() => {
               if (action === 'more' || action === 'back') {

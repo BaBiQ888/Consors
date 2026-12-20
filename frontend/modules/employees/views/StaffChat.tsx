@@ -1,6 +1,82 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, CircleStop, Info, Trash2 } from 'lucide-react'
 import type { StaffChat as Conversation } from '../hooks/useStaffChat'
+import { EntryContext, type EntryItem } from '../hooks/entryClient'
+import { AttentionContext, listenForWork } from '../hooks/useWorkStatus'
+import { deliveryTitle } from '../application/deliveryTitle'
+import { download } from './DeliveryReader'
+
+function useRecentDrafts(chat: Conversation) {
+  const [items, set] = useState<EntryItem[]>([])
+  const [index, select] = useState(0)
+  const [quoted, quote] = useState(false)
+  const [error, warn] = useState('')
+  const [attempt, refresh] = useState(0)
+  const [busy, saving] = useState(false)
+  const flight = useRef<AbortController | null>(null)
+  useEffect(() => {
+    if (!chat.canRead) return
+    return listenForWork(chat.company, () => refresh((n) => n + 1))
+  }, [chat.company, chat.canRead])
+  useLayoutEffect(() => {
+    set([])
+    select(0)
+    quote(false)
+    saving(false)
+    warn('')
+    if (!chat.canRead) return
+    const ctrl = new AbortController()
+    void chat.deliveries(ctrl.signal).then((rows) => {
+      if (!ctrl.signal.aborted) set(rows)
+    }).catch(() => {
+      if (!ctrl.signal.aborted) warn('近期交稿暂时无法读取。')
+    })
+    return () => {
+      ctrl.abort()
+      flight.current?.abort()
+      flight.current = null
+    }
+  }, [chat.actor, chat.owner, chat.canRead, attempt])
+
+  // A reply can arrive while the chat is already open. Never change a selected
+  // quotation in place. The send/download paths revalidate the exact version.
+  const arrived = useContext(AttentionContext)?.page?.items.find((row) =>
+    row.owner === chat.owner && row.id === row.root && row.origin?.kind === 'private' &&
+    row.origin.id === chat.owner && row.state === 'done',
+  )?.id
+  const newest = useRef(arrived)
+  useEffect(() => {
+    if (newest.current === arrived || quoted || busy || chat.pending) return
+    newest.current = arrived
+    if (arrived && !items.some((item) => item.id === arrived)) refresh((n) => n + 1)
+  }, [arrived, busy, quoted, chat.pending, items])
+  const current = items[index]
+  async function save(title: string) {
+    if (flight.current || !current) return
+    const ctrl = new AbortController()
+    flight.current = ctrl
+    saving(true)
+    try {
+      const [verified] = await chat.deliveries(ctrl.signal, current)
+      ctrl.signal.throwIfAborted()
+      download({ title }, verified.result)
+    } catch {
+      if (!ctrl.signal.aborted) {
+        quote(false)
+        warn('无法核对最新交稿，刷新后再下载。')
+      }
+    } finally {
+      if (!ctrl.signal.aborted) {
+        saving(false)
+        flight.current = null
+      }
+    }
+  }
+  return {
+    items, current, quoted, quote, select, save, busy, error,
+    reload: () => refresh((n) => n + 1),
+  }
+}
 
 export function StaffChat({
   name,
@@ -18,6 +94,13 @@ export function StaffChat({
   const { log, pending, unavailable, model } = chat
   const thread = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const { openWork } = useContext(EntryContext)
+  const drafts = useRecentDrafts(chat)
+  const { current, quoted } = drafts
+  const title = current && deliveryTitle(name, current.result, current.updated)
+  useEffect(() => {
+    void chat.restore()
+  }, [chat.actor, chat.owner])
   useLayoutEffect(() => {
     const el = thread.current
     if (el) el.scrollTop = el.scrollHeight
@@ -33,7 +116,10 @@ export function StaffChat({
           : '员工设置'
   const canSend = !pending && !unavailable && !!chat.text.trim()
   function submit() {
-    if (canSend) void chat.send()
+    if (canSend) {
+      void chat.send(quoted ? current : undefined)
+      drafts.quote(false)
+    }
     input.current?.focus()
   }
   return (
@@ -46,6 +132,7 @@ export function StaffChat({
         )}
         {log.map((row, i) => (
           <div className="staff-exchange" key={i}>
+            {row.quoted && <small>本次引用了交稿 · 不带入后续消息</small>}
             <p className="staff-sent">{row.message}</p>
             <p className="staff-received">{row.reply}</p>
           </div>
@@ -65,6 +152,66 @@ export function StaffChat({
           </p>
         )}
       </div>
+      {drafts.error ? (
+        <div className="staff-chat-note" role="status">
+          {drafts.error}
+          <button type="button" className="link" onClick={drafts.reload}>刷新交稿</button>
+        </div>
+      ) : current && (
+        <details className="staff-chat-drafts">
+          <summary>近期交稿 · {title}</summary>
+          {drafts.items.length > 1 && (
+            <select
+              aria-label="选择近期交稿"
+              value={current.id}
+              disabled={drafts.busy}
+              onChange={(ev) => {
+                drafts.quote(false)
+                drafts.select(ev.target.selectedIndex)
+              }}
+            >
+              {drafts.items.map((row, i) => (
+                <option key={row.id} value={row.id}>
+                  {i + 1} · {deliveryTitle(name, row.result, row.updated)}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="staff-draft-body">{current.result}</div>
+          <div className="staff-chat-tools">
+            {openWork && (
+              <button type="button" className="link" onClick={() => openWork(current.id)}>
+                {current.review ? '已验收' : '待验收'} · 查看工作单
+              </button>
+            )}
+            <button
+              type="button" className="link" disabled={drafts.busy}
+              onClick={() => void drafts.save(title)}
+            >
+              下载 Markdown
+            </button>
+            <button type="button" className="link" disabled={drafts.busy} onClick={drafts.reload}>
+              刷新交稿
+            </button>
+            <button
+              type="button" className="link"
+              disabled={!!pending || quoted || !!unavailable}
+              onClick={() => {
+                drafts.quote(true)
+                input.current?.focus()
+              }}
+            >
+              引用这份稿
+            </button>
+          </div>
+        </details>
+      )}
+      {quoted && (
+        <div className="staff-chat-note" role="status">
+          <span>仅本次发送交稿全文 · {title}</span>
+          <button type="button" className="link" onClick={() => drafts.quote(false)}>取消引用</button>
+        </div>
+      )}
       <div className="staff-compose">
         <textarea
           ref={input}
@@ -119,8 +266,9 @@ export function StaffChat({
           </button>
         </div>
       ) : (
-        <small className="staff-chat-note">发送将使用 {model?.model}，可能产生费用。</small>
+        <small className="staff-chat-note">发送可能产生模型费用。</small>
       )}
+      {chat.temporary && <small role="status">标签页存储不可用，聊天记录可能无法保存或清除。</small>}
       <div className="staff-chat-tools">
         <details>
           <summary>
@@ -128,17 +276,20 @@ export function StaffChat({
           </summary>
           <p>
             按 Enter 发送，Shift + Enter
-            换行。聊天不派工，不读取便签和文件。清空或刷新页面后，不再带入本页聊天内容。
+            换行。聊天不派工，不读取便签和文件。最近十二组普通对话暂存在此标签页，刷新后可恢复，清空后不再带入。引用交稿的对话不缓存、不带入下次发送。
           </p>
           {!unavailable && model && (
             <p>
-              发送即同意将本条消息、员工姓名、岗位、工作说明、已确认偏好和本页最近六组模型对话交给{' '}
-              {model.destination}。每次发送只请求一次，停止后仍可能计费。
+              发送即同意将本条消息、主动引用的交稿正文、员工姓名、岗位、工作说明、已确认偏好和最近六组普通对话交给{' '}
+              {model.model}（{model.destination}）。每次发送只请求一次，停止后仍可能计费。
             </p>
           )}
         </details>
         {!!log.length && !pending && (
-          <button className="link" type="button" onClick={chat.clear}>
+          <button className="link" type="button" onClick={() => {
+            drafts.quote(false)
+            chat.clear()
+          }}>
             <Trash2 size={13} /> 清空本页聊天
           </button>
         )}

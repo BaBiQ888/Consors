@@ -26,6 +26,9 @@ interface ExecutionOptions extends ToolOptions {
 }
 interface ToolPorts {
   transport: Transport
+  staffTextCatalog: readonly { id: string; name: string; about: string }[]
+  allowsTextTool(id: string, abilities: readonly string[]): boolean
+  transformText(id: string, input: string): string
   blockedPlugins(plugins: readonly Plugin[]): Map<string, string>
   pluginSelectionIssue(grants: Pick<Grant, 'kind' | 'item' | 'owners'>[]): string
   definePlugin(value: unknown): Plugin
@@ -49,8 +52,11 @@ interface ToolPorts {
 
 export function createGrantedTools({
   blockedPlugins, definePlugin, pluginSelectionIssue, runPlugin,
+  staffTextCatalog, allowsTextTool, transformText,
   previewDestination, runMcp, transport: defaultTransport,
 }: ToolPorts) {
+  const knownTextTool = (item: unknown) => staffTextCatalog.some((v) => isDeepStrictEqual(v, item))
+
   function validateGrants(grants: unknown, employees: Employee[]): asserts grants is Grant[] {
     check(Array.isArray(grants) && grants.length <= 56 && Array.isArray(employees))
     const roster = new Set(employees.map((e) => e.id))
@@ -60,7 +66,8 @@ export function createGrantedTools({
     for (const g of supplied) {
       check(exact(g, ['id', 'kind', 'item', 'owners']))
       const { kind, item, owners } = g
-      check((kind === 'plugin' || kind === 'skill' || kind === 'mcp') && object(item) && text(item.id, 226))
+      check((kind === 'plugin' || kind === 'skill' || kind === 'mcp' || kind === 'local') &&
+        object(item) && text(item.id, 226))
       check((g.id === item.id || g.id === kind + ':' + item.id) && !seen.has(item.id))
       seen.add(item.id)
       check(
@@ -68,6 +75,15 @@ export function createGrantedTools({
           new Set(owners).size === owners.length &&
           owners.every((o: unknown) => id(o) && roster.has(o)),
       )
+      if (kind === 'local') {
+        const toolId = item.id
+        check(knownTextTool(item), '请核对内置工具定义。')
+        check(owners.every((owner: unknown) => {
+          const employee = employees.find((person) => person.id === owner)
+          return employee && allowsTextTool(toolId, employee.profile.tools)
+        }), '请核对员工使用内置工具的权限。')
+        continue
+      }
       if (kind === 'plugin') {
         const plugin = definePlugin(item)
         check(plugin.permissions.includes('result.transfer'), '插件需要声明结果转交权限。')
@@ -113,9 +129,26 @@ export function createGrantedTools({
     required: Object.keys(properties),
     additionalProperties: false,
   })
-  function entry(g: Grant): ToolDefinition {
+  function entry(g: Grant, task: WorkTask): ToolDefinition {
     const { item, kind } = g
     const name = grantedToolName(g)
+    if (kind === 'local') {
+      const hasSource = !!task.source.trim()
+      return {
+        name,
+        version: 'def-' + name.slice(-16),
+        kind: 'builtin',
+        description: '运行内置工具「' + item.name + '」。' + item.about +
+          (hasSource ? '处理整份本单资料时传空对象。' : '本单未附资料，请从工作目标提取待处理文字。') +
+          'text 只复制待处理的连续原句，不含指令，不要改写。',
+        parameters: {
+          type: 'object',
+          properties: { text: { type: 'string', minLength: 1, maxLength: 6000 } },
+          required: hasSource ? [] : ['text'],
+          additionalProperties: false,
+        },
+      }
+    }
     const description =
       kind === 'plugin'
         ? '在本任务原文上运行本地插件「' + item.name + '」' + item.version + '，返回匹配原句。'
@@ -156,11 +189,15 @@ export function createGrantedTools({
       g.kind === 'plugin' && g.item.permissions.includes('result.transfer') ? [g.item] : [],
     ))
     for (const grant of allowed) {
+      if (grant.kind === 'local' && (
+        task.engine !== 'model' || !knownTextTool(grant.item) ||
+        !allowsTextTool(grant.item.id, employee.profile.tools)
+      )) continue
       if (
         grant.kind === 'plugin' &&
         (blocked.has(grant.item.id) || !grant.item.permissions.includes('result.transfer'))
       ) continue
-      tools.push({ tool: entry(grant), grant })
+      tools.push({ tool: entry(grant, task), grant })
     }
     return tools
   }
@@ -202,7 +239,7 @@ export function createGrantedTools({
   ) {
     signal?.throwIfAborted()
     const { tool, grant } = resolve(state, task, call)
-    if (tool.kind === 'builtin') {
+    if (tool.kind === 'builtin' && !grant) {
       const query = call.args.query
       check(query === undefined || typeof query === 'string')
       if (tool.name === 'find') check(query?.trim(), '请提供查找文字。')
@@ -211,16 +248,22 @@ export function createGrantedTools({
     check(grant)
     const { kind, item } = grant
     if (kind === 'skill') return item.body
-    if (kind === 'plugin') {
+    if (kind === 'plugin' || kind === 'local') {
       if (current) {
         const live = current()
         const target = live?.tasks.find((t) => t.id === task.id)
         check(
           live && target && target.owner === task.owner &&
             authorized(live, target) === authorized(state, task),
-          '插件工作授权已变更。',
+          kind === 'plugin' ? '插件工作授权已变更。' : '内置工具工作授权已变更。',
         )
         resolve(live, target, call)
+      }
+      if (kind === 'local') {
+        const input = call.args.text ?? task.source
+        check(text(input, 30000) && (task.source.includes(input) || task.goal?.includes(input)),
+          '只能处理本单资料或工作目标中的连续原文。')
+        return transformText(item.id, input)
       }
       check(item.permissions.includes('result.transfer'), '插件未授权结果转交。')
       return runPlugin(item, task.source).text || '插件没有匹配到原句。'

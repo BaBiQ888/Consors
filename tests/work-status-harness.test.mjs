@@ -223,6 +223,12 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
   assert.equal(before.items[0].state, 'done')
   assert.equal(before.items[0].step, '已交稿，待验收')
   assert.match(before.items[0].next, /查看交稿.*验收.*退回/)
+  const attention = { op: 'workStatus', attention: true }
+  const inbox = await f.request(attention)
+  assert.deepEqual(inbox.items.map((row) => row.id), ['initial'])
+  assert.equal((await f.request({ ...attention, ifRevision: inbox.revision })).unchanged, true)
+  await assert.rejects(f.request({ ...attention, owner: 'lin' }), /筛选/)
+  await assert.rejects(f.request({ ...attention, attention: 'true' }), /筛选/)
   const fields = [
     'id', 'kind', 'label', 'next', 'owner', 'progress', 'reason', 'root', 'source', 'state',
     'step', 'updated',
@@ -243,6 +249,7 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
     page = await f.request({ ...query, ifRevision: before.revision })
     assert.deepEqual(Object.keys(page.items[0]).sort(), fields)
     assert.equal(page.items[0].id, 'replacement')
+    assert.deepEqual((await f.request({ ...attention, ifRevision: inbox.revision })).items, [])
     assert.equal(page.items[0].state, 'queued')
     assert.match(page.items[0].label, /本地演练.*返工单/)
     assert.doesNotMatch(JSON.stringify(page), /initial|reworkOf|feedback|新馆|旧馆|开馆时间/)
@@ -271,6 +278,7 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
   assert.match(pending.items[0].label, /返工单/)
   const { id, deliveryVersion } = (await f.request()).tasks[0]
   await f.request({ op: 'acceptDelivery', id, deliveryVersion, approved: true })
+  assert.deepEqual((await f.request(attention)).items, [])
   const approved = await f.request({ ...query, ifRevision: pending.revision })
   const [item] = approved.items
   assert.deepEqual(Object.keys(item).sort(), fields)

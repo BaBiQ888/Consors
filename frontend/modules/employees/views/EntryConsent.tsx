@@ -325,21 +325,23 @@ function Consent(props: Props & { scope: string }) {
               <strong>
                 {e.id === owner ? '负责人' : '可协作'} · {e.name} · {e.role}
               </strong>
-              <small>
-                {routes[i].model || '模型不可用'}　{routes[i].destination}
-              </small>
+              <details>
+                <summary>模型 · {routes[i].model || '模型不可用'}</summary>
+                <small>服务地址 · {routes[i].destination}</small>
+              </details>
               {e.profile.system && <small>岗位说明 · {e.profile.system}</small>}
               {preferences[i].text && <small>已确认偏好 · {preferences[i].text}</small>}
             </div>
           ))}
           {!!tools.length && (
-            <details>
+            <details open={tools.some((g) => g.kind === 'local')}>
               <summary>选用扩展工具 · 已选 {grants.length} 项</summary>
-              <small>只为勾选的员工开放本单工具。技能仅提供指引，MCP 每次调用都需要你确认。</small>
+              <small>勾选后仅供指定员工在本单按需使用。内置工具处理本单文字，导入的技能提供指引，MCP 每次调用都需要你确认。</small>
               {tools.map((g) => (
                 <div key={g.id} className="ws-stack">
                   <strong>
-                    {g.item.name} · {g.kind}
+                    {g.item.name} · {g.kind === 'local' ? '内置工具' :
+                      g.kind === 'mcp' ? 'MCP' : g.kind === 'skill' ? '技能指引' : '插件'}
                   </strong>
                   <small>{g.about}</small>
                   <details>
@@ -354,6 +356,7 @@ function Consent(props: Props & { scope: string }) {
                         <label key={k}>
                           <input
                             type="checkbox"
+                            aria-label={g.item.name + '授权给' + e.name}
                             disabled={busy}
                             checked={permissions.includes(k)}
                             onChange={() => permit(toggle(permissions, k))}

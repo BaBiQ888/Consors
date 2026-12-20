@@ -15,7 +15,6 @@ export function useScene({
   employeeView,
   current,
   sessionFor,
-  privateChat,
   setLook,
   operate,
   open,
@@ -44,7 +43,6 @@ export function useScene({
   | 'employeeView'
   | 'current'
   | 'sessionFor'
-  | 'privateChat'
   | 'setLook'
   | 'operate'
   | 'open'
@@ -100,7 +98,7 @@ export function useScene({
     } else if (action === 'seat') {
       go('build')
       setSelected(person.seat)
-    } else if (action === 'edit' || action === 'settings' || action === 'delivery') {
+    } else if (action === 'edit' || action === 'settings') {
       if (
         action === 'edit' &&
         (sessionFor(id) || current(id)?.work?.plan || current(id)?.work?.delegation)
@@ -108,9 +106,8 @@ export function useScene({
         toast('员工正在协作，结束后再编辑档案。')
         return
       }
-      staffPage(id, action === 'delivery' ? 'task' : 'profile')
-      if (action === 'delivery') privateChat(id)
-      else if (action === 'settings') open('agentSettings')
+      staffPage(id, 'profile')
+      if (action === 'settings') open('agentSettings')
       else {
         setLook(person.look)
         open('edit')

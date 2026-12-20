@@ -15,7 +15,7 @@ import {
   tools69,
 } from '../backend/dist/modules/employees/application/tools.js'
 
-const { parseSkill, connectorItem } = await load('shared/domain/tools/skills.ts')
+const { parseSkill, connectorItem, localCatalog } = await load('shared/domain/tools/skills.ts')
 const plugin = JSON.parse(
   await readFile(new URL('../shared/plugins/m55-aftercare.json', import.meta.url), 'utf8'),
 )
@@ -92,6 +92,45 @@ test('M69 · 内置工具只读本任务材料、保留空行编号，拒绝替�
     execute69(state, task, call('read_source'), { signal: AbortSignal.abort() }),
     { name: 'AbortError' },
   )
+})
+
+test('M69 · 内置文字技能只处理本单目标或资料，拒绝跨单、伪造和撤权后的调用', async () => {
+  const { state, task } = make()
+  const local = (id) => grant(localCatalog.find((item) => item.id === id))
+  const actions = local('actions')
+  const mask = local('mask')
+  const table = local('table')
+  state.grants = [actions, mask, table]
+  const check = (grants) => validateGrants69(grants, state.employees)
+  check(state.grants)
+  assert.throws(() => check([local('html')]), /内置工具/)
+  assert.throws(() => check([grant({ ...actions.item, about: '其他说明' })]), /内置工具/)
+  assert.throws(() => check([grant({ ...actions.item, body: '改写' })]), /内置工具/)
+  const name = toolName69(actions)
+  const tool = tools69(state, task).find((item) => item.name === name)
+  assert.equal(tool.kind, 'builtin')
+  assert.match(tool.description, /会议行动清单/)
+  assert.equal(tools69(state, { ...task, owner: 'b' }).length, 2)
+  const text = '周四由阿言提交签到清单，周五林夏确认场地。'
+  task.goal = '整理待办：' + text
+  const invoke = (args, opts) => execute69(state, task, call(name, args), opts)
+  const result = await invoke({ text })
+  assert.equal(result.match(/- \[ \]/g)?.length, 2)
+  assert.match(result, /阿言.*第 1 行.*\n.*林夏.*第 1 行/)
+  await assert.rejects(invoke({ text: '另一项目的专属资料' }), /本单/)
+  await assert.rejects(invoke({ text, url: 'other' }), /未知字段/)
+  await assert.rejects(invoke({ text: 'x'.repeat(6001) }), /长度/)
+  task.source = ''
+  await assert.rejects(invoke({}), /必填/)
+  assert.equal(await invoke({ text }), result)
+  task.source = '姓名\t电话\n夏\t13800000000'
+  assert.match(await execute69(state, task, call(toolName69(mask))), /〔手机号〕/)
+  assert.match(await execute69(state, task, call(toolName69(table))), /\| 姓名 \| 电话 \|/)
+  await assert.rejects(invoke({ text }, { current: () => ({ ...state, grants: [] }) }), /授权/)
+  state.employees[0].profile.tools = ['draft_markdown']
+  assert.throws(() => check([actions]), /权限/)
+  assert.equal(tools69(state, task).some((item) => item.name === name), false)
+  await assert.rejects(invoke({ text }), /授权/)
 })
 
 test('M69 · 运行时新增 M55 和 M14，技能按需加载、工具名稳定，换版撤权使旧调用失效', async () => {

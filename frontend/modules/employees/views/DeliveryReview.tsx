@@ -109,7 +109,7 @@ export function DeliveryReview(props: ReviewProps) {
             {root.engine === 'model' && (
               <span className="hr-meta">
                 {root.includeDraft
-                  ? '已授权负责人按需查阅旧稿，实际调用见工作记录中的 read_previous_draft。'
+                  ? '已授权负责人按需查阅旧稿。可在工作记录中查看是否查阅。'
                   : '未授权查阅旧稿。'}
               </span>
             )}
@@ -192,7 +192,7 @@ export function ReworkNotice({
                 }}
               />
               允许负责人按需查阅旧稿。旧稿副本随返工单保存，清除原单不会删除副本。
-              负责人每单可调用一次 read_previous_draft，旧稿可能发给本人模型，最多 30,000 字，
+              负责人每单可查阅一次旧稿，旧稿可能发给本人模型，最多 30,000 字，
               长稿可能截断。
             </label>
           )}

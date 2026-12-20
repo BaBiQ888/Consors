@@ -36,6 +36,8 @@ SQLite 与 PostgreSQL 复用 `m72_state(scope)` 的事务快照与 `employee_wor
 
 ## 异常与验证
 
+内置文字工具通过 M69 现有授权和动态目录进入工作，参见[授权与回退](../069-m69/plan.md)。A125 按名称及版本核查只读操作，A126 复用本单勾选与撤权机制，A127 复用调用号和审计事件。模型收到的结果是本单观察，不能替代审批。
+
 - A125 用[目录契约](../../tests/tool-directory.test.mjs)替换本地查找实现。通过[运行时](../../tests/tool-runtime.test.mjs)、[记忆](../../tests/memory-tools.test.mjs)、[经验](../../tests/experience-runtime.test.mjs)、[返工](../../tests/rework-tools.test.mjs)和[邀请](../../tests/invitation-runtime.test.mjs)验证按状态裁剪。参见[受控模型边界](../../docs/architecture/tool-runtime.md)。
 - A126 用[插件安装](../../tests/tool-install.test.mjs)、[定义换版](../../tests/tool-revisions.test.mjs)、[入口授权](../../tests/entry-consent.test.mjs)和[团队工作单](../../tests/entry-team.test.mjs)验证旧档、回退、停用与同一会话。
 - A127 用[传输](../../tests/tool-transport.test.mjs)、[工作台](../../tests/tool-desk.test.mjs)与[双库路径](../../tests/postgres.test.mjs)验证过期、审批、异常、核对及重启。实际供应商与长时负载另验。
