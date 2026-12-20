@@ -24,7 +24,6 @@ export function ActiveDialog(state: ShellState) {
     department: '创建部门',
     hire: '招聘员工',
     edit: '编辑员工',
-    assign: '派发演示任务',
     help: '办公室指南',
     cancel: '取消这项任务？',
     remove: '移除这件家具？',

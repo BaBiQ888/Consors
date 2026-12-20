@@ -1,4 +1,3 @@
-.hr-intro,
 .hr-head {
   display: flex;
   align-items: center;
@@ -11,7 +10,6 @@
   border-radius: 18px;
   margin-bottom: 16px;
 }
-.hr-intro small,
 .hr-caption {
   display: flex;
   align-items: center;
@@ -20,7 +18,6 @@
   color: #d4e7b4;
   font-weight: 600;
 }
-.hr-intro h3,
 .hr-head b {
   display: block;
   font-size: 21px;
@@ -29,31 +26,22 @@
   letter-spacing: 0.02em;
   color: #fffaf0;
 }
-.hr-intro p {
-  font-size: 13px;
-  color: #dce5db;
-}
-.hr-intro .ws-primary,
 .hr-head .ws-primary {
   background: #e7efbd;
   border: 1px solid #e7efbd;
   color: #193f37;
 }
-.hr-intro .ws-primary:hover:not(:disabled),
 .hr-head .ws-primary:hover:not(:disabled) {
   background: #f4f8d4;
 }
-.hr-intro .ws-btn,
 .hr-head .ws-btn {
   background: transparent;
   color: #f2f7e9;
   border-color: #799588;
 }
-.hr-intro .ws-btn:hover:not(:disabled),
 .hr-head .ws-btn:hover:not(:disabled) {
   background: #356054;
 }
-.hr-intro button,
 .hr-panel .ws-btn,
 .hr-panel .ws-primary,
 .hr-panel h3 {
@@ -105,14 +93,6 @@
 .hr-tabs [aria-current]:hover {
   background: #29503f;
 }
-.hr-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-}
-.hr-form select {
-  width: 100%;
-}
 .hr-experience {
   border-top: 1px solid #dce4d9;
   padding-top: 12px;
@@ -144,10 +124,6 @@
   min-width: 0;
   flex: 1;
   max-width: 100%;
-}
-.hr-mode {
-  display: flex;
-  gap: 5px;
 }
 .hr-people {
   display: grid;
@@ -228,7 +204,7 @@
 }
 .hr-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: #f6f8f3;
   border-radius: 13px;
 }
@@ -316,13 +292,9 @@
   margin-top: 4px;
 }
 @media (max-width: 680px) {
-  .hr-intro,
   .hr-head {
     padding: 16px;
     gap: 13px;
-  }
-  .hr-form {
-    grid-template-columns: 1fr;
   }
   .hr-tabs {
     gap: 0;
@@ -374,25 +346,12 @@
   margin: 6px 0;
 }
 
-.hr-review-mode,
 .hr-invites,
 .hr-plan,
 .hr-review {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.hr-review-mode label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-.hr-review-mode .hr-between + .hr-between {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #dbe3d4;
-}
-.hr-review-mode p,
 .hr-invites .hr-meta,
 .hr-plan .hr-meta,
 .hr-review .hr-meta {

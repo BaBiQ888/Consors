@@ -268,6 +268,16 @@ function page(t) {
   }
   return { get, w, button, until, click, downloads }
 }
+test('M52 · fresh review requires user materials and offers no sample data', async (t) => {
+  const { w, get, button, until } = page(t)
+  w.render()
+  await until(() => get('[aria-label="验收目标"]'))
+  assert.equal(button('载入开放日示例'), undefined)
+  assert.equal(get('[aria-label="验收目标"]').value, '')
+  assert.equal(get('[aria-label="核对原文"]').value, '')
+  assert.equal(button('开始评审').disabled, true)
+})
+
 test('M52 · seeded offline panel shows before and after, requires a human, links runs and downloads only the final text', async (t) => {
   const { w, click, downloads, button, get, until } = page(t)
   w.trace(w.c.id, { module: 51, run: 'team', step: '汇编', status: 'done', start: 20, end: 21 })

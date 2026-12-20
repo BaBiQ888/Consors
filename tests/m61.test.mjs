@@ -470,6 +470,12 @@ test('M61 · 已登录面板只展示授权组织，显式确认后才生成链�
   }
   await until(() => button('订阅团队版'))
   assert.match(w.document.body.textContent, /1 个/)
+  const amount = all('[aria-label="试算任务数"]')[0]
+  assert.equal(amount.value, '')
+  assert.equal(button('试算费用').disabled, true)
+  Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(amount, '125')
+  amount.dispatchEvent(new w.Event('input', { bubbles: true }))
+  await wait()
   await click('试算费用')
   assert.match(w.document.body.textContent, /\$5\.50/)
   await click('订阅团队版')

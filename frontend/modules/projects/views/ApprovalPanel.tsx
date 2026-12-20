@@ -200,7 +200,7 @@ function Decision({ ops, p, step, v, focus, lock, dirty }: ReaderProps) {
     }
   }
   if (runningSteps(p).size)
-    return <p className="m65-warn">项目仍在执行，请等待本轮结束后再审批。</p>
+    return <p className="m65-warn">项目仍在执行，请等待执行结束后再审批。</p>
   if (!['review', 'approved', 'returned'].includes(phase))
     return <p className="m65-warn">这份稿件仅供回看。请返回并行执行，重新生成当前任务。</p>
   return (

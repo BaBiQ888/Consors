@@ -362,21 +362,12 @@ dialog.operations {
 .ws-practice div {
   flex: 1 1 250px;
 }
-.ws-practice p,
-.ws-demo-label {
+.ws-practice p {
   font-size: 13px;
   color: #4a684d;
 }
-.ws-body .ws-demo-label {
-  margin-bottom: 14px;
-  padding: 8px 13px;
-  background: #fff0d7;
-  color: #7c4d23;
-  border-radius: 12px;
-}
 
-.ws-growth,
-.ws-tour {
+.ws-growth {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -387,7 +378,6 @@ dialog.operations {
   flex-wrap: nowrap;
 }
 .ws-growth button,
-.ws-tour button,
 .ws-floors {
   display: flex;
   align-items: center;
@@ -411,24 +401,18 @@ dialog.operations {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ws-growth button:last-child,
-.ws-tour button {
+.ws-growth button:last-child {
   background: #fff7e5;
   color: #7f511c;
 }
 .ws-growth button:hover,
-.ws-floors:hover,
-.ws-tour button:hover,
-.ws-tour button[aria-pressed='true'] {
+.ws-floors:hover {
   background: #245544;
   color: white;
 }
 .ws-floors {
   margin: 9px 0;
   width: 100%;
-}
-.ws-tour b {
-  margin-right: auto;
 }
 .ws-practice.ws-pair {
   background: #f8efdc;
@@ -481,38 +465,6 @@ dialog.operations {
   }
 }
 
-.ws-flow-nav {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: #1c493e;
-  padding: 6px;
-  border-radius: 16px;
-  margin-bottom: 16px;
-}
-.ws-flow-nav button {
-  background: none;
-  color: #f7fbf1;
-  border-radius: 12px;
-  padding: 12px 10px;
-  text-align: left;
-  gap: 10px;
-  line-height: 1.55;
-}
-.ws-flow-nav button:hover {
-  background: #315f4f;
-}
-.ws-flow-nav svg {
-  color: #cae5a2;
-}
-.ws-flow-nav b {
-  color: inherit;
-}
-.ws-flow-nav small {
-  display: block;
-  color: #d5e7db;
-  font-weight: 400;
-  font-size: 12px;
-}
 .ws-industry .ws-field {
   margin: 0;
 }
@@ -561,19 +513,6 @@ dialog.operations {
     padding-block: clamp(5px, calc(2.5vh - 13px), 10px);
   }
 }
-@media (max-width: 640px) {
-  .ws-flow-nav small {
-    display: none;
-  }
-  .ws-flow-nav button {
-    flex-direction: column;
-    text-align: center;
-    gap: 4px;
-    font-size: 13px;
-    padding: 9px 4px;
-  }
-}
-
 .ws-services {
   padding: 0 14px;
   margin: 0 0 12px;

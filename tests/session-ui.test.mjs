@@ -1,3 +1,4 @@
+import { fillProject, fillPrivate, fillMeeting } from './office-inputs.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
@@ -75,7 +76,8 @@ test('离线员工详情直达本人会话，修改偏好不加轮次，也不�
   c.employeeSessions = [session(owner)]
   const ui = await run(t, stored)
   await openEditor(ui)
-  assert.match(summary(ui), /累计 7 轮 · 最近工作 私聊/)
+  assert.match(summary(ui), /最近工作 私聊/)
+  assert.doesNotMatch(summary(ui), /累计|轮次|7 轮/)
   assert.match(ui.d.querySelector('.hr-people [aria-pressed=true]').textContent, /阿言/)
   await draft(ui, '先写结论')
   assert.match(summary(ui), /先核实时间与地点/)
@@ -102,7 +104,7 @@ test('私聊、点名会议和项目返工显示同一员工的会话，查看�
   await ui.click('会议', 'nav button')
   ui.d.querySelector('.project-entry').click()
   await wait()
-  await ui.click('载入示例')
+  await fillProject(ui)
   ui.d.querySelector('.grant input').click()
   await wait()
   await ui.click('立项并开会')
@@ -140,7 +142,7 @@ test('服务版展开才请求本人摘要，换人时取消旧请求，忽略�
   )
   await ui.click('查看阿言')
   await ui.click('私聊交付')
-  await ui.click('载入示例')
+  await fillPrivate(ui)
   assert.equal(calls.length, 0)
   ui.d.querySelector('.hr-session-note summary').click()
   await until(() => calls.length === 1)
@@ -216,12 +218,9 @@ test('智能会议可一次核对全场候选人，指定发言人后只读取�
   )
   await ui.click('经营工作台', 'nav button')
   await ui.click('智能会议', '.ws-menu button')
-  await ui.click('载入评审示例')
-  const cap = ui.all('.m16 select').find((el) => el.options.length === 13)
-  assert.ok(cap && !cap.disabled)
-  cap.value = '2'
-  cap.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
-  await wait()
+  await fillMeeting(ui)
+  assert.ok(!ui.all('.m16 select').some((el) => el.options.length === 13))
+  assert.doesNotMatch(ui.d.querySelector('.m16').textContent, /轮次上限|每个议题的轮次/)
   ui.d.querySelector('.m16-consent input').click()
   await wait()
   await ui.click('召开会议')

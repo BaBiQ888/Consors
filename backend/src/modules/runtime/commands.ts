@@ -36,7 +36,7 @@ export class RuntimeController {
   readonly harness = (data: unknown, signal?: AbortSignal) => {
     // Only the scheduler may claim an already confirmed scheduled run.
     if (record(data) && data.op === 'submit' && record(data.origin) && data.origin.kind === 'schedule')
-      throw new CommandError(400, '请从周期计划确认试跑或等待下一次执行。')
+      throw new CommandError(400, '请从周期计划确认立即执行，或等待下一次触发。')
     return this.employeeService.request(data, signal)
   }
 

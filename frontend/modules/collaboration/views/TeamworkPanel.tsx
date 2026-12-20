@@ -14,11 +14,8 @@ import {
 } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { attachRoutine, verifyRoutine, routineTitle } from '../../../../shared/domain/projects/procedures'
-import { firstOrder } from '../../../../shared/domain/office/industries'
 import {
   collaborate,
-  exampleGoal,
-  maxCalls,
   maxWorkers,
   saveRun,
   type Run,
@@ -28,7 +25,7 @@ import { teamTicket, type TeamStatus } from '../../../../shared/domain/platform/
 import { authorizedLocalTools } from '../../../../shared/domain/tools/skills'
 import { candidates, relations, supervisors } from '../../../../shared/domain/employees/supervision'
 import { uid } from '../../../../shared/domain/office/journal'
-import { sampleText, validateSource } from '../../../../shared/domain/platform/work'
+import { validateSource } from '../../../../shared/domain/platform/work'
 import { gateway } from '../../employees/application/pi'
 import { remaining } from '../../platform/application/duty'
 import { download } from '../../employees/views/Delivery'
@@ -185,10 +182,9 @@ export default function M13({
   const [source, setSource] = useState(
     seed ? { name: seed.name, text: seed.text } : { name: '粘贴资料.md', text: '' },
   )
-  const first = firstOrder(c)
   const [authorized, authorize] = useState(false)
   const [error, setError] = useState('')
-  const mode = useEntryMode('本地演练或分步协作', () => {
+  const mode = useEntryMode('本地摘编或分步协作', () => {
     authorize(false)
     allowSkills(false)
     chooseModel(false)
@@ -205,7 +201,9 @@ export default function M13({
   const result = runs.find((r) => r.id === current)
   const task = result && c.tasks.find((t) => t.id === result.id)
   const checklist = task && c.m27?.links.find((link) => link.task === task.id)
-  const team = c.staff.filter((s) => selected.includes(s.id) || lead === s.id)
+  // Candidate numbers follow the displayed roster, regardless of selection order.
+  const participants = pool.map((p) => p.member.id).filter((id) => selected.includes(id))
+  const team = c.staff.filter((s) => participants.includes(s.id) || lead === s.id)
   const missing = useModel && team.find((s) => !gateway(s, 'draft_markdown'))
   const tools = team
     .filter((s) => s.id !== lead)
@@ -249,7 +247,7 @@ export default function M13({
       if (routine) verifyRoutine(c, routine, lead)
       const order: Order = {
         lead,
-        pool: selected,
+        pool: participants,
         goal: goal.trim(),
         engine: useModel ? 'model' : 'extract',
         source: { ...source, id: uid() },
@@ -289,7 +287,7 @@ export default function M13({
           notify('协作成果已进入文件中心')
           setSource({ name: '粘贴资料.md', text: '' })
         }
-      } else setError('本轮记录未保存，请检查公司和存储空间。')
+      } else setError('协作记录未保存，请检查公司和存储空间。')
     } catch (e) {
       if (session.current === control) setError((e as Error).message)
     } finally {
@@ -298,18 +296,6 @@ export default function M13({
         show('')
       }
     }
-  }
-
-  function example() {
-    setRoutine(undefined)
-    update()
-    chooseModel(false)
-    allowSkills(false)
-    setGoal(first?.goal ?? exampleGoal)
-    setSource(
-      first ? { name: first.name, text: first.text } : { name: '选题会记录.md', text: sampleText },
-    )
-    select(first ? preferred(c, lead) : pool.slice(0, 3).map((v) => v.member.id))
   }
 
   const limit = useModel || mode.autonomous ? 12000 : 30000
@@ -506,26 +492,19 @@ export default function M13({
                 取消流程关联
               </button>
             </div>
-          ) : first && source.name === first.name && source.text === first.text ? (
-            <p className="ws-demo-label">
-              行业首单示例 · 资料可修改。勾选本次授权并开始协作，交付验收后可复盘。
-            </p>
           ) : null}
           {mode.choice}
           <div className="m13-compose">
             <section className="ws-card ws-stack">
               <div className="ws-row">
                 <h3>这次要交付什么？</h3>
-                <button className="ws-btn m13-right" disabled={!!routine} onClick={example}>
-                  {first ? '载入行业示例' : '载入本地示例'}
-                </button>
               </div>
               <textarea
                 aria-label="协作目标"
                 rows={3}
                 maxLength={300}
                 value={goal}
-                placeholder={useModel ? '描述成果、范围和验收要求' : exampleGoal}
+                placeholder="描述成果、范围和验收要求"
                 onChange={(e) => {
                   update()
                   setGoal(e.target.value)
@@ -643,7 +622,7 @@ export default function M13({
             origin={{ kind: 'team', id: 'collaboration' }}
             versionKey={JSON.stringify(['team', c.id, 'collaboration'])}
             owner={lead}
-            members={[lead, ...selected.filter((id) => pool.some((p) => p.member.id === id))]}
+            members={[lead, ...participants]}
             goal={goal}
             material={source.text}
             blocked={
@@ -692,8 +671,7 @@ export default function M13({
                 <>
                   <p className="ws-muted">
                     主管规划 1 至 4
-                    项工作，不同员工可并行处理独立项。退回时只重做受影响的工作。本轮最多 {maxCalls}{' '}
-                    次请求，额度不足{duty ? '会暂停等待确认。' : '会停止。'}
+                    项工作，不同员工可并行处理独立项。退回时只重做受影响的工作。使用模型可能产生费用，额度不足{duty ? '会暂停等待确认。' : '会停止。'}
                   </p>
                   <small>
                     {team
@@ -734,7 +712,7 @@ export default function M13({
               )}
               {duty && (
                 <p className="ws-muted">
-                  本机服务将在后台使用本次授权快照，资料和员工配置暂存至本轮结束。改动权限前，请先停止执行。
+                  本机服务将在后台使用本次授权快照，资料和员工配置暂存至执行结束。改动权限前，请先停止执行。
                 </p>
               )}
               <label className="m13-check">
@@ -744,7 +722,7 @@ export default function M13({
                   onChange={(e) => authorize(e.target.checked)}
                 />
                 {useModel
-                  ? '授权本次将目标、资料、岗位、员工提示词及各轮交付发往 ' +
+                  ? '授权本次将目标、资料、岗位、员工提示词及各次交付发往 ' +
                     [...new Set(team.map((s) => gateway(s)?.destination).filter(Boolean))].join(
                       '、',
                     ) +

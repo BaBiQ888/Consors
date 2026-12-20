@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Download, Play, RotateCcw, Save, Square, Trash2, Workflow } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
-import { trialInput } from '../../../application/pipeline'
 import {
   default56,
   issue56,
@@ -192,16 +191,6 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
             工作流输入
           </h3>
           <span className="ws-muted">仅在本机执行 · {source.text.length.toLocaleString()} 字</span>
-          <button
-            className="ws-btn"
-            disabled={busy}
-            onClick={() => {
-              edit(trialInput)
-              load(default56())
-            }}
-          >
-            载入售后示例
-          </button>
         </div>
         <div className="ws-row m56-edit">
           <label className="ws-field">
@@ -229,7 +218,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
             disabled={busy}
             value={source.text}
             onChange={(e) => edit({ text: e.target.value })}
-            placeholder="粘贴最多 24,000 字的资料，或载入售后示例。处理规则由下方节点决定。"
+            placeholder="粘贴最多 24,000 字的资料。处理规则由下方节点决定。"
           />
         </label>
         <div className="ws-row m56-action">
@@ -396,7 +385,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
           )}
         </div>
         {steps.length === 0 ? (
-          <span className="ws-muted">运行后可查看每个节点的输入、输出、轮数与耗时。</span>
+          <span className="ws-muted">运行后可查看每个节点的输入、输出与耗时。</span>
         ) : (
           <ol className="m56-log">
             {steps.map((s) => (

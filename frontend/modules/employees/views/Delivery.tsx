@@ -19,7 +19,7 @@ import {
   type AssignmentPlan,
 } from '../../../../shared/domain/office/people'
 import { PlanReceipt } from './Mission'
-import { auditPrompt, pack, unpack, type Document } from '../../../../shared/domain/knowledge/audit'
+import { pack, unpack, type Document } from '../../../../shared/domain/knowledge/audit'
 import { AuditFiles, Citations } from '../../knowledge/views/AuditFiles'
 import { hosted, runStatus } from '../../platform/application/duty'
 import { BudgetNote } from '../../platform/views/Briefing'
@@ -46,15 +46,12 @@ import Avatar from '../../office/views/Avatar'
 import { uid, type Company, type Task, type Staff } from '../../../../shared/domain/office/model'
 import { gateway } from '../application/pi'
 import {
-  samplePrompt,
-  sampleText,
   validateSource,
   fileName,
   type Material,
   type Engine,
 } from '../../../../shared/domain/platform/work'
 
-const proposalPrompt = '请拆分任务，建议团队分工，整理要点、行动、风险和标题。'
 import type {Assignment} from '../application/assignment'
 export type {Assignment} from '../application/assignment'
 type ComposeProps = {
@@ -86,7 +83,7 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
   const [issue, setIssue] = useState('')
   const [loading, setLoading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const mode = useEntryMode('本地演练或单次模型', () => {
+  const mode = useEntryMode('本地处理或单次模型', () => {
     authorize(false)
     shareStyle(false)
     setEngine('extract')
@@ -308,24 +305,6 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
               type="button"
               className="link"
               disabled={loading}
-              onClick={() => {
-                changeMaterial('选题会记录.md', sampleText)
-                if (audit) setFiles([])
-                setPrompt(
-                  audit || (auto && allowed.includes('cite_lines'))
-                    ? auditPrompt
-                    : auto && !allowed.includes('build_brief') && allowed.includes('plan_team')
-                      ? proposalPrompt
-                      : samplePrompt,
-                )
-              }}
-            >
-              载入示例
-            </button>
-            <button
-              type="button"
-              className="link"
-              disabled={loading}
               onClick={() => input.current?.click()}
             >
               <Paperclip />
@@ -372,44 +351,6 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
                 changeMaterial('', '')
               }}
             />
-          )}
-          {auto && (
-            <div className="agent-presets">
-              <span>试试</span>
-              {allowed.includes('cite_lines') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrompt(auditPrompt)
-                    authorize(false)
-                  }}
-                >
-                  查证分工
-                </button>
-              )}
-              {allowed.includes('build_brief') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrompt(samplePrompt)
-                    authorize(false)
-                  }}
-                >
-                  整理简报
-                </button>
-              )}
-              {allowed.includes('plan_team') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrompt(proposalPrompt)
-                    authorize(false)
-                  }}
-                >
-                  建议分工
-                </button>
-              )}
-            </div>
           )}
           {!mode.autonomous && auto && info && (
             <label>
@@ -699,7 +640,6 @@ export function Receipt({
       )}
       <div className="sub divider">
         <h3>执行记录</h3>
-        <small>第 {task.round} 次</small>
       </div>
       <div className="work-trace">
         {w.trace.map((s, i) => (

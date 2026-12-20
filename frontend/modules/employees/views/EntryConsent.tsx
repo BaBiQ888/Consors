@@ -3,6 +3,7 @@ import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import type { Company } from '../../../../shared/domain/office/model'
 import { uid } from '../../../../shared/domain/office/journal'
 import { pluginSelectionIssue } from '../../tools/application/plugins'
+import { autonomousTurnLimit } from '../application/executionPolicy'
 import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
@@ -59,7 +60,6 @@ function Consent(props: Props & { scope: string }) {
   }
   const [selected, select] = useState(rosterIds)
   const [permissions, permit] = useState<string[]>([])
-  const [limit, setLimit] = useState(schedule ? 4 : 8)
   const [consent, sign] = useState<{ signature: string; model: ModelInfo }>()
   const [warning, warn] = useState('')
   const [busy, work] = useState(false)
@@ -120,7 +120,7 @@ function Consent(props: Props & { scope: string }) {
     owner,
     employees,
     goal,
-    limit,
+    limit: autonomousTurnLimit,
     source,
     grants,
     preferences,
@@ -140,8 +140,6 @@ function Consent(props: Props & { scope: string }) {
     if (!goal.trim() || goal.length > 1200 || invalid.test(goal))
       return '请填写 1 至 1,200 字的目标。'
     if (source.length > 12000 || invalid.test(source)) return '请核对资料，限 12,000 字。'
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 24)
-      return '决策上限应为 1 至 24 的整数。'
     if (grants.length > 16) return '每单最多选择 16 项工具。'
     const dependencyIssue = pluginSelectionIssue(grants)
     if (dependencyIssue) return dependencyIssue
@@ -319,7 +317,7 @@ function Consent(props: Props & { scope: string }) {
           )}
           {!schedule && selected.length > 1 && (
             <small>
-              员工可查看本单成员和工作进度。直接委派或复核会共享本单资料。若先发协作邀请，对方可拒绝或另提建议，接受后才能在该分项查阅资料。回应也会占用本单轮次并可能计费。
+              员工可查看本单成员和工作进度。直接委派或复核会共享本单资料。若先发协作邀请，对方可拒绝或另提建议，接受后才能在该分项查阅资料。同事回应也可能产生费用。
             </small>
           )}
           {employees.map((e, i) => (
@@ -368,23 +366,8 @@ function Consent(props: Props & { scope: string }) {
               ))}
             </details>
           )}
-          <label className="ws-field">
-            {schedule ? '每次' : '整单共享'}决策上限（1 至 24 轮）
-            <input
-              type="number"
-              min={1}
-              max={24}
-              aria-label="自主决策上限"
-              value={limit || ''}
-              disabled={busy}
-              onChange={(e) => setLimit(Number(e.target.value))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.preventDefault()
-              }}
-            />
-          </label>
           <small className="ws-muted">
-            每轮可能产生模型费用。模型会收到目标、岗位说明、已确认偏好、获准工具和本单观察，
+            员工会根据进展自主执行，可能多次调用模型并产生费用。模型会收到目标、岗位说明、已确认偏好、获准工具和本单观察，
             可按需查阅本单资料{selected.length > 1 && '、委派或请求复核'}
             。本单不附带长期记忆或其他会话记录。
             {grants.some((g) => g.kind === 'mcp') && 'MCP 操作仍需逐次确认。'}

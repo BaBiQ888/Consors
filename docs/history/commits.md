@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [正式界面提交记录](https://github.com/BaBiQ888/Consors/commits/main/tests/office-production.test.mjs) | 去除工程编号、测试入口与轮次控件 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-production.md) |
 | [办公室交互提交记录](https://github.com/BaBiQ888/Consors/commits/main/frontend/app/hooks/useOfficeInteraction.ts) | 员工侧栏、拖放与工作台精简 | [设计](../../specs/088-m88/plan.md) · [复验](../acceptance/office-interactions.md) |
 | [模型连接提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/033-m33) | 多协议、连接管理与员工调用 | [设计](../../specs/033-m33/plan.md) · [复验](../acceptance/model-connections.md) |
 | [M100 提交记录](https://github.com/BaBiQ888/Consors/commits/main/specs/100-m100) | 多应用授权、轮换、订阅与 v1 兼容 | [设计](../../specs/100-m100/plan.md) · [复验](../acceptance/M100-M100.md) |

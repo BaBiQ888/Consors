@@ -4,7 +4,6 @@ import { currentSession, cloudToken, CloudError } from '../application/cloud'
 import { enterprise, getTenant, useTenants, type Tenant } from '../../organization/hooks/enterprise'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { launchInput } from '../../../../shared/domain/projects/launch'
 import {
   draft60,
   modes60,
@@ -277,13 +276,6 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
         <section className="ws-card ws-stack">
           <div className="ws-row">
             <h3>派发文本任务</h3>
-            <button
-              className="ws-btn m60-right"
-              disabled={busy}
-              onClick={() => change(draft60(launchInput))}
-            >
-              载入市集示例
-            </button>
           </div>
           <div className="m60-fields">
             <label className="ws-field">

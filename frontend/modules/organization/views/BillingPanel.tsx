@@ -18,7 +18,7 @@ const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T',
 const labels = { checkout: '创建结账链接', cancel: '到期取消续订', sync: '上报超额用量' }
 type Action = keyof typeof labels
 function Calculator61({ plan = defaultPlan61 }: { plan?: Plan61 }) {
-  const [value, write] = useState('125')
+  const [value, write] = useState('')
   const [result, show] = useState<ReturnType<typeof estimate61>>()
   return (
     <section className="ws-card ws-stack">
@@ -52,7 +52,7 @@ function Calculator61({ plan = defaultPlan61 }: { plan?: Plan61 }) {
           试算费用
         </button>
       </div>
-      {!estimate61(value, plan) && <small role="alert">填写最多八位非负整数。</small>}
+      {value && !estimate61(value, plan) && <small role="alert">填写最多八位非负整数。</small>}
       {result && (
         <p role="status" className="m61-quote">
           基础费 {usd61(plan.base)} ＋ 超出 {result.over} 个 × {usd61(plan.extra)} ＝{' '}

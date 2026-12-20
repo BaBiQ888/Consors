@@ -8,7 +8,6 @@ import {
   Clock3,
   Download,
   MessageCircle,
-  Network,
   Play,
   RefreshCw,
   Send,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react'
 import { workOrigins } from '../../../../shared/contracts/work-status'
 import { gateway } from '../application/pi'
+import { autonomousTurnLimit } from '../application/executionPolicy'
 import { SessionSummary } from './SessionNotice'
 import { ContinuationActions, ContinuationNotice } from './Continuation'
 import { DeliveryReview, ReworkNotice } from './DeliveryReview'
@@ -58,27 +58,7 @@ import {
 } from '../hooks/harnessClient'
 
 const tabs = ['员工会话', '工具授权', '同事协作', '自主派工', '员工后台']
-const sample = {
-  goal: '请核对书店开放日的安排，找同事复核后整理成一份带原文行号的简报。',
-  source:
-    '周六下午两点，山野书店在二楼举办开放日。\n现场开放 36 个预约名额，每人可带一本旧书。\n小周周四提交报名名单，小林周五布置座位。\n摄影授权尚未确认，活动照片暂不对外发布。',
-}
-const negotiationSample = {
-  goal: '请分工核对书店开放日安排，协商解决预约名额冲突。汇总时注明采用的数据和原文行号。',
-  source:
-    '周六下午两点，山野书店在二楼举办开放日。\n初稿：预约名额为 36 人。\n确认：预约名额为 28 人。\n入场时请出示预约码。',
-}
-const demos = [
-  { id: 'parallel', label: '多人并行复核', action: '载入三人示例', sample, limit: 8 },
-  {
-    id: 'negotiation',
-    label: '协商与动态拆解',
-    action: '载入协商示例',
-    sample: negotiationSample,
-    limit: 12,
-  },
-] as const
-type Demo = (typeof demos)[number]
+const teamLimit = 8
 const empty: Board68 = { employees: [], sessions: [], tasks: [] }
 const stamp = (at: number) =>
   new Date(at).toLocaleString('zh-CN', {
@@ -103,32 +83,6 @@ function saveText(job: Job68) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 }
-export function HarnessHome({ open, online }: { open: (id: number) => void; online: boolean }) {
-  return (
-    <section className="hr-intro" aria-label="员工自主工作">
-      <div>
-        <small>
-          <Network size={16} /> 员工自主工作
-        </small>
-        <h3>给团队一个目标</h3>
-        <p>
-          {online
-            ? '员工可以查资料、选工具、找同事复核或发起协商。关页后由本机服务继续处理。'
-            : '从本机服务进入，体验员工自主决策和关页后交付。'}
-        </p>
-      </div>
-      <div className="ws-row">
-        <button className="ws-primary" onClick={() => open(71)}>
-          自主派工 <ArrowRight size={15} />
-        </button>
-        <button className="ws-btn" onClick={() => open(72)}>
-          查看后台工作单
-        </button>
-      </div>
-    </section>
-  )
-}
-
 type PreferenceDraft = { previous: string; text: string }
 function Memory({
   company,
@@ -178,7 +132,7 @@ function Memory({
         仅保存可跨项目使用的工作习惯。
         {connected
           ? '日后授权此员工使用模型时，将随岗位说明一起发送。'
-          : '工作偏好和轮次仅保存在本机工作区。'}
+          : '工作偏好仅保存在本机工作区。'}
         每单的资料和同事回复独立保存。
       </p>
       {stale && (
@@ -424,7 +378,6 @@ function History({
     (e) => !conversation || ['sent', 'received', 'reply', 'invitation', 'answer', 'objection', 'resolution'].includes(e.type),
   )
   const reviews = reviewGroups73(timeline)
-  const used = group.reduce((n, t) => n + t.attempts, 0)
   const tokens = group.reduce((n, t) => n + t.usage.input + t.usage.output, 0)
   const unknown = group.reduce((n, t) => n + t.usage.unknown, 0)
   const finished = group.every(finished68)
@@ -434,7 +387,7 @@ function History({
       <div className="ws-card ws-stack">
         <div className="hr-between">
           <span className="hr-meta">
-            {root.engine === 'model' ? '员工模型' : '本地演练'} · {names(root.owner)} ·{' '}
+            {root.engine === 'model' ? '员工模型' : '历史本地任务 · 固定流程'} · {names(root.owner)} ·{' '}
             {stamp(root.created)}
           </span>
           <b className={'hr-tag ' + (historical ? 'history' : state.phase)}>
@@ -449,12 +402,6 @@ function History({
           </p>
         )}
         <div className="hr-metrics">
-          <span>
-            <b>
-              {used} / {root.limit}
-            </b>
-            总决策轮数
-          </span>
           <span>
             <b>{new Set(group.map((t) => t.owner)).size}</b>实际参与员工
           </span>
@@ -661,13 +608,8 @@ export function HarnessDesk({
   const continuedFrom = followUp && 'continuedFrom' in followUp ? followUp.continuedFrom : undefined
   const rework = followUp && 'reworkOf' in followUp ? followUp : undefined
   const leader = origin ? material?.lead : undefined
-  const [goal, setGoal] = useState(material?.goal || (!material ? sample.goal : '')),
-    [source, setSource] = useState(material?.text ?? sample.source)
-  const [engine, mode] = useState<'model' | 'local'>(origin ? 'model' : 'local')
-  const [limit, setLimit] = useState(12)
-  const [demo, setDemo] = useState<Demo['id']>()
-  const [pendingSample, askReplace] = useState<Demo>()
-  const replaceSample = !!pendingSample
+  const [goal, setGoal] = useState(material?.goal || ''),
+    [source, setSource] = useState(material?.text ?? '')
   const [drafts, setDrafts] = useState<Record<string, PreferenceDraft>>({})
   const [edited, mark] = useState(!!material)
   const [selection, pick] = useState(directRoot ?? ''),
@@ -676,7 +618,7 @@ export function HarnessDesk({
   const [id, renew] = useState(uid)
   const active = active68(c)
   const [owner, lead] = useState(leader ?? active[0]?.id ?? '')
-  const [team, choose] = useState(() => (leader ? [leader] : active.slice(0, 2).map((s) => s.id)))
+  const [team, choose] = useState(() => (owner ? [owner] : []))
   const [permissions, allow] = useState<string[]>([])
   const [sandbox, showSandbox] = useState(false)
   const [access, setAccess] = useState<{ scope: string; grants: ExperienceGrant[] }>()
@@ -717,38 +659,14 @@ export function HarnessDesk({
     problem = '插件目录不可读，请在插件中心检查本机记录。'
   }
   const employees = active.filter((s) => team.includes(s.id)).map(person68)
-  const paid = engine === 'model'
   const toolRevision = useToolRevision(c.id)
-  const definitions = paid ? toolSelectionKey(registry) : ''
+  const definitions = toolSelectionKey(registry)
   // The same public id can be reused after an upgrade or a rollback. Forget
   // previous selections before displaying a different directory.
   useLayoutEffect(() => {
-    if (!paid) return
     allow((prior) => (prior.length ? [] : prior))
     grant('')
-  }, [paid, definitions, toolRevision])
-  const parallelDemo = !paid && demo === 'parallel'
-  const negotiate = !paid && demo === 'negotiation'
-  const teamLimit = negotiate ? 3 : parallelDemo ? 5 : 8
-  const reviewers = employees.filter((member) => member.id !== owner)
-  const minTurns = 4 + 2 * reviewers.length
-  const demoTeam =
-    !paid && page === 71
-      ? active.filter((s) => person68(s).profile.tools.includes('build_brief')).slice(0, 3)
-      : []
-  const reviewIssue = negotiate
-    ? reviewers.length !== 2
-      ? '协商演练需要 1 位负责人和 2 位同事，请调整参与人。'
-      : limit < 11
-        ? '协商演练至少需要 11 轮，请提高整单决策上限。'
-        : ''
-    : !parallelDemo
-      ? ''
-      : reviewers.length < 2 || reviewers.length > 4
-        ? '多人并行复核需要负责人和 2 至 4 位同事，请调整参与人。'
-        : limit < minTurns
-          ? '本次演练至少需要 ' + minTurns + ' 轮，请提高整单决策上限。'
-          : ''
+  }, [definitions, toolRevision])
   const aliases = employees.map((e) => {
     const staff = c.staff.find((s) => s.id === e.id)
     const info = gateway(staff, 'draft_markdown')
@@ -770,7 +688,6 @@ export function HarnessDesk({
     c.id,
     page,
     connected,
-    engine,
     owner,
     employees.map((e) => [e.id, sessions.get(e.id)?.id]),
   ])
@@ -780,13 +697,13 @@ export function HarnessDesk({
       const session = sessions.get(id)
       return session ? [{ owner: id, session: session.id }] : []
     }),
-    enabled: connected && loaded && paid && page === 71,
+    enabled: connected && loaded && !!gateway() && page === 71,
     scope,
     cycle,
     draftKey,
   })
   const experience =
-    paid && connected && page === 71 && access?.scope === scope ? access.grants : []
+    connected && page === 71 && access?.scope === scope ? access.grants : []
   useEffect(() => {
     if (access && access.scope !== scope) {
       setAccess(undefined)
@@ -794,29 +711,25 @@ export function HarnessDesk({
     }
   }, [access, scope])
   const keyFor = (id: string, owner: string) => JSON.stringify([id, owner])
-  const grants = paid
-    ? registry
-        .map(({ id, kind, item, owners }) => ({
-          id,
-          kind,
-          item,
-          owners: owners.filter((w) => team.includes(w) && permissions.includes(keyFor(id, w))),
-        }))
-        .filter((g) => g.owners.length)
-    : []
+  const grants = registry
+    .map(({ id, kind, item, owners }) => ({
+      id,
+      kind,
+      item,
+      owners: owners.filter((w) => team.includes(w) && permissions.includes(keyFor(id, w))),
+    }))
+    .filter((g) => g.owners.length)
   const order = {
     id,
     owner,
     employees,
-    engine,
-    limit,
-    ...(parallelDemo ? { parallelReviews: true } : {}),
-    ...(negotiate ? { negotiation: true } : {}),
+    engine: 'model',
+    limit: autonomousTurnLimit,
     goal,
     source,
     grants,
-    routes: paid ? aliases : [],
-    preferences: paid ? prefs : [],
+    routes: aliases,
+    preferences: prefs,
     ...(experience.length ? { experience } : {}),
     ...(memoryIndex.grants.length ? { memories: memoryIndex.grants } : {}),
     ...(followUp ?? (origin ? { origin } : {})),
@@ -832,33 +745,25 @@ export function HarnessDesk({
     : continuedFrom
       ? continuationIssue(previous, board.tasks, source)
       : ''
-  const issue = !connected
-    ? '请用运行包启动本机服务。'
-    : !loaded
-      ? '正在连接员工后台…'
-      : !employees.length || !team.includes(owner) || active.every((p) => p.id !== owner)
-        ? followUp ? '原负责人已离岗，无法继续派工。' : '请选择本单负责人。'
-        : !goal.trim() || goal.length > 1200
-          ? '请填写 1 至 1,200 字的目标。'
-          : source.length > 12000 || (!paid && !source.trim())
-            ? '演练需要原文。每单资料上限为 12,000 字。'
-            : paid && !gateway()
-              ? '请在本机服务配置模型并重启。'
-              : paid && aliases.some((r) => !r.alias)
-                ? '参与人中有员工未开启模型写稿，或模型不可用。'
-                : paid && !remaining(c)
-                  ? '公司模型额度不足，请先到秘书简报设置预算。'
-                  : memoryIndex.issue ||
-                    followUpError ||
-                    reviewIssue ||
-                    (!paid && employees.some((p) => !p.profile.tools.includes('build_brief'))
-                      ? '请为演练参与人开启私聊摘录权限。'
-                      : grants.length > 16
-                        ? '每单最多选择 16 项工具。'
-                        : pluginSelectionIssue(grants))
+  function validateOrder() {
+    if (!connected) return '请用运行包启动本机服务。'
+    if (!loaded) return '正在连接员工后台…'
+    if (!gateway()) return '请在模型中心配置模型后再派工。'
+    if (!employees.some((member) => member.id === owner))
+      return followUp ? '原负责人已离岗，无法继续派工。' : '请选择本单负责人。'
+    if (employees.length !== team.length) return '参与人已变化，请重新选择。'
+    if (followUp && previous?.engine === 'local') return '历史本地任务不能转为模型工作单。'
+    if (aliases.some((r) => !r.alias)) return '参与人中有员工未开启模型写稿，或模型不可用。'
+    if (!goal.trim() || goal.length > 1200) return '请填写 1 至 1,200 字的目标。'
+    if (source.length > 12000) return '每单资料上限为 12,000 字。'
+    if (!remaining(c)) return '公司模型额度不足，请先到秘书简报设置预算。'
+    if (grants.length > 16) return '每单最多选择 16 项工具。'
+    return memoryIndex.issue || followUpError || pluginSelectionIssue(grants)
+  }
+  const issue = validateOrder()
   useEffect(() => {
-    if ((paid || followUp) && (page !== 71 || issue || consent !== signature)) grant('')
-  }, [paid, followUp, page, issue, consent, signature])
+    if (page !== 71 || issue || consent !== signature) grant('')
+  }, [page, issue, consent, signature])
   // The desk is keyed by company. Ignore an in-flight write after it closes.
   useEffect(
     () => () => {
@@ -942,47 +847,22 @@ export function HarnessDesk({
     if (error) alert.current?.scrollIntoView?.({ block: 'nearest' })
   }, [error])
   function edit() {
-    askReplace(undefined)
     grant('')
     mark(true)
     renew(uid())
   }
-  function loadDemo(next: Demo) {
-    if (busy || paid || followUp || demoTeam.length < 3) return
-    const known = demos.some((item) => item.sample.source === source && item.sample.goal === goal)
-    if (!replaceSample && !known && (source || goal)) {
-      askReplace(next)
-      grant('')
-      return
-    }
-    lead(demoTeam[0].id)
-    choose(demoTeam.map((member) => member.id))
-    setGoal(next.sample.goal)
-    setSource(next.sample.source)
-    setLimit(next.limit)
-    setDemo(next.id)
-    edit()
-  }
   function resetFollowUp(job?: Job68, draft?: ReworkDraft) {
-    // Never spread an earlier order. Only local rehearsals preselect colleagues.
+    // A new authorization always starts with the owner alone.
     const person = job?.owner ?? active[0]?.id ?? ''
     link(undefined)
     resetMemory(uid())
     setFollowUp(job ? draft ?? { continuedFrom: job.id } : undefined)
     lead(person)
-    choose(
-      job?.engine === 'local'
-        ? active.filter((s) => job.team.includes(s.id)).map((s) => s.id)
-        : [person],
-    )
-    mode(job?.engine ?? 'local')
-    setDemo(job?.negotiation ? 'negotiation' : job?.parallelReviews ? 'parallel' : undefined)
-    setLimit(job?.engine === 'local' ? job.limit : 12)
+    choose(person ? [person] : [])
     setGoal(job?.goal ?? '')
     setSource('')
     allow([])
     setAccess(undefined)
-    askReplace(undefined)
     grant('')
     mark(!!job)
     renew(uid())
@@ -1059,8 +939,8 @@ export function HarnessDesk({
     }
   }
   function submit() {
-    if (issue || replaceSample || consent !== signature) return
-    if (paid && grants.length) {
+    if (issue || consent !== signature) return
+    if (grants.length) {
       // A write in another tab can precede delivery of the storage event.
       let latest
       try {
@@ -1151,7 +1031,7 @@ export function HarnessDesk({
                   aria-label={'允许' + member.name + '参与'}
                   disabled={member.id === owner || (!on && employees.length >= teamLimit) || busy}
                   onChange={() => {
-                    if (on && followUp) allow([])
+                    if (on) allow([])
                     choose(toggle(team, member.id))
                     edit()
                   }}
@@ -1166,9 +1046,7 @@ export function HarnessDesk({
           })}
         </div>
         <p className="ws-muted">
-          {parallelDemo || negotiate
-            ? '负责人读取原文并汇总。每位同事使用自己的会话，可见本单原文和发给自己的问题。'
-            : '负责人可以在名单内选择协作者。委派会共享本单原文、目标和协作消息。每人只使用自己的会话。'}
+          负责人可以在名单内选择协作者。委派会共享本单原文、目标和协作消息。每人只使用自己的会话。
         </p>
       </div>
     )
@@ -1181,14 +1059,14 @@ export function HarnessDesk({
             <Backpack size={18} />
             本单工具
           </h3>
-          <small>{paid ? grants.length + ' 项扩展已选' : '演练只使用内置工具'}</small>
+          <small>{grants.length} 项扩展已选</small>
         </div>
         <p className="ws-muted">
           默认可读取和查找本单资料、查看参与人、请求复核、委派和发送消息。模型可加载选中的技能说明，调用本地插件或向你申请一次
           MCP 操作。
         </p>
         <label>
-          <input type="checkbox" checked={sandbox} disabled={!paid || busy}
+          <input type="checkbox" checked={sandbox} disabled={busy}
             onChange={(e) => showSandbox(e.target.checked)} />
           显示服务所在机器的沙箱工具。需管理员启用，每项按人授权、逐次确认。切换后请重选工具。
         </label>
@@ -1225,8 +1103,8 @@ export function HarnessDesk({
                       <input
                         type="checkbox"
                         aria-label={g.item.name + '授权给' + e.name}
-                        disabled={!paid || busy}
-                        checked={paid && permissions.includes(k)}
+                        disabled={busy}
+                        checked={permissions.includes(k)}
                         onChange={() => {
                           edit()
                           allow(toggle(permissions, k))
@@ -1267,28 +1145,6 @@ export function HarnessDesk({
       ))}
     </div>
   )
-  const enginePicker = (
-    <div className="hr-mode">
-      {(['local', 'model'] as const).map((m) => (
-        <button
-          key={m}
-          className="ws-btn"
-          aria-pressed={engine === m}
-          disabled={busy || !!followUp || (!!origin && m === 'local')}
-          onClick={() => {
-            if (engine !== m) {
-              mode(m)
-              setDemo(undefined)
-              allow([])
-              edit()
-            }
-          }}
-        >
-          {m === 'local' ? '本地演练' : '员工模型'}
-        </button>
-      ))}
-    </div>
-  )
   const notice = {
     previous,
     busy,
@@ -1306,7 +1162,6 @@ export function HarnessDesk({
             <Send size={17} />
             给员工派工
           </h3>
-          {enginePicker}
         </div>
         {continuedFrom && (
           <ContinuationNotice
@@ -1332,7 +1187,7 @@ export function HarnessDesk({
             <b>{workOrigins[origin.kind]}转自主派工 · 待授权</b>
             <p>
               来源 <code>{origin.id}</code>
-              。本单独立执行，原任务与审批保持不变。请核对负责人、材料、可联系的同事、工具和整单轮次。
+              。本单独立执行，原任务与审批保持不变。请核对负责人、资料、可联系的同事、工具和费用。
             </p>
             <button
               className="ws-btn"
@@ -1347,100 +1202,31 @@ export function HarnessDesk({
           </div>
         )}
         <p className="ws-muted">
-          {paid
-            ? '员工可查看本单同事的工作摘要、拆分任务、邀请协作或同时请 2 至 4 位同事复核。收到邀请的同事可接受、拒绝或提出其他方案。接受后才能在该分项读取本单原文。'
-            : followUp
-              ? '本地演练使用原单的固定步骤，不调用模型。可重新选择参与的同事。'
-              : '本地演练使用固定步骤，不调用模型。默认由一位同事复核，也可任选下列一种模式。'}
+          员工按工作需要拆分任务、邀请同事协作或复核。受邀同事可接受、拒绝或提出其他方案，接受后才能在该分项读取本单原文。
         </p>
-        {!paid && !followUp && (
-          <div className="hr-capability hr-review-mode">
-            {demos.map((item) => (
-              <div className="hr-between" key={item.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label={item.label}
-                    checked={demo === item.id}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setDemo(e.target.checked ? item.id : undefined)
-                      edit()
-                    }}
-                  />
-                  {item.label}
-                </label>
-                <button
-                  className="ws-btn"
-                  disabled={busy || replaceSample || demoTeam.length < 3}
-                  onClick={() => loadDemo(item)}
-                >
-                  {item.action}
-                </button>
-              </div>
-            ))}
-            <p className="hr-meta">
-              {demoTeam.length < 3
-                ? '载入示例需要至少 3 名有私聊摘录权限的在岗员工。'
-                : '示例使用书店开放日资料、1 名负责人和 2 名同事。载入后仍需授权派工。'}
-            </p>
-            {pendingSample && (
-              <div className="hr-warn" role="alert">
-                <p>{pendingSample.action}将替换当前目标、资料、人员和轮次上限。</p>
-                <div className="ws-row">
-                  <button className="ws-btn" onClick={() => askReplace(undefined)}>
-                    保留当前输入
-                  </button>
-                  <button className="ws-btn" onClick={() => loadDemo(pendingSample)}>
-                    确认载入示例
-                  </button>
-                </div>
-              </div>
+        <label className="ws-field">
+          负责人
+          <select
+            aria-label="工作单负责人"
+            value={owner}
+            disabled={busy || !!followUp}
+            onChange={(e) => {
+              lead(e.target.value)
+              choose([e.target.value])
+              allow([])
+              edit()
+            }}
+          >
+            {followUp && !active.some((s) => s.id === owner) && (
+              <option value={owner}>原负责人已离岗</option>
             )}
-          </div>
-        )}
-        <div className="hr-form">
-          <label className="ws-field">
-            负责人
-            <select
-              aria-label="工作单负责人"
-              value={owner}
-              disabled={busy || !!followUp}
-              onChange={(e) => {
-                lead(e.target.value)
-                choose([e.target.value, ...team.filter((id) => id !== e.target.value)].slice(0, 8))
-                edit()
-              }}
-            >
-              {followUp && !active.some((s) => s.id === owner) && (
-                <option value={owner}>原负责人已离岗</option>
-              )}
-              {active.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} · {s.role}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="ws-field">
-            整单决策上限
-            <select
-              aria-label="整单决策上限"
-              value={limit}
-              disabled={busy}
-              onChange={(e) => {
-                setLimit(Number(e.target.value))
-                edit()
-              }}
-            >
-              {Array.from(new Set([6, 8, 10, 11, 12, 16, 24, limit])).map((n) => (
-                <option value={n} key={n}>
-                  {n} 轮 · 包含所有协作
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+            {active.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} · {s.role}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="ws-field">
           工作目标
           <textarea
@@ -1488,78 +1274,56 @@ export function HarnessDesk({
       </div>
       <div className="ws-card ws-stack">
         {teamPicker()}
-        {negotiate && (
-          <div className="hr-capability hr-review-mode" role="status">
-            <b>协商演练 · 3 人，至少 11 轮</b>
-            <p>
-              首行写时间地点，名额另起一行写「确认：预约名额为 N
-              人。」示例中初稿和确认稿人数不同，负责人只改派名额核对。
-            </p>
-          </div>
+        <div className="hr-between">
+          <h4>本单扩展 · {grants.length} 项</h4>
+          <button className="ws-btn" onClick={() => navigate?.(69)}>
+            配置工具授权 <ChevronRight size={15} />
+          </button>
+        </div>
+        {grants.map((g) => (
+          <p key={g.id}>
+            {g.item.name} · {g.owners.map(names).join('、')}
+          </p>
+        ))}
+        <h4>模型接收范围 · 公司可用 {remaining(c)} 次</h4>
+        <MemoryChoice index={memoryIndex} names={names} busy={busy} onChange={edit} />
+        {connected && (
+          <p className="ws-muted">
+            每人可选一条已确认经验，也可不选。授权后由本人按需要调用 recall_experience
+            查阅，内容可能发给本人的模型。调用后可在「员工后台 →
+            工作记录」核对。更换成员或离开派工页需重新选择。
+          </p>
         )}
-        {parallelDemo && (
-          <div className="hr-capability hr-review-mode" role="status">
-            <b>本单复核人 · {reviewers.map((person) => person.name).join('、') || '尚未选择'}</b>
-            <p>前 8 条非空行按名单轮流分配，不足时复用已有行。按名单顺序汇总回复。</p>
-            {reviewers.length >= 2 && reviewers.length <= 4 && (
-              <small className="hr-meta">至少 {minTurns} 轮 · 负责人 4 轮，每位同事 2 轮</small>
+        {aliases.map((r, i) => (
+          <div key={r.owner} className="hr-capability">
+            <b>
+              {names(r.owner)} · {r.model || '不可用'}
+            </b>
+            <p>{r.destination}</p>
+            <p className="ws-muted">岗位说明 · {employees[i].profile.system || '默认'}</p>
+            <p className="ws-muted">已确认偏好 · {prefs[i].text || '暂未设置'}</p>
+            {connected && sessions.has(r.owner) && (
+              <ExperienceChoice
+                key={scope}
+                company={c.id}
+                session={sessions.get(r.owner)!}
+                busy={busy}
+                name={names(r.owner)}
+                value={experience.find((g) => g.owner === r.owner)?.id || ''}
+                choose={(id) => {
+                  const next = experience.filter((g) => g.owner !== r.owner)
+                  if (id) next.push({ owner: r.owner, session: sessions.get(r.owner)!.id, id })
+                  setAccess({ scope, grants: next })
+                  edit()
+                }}
+              />
             )}
           </div>
-        )}
-        {paid && (
-          <>
-            <div className="hr-between">
-              <h4>本单扩展 · {grants.length} 项</h4>
-              <button className="ws-btn" onClick={() => navigate?.(69)}>
-                配置工具授权 <ChevronRight size={15} />
-              </button>
-            </div>
-            {grants.map((g) => (
-              <p key={g.id}>
-                {g.item.name} · {g.owners.map(names).join('、')}
-              </p>
-            ))}
-            <h4>模型接收范围 · 公司可用 {remaining(c)} 次</h4>
-            <MemoryChoice index={memoryIndex} names={names} busy={busy} onChange={edit} />
-            {connected && (
-              <p className="ws-muted">
-                每人可选一条已确认经验，也可不选。授权后由本人按需要调用 recall_experience
-                查阅，内容可能发给本人的模型。调用后可在「员工后台 →
-                工作记录」核对。更换成员或离开派工页需重新选择。
-              </p>
-            )}
-            {aliases.map((r, i) => (
-              <div key={r.owner} className="hr-capability">
-                <b>
-                  {names(r.owner)} · {r.model || '不可用'}
-                </b>
-                <p>{r.destination}</p>
-                <p className="ws-muted">岗位说明 · {employees[i].profile.system || '默认'}</p>
-                <p className="ws-muted">已确认偏好 · {prefs[i].text || '暂未设置'}</p>
-                {connected && sessions.has(r.owner) && (
-                  <ExperienceChoice
-                    key={scope}
-                    company={c.id}
-                    session={sessions.get(r.owner)!}
-                    busy={busy}
-                    name={names(r.owner)}
-                    value={experience.find((g) => g.owner === r.owner)?.id || ''}
-                    choose={(id) => {
-                      const next = experience.filter((g) => g.owner !== r.owner)
-                      if (id) next.push({ owner: r.owner, session: sessions.get(r.owner)!.id, id })
-                      setAccess({ scope, grants: next })
-                      edit()
-                    }}
-                  />
-                )}
-              </div>
-            ))}
-            <p className="ws-muted">
-              服务会将目标、员工岗位与偏好、工具定义和本单相关历史发送到相应模型。原文、技能内容、工具结果及同事回复可能随后续决策发出。每轮另计公司额度，MCP
-              每次执行前单独确认。
-            </p>
-          </>
-        )}
+        ))}
+        <p className="ws-muted">
+          服务会将目标、员工岗位与偏好、工具定义和本单相关历史发送到相应模型。原文、技能内容、工具结果及同事回复可能随后续决策发出。模型调用会消耗公司额度，MCP
+          每次执行前单独确认。
+        </p>
         <p className="ws-muted">
           原文、执行记录和交付保留在本机服务。关闭页面后可继续，服务要保持运行。重启时会恢复可继续的任务，可能使用已授权的剩余额度。
         </p>
@@ -1572,19 +1336,16 @@ export function HarnessDesk({
           <input
             type="checkbox"
             aria-label="授权本工作单"
-            disabled={!!issue || busy || replaceSample}
+            disabled={!!issue || busy}
             checked={consent === signature}
             onChange={(e) => grant(e.target.checked ? signature : '')}
           />
-          已核对人员、资料、工具和上限，允许本机服务
-          {paid
-            ? '沿用各自已确认的偏好、按需查阅本单所选经验和长期记忆并调用所列模型处理本单'
-            : '执行本次零费用演练'}
+          已核对人员、资料、工具和费用，允许本机服务沿用各自已确认的偏好、按需查阅本单所选经验和长期记忆并调用所列模型处理本单。
         </label>
         <div className="ws-row">
           <button
             className="ws-primary"
-            disabled={!!issue || busy || replaceSample || consent !== signature}
+            disabled={!!issue || busy || consent !== signature}
             onClick={submit}
           >
             <Play size={15} />
@@ -1608,7 +1369,7 @@ export function HarnessDesk({
           <b>后台执行需要本机服务</b>
           <p>
             请在完整运行包目录执行 make start，打开终端显示的网址，进入「经营工作台 →
-            自主派工」。Mac 应用可选择「连接本机服务」。需要 MCP 示例时改用 make tools。
+            自主派工」。Mac 应用可选择「连接本机服务」。
           </p>
           <p>当前页面仅供查看。离线公司和本机服务的浏览器存档相互独立。</p>
         </div>
@@ -1636,7 +1397,6 @@ export function HarnessDesk({
               <Settings2 size={18} />
               工具授权
             </h3>
-            {enginePicker}
           </div>
           {teamPicker()}
           {toolbox()}
@@ -1676,7 +1436,7 @@ export function HarnessDesk({
                   <span>
                     {s.name}
                     <small>
-                      {ses ? ses.turns + ' 轮' : connected && !loaded ? '—' : '尚未接单'}
+                      {ses ? '已有会话' : connected && !loaded ? '—' : '尚未接单'}
                     </small>
                   </span>
                 </button>

@@ -13,7 +13,6 @@ import { skills } from '../../../../shared/domain/office/people'
 import { type Draft } from '../../../../shared/domain/projects/documents'
 import { writeOffice, mimeType } from '../../../../shared/domain/projects/documentsWrite'
 import { recall } from '../../../../shared/domain/knowledge/memory'
-import { demoResearch, defaultGoal } from '../application/webResearch'
 import { prepare, research, type Product, type Request } from '../application/research'
 import type { ModuleProps } from '../../platform/application/workspace'
 
@@ -135,13 +134,12 @@ export default function Research(props: ModuleProps) {
         : [],
       name: (initial && !fromMemory && seed?.name) || '调研材料',
       text: (initial && !fromMemory && seed?.text) || '',
-      goal: (initial && seed?.goal) || defaultGoal,
+      goal: (initial && seed?.goal) || '',
       seats: 10,
       memories: initial && fromMemory && seed ? [seed.text] : [],
     }
   }
   const [req, update] = useState<Request>(() => fresh(true))
-  const [beforeDemo, backup] = useState<Pick<Request, 'text' | 'name' | 'goal'>>()
   const [failure, fail] = useState('')
   const [busy, wait] = useState(false)
   const [item, show] = useState<Product>()
@@ -197,7 +195,6 @@ export default function Research(props: ModuleProps) {
         reset={() => {
           show(undefined)
           update(fresh(false))
-          backup(undefined)
           fail('')
         }}
       />
@@ -207,29 +204,6 @@ export default function Research(props: ModuleProps) {
       <section className="ws-card ws-stack">
         <div className="ws-row">
           <h3>调研目标</h3>
-          <button
-            className="ws-btn research-right"
-            disabled={busy}
-            onClick={() => {
-              if (req.text.trim() && req.text !== demoResearch())
-                backup({ text: req.text, goal: req.goal, name: req.name })
-              change({ text: demoResearch(), name: '两家协作软件 · 虚构示例', goal: defaultGoal })
-            }}
-          >
-            载入两家虚构竞品
-          </button>
-          {beforeDemo && (
-            <button
-              className="ws-btn"
-              disabled={busy}
-              onClick={() => {
-                change(beforeDemo)
-                backup(undefined)
-              }}
-            >
-              恢复原材料
-            </button>
-          )}
           <button className="ws-btn" disabled={busy} onClick={() => navigate?.(36)}>
             <Globe size={15} />
             从网页取材
@@ -327,7 +301,7 @@ export default function Research(props: ModuleProps) {
         </div>
         {!pool.length && (
           <p className="ws-muted">
-            需要一名有分工权限的空闲主管和至少一名具备摘录权限的员工。可先在「行业模板」创建示例团队。
+            需要一名有分工权限的空闲主管和至少一名具备摘录权限的员工。请先核对员工权限。
           </p>
         )}
         {!!memories.length && (

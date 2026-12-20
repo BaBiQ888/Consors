@@ -317,7 +317,7 @@ test('M33 · CLI dry-run and authorization are bound to the exact chosen alias a
   assert.equal(b.sends.length, 1)
 })
 
-test('M33 · UI explains failed calls and switches providers only after confirmation and new M30 authorization', async (t) => {
+test('M33 · UI explains failed calls and switches providers only after confirmation, without automatically calling the new endpoint', async (t) => {
   const { a, b, settings, db } = await setup(t)
   const c = domain.makeCompany('模型路由', true)
   const [person, local] = c.staff
@@ -420,15 +420,14 @@ test('M33 · UI explains failed calls and switches providers only after confirma
   await until(() => w.c.staff[0].agent?.model === 'economy')
   assert.equal(b.sends.length, 0)
   button('前往模型验收').click()
-  const checkbox = () => d.querySelector('.m30 input[type="checkbox"]')
-  await until(checkbox)
+  await until(() => d.querySelector('.m30-target'))
   assert.ok(d.querySelector('.m30-target').textContent.includes(b.origin))
-  assert.equal(button('运行本项').disabled, true)
-  checkbox().click()
-  await until(() => !button('运行本项').disabled)
-  button('运行本项').click()
-  await until(() => d.querySelector('.m30-pass'))
+  assert.equal(button('运行本项'), undefined)
+  assert.equal(d.querySelector('.m30 input[type="checkbox"]'), null)
   assert.equal(a.sends.length, 1)
+  assert.equal(b.sends.length, 0)
+  req(db, submit(ticket(person.id, 'economy', c.id)), c.id)
+  await until(() => b.sends.length === 1)
   assert.equal(b.sends.length, 1)
   assert.equal(b.sends[0].data.model, route.model)
   assert.doesNotMatch(d.documentElement.outerHTML, redacted)

@@ -38,7 +38,7 @@ function next(thread: Thread, items: Invitation[]) {
     return '已记录改派原因，等待发起人重新邀请。'
   if (items.some((a) => a.reply?.outcome !== 'done' && !settled(a)))
     return thread.rounds.length === 3
-      ? '邀请已达三版，仍有分歧。请核对发起人的后续说明。'
+      ? '分项仍有分歧。请核对发起人的后续说明。'
       : '仍有未解决的分项。发起人可核对建议、调整邀请或求助。'
   if (items.some(settled))
     return '发起人已记录取舍并承担相关分项。最终交稿和验收请看工作单。'

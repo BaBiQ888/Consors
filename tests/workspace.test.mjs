@@ -1,3 +1,4 @@
+import { fillTeam } from './office-inputs.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
@@ -28,11 +29,14 @@ async function open(ui, id) {
 }
 
 test('M12–M19 packaged UI · example isolation, eight panels, office downloads, restored accounting and return', async (t) => {
-  const ui = await run(t)
-  const original = ui.company()
+  const saved = model.firstSave()
+  const original = saved.companies[0]
+  const historical = await demo.practiceCompany()
+  saved.companies.push(historical)
+  saved.active = historical.id
+  const ui = await run(t, saved)
   await ui.click('经营工作台', 'nav button')
-  await ui.click('创建示例公司', panel)
-  await until(() => ui.company().name === demo.practiceName)
+  assert.doesNotMatch(ui.d.querySelector('.ws-body').textContent, /创建示例公司|进入成长示例/)
   const company = ui.company()
   assert.equal(company.staff.length, 5)
   assert.deepEqual(
@@ -48,6 +52,7 @@ test('M12–M19 packaged UI · example isolation, eight panels, office downloads
   assert.equal(r.net, 30000000)
   assert.equal(r.waiting, 1)
   assert.equal(r.passed, 1)
+  await ui.click('全部', panel)
   assert.match(ui.d.querySelector('.ws-body').textContent, /150(\.0+)?%/)
   await open(ui, 18)
   const files = ui.d.querySelector('[aria-label="打开公司办公文件"]')
@@ -80,7 +85,7 @@ test('M13 → M15 → M16 · packaged UI transfers only the explicitly selected 
   const ui = await run(t)
   await ui.click('经营工作台', 'nav button')
   const team = await open(ui, 13)
-  await ui.click('载入本地示例', panel)
+  await fillTeam(ui)
   assert.ok(ui.btn('开始协作', panel).disabled)
   team.querySelector('.m13-check input[type=checkbox]').click()
   await wait()
@@ -155,12 +160,14 @@ test('M12 packaged service · durable receipt arrives after closing the page, wi
   await first.click('经营工作台', 'nav button')
   await open(first, 12)
   await first.click('新建周期任务', panel)
-  await first.click('载入选题会示例', panel)
+  await first.fill('[aria-label="周期资料范围"]', 'text')
+  await first.fill('[aria-label="周期任务要求"]', '提炼待跟进事项')
+  await first.fill('[aria-label="周期授权文本"]', '周五前确认采访时间，林夏负责联系。')
   first.d.querySelector('.m12-consent input').click()
   await wait()
   await first.click('保存并启用', panel)
   await until(() => first.company().duty?.ledger?.schedules?.length === 1)
-  await first.click('立即试跑', panel)
+  await first.click('立即执行', panel)
   const initial = first.state()
   first.w.close()
   await until(() => snapshot().jobs[0]?.status === 'done')

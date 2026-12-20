@@ -379,39 +379,19 @@ async function fixture(t, bridge) {
     button(label).click()
     await sleep(15)
   }
-  await wait(() => button('打开演练站'))
+  await wait(() => get('.m49-hero'))
   return { w, d, downloads, calls, get, click, button, wait }
 }
-test('M49 · offline shadow page signs in, refreshes, clicks, downloads, verifies and hands off CSV without sending any request', async (t) => {
-  const { get, w, button, click, downloads, wait, calls } = await fixture(t)
-  assert.ok(button('检查 Playwright').disabled)
-  await click('打开演练站')
-  await click('登录演练账号')
-  await click('刷新演练页')
-  await click('查询场次')
-  const shadow = get('.m49-window').shadowRoot
-  await wait(() => shadow.querySelectorAll('tbody tr').length === 2)
-  assert.equal(shadow.querySelector('#keyword').value, '开放日')
-  await click('预览 CSV')
-  await wait(() => get('.m49-deliver pre'))
-  assert.equal(get('.m49-deliver pre').textContent, csv)
-  assert.equal(downloads.length, 0)
-  await click('下载 CSV')
-  assert.equal(downloads[0].name, '开放日场次.csv')
-  assert.equal(await downloads[0].blob.text(), csv)
-  await click('转交工作区')
-  assert.deepEqual(Array.from(w.shares[0]).slice(0, 3), [50, '开放日场次.csv', csv])
-  assert.ok(w.shares[0][5])
-  await click('使用演练表格')
-  await wait(() => button('确认上传 CSV'))
-  assert.equal(shadow.querySelector('tbody td').textContent, '10:00')
-  await click('确认上传 CSV')
-  await click('预览 CSV')
-  await wait(() => get('.m49-deliver pre')?.textContent === api.upload49)
-  await click('转交模型决策')
-  assert.equal(w.shares[1][0], 48)
-  assert.equal(w.shares[1][2], api.upload49)
-  const [, name, text, goal] = w.shares[1]
+test('M49 · offline starts empty with no simulated session, form or downloads', async (t) => {
+  const { get, d, calls, downloads, button } = await fixture(t)
+  assert.doesNotMatch(d.body.textContent, /演练|示例/)
+  assert.equal(button('检查 Playwright'), undefined)
+  assert.equal(get('input[type=file]'), null)
+  assert.deepEqual(calls, [])
+  assert.deepEqual(downloads, [])
+})
+test('M49 · checked CSV can be processed by the decision module', async () => {
+  const { name, text, goal } = api.csv49(api.upload49)
   const { runDecision } = await load('frontend/modules/employees/application/decisions.ts')
   const draft = await runDecision({ name, text, goal }, { approved: true })
   assert.equal(draft.status, 'done')
@@ -433,39 +413,49 @@ test('M49 · offline shadow page signs in, refreshes, clicks, downloads, verifie
     { approved: true },
   )
   assert.equal(invalid.status, 'blocked')
-  assert.doesNotMatch(
-    w.localStorage.getItem('consors:trace:v1:alpha'),
-    /开放日|主展厅|路演厅|guest/,
-  )
-  await click('清除会话')
-  await click('打开演练站')
-  await wait(() => button('登录演练账号'))
-  assert.equal(shadow.querySelectorAll('tbody tr').length, 0)
-  assert.equal(calls.length, 0)
 })
-test('M49 · front end requires file preview and confirmation, session released on company change', async (t) => {
-  const { load, state } = transport()
-  const { get, button, click, calls, w, wait } = await fixture(t, createDynamic({ load }))
+test('M49 · approved site, text download, explicit handoff and session release on company change', async (t) => {
+  const session = 'a'.repeat(48)
+  const { w, button, calls, downloads, click, wait } = await fixture(t, async (cmd) => {
+    if (cmd.action === 'status') return { ready: true, origins: [origin] }
+    assert.equal(cmd.confirmed, true)
+    if (cmd.action === 'close') return { closed: true }
+    return {
+      session,
+      kind: 'web',
+      origin,
+      url: origin + '/',
+      title: '场次',
+      text: cmd.action === 'open' ? '活动列表' : '主展厅 10:00',
+      labels: [{ label: '查看详情', kind: 'click' }],
+    }
+  })
   await click('检查 Playwright')
-  await wait(() => button('Playwright 演练'))
-  await click('打开演练站')
-  await click('登录演练账号')
-  await wait(() => get('input[type=file]'))
-  const input = get('input[type=file]')
-  const file = new w.File([api.upload49], '用完即弃.csv', { type: 'text/csv' })
-  Object.defineProperty(input, 'files', { value: [file] })
-  input.dispatchEvent(new w.Event('change', { bubbles: true }))
-  await wait(() => button('确认上传 CSV'))
-  assert.equal(calls.length, 3)
-  await click('确认上传 CSV')
-  await wait(() => get('.m49-table')?.textContent.includes('路演厅'))
-  assert.equal(state.uploads, 1)
-  assert.equal(calls[3].text, api.upload49)
-  assert.doesNotMatch(JSON.stringify(calls), /用完即弃/)
+  await click('预览访问')
+  assert.equal(calls.length, 1)
+  await click('确认操作一次')
+  await click('点击 · 查看详情')
+  assert.equal(calls.length, 2)
+  await click('取消操作')
+  await click('点击 · 查看详情')
+  await click('确认操作一次')
+  assert.equal(calls[2].session, session)
+  assert.equal(calls[2].index, 0)
+  assert.equal(downloads.length, 0)
+  await click('下载 TXT')
+  assert.equal(downloads[0].name, '动态页面摘录.txt')
+  assert.equal(await downloads[0].blob.text(), '主展厅 10:00')
+  await click('转交工作区')
+  assert.deepEqual(Array.from(w.shares[0]).slice(0, 3), [50, '动态页面摘录.txt', '主展厅 10:00'])
+  assert.ok(w.shares[0][5])
+  await click('转交模型决策')
+  assert.equal(w.shares[1][0], 48)
+  assert.equal(w.shares[1][2], '主展厅 10:00')
+  assert.doesNotMatch(w.localStorage.getItem('consors:trace:v1:alpha'), /主展厅|events\.example/)
   w.mount('other')
   await wait(() => calls.at(-1).action === 'close')
-  assert.equal(state.closed, 1)
-  assert.ok(!get('.m49-table'))
+  assert.equal(calls.at(-1).session, session)
+  assert.equal(button('下载 TXT'), undefined)
 })
 test('M49 · stop discards a late browser session, external action requires explicit confirmation', async (t) => {
   let resolve
@@ -477,7 +467,6 @@ test('M49 · stop discards a late browser session, external action requires expl
     })
   })
   await click('检查 Playwright')
-  await click('公开动态站点')
   await click('预览访问')
   assert.equal(calls.length, 1)
   await click('确认操作一次')

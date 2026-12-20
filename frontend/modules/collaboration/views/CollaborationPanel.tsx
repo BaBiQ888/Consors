@@ -14,7 +14,6 @@ import {
   activities,
   canDeliver,
   collab,
-  example,
   refOf,
   roles,
   startDraft,
@@ -54,9 +53,6 @@ function NewOrder({ seed, go, back }: { seed?: Seed; go: Execute; back: () => vo
     <div className="ws-card ws-stack">
       <div className="ws-row">
         <h3>新建共享工作单</h3>
-        <button className="ws-btn" onClick={() => edit(example)}>
-          载入书店示例
-        </button>
       </div>
       <label className="ws-field">
         标题

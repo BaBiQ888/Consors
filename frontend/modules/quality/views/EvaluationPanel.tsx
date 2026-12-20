@@ -5,13 +5,11 @@ import { remaining, type Receipt } from '../../platform/application/duty'
 import { uid } from '../../../../shared/domain/office/journal'
 import { money } from '../../../../shared/domain/organization/finance'
 import { gateway } from '../../employees/application/pi'
-import { trialInput } from '../../../application/pipeline'
 import { available } from '../../../../shared/domain/employees/plan'
 import { linkTrace, trace } from '../application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
   compare57,
-  defaultSuite57,
   export57,
   faults57,
   grade57,
@@ -36,16 +34,15 @@ const expectedLines = (s: string) =>
     .map((t) => t.trim())
     .filter(Boolean)
 type Editable = Omit<Task57, 'expected'> & { expected: string }
-const benchmark = () => defaultSuite57().map((t) => ({ ...t, expected: t.expected.join('\n') }))
+const blank = (): Editable => ({ name: '', reference: '', goal: '', expected: '' })
 function initial(seed: ModuleProps['seed']) {
-  const first = benchmark()[0]
-  const goal = seed ? seed.goal?.trim() || '提取关键数字、条件与例外，保留原句。' : first.goal
-  const reference = seed ? (seed.reference ?? '') : first.reference
+  const reference = seed?.reference ?? ''
+  const goal = seed?.goal?.trim() ?? ''
   return {
     goal,
     reference,
-    text: seed ? seed.text : suggest57(reference, goal).join('\n'),
-    expected: suggest57(reference, goal).join('\n'),
+    text: seed?.text ?? '',
+    expected: reference && goal ? suggest57(reference, goal).join('\n') : '',
   }
 }
 function engines({ c, model }: ModuleProps) {
@@ -189,11 +186,11 @@ export default function M57Panel(props: ModuleProps) {
 }
 function Desk(props: ModuleProps) {
   const { c, seed, share, openBudget } = props
-  const [batch, setBatch] = useState(!seed)
+  const [batch, setBatch] = useState(false)
   const [review, edit] = useState(() => initial(seed))
-  const [cases, setCases] = useState(benchmark)
+  const [cases, setCases] = useState(() => [blank()])
   const [selected, select] = useState(0)
-  const [expanded, expand] = useState(false)
+  const [expanded, expand] = useState(true)
   const [keys, choose] = useState(['lead', 'match'])
   const [approval, approve] = useState('')
   const [error, message] = useState('')
@@ -256,11 +253,12 @@ function Desk(props: ModuleProps) {
     if (
       !review.reference.trim() ||
       !review.goal.trim() ||
+      !review.text.trim() ||
       review.goal.length > 2000 ||
       review.reference.length > limits57.reference ||
       review.text.length > limits57.reference
     )
-      return message('请填写目标与原文。目标限 2000 字，原文和交付稿各限 30000 字。')
+      return message('请填写目标、原文与交付稿。目标限 2000 字，原文和交付稿各限 30000 字。')
     const expected = expectedLines(review.expected)
     if (expected.length > limits57.expected) return message('请将预期限制在 30 条以内。')
     const run = uid(),
@@ -361,22 +359,10 @@ function Desk(props: ModuleProps) {
         >
           批量评测
         </button>
-        <button
-          className="ws-btn m57-end"
-          disabled={busy}
-          onClick={() => {
-            reset()
-            setCases(benchmark())
-            select(0)
-            setBatch(true)
-          }}
-        >
-          载入售后基准
-        </button>
       </div>
       {!batch ? (
         <section className="ws-card ws-stack">
-          <h3>{seed ? seed.name : '青禾耳机售后 · 试用稿'}</h3>
+          <h3>{seed?.name || '核验交付稿'}</h3>
           <p className="ws-muted">
             核验完整原句、数字与例外。改写或额外说明会标为待核对。仅在本机运行。
           </p>
@@ -385,19 +371,6 @@ function Desk(props: ModuleProps) {
               <span className="ws-muted">
                 这里的参考材料来自上一步输入，可能已经遗漏原文。可粘贴完整原文，再重新提取预期。
               </span>
-              {seed.name === trialInput.name && (
-                <button
-                  className="ws-btn"
-                  onClick={() =>
-                    change({
-                      reference: trialInput.text,
-                      expected: suggest57(trialInput.text, review.goal).join('\n'),
-                    })
-                  }
-                >
-                  对照演练全文
-                </button>
-              )}
             </div>
           )}
           <label className="ws-field">
@@ -451,7 +424,7 @@ function Desk(props: ModuleProps) {
               重新提取预期
             </button>
             <button className="ws-btn" onClick={() => change(initial(seed))}>
-              恢复初稿
+              {seed ? '恢复初稿' : '清空'}
             </button>
           </div>
         </section>
@@ -469,10 +442,7 @@ function Desk(props: ModuleProps) {
                   reset()
                   expand(true)
                   select(tasks.length)
-                  setCases([
-                    ...cases,
-                    { name: '新任务 ' + (cases.length + 1), reference: '', goal: '', expected: '' },
-                  ])
+                  setCases([...cases, blank()])
                 }}
               >
                 <Plus size={14} /> 添加任务
@@ -508,6 +478,7 @@ function Desk(props: ModuleProps) {
                   任务名
                   <input
                     disabled={busy}
+                    aria-label="任务名"
                     value={task.name}
                     maxLength={100}
                     onChange={(e) => revise({ name: e.target.value })}
@@ -517,6 +488,7 @@ function Desk(props: ModuleProps) {
                   任务目标
                   <input
                     disabled={busy}
+                    aria-label="任务目标"
                     value={task.goal}
                     maxLength={limits57.goal}
                     onChange={(e) => revise({ goal: e.target.value })}
@@ -529,6 +501,7 @@ function Desk(props: ModuleProps) {
                       disabled={busy}
                       rows={6}
                       maxLength={limits57.reference}
+                      aria-label="任务原文"
                       value={task.reference}
                       onChange={(e) => revise({ reference: e.target.value })}
                     />
@@ -539,6 +512,7 @@ function Desk(props: ModuleProps) {
                       disabled={busy}
                       rows={6}
                       maxLength={limits57.reference}
+                      aria-label="预期原文"
                       value={task.expected}
                       onChange={(e) => revise({ expected: e.target.value })}
                     />

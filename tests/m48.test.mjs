@@ -302,11 +302,12 @@ test('M48 · 重复动作和超出 8 轮上限时停止，未授权不调用模�
   let i = 0
   const endless = options(async () => reply(['find', 'finish'], { query: String(i++) }))
   await assert.rejects(runDecision(sample, { ...endless, approved: false }), /授权/)
-  await assert.rejects(runDecision(sample, { ...endless, rounds: maxRounds + 1 }), /轮/)
+  await assert.rejects(runDecision(sample, { ...endless, rounds: maxRounds + 1 }), /执行策略无效/)
   assert.equal(i, 0)
   const blocked = await runDecision(sample, endless)
   assert.equal(blocked.status, 'blocked')
   assert.equal(i, maxRounds)
+  assert.doesNotMatch(blocked.message, /轮|上限/)
   assert.equal(blocked.text, '')
 })
 
@@ -325,6 +326,12 @@ async function enter(ui) {
   await ui.click('模型决策', '[data-module]')
   await until(() => input(ui, '授权本次决策'))
 }
+async function writeDecision(ui, text = sample.text) {
+  assert.doesNotMatch(ui.d.querySelector('.m48').textContent, /载入开放日示例|试试缺少风险|决策轮数|整单最多/)
+  await ui.fill(input(ui, '决策目标'), sample.goal)
+  await ui.fill(input(ui, '决策资料名'), sample.name)
+  await ui.fill(input(ui, '决策原文'), text)
+}
 async function approve(ui, label = '开始决策') {
   const box = await until(() => input(ui, '授权本次决策'))
   assert.equal(box.checked, false)
@@ -336,7 +343,7 @@ async function approve(ui, label = '开始决策') {
 test('M48 · 打包离线界面演练缺料、重新授权、下载、脱敏记录与转交独立评估', async (t) => {
   const ui = await run(t)
   await enter(ui)
-  await ui.click('试试缺少风险')
+  await writeDecision(ui, sample.text.split('\n').slice(0, 3).join('\n'))
   assert.ok(ui.btn('开始决策').disabled)
   await approve(ui)
   const extra = await until(() => input(ui, '补充决策材料'))
@@ -400,19 +407,12 @@ test('M48 · 打包服务版通过真实值班队列逐轮提交，受控模型�
     },
   )
   await enter(ui)
-  await ui.click('载入开放日示例')
-  await ui.click('由模型决策')
+  await writeDecision(ui)
   await until(() => input(ui, '授权本次决策') && qs(ui, '.m48-notice'))
-  assert.equal(input(ui, '决策轮数').value, '1')
+  assert.equal(input(ui, '决策轮数'), null)
+  assert.doesNotMatch(qs(ui, '.m48-grant').textContent, /轮/)
   assert.equal(requests.length, 0)
   await approve(ui)
-  await until(() => qs(ui, '[role="status"]')?.textContent.includes('授权轮数已用完'))
-  assert.equal(requests.length, 1)
-  const rounds = input(ui, '决策轮数')
-  rounds.value = '3'
-  rounds.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
-  await until(() => qs(ui, '.m48-grant').textContent.includes('3 轮'))
-  await approve(ui, '继续决策')
   await until(() => qs(ui, 'article pre'))
   assert.match(qs(ui, 'article pre').textContent, /余位合计 32/)
   assert.equal(requests.length, 4)

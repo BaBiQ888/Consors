@@ -82,7 +82,7 @@ async function desk(t) {
   }
   board.tasks.push(task)
   await ui.click('经营工作台', 'nav button')
-  await ui.click('查看后台工作单', '.hr-intro button')
+  await ui.click('员工后台', '.ws-menu button')
   const input = () => ui.d.querySelector('.hr-wake textarea')
   const consent = () => ui.d.querySelector('.hr-wake input')
   const panel = () => ui.d.querySelector('.hr-panel').textContent

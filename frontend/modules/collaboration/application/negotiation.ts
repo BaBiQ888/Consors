@@ -461,7 +461,7 @@ export function advance51(c: Company, t: Team51, decision?: Decision51) {
     // A declined recipient cannot be offered the same ticket a second time.
     for (let i = 0; next.status === 'active' && i < next.tickets.length * (maxMembers51 + 3); i++)
       move(next, {})
-    if (next.status === 'active') throw Error('协商轮次达到上限。')
+    if (next.status === 'active') throw Error('协商暂未完成，请核对分工后继续。')
   }
   sessions.delete(t)
   return issue(next)

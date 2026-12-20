@@ -57,13 +57,9 @@ export default function M25Templates({ value, onChange }: Props) {
         })}
       </div>
       <div className="m25-preview" aria-live="polite" aria-atomic="true">
-        {selection.title ? (
+        {selection.roles.length ? (
           <>
-            <div className="m25-sample">
-              <span>首单示例</span>
-              <strong>{selection.title}</strong>
-            </div>
-            <p>{selection.goal}</p>
+            <p>团队创建后，点选员工即可交代工作。</p>
             <div className="m25-roles" aria-label="团队岗位">
               {selection.roles.map((role) => (
                 <span key={role}>{role}</span>

@@ -112,7 +112,7 @@ export function companyNotices(c: Company): Notice[] {
       at: t.work?.finished ?? t.started + t.elapsed,
       level,
       title: label + ' · ' + t.title,
-      detail: by(t.owner) + ' · 第 ' + t.round + ' 轮' + (t.work ? ' · ' + t.work.name : ''),
+      detail: by(t.owner) + (t.work ? ' · ' + t.work.name : ''),
       destination: { kind: 'task', id: t.id },
     })
   }
@@ -137,7 +137,7 @@ export function companyNotices(c: Company): Notice[] {
       at,
       level,
       title: label + ' · ' + p.title,
-      detail: p.members.lead.name + ' · 第 ' + p.round + ' 轮',
+      detail: p.members.lead.name + '主持',
       destination: { kind: 'project', id: p.id },
     })
   }

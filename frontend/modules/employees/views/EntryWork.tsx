@@ -249,7 +249,7 @@ function EntryBody(props: Props & { scope: string }) {
                 <span>{item.goal}</span>
               </summary>
               <small>
-                单号 {id} · 已用 {item.used}/{item.limit} 轮 · 输入 {usage.input} / 输出{' '}
+                单号 {id} · 输入 {usage.input} / 输出{' '}
                 {usage.output} Token
                 {usage.unknown ? ' · ' + usage.unknown + ' 笔用量待核对' : ''}
               </small>

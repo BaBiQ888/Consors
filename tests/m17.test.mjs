@@ -191,10 +191,27 @@ test('M17 面板从试岗到录用、培训、停用、复职', async (t) => {
     el.click()
     await wait()
   }
+  await wait()
+  const input = async (label, value) => {
+    const el = doc.querySelector('[aria-label="' + label + '"]')
+    assert.equal(el.value, '')
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+    el.dispatchEvent(new w.Event('input', { bubbles: true }))
+    await wait()
+  }
+  assert.ok([...doc.querySelectorAll('button')].find((b) => b.textContent.trim() === '开始同题试岗')?.disabled)
+  await input('试岗要求', '核对名单完成时间和授权风险。')
+  await input('试岗材料', '小林周四负责核对名单。授权函尚待确认。')
   await click('开始同题试岗')
   assert.equal(doc.querySelectorAll('.m17-sample').length, 4)
   await click('确认录用')
-  await click('对照试做')
+  assert.doesNotMatch(doc.body.textContent, /对照试做|采访交接/)
+  const train = [...doc.querySelectorAll('button')].find((b) => b.textContent.trim() === '完成培训')
+  assert.ok(train.disabled)
+  const driver = [...doc.querySelectorAll('.m17-course')].find(
+    (b) => b.querySelector('b').textContent === people.personalities.driver.name,
+  )
+  await click(driver)
   await click('完成培训')
   await click('晋升为资深')
   assert.equal(w.c.staff.at(-1).grade, '资深')

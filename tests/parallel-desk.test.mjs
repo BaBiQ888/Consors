@@ -1,3 +1,4 @@
+import { historicalOrder, editOrder } from './desk-order-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -51,7 +52,7 @@ async function desk(t, snapshot) {
     },
   })
   await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
+  await ui.click('自主派工', '.ws-menu button')
   const field = (label) => ui.d.querySelector('.hr-panel [aria-label="' + label + '"]')
   const press = (label) => ui.click(label, '.hr-panel button')
   const authorize = () => field('授权本工作单')
@@ -59,29 +60,27 @@ async function desk(t, snapshot) {
     field(label).click()
     await wait()
   }
-  await until(() => authorize() && !authorize().disabled)
+  await until(() => field('授权本工作单'))
   return { ui, field, press, authorize, submits, check, harness }
 }
 
-test('M73 三人示例经授权只发一单，两个独立回信和原文行号可从后台及协作页核对', async (t) => {
-  const { ui, field, press, authorize, submits, check, harness } = await desk(t)
-  assert.equal(field('多人并行复核').checked, false)
-  assert.equal(ui.all('.hr-people input:checked').length, 2)
-  await press('载入三人示例')
-  assert.equal(field('多人并行复核').checked, true)
-  assert.equal(ui.all('.hr-people input:checked').length, 3)
-  assert.equal(field('整单决策上限').value, '8')
-  assert.equal(authorize().checked, false)
+test('M73 历史三人协作的回信及原文行号可从后台及协作页核对，不再提供演练入口', async (t) => {
+  const { ui, field, press, authorize, submits, harness } = await desk(t)
+  assert.equal(field('多人并行复核'), null)
+  assert.equal(field('整单决策上限'), null)
+  assert.equal(ui.all('.hr-people input:checked').length, 1)
+  assert.ok(authorize().disabled && !authorize().checked)
   assert.ok(ui.btn('授权并派工').disabled)
   assert.equal(submits.length, 0)
-  await check('授权本工作单')
-  await press('授权并派工')
+  const order = await historicalOrder(harness, client, ui.company(), 'parallel')
+  await press('进入员工后台')
+  await press('刷新进度')
   await until(
     () =>
       ui.d.querySelector('.hr-review progress')?.value === 2 && ui.d.querySelector('.hr-result'),
   )
-  assert.equal(submits.length, 1)
-  const [order] = submits
+  assert.equal(submits.length, 0)
+  assert.doesNotMatch(ui.d.querySelector('.hr-panel').textContent, /退回返工|总决策轮数/)
   assert.equal(order.engine, 'local')
   assert.equal(order.parallelReviews, true)
   assert.equal(order.approved, true)
@@ -100,54 +99,36 @@ test('M73 三人示例经授权只发一单，两个独立回信和原文行号�
   assert.equal(ui.all('.hr-events li').length, 6)
 })
 
-test('M73 人员、轮次、原文与模式修改都撤销确认，模型模式不会继承演练开关', async (t) => {
+test('M73 人员、原文修改撤销确认，首次派工只提交模型订单和平台默认保护值', async (t) => {
   const { ui, field, press, authorize, check, submits } = await desk(t, {
     tasks: [],
     sessions: [],
     employees: [],
   })
-  await check('授权本工作单')
-  await check('多人并行复核')
-  assert.ok(!authorize().checked && authorize().disabled)
-  await press('载入三人示例')
-  await check('授权本工作单')
-  const limit = field('整单决策上限')
-  async function select(value) {
-    limit.value = value
-    limit.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
-    await wait()
-  }
-  await select('6')
-  assert.ok(!authorize().checked && authorize().disabled)
-  await select('8')
-  await check('授权本工作单')
-  ui.all('.hr-people input:checked').at(-1).click()
-  await wait()
-  assert.ok(!authorize().checked && authorize().disabled)
-  await press('载入三人示例')
-  await check('授权本工作单')
-  const source = field('授权资料')
-  Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(
-    source,
-    '自定义材料',
-  )
-  source.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
-  await wait()
-  assert.ok(!authorize().checked && ui.btn('授权并派工').disabled)
-  await press('载入三人示例')
-  assert.equal(source.value, '自定义材料')
-  assert.ok(authorize().disabled)
-  await press('保留当前输入')
-  assert.equal(source.value, '自定义材料')
-  await check('授权本工作单')
-  await press('员工模型')
-  assert.ok(!authorize().checked && !field('多人并行复核'))
-  assert.equal(submits.length, 0)
+  assert.equal(field('工作目标').value, '')
+  assert.equal(field('授权资料').value, '')
+  assert.equal(field('整单决策上限'), null)
+  assert.doesNotMatch(ui.d.querySelector('.hr-panel').textContent, /载入三人示例|演练/)
+  await editOrder(ui, '工作目标', '安排复核')
   await until(() => !authorize().disabled)
+  await check('授权本工作单')
+  await check('允许' + ui.company().staff[1].name + '参与')
+  assert.equal(authorize().checked, false)
+  await check('授权本工作单')
+  await check('允许' + ui.company().staff[2].name + '参与')
+  assert.equal(authorize().checked, false)
+  await check('授权本工作单')
+  await editOrder(ui, '授权资料', '自定义材料')
+  assert.ok(!authorize().checked && ui.btn('授权并派工').disabled)
+  assert.equal(submits.length, 0)
   await check('授权本工作单')
   await press('授权并派工')
   await until(() => submits.length === 1)
   assert.equal(submits[0].engine, 'model')
+  assert.equal(submits[0].employees.length, 3)
+  assert.equal(submits[0].limit, 24)
+  assert.equal(submits[0].approved, true)
+  assert.equal(submits[0].source, '自定义材料')
   assert.equal(Object.hasOwn(submits[0], 'parallelReviews'), false)
 })
 

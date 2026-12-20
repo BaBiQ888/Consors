@@ -29,7 +29,7 @@ export function Connections({
     {
       Icon: Stethoscope,
       name: '模型验收',
-      text: !online ? '需本机服务' : gateway() ? '已配置，逐项授权' : '待配置模型',
+      text: !online ? '需本机服务' : gateway() ? '已配置，查看回执' : '待配置模型',
       open: () => change(30),
     },
     {

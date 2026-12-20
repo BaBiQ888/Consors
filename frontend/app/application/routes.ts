@@ -25,7 +25,6 @@ export type Dialog =
   | 'department'
   | 'hire'
   | 'edit'
-  | 'assign'
   | 'help'
   | 'cancel'
   | 'remove'

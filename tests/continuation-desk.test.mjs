@@ -1,3 +1,4 @@
+import { reviewTransport, editOrder } from './desk-order-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -15,10 +16,12 @@ async function until(check) {
 
 async function desk(t, mock = false) {
   const client = 'b'.repeat(48)
-  const settings = config(mock ? { CONSORS_MODEL: 'controlled' } : {}, true)
+  const settings = config({ CONSORS_MODEL: 'controlled' }, true)
   const transport = () => assert.fail('不得调用外部服务')
   const duty = openDuty({ settings, path: ':memory:', transport })
-  const harness = openHarness({ path: ':memory:', settings, duty, transport, env: {} })
+  const harness = openHarness({
+    path: ':memory:', settings, duty, transport: mock ? transport : reviewTransport, env: {},
+  })
   t.after(() => {
     harness.close()
     duty.close()
@@ -32,7 +35,7 @@ async function desk(t, mock = false) {
     async fetch(url, options) {
       const data = JSON.parse(options.body)
       if (url === '/api/duty') {
-        if (mock && !initialized) {
+        if (!initialized) {
           duty.request({
             client, company: data.company, action: 'limit', target: '', calls: 12, usd: null,
           })
@@ -61,7 +64,7 @@ async function desk(t, mock = false) {
     })
   }
   await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
+  await ui.click('自主派工', '.ws-menu button')
   const field = (name) => ui.d.querySelector('.hr-panel [aria-label="' + name + '"]')
   const press = (name) => ui.click(name, '.hr-panel button')
   const panel = () => ui.d.querySelector('.hr-panel').textContent
@@ -76,14 +79,17 @@ async function desk(t, mock = false) {
     input.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
     await wait()
   }
-  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+  await until(() => field('授权本工作单') && !panel().includes('正在连接员工后台'))
+  if (!mock) {
+    await editOrder(ui, '工作目标', '核对开放日预约人数')
+    await until(() => !field('授权本工作单').disabled)
+  }
   return { ui, orders, tasks, field, press, panel, authorize, source }
 }
 
 test('M77 协商求助后补入确认行，新单独立授权交付，前后单双向可查', async (t) => {
   const { ui, orders, field, press, panel, authorize, source } = await desk(t)
-  await press('载入协商示例')
-  const complete = field('授权资料').value
+  const complete = '周六开放。\n确认：预约名额为 28 人。\n入场请出示预约码。'
   await source(complete.replace('确认：预约名额为 28 人。\n', ''))
   await authorize()
   await press('授权并派工')
@@ -111,7 +117,9 @@ test('M77 协商求助后补入确认行，新单独立授权交付，前后单�
   assert.equal(fresh.op, 'continue')
   assert.equal(fresh.continuedFrom, old.id)
   assert.notEqual(fresh.id, old.id)
-  assert.equal(fresh.negotiation, true)
+  assert.equal(fresh.engine, 'model')
+  assert.equal(fresh.limit, 24)
+  assert.equal(fresh.negotiation, undefined)
   assert.equal(fresh.owner, old.owner)
   assert.deepEqual(fresh.employees, old.employees)
   assert.equal(field('选择后台工作单').value, fresh.id)
@@ -139,7 +147,7 @@ test('M77 模型续办确认草稿替换，重新选人，不继承资料、来�
   await press('进入员工后台')
   await press('补充资料并续办')
   await press('替换草稿并续办')
-  assert.ok(ui.btn('本地演练', '.hr-panel button').disabled)
+  assert.doesNotMatch(panel(), /本地演练|整单决策上限/)
   assert.equal(ui.all('.hr-people input:checked').length, 1)
   assert.equal(field('授权资料').value, '')
   await source('场地变更为东厅。')

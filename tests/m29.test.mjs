@@ -321,8 +321,13 @@ test('M29 · 打包页开单后关页，本机服务独立完成，重开工作�
   const buttons = '.ws-body button'
   await first.click('经营工作台', 'nav button')
   await first.click('团队协作', '[data-module]')
-  await first.click('载入本地示例', buttons)
+  const { exampleGoal } = await load('shared/domain/collaboration/teamwork.ts')
+  await first.fill('[aria-label="协作目标"]', exampleGoal)
+  await first.fill('[aria-label="协作原文"]', work.sampleText)
   const f = first.d
+  for (const box of [...f.querySelectorAll('.m13-team input')].slice(0, 3)) {
+    if (!box.checked && !box.disabled) box.click()
+  }
   f.querySelectorAll('.m13-check input[type=radio]')[1].click()
   await wait()
   f.querySelector('.m13-check input[type=checkbox]').click()

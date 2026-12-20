@@ -110,6 +110,7 @@ test('交付项目 · 切换、容量和版本保护，旧项目不能改动新�
 async function desk(t, initial) {
   const ui = await run(t, initial)
   await ui.click('经营工作台', 'nav button')
+  ui.d.querySelector('.ws-directory summary').click()
   const get = (s) => ui.d.querySelector(s)
   const field = (name) => get('[aria-label="' + name + '"]')
   const find = (name) =>
@@ -141,17 +142,32 @@ async function desk(t, initial) {
     box.click()
     await press(button)
   }
-  async function fill(label, text) {
-    const input = field(label)
-    assert.ok(input, label)
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, text)
-    input.dispatchEvent(
-      new ui.w.Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }),
-    )
-    await wait()
+  const fill = (label, text) => ui.fill(field(label), text)
+  async function draft() {
+    const plan = example63(ui.company())
+    assert.equal(field('项目名称').value, '')
+    assert.equal(field('项目资料').value, '')
+    assert.equal(find('载入读书会示例'), undefined)
+    await fill('项目名称', plan.title)
+    await fill('项目目标', plan.goal)
+    await fill('项目资料', plan.source)
+    for (const [index, step] of plan.steps.entries()) {
+      if (index) await press('添加任务')
+      await fill('任务标题', step.title)
+      await fill('执行人', step.owner)
+      await fill('任务类型', step.kind)
+      await fill('预计分钟', String(step.minutes))
+      await fill('任务要求', step.prompt)
+      for (const dep of step.deps) {
+        const row = plan.steps.findIndex((s) => s.id === dep)
+        field('依赖任务 ' + (row + 1)).click()
+        await wait()
+      }
+    }
   }
   return {
     ...ui,
+    draft,
     press,
     until,
     field,
@@ -162,14 +178,18 @@ async function desk(t, initial) {
   }
 }
 test('交付项目 · 打包页面完成排期、并行、退回、批准、ZIP 和回放，关页重开仍可核验', async (t) => {
-  const { press, until, find, permit, fill, company, downloads, project, state } = await desk(t)
-  await press('读书会示例', '保存排期', '前往并行执行')
+  const { press, until, find, permit, fill, company, downloads, project, state, click, draft } =
+    await desk(t)
+  await click('项目排期', '[data-module]')
+  await draft()
+  await press('保存排期', '前往并行执行')
   assert.equal(project().events.length, 1)
   await permit('授权本批执行', '开始执行')
   await press('前往版本审批', '退回修改')
   await fill('退回意见', '仅保留第 1 行')
   await permit('确认本次退回', '确认退回')
-  assert.equal(project().states.summary.phase, 'stale')
+  const summary = project().steps.find((step) => step.kind === 'summary')
+  assert.equal(project().states[summary.id].phase, 'stale')
   assert.equal(find('前往交付打包').disabled, true)
   await press('返回并行执行')
   await permit('授权本批执行', '开始执行')
@@ -195,18 +215,21 @@ test('交付项目 · 打包页面完成排期、并行、退回、批准、ZIP 
   assert.doesNotMatch(JSON.stringify(report), /山野|仅保留|小满|摄影/)
   const reopened = await desk(t, state())
   assert.deepEqual(reopened.company().portfolio, company().portfolio)
-  await reopened.press('继续项目')
+  await reopened.click('项目回放', '[data-module]')
   assert.ok(reopened.field('回放进度'))
   await reopened.press('进入交付打包')
   assert.ok(reopened.find('预览交付包'))
 })
 test('交付项目 · 离开草稿可取消，新建独立项目后选择、删除均只影响指定对象', async (t) => {
-  const { press, fill, field, project, company, click, d } = await desk(t)
-  await press('读书会示例', '进入并行执行', '继续编辑')
+  const { press, fill, field, project, company, click, d, draft } = await desk(t)
+  await click('项目排期', '[data-module]')
+  await draft()
+  await press('进入并行执行', '继续编辑')
   assert.equal(field('项目名称').value, '山野书店读书会')
   await press('保存排期')
   const first = project()
-  await press('新建项目', '载入读书会示例')
+  await press('新建项目')
+  await draft()
   await fill('项目名称', '冬季荐书')
   await press('保存排期')
   const second = project()
@@ -225,8 +248,12 @@ test('交付项目 · 离开草稿可取消，新建独立项目后选择、删�
 })
 
 test('交付项目 · 桌面文稿只生成排期草稿，继续保存会撤销之前的离开提示', async (t) => {
-  const { press, find, field, project, company, d } = await desk(t)
-  await press('制作市集文稿', '预览交付', '转交项目排期')
+  const { press, find, field, project, company, d, click, fill } = await desk(t)
+  await click('桌面操作', '[data-module]')
+  await fill('交付文件名', '预约说明')
+  await fill('交付正文', '东厅可预约 24 席。\n西厅可预约 8 席。')
+  await fill('调度目标', '核实东厅和西厅预约名额。')
+  await press('预览交付', '转交项目排期')
   assert.equal(company().portfolio, undefined)
   const source = field('项目资料').value
   assert.match(source, /东厅/)

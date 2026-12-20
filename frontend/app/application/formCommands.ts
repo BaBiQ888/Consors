@@ -1,7 +1,6 @@
 import {
   type Company,
   type Staff,
-  addTask,
   canManage,
   log,
   newItem,
@@ -18,19 +17,17 @@ type OfficeCommand = {
   employee: string
   task: string
   selected: string
-  assignTo: string
   look: number
 }
 export type OfficeResult =
   | { kind: 'staff'; id: string; message: string }
-  | { kind: 'task'; id: string }
   | { kind: 'team' | 'projects' }
   | { kind: 'removed'; selected: string }
 
 // The only output of this function is an edit to the caller's draft and a
 // description of the UI transition to apply once that draft has committed.
 export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeResult {
-  const { modal, val, employee, task, selected, assignTo, look } = command
+  const { modal, val, employee, task, selected, look } = command
   const name = val('name')
   if (modal === 'department') {
     if (x.depts.includes(name)) throw Error('已有同名部门')
@@ -91,12 +88,6 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
       id,
       message: modal === 'edit' ? '员工档案已保存' : '欢迎 ' + name + ' 入职',
     }
-  } else if (modal === 'assign') {
-    const title = val('title'),
-      id = addTask(x, assignTo, title, Date.now())
-    log(x, '已向' + x.staff.find((y) => y.id === assignTo)!.name + '派发「' + title + '」')
-
-    return { kind: 'task', id }
   }
   if (modal === 'cancel') {
     const current = x.tasks.find((t) => t.id === task)

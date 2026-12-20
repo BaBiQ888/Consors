@@ -199,7 +199,7 @@ test('M12 同一时刻试跑和定时各执行一次，重发、重复调度及�
   reconcile(company, snap, [])
   assert.equal(company.tasks.length, 2)
   assert.ok(company.tasks.some((task) => task.title.startsWith('定时')))
-  assert.ok(company.tasks.some((task) => task.title.startsWith('试跑')))
+  assert.ok(company.tasks.some((task) => task.title.startsWith('手动')))
 })
 
 test('M12 动态值班资料只取本人近 24 小时回执状态，排除其他员工、正文和周期执行本身', async (t) => {
@@ -338,8 +338,19 @@ test('M12 React 面板经同源网关授权，关页后在数据库执行，重�
     }
     const authorize = async () => {
       await click('新建周期任务')
-      await click('载入选题会示例')
-      assert.ok(button(hosted ? '保存并启用' : '立即试跑').disabled)
+      assert.equal(button('载入选题会示例'), undefined)
+      async function fill(label, value) {
+        const el = w.document.querySelector('[aria-label="' + label + '"]')
+        assert.ok(el, label)
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+        const kind = el instanceof w.HTMLSelectElement ? 'change' : 'input'
+        el.dispatchEvent(new w.Event(kind, { bubbles: true }))
+        await wait(12)
+      }
+      await fill('周期资料范围', 'text')
+      await fill('周期任务要求', '列出需要跟进的事项')
+      await fill('周期授权文本', '选题会决定周五前提交采访授权清单。')
+      assert.ok(button(hosted ? '保存并启用' : '立即执行').disabled)
       w.document.querySelector('.m12 input[type=checkbox]').click()
       await wait(12)
     }
@@ -372,7 +383,7 @@ test('M12 React 面板经同源网关授权，关页后在数据库执行，重�
   assert.equal(request(db).schedules.length, 0)
   const single = await mount(null, false)
   await single.authorize()
-  await single.click('立即试跑')
+  await single.click('立即执行')
   await waitFor(() => single.w.read().tasks.length === 1)
   assert.equal(single.w.read().tasks[0].state, 'review')
   assert.equal(single.w.read().duty, undefined)

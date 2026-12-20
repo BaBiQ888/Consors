@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Database, Network, Search } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { trialInput } from '../../../application/pipeline'
 import {
   available54,
   index54,
@@ -27,7 +26,7 @@ function parse(s: string) {
     throw Error('向量格式有误，请检查 JSON 数组。')
   }
 }
-type Mode = 'trial' | 'seed' | 'library'
+type Mode = 'seed' | 'library'
 const scopeOf = (sources: ReturnType<typeof resolve54>) =>
   JSON.stringify(sources.map((s) => [s.id, s.state, s.rows[0]?.name]))
 
@@ -50,9 +49,7 @@ function Workspace(props: ModuleProps) {
     <div className="m54 ws-stack">
       <div className="m54-head ws-row">
         <Database size={18} />
-        <strong>
-          {mode === 'trial' ? '临时演练' : mode === 'seed' ? '本次转入' : '本机记忆库'}
-        </strong>
+        <strong>{mode === 'seed' ? '本次转入' : '本机记忆库'}</strong>
         <select aria-label="记忆所属员工" value={active} onChange={(e) => choose(e.target.value)}>
           {!active && <option value="">请选择本公司员工</option>}
           {c.staff.map((s) => (
@@ -71,15 +68,6 @@ function Workspace(props: ModuleProps) {
             查看转入资料
           </button>
         )}
-        <button
-          className="ws-btn"
-          onClick={() => {
-            change('trial')
-            bump((n) => n + 1)
-          }}
-        >
-          载入售后示例
-        </button>
       </div>
       <Memory
         key={[mode, active, turn].join('/')}
@@ -103,34 +91,32 @@ function Memory({
   notify,
   navigate,
 }: ModuleProps & { mode: Mode; person: string; close: () => void }) {
-  const sample = mode === 'trial' ? trialInput : mode === 'seed' ? seed : undefined
+  const incoming = mode === 'seed' ? seed : undefined
   const parent = mode === 'seed' ? seed?.parentRun : undefined
   function load() {
     try {
-      return { items: sample || !person ? [] : read54(c, person), error: '' }
+      return { items: incoming || !person ? [] : read54(c, person), error: '' }
     } catch (e) {
       return { items: [], error: message(e) }
     }
   }
   const [store, update] = useState(load)
-  const [goal, ask] = useState(sample?.goal ?? '')
+  const [goal, ask] = useState(incoming?.goal ?? '')
   const [space, setSpace] = useState('')
   const [queryVector, setVector] = useState('')
   const [result, setResult] = useState<{ run: string; hits: Hit54[]; scope: string }>()
   const [selection, select] = useState<string[]>([])
-  const [whole, setWhole] = useState(false)
   const [error, warn] = useState('')
   const [confirm, setConfirm] = useState('')
   const [clock, tick] = useState(0)
   function clear() {
     setResult(undefined)
     select([])
-    setWhole(false)
     warn('')
     setConfirm('')
   }
   useEffect(() => {
-    if (sample) return
+    if (incoming) return
     function reload(event: StorageEvent) {
       if (!event.key || event.key === key54(c, person)) {
         update(load())
@@ -140,7 +126,7 @@ function Memory({
     }
     window.addEventListener('storage', reload)
     return () => window.removeEventListener('storage', reload)
-  }, [c.id, person, sample])
+  }, [c.id, person, incoming])
   useEffect(() => {
     const now = Date.now()
     const next = Math.min(...store.items.map((m) => m.data?.expires ?? 0).filter((n) => n > now))
@@ -153,7 +139,7 @@ function Memory({
   let sources: ReturnType<typeof resolve54> = []
   let docs: ReturnType<typeof available54> = []
   try {
-    if (sample) sources = [{ id: 'preview', state: '临时', rows: preview54(sample) }]
+    if (incoming) sources = [{ id: 'preview', state: '临时', rows: preview54(incoming) }]
     else if (!problem) {
       docs = available54(c, person)
       sources = resolve54(c, person, store.items)
@@ -175,7 +161,7 @@ function Memory({
   }, [hits, result])
   function checked(requireScope = false) {
     if (canWrite && !canWrite()) throw Error('公司存档已变化，请先刷新页面。')
-    if (sample) return preview54(sample)
+    if (incoming) return preview54(incoming)
     const fresh = read54(c, person)
     if (JSON.stringify(store.items) !== JSON.stringify(fresh)) {
       update({ items: fresh, error: '' })
@@ -212,7 +198,6 @@ function Memory({
         raw.trim() ? { space: space.trim(), values: parse(raw) } : undefined,
       )
       setResult({ run, hits, scope })
-      if (mode === 'trial') select(hits.map((h) => h.id))
       linkTrace(c.id, run, parent)
       trace(c.id, { module: 54, run, start, end: Date.now(), step: '召回记忆依据', status: 'done' })
     })
@@ -221,10 +206,10 @@ function Memory({
     if (!result || !hits) return
     act(() => {
       const live = checked(true)
-      const text = mode === 'trial' && whole ? trialInput.text : pack54(live, hits, selection)
+      const text = pack54(live, hits, selection)
       const selected = hits.filter((h) => selection.includes(h.id))
       const name =
-        sample?.name ??
+        incoming?.name ??
         (new Set(selected.map((h) => h.doc)).size === 1 ? selected[0].name : '企业记忆摘录.txt')
       const start = Date.now()
       trace(c.id, {
@@ -253,7 +238,7 @@ function Memory({
         expires ? new Date(expires).getTime() : 0,
         vectors.trim() ? { space: model.trim(), rows: parse(vectors) } : undefined,
       )
-      const previous = sample ? read54(c, person) : store.items
+      const previous = incoming ? read54(c, person) : store.items
       if (
         previous.some((m) => {
           const s = m.data?.source
@@ -273,7 +258,7 @@ function Memory({
       setRows('')
       setModel('')
       notify('已保存到所选员工的本机记忆库。')
-      if (sample) close()
+      if (incoming) close()
     })
   }
   function changeEntry(id: string, remove: boolean) {
@@ -315,10 +300,10 @@ function Memory({
                 {sources.filter((s) => s.rows.length).length} 份有效资料 · {rows.length} 行原文
               </span>
             </div>
-            {sample ? (
+            {incoming ? (
               <details>
-                <summary>{sample.name} · 临时检索，不写入记忆库</summary>
-                <pre>{sample.text}</pre>
+                <summary>{incoming.name} · 临时检索，不写入记忆库</summary>
+                <pre>{incoming.text}</pre>
               </details>
             ) : (
               <div className="ws-muted">
@@ -338,7 +323,7 @@ function Memory({
                 }}
               />
             </label>
-            {!sample && (
+            {!incoming && (
               <details>
                 <summary>使用自己的查询向量</summary>
                 <div className="ws-row">
@@ -373,7 +358,7 @@ function Memory({
                 召回依据
               </button>
               {!rows.length && !problem && (
-                <span className="ws-muted">先新增资料、从 M15 摄取或载入售后示例。</span>
+                <span className="ws-muted">请新增个人资料或从企业知识库摄取。</span>
               )}
             </div>
           </section>
@@ -384,7 +369,6 @@ function Memory({
                 {!!hits.length && (
                   <button
                     className="ws-btn"
-                    disabled={whole}
                     onClick={() =>
                       select(selection.length === hits.length ? [] : hits.map((h) => h.id))
                     }
@@ -400,8 +384,7 @@ function Memory({
                 <label className="m54-hit" key={h.id}>
                   <input
                     type="checkbox"
-                    disabled={whole}
-                    checked={whole || selection.includes(h.id)}
+                    checked={selection.includes(h.id)}
                     onChange={(e) =>
                       select(
                         e.target.checked
@@ -418,38 +401,24 @@ function Memory({
                   </span>
                 </label>
               ))}
-              {mode === 'trial' && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={whole}
-                    onChange={(e) => setWhole(e.target.checked)}
-                  />
-                  转交全文（仅此示例，含无关段落）
-                </label>
-              )}
               <div className="ws-row">
-                <button
-                  className="ws-primary"
-                  disabled={!whole && !selection.length}
-                  onClick={transfer}
-                >
+                <button className="ws-primary" disabled={!selection.length} onClick={transfer}>
                   转交上下文引擎
                   <ArrowRight size={15} />
                 </button>
-                <small>{whole ? '全部示例' : selection.length + ' 行原文'} · 按资料顺序发送</small>
+                <small>{selection.length + ' 行原文'} · 按资料顺序发送</small>
               </div>
             </section>
           )}
         </div>
         <div className="ws-stack">
-          {mode !== 'trial' && !problem && (
+          {!problem && (
             <section
               className="ws-card ws-stack"
-              data-unsaved={!sample && !!(name || text || vectors)}
+              data-unsaved={!incoming && !!(name || text || vectors)}
             >
-              <h3>{sample ? '保存转入资料' : '新增资料'}</h3>
-              {!sample && (
+              <h3>{incoming ? '保存转入资料' : '新增资料'}</h3>
+              {!incoming && (
                 <label className="ws-field">
                   来源
                   <select
@@ -464,15 +433,15 @@ function Memory({
                     <option value="">粘贴原文</option>
                     {docs.map((doc) => (
                       <option value={doc.id} key={doc.id}>
-                        M15 · {doc.name}
+                        知识库 · {doc.name}
                       </option>
                     ))}
                   </select>
                 </label>
               )}
-              {!sample && !docs.length && (
+              {!incoming && !docs.length && (
                 <small>
-                  暂无获授权的 M15 资料。
+                  暂无获授权的 知识库资料。
                   {navigate && (
                     <button className="ws-btn" onClick={() => navigate(15)}>
                       前往知识库
@@ -480,7 +449,7 @@ function Memory({
                   )}
                 </small>
               )}
-              {!source && !sample && (
+              {!source && !incoming && (
                 <>
                   <input
                     aria-label="资料名"
@@ -528,11 +497,11 @@ function Memory({
                 </div>
               </details>
               <button className="ws-btn" disabled={!person} onClick={add}>
-                {source ? '从 M15 摄取' : '保存到个人记忆'}
+                {source ? '从知识库摄取' : '保存到个人记忆'}
               </button>
             </section>
           )}
-          {!sample && !!sources.length && (
+          {!incoming && !!sources.length && (
             <section className="ws-card ws-stack">
               <h3>来源管理</h3>
               {sources.map(({ id, state, rows }, i) => {
@@ -573,7 +542,7 @@ function Memory({
                 )
               })}
               <small>
-                撤回会清除原文与索引并保留空记录。删除会移除整条记录。均不改变 M15 原件。
+                撤回会清除原文与索引并保留空记录。删除会移除整条记录。均不改变 知识库原件。
               </small>
             </section>
           )}

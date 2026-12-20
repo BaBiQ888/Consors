@@ -99,6 +99,16 @@ export async function run(t, initial, bridge) {
     btn(name, selector).click()
     await wait()
   }
+  // Use the browser's native setter so React observes a user edit, not a preset.
+  const fill = async (selector, value) => {
+    const el = typeof selector === 'string' ? d.querySelector(selector) : selector
+    assert.ok(el, String(selector))
+    assert.ok(!el.disabled && !el.readOnly, 'Cannot edit ' + String(selector))
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+    const event = el instanceof w.HTMLSelectElement ? 'change' : 'input'
+    el.dispatchEvent(new w.Event(event, { bubbles: true }))
+    await wait()
+  }
   const val = (key, v) => {
     const input = d.querySelector('[name="' + key + '"]')
     assert.ok(input, key)
@@ -125,6 +135,7 @@ export async function run(t, initial, bridge) {
     all,
     click,
     val,
+    fill,
     state,
     company,
     advance,

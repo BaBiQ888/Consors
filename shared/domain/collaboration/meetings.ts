@@ -175,7 +175,7 @@ export function convene(c: Company, input: Agenda) {
   if (!between(input.members.length, 2, 6) || !unique(input.members))
     throw Error('请选择 2 至 6 名不同的员工。')
   if (!between(input.rounds, 1, 3) || !between(input.limit, 0, 12))
-    throw Error('每题限 1 至 3 轮，每场允许 0 至 12 次模型请求。')
+    throw Error('会议设置无效，请核对本场模型预算。')
   if (!str(input.sourceName, 120)) throw Error('请确认资料名称。')
   const members = input.members.map((id) => {
     const s = c.staff.find((s) => s.id === id)
@@ -314,9 +314,9 @@ export function beginTurn(
   const m = findMeeting(c, key)
   const i = active(m, index)
   const eligible = remainingSpeakers(m, i)
-  if (!eligible.length) throw Error('已达轮次上限，请 CEO 决策。')
+  if (!eligible.length) throw Error('议题讨论已结束，请 CEO 决策。')
   if (mode === 'model' && m.calls >= m.limit)
-    throw Error('已达本场模型请求上限，可切回本机或直接决策。')
+    throw Error('本场模型预算已用完，可切回本机或直接决策。')
   const kind = chooseStance(i, stance)
   const order = { 提案: 'analyst', 反驳: 'careful', 回应: 'driver', 补充: 'inventive' }[kind]
   const available = eligible.filter((s) => {
@@ -335,7 +335,7 @@ export function beginTurn(
     preferred.find((s) => personality(c.staff.find((x) => x.id === s.id)!) === order)?.id ||
     preferred[0]?.id
   if (!chosen || !eligible.some((s) => s.id === chosen))
-    throw Error('本轮没有符合条件的发言人，请核对员工权限、在职状态或改为本机讨论。')
+    throw Error('当前没有符合条件的发言人，请核对员工权限、在职状态或改为本机讨论。')
   const s = attendee(c, m, chosen, mode)
   const prompt =
     '你是' +
@@ -494,13 +494,7 @@ export function minutes(m: Meeting) {
     new Date(m.created).toLocaleString('zh-CN', { hour12: false }) +
       '　·　' +
       m.members.map((s) => clip(s.name) + '（' + clip(s.role) + '）').join('、'),
-    '每题最多 ' +
-      m.rounds +
-      ' 轮，已申请模型 ' +
-      m.calls +
-      ' / ' +
-      m.limit +
-      ' 次。实际用量见秘书简报。',
+    '已申请模型 ' + m.calls + ' 次。实际用量见秘书简报。',
   ]
   for (const [index, i] of m.issues.entries()) {
     const d = i.resolution

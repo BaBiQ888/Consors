@@ -6,6 +6,7 @@ import { openHub } from '../backend/dist/modules/organization/application/hub.js
 import { createHandler, gatewayPage } from '../backend/dist/http/gateway.js'
 import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
 import { run, html, wait } from './browser-fixture.mjs'
+import { load } from './load.mjs'
 
 test('M40–42 · portable acceptance with two real accounts and a restarted HTTP station', async () => {
   const steps = []
@@ -34,7 +35,11 @@ test('M38–42 · packaged page keeps only the selected extract through login, i
     hub,
   )
   const requests = []
-  const ui = await run(t, undefined, {
+  const { firstSave } = await load('shared/domain/office/model.ts')
+  const { demoCorpus, demoQuestion } = await load('frontend/modules/knowledge/application/retrieval.ts')
+  const initial = firstSave()
+  initial.companies = initial.companies.map((c) => c.id === initial.active ? demoCorpus(c) : c)
+  const ui = await run(t, initial, {
     html: gatewayPage(html, cfg, false, true),
     fetch: (path, options) => {
       assert.equal(path, '/api/cloud')
@@ -60,9 +65,11 @@ test('M38–42 · packaged page keeps only the selected extract through login, i
     await wait()
   }
   await click('经营工作台', 'nav button')
-  assert.equal(ui.all('.relay-links button').length, 5)
-  await click('混合检索', '.relay-links button')
-  await click('载入退货示例')
+  await press('[data-module="38"]')
+  const question = get('[aria-label="混合检索问题"]')
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(question), 'value').set.call(question, demoQuestion)
+  question.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
+  await wait()
   await click('检索依据')
   await press('[aria-label="选取摘录 1"]')
   await press('[aria-label="转交依据"] input')

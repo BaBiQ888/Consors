@@ -79,9 +79,9 @@ export function modelFor(
     const info = gateway(person)
     if (!info) throw Error('模型不可用，请检查员工设置和本机模型配置')
     if (!prompt.trim() || !text.trim() || prompt.length > 1200 || text.length > 30000)
-      throw Error('本轮需要 1 至 1200 字的指令和 1 至 30000 字的资料。')
+      throw Error('本次需要 1 至 1200 字的指令和 1 至 30000 字的资料。')
     const id = uid()
-    const source = { id: uid(), name: '本轮授权材料', text }
+    const source = { id: uid(), name: '本次授权材料', text }
     const ticket: Ticket = {
       id,
       kind,
@@ -109,7 +109,7 @@ export function modelFor(
           | (Receipt & { result?: Delivery })
           | undefined
         if (!r || r.owner !== personId || r.target !== target || r.kind !== kind)
-          throw Error('回执与本轮授权不一致，已停止执行')
+          throw Error('回执与本次授权不一致，已停止执行')
         if (r.status === 'budget')
           throw Error((r.message || '额度不足') + '请在秘书简报调整后重新发起。')
         if (['failed', 'uncertain', 'cancelled', 'needsInput'].includes(r.status)) {
@@ -128,8 +128,8 @@ export function modelFor(
         res = await request({ action: 'sync', pending: [id] })
       }
     } catch (e) {
-      if (timeout.aborted) throw Error('本轮等待超时，请在秘书简报核对请求状态。')
-      if (live.aborted) throw Error('本轮已停止')
+      if (timeout.aborted) throw Error('本次等待超时，请在秘书简报核对请求状态。')
+      if (live.aborted) throw Error('本次已停止')
       throw e
     } finally {
       // A lost HTTP response never triggers a second generation.

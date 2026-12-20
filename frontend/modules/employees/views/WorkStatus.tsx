@@ -69,7 +69,11 @@ function StatusPage({ c, owner, onOpen, onDuty }: Props) {
             // The service knows whether a delivery is still awaiting review.
             // Keep the terminal state for paging, but show its actual step.
             const delivery = row.source === 'harness' && row.id === row.root && row.state === 'done'
-            const detail = [!delivery && row.step, row.progress].filter(Boolean).join(' · ')
+            // The API also serves SDK clients. The office shows the next action,
+            // not the scheduler's internal execution counters.
+            const detail = [!delivery && row.step, row.source === 'duty' && row.progress]
+              .filter(Boolean)
+              .join(' · ')
             return (
               <li key={row.source + ':' + row.id}>
                 <div className="hr-between">

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import {
-  batchSize56,
+  batchLimit56,
   card56,
   hasRule56,
   issue56,
@@ -46,7 +46,7 @@ const meanings = {
   include: '仅输出含任意一个关键词的原句。',
   exclude: '仅输出不含任何关键词的原句。',
   check: '任一句命中则全部通过。无匹配时暂停交付，可改词后重试。',
-  batch: '逐批读取，跨批去掉内容完全相同的句子。超出上限会报错。',
+  batch: '逐批读取，跨批去掉内容完全相同的句子。',
   pass: '原样传递上游句子。多条输入按原文顺序汇合。',
 }
 const portName = { next: '输出', yes: '是', no: '否' }
@@ -174,7 +174,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
       kind,
       label: kinds56[kind] + ' ' + (nodes.length + 1),
       rule: hasRule56(kind) ? '关键词' : '',
-      limit: 12,
+      limit: batchLimit56,
       x: Math.min(5900, node.x),
       y: Math.min(5900, height + 4),
     }
@@ -533,19 +533,6 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
                   maxLength={256}
                   disabled={busy}
                   onChange={(e) => update(node.id, { rule: e.target.value })}
-                />
-              </label>
-            )}
-            {node.kind === 'batch' && (
-              <label className="ws-field">
-                最多循环轮数（每轮 {batchSize56} 句）
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={node.limit || ''}
-                  disabled={busy}
-                  onChange={(e) => update(node.id, { limit: Number(e.target.value) })}
                 />
               </label>
             )}

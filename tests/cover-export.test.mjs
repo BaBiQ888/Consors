@@ -1,3 +1,4 @@
+import { load } from './load.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { run, wait } from './browser-fixture.mjs'
@@ -14,7 +15,9 @@ async function until(read) {
   assert.fail('未能打开指定预览')
 }
 async function approved(t) {
-  const ui = await run(t)
+  const { makeDemo } = await load('frontend/demos/demo.ts')
+  const sample = await makeDemo()
+  const ui = await run(t, { active: sample.id, companies: [sample] })
   const { d, w } = ui
   const canvas = w.HTMLCanvasElement.prototype
   const fallback = canvas.getContext
@@ -27,9 +30,7 @@ async function approved(t) {
   }
   await ui.click('项目', 'nav button')
   await ui.click('文件中心')
-  await ui.click('载入审阅示例')
-  await until(() => d.querySelector('dialog .changes'))
-  await ui.click('关闭', 'dialog button')
+  assert.doesNotMatch(d.querySelector('aside').textContent, /载入审阅示例/)
   const row = await until(() => ui.all('.shelf-row').find((x) => x.textContent.includes('已批准')))
   row.click()
   const version = await until(() => d.querySelector('[aria-label="选择正文版本"]'))

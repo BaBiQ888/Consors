@@ -16,7 +16,6 @@ import { callTools, type ModuleProps } from '../../platform/application/workspac
 import { gateway } from '../../employees/application/pi'
 import {
   authorize,
-  adapterExample,
   adapterHelp,
   type LocalAdapter,
   connectorItem,
@@ -47,12 +46,6 @@ const icons: Record<string, typeof Wrench> = {
   app: Plug,
   mcp: Blocks,
   skill: FileText,
-}
-const samples: Record<string, string> = {
-  actions: '阿言负责周四提交首稿。\n阿禾周五前交付封面。\n客户照片尚未授权，存在延期风险。',
-  mask: '联络示例（虚构）\n电话 138 0000 0000\n邮箱 demo@example.com',
-  table: '项目\t负责人\t状态\n首稿\t阿言\t待审\n封面\t阿禾\t完成',
-  html: '<article><h1>本周简报</h1><p>设计组已提交封面。</p><p>编辑组明早校对。</p></article>',
 }
 type Request = {
   id: string
@@ -269,7 +262,7 @@ export default function M14(props: ModuleProps) {
           {tab !== 'connect' && items.map(button)}
           {tab === 'store' && <small>安装后按员工分配。导入指令会先展示全文，不执行脚本。</small>}
           {tab === 'mine' && !installed.length && (
-            <small>还没有安装工具，先从右侧试用第一项。</small>
+            <small>还没有安装工具，可从技能市场选择。</small>
           )}
           {tab === 'connect' && (
             <>
@@ -279,7 +272,7 @@ export default function M14(props: ModuleProps) {
               </button>
               {!duty && <small>请在完整运行包目录执行 make tools 启动本机工具服务。</small>}
               {duty && !connectors?.some((x) => x.adapter) && (
-                <small>试用本机工具可用 npm run tools 启动服务。自定义连接见 docs/M14.md。</small>
+                <small>使用本机工具可用 make tools 启动服务。</small>
               )}
               {connectors?.map((conn) => (
                 <div key={conn.key} className="m14-connector ws-stack">
@@ -424,7 +417,6 @@ export default function M14(props: ModuleProps) {
               <div className="m14-local">
                 <b>本机工具</b>
                 <p>{adapterHelp[local]}</p>
-                {!grant && <pre>{adapterExample(local)}</pre>}
               </div>
             )}
             {item.type === 'skill' && (
@@ -443,12 +435,6 @@ export default function M14(props: ModuleProps) {
                 <summary>参数格式</summary>
                 <pre>{item.schema}</pre>
               </details>
-            )}
-            {!grant && samples[item.id] && (
-              <>
-                <small>示例输入</small>
-                <pre>{samples[item.id]}</pre>
-              </>
             )}
             {grant && (
               <>
@@ -484,7 +470,6 @@ export default function M14(props: ModuleProps) {
                     key={JSON.stringify([c.id, item, owners])}
                     {...props}
                     item={item}
-                    adapter={local}
                     draft={
                       draft?.id === item.id && owners.includes(draft.owner) ? draft : undefined
                     }
@@ -538,7 +523,6 @@ function Workbench({
   item,
   owners,
   seed,
-  adapter,
   draft,
   toArchive,
   canWrite,
@@ -551,7 +535,6 @@ function Workbench({
   item: Definition
   owners: string[]
   draft?: Draft
-  adapter?: LocalAdapter
   toArchive?: (owner: string, output: string) => boolean
   busy: boolean
   setBusy: (v: boolean) => void
@@ -729,30 +712,6 @@ function Workbench({
         <>
           <div className="ws-row m14-head">
             <strong>{remote ? 'JSON 参数' : item.id === 'html' ? '网页源代码' : '资料原文'}</strong>
-            {adapter && (
-              <button
-                className="ws-btn"
-                disabled={busy}
-                onClick={() => {
-                  reset()
-                  setText(adapterExample(adapter))
-                }}
-              >
-                载入参数示例
-              </button>
-            )}
-            {samples[item.id] && (
-              <button
-                className="ws-btn"
-                disabled={busy}
-                onClick={() => {
-                  reset()
-                  setText(samples[item.id])
-                }}
-              >
-                载入示例
-              </button>
-            )}
             {item.id === 'html' && (
               <label className="ws-btn m14-file">
                 读取 HTML

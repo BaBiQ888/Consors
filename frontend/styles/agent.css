@@ -111,23 +111,6 @@ dialog[aria-label='员工 AI 设置'] {
 .agent-settings .link {
   font-size: 12px;
 }
-.agent-presets {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  flex-wrap: wrap;
-}
-.agent-presets button {
-  border-radius: 9px;
-  background: #e8f1e6;
-  padding: 5px 9px;
-  color: var(--green);
-}
-.agent-presets button:hover {
-  background: #d5e8da;
-}
 .system-note {
   font-size: 12px;
   border-radius: 10px;

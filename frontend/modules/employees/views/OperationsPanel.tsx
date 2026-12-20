@@ -15,7 +15,6 @@ import { phases } from '../../platform/application/duty'
 import { profileOf, validateAccess } from '../../../../shared/domain/employees/agent'
 import { execute } from '../../../../shared/application/execution'
 import { uid } from '../../../../shared/domain/office/journal'
-import { sampleText, samplePrompt } from '../../../../shared/domain/platform/work'
 import {
   cadence,
   daily,
@@ -136,7 +135,7 @@ export default function M12({
       )
       const source =
         draft.mode === 'text'
-          ? { id: uid(), name: '试跑资料.md', text }
+          ? { id: uid(), name: '工作资料.md', text }
           : {
               id: uid(),
               name: '本人任务摘要.md',
@@ -157,7 +156,7 @@ export default function M12({
           target: task,
           source,
           role: person.role,
-          name: '单次试跑 · 本地 Pi',
+          name: '单次执行 · 本地 Pi',
           engine: 'extract',
           prompt: input.prompt,
           profile,
@@ -175,7 +174,7 @@ export default function M12({
                 id: attempt,
                 target: task,
                 kind: 'private',
-                name: '单次试跑 · 本地 Pi',
+                name: '单次执行 · 本地 Pi',
                 owner: person.id,
                 status: 'done',
                 created: now,
@@ -195,7 +194,7 @@ export default function M12({
             )
           )
             throw Error('员工或公司已变更，无法写入本次交付')
-        }, '试跑完成，已生成待验收文件')
+        }, '执行完成，已生成待验收文件')
       ) {
         grant(false)
         edit(false)
@@ -271,7 +270,7 @@ export default function M12({
             ? '下一项 · ' + stamp(next.next!) + '　' + name(next.owner) + ' · ' + next.title
             : duty
               ? '当前没有启用的周期计划。保存后可关闭页面，请保持电脑唤醒且本机服务运行。'
-              : '单文件版可查看日报并试跑一次。在运行包目录执行 make start，并在服务页创建计划，才能关页定时执行。'}
+              : '单文件版可查看日报并执行一次。在运行包目录执行 make start，并在服务页创建计划，才能关页定时执行。'}
         </p>
       </div>
       <div className="ws-row m12-tabs">
@@ -351,16 +350,7 @@ export default function M12({
           {editing && (
             <div className="ws-card ws-stack">
               <div className="ws-row">
-                <h3>{duty ? '设置周期计划' : '单次试跑'}</h3>
-                <button
-                  className="ws-btn"
-                  onClick={() => {
-                    setText(sampleText)
-                    editDraft({ title: '选题会交接简报', mode: 'text', prompt: samplePrompt })
-                  }}
-                >
-                  载入选题会示例
-                </button>
+                <h3>{duty ? '设置周期计划' : '单次执行'}</h3>
               </div>
               <div className="m12-fields">
                 <label>
@@ -432,6 +422,7 @@ export default function M12({
               <label>
                 任务要求
                 <input
+                  aria-label="周期任务要求"
                   value={draft.prompt}
                   maxLength={400}
                   onChange={(e) => editDraft({ prompt: e.target.value })}
@@ -440,6 +431,7 @@ export default function M12({
               <label>
                 资料范围
                 <select
+                  aria-label="周期资料范围"
                   value={draft.mode}
                   onChange={(e) => editDraft({ mode: e.target.value as ScheduleBase['mode'] })}
                 >
@@ -455,6 +447,7 @@ export default function M12({
                 <label>
                   授权文本 · {text.length} / 8000 字符
                   <textarea
+                    aria-label="周期授权文本"
                     rows={4}
                     value={text}
                     maxLength={8000}
@@ -483,7 +476,7 @@ export default function M12({
               <div className="ws-row">
                 <button className="ws-primary" disabled={!ready} onClick={submit}>
                   <Check />
-                  {duty ? '保存并启用' : '立即试跑'}
+                  {duty ? '保存并启用' : '立即执行'}
                 </button>
                 <button
                   className="ws-btn"
@@ -528,7 +521,7 @@ export default function M12({
                 <p className="ws-muted">{p.prompt}</p>
                 {last && (
                   <small>
-                    上次{last.cycle!.manual ? '试跑' : '执行'} · {stamp(last.updated)} ·{' '}
+                    上次{last.cycle!.manual ? '手动执行' : '自动执行'} · {stamp(last.updated)} ·{' '}
                     {phases[last.status]} {last.message}
                   </small>
                 )}
@@ -540,12 +533,12 @@ export default function M12({
                       onClick={() =>
                         update(
                           { action: 'schedule', id: p.id, operation: 'preview', run: uid() },
-                          '已提交试跑，下次时间不变',
+                          '已提交执行请求，下次时间不变',
                         )
                       }
                     >
                       <Play />
-                      立即试跑
+                      立即执行
                     </button>
                   )}
                   <button
@@ -599,7 +592,7 @@ export default function M12({
                     stamp(r.updated) +
                     ' · ' +
                     r.cycle!.title +
-                    (r.cycle!.manual ? '（试跑）' : '') +
+                    (r.cycle!.manual ? '（手动执行）' : '') +
                     ' · ' +
                     phases[r.status],
                   task: c.tasks.some((t) => t.id === r.target) ? r.target : undefined,
@@ -613,7 +606,7 @@ export default function M12({
       {page === '员工日报' && (
         <>
           <p className="ws-muted">
-            含今日新增或交付的工作、仍在处理的任务与项目，以及今天余下的周期计划。演示任务不计入。
+            含今日新增或交付的工作、仍在处理的任务与项目，以及今天余下的周期计划。
           </p>
           {report.staff.map((s) => (
             <div className="ws-card ws-stack" key={s.id}>

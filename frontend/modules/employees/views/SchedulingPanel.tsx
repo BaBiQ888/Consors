@@ -11,7 +11,6 @@ import { profileOf } from '../../../../shared/domain/employees/agent'
 import { uid } from '../../../../shared/domain/office/journal'
 import { supervisors } from '../../../../shared/domain/employees/supervision'
 import { skills } from '../../../../shared/domain/office/people'
-import { sampleText } from '../../../../shared/domain/platform/work'
 import {
   authorize,
   focuses,
@@ -234,12 +233,6 @@ export default function M35Panel(props: ModuleProps) {
     switchTo(next)
     top.current?.scrollIntoView?.({ block: 'start' })
   }
-  function demo() {
-    rename('首发准备会（虚构示例）.md')
-    write(sampleText)
-    aim('整理首发文章要点、行动清单和风险')
-    go('notes')
-  }
   async function protect(work: () => Promise<void>) {
     if (pending.current || !alive.current) return
     if (canWrite && !canWrite()) {
@@ -292,7 +285,7 @@ export default function M35Panel(props: ModuleProps) {
           Date.now(),
           controller.signal,
           async () => {
-            throw Error('本轮禁止调用模型。')
+            throw Error('当前未授权调用模型。')
           },
           (_, phase) => {
             if (alive.current) report(phase)
@@ -424,7 +417,7 @@ export default function M35Panel(props: ModuleProps) {
               )}
             </article>
           ))}
-          {!signals.length && <p>暂无待办。可以从指定资料开始，或先用虚构资料试跑。</p>}
+          {!signals.length && <p>暂无待办。可以在「指定资料」中提交工作目标。</p>}
           <div className="ws-row">
             {!!signals.length && (
               <button
@@ -443,9 +436,6 @@ export default function M35Panel(props: ModuleProps) {
                 更多待办
               </button>
             )}
-            <button className="ws-btn" disabled={busy} onClick={demo}>
-              载入首发示例
-            </button>
           </div>
         </section>
       )}
@@ -453,15 +443,11 @@ export default function M35Panel(props: ModuleProps) {
         <section className="ws-card ws-stack">
           <div className="ws-row">
             <h3>指定资料</h3>
-            {!text && (
-              <button className="ws-btn" onClick={demo}>
-                载入首发示例
-              </button>
-            )}
           </div>
           <label>
             本单目标
             <input
+              aria-label="本单目标"
               placeholder="如整理要点、行动和风险"
               maxLength={250}
               value={goal}
@@ -487,6 +473,7 @@ export default function M35Panel(props: ModuleProps) {
           <label>
             授权正文 · {text.length} / 30000
             <textarea
+              aria-label="授权正文"
               rows={6}
               maxLength={30000}
               value={text}
@@ -625,7 +612,7 @@ export default function M35Panel(props: ModuleProps) {
           <div className="ws-row">
             <button className="ws-btn" onClick={() => navigate?.(12)}>
               <Clock3 size={15} />
-              周期任务与试跑
+              管理周期任务
             </button>
           </div>
           {cycles.slice(0, 12).map((r) => (
@@ -638,7 +625,7 @@ export default function M35Panel(props: ModuleProps) {
       {view === 'log' && (
         <>
           {!receipts.length && (
-            <p className="ws-card">暂无调度记录，选择一条待办或载入示例开始。</p>
+            <p className="ws-card">暂无调度记录，选择一条待办或提供资料开始。</p>
           )}
           {receipts.map(({ id, at }) => {
             const { task, team, run } = stateOf(c, id)

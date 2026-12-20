@@ -21,7 +21,7 @@ export function ContinuationActions({
   start: () => void
 }) {
   const [replace, confirm] = useState(false)
-  const eligible = canContinue(root, tasks)
+  const eligible = root.engine === 'model' && canContinue(root, tasks)
   if (!eligible && !root.continuedFrom && !root.continuedBy) return null
   function related(id: string, previous: boolean) {
     const found = tasks.some(
@@ -114,7 +114,7 @@ export function ContinuationNotice({
         </>
       )}
       <p>
-        沿用负责人、工作目标和执行方式。请填写完整资料并重新核对参与人、工具和轮次。
+        沿用负责人、工作目标和执行方式。请填写完整资料并重新核对参与人、工具和费用范围。
         新单单独执行和计费，不会带入原单的讨论、工具结果或授权。
       </p>
       <div className="ws-row">

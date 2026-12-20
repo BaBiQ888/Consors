@@ -12,8 +12,6 @@ import {
   inspect,
   language,
   limits,
-  sales,
-  salesCode,
   summaryCode,
   type Job,
   type Preview,
@@ -25,7 +23,6 @@ export default function M39Panel(props: ModuleProps) {
   return <Sandbox key={props.c.id} {...props} />
 }
 
-const defaultText = '会议摘录（虚构）\n陈一周三前整理合同草案。\n吴桐复核意见。'
 function save(file: VirtualFile) {
   const link = document.createElement('a')
   const url = URL.createObjectURL(new Blob([file.text], { type: 'text/plain;charset=utf-8' }))
@@ -40,8 +37,8 @@ function Sandbox({ c, seed, share, canWrite, model, duty, openBudget }: ModulePr
   const [job, change] = useState<Job>(() => ({
     company: c.id,
     owner: people[0]?.id || '',
-    code: summaryCode,
-    inputs: [{ name: 'input.txt', text: seed?.text ?? defaultText }],
+    code: seed ? summaryCode : '',
+    inputs: [{ name: 'input.txt', text: seed?.text ?? '' }],
   }))
   const [previous, backup] = useState<Job>()
   const [preview, show] = useState<Preview>()
@@ -264,29 +261,21 @@ function Sandbox({ c, seed, share, canWrite, model, duty, openBudget }: ModulePr
         </p>
         {!host && <p role="alert">请先选择有私聊摘录权限的员工。</p>}
         <div className="ws-row">
-          <button
-            className="ws-btn"
-            disabled={editing}
-            onClick={() => {
-              backup(job)
-              edit({ code: salesCode, inputs: [{ name: 'input.csv', text: sales }] })
-            }}
-          >
-            载入 CSV 示例
-          </button>
-          <button
-            className="ws-btn"
-            disabled={editing}
-            onClick={() => {
-              backup(job)
-              edit({
-                code: summaryCode,
-                inputs: [{ name: 'input.txt', text: seed?.text ?? defaultText }],
-              })
-            }}
-          >
-            {seed ? '重新载入转交原文' : '载入逐行摘录示例'}
-          </button>
+          {seed && (
+            <button
+              className="ws-btn"
+              disabled={editing}
+              onClick={() => {
+                backup(job)
+                edit({
+                  code: summaryCode,
+                  inputs: [{ name: 'input.txt', text: seed.text }],
+                })
+              }}
+            >
+              重新载入转交原文
+            </button>
+          )}
           {previous && (
             <button
               className="ws-btn"
@@ -299,7 +288,6 @@ function Sandbox({ c, seed, share, canWrite, model, duty, openBudget }: ModulePr
               恢复上份草稿
             </button>
           )}
-          <small>示例材料为虚构数据</small>
         </div>
       </section>
       <div className="m39-grid">

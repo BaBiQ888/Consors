@@ -40,6 +40,7 @@ async function market(t, local = false) {
   }
   const ui = await run(t, undefined, bridge)
   await ui.click('经营工作台', 'nav button')
+  ui.d.querySelector('.ws-directory summary').click()
   const get = (s) => ui.d.querySelector(s)
   const text = () => get('.ws-body')?.textContent ?? ''
   const button = (name) => ui.all('.ws-body button').find((b) => b.textContent.trim() === name)
@@ -77,37 +78,60 @@ async function market(t, local = false) {
     )
     await wait()
   }
-  return { ...ui, get, text, until, press, field, approve, fill, calls }
+  async function draft() {
+    await ui.click('桌面操作', '[data-module]')
+    assert.equal(field('交付正文').value, '')
+    assert.equal(field('调度目标').value, '')
+    assert.equal(button('载入市集示例'), undefined)
+    await fill('交付文件名', launchInput.name)
+    await fill('交付正文', launchInput.text)
+    await fill('调度目标', launchInput.goal)
+  }
+  return { ...ui, get, text, until, press, field, approve, fill, calls, draft }
 }
 
 test('市集 · 离线制作两种 Office 文件并试算，不访问站点', async (t) => {
-  const { press, downloads, fill, click, text } = await market(t)
-  await press('制作市集文稿', '预览交付', '下载文件')
+  const { press, downloads, fill, click, text, draft } = await market(t)
+  await draft()
+  await press('预览交付', '下载文件')
   assert.match(downloads[0].name, /\.docx$/)
   await fill('输出格式', 'xlsx')
   await press('预览交付', '下载文件')
   assert.match(downloads[1].name, /\.xlsx$/)
   await click('订阅与计费', '[data-module]')
+  await fill('试算任务数', '125')
   await press('试算费用')
   assert.match(text(), /\$5\.50/)
   await click('Mac 客户端', '[data-module]')
   assert.match(text(), /菜单栏/)
 })
 
-test('市集 · 本机页面明确授权后，两个进程接管只计一单', async (t) => {
-  const { press, approve, get, until, calls } = await market(t, true)
-  await press('本机联测')
+test('市集 · 页面不提供测试入口，独立联测接口仍需明确授权且接管只计一单', async (t) => {
+  const { w, d, calls } = await market(t, true)
+  assert.doesNotMatch(d.body.textContent, /制作市集文稿|本机联测|授权市集联测/)
   assert.ok(calls.every(([path]) => path !== '/api/market'))
-  await approve('授权市集联测', '开始联测')
-  const proof = await until(() => get('.market-proof'), '联测通过')
-  assert.match(proof.textContent, /合计 32 席/)
-  assert.match(proof.textContent, /2 次领取 · 1 单用量/)
-  assert.equal(proof.querySelectorAll('li').length, 5)
+  const verify = (approved) => w.fetch('/api/market', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Consors': d.querySelector('meta[name="consors-duty"]').dataset.token,
+    },
+    body: JSON.stringify({ op: 'verify', approved }),
+  })
+  assert.equal((await verify(false)).ok, false)
+  const result = await verify(true)
+  assert.equal(result.status, 200)
+  const proof = await result.json()
+  assert.match(proof.text, /合计 32 席/)
+  assert.equal(proof.attempts, 2)
+  assert.equal(proof.units, 1)
+  assert.equal(proof.checks.length, 5)
 })
 
 test('市集 · 登录、建组织保留文稿，确认前不上传，派单后对照本地成果与账单', async (t) => {
-  const { press, approve, get, until, calls, field, fill, val, downloads } = await market(t, true)
-  await press('制作市集文稿', '预览交付', '转交分布式调度', '注册账号')
+  const { press, approve, get, until, calls, field, fill, val, downloads, draft } = await market(t, true)
+  await draft()
+  await press('预览交付', '转交分布式调度', '注册账号')
   val('username', '本机市集负责人')
   val('password', randomUUID())
   await press('注册并登录', '先管理组织')

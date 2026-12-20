@@ -194,10 +194,14 @@ async function browser(t) {
   return { w, wait, all, btn, click }
 }
 
-test('M54 trial and staged input remain temporary, allow selection and transfer only intended content', async (t) => {
+test('M54 staged inputs remain temporary, allow selection and transfer only intended content', async (t) => {
   const { w, all, click, wait } = await browser(t)
-  await click('载入售后示例')
+  w.reset(trialInput)
+  await wait()
   await click('召回依据')
+  assert.equal(all('.m54-hit input:checked').length, 0)
+  assert.doesNotMatch(w.document.body.textContent, /载入售后示例|转交全文/)
+  await click('全选依据')
   assert.equal(all('.m54-hit input:checked').length, 3)
   await click('转交上下文引擎')
   assert.equal(w.out[0], 53)
@@ -206,13 +210,6 @@ test('M54 trial and staged input remain temporary, allow selection and transfer 
   await click(all('.m54-hit input')[0])
   await click('转交上下文引擎')
   assert.doesNotMatch(w.out[2], /7 天/)
-  await click(
-    all('label')
-      .find((l) => l.textContent.includes('转交全文'))
-      .querySelector('input'),
-  )
-  await click('转交上下文引擎')
-  assert.equal(w.out[2], trialInput.text)
   assert.doesNotMatch(JSON.stringify(w.localStorage), /青禾|耳机|m54:/)
   w.reset({ name: '新任务', goal: '工作坊', text: '工作坊 | 负责人 | 程雪' })
   await wait()
@@ -238,7 +235,7 @@ test('M54 UI rechecks live permission on transfer even if a previously checked h
   select.value = w.doc
   select.dispatchEvent(new w.Event('change', { bubbles: true }))
   await wait()
-  await click('从 M15 摄取')
+  await click('从知识库摄取')
   await click('海风计划')
   await click('全选依据')
   w.revoke()

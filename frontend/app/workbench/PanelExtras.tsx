@@ -1,14 +1,9 @@
 import { AftercareGuide } from '../../modules/quality/views/AftercareHome'
-import { type Company } from '../../../shared/domain/office/model'
 import { Handoff } from '../../modules/tools/views/Workflow'
 import Recipes from '../../modules/tools/views/Recipes'
-import { modules } from './registry'
-import { practiceName } from '../../demos/operationsDemo'
-import { sampleRole } from '../../modules/organization/application/expansion'
 import { useWorkbench } from './useWorkbench'
 
 export function PanelExtras({
-  c,
   active,
   change,
   resume,
@@ -19,8 +14,7 @@ export function PanelExtras({
 }: Pick<
   ReturnType<typeof useWorkbench>,
   'active' | 'change' | 'resume' | 'setResume' | 'user' | 'selected' | 'context'
-> & { c: Company }) {
-  const growth = sampleRole(c)
+>) {
   return (
     <>
       {active.id >= 53 && active.id <= 57 && (
@@ -53,23 +47,6 @@ export function PanelExtras({
             放弃转交
           </button>
         </section>
-      )}
-      {growth && (
-        <div className="ws-demo-label ws-tour">
-          <b>成长示例 · {growth}</b>
-          {modules
-            .filter((m) => m.id >= 20 && m.id <= 24)
-            .map((m) => (
-              <button key={m.id} onClick={() => change(m.id)} aria-pressed={m.id === active.id}>
-                {m.name}
-              </button>
-            ))}
-        </div>
-      )}
-      {c.name === practiceName && (
-        <p className="ws-demo-label">
-          经营示例 · 业务与收支均为演示数据，可通过左上角公司菜单切回原公司。
-        </p>
       )}
     </>
   )

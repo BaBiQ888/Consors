@@ -268,8 +268,25 @@ async function fixture(t, fetch) {
   return { get, button, has, until, click, edit, w, downloads }
 }
 
-test('M45 · offline panel pauses at form, resets edited approvals and hands off only selected data with parent trace', async (t) => {
-  const { get, click, edit, button, has, w, downloads } = await fixture(t)
+test('M45 · offline panel offers no fictitious pages or runnable defaults', async (t) => {
+  const { get, button } = await fixture(t)
+  assert.ok(!button('会展演练'))
+  assert.equal(get('[aria-label="浏览目标"]').value, '')
+  assert.ok(button('按目标执行').disabled)
+})
+
+test('M45 · approved page pauses at form, resets edited approvals and hands off only selected data with parent trace', async (t) => {
+  const { get, click, edit, button, has, w, downloads } = await fixture(t, async (_, opt) => {
+    const req = JSON.parse(opt.body)
+    if (req.action === 'origins') return Response.json({ origins: [origin] })
+    assert.equal(req.confirmed, true)
+    const copy = m.demo(req.url.replace(origin, m.fair))
+    return Response.json({ ...copy, url: req.url })
+  })
+  await click('读取允许的站点')
+  await click('预览访问')
+  await click('确认读取一次')
+  await edit('浏览目标', m.demoGoal)
   await click('按目标执行')
   assert.equal(get('[aria-label="关键词"]').value, '设计')
   assert.ok(has('q = 设计') && has('lang = zh'))
@@ -278,6 +295,7 @@ test('M45 · offline panel pauses at form, resets edited approvals and hands off
   assert.ok(!button('确认提交一次'))
   await click('按目标执行')
   await click('确认提交一次')
+  await click('确认读取一次')
   assert.equal(get('.m45-review pre').textContent, csv)
   assert.equal(downloads.length, 0)
   assert.equal(w.handoffs.length, 0)
@@ -298,6 +316,7 @@ test('M45 · offline panel pauses at form, resets edited approvals and hands off
   assert.ok(JSON.parse(events).every((e) => e.module === 45))
   assert.ok(JSON.parse(events).some((e) => e.step === '提取表格' && e.run === parent))
   await click('参观指南')
+  await click('确认读取一次')
   assert.match(get('.m45-review pre').textContent, /一层大厅/)
   await click('确认下载 TXT')
   assert.equal(downloads[1].name, '网页附件.txt')
@@ -350,7 +369,6 @@ test('M45 · controlled service uses the M36 gateway for each approved GET only 
     return Response.json(result)
   }
   const { click, edit, w, get, button } = await fixture(t, bridge)
-  await click('公开站点')
   assert.equal(calls.length, 0)
   await click('读取允许的站点')
   await click('预览访问')
@@ -385,7 +403,6 @@ test('M45 · aborted reads, stale copies and mismatched receipts never replace t
         (finish = (url) => resolve(Response.json({ url, kind: 'text', body: '不应出现' }))),
     )
   })
-  await click('公开站点')
   await click('读取允许的站点')
   await click('预览访问')
   await click('确认读取一次')

@@ -15,13 +15,13 @@ const stages = [
     id: 49,
     label: '采集',
     Icon: AppWindowMac,
-    hint: '登录演练账号，查询场次，在 CSV 预览里转交工作区。',
+    hint: '选择获授权的站点，采集并核对内容后转交工作区。',
   },
   {
     id: 50,
     label: '汇总',
     Icon: FolderKanban,
-    hint: '选中余位列，保存并汇总。补入示例说明后转交模型决策。',
+    hint: '选择需要汇总的数据并保存，核对材料后转交模型决策。',
   },
   {
     id: 48,
@@ -45,14 +45,14 @@ const stages = [
 
 export function OpenDay({ change }: { change: (id: number) => void }) {
   return (
-    <section className="od-home" aria-label="开放日交付">
+    <section className="od-home" aria-label="资料采集与交付">
       <div className="od-lead">
         <div>
-          <h3>开放日交付</h3>
-          <p>从两场活动的余位表，做出一份经团队复核的简报。</p>
+          <h3>资料采集与交付</h3>
+          <p>从网页收集资料，交给团队核对并整理成简报。</p>
         </div>
         <button type="button" onClick={() => change(49)}>
-          试跑开放日 <ArrowRight size={16} />
+          打开动态浏览器 <ArrowRight size={16} />
         </button>
       </div>
       <div className="od-path">
@@ -84,7 +84,7 @@ export function Handoff({ id, seed }: { id: number; seed?: Seed }) {
   return (
     <details className="od-guide">
       <summary>
-        <span>{seed?.parentRun ? '已转入材料' : '开放日指南'}</span>
+        <span>{seed?.parentRun ? '已转入材料' : '交付指南'}</span>
         <span className="od-route">
           {stages.map(({ id: slot, label }, i) => (
             <span key={slot} aria-current={slot === id ? 'step' : undefined}>

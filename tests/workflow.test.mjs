@@ -100,6 +100,8 @@ test('M49/50 · local routes reject a missing token, foreign host, foreign origi
 })
 async function runOpenDay(t, service) {
   const calls = []
+  const csv = '场次,展区,余位\n上午,主展厅,24\n下午,创意工坊,8'
+  const origin = 'https://events.invalid'
   const dir = await mkdtemp(join(tmpdir(), 'consors-chain-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const workspace = createWorkspace({ directory: dir })
@@ -110,9 +112,25 @@ async function runOpenDay(t, service) {
     html: gatewayPage(html, settings, true),
     async fetch(path, opts) {
       if (path === '/api/duty') return Response.json({})
-      assert.equal(path, '/api/workspace')
       assert.equal(opts.headers['X-Consors'], settings.token)
       const data = JSON.parse(opts.body)
+      if (path === '/api/dynamic') {
+        if (data.action === 'status') return Response.json({ ready: true, origins: [origin] })
+        if (data.action === 'close') return Response.json({ closed: true })
+        assert.equal(data.action, 'open')
+        assert.equal(data.site, origin + '/')
+        assert.equal(data.confirmed, true)
+        return Response.json({
+          session: 'a'.repeat(48),
+          origin,
+          url: data.site,
+          kind: 'web',
+          title: '开放日场次',
+          labels: [],
+          text: csv,
+        })
+      }
+      assert.equal(path, '/api/workspace')
       calls.push(data)
       return Response.json(await workspace(data, opts.signal))
     },
@@ -145,23 +163,25 @@ async function runOpenDay(t, service) {
     await press(action)
   }
   await ui.click('经营工作台', 'nav button')
-  assert.equal(ui.all('.od-path button').length, 5)
-  for (const name of [
-    '试跑开放日',
-    '打开演练站',
-    '登录演练账号',
-    '刷新演练页',
-    '查询场次',
-    '预览 CSV',
-    '转交工作区',
-  ])
-    await press(name)
   const file = () => get('[aria-label="工作文件内容"]')?.value
-  await until(() => file()?.includes('创意工坊'), '转入原表')
+  if (service) {
+    await ui.click('动态浏览器', '[data-module]')
+    for (const name of ['检查 Playwright', '预览访问', '确认操作一次', '转交工作区'])
+      await press(name)
+    await until(() => file() === csv, '转入原表')
+  } else {
+    await ui.click('持久工作区', '[data-module]')
+    await until(() => file() !== undefined, '新建文本')
+    await ui.fill('[aria-label="工作文件内容"]', csv)
+  }
+  await ui.fill('[aria-label="工作文件名"]', 'sessions.csv')
   assert.match(file(), /主展厅,24/)
   await press('保存并汇总')
   await until(() => file()?.includes('余位合计 32'), '保存汇总')
-  await press('补入示例说明')
+  await ui.fill(
+    '[aria-label="补充交接说明"]',
+    '小林负责周四前复核报名表。\n场地消防检查尚未确认，有延期风险。',
+  )
   await press('转交模型决策')
   await approve('授权本次决策', '开始决策')
   await press('转交团队通信')
@@ -181,7 +201,8 @@ async function runOpenDay(t, service) {
   assert.match(delivery, /小林负责周四前复核报名表/)
   assert.match(delivery, /延期风险/)
   await press('查看执行链路')
-  assert.match(get('.m47-focus')?.textContent || '', /5 条关联链路/)
+  const expectedModules = service ? [48, 49, 50, 51, 52] : [48, 50, 51, 52]
+  assert.match(get('.m47-focus')?.textContent ?? '', new RegExp(expectedModules.length + ' 条关联链路'))
   await press('导出脱敏报告')
   const raw = await ui.downloads.at(-1).blob.text()
   assert.doesNotMatch(
@@ -190,9 +211,9 @@ async function runOpenDay(t, service) {
   )
   const { traces, summary } = JSON.parse(raw)
   assert.equal(summary.calls, 0)
-  assert.deepEqual(traces.map((x) => x.module).sort(), [48, 49, 50, 51, 52])
+  assert.deepEqual(traces.map((x) => x.module).sort(), expectedModules)
   let record = traces.find((x) => x.module === 52)
-  for (const expected of [51, 48, 50, 49]) {
+  for (const expected of service ? [51, 48, 50, 49] : [51, 48, 50]) {
     record = traces.find((x) => x.index === record.parent)
     assert.equal(record?.module, expected)
   }
@@ -209,7 +230,7 @@ async function runOpenDay(t, service) {
     )
   } else assert.deepEqual(calls, [])
 }
-test('M49 → 50 → 48 → 51 → 52 · standalone DOM login, file, collaboration and human sign-off', (t) =>
+test('M50 → 48 → 51 → 52 · standalone file, collaboration and human sign-off', (t) =>
   runOpenDay(t, false))
 test('M49 → 50 → 48 → 51 → 52 · service page, SQLite reopen and exact redacted trace order', (t) =>
   runOpenDay(t, true))

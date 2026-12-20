@@ -62,7 +62,7 @@ export function minutes(p: Project) {
         .map((k) => p.members[k].name + '（' + duties[k] + ' · ' + p.members[k].dept + '）')
         .join('、'),
     '## 分歧与决定',
-    '讨论 ' + p.round + ' / ' + p.limit + ' 轮。功能拆解便于快速上手，用户故事需要可核实的案例。',
+    '功能拆解便于快速上手，用户故事需要可核实的案例。',
     d
       ? 'CEO 选择「' +
         routes[d.route] +
@@ -112,7 +112,7 @@ export class TeamQueue {
     const info = gateway(speaker)
     if (!info) throw Error('该员工的模型不可用')
     const key = c.id + '|' + p.id
-    if (this.running.has(key)) throw Error('本轮已经发送')
+    if (this.running.has(key)) throw Error('消息已经发送')
     const reply = askModel(p, Date.now(), question, info.model)
     const source = { id: p.id, name: p.sourceName, text: p.brief }
     const scope = { company: c.id, owner: p.members[reply.by].id, task: reply.id, source: source.id }

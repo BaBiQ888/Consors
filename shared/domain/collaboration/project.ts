@@ -249,8 +249,7 @@ export function pauseMeeting(c: Company, p: Project, now: number) {
   post(
     p,
     'lead',
-    (p.round === p.limit ? '已到讨论上限。' : '讨论已提前结束。') +
-      '两个方案都保留，请 CEO 确定方向后再派工。',
+    '讨论已结束，两个方案都保留，请 CEO 确定方向后再派工。',
     now,
   )
   log(c, '「' + p.title + '」等待 CEO 拍板')
@@ -305,7 +304,7 @@ export function nextRound(c: Company, p: Project, now: number) {
   if (p.round >= p.limit) pauseMeeting(c, p, now)
 }
 function recordQuestion(p: Project, now: number, { message, target, challenge }: Question) {
-  if (p.reply) throw Error('请等待本轮发言结束')
+  if (p.reply) throw Error('请等待这次发言结束')
   if (!meeting(p)) throw Error('会议已经结束')
   if (!message.trim() || message.length > 260) throw Error('请填写 1 到 260 字的消息')
   if (p.posts.filter((m) => m.by === 'CEO').length >= 30)
@@ -339,7 +338,7 @@ export function recordReply(
   const { by, model } = p.reply
   delete p.reply
   if (usage) p.posts.push({ by, time: now, text: answer.trim().slice(0, 800), model, usage })
-  else post(p, 'secretary', p.members[by].name + '未能完成本轮发言。' + answer.slice(0, 350), now)
+  else post(p, 'secretary', p.members[by].name + '未能完成这次发言。' + answer.slice(0, 350), now)
   finishRound(c, p, now)
   return true
 }

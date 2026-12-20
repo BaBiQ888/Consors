@@ -152,6 +152,8 @@ test('M50 saved runtime pins package versions, stages selected files only and im
   const req = (cmd) => send(env(cmd))
   const v1 = await req(sum)
   const script = m.starter('python', ['input.csv'])
+  assert.equal(script.code, '')
+  script.code = 'print("检查输入")'
   const program = { action: 'program', id: 'main', version: 1, run: 'preset', script }
   const v2 = await req(program)
   assert.deepEqual((await req(open)).page.program, script)
@@ -172,6 +174,7 @@ test('M50 saved runtime pins package versions, stages selected files only and im
   assert.equal((await req(open)).head, 2)
   const v3 = await req(capture)
   const second = m.starter('javascript', [out.name])
+  second.code = 'console.log("检查输出")'
   const nextTask = s.task(v3.page, second)
   assert.deepEqual(nextTask.files, [out])
   assert.deepEqual(nextTask.packages, ['consors-stats'])
@@ -279,16 +282,23 @@ async function panel(t, online) {
     find(name).click()
     await sleep(12)
   }
+  async function fill(name, value) {
+    const el = find(name)
+    assert.ok(el, name)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+    el.dispatchEvent(new w.Event('input', { bubbles: true }))
+    await sleep(15)
+  }
   await until(() => find('保存并汇总'))
-  return { w, d, requests, jobs, find, until, click, send }
+  return { w, d, requests, jobs, find, until, click, send, fill }
 }
 
 test('M50 offline panel passes the explicit report and notes only, keeps trace links and isolates company reloads', async (t) => {
-  const { w, d, requests, find, until, click } = await panel(t, false)
+  const { w, d, requests, find, until, click, fill } = await panel(t, false)
   assert.equal(find('工作文件名').value, 'input.csv')
   assert.equal(find('预览工作区运行'), undefined)
   await click('保存并汇总')
-  await until(() => find('补入示例说明'))
+  await until(() => find('补充交接说明'))
   assert.equal(find('工作文件名').value, 'report.md')
   assert.equal(find('工作文件内容').value, s.summarize(csv))
   assert.equal(w.events().at(-1).parent, 'prior')
@@ -296,25 +306,31 @@ test('M50 offline panel passes the explicit report and notes only, keeps trace l
   await click('转交模型决策')
   assert.equal(w.sent[3], '核对关键数字，整理简报。')
   assert.equal(w.sent[2], s.summarize(csv))
-  await click('补入示例说明')
+  assert.equal(find('补入示例说明'), undefined)
+  await fill('补充交接说明', '小林负责跟进尚未确认的事项，核对风险。')
   await click('转交模型决策')
   assert.equal(w.sent[0], 48)
-  assert.equal(w.sent[2], s.summarize(csv) + '\n' + s.sampleNote)
-  assert.equal(w.sent[3], s.sampleGoal)
+  assert.equal(w.sent[2], s.summarize(csv) + '\n小林负责跟进尚未确认的事项，核对风险。')
+  assert.equal(w.sent[3], '核对关键数字、行动分工、风险，整理简报。')
   assert.equal(w.sent[5], w.events().at(-1).run)
   w.paint('other', false)
-  await until(() => !find('补入示例说明'))
+  await until(() => !find('补充交接说明'))
+  assert.equal(find('工作文件内容').value, '')
+  assert.equal(find('载入开放日表格'), undefined)
   assert.doesNotMatch(d.body.textContent, /report.md资料/)
   w.paint('current', false)
-  await until(() => find('补入示例说明'))
+  await until(() => find('补充交接说明'))
   assert.equal(find('补充交接说明').value, '')
   assert.equal(requests.length, 0)
 })
 
 test('M50 service panel uses a fresh runtime ticket, allows explicit persistence and refuses stale versions', async (t) => {
-  const { w, d, requests, jobs, find, until, click, send } = await panel(t, true)
+  const { w, d, requests, jobs, find, until, click, send, fill } = await panel(t, true)
   await click('保存并汇总')
-  await until(() => find('补入示例说明'))
+  await until(() => find('补充交接说明'))
+  assert.equal(find('工作区程序').value, '')
+  assert.equal(find('预览工作区运行').disabled, true)
+  await fill('工作区程序', 'print("检查输入")')
   await click('检查工作区环境')
   await until(() => d.body.textContent.includes('已就绪'))
   await click('预览工作区运行')

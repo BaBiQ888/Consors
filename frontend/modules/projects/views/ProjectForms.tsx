@@ -2,7 +2,7 @@ import { SystemNotice } from '../../employees/views/AgentSettings'
 import { occupiedBy } from '../../../../shared/domain/office/people'
 import { activePreference, openings, preferenceSource } from '../../../../shared/domain/projects/review'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, Check, CheckCircle2, Paperclip, ShieldCheck, UsersRound } from 'lucide-react'
+import { Check, CheckCircle2, Paperclip, ShieldCheck, UsersRound } from 'lucide-react'
 import Avatar from '../../office/views/Avatar'
 import { uid, type Company } from '../../../../shared/domain/office/model'
 import { validateSource, limit } from '../../../../shared/domain/platform/work'
@@ -15,9 +15,6 @@ import {
   cases,
   requiresCase,
   insufficientEvidence,
-  sampleTitle,
-  sampleGoal,
-  sampleMaterial,
   reserved,
   type Project,
   type Role,
@@ -52,8 +49,7 @@ export function ProjectForm({
   const [text, setText] = useState(''),
     [name, setName] = useState(''),
     [authorized, authorize] = useState(false)
-  const [limitRounds, setLimit] = useState(2),
-    [issue, setIssue] = useState(''),
+  const [issue, setIssue] = useState(''),
     [loading, wait] = useState(false)
   const pref = activePreference(c, c.staff.find((y) => y.id === ids.editor)?.dept || '')
   const [skipPreference, skip] = useState(false)
@@ -95,7 +91,7 @@ export function ProjectForm({
           title,
           goal,
           due,
-          limit: limitRounds,
+          limit: 3,
           skipPreference,
           authorized,
           source: { id: uid(), name: name || '项目资料.txt', text },
@@ -119,24 +115,13 @@ export function ProjectForm({
     <form className="work-form pitch" onSubmit={submit}>
       <div className="line">
         <span className="local-badge">首发文章 · 仅送审</span>
-        <button
-          type="button"
-          disabled={loading}
-          className="link"
-          onClick={() => {
-            setTitle(sampleTitle)
-            setGoal(sampleGoal)
-            change(sampleMaterial, '产品手册（示例）.md')
-          }}
-        >
-          载入示例 <ArrowRight />
-        </button>
       </div>
       <div className="pitch-grid">
         <label>
           项目标题
           <input
             name="projectTitle"
+            aria-label="项目标题"
             required
             maxLength={48}
             placeholder="例  让灵感走到首稿"
@@ -159,6 +144,7 @@ export function ProjectForm({
         交给秘书的目标
         <textarea
           name="projectGoal"
+          aria-label="项目目标"
           required
           maxLength={600}
           rows={2}
@@ -169,17 +155,6 @@ export function ProjectForm({
       </label>
       <div className="line">
         <h3>项目组</h3>
-        <select
-          aria-label="讨论上限"
-          value={limitRounds}
-          onChange={(e) => setLimit(Number(e.target.value))}
-        >
-          {[1, 2, 3].map((n) => (
-            <option key={n} value={n}>
-              最多讨论 {n} 轮
-            </option>
-          ))}
-        </select>
       </div>
       <div className="crew-select">
         {roles.map((k) => {
@@ -325,7 +300,7 @@ export function DecisionForm({
       ) : (
         <>
           <div className="description">
-            {p.title} · 已讨论 {p.round} / {p.limit} 轮。确认后结束会议，依次派发正文和封面。
+            {p.title} · 确认后结束会议，依次派发正文和封面。
           </div>
           {(['feature', 'story'] as const).map((k) => (
             <button

@@ -27,12 +27,9 @@ export function SessionSummary({ session }: { session?: Session68 }) {
       <div>
         会话 <code>{session.id}</code>
       </div>
-      <div>
-        累计 {session.turns} 轮
-        {kind && Object.hasOwn(origins, kind) && (
-          <> · 最近工作 {origins[kind as keyof typeof origins]}</>
-        )}
-      </div>
+      {kind && Object.hasOwn(origins, kind) && (
+        <div>最近工作 {origins[kind as keyof typeof origins]}</div>
+      )}
       <div>已确认偏好 · {session.preference || '暂未设置'}</div>
     </div>
   )
@@ -135,7 +132,7 @@ export function SessionNotice({ c, owner, kind }: NoticeProps) {
           ))}
       </details>
       <span>
-        {remote ? '调用模型时会附上已确认偏好。' : '偏好和轮次保存在本机工作区。'}原文仅限本单。
+        {remote ? '调用模型时会附上已确认偏好。' : '工作偏好保存在本机工作区。'}原文仅限本单。
       </span>
     </div>
   )

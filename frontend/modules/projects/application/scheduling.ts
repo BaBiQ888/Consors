@@ -165,26 +165,20 @@ export function blank63(c: Company, now = Date.now()): Plan {
   return { title: '', goal: '', source: '', due: due.getTime(), steps: [nextStep63(c, [])] }
 }
 
-export function example63(c: Company, now = Date.now()): Plan {
-  const plan = blank63(c, now)
+function planSteps63(c: Company, prompts: Record<Step['kind'], [string, string]>): Step[] {
   const steps: Step[] = []
-  function add(
-    kind: Step['kind'],
-    title: string,
-    prompt: string,
-    minutes: number,
-    deps: string[] = [],
-  ) {
+  function add(kind: Step['kind'], minutes: number, deps: string[] = []) {
+    const [title, prompt] = prompts[kind]
     steps.push({ ...nextStep63(c, steps), id: kind, kind, title, prompt, minutes, deps })
   }
-  add('facts', '核对活动信息', '提取时间、场地、预约名额与换书规则，注明行号。', 20)
-  add('actions', '梳理筹备分工', '保留负责人、各项准备事项和期限。', 15)
-  add('risks', '核查发布风险', '标出尚未确认的授权和发布限制。', 10)
-  add('summary', '汇编店长简报', '汇总三份交稿，保留原文行号以便复核。', 10, [
-    'facts',
-    'actions',
-    'risks',
-  ])
+  add('facts', 20)
+  add('actions', 15)
+  add('risks', 10)
+  add('summary', 10, ['facts', 'actions', 'risks'])
+  return steps
+}
+
+export function example63(c: Company, now = Date.now()): Plan {
   return {
     title: '山野书店读书会',
     goal: '为店长整理读书会筹备简报，核对活动信息、分工和待确认风险，保留原文行号。',
@@ -194,27 +188,25 @@ export function example63(c: Company, now = Date.now()): Plan {
       '小周负责在周四前提交报名名单，小林负责在周五前完成座位布置。',
       '现场摄影授权尚未确认，活动照片暂不对外发布。',
     ].join('\n'),
-    due: plan.due,
-    steps,
+    due: blank63(c, now).due,
+    steps: planSteps63(c, {
+      facts: ['核对活动信息', '提取时间、场地、预约名额与换书规则，注明行号。'],
+      actions: ['梳理筹备分工', '保留负责人、各项准备事项和期限。'],
+      risks: ['核查发布风险', '标出尚未确认的授权和发布限制。'],
+      summary: ['汇编店长简报', '汇总三份交稿，保留原文行号以便复核。'],
+    }),
   }
 }
 
 export function seed63(c: Company, seed: Seed, now = Date.now()): Plan {
-  const sample = example63(c, now)
-  if (seed.text !== sample.source || seed.name !== sample.title) {
-    const prompts = {
+  return {
+    due: blank63(c, now).due,
+    steps: planSteps63(c, {
       facts: ['核对关键事实', '摘录关键事实、日期和数量，保留原文行号。'],
       actions: ['整理行动清单', '列出待办事项、负责人和时限。'],
       risks: ['核查风险', '摘录风险、限制和尚未确认的事项。'],
       summary: ['汇编项目简报', '汇总各份交稿，保留原文行号以便复核。'],
-    }
-    for (const step of sample.steps) {
-      const [title, prompt] = prompts[step.kind]
-      Object.assign(step, { title, prompt })
-    }
-  }
-  return {
-    ...sample,
+    }),
     title: seed.name,
     goal: seed.goal?.trim() || '整理事实、行动与风险，汇编为带行号的简报。',
     source: seed.text,

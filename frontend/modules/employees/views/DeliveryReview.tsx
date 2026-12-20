@@ -43,7 +43,7 @@ function Decisions({
         </div>
       </div>
     )
-  if (ask === 'replace' && available)
+  if (ask === 'replace' && available && root.engine === 'model')
     return (
       <div className="hr-warn ws-stack" role="alert">
         <p>返工会替换当前未提交的派工草稿，并清空已选授权。</p>
@@ -63,7 +63,7 @@ function Decisions({
       <button className="ws-primary" disabled={busy} onClick={() => confirm('accept')}>
         验收交稿
       </button>
-      {available ? (
+      {root.engine === 'model' && (available ? (
         <button
           className="ws-btn"
           disabled={busy}
@@ -73,7 +73,7 @@ function Decisions({
         </button>
       ) : (
         <span>原负责人已离岗，无法返工。</span>
-      )}
+      ))}
     </div>
   )
 }
@@ -164,8 +164,8 @@ export function ReworkNotice({
           <p>沿用负责人、目标和执行方式。提交后原单标记为已退回，新单单独授权和计费。</p>
           <p>
             {paid
-              ? '反馈会发给负责人模型，资料可留空。请重新核对参与人、资料、工具与轮次。'
-              : '本地演练不理解自由反馈，只按更正后的资料重跑固定规则。请填写完整的更正资料。'}
+              ? '反馈会发给负责人模型，资料可留空。请重新核对参与人、资料、工具与费用范围。'
+              : '本地规则仅支持使用更正后的资料重新处理。'}
           </p>
           <label className="ws-field">
             返工反馈 · {draft.feedback.length} / 800 字

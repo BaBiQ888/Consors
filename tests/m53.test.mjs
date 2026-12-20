@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
@@ -278,7 +279,8 @@ test('M53 · 手动输入和无缓存路径可用，修改预算立即撤销已�
   const { w, d, click } = await desk(t)
   w.render()
   await wait()
-  await click('载入售后示例')
+  await fillField(d.querySelector('.m53-goal'), trialInput.goal)
+  await fillField(d.querySelector('textarea:not(.m53-goal)'), trialInput.text)
   d.querySelector('input[type=checkbox]').click()
   await wait()
   await click('压缩上下文')

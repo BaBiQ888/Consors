@@ -142,11 +142,11 @@ async function workflow(t, served) {
     await wait()
   }
   await click('经营工作台', 'nav button')
-  assert.equal(ui.all('.auto-path button').length, 5)
-  await click('试跑会展示例')
-  await click('按目标执行')
-  await click('确认提交一次')
-  await click('转交代码运行')
+  assert.ok(!ui.all('button').some((button) => button.textContent.includes('试跑会展示例')))
+  await click('代码运行', '[data-module]')
+  await tap('.recipe summary')
+  assert.equal(get('.recipe textarea').value, '')
+  await ui.fill('[aria-label="内置程序表格"]', '会场,余位\n主展厅,24\n创意工坊,8')
   assert.ok(get('.recipe').open)
   assert.match(get('.recipe textarea').value, /主展厅/)
   assert.match(get('.recipe textarea').value, /创意工坊/)
@@ -165,19 +165,19 @@ async function workflow(t, served) {
   const body = (await until(() => get('.m43-result pre'), debug)).textContent
   assert.match(body, /余位合计 32/)
   await click('查看执行链路')
-  assert.match(get('.m47-focus')?.textContent || '', /3 条关联链路/)
+  assert.match(get('.m47-focus')?.textContent || '', /2 条关联链路/)
   await click('导出脱敏报告')
   const raw = await ui.downloads.at(-1).blob.text()
   const report = JSON.parse(raw)
-  assert.deepEqual(report.traces.map((x) => x.module).sort(), [43, 44, 45])
-  assert.equal(report.traces.filter((x) => x.parent).length, 2)
+  assert.deepEqual(report.traces.map((x) => x.module).sort(), [43, 44])
+  assert.equal(report.traces.filter((x) => x.parent).length, 1)
   assert.doesNotMatch(raw, /主展厅|余位合计|fair.example|执行结果|创意工坊|设计开放日/)
   const stored = Object.entries(ui.w.localStorage).filter(([k]) => k.startsWith('consors:trace:'))
   assert.equal(stored.length, 1)
   assert.doesNotMatch(stored[0][1], /主展厅|余位合计|fair.example|创意工坊/)
   assert.ok(!JSON.stringify(ui.state()).includes('consors:trace'))
 }
-test('M45 → 44 → 43 → 47 · packaged offline collection, totals, brief and sanitized linked report', (t) =>
+test('M44 → 43 → 47 · packaged manual CSV, totals, brief and sanitized linked report', (t) =>
   workflow(t, false))
-test('M45 → 44 → 43 → 47 · service page sends only selected integers, checks Python and Node.js', (t) =>
+test('M44 → 43 → 47 · service page sends only selected integers, checks Python and Node.js', (t) =>
   workflow(t, true))

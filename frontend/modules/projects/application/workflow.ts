@@ -56,6 +56,7 @@ export type Options56 = {
 
 export const card56 = { width: 134, height: 68 }
 export const batchSize56 = 8
+export const batchLimit56 = 30
 export const hasRule56 = (k: Kind56) => ['gate', 'include', 'exclude', 'check'].includes(k)
 export const ports56 = (k: Kind56): Port56[] =>
   k === 'gate' ? ['yes', 'no'] : k === 'output' ? [] : ['next']
@@ -76,7 +77,7 @@ export function default56(): Graph56 {
     x: number,
     y: number,
     rule = '',
-  ): Node56 => ({ id, kind, label, x, y, rule, limit: 12 })
+  ): Node56 => ({ id, kind, label, x, y, rule, limit: batchLimit56 })
   const edge = (from: string, to: string, port: Port56 = 'next'): Edge56 => ({ from, to, port })
   return {
     nodes: [
@@ -131,8 +132,8 @@ export function plan56(graph: Graph56) {
       throw Error('检查节点编号、名称、坐标与参数。')
     if (hasRule56(node.kind) && !keys(node.rule).length)
       throw Error(node.label + ' 需要至少一个关键词。')
-    if (!Number.isInteger(node.limit) || node.limit < 1 || node.limit > 30)
-      throw Error(node.label + ' 的循环上限应为 1 至 30。')
+    if (!Number.isInteger(node.limit) || node.limit < 1 || node.limit > batchLimit56)
+      throw Error(node.label + ' 的处理参数无效，请重新添加节点。')
     nodes.set(node.id, node)
   }
   for (const k of ['input', 'output'] as const) {
@@ -165,7 +166,7 @@ export function plan56(graph: Graph56) {
     const ready = graph.nodes.filter(
       (n) => pending.has(n.id) && !graph.edges.some((e) => e.to === n.id && pending.has(e.from)),
     )
-    if (!ready.length) throw Error('检测到环路。重复处理请使用有上限的循环节点。')
+    if (!ready.length) throw Error('检测到环路。重复处理请使用循环节点。')
     for (const n of ready) pending.delete(n.id)
     stages.push(ready)
   }
@@ -345,18 +346,12 @@ export async function run56(source: Source56, opts: Options56 = {}): Promise<Res
             break
           case 'batch': {
             if (rows.length > node.limit * batchSize56)
-              throw Error(
-                '需要 ' +
-                  Math.ceil(rows.length / batchSize56) +
-                  ' 轮，超出 ' +
-                  node.limit +
-                  ' 轮上限。请提高上限或减少输入。',
-              )
+              throw Error('当前内容过多，请减少输入或分段处理。')
             const seen = new Set<string>()
             out = []
             for (let at = 0; at < rows.length; at += batchSize56) {
               step.rounds++
-              step.detail = '第 ' + step.rounds + ' 轮'
+              step.detail = '正在合并去重'
               emit()
               await pause()
               for (const index of rows.slice(at, at + batchSize56)) {
@@ -365,7 +360,7 @@ export async function run56(source: Source56, opts: Options56 = {}): Promise<Res
                 seen.add(value)
               }
             }
-            step.detail = '共 ' + step.rounds + ' 轮 · 去重 ' + (rows.length - out.length) + ' 句'
+            step.detail = '去重 ' + (rows.length - out.length) + ' 句'
             break
           }
           case 'output':

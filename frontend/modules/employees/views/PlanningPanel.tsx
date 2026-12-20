@@ -13,7 +13,6 @@ import {
 import { linkTrace } from '../../quality/application/trace'
 import { activeRules } from '../../../../shared/domain/knowledge/learning'
 import {
-  sample,
   labels,
   candidates,
   current,
@@ -170,17 +169,6 @@ function Desk(props: ModuleProps) {
         <section className="ws-card ws-stack">
           <div className="ws-row">
             <b>目标与材料</b>
-            <button className="ws-btn" onClick={() => reset({ ...sample })}>
-              载入发布示例
-            </button>
-            <button
-              className="ws-btn"
-              onClick={() =>
-                reset({ ...sample, text: sample.text.split('\n').slice(0, 3).join('\n') })
-              }
-            >
-              演练缺料
-            </button>
           </div>
           <label className="ws-field">
             CEO 目标

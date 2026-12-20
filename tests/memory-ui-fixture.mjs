@@ -1,3 +1,4 @@
+import { historicalOrder, editOrder } from './desk-order-fixture.mjs'
 import assert from 'node:assert/strict'
 import { load } from './load.mjs'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -74,14 +75,9 @@ export async function memoryDesk(t, respond) {
     await wait()
   }
   await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
-  if (!respond) {
-    await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
-    field('授权本工作单').click()
-    await wait()
-    await press('授权并派工')
-    await until(() => ui.d.querySelector('.hr-result'))
-  }
+  if (!respond) await historicalOrder(harness, '8'.repeat(48), ui.company())
+  await ui.click('员工后台', '.ws-menu button')
+  if (!respond) await until(() => ui.d.querySelector('.hr-result'))
   await press('进入员工会话')
   await until(() => field('员工长期记忆'))
   assert.deepEqual(calls, [])
@@ -141,9 +137,10 @@ export async function memoryChoice(t, respond) {
   }
   async function open() {
     await ui.click('经营工作台', 'nav button')
-    await ui.click('自主派工', '.hr-intro button')
-    await until(() => consent() && !consent().disabled)
-    await press('员工模型')
+    await ui.click('工具授权', '.ws-menu button')
+    await tick(field('允许' + people[1].name + '参与'))
+    await press('回到自主派工')
+    await editOrder(ui, '工作目标', '核对开放日期')
   }
   assert.equal(queries.length, 0)
   await open()

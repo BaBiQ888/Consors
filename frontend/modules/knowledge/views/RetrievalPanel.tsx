@@ -4,8 +4,6 @@ import { BookOpenText, FileSearch, Search, ShieldCheck } from 'lucide-react'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { allowedFor, cite, maxQuestion } from '../../../../shared/domain/knowledge/library'
 import {
-  demoQuestion,
-  demoCorpus,
   hybrid,
   current,
   handoff,
@@ -54,8 +52,6 @@ export default function M38Panel(props: ModuleProps) {
 }
 
 function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
-  const [demo, setDemo] = useState(false)
-  const source = demo ? demoCorpus(c) : c
   const [person, read] = useState(
     c.staff.find((s) => profileOf(s).tools.includes('cite_lines'))?.id ?? c.staff[0]?.id ?? '',
   )
@@ -69,22 +65,22 @@ function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
   const [approved, confirm] = useState(false)
   const [usage, record] = useState<Usage>()
   const request = useRef<AbortController | null>(null)
-  const live = useRef(source)
+  const live = useRef(c)
   useLayoutEffect(() => {
-    live.current = source
+    live.current = c
   })
   useLayoutEffect(() => () => request.current?.abort(), [])
   const staff = c.staff.find((s) => s.id === person)
   const readable = staff && profileOf(staff).tools.includes('cite_lines')
-  const docs = readable ? (source.m15?.docs.filter((d) => allowedFor(staff, d)) ?? []) : []
-  const result = search && current(source, search) ? search : undefined
+  const docs = readable ? (c.m15?.docs.filter((d) => allowedFor(staff, d)) ?? []) : []
+  const result = search && current(c, search) ? search : undefined
   useLayoutEffect(() => {
     if (search && !result) {
       reset()
       warn('资料或授权已变化。已隐藏过期摘录，请重新检索。')
     }
   }, [search, result])
-  const active = result && preview && current(source, preview.batch) ? preview : undefined
+  const active = result && preview && current(c, preview.batch) ? preview : undefined
   const canEmbed =
     !!duty &&
     !!staff &&
@@ -124,7 +120,7 @@ function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
   function run() {
     reset()
     try {
-      setSearch(hybrid(source, person, question))
+      setSearch(hybrid(c, person, question))
     } catch (e) {
       warn((e as Error).message)
     }
@@ -133,7 +129,7 @@ function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
     if (!consent || busy || !result) return
     try {
       if (canWrite && !canWrite()) throw Error('存档已过期，请核对本机版本。')
-      const transfer = handoff(source, result, selected)
+      const transfer = handoff(c, result, selected)
       allow(false)
       if (target === 13) share(target, transfer.name, transfer.text, '整理摘录要点，核对原文出处。')
       else if (target === 54) share(target, transfer.name, transfer.text, result.question)
@@ -153,15 +149,15 @@ function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
     clearPreview()
     try {
       if (canWrite && !canWrite()) throw Error('存档已过期，未发起请求。')
-      const batch = prepareBatch(source, person, question)
+      const batch = prepareBatch(c, person, question)
       if (
         execute &&
         (!active ||
           active.expires <= Date.now() ||
-          !current(source, active.batch) ||
+          !current(c, active.batch) ||
           JSON.stringify(batch) !== JSON.stringify(active.batch))
       )
-        throw Error('本轮输入已变化，请重新核对。')
+        throw Error('本次输入已变化，请重新核对。')
       const command = execute
         ? { action: 'embed', input: batch.input, nonce: active!.nonce, confirmed: true }
         : { action: 'preview', input: batch.input }
@@ -206,27 +202,11 @@ function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
         <div className="ws-row">
           <FileSearch size={19} />
           <h3>在已授权的知识中查找</h3>
-          <button
-            type="button"
-            className="ws-btn m38-right"
-            onClick={() => {
-              reset()
-              setDemo(!demo)
-              ask(demo ? '' : demoQuestion)
-            }}
-          >
-            {demo ? '返回公司知识' : '载入退货示例'}
-          </button>
           <button type="button" className="ws-btn" onClick={() => navigate?.(15)}>
             <BookOpenText size={15} />
             管理知识库
           </button>
         </div>
-        {demo && (
-          <p className="m38-status">
-            两份虚构文档只用于本次演练。用“退钱”查找只写了“退款”的政策，示例不写入知识库。
-          </p>
-        )}
         <div className="ws-row">
           <select
             aria-label="检索员工"
@@ -269,7 +249,7 @@ function Panel({ c, share, navigate, seed, duty, canWrite }: ModuleProps) {
             : !readable
               ? '请先在员工 AI 设置中开启原文核查。'
               : !docs.length
-                ? '还没有可查的资料。请在企业知识库收录资料并授权，或先载入示例。'
+                ? '还没有可查的资料。请在企业知识库收录资料并授权。'
                 : '可查 ' +
                   docs.length +
                   ' 份资料。逐次按员工授权建立索引，默认在本机合并关键词和同义概念，按相关性排序。'}

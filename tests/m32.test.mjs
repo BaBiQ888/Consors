@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -285,6 +286,9 @@ test('M32 · live gateway and React panel, separate staff grants, stale window g
   const w = dom.window
   w.TextEncoder = TextEncoder
   w.TextDecoder = TextDecoder
+  // The in-process transport uses Node fetch, which expects its own AbortSignal.
+  w.AbortController = AbortController
+  w.AbortSignal = AbortSignal
   const requests = []
   w.fetch = (url, init) => {
     assert.equal(url, '/api/tools')
@@ -329,7 +333,11 @@ test('M32 · live gateway and React panel, separate staff grants, stale window g
   await until(() => get('review_checklist'))
   await click('安装技能')
   await click('授权林夏')
-  await click('载入参数示例')
+  assert.ok(!get('载入参数示例'))
+  await fillField(
+    w.document.querySelector('[aria-label="技能输入"]'),
+    JSON.stringify({ text: '- [x] 确认展板尺寸\n- [ ] 林夏负责周四提交首稿\n- [ ] 确认封面引语授权' }),
+  )
   await click('检查发送内容')
   await click('确认发送并执行')
   await until(() => w.document.querySelector('.m14-result pre'))

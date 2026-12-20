@@ -39,8 +39,7 @@ export function draft60(seed?: Seed): Draft60 {
     name: seed?.name ?? '',
     text,
     goal: seed?.goal ?? '',
-    kind:
-      !text || (/东厅\s*可预约/u.test(text) && /西厅\s*可预约/u.test(text)) ? 'seats' : 'summary',
+    kind: /东厅\s*可预约/u.test(text) && /西厅\s*可预约/u.test(text) ? 'seats' : 'summary',
     requestId: uid(),
   }
 }

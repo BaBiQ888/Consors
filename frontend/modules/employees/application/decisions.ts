@@ -429,7 +429,7 @@ export async function runDecision(input: Input, opts: Options): Promise<Decision
   if (engine === 'model' && (!company || !model || !owner))
     throw Error('模型未配置或没有选择执笔员工。')
   if (!Number.isSafeInteger(rounds) || rounds < 1 || rounds > maxRounds)
-    throw Error('请选择 1 到 8 轮。')
+    throw Error('执行策略无效，请刷新后重试。')
   const rows = checkInput(input)
   const { goal, name, text } = input
   const wanted = parts(goal)
@@ -493,7 +493,7 @@ export async function runDecision(input: Input, opts: Options): Promise<Decision
       if (companyId && id) trace(companyId, { ...event, id, step, status, end: Date.now(), code })
     }
     try {
-      r.message = '第 ' + (r.steps.length + 1) + ' 轮 · ' + event.step
+      r.message = event.step
       update?.(structuredClone(r))
       verify()
       let raw: string
@@ -531,10 +531,10 @@ export async function runDecision(input: Input, opts: Options): Promise<Decision
         return stop('stopped', '已停止，未生成交付。已发出的请求可能产生用量，请核对秘书简报。')
       }
       close(event.step, 'failed', '决策或授权检查失败')
-      return stop('failed', e instanceof Error ? e.message : '决策未完成，请核对本轮记录。')
+      return stop('failed', e instanceof Error ? e.message : '决策未完成，请核对执行记录。')
     }
   }
   return r.steps.length === maxRounds
-    ? stop('blocked', '达到单次任务 8 轮上限，未生成交付。请缩小目标后重试。')
-    : stop('paused', '本次授权轮数已用完。核对步骤后可再次授权继续。')
+    ? stop('blocked', '未能完成交付，已自动停止。请缩小目标后重试。')
+    : stop('paused', '工作已暂停，请核对进展和可用额度后重新授权。')
 }

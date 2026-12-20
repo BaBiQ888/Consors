@@ -1,3 +1,4 @@
+import { historicalOrder } from './desk-order-fixture.mjs'
 import { api } from '../shared/dist/contracts/api.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -82,7 +83,7 @@ async function enter(t, bridge) {
     }
     assert.fail(panel()?.textContent.slice(-360) ?? '员工面板未挂载')
   }
-  await ui.click('自主派工', '.hr-intro button')
+  await ui.click('自主派工', '.ws-menu button')
   const press = (name) => ui.click(name, '.hr-panel button')
   return { ui, panel, field, edit, until, press }
 }
@@ -98,22 +99,16 @@ test('员工工作台 · 两人复核后可下载、查看记录和更新同一�
     return Response.json(envelope)
   }
   const { ui, panel, field, edit, until, press } = await enter(t, bridge)
-  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
   const consent = () => field('授权本工作单')
-  const start = () => ui.btn('授权并派工')
-  assert.ok(start().disabled)
-  consent().click()
-  await wait()
-  assert.ok(!start().disabled)
-  await edit(field('授权资料'), '山野书店仅有 39 个名额。')
-  assert.ok(!consent().checked && start().disabled)
-  await press('进入工具授权')
-  await press('回到自主派工')
-  assert.match(field('授权资料').value, /39/)
-  assert.ok(!calls.some((x) => x.op === 'submit'))
-  consent().click()
-  await wait()
-  await press('授权并派工')
+  await until(() => panel()?.textContent.includes('配置模型'))
+  assert.ok(consent().disabled)
+  assert.equal(field('工作目标').value, '')
+  assert.equal(field('授权资料').value, '')
+  assert.equal(field('整单决策上限'), null)
+  assert.doesNotMatch(panel().textContent, /本地演练|载入示例|载入三人示例|载入协商示例/)
+  await historicalOrder(harness, bridge.client, ui.company())
+  await press('进入员工后台')
+  await press('刷新进度')
   await until(() => panel()?.textContent.includes('下载 Markdown'))
   await press('下载 Markdown')
   assert.match(await ui.downloads.at(-1).blob.text(), /39 个名额[\s\S]*同事回复[\s\S]*39 个名额/)
@@ -126,7 +121,8 @@ test('员工工作台 · 两人复核后可下载、查看记录和更新同一�
   const original = await harness.request(key)
   assert.equal(original.sessions.length, 2)
   assert.equal(original.tasks.length, 2)
-  assert.equal(calls.filter((x) => x.op === 'submit').length, 1)
+  assert.equal(calls.filter((x) => x.op === 'submit').length, 0)
+  assert.doesNotMatch(panel().textContent, /退回返工|整单决策上限|总决策轮数/)
   const input = () => panel().querySelector('textarea')
   await edit(input(), '先给结论，再列证据。')
   await press('进入员工后台')
@@ -142,12 +138,11 @@ test('员工工作台 · 两人复核后可下载、查看记录和更新同一�
   assert.deepEqual((await harness.request({ ...key, client: '6'.repeat(48) })).tasks, [])
   assert.doesNotMatch(JSON.stringify(saved), /"pins"|"fingerprint"|"profile"/)
   await press('进入自主派工')
-  await press('员工模型')
   assert.ok(consent().disabled)
   assert.match(panel().textContent, /配置模型/)
 })
 test('M76 工作台通过分项定位旧根单，已清除时不跳到更新的工作单', async (t) => {
-  const { bridge, calls, harness } = await bridgeFor(t)
+  const { bridge, harness } = await bridgeFor(t)
   const local = bridge.fetch
   const statusCalls = []
   let mounted = () => false
@@ -160,13 +155,10 @@ test('M76 工作台通过分项定位旧根单，已清除时不跳到更新的�
   // The old detail panel may still finish a conditional refresh before
   // navigation commits. Attribute reads to the view that made them.
   mounted = () => !!ui.d.querySelector('.hr-status')
-  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
-  await press('载入协商示例')
-  field('授权本工作单').click()
-  await wait()
-  await press('授权并派工')
+  const order = await historicalOrder(harness, bridge.client, ui.company(), 'negotiation')
+  await press('进入员工后台')
+  await press('刷新进度')
   await until(() => panel()?.textContent.includes('下载 Markdown'))
-  const order = calls.find((q) => q.op === 'submit')
   const scope = { company: order.company, client: order.client }
   await harness.request({ ...order, id: 'newer', goal: '更新的工作单' })
   await harness.request({ ...scope, op: 'stop', id: 'newer' })
@@ -254,17 +246,34 @@ test('员工工作台 · 模型模式经 HTTP 传入已确认的路由，只在�
       usage: { prompt_tokens: 15, completion_tokens: 10 },
     })
   })
-  const { ui, panel, press, field, until } = await enter(t, bridge)
-  await press('员工模型')
+  const { ui, panel, press, field, edit, until } = await enter(t, bridge)
+  assert.equal(field('工作目标').value, '')
+  assert.equal(field('授权资料').value, '')
+  assert.equal(field('整单决策上限'), null)
+  assert.equal(ui.all('.hr-people input:checked').length, 1)
+  await edit(field('工作目标'), '核对书店安排')
   const box = () => field('授权本工作单')
   await until(() => box() && !box().disabled)
   assert.match(panel().textContent, /controlled-71/)
+  box().click()
+  await wait()
+  assert.ok(!ui.btn('授权并派工').disabled)
+  await edit(field('授权资料'), '书店周六开放 36 个名额，每人可带一本旧书。')
+  assert.ok(!box().checked && ui.btn('授权并派工').disabled)
+  await press('进入工具授权')
+  await press('回到自主派工')
+  assert.match(field('授权资料').value, /每人可带一本旧书/)
+  assert.equal(calls.some((v) => v.op === 'submit'), false)
   assert.equal(seen.length, 0)
   box().click()
   await wait()
   await press('授权并派工')
   await until(() => panel()?.textContent.includes('下载 Markdown'))
   assert.equal(calls.filter((v) => v.op === 'submit').length, 1)
+  const order = calls.find((v) => v.op === 'submit')
+  assert.equal(order.engine, 'model')
+  assert.equal(order.limit, 24)
+  assert.ok(!('parallelReviews' in order) && !('negotiation' in order))
   assert.equal(seen.length, 2)
   assert.doesNotMatch(JSON.stringify(seen[0]), /每人可带一本旧书/)
   assert.match(JSON.stringify(seen[1]), /每人可带一本旧书/)
@@ -295,7 +304,8 @@ test('M77 模型续办在 HTTP 接单回执丢失后仍可找回且不自动重�
     throw new Error('模拟回执丢失')
   }
   const { ui, panel, press, field, edit, until } = await enter(t, bridge)
-  await press('员工模型')
+  await edit(field('工作目标'), '核对人数')
+  await edit(field('授权资料'), '每人可带一本旧书。')
   const authorize = async (name) => {
     await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
     field('授权本工作单').click()
@@ -456,7 +466,7 @@ test('M78 HTTP 返工查稿后求助，补料续办不携带旧稿，验收不�
     await wait()
     await press(action)
   }
-  await press('员工模型')
+  await edit(field('工作目标'), '核实日期')
   await authorize('授权并派工')
   await until(() => panel().textContent.includes('退回返工'))
   await press('退回返工')
@@ -517,7 +527,6 @@ test('M79 HTTP 员工提炼后由用户独立确认，下一单同一会话自�
     await wait()
     await press('授权并派工')
   }
-  await press('员工模型')
   await submit('制定宣传习惯')
   await until(() => panel().textContent.includes('初次文案交付'))
   await press('进入员工会话')

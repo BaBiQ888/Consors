@@ -274,7 +274,15 @@ test('M27 · M26 seed needs confirmation, new handoff is explicit, task seed anc
   await click('确认保存流程')
   const c = w.company
   assert.equal(c.m27.routines[0].dept, '内容部')
-  await click('载入新材料示例')
+  for (const [selector, value] of [
+    ['input[maxlength="150"]', exampleMaterial.name],
+    ['textarea[rows="5"]', exampleMaterial.text],
+  ]) {
+    const field = d.querySelector(selector)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value)
+    field.dispatchEvent(new w.Event('input', { bubbles: true }))
+    await wait()
+  }
   assert.equal(w.plan, undefined)
   await click('带入团队协作')
   assert.equal(w.plan.text, exampleMaterial.text)

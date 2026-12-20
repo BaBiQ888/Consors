@@ -7,7 +7,6 @@ import {
   Pause,
   Play,
   Plus,
-  Send,
   UserRoundPlus,
 } from 'lucide-react'
 import { WorkActions } from '../../modules/employees/views/Delivery'
@@ -15,7 +14,6 @@ import { type ShellState } from '../hooks/useShell'
 
 export function SideActions({
   action,
-  assign,
   c,
   current,
   delegate,
@@ -37,7 +35,6 @@ export function SideActions({
 }: Pick<
   ShellState,
   | 'action'
-  | 'assign'
   | 'c'
   | 'current'
   | 'delegate'
@@ -58,16 +55,10 @@ export function SideActions({
   | 'taskPage'
 >) {
   const primary = c.staff.length ? (
-    <div className="pair work-commands">
-      <button className="secondary" aria-label="派发任务" onClick={() => assign()}>
-        <Send />
-        演示任务
-      </button>
-      <button className="primary" onClick={() => privateChat()}>
-        <MessageCircle />
-        私聊交付
-      </button>
-    </div>
+    <button className="primary wide" onClick={() => privateChat()}>
+      <MessageCircle />
+      私聊交付
+    </button>
   ) : (
     <button className="primary wide" onClick={() => hire()}>
       <UserRoundPlus />
@@ -77,14 +68,7 @@ export function SideActions({
 
   return (
     <footer>
-      {page === 'home' && c.staff.length > 0 ? (
-        <details className="office-more">
-          <summary>演示任务与私聊交付</summary>
-          {primary}
-        </details>
-      ) : (
-        (page === 'projects' || page === 'home') && primary
-      )}
+      {(page === 'home' || page === 'projects') && primary}
       {page === 'team' && (
         <button className="primary wide" onClick={() => hire()}>
           <UserRoundPlus />

@@ -5,9 +5,6 @@ import type { Seed } from './workspace'
 import {
   apply,
   parseArchive,
-  sampleNote,
-  sampleGoal,
-  summaryName,
   type Command,
   type View,
   type Script,
@@ -15,7 +12,6 @@ import {
 
 // Never promote a CSV header or supplied note into instructions.
 export function handoffGoal(file: TextFile, extra: string) {
-  if (file.name === summaryName && extra.trim() === sampleNote) return sampleGoal
   const focus = []
   if (/\d/.test(file.text)) focus.push('关键数字')
   if (/负责|截止|跟进/.test(extra)) focus.push('行动分工')
@@ -72,22 +68,7 @@ export const starter = (language: Language, inputs: string[]): Script => ({
   language,
   inputs: inputs.slice(0, 4),
   packages: [{ name: builtIn(language), version: '1.0.0' }],
-  code:
-    language === 'python'
-      ? `from pathlib import Path
-import json
-from consors_stats import summary
-
-sizes = [len(p.read_bytes()) for p in Path("input").iterdir()]
-data = summary(sizes)
-Path("output/manifest.json").write_text(json.dumps(data, indent=2))
-print("文件数", data["count"], "合计字节", data["total"])`
-      : `const fs = require("node:fs")
-const {summary} = require("consors-stats")
-const files = fs.readdirSync("input")
-const data = summary(files.map(name => fs.readFileSync("input/" + name).length))
-fs.writeFileSync("output/manifest.json", JSON.stringify(data, null, 2))
-console.log("文件数", data.count, "合计字节", data.total)`,
+  code: '',
 })
 
 export function download(file: TextFile) {

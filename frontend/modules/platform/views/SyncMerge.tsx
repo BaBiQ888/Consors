@@ -96,7 +96,7 @@ export default function M31Merge({
         <>
           <p>
             「{snap.name}」· {snap.staff} 人 · {snap.tasks} 项任务 · {snap.projects}{' '}
-            个项目。动态保留最近 40 条，协作明细保留最近 10 轮。
+            个项目。动态保留最近 40 条，协作明细保留最近 10 条记录。
           </p>
           <label>
             <input type="checkbox" checked={checked} onChange={(e) => check(e.target.checked)} />

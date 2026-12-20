@@ -3,7 +3,6 @@ import { type Task } from '../../../shared/domain/office/model'
 import { deskSignal } from '../../modules/office/application/studio'
 import { occupiedBy } from '../../../shared/domain/office/people'
 import { officeLife } from '../../../shared/domain/office/social'
-import { sampleRole } from '../../modules/organization/application/expansion'
 import { staffRecord } from '../../../shared/domain/office/journal'
 import { useMemo } from 'react'
 import { type Session } from './useSession'
@@ -25,7 +24,6 @@ const taskStatus = (t: Task | undefined, activity?: string) =>
 export function useOverview({
   acts,
   c,
-  data,
   employee,
   filter,
   modal,
@@ -37,7 +35,6 @@ export function useOverview({
   Session & Navigation,
   | 'acts'
   | 'c'
-  | 'data'
   | 'employee'
   | 'filter'
   | 'modal'
@@ -97,8 +94,6 @@ export function useOverview({
   const minute = Math.floor(now / 60000)
   const note = useMemo(() => officeLife(c, Date.now()), [c, minute])
   const speaker = note && !deskSignal(c, note.staff) && c.staff.find((v) => v.id === note.staff)
-  const growth = sampleRole(c)
-  const hasGrowth = data.companies.some((v) => sampleRole(v) === '委托方')
 
   return {
     e,
@@ -122,8 +117,6 @@ export function useOverview({
     editing,
     note,
     speaker,
-    growth,
-    hasGrowth,
   }
 }
 export type Overview = ReturnType<typeof useOverview>

@@ -38,7 +38,7 @@ const remember = (c, scope = 'company') => {
   })
   return c.m34.entries[0].id
 }
-test('M33–M37 · packaged web capture → local team → editable files → unsent mail draft, zero network', async (t) => {
+test('M33–M37 · pasted web excerpts → local team → editable files → unsent mail draft, zero network', async (t) => {
   const ui = await run(t)
   const check = async (f) => {
     for (let n = 0; n < 180; n++) {
@@ -58,9 +58,11 @@ test('M33–M37 · packaged web capture → local team → editable files → un
     await ui.click(name, '[data-module]')
     await check(() => ui.d.querySelector('.ws-body')?.dataset.panel === String(id))
   }
-  await ui.click('提取两页示例')
-  await ui.click('生成调研简报与 PPT')
+  assert.doesNotMatch(ui.d.querySelector('.ws-body').textContent, /提取两页示例/)
+  await ui.click('调研交付', '[data-module]')
   await check(() => !!ui.d.querySelector('[aria-label="调研原文"]'))
+  await ui.fill('[aria-label="调研目标"]', web.defaultGoal)
+  await ui.fill('[aria-label="调研原文"]', web.demoResearch())
   assert.equal(ui.d.querySelector('[aria-label="调研原文"]').value, web.demoResearch())
   await ui.click('授权本地团队并生成')
   await check(() => ui.d.querySelector('.research-page'))
@@ -190,26 +192,21 @@ test('M36 + M37 · local gateway requires an active duty service, matching origi
     assert.equal((await call(handle)).status, path === '/api/browser' ? 200 : 400)
   }
 })
-test('Research · keep pasted notes during a demo, explicit cross-department consent and stale save protection', async (t) => {
+test('Research · keep pasted notes, explicit cross-department consent and stale save protection', async (t) => {
   const ui = await run(t)
   await ui.click('经营工作台', 'nav button')
-  await ui.click('开始调研交付')
+  await ui.click('调研交付', '[data-module]')
+  await ui.fill('[aria-label="调研目标"]', web.defaultGoal)
   const input = ui.d.querySelector('[aria-label="调研原文"]')
   const original = '新人团队下次需要先核对续约条款。'
-  Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(
-    input,
-    original,
-  )
-  input.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
-  await wait()
-  await ui.click('载入两家虚构竞品')
-  assert.equal(input.value, web.demoResearch())
+  assert.equal(input.value, '')
+  await ui.fill(input, original)
+  assert.doesNotMatch(ui.d.querySelector('.research-form').textContent, /载入两家虚构竞品|恢复原材料/)
   for (const label of ui
     .all('.research-form label')
     .filter((n) => n.textContent.includes('跨部门'))) {
     assert.equal(label.querySelector('input').checked, false)
   }
-  await ui.click('恢复原材料')
   assert.equal(input.value, original)
   const snapshot = ui.state()
   snapshot.companies[0].name = '另一个窗口已编辑'

@@ -69,7 +69,7 @@ test('M89 后台与协作页区分发起人承担与同事完成，保留可键�
     },
   })
   await ui.click('经营工作台', 'nav button')
-  await ui.click('查看后台工作单', '.hr-intro button')
+  await ui.click('员工后台', '.ws-menu button')
   for (let i = 0; i < 100 && !ui.d.querySelector('.hr-invites'); i++) await wait()
   const verify = () => {
     const panel = ui.d.querySelector('.hr-invites')

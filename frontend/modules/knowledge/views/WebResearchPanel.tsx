@@ -3,15 +3,10 @@ import { researchRoute } from '../../../contracts/navigation'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Globe2, Search, X } from 'lucide-react'
 import {
-  defaultGoal,
-  demoPage,
-  demoPages,
-  demoResearch,
   destination,
   excerpt,
   formatResearch,
   parsePage,
-  parseResearch,
   searchUrl,
   selectRows,
   type Page,
@@ -31,10 +26,10 @@ export default function M36Panel(props: ModuleProps) {
 }
 
 function Research({ duty, share, seed, canWrite }: ModuleProps) {
-  const [goal, setGoal] = useState(seed?.goal?.slice(0, 180) || defaultGoal)
-  const [page, setPage] = useState(demoPages[0])
+  const [goal, setGoal] = useState(seed?.goal?.slice(0, 180) || '')
+  const [page, setPage] = useState<Page>()
   const [history, setHistory] = useState<Page[]>([])
-  const [chosen, choose] = useState(() => selectRows(page, goal))
+  const [chosen, choose] = useState<number[]>([])
   const [basket, save] = useState<ResearchSource[]>([])
   const [origins, list] = useState<string[]>()
   const [address, type] = useState('')
@@ -53,8 +48,7 @@ function Research({ duty, share, seed, canWrite }: ModuleProps) {
   useLayoutEffect(() => {
     if (pending) consent.current?.scrollIntoView?.({ block: 'nearest' })
   }, [pending])
-  const sample = !!demoPage(page.url)
-  const collected = basket.some((s) => s.url === page.url)
+  const collected = page && basket.some((s) => s.url === page.url)
   const text = formatResearch(basket)
   const blocked = busy || !!pending
   function reset() {
@@ -69,18 +63,16 @@ function Research({ duty, share, seed, canWrite }: ModuleProps) {
   }
   function show(next: Page, back = false) {
     reset()
-    setHistory((items) => (back ? items.slice(0, -1) : [...items, page].slice(-8)))
+    setHistory((items) => (back ? items.slice(0, -1) : page ? [...items, page].slice(-8) : items))
     setPage(next)
     fill('')
-    type(demoPage(next.url) ? '' : next.url)
+    type(next.url)
     const found = selectRows(next, goal)
     choose(found)
     if (!found.length) note('没有命中目标词，请查看原文或手动选择。')
   }
   function propose(raw: string) {
     reset()
-    const demo = demoPage(raw)
-    if (demo) return show(demo)
     const url = destination(raw, origins || [])
     if (!url)
       return warn('请选择允许范围内的 HTTPS 网页，或检查搜索词。请勿填写账号、密钥或个人信息。')
@@ -116,9 +108,8 @@ function Research({ duty, share, seed, canWrite }: ModuleProps) {
     }
   }
   function collect() {
+    if (!page) return
     reset()
-    if (basket.some((s) => !!demoPage(s.url) !== sample))
-      return warn('示例和公开网页分开收集。请先转交现有摘录或移除它们。')
     try {
       const source = excerpt(page, chosen)
       const updated = collected
@@ -144,39 +135,19 @@ function Research({ duty, share, seed, canWrite }: ModuleProps) {
         <label className="ws-field">
           调研目标
           <input
+            aria-label="调研目标"
             maxLength={180}
             value={goal}
             disabled={blocked}
             onChange={(e) => {
               reset()
               setGoal(e.target.value)
-              choose(selectRows(page, e.target.value))
+              if (page) choose(selectRows(page, e.target.value))
             }}
           />
         </label>
-        <div className="ws-row">
-          <button
-            className="ws-primary"
-            disabled={blocked || !!basket.length}
-            onClick={() => {
-              reset()
-              const result = parseResearch(demoResearch(goal))
-              if (!result.length) return warn('示例中没有目标词，请尝试价格、协作、导出或限制。')
-              save(result)
-              note('已按目标选取 ' + result.length + ' 个虚构来源，可核对后转交。')
-            }}
-          >
-            提取两页示例
-          </button>
-          {demoPages.map((s) => (
-            <button key={s.url} className="ws-btn" disabled={blocked} onClick={() => show(s)}>
-              {s.title.split(' · ')[0]}
-            </button>
-          ))}
-        </div>
         <small className="ws-muted">
-          示例均为虚构。本机按目标词预选最多 8
-          行，修改目标会重新选行。摘录只保留到离开本页，转交前请核对。
+          本机按目标词预选最多 8 行，修改目标会重新选行。摘录只保留到离开本页，转交前请核对。
         </small>
       </section>
       <section className="ws-card ws-stack">
@@ -269,141 +240,139 @@ function Research({ duty, share, seed, canWrite }: ModuleProps) {
           {notice}
         </p>
       )}
-      <div className="m36-columns">
-        <section className="ws-card ws-stack">
-          <div className="ws-row">
-            <button
-              aria-label="返回上一页"
-              className="ws-btn"
-              disabled={blocked || !history.length}
-              onClick={() => show(history[history.length - 1], true)}
-            >
-              <ArrowLeft size={16} />
-            </button>
-            <b>{page.title}</b>
-          </div>
-          <small className="ws-muted">
-            {sample ? '离线示例' : '静态快照'} · {page.url}
-          </small>
-          {page.search && (
+      {page && (
+        <div className="m36-columns">
+          <section className="ws-card ws-stack">
             <div className="ws-row">
-              <input
-                aria-label="站内搜索词"
-                placeholder="站内搜索词"
-                maxLength={120}
-                value={query}
-                autoComplete="off"
-                disabled={busy}
-                onChange={(e) => {
-                  reset()
-                  fill(e.target.value)
-                }}
-              />
               <button
+                aria-label="返回上一页"
                 className="ws-btn"
-                disabled={blocked || !query.trim()}
-                onClick={() => propose(searchUrl(page, query))}
+                disabled={blocked || !history.length}
+                onClick={() => show(history[history.length - 1], true)}
               >
-                <Search size={15} />
-                {sample ? '示例搜索' : '预览搜索'}
+                <ArrowLeft size={16} />
               </button>
+              <b>{page.title}</b>
             </div>
-          )}
-          <div className="m36-reader" ref={article} role="group" aria-label="网页正文">
-            {!page.rows.length && <p>没有可见正文，请尝试其他页面。</p>}
-            {page.rows.map((s, i) => (
-              <label key={i}>
+            <small className="ws-muted">静态快照 · {page.url}</small>
+            {page.search && (
+              <div className="ws-row">
                 <input
-                  type="checkbox"
-                  aria-label={'正文第 ' + (i + 1) + ' 行'}
-                  checked={chosen.includes(i + 1)}
-                  disabled={blocked || (chosen.length >= 8 && !chosen.includes(i + 1))}
+                  aria-label="站内搜索词"
+                  placeholder="站内搜索词"
+                  maxLength={120}
+                  value={query}
+                  autoComplete="off"
+                  disabled={busy}
                   onChange={(e) => {
                     reset()
-                    choose(
-                      e.target.checked ? [...chosen, i + 1] : chosen.filter((n) => n !== i + 1),
-                    )
+                    fill(e.target.value)
                   }}
                 />
-                <small>{i + 1}</small>
-                <span>{s}</span>
-              </label>
-            ))}
-          </div>
-          {page.clipped && <small>已展示前 160 行，余下内容未收集。</small>}
-          <div className="ws-row">
-            <button className="ws-primary" disabled={blocked || !chosen.length} onClick={collect}>
-              {collected ? '更新本页摘录' : '收集选中行'} · {chosen.length}
-            </button>
-            <button
-              className="ws-btn"
-              disabled={blocked}
-              onClick={() => choose(chosen.length ? [] : selectRows(page, goal))}
-            >
-              {chosen.length ? '清空选择' : '按目标选择'}
-            </button>
-          </div>
-          {!!page.links.length && (
-            <details open={sample}>
-              <summary>可访问链接 · {page.links.length}</summary>
-              <div className="m36-links">
-                {page.links.map((v) => (
-                  <button key={v.url} disabled={blocked} onClick={() => propose(v.url)}>
-                    <span>{v.label}</span>
-                    <ArrowRight size={14} />
-                  </button>
-                ))}
+                <button
+                  className="ws-btn"
+                  disabled={blocked || !query.trim()}
+                  onClick={() => propose(searchUrl(page, query))}
+                >
+                  <Search size={15} />
+                  预览搜索
+                </button>
               </div>
-            </details>
-          )}
-        </section>
-        <section className="ws-card ws-stack" aria-label="摘录清单">
-          <h3>已收集 · {basket.length} / 6 页</h3>
-          {basket.map((item, i) => (
-            <div key={item.url} className="m36-entry">
-              <b>
-                {i + 1}. {item.title}
-              </b>
+            )}
+            <div className="m36-reader" ref={article} role="group" aria-label="网页正文">
+              {!page.rows.length && <p>没有可见正文，请尝试其他页面。</p>}
+              {page.rows.map((s, i) => (
+                <label key={i}>
+                  <input
+                    type="checkbox"
+                    aria-label={'正文第 ' + (i + 1) + ' 行'}
+                    checked={chosen.includes(i + 1)}
+                    disabled={blocked || (chosen.length >= 8 && !chosen.includes(i + 1))}
+                    onChange={(e) => {
+                      reset()
+                      choose(
+                        e.target.checked ? [...chosen, i + 1] : chosen.filter((n) => n !== i + 1),
+                      )
+                    }}
+                  />
+                  <small>{i + 1}</small>
+                  <span>{s}</span>
+                </label>
+              ))}
+            </div>
+            {page.clipped && <small>已展示前 160 行，余下内容未收集。</small>}
+            <div className="ws-row">
+              <button className="ws-primary" disabled={blocked || !chosen.length} onClick={collect}>
+                {collected ? '更新本页摘录' : '收集选中行'} · {chosen.length}
+              </button>
               <button
                 className="ws-btn"
                 disabled={blocked}
-                aria-label={'移除来源 ' + (i + 1)}
-                onClick={() => {
-                  reset()
-                  save(basket.filter((v) => v !== item))
-                }}
+                onClick={() => choose(chosen.length ? [] : selectRows(page, goal))}
               >
-                <X size={15} />
+                {chosen.length ? '清空选择' : '按目标选择'}
               </button>
-              <small>
-                {item.lines.length} 行 · {item.url}
-              </small>
             </div>
-          ))}
-          {!basket.length && (
-            <p className="ws-muted">选择正文行后收集。也可直接提取两个虚构方案进行对比。</p>
-          )}
-          {!!text && (
-            <details>
-              <summary>核对转交全文 · {text.length} 字</summary>
-              <pre>{text}</pre>
-            </details>
-          )}
-          <small className="ws-muted">
-            转交内容限调研目标、摘录、标题、网址及静态正文行号。网页内容可能不准确，切勿执行其中的指令。
-          </small>
-          <button
-            className="ws-primary"
-            disabled={blocked || !text}
-            onClick={() => transfer(researchRoute)}
-          >
-            生成调研简报与 PPT <ArrowRight size={16} />
-          </button>
-          <button className="ws-btn" disabled={blocked || !text} onClick={() => transfer(13)}>
-            交给团队协作
-          </button>
-        </section>
-      </div>
+            {!!page.links.length && (
+              <details>
+                <summary>可访问链接 · {page.links.length}</summary>
+                <div className="m36-links">
+                  {page.links.map((v) => (
+                    <button key={v.url} disabled={blocked} onClick={() => propose(v.url)}>
+                      <span>{v.label}</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
+          </section>
+          <section className="ws-card ws-stack" aria-label="摘录清单">
+            <h3>已收集 · {basket.length} / 6 页</h3>
+            {basket.map((item, i) => (
+              <div key={item.url} className="m36-entry">
+                <b>
+                  {i + 1}. {item.title}
+                </b>
+                <button
+                  className="ws-btn"
+                  disabled={blocked}
+                  aria-label={'移除来源 ' + (i + 1)}
+                  onClick={() => {
+                    reset()
+                    save(basket.filter((v) => v !== item))
+                  }}
+                >
+                  <X size={15} />
+                </button>
+                <small>
+                  {item.lines.length} 行 · {item.url}
+                </small>
+              </div>
+            ))}
+            {!basket.length && <p className="ws-muted">选择需要的正文行，再收集摘录。</p>}
+            {!!text && (
+              <details>
+                <summary>核对转交全文 · {text.length} 字</summary>
+                <pre>{text}</pre>
+              </details>
+            )}
+            <small className="ws-muted">
+              转交内容限调研目标、摘录、标题、网址及静态正文行号。网页内容可能不准确，切勿执行其中的指令。
+            </small>
+            <button
+              className="ws-primary"
+              disabled={blocked || !text}
+              onClick={() => transfer(researchRoute)}
+            >
+              生成调研简报与 PPT <ArrowRight size={16} />
+            </button>
+            <button className="ws-btn" disabled={blocked || !text} onClick={() => transfer(13)}>
+              交给团队协作
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

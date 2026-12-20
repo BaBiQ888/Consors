@@ -17,7 +17,6 @@ import {
   maxMembers51,
   messageNames,
   pool51,
-  sample51,
   suggest51,
   supplement51,
   topics51,
@@ -301,18 +300,6 @@ function Desk(props: ModuleProps) {
         <section className="ws-card ws-stack">
           <div className="ws-row">
             <b>目标与依据</b>
-            <button className="ws-btn" disabled={pending} onClick={() => change(sample51)}>
-              载入开放日示例
-            </button>
-            <button
-              className="ws-btn"
-              disabled={pending}
-              onClick={() =>
-                change({ ...sample51, text: sample51.text.split('\n').slice(0, -1).join('\n') })
-              }
-            >
-              演练缺少风险
-            </button>
           </div>
           <label className="ws-field">
             协作目标
@@ -491,7 +478,7 @@ function Desk(props: ModuleProps) {
             </details>
           )}
           <p className="ws-muted">
-            主管只在勾选范围内委派。接单人有其他分工时可以建议改派，每项请另一人核对。离开模块将清除本轮的正文和对话。
+            主管只在勾选范围内委派。接单人有其他分工时可以建议改派，每项请另一人核对。离开模块将清除本次协作的正文和对话。
           </p>
           <label>
             <input
@@ -647,7 +634,7 @@ function Desk(props: ModuleProps) {
                   disabled={!extra.trim()}
                   onChange={(e) => authorize(e.target.checked ? signature : '')}
                 />
-                同意将补充内容交给本轮团队
+                同意将补充内容交给本次协作的团队
               </label>
               <div className="ws-row">
                 <button

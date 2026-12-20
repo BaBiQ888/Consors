@@ -45,7 +45,9 @@ async function choose(ui, value) {
 test('M88 · 私聊先选自主执行，切换保留草稿、清除授权且不派工', async (t) => {
   const ui = await office(t)
   await ui.click('私聊交付')
-  await ui.click('载入示例')
+  assert.doesNotMatch(ui.d.querySelector('.work-form').textContent, /载入示例/)
+  await ui.fill('[aria-label="工作要求"]', '整理会议行动项')
+  await ui.fill('[aria-label="参考资料"]', '林夏负责周五确认时间。')
   const field = (css) => ui.d.querySelector('.work-form ' + css)
   const source = field('[aria-label="参考资料"]').value
   assert.ok(source)
@@ -72,7 +74,9 @@ test('M88 · 会议在首轮发言前可直接派工，切换不写入议题', a
   const ui = await office(t)
   await ui.click('经营工作台', 'nav button')
   await ui.click('智能会议', '.ws-menu button')
-  await ui.click('载入评审示例')
+  await ui.fill('[aria-label="会议名称"]', '活动评审')
+  await ui.fill('[aria-label="议题"]', '活动时间是否确定？')
+  await ui.fill('[aria-label="会前资料"]', '活动时间暂定周五，林夏负责核对。')
   ui.d.querySelector('.m16-consent input').click()
   await wait()
   await ui.click('召开会议')

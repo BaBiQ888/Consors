@@ -30,7 +30,7 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         </p>
         <p>
           <UsersRound />
-          点「目标派工」，写目标或载入示例。确认人选后派工，验收团队简报后可保存个人经验。
+          点「目标派工」，写下目标。确认人选后派工，验收团队简报后可保存个人经验。
         </p>
         <p>
           <FileText />
@@ -47,8 +47,7 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         </p>
         <p>
           <MousePointer2 />
-          点击员工，选择“私聊交付”。用示例或自己的文字，确认授权后发送，打开交付稿编辑或下载。演示任务保留
-          45 秒流程。
+          点击员工，选择“私聊交付”。填入工作要求和资料，确认授权后发送，打开交付稿编辑或下载。
         </p>
         <p>
           <Move />
@@ -74,8 +73,8 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
       </div>
       <p className="description">
         {duty
-          ? 'M10 · 私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
-          : 'M10 · 当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
+          ? '私聊、会议发言、出稿与返工由本机后台执行。确认接单后可关页，保持服务运行。打开秘书简报核对预算和结果。'
+          : '当前为双击版，离线执行。需要关页工作和秘书简报时，在项目目录运行 npm start 打开本机服务。'}
       </p>
       <button className="primary wide" onClick={close}>
         回到办公室

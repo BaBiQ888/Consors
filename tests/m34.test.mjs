@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
@@ -374,8 +375,10 @@ test('M34 · candidate title does not echo task instructions, personnel switch c
   await until(() => !button('确认保存记忆'))
   assert.ok(!d.body.textContent.includes('交付必须先检查来源。'))
   assert.equal(w.c.m34, undefined)
-  await click('写一条记忆', () => !!button('载入示例'))
-  await click('载入示例', () => d.querySelector('textarea').value.includes('币种'))
+  await click('写一条记忆', () => !!d.querySelector('.m34-editor textarea'))
+  assert.ok(!button('载入示例'))
+  await fillField(d.querySelector('.m34-editor input[placeholder]'), '竞品调研的价格对比')
+  await fillField(d.querySelector('.m34-editor textarea'), '对比套餐时标明币种、计费周期、来源和核对日期。')
   d.querySelector('input[type=checkbox]').click()
   await click('确认保存记忆', () => !!w.c.m34)
   assert.equal(w.c.m34.entries[0].scope, 'personal')

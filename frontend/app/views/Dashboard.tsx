@@ -24,14 +24,10 @@ export function Dashboard({
   duty,
   dutyError,
   enterProject,
-  expansion,
   featured,
   go,
-  growth,
-  hasGrowth,
   hire,
   interaction,
-  loadingDemo,
   mission,
   note,
   now,
@@ -52,14 +48,10 @@ export function Dashboard({
   | 'duty'
   | 'dutyError'
   | 'enterProject'
-  | 'expansion'
   | 'featured'
   | 'go'
-  | 'growth'
-  | 'hasGrowth'
   | 'hire'
   | 'interaction'
-  | 'loadingDemo'
   | 'mission'
   | 'note'
   | 'now'
@@ -166,12 +158,8 @@ export function Dashboard({
                 <Building2 size={15} />
                 楼层
               </button>
-              <button
-                type="button"
-                onClick={growth ? () => operate(23) : expansion}
-                disabled={loadingDemo}
-              >
-                {growth ? '协作订单' : hasGrowth ? '回到示例' : '成长示例'}
+              <button type="button" onClick={() => operate(23)}>
+                协作订单
                 <ChevronRight size={13} />
               </button>
             </div>

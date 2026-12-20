@@ -281,7 +281,7 @@ async function page(t, service, seed) {
     }
   }
   w.render(seed)
-  await until(() => btn('载入市集示例'))
+  await until(() => btn('交付正文'))
   return { w, d, requests, downloads, get, btn, until, press }
 }
 test('M58 · offline UI reads Office, downloads, and sends the text to M60 with a trace', async (t) => {
@@ -316,8 +316,8 @@ test('M58 · offline UI reads Office, downloads, and sends the text to M60 with 
 })
 test('M58 · service UI cancels changed previews, checks application consent, then reopens a saved file', async (t) => {
   const { service, calls } = await setup(t)
-  const { w, btn, requests, press, until, get } = await page(t, service)
-  await press('载入市集示例', '预览交付', '预览写入')
+  const { w, btn, requests, press, until, get } = await page(t, service, sample)
+  await press('预览交付', '预览写入')
   assert.ok(btn('确认写入').disabled)
   await press('授权本次写入')
   const input = btn('交付正文')

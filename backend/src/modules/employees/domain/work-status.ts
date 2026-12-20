@@ -79,7 +79,7 @@ export function displayStatus(task: WorkTask) {
 }
 const harness: Record<string, Status> = {
   ...common,
-  thinking: ['running', '选择下一步', '', '等待本轮决定'],
+  thinking: ['running', '选择下一步', '', '等待员工决定下一步'],
   running: ['running', '执行工具中', '', '等待工具结果'],
   waiting: ['waiting', '等待协作', '正在等待同事回信', '到员工后台查看分工与回复'],
   listening: ['waiting', '等待新证据', '员工已暂停本项工作', '到员工后台查看期限并补充证据'],

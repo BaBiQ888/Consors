@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
-  BookOpen,
   CalendarClock,
   Check,
   Copy,
@@ -24,7 +23,6 @@ import {
 import {
   blank63,
   draft63,
-  example63,
   localTime63,
   locked63,
   nextStep63,
@@ -108,7 +106,7 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
   const [limit, setLimit] = useState(3)
   const [dirty, mark] = useState(!!seed)
   const [problem, warn] = useState('')
-  const [pending, ask] = useState<'remove' | 'example' | 'reset'>()
+  const [pending, ask] = useState<'remove' | 'reset'>()
   const locked = !!base && locked63(base)
   const changed = !!base && (base.id !== current?.id || base.rev !== current.rev)
   const selected = plan.steps.find((s) => s.id === selection) ?? plan.steps[0]
@@ -168,7 +166,6 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
     replace({ ...draft63(plan), title: title + suffix, due: blank63(c).due })
   }
   function confirm() {
-    if (pending === 'example') replace(example63(c))
     if (pending === 'reset' && base) replace(draft63(base), base)
     if (pending === 'remove') {
       const steps = withoutStep63(plan.steps, selected.id)
@@ -218,13 +215,6 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
                     ? '新项目 · 另存'
                     : '新项目'}
           </span>
-          <button
-            className="ws-btn m63-push"
-            onClick={() => (dirty ? ask('example') : replace(example63(c)))}
-          >
-            <BookOpen size={15} />
-            载入读书会示例
-          </button>
           {base && isSaved && (
             <button className="ws-btn" onClick={copy}>
               <Copy size={15} />
@@ -246,11 +236,7 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
           <Confirmation
             confirm={confirm}
             cancel={() => ask(undefined)}
-            text={
-              pending === 'example'
-                ? '载入示例会放弃当前未保存的修改。'
-                : '恢复上次保存的排期，放弃当前修改。'
-            }
+            text="恢复上次保存的排期，放弃当前修改。"
           />
         )}
         <div className="m63-top">

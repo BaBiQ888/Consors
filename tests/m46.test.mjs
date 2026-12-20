@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
@@ -236,7 +237,7 @@ test('M46 · actual M43 Pi plan changes only on opt-in, checks live consent and 
   assert.ok(result.body.includes('原文行号索引'))
 })
 
-test('M46 · interactive rehearsal resets consent, hands only a fresh sample to M43 and leaves a content-free trace', async (t) => {
+test('M46 · interactive rehearsal resets consent, opens M43 with no prefilled data and leaves a content-free trace', async (t) => {
   const js = await build({
     stdin: {
       loader: 'tsx',
@@ -249,14 +250,13 @@ test('M46 · interactive rehearsal resets consent, hands only a fresh sample to 
     import {readTrace} from './frontend/modules/quality/application/trace'
     function Demo(){
       const [c,save]=useState(window.company)
-      const [seed,transfer]=useState()
+      const [planning,open]=useState(false)
       window.events=()=>readTrace(c.id)
-      const props={c,seed,canWrite:()=>true,share:(id,name,text,goal,workspaceRef,parentRun)=>{
+      const props={c,navigate:id=>{window.target=id;open(true)},canWrite:()=>true,share:(id,name,text,goal,workspaceRef,parentRun)=>{
         window.target=id
         window.transfer={name,text,goal,parentRun}
-        transfer(window.transfer)
       },mutate:fn=>{const next=structuredClone(c);fn(next);save(next);window.company=next;return true}}
-      return seed?<Plan {...props}/>:<Evolve {...props}/>
+      return planning?<Plan {...props}/>:<Evolve {...props}/>
     }
     createRoot(document.querySelector('main')).render(<Demo/>)
    `,
@@ -305,10 +305,17 @@ test('M46 · interactive rehearsal resets consent, hands only a fresh sample to 
     b.click()
     await wait(18)
   }
-  await until(() => btn('载入反馈示例'))
-  await click('载入反馈示例')
+  await until(() => box('改进反馈'))
+  assert.equal(btn('载入反馈示例'), undefined)
+  const selectFeedback = async () => {
+    await fillField(box('改进反馈'), '下次列出负责人和期限，补查风险，并且标明原文行号。')
+    const items = d.querySelectorAll('.m46-signal input')
+    assert.equal(items.length, 3)
+    for (const input of items) await click(input)
+  }
+  await selectFeedback()
   await click('预演改进')
-  assert.match(box('方案对比').textContent, /6 \/ 6/)
+  assert.match(box('方案对比').textContent, /列出行动分工、补查待确认风险、附原文行号索引/)
   assert.ok(btn('启用新版本').disabled)
   await click(box('确认启用改进'))
   await click(d.querySelector('.m46-signal input'))
@@ -318,7 +325,7 @@ test('M46 · interactive rehearsal resets consent, hands only a fresh sample to 
   await click(box('确认启用改进'))
   await click('启用新版本')
   assert.equal(w.company.m46.tracks[0].active, 1)
-  await click('载入反馈示例')
+  await selectFeedback()
   await click('预演改进')
   await click(box('确认启用改进'))
   await click('启用新版本')
@@ -328,13 +335,17 @@ test('M46 · interactive rehearsal resets consent, hands only a fresh sample to 
   assert.equal(w.company.m46.tracks[0].active, 1)
   await click('停用规则')
   await click('确认停用')
-  assert.equal(btn('用新任务验证'), undefined)
+  assert.equal(btn('打开自主规划'), undefined)
   await click('启用 V2')
   await click('确认切换版本')
-  await click('用新任务验证')
+  await click('打开自主规划')
   assert.equal(w.target, 43)
-  assert.equal(w.transfer.text, m.sample.text)
-  assert.ok(w.events().some((e) => e.run === w.transfer.parentRun && e.module === 46))
+  assert.equal(w.transfer, undefined)
+  assert.equal(box('规划原文').value, '')
+  assert.ok(w.events().some((e) => e.module === 46))
+  await fillField(box('CEO 目标'), m.sample.goal)
+  await fillField(box('规划资料名'), m.sample.name)
+  await fillField(box('规划原文'), m.sample.text)
   assert.equal(d.querySelectorAll('.m43-rules input').length, 3)
   for (const item of d.querySelectorAll('.m43-rules input')) {
     assert.equal(item.checked, false)
@@ -345,6 +356,6 @@ test('M46 · interactive rehearsal resets consent, hands only a fresh sample to 
   await click(box('授权本次计划'))
   await click('开始执行')
   await until(() => d.body.textContent.includes('## 原文行号索引'))
-  assert.ok(w.events().some((e) => e.module === 43 && e.parent === w.transfer.parentRun))
+  assert.ok(w.events().some((e) => e.module === 43))
   assert.doesNotMatch(JSON.stringify(w.events()), /春季|小林|消防检查|青禾/)
 })

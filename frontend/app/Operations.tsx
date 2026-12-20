@@ -22,7 +22,6 @@ export function Operations(props: WorkbenchProps) {
     dialog,
     active,
     selected,
-    user,
     change,
     leave,
     guard,
@@ -147,10 +146,10 @@ export function Operations(props: WorkbenchProps) {
               )}
 
               {selected.id === 0 ? (
-                <WorkbenchHome props={props} change={change} user={user} />
+                <WorkbenchHome props={props} change={change} />
               ) : (
                 <>
-                  <PanelExtras c={c} {...controller} />
+                  <PanelExtras {...controller} />
                   {harness ? (
                     <HarnessDesk key={c.id} module={active.id} {...context} />
                   ) : (

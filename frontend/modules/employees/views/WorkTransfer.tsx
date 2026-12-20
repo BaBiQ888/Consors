@@ -42,7 +42,7 @@ export function WorkTransfer({ c, owner, origin, goal, material, label, blocked 
             <p>{goal}</p>
           </div>
           <small>
-            请核对目标和资料中的隐私。草稿不继承授权，不改变原记录。派工前需重新确认成员、工具、模型和轮次。
+            请核对目标和资料中的隐私。草稿不继承授权，不改变原记录。派工前需重新确认成员、工具、模型及费用范围。
           </small>
           {issue ? (
             <p role="status">{issue}</p>

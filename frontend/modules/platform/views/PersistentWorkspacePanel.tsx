@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { recipeExample, columns } from '../../../../shared/domain/tools/recipe'
+import { columns } from '../../../../shared/domain/tools/recipe'
 import {
   artifacts,
   builtIn,
@@ -34,7 +34,6 @@ import {
 import {
   matchVersions,
   quota,
-  sampleNote,
   summaryName,
   task,
   type Command,
@@ -46,7 +45,7 @@ import {
 import { request, download, seedFile, starter, handoffGoal } from '../application/persistentWorkspace'
 import type { ModuleProps } from '../application/workspace'
 
-const example = { name: 'seats.csv', text: recipeExample }
+const emptyFile = { name: 'input.csv', text: '' }
 const notes: Record<Edit['action'], string> = {
   save: '保存文件',
   summarize: '汇总数字列',
@@ -71,7 +70,7 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
   const [newTitle, title] = useState('')
   const [creating, create] = useState(false)
   const [erase, confirmErase] = useState(false)
-  const [draft, edit] = useState<Draft>(example)
+  const [draft, edit] = useState<Draft>(emptyFile)
   const [incoming, origin] = useState(false)
   const [index, pick] = useState(-1)
   const [extra, add] = useState('')
@@ -143,7 +142,7 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
       title('')
       codeChanged(false)
       if (initial && seed) transfer()
-      else select(next.page.files[0] ?? (initial ? example : { name: 'input.csv', text: '' }))
+      else select(next.page.files[0] ?? emptyFile)
       if (run) {
         trace(c.id, { run, module: 50, step, start, end: Date.now(), status: 'done' })
         note(
@@ -195,7 +194,8 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
     send()
   }
   function modify(value: TextFile) {
-    edit({ ...value, kind: draft.kind })
+    // Renaming an incoming file preserves its origin only while the content is unchanged.
+    edit({ ...value, kind: draft.kind, run: value.text === draft.text ? link : undefined })
     origin(false)
     changed(true)
     pick(-1)
@@ -427,21 +427,11 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
                     ? '待存入的材料'
                     : chosen
                       ? '文件内容'
-                      : draft === example
-                        ? '开放日示例 · 未保存'
-                        : '编辑材料'}
+                      : '编辑材料'}
               </strong>
               <span className="ws-muted">
                 V{active.version} {dirty ? '· 有修改' : ''}
               </span>
-              {!old && (
-                <button
-                  className="ws-btn m50-end"
-                  onClick={() => guard('载入示例', () => select(example), false)}
-                >
-                  载入开放日表格
-                </button>
-              )}
               {!old && seed && !incoming && (
                 <button className="ws-btn" onClick={() => guard('取回材料', transfer, false)}>
                   取回转交材料
@@ -535,15 +525,6 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
               <div className="ws-stack m50-transfer">
                 <div className="ws-row">
                   <strong>交给下一单</strong>
-                  {chosen.name === summaryName && (
-                    <button
-                      className="ws-btn m50-end"
-                      disabled={!!extra}
-                      onClick={() => add(sampleNote)}
-                    >
-                      补入示例说明
-                    </button>
-                  )}
                 </div>
                 <textarea
                   aria-label="补充交接说明"
@@ -768,14 +749,16 @@ function Program({ view, hosted, company, blocked, lock, mark, ensure, commit }:
       </summary>
       <div className="ws-stack">
         <p className="ws-muted">
-          每次用独立的无网络容器执行。只带入勾选的文件和依赖，运行后手动保存产物。默认程序统计文件大小，可直接改写。当前工作区保存一份程序及其依赖版本。
+          每次用独立的无网络容器执行。只带入勾选的文件和依赖，运行后手动保存产物。当前工作区保存一份程序及其依赖版本。
         </p>
         <fieldset className="ws-stack" disabled={busy || blocked || !!ticket}>
           <div className="ws-row">
             <select
               aria-label="工作区语言"
               value={script.language}
-              onChange={(e) => change(starter(e.target.value as Language, script.inputs))}
+              onChange={(e) =>
+                change({ ...starter(e.target.value as Language, script.inputs), code: script.code })
+              }
             >
               {Object.entries(languages).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -783,7 +766,7 @@ function Program({ view, hosted, company, blocked, lock, mark, ensure, commit }:
                 </option>
               ))}
             </select>
-            <small>切换语言将载入对应示例。</small>
+            <small>切换语言时会保留当前代码，请核对依赖和语法。</small>
             {hosted && (
               <button className="ws-btn" onClick={() => run('status')}>
                 检查工作区环境
@@ -851,11 +834,15 @@ function Program({ view, hosted, company, blocked, lock, mark, ensure, commit }:
             />
           </label>
           <div className="ws-row">
-            <button className="ws-btn" onClick={() => commit({ action: 'program', script })}>
+            <button
+              className="ws-btn"
+              disabled={!script.code.trim()}
+              onClick={() => commit({ action: 'program', script })}
+            >
               保存运行配置
             </button>
             {hosted ? (
-              <button className="ws-primary" onClick={() => run('preview')}>
+              <button className="ws-primary" disabled={!script.code.trim()} onClick={() => run('preview')}>
                 预览工作区运行
               </button>
             ) : (
@@ -872,7 +859,7 @@ function Program({ view, hosted, company, blocked, lock, mark, ensure, commit }:
           <div className="ws-stack m50-confirm">
             <strong>
               <ShieldCheck size={16} />
-              核对本轮 · V{page.version}
+              核对运行配置 · V{page.version}
             </strong>
             <span>
               {ticket.image} · {ticket.imageId}

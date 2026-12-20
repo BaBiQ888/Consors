@@ -9,7 +9,6 @@ import { type Layout } from './useLayout'
 import { type Companies } from './useCompanies'
 
 export function useForms({
-  assignTo,
   c,
   close,
   data,
@@ -27,12 +26,10 @@ export function useForms({
   staffPage,
   switchTo,
   task,
-  taskPage,
   template,
   toast,
 }: Pick<
   Session & Navigation & Assignments & Layout & Companies,
-  | 'assignTo'
   | 'c'
   | 'close'
   | 'data'
@@ -50,7 +47,6 @@ export function useForms({
   | 'staffPage'
   | 'switchTo'
   | 'task'
-  | 'taskPage'
   | 'template'
   | 'toast'
 >) {
@@ -88,7 +84,7 @@ export function useForms({
 
     commitOfficeCommand(
       mutate,
-      (team) => applyOfficeCommand(team, { modal, val, employee, task, selected, assignTo, look }),
+      (team) => applyOfficeCommand(team, { modal, val, employee, task, selected, look }),
       (result) => {
         switch (result.kind) {
           case 'team':
@@ -97,10 +93,6 @@ export function useForms({
             break
           case 'projects':
             go('projects')
-            break
-          case 'task':
-            taskPage(result.id)
-            toast('已派发演示任务')
             break
           case 'staff':
             resetLayout()

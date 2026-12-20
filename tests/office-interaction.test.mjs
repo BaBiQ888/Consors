@@ -78,15 +78,18 @@ test('办公室 · 拖员工邀请同事，拒绝自身和取消手势，允许�
   assert.equal(ui.company().tasks.length, 0)
 })
 
-test('工作台 · 默认收起目录和示例，搜索编号或名称，原自主经营独立可达，点头像回办公室', async (t) => {
+test('工作台 · 默认收起目录，无示例或编号，按名称搜索，原自主经营独立可达，点头像回办公室', async (t) => {
   const ui = await run(t)
   await ui.click('经营工作台')
   const dir = ui.d.querySelector('.ws-directory')
   assert.equal(dir.open, false)
-  assert.equal(ui.d.querySelector('.ws-overview .office-more').open, false)
+  assert.equal(ui.d.querySelector('.ws-overview .office-more'), null)
+  assert.doesNotMatch(ui.d.querySelector('main').textContent, /示例与使用指南|创建示例公司|演示任务|载入示例|\bM\d+\b/)
   assert.equal(ui.all('.ws-menu > button').length, 5)
   dir.querySelector('summary').click()
   await type(ui, '.ws-directory input', 'm12')
+  assert.equal(ui.all('.ws-directory button').length, 0)
+  await type(ui, '.ws-directory input', '自主经营')
   assert.equal(ui.all('.ws-directory button').length, 1)
   await ui.click('自主经营', '.ws-directory button')
   assert.equal(ui.d.querySelector('.ws-overview'), null)

@@ -20,9 +20,9 @@ import {
 } from 'lucide-react'
 import type { Company, Task } from '../../../../shared/domain/office/model'
 import { uid } from '../../../../shared/domain/office/journal'
-import { sampleText, validateSource, limit } from '../../../../shared/domain/platform/work'
+import { validateSource, limit } from '../../../../shared/domain/platform/work'
 import { library, type Document } from '../../../../shared/domain/knowledge/audit'
-import { allSkills, available, infer, match, missionExample, recommend } from '../../../../shared/domain/employees/plan'
+import { allSkills, available, infer, match, recommend } from '../../../../shared/domain/employees/plan'
 import {
   member,
   methods,
@@ -227,17 +227,6 @@ export function MissionForm({
     <div className="mission-inputs">
       <div className="line">
         <h3>要交付什么？</h3>
-        <button
-          className="link"
-          disabled={loading}
-          type="button"
-          onClick={() => {
-            propose(missionExample)
-            source({ name: '选题会记录.md', text: sampleText })
-          }}
-        >
-          载入示例 <ArrowRight size={15} />
-        </button>
       </div>
       {supervised && retry && <small>上次授权已结束，请重新提供完整资料并核对人选。</small>}
       {suggestion && <small>已采用员工建议。原授权已结束，请重新选择资料并核对人选。</small>}
@@ -491,7 +480,7 @@ export function PlanReceipt({ t }: { t: Task }) {
               {m.dept} · {personalities[m.persona].name}
               {m.method ? ' · ' + methods[m.method] : ''}
             </p>
-            <pre>{r?.body || '本轮未交付该部分。'}</pre>
+            <pre>{r?.body || '这部分尚未交付。'}</pre>
           </details>
         )
       })}

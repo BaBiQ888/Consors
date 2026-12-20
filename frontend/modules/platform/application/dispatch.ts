@@ -98,7 +98,7 @@ export function send(
           beginEmployeeTurn(c, owner, kind)
           started = true
         })
-        if (!started) throw Error('本轮授权已失效。')
+        if (!started) throw Error('本次授权已失效。')
         return run()
       }),
     generate: example ? undefined : invoke,

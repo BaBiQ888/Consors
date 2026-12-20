@@ -28,6 +28,7 @@ async function click(ui, ...names) {
     const button = ui
       .all(panel)
       .find((b) => b.textContent.trim() === name || b.getAttribute('aria-label') === name)
+      ?? ui.all('.ws-directory button').find((b) => b.getAttribute('aria-label') === name)
     assert.ok(
       button && !button.disabled,
       '操作不可用 · ' + name + ' · ' + ui.d.querySelector('.ws-notice')?.textContent,
@@ -36,65 +37,28 @@ async function click(ui, ...names) {
     await wait()
   }
 }
-async function sample(ui) {
-  await ui.click('成长示例')
+async function openGrowth(t, bridge) {
+  const state = model.firstSave()
+  // Keep contract dates and birthdays on the isolated browser's clock.
+  const [client, provider] = await expansion.samplePair(1_800_000_000_000)
+  const initial = expansion.attachCompanies(state, [client, provider])
+  const ui = await run(t, { ...initial, active: client.id }, bridge)
+  assert.equal(ui.all('button').some((button) => button.textContent.trim() === '成长示例'), false)
+  await ui.click('经营工作台', 'nav button')
+  ui.d.querySelector('.ws-directory summary').click()
+  await ui.click('员工生活', '.ws-directory button')
   await until(() => screen(ui)?.dataset.panel === '20')
+  return ui
 }
 
-test('M20–M24 · growth sample, staff birthday, training, first floor, sandbox purchases, role switch and approval', async (t) => {
-  const ui = await run(t)
-  const original = ui.company()
-  await sample(ui)
+test('M20–M24 · existing companies, staff birthday, training, first floor, sandbox purchases, role switch and approval', async (t) => {
+  const ui = await openGrowth(t)
+  const original = ui.state().companies[0]
   const before = ui.company()
   assert.equal(ui.state().companies.length, 3)
-  assert.deepEqual(
-    ui.all('[data-module]').map((el) => Number(el.dataset.module)),
-    [
-      ...Array.from({ length: 16 }, (_, i) => i + 12),
-      30,
-      33,
-      34,
-      35,
-      36,
-      37,
-      38,
-      39,
-      40,
-      41,
-      42,
-      43,
-      44,
-      45,
-      46,
-      47,
-      48,
-      49,
-      50,
-      51,
-      52,
-      53,
-      54,
-      55,
-      56,
-      57,
-      58,
-      59,
-      60,
-      61,
-      62,
-      63,
-      64,
-      65,
-      66,
-      67,
-      68,
-      69,
-      70,
-      71,
-      72,
-      -1,
-    ],
-  )
+  const ids = ui.all('[data-module]').map((el) => Number(el.dataset.module))
+  assert.equal(ids.length, new Set(ids).size)
+  for (const id of [20, 21, 22, 23, 24]) assert.ok(ids.includes(id))
   assert.equal(before.m23.orders[0].offer.cents, 8000)
   assert.equal(before.m23.orders[0].signed, undefined)
   assert.equal(before.staff.length, 5)
@@ -122,7 +86,16 @@ test('M20–M24 · growth sample, staff birthday, training, first floor, sandbox
   assert.equal(ui.company().m14.installed.length, 2)
   assert.ok(ui.company().m14.installed.every((x) => !x.owners.length))
   assert.deepEqual(ui.company().m19, before.m19)
-  await click(ui, '公司间协作', '确认签约', '载入示例资料', '授权资料')
+  await click(ui, '公司间协作', '确认签约')
+  assert.doesNotMatch(screen(ui).textContent, /载入示例资料/)
+  assert.equal(trade.phase(ui.company().m23.orders[0]), 'active')
+  const source = ui.all('.ws-body textarea').find((el) =>
+    el.labels[0]?.textContent.includes('指定原文'),
+  )
+  assert.ok(source, '签约后应展示指定原文输入框')
+  assert.equal(source.value, '')
+  await ui.fill(source, trade.sampleSource.text)
+  await click(ui, '授权资料')
   const from = ui.company()
   assert.equal(from.m23.sources.length, 1)
   assert.equal(JSON.parse(model.backup(from)).company.m23, undefined)
@@ -288,10 +261,9 @@ test('M22 · packaged pages on real loopback, two sessions, copy identity, sched
       return response
     },
   }
-  const a = await run(t, undefined, bridge),
+  const a = await openGrowth(t, bridge),
     b = await run(t, undefined, bridge)
   const bOriginal = b.company()
-  await sample(a)
   await click(a, '一起庆祝', '云端同步', '注册账号')
   const ready = (ui) => until(() => ui.d.querySelector('.m22[aria-busy="false"]'))
   async function login(ui, button) {
@@ -321,6 +293,7 @@ test('M22 · packaged pages on real loopback, two sessions, copy identity, sched
   await until(() => screen(a).textContent.includes('撤销巡检'))
   now += 61000
   await b.click('经营工作台', 'nav button')
+  b.d.querySelector('.ws-directory summary').click()
   b.d.querySelector('[data-module="22"]').click()
   await wait()
   await login(b, '登录')

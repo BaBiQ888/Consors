@@ -157,7 +157,7 @@ const failures = {
   interrupted: '服务中断或超时，请先检查回执。',
   length: '模型输入或输出超限，请精简资料。',
   invalid: '返回内容或工具参数不符合要求。',
-  execution: '本轮未交付，请核对员工权限、资料及服务回执。',
+  execution: '工作未交付，请核对员工权限、资料及服务回执。',
   cancelled: '请求发出后已停止，请核对用量。',
 }
 // Never echo server diagnostics. Match only failure text, never a needsInput

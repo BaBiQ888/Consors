@@ -9,7 +9,6 @@ export function ProjectDialog({
   clearError,
   close,
   createProject,
-  demoCompare,
   duty,
   error,
   launch,
@@ -25,7 +24,6 @@ export function ProjectDialog({
   | 'clearError'
   | 'close'
   | 'createProject'
-  | 'demoCompare'
   | 'duty'
   | 'error'
   | 'launch'
@@ -53,7 +51,6 @@ export function ProjectDialog({
         project && (
           <ProjectFiles
             key={project.id}
-            compare={demoCompare}
             c={c}
             p={project}
             change={updateProject}

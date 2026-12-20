@@ -1,3 +1,4 @@
+import { historicalOrder } from './desk-order-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -118,7 +119,7 @@ async function desk(t, fixture) {
     }))
   }
   await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
+  await ui.click('自主派工', '.ws-menu button')
   const field = (name) => ui.d.querySelector('.hr-panel [aria-label="' + name + '"]')
   const press = (name) => ui.click(name, '.hr-panel button')
   const toggle = async (name) => {
@@ -133,7 +134,7 @@ async function desk(t, fixture) {
     )
     await wait()
   }
-  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+  await until(() => field('授权本工作单'))
   return {
     ui,
     press,
@@ -142,15 +143,17 @@ async function desk(t, fixture) {
     set,
     people,
     commands: (op) => calls.filter((d) => d.op === op),
+    harness,
   }
 }
 
 test('M75 本地演练从本人子单归纳经验，偏好仅生成草稿，遗忘需再次确认', async (t) => {
-  const { ui, press, field, toggle, set, commands } = await desk(t)
-  await toggle('授权本工作单')
-  await press('授权并派工')
+  const { ui, press, field, toggle, set, commands, harness } = await desk(t)
+  const order = await historicalOrder(harness, client, ui.company())
+  await press('进入员工后台')
+  await press('刷新进度')
   await until(() => ui.d.querySelector('.hr-result'))
-  const [order] = commands('submit')
+  assert.equal(commands('submit').length, 0)
   assert.equal(order.experience, undefined)
   await press('进入员工会话')
   ui.all('.hr-people button')[1].click()
@@ -273,7 +276,8 @@ test('M75 员工模型逐人按需选择，换人撤销确认，派工只发标�
     assert.equal(field(label(i)).value, '')
     await set(label(i), 'entry' + i)
   }
-  await press('员工模型')
+  await set('工作目标', '对比版本')
+  await toggle('允许' + people[1].name + '参与')
   await until(() => !field('授权本工作单').disabled)
   assert.equal(commands('experience').length, 0)
   await toggle('授权本工作单')
@@ -306,7 +310,8 @@ test('M75 员工模型逐人按需选择，换人撤销确认，派工只发标�
   )
   assert.match(ui.d.querySelector('.hr-events').textContent, /查阅个人经验 · recall_experience/)
   await press('进入自主派工')
-  await press('本地演练')
+  await set('工作目标', '独立核对其他稿件')
+  await until(() => !field('授权本工作单').disabled)
   await toggle('授权本工作单')
   await press('授权并派工')
   await until(() => commands('submit').length === 2)

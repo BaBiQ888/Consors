@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, ListFilter, LocateFixed } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { trialInput } from '../../../application/pipeline'
 import {
   candidates53,
   createCache53,
@@ -122,15 +121,6 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
       <section className="ws-stack ws-card">
         <div className="m53-title ws-row">
           <h3>压缩材料</h3>
-          <button
-            className="ws-btn"
-            onClick={() => {
-              edit(trialInput)
-              setBudget(String(defaultBudget53))
-            }}
-          >
-            载入售后示例
-          </button>
         </div>
         <p className="ws-muted">
           按任务目标挑选原句，保留原文顺序。本页只在本机处理，核对后再转交。

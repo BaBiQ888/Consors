@@ -160,7 +160,7 @@ function NewSchedule({
               time +
               ' · 最多 ' +
               count +
-              ' 次（含试跑） · 创建后 7 天过期。每次均可能计费。编号 ' +
+              ' 次（含手动执行） · 创建后 7 天过期。每次均可能计费。编号 ' +
               id,
             submit,
           }}
@@ -212,7 +212,7 @@ function Plan({
         <strong>{phase}</strong>
       </div>
       <p>
-        {employee?.name || '员工不可用'} · 每天 {plan.time} · 每单最多 {plan.limit} 轮 · 剩余{' '}
+        {employee?.name || '员工不可用'} · 每天 {plan.time} · 剩余{' '}
         {plan.remaining} / {plan.count} 次 · {stamp(plan.expires)} 过期
       </p>
       <small>
@@ -227,7 +227,7 @@ function Plan({
       <div className="ws-row">
         {!paused && available && (
           <button className="ws-btn" disabled={busy} onClick={() => ask('preview')}>
-            试跑自主计划
+            立即执行自主计划
           </button>
         )}
         {(!paused || available) && (
@@ -255,7 +255,7 @@ function Plan({
             disabled={busy || (confirm === 'preview' && (!available || paused))}
             onClick={() => act(confirm)}
           >
-            {confirm === 'preview' ? '确认试跑一次' : '确认撤销计划'}
+            {confirm === 'preview' ? '确认执行一次' : '确认撤销计划'}
           </button>
           <button className="ws-btn" disabled={busy} onClick={() => ask(undefined)}>
             取消
@@ -302,7 +302,7 @@ export function AutonomousSchedules({ c, duty, notify, mutate, openBudget, canWr
       // acknowledging the order. Refresh once without replaying the command.
       if (command.action === 'schedule' && command.operation === 'preview') {
         if (!(await duty.request(c.id, { action: 'sync' }))) {
-          warn('已提交试跑，暂时无法读取最新状态。请刷新自主计划并核对工作单。')
+          warn('已提交执行请求，暂时无法读取最新状态。请刷新自主计划并核对工作单。')
           return
         }
       }

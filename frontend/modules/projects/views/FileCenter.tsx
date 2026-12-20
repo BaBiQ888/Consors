@@ -1,6 +1,5 @@
 import { staffRecord } from '../../../../shared/domain/office/journal'
 import { participants } from '../../../../shared/domain/office/people'
-import { demoName } from '../../../demos/demo'
 import { useState } from 'react'
 import { ChevronRight, Files, FileText } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
@@ -11,14 +10,8 @@ export function FileCenter({
   c,
   open,
   privateFile,
-  demo,
-  demoExists,
-  loading,
 }: {
   c: Company
-  demo: () => void
-  demoExists: boolean
-  loading: boolean
   open: (id: string) => void
   privateFile: (id: string) => void
 }) {
@@ -124,19 +117,6 @@ export function FileCenter({
           <ChevronRight size={15} />
         </button>
       ))}
-      {c.name !== demoName && (
-        <div className="demo-review">
-          <button className="link" disabled={loading} onClick={demo}>
-            {demoExists ? '返回审阅示例' : loading ? '载入中…' : '载入审阅示例'}{' '}
-            <ChevronRight size={14} />
-          </button>
-          <small>
-            {demoExists
-              ? '进入已创建的示例公司。'
-              : '创建独立的四人工作室，体验两轮返工、按版验收和偏好复用。'}
-          </small>
-        </div>
-      )}
     </section>
   )
 }

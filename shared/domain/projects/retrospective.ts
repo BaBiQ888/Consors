@@ -208,7 +208,7 @@ function taskReplay(c: Company, t: Task): Replay {
     label: '提交交付',
     actor: owner,
     source: '交付回执',
-    detail: w.name + ' · 第 ' + t.round + ' 轮',
+    detail: w.name,
     body: w.body,
   })
   const link = c.m27?.links.find((l) => l.task === t.id)

@@ -73,7 +73,7 @@ async function desk(t, tasks) {
     },
   })
   await ui.click('经营工作台', 'nav button')
-  await ui.click('查看后台工作单', '.hr-intro button')
+  await ui.click('员工后台', '.ws-menu button')
   for (let i = 0; i < 100 && !ui.d.querySelector('.hr-invites'); i++) await wait()
   assert.ok(ui.d.querySelector('.hr-invites'), '未看到协作邀请')
   return { ui, commands }

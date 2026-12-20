@@ -20,11 +20,9 @@ import {
   artifacts,
   builtIn,
   bytes,
-  example,
   firstFile,
   fromSeed,
   importName,
-  initial,
   issue,
   languages,
   runtime,
@@ -52,7 +50,6 @@ const progress = {
   run: '隔离运行',
   import: '读取文本副本',
 }
-const store = { python: example('python'), javascript: example('javascript') }
 
 export default function M44Panel(props: ModuleProps) {
   return <Runtime key={props.c.id} {...props} />
@@ -60,12 +57,13 @@ export default function M44Panel(props: ModuleProps) {
 
 function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
   const [language, choose] = useState<Language>('python')
-  const [drafts, edit] = useState(() => ({
-    python: fromSeed('python', seed),
-    javascript: fromSeed('javascript', seed),
+  const [drafts, edit] = useState<Record<Language, Program>>(() => ({
+    python: seed ? fromSeed('python', seed) : { code: '', packages: [] },
+    javascript: seed ? fromSeed('javascript', seed) : { code: '', packages: [] },
   }))
-  const [files, setFiles] = useState<TextFile[]>(() => [firstFile(seed)])
-  const [source, origin] = useState(seed)
+  const [files, setFiles] = useState<TextFile[]>(() => [
+    seed ? firstFile(seed) : { name: 'input.txt', text: '' },
+  ])
   const [index, pick] = useState(0)
   const [env, status] = useState<Environment>()
   const [ticket, show] = useState<Preview>()
@@ -75,7 +73,6 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
   const [problem, warn] = useState('')
   const [info, note] = useState('')
   const [busy, wait] = useState<Action>()
-  const [reset, confirm] = useState(false)
   const [runId, selectRun] = useState('')
   const active = useRef<AbortController | null>(null)
   const footer = useRef<HTMLElement>(null)
@@ -124,7 +121,6 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
     view(0)
     warn('')
     note('')
-    confirm(false)
     selectRun('')
   }
   function change(fields: Partial<Program>) {
@@ -134,17 +130,6 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
   function changeFile(fields: Partial<TextFile>) {
     clear()
     setFiles(files.map((f, i) => (i === index ? { ...f, ...fields } : f)))
-  }
-  function reload() {
-    if (!reset) {
-      confirm(true)
-      return
-    }
-    clear()
-    origin(undefined)
-    edit(store)
-    setFiles([initial])
-    pick(0)
   }
   function stop() {
     active.current?.abort()
@@ -162,7 +147,6 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
     if (action === 'status') {
       warn('')
       note('')
-      confirm(false)
     } else clear()
     wait(action)
     const run = uid()
@@ -220,8 +204,8 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
         show(p)
       } else if (running && ticket && consent) {
         if (ticket.expires <= Date.now()) throw Error('预览已过期，请重新核对。')
-        if (source && job.files.some((f) => f.text === source.text))
-          linkTrace(c.id, run, source.parentRun)
+        if (seed && job.files.some((f) => f.text === seed.text))
+          linkTrace(c.id, run, seed.parentRun)
         selectRun(run)
         id = trace(c.id, { run, module: 44, step, start: begin, status: 'running' })
         const value = await runtime<Outcome>(
@@ -338,14 +322,6 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
               {languages[l]}
             </button>
           ))}
-          <button className="ws-btn m44-right" disabled={locked} onClick={reload}>
-            {reset ? '确认覆盖两种程序和输入' : '载入费用示例'}
-          </button>
-          {reset && (
-            <button className="ws-btn" onClick={() => confirm(false)}>
-              取消
-            </button>
-          )}
         </div>
       </section>
       <div className="m44-editors">
@@ -356,7 +332,7 @@ function Runtime({ c, canWrite, seed, share, navigate }: ModuleProps) {
               {files.length}/4 · {files.reduce((n, f) => n + bytes(f.text), 0)} B
             </small>
           </div>
-          {source && <small>转交来源 · {source.name}</small>}
+          {seed && <small>转交来源 · {seed.name}</small>}
           <div className="ws-row m44-files">
             {files.map((f, i) => (
               <button

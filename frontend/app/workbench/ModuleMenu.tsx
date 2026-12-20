@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { LayoutDashboard } from 'lucide-react'
-import { badge, modules, type ModuleEntry } from './registry'
+import { modules, type ModuleEntry } from './registry'
 
 const pinned = [76, 42, 33, 14]
 const common = pinned.map((id) => modules.find((m) => m.id === id)!)
@@ -10,7 +10,7 @@ export function ModuleMenu({ current, change }: { current: number; change: (id: 
   const [query, search] = useState('')
   const term = query.trim().toLowerCase()
   const matches = (m: ModuleEntry) =>
-    m.name.toLowerCase().includes(term) || badge(m.id).toLowerCase().includes(term)
+    m.name.toLowerCase().includes(term)
   function item({ id, name, Icon }: ModuleEntry) {
     return (
       <button
@@ -36,7 +36,7 @@ export function ModuleMenu({ current, change }: { current: number; change: (id: 
         <summary>全部功能</summary>
         <input
           type="search"
-          placeholder="搜索功能或编号"
+          placeholder="搜索功能名称"
           aria-label="搜索工作台功能"
           value={query}
           onChange={(ev) => search(ev.target.value)}

@@ -1,20 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  Activity,
-  ArrowUpRight,
-  Download,
-  FlaskConical,
-  RefreshCw,
-  Search,
-  Trash2,
-} from 'lucide-react'
+import { Activity, ArrowUpRight, Download, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { money } from '../../../../shared/domain/organization/finance'
 import { clearTrace, readTrace, relatedRuns, tracePersistent } from '../application/trace'
 import {
   chains,
   defaults,
   duration,
-  example,
   measure,
   modules,
   phases47,
@@ -28,11 +19,11 @@ import type { ModuleProps } from '../../platform/application/workspace'
 
 const absolute = (at: number) => new Date(at).toLocaleString('zh-CN', { hour12: false })
 const count = (n: number) => n.toLocaleString('zh-CN')
-function exportReport(rows: Chain[], demo: boolean) {
-  const url = URL.createObjectURL(new Blob([safeReport(rows, demo)], { type: 'application/json' }))
+function exportReport(rows: Chain[]) {
+  const url = URL.createObjectURL(new Blob([safeReport(rows)], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = '执行观测-' + (demo ? '演练-' : '') + new Date().toISOString().slice(0, 10) + '.json'
+  a.download = '执行观测-' + new Date().toISOString().slice(0, 10) + '.json'
   try {
     a.click()
   } finally {
@@ -86,16 +77,11 @@ function Status({ state }: { state: Chain['state'] }) {
 }
 const totalTime = (row: Chain) => (row.end == null ? null : row.end - row.start)
 const suffix = (id: string) => id.slice(-7)
-function Detail({ row, demo, props }: { row: Chain; demo: boolean; props: ModuleProps }) {
+function Detail({ row, props }: { row: Chain; props: ModuleProps }) {
   const { source } = row
   const totals = measure([row])
   const names = new Map(
-    demo
-      ? [
-          ['lead', '主管'],
-          ['editor', '编辑'],
-        ]
-      : [...props.c.staff, ...(props.c.m17?.departed ?? [])].map((s) => [s.id, s.name]),
+    [...props.c.staff, ...(props.c.m17?.departed ?? [])].map((s) => [s.id, s.name]),
   )
   const span = Math.max(row.last - row.start, 1)
   const hint =
@@ -127,40 +113,38 @@ function Detail({ row, demo, props }: { row: Chain; demo: boolean; props: Module
         </p>
       )}
       {hint && <p className="m47-note">{hint}</p>}
-      {!demo && (
-        <div className="ws-row m47-links">
-          {source?.type === 'task' && (
-            <button className="ws-btn" onClick={() => props.openTask(source.id)}>
-              查看任务
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-          {source?.type === 'project' && props.openProject && (
-            <button className="ws-btn" onClick={() => props.openProject?.(source.id)}>
-              查看项目
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-          {source?.type === 'team' && props.navigate && (
-            <button className="ws-btn" onClick={() => props.navigate?.(13)}>
-              团队协作
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-          {row.accounting && props.duty && (
-            <button className="ws-btn" onClick={props.openBudget}>
-              核对回执
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-          {typeof row.module === 'number' && props.navigate && (
-            <button className="ws-btn" onClick={() => props.navigate?.(Number(row.module))}>
-              打开{modules[row.module]}
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="ws-row m47-links">
+        {source?.type === 'task' && (
+          <button className="ws-btn" onClick={() => props.openTask(source.id)}>
+            查看任务
+            <ArrowUpRight size={14} />
+          </button>
+        )}
+        {source?.type === 'project' && props.openProject && (
+          <button className="ws-btn" onClick={() => props.openProject?.(source.id)}>
+            查看项目
+            <ArrowUpRight size={14} />
+          </button>
+        )}
+        {source?.type === 'team' && props.navigate && (
+          <button className="ws-btn" onClick={() => props.navigate?.(13)}>
+            团队协作
+            <ArrowUpRight size={14} />
+          </button>
+        )}
+        {row.accounting && props.duty && (
+          <button className="ws-btn" onClick={props.openBudget}>
+            核对回执
+            <ArrowUpRight size={14} />
+          </button>
+        )}
+        {typeof row.module === 'number' && props.navigate && (
+          <button className="ws-btn" onClick={() => props.navigate?.(Number(row.module))}>
+            打开{modules[row.module]}
+            <ArrowUpRight size={14} />
+          </button>
+        )}
+      </div>
       <div className="m47-axis">
         <small>相对开始时间</small>
         <small>末次活动 +{duration(row.last - row.start)}</small>
@@ -229,8 +213,6 @@ function Detail({ row, demo, props }: { row: Chain; demo: boolean; props: Module
 function Monitor(props: ModuleProps) {
   const { c, seed } = props
   const linked = seed?.name === '执行链路' ? seed.text : ''
-  const [demo, setDemo] = useState(false)
-  const [demoAt, exampleTime] = useState(Date.now)
   const [now, setNow] = useState(Date.now)
   const [focus, locate] = useState(linked)
   const [filters, filter] = useState<Filters>(defaults)
@@ -238,19 +220,15 @@ function Monitor(props: ModuleProps) {
   const [limit, show] = useState(16)
   const [confirm, ask] = useState(false)
   const [events, load] = useState(() => readTrace(c.id))
-  const rows = useMemo(
-    () => (demo ? example(demoAt) : chains(c, events)),
-    [demo, c, events, demoAt],
-  )
+  const rows = useMemo(() => chains(c, events), [c, events])
   const linkedRuns = useMemo(() => (focus ? relatedRuns(events, focus) : null), [events, focus])
   const relevant = linkedRuns
     ? rows.filter((r) => typeof r.module === 'number' && linkedRuns.has(r.run))
     : rows
-  const visible = select(relevant, filters, demo ? demoAt : now)
+  const visible = select(relevant, filters, now)
   const row =
     visible.find((r) => r.key === selected) ?? visible.find((r) => r.run === focus) ?? visible[0]
-  const related =
-    !demo && row && typeof row.module === 'number' ? relatedRuns(events, row.run).size : 0
+  const related = row && typeof row.module === 'number' ? relatedRuns(events, row.run).size : 0
   function refresh() {
     load(readTrace(c.id))
     setNow(Date.now())
@@ -261,12 +239,9 @@ function Monitor(props: ModuleProps) {
     return () => window.removeEventListener('consors:trace', refresh)
   }, [c.id])
   useEffect(() => {
-    // Keep the clock current for rolling windows. Demonstration data stays
-    // fixed until the viewer resets it.
-    if (demo) return
     const timer = window.setTimeout(() => setNow(Date.now()), 30000)
     return () => window.clearTimeout(timer)
-  }, [demo, now])
+  }, [now])
   function update(fields: Partial<Filters>) {
     filter({ ...filters, ...fields })
     show(16)
@@ -279,43 +254,23 @@ function Monitor(props: ModuleProps) {
       <header className="ws-row">
         <h3>
           <Activity size={18} />
-          {demo ? '演练 · 虚构记录' : c.name + ' · 执行概览'}
+          {c.name} · 执行概览
         </h3>
-        {!demo && (
-          <button
-            className="ws-btn"
-            onClick={() => {
-              refresh()
-              void props.duty?.request(c.id, { action: 'sync' })
-            }}
-          >
-            <RefreshCw size={14} />
-            刷新记录
-          </button>
-        )}
         <button
           className="ws-btn"
-          aria-pressed={demo}
           onClick={() => {
-            if (!demo) exampleTime(Date.now())
-            setDemo(!demo)
-            locate('')
-            update(defaults)
+            refresh()
+            void props.duty?.request(c.id, { action: 'sync' })
           }}
         >
-          <FlaskConical size={14} />
-          {demo ? '返回公司' : '查看演练'}
+          <RefreshCw size={14} />
+          刷新记录
         </button>
       </header>
-      {demo ? (
-        <p className="m47-note">4 条演练链路。数据为虚构示例，不影响公司记录或账单。</p>
-      ) : (
-        <p className="ws-muted">
-          当前公司任务、项目、团队、值班回执及本浏览器 M43–M46、M48–M67
-          步骤。按最近活动时间筛选，统计整条链路。
-        </p>
-      )}
-      {!demo && !tracePersistent(c.id) && (
+      <p className="ws-muted">
+        包含当前公司的任务、项目、团队、值班回执及本浏览器记录的步骤。按最近活动时间筛选，统计整条链路。
+      </p>
+      {!tracePersistent(c.id) && (
         <p role="alert" className="m47-note">
           浏览器存储不可用，新步骤只保存在当前页面。
         </p>
@@ -403,11 +358,7 @@ function Monitor(props: ModuleProps) {
             查看关联 · {related}
           </button>
         )}
-        <button
-          className="ws-btn"
-          disabled={!visible.length}
-          onClick={() => exportReport(visible, demo)}
-        >
+        <button className="ws-btn" disabled={!visible.length} onClick={() => exportReport(visible)}>
           <Download size={15} />
           导出脱敏报告
         </button>
@@ -420,7 +371,7 @@ function Monitor(props: ModuleProps) {
               ? '请调整筛选条件，或取消定位。较早的步骤可能已经移除。'
               : rows.length
                 ? '请调整筛选条件，或重置筛选查看全部。'
-                : '可以查看演练，或在自主规划中完成一轮任务。'}
+                : '员工开始工作后，可以在这里查看执行记录。'}
           </p>
           {!rows.length && props.navigate && (
             <button className="ws-primary" onClick={() => props.navigate?.(43)}>
@@ -456,7 +407,7 @@ function Monitor(props: ModuleProps) {
               </button>
             )}
           </div>
-          <Detail key={row.key} row={row} props={props} demo={demo} />
+          <Detail key={row.key} row={row} props={props} />
         </div>
       )}
       <details className="ws-card m47-info">
@@ -472,35 +423,31 @@ function Monitor(props: ModuleProps) {
           JSON
           报告覆盖当前筛选的全部链路，仅含分类、顺序、相对时间与用量。金额以百万分之一美元记录。报告不含公司、成员、标题、原始编号、正文或绝对时间。
         </p>
-        {!demo && (
-          <>
-            <p>
-              本浏览器保留本公司最近 500 条 M43–M46、M48–M67 步骤，当前 {events.length}{' '}
-              条。超出后较早的步骤会被移除，链路可能不完整。
-            </p>
-            {confirm ? (
-              <div className="ws-row">
-                <span>清除后无法恢复，原任务和账单保留。</span>
-                <button
-                  className="ws-btn"
-                  onClick={() => {
-                    clearTrace(c.id)
-                    refresh()
-                  }}
-                >
-                  确认清除
-                </button>
-                <button className="ws-btn" onClick={() => ask(false)}>
-                  取消
-                </button>
-              </div>
-            ) : (
-              <button className="ws-btn" disabled={!events.length} onClick={() => ask(true)}>
-                <Trash2 size={15} />
-                清除本地步骤
-              </button>
-            )}
-          </>
+        <p>
+          本浏览器保留本公司最近 500 条执行步骤，当前 {events.length}{' '}
+          条。超出后较早的步骤会被移除，链路可能不完整。
+        </p>
+        {confirm ? (
+          <div className="ws-row">
+            <span>清除后无法恢复，原任务和账单保留。</span>
+            <button
+              className="ws-btn"
+              onClick={() => {
+                clearTrace(c.id)
+                refresh()
+              }}
+            >
+              确认清除
+            </button>
+            <button className="ws-btn" onClick={() => ask(false)}>
+              取消
+            </button>
+          </div>
+        ) : (
+          <button className="ws-btn" disabled={!events.length} onClick={() => ask(true)}>
+            <Trash2 size={15} />
+            清除本地步骤
+          </button>
         )}
       </details>
     </div>

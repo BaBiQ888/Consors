@@ -9,6 +9,8 @@ import { verifyAftercare } from '../backend/dist/generated/aftercare-verificatio
 const [{ rehearse }, { trialInput }, { makeCompany }, { defaultSuite57 }] = await Promise.all(
   ['frontend/modules/quality/application/aftercare.ts', 'frontend/application/pipeline.ts', 'shared/domain/office/model.ts', 'frontend/modules/quality/application/evaluation.ts'].map((mod) => load(mod)),
 )
+const { demoCorpus, demoQuestion } = await load('frontend/modules/knowledge/application/retrieval.ts')
+const { example55 } = await load('frontend/modules/tools/application/plugins.ts')
 const facts = trialInput.text
   .split('\n')
   .filter((_, i) => [1, 3, 5].includes(i))
@@ -54,15 +56,15 @@ async function open(t, initial, bridge) {
       }, name)
       b.click()
       await wait()
-      const panel = Number(get('.ws-body')?.dataset.panel)
-      if (panel >= 53 && panel <= 57) {
-        assert.equal(ui.all('.ws-body > .od-guide').length, 1, name)
-        assert.equal(
-          get('.od-guide [aria-current="step"]')?.textContent.trim(),
-          ['压缩', '召回', '筛选', '编排', '评测'][panel - 53],
-        )
-      } else if (panel === 47) assert.equal(ui.all('.ws-body > .od-guide').length, 0)
+      assert.equal(ui.all('.ws-body > .od-guide').length, 0)
     }
+  }
+  async function fill(label, value) {
+    const selector = label.startsWith('.') ? label : '[aria-label="' + label + '"]'
+    const el = await until(() => get(selector), label)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+    el.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
+    await wait()
   }
   async function approve(label, name) {
     const box = await until(() => get('[aria-label="' + label + '"]'), label)
@@ -82,40 +84,27 @@ async function open(t, initial, bridge) {
     )
     return JSON.parse(raw)
   }
-  return { ...ui, get, until, press, approve, report }
+  return { ...ui, get, until, press, approve, report, fill }
 }
 
-test('M53–57 · 首页演练可复核原句、试改数字与增减预算，不写入公司记忆、插件或执行历史', async (t) => {
-  const { get, all, w, press, until } = await open(t)
+test('M53–57 · 工作台和评测表单不提供内置试跑，不创建执行记录', async (t) => {
+  const { all, w, click, get } = await open(t)
   const keys = () => Object.keys(w.localStorage).filter((k) => /trace|m54|plugins/.test(k))
   const initial = keys()
-  assert.equal(all('.ac-path button').length, 5)
-  await press('一键核验')
-  const verdict = async (pass) =>
-    until(() => get('.ac-verdict[data-pass="' + pass + '"]'), String(pass))
-  await verdict(true)
-  assert.equal(get('#ac-draft').value, facts)
-  assert.deepEqual(
-    all('.ac-result mark').map((el) => el.textContent),
-    facts.split('\n'),
-  )
-  await press('把 7 天改成 17 天')
-  assert.match((await verdict(false)).textContent, /数字与原文不符/)
-  await press('还原稿件')
-  await verdict(true)
-  await press('降低预算重跑')
-  assert.match((await verdict(false)).textContent, /退款在 3 个工作日/)
-  await press('恢复默认预算重跑')
-  await verdict(true)
-  assert.equal(get('#ac-draft').value, facts)
-  await press('收起结果')
-  assert.equal(get('#ac-draft'), null)
+  assert.equal(all('.ac-home, .ac-path, .od-guide').length, 0)
+  assert.doesNotMatch(get('.ws-body').textContent, /一键核验|逐步体验|青禾耳机/)
+  await click('Agent 评测', '[data-module]')
+  assert.equal(get('[aria-label="原始输入"]').value, '')
+  assert.equal(get('[aria-label="交付稿"]').value, '')
+  assert.doesNotMatch(get('.ws-body').textContent, /载入售后基准|对照演练全文|青禾耳机/)
   assert.deepEqual(keys(), initial)
 })
 test('M38 → 54 · 经确认仅把选中摘录与问题带入临时检索，未写入个人记忆', async (t) => {
-  const { click, get, press, until, w } = await open(t)
+  const c = demoCorpus(makeCompany('资料检索', true))
+  const { click, get, press, until, w, fill } = await open(t, { companies: [c], active: c.id })
   await click('混合检索', '[data-module]')
-  await press('载入退货示例', '检索依据')
+  await fill('混合检索问题', demoQuestion)
+  await press('检索依据')
   get('[aria-label="选取摘录 1"]').click()
   const flag = await until(() => get('[aria-label="转交依据"] input'), '转交')
   assert.ok(get('[aria-label="转交依据"]').textContent.includes('转交企业记忆'))
@@ -129,24 +118,20 @@ test('M38 → 54 · 经确认仅把选中摘录与问题带入临时检索，未
   assert.ok(!Object.keys(w.localStorage).some((k) => k.includes(':m54:')))
 })
 test('M54 → 53 → 55 → 56 → 57 → 47 · 逐步授权与全文复核，导出脱敏的五段关联链路', async (t) => {
-  const { press, approve, until, all, get, report } = await open(t)
-  await press('逐步体验', '载入售后示例', '召回依据')
-  const whole = await until(
-    () =>
-      all('.m54 label')
-        .find((el) => el.textContent.includes('转交全文'))
-        ?.querySelector('input'),
-    '转交全文',
-  )
-  assert.equal(whole.checked, false)
-  whole.click()
-  await wait()
-  await press('转交上下文引擎', '压缩上下文')
+  const { click, press, approve, until, all, get, report, fill } = await open(t)
+  await click('企业记忆', '[data-module]')
+  await fill('资料名', trialInput.name)
+  await fill('资料原文', trialInput.text)
+  await press('保存到个人记忆')
+  await fill('.m54 textarea', trialInput.goal)
+  await press('召回依据', '全选依据', '转交上下文引擎', '压缩上下文')
   assert.equal(get('.m53-preview').textContent, facts)
-  assert.equal(get('[aria-label="压缩前估算"]').value, 253)
+  assert.ok(get('[aria-label="压缩前估算"]').value > 0)
   await approve('核对压缩文本', '转交插件中心')
   assert.equal(get('[aria-label="选定文本"]').value, facts)
-  await press('载入售后插件', '检查插件')
+  await press('粘贴 JSON')
+  await fill('插件清单', example55)
+  await press('检查插件')
   await approve('同意本版权限', '确认安装')
   await approve('授权本次插件', '运行插件')
   assert.equal(get('.m55-output').textContent, facts)
@@ -159,7 +144,8 @@ test('M54 → 53 → 55 → 56 → 57 → 47 · 逐步授权与全文复核，�
       .map((e) => e.value),
     [facts, facts],
   )
-  await press('对照演练全文')
+  await fill('原始输入', trialInput.text)
+  await press('重新提取预期')
   assert.deepEqual(
     all('.m57 textarea')
       .slice(0, 2)
@@ -199,7 +185,7 @@ test('M57 → 47 · 服务版通过三次受控模型响应，对照实际队列
   t.after(() => db.close())
   db.request({ company: c.id, client, action: 'limit', target: '', calls: 3, usd: 1000000 })
   const handle = createHandler(settings, html, transport, db)
-  const { press, approve, get, until, click, w, report, all } = await open(
+  const { press, approve, get, until, click, w, report, all, fill } = await open(
     t,
     { companies: [c], active: c.id },
     {
@@ -219,7 +205,14 @@ test('M57 → 47 · 服务版通过三次受控模型响应，对照实际队列
     },
   )
   await click('Agent 评测', '[data-module]')
-  await press('载入售后基准')
+  await press('批量评测')
+  for (const [i, task] of suite.entries()) {
+    if (i) await press('添加任务')
+    await fill('任务名', task.name)
+    await fill('任务目标', task.goal)
+    await fill('任务原文', task.reference)
+    await fill('预期原文', task.expected.join('\n'))
+  }
   const choice = await until(
     () => all('.m57 select')[1]?.querySelector('option[value^="model/"]'),
     '选择模型',

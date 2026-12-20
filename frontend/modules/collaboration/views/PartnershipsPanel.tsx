@@ -26,8 +26,6 @@ import {
   quote,
   review,
   revokeSource,
-  sampleRequest,
-  sampleSource,
   sign,
   type Order,
 } from '../../../../shared/domain/collaboration/partnerships'
@@ -62,7 +60,7 @@ function NewRequest({
   seed,
 }: ModuleProps & { open: (id: string) => void }) {
   const [partner, setPartner] = useState(partners[0]?.id || '')
-  const [name, setName] = useState('纸舟设计社')
+  const [name, setName] = useState('')
   const [title, setTitle] = useState(seed?.name === '合同号' ? '' : seed?.name.slice(0, 80) || '')
   const [brief, setBrief] = useState('')
   const [key] = useState(uid)
@@ -87,15 +85,6 @@ function NewRequest({
     <section className="ws-card ws-stack">
       <div className="ws-row m23-spread">
         <h3>发起委托</h3>
-        <button
-          className="ws-btn"
-          onClick={() => {
-            setTitle(sampleRequest.title)
-            setBrief(sampleRequest.brief)
-          }}
-        >
-          载入示例需求
-        </button>
       </div>
       <div className="ws-grid">
         <label className="ws-field">
@@ -131,6 +120,7 @@ function NewRequest({
       <label className="ws-field">
         项目名称
         <input
+          aria-label="委托项目名称"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={80}
@@ -290,6 +280,7 @@ function Source({ o, apply, live }: ActionProps) {
             <textarea
               rows={4}
               maxLength={12000}
+              aria-label="委托原文"
               value={source}
               onChange={(e) => setSource(e.target.value)}
               placeholder="粘贴允许对方处理的片段。保留换行便于核对。"
@@ -299,15 +290,6 @@ function Source({ o, apply, live }: ActionProps) {
             可选。授权后对方能用本机员工按行摘录。原文仅保存在本公司，已提交的摘录会成为交付正文。对方也可直接手写交付。
           </p>
           <div className="ws-row">
-            <button
-              className="ws-btn"
-              onClick={() => {
-                setName(sampleSource.name)
-                setSource(sampleSource.text)
-              }}
-            >
-              载入示例资料
-            </button>
             <button
               className="ws-primary"
               disabled={!source.trim() || !name.trim()}

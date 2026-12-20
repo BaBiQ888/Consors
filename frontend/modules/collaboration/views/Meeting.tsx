@@ -55,7 +55,7 @@ export function ProjectCard({ p, open }: { p: Project; open: () => void }) {
           ))}
         </div>
         <small>
-          {p.members.lead.name}负责 · {meeting(p) ? '第 ' + p.round + ' 轮' : clock(p.created)}
+          {p.members.lead.name}负责 · {clock(p.created)}
         </small>
         <ChevronRight size={15} />
       </div>
@@ -257,7 +257,7 @@ export function ProjectRoom({
       </div>
       <div className="line room-meta">
         <small>
-          {p.members.lead.name}主持 · {p.round} / {p.limit} 轮 ·{' '}
+          {p.members.lead.name}主持 ·{' '}
           {p.stage === 'meeting' && !p.reply
             ? Math.max(0, Math.ceil((p.next - now) / 1000)) + ' 秒后继续'
             : '选题会'}
@@ -362,7 +362,7 @@ export function ProjectRoom({
               {!mode.autonomous && (
                 <button type="button" onClick={() => change((c, v) => nextRound(c, v, Date.now()))}>
                   <Play size={12} />
-                  下一轮
+                  继续讨论
                 </button>
               )}
             </div>
@@ -379,7 +379,7 @@ export function ProjectRoom({
                 setModel(false)
               }}
               placeholder={mode.autonomous ? '写下工作目标，留空则沿用项目目标' :
-                p.stage === 'meeting' ? '发言将使用一轮讨论…' : '留言写入会议纪要…'}
+                p.stage === 'meeting' ? '向参会人提问或补充意见…' : '留言写入会议纪要…'}
             />
             {!mode.autonomous && (
               <button className="primary" aria-label="发送消息" disabled={!msg.trim()}>

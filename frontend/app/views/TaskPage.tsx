@@ -114,7 +114,7 @@ export function TaskPage({
             <div className="line">
               <Status label={taskLabel(t)} />
               <small>
-                第 {t.round} 轮 · {clock(t.created)} 派发
+                {clock(t.created)} 派发
               </small>
             </div>
             {meter(t, now)}

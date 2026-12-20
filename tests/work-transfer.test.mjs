@@ -1,3 +1,4 @@
+import { fillProject, fillPrivate, fillMeeting } from './office-inputs.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
@@ -94,7 +95,7 @@ async function project(ui) {
   await ui.click('会议', 'nav button')
   ui.d.querySelector('.project-entry').click()
   await wait()
-  await ui.click('载入示例')
+  await fillProject(ui, true)
   ui.d.querySelector('.grant input').click()
   await wait()
   await ui.click('立项并开会')
@@ -106,7 +107,7 @@ async function receipt(t, mode) {
   const offline = await run(t)
   await offline.click('私聊交付')
   await offline.click(mode)
-  await offline.click('载入示例')
+  await fillPrivate(offline, true)
   offline.d.querySelector('.grant input').click()
   await wait()
   await offline.click('发送并执行')
@@ -225,7 +226,7 @@ test('智能会议阻止讨论中或有未提交意见时跳转，不自动拍�
   const ui = await hosted(t)
   await ui.click('经营工作台', 'nav button')
   await ui.click('智能会议', '.ws-menu button')
-  await ui.click('载入评审示例')
+  await fillMeeting(ui)
   ui.d.querySelector('.m16-consent input').click()
   await wait()
   await ui.click('召开会议')

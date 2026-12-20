@@ -21,12 +21,12 @@
 | [frontend/app/application/routes.ts](../../frontend/app/application/routes.ts) | 0 / 5 | — |
 | [frontend/app/application/transactions.ts](../../frontend/app/application/transactions.ts) | 3 / 1 | — |
 | [frontend/app/hooks/useAssignments.ts](../../frontend/app/hooks/useAssignments.ts) | 9 / 4 | — |
-| [frontend/app/hooks/useCompanies.ts](../../frontend/app/hooks/useCompanies.ts) | 8 / 4 | [M3](../../specs/003-m03/plan.md) |
+| [frontend/app/hooks/useCompanies.ts](../../frontend/app/hooks/useCompanies.ts) | 5 / 4 | [M3](../../specs/003-m03/plan.md) |
 | [frontend/app/hooks/useForms.ts](../../frontend/app/hooks/useForms.ts) | 8 / 1 | — |
 | [frontend/app/hooks/useLayout.ts](../../frontend/app/hooks/useLayout.ts) | 4 / 5 | [M10](../../specs/010-m10/plan.md) |
 | [frontend/app/hooks/useNavigation.ts](../../frontend/app/hooks/useNavigation.ts) | 4 / 10 | — |
 | [frontend/app/hooks/useOfficeInteraction.ts](../../frontend/app/hooks/useOfficeInteraction.ts) | 4 / 1 | [M88](../../specs/088-m88/plan.md) |
-| [frontend/app/hooks/useOverview.ts](../../frontend/app/hooks/useOverview.ts) | 9 / 6 | [M20](../../specs/020-m20/plan.md) |
+| [frontend/app/hooks/useOverview.ts](../../frontend/app/hooks/useOverview.ts) | 8 / 6 | [M20](../../specs/020-m20/plan.md) |
 | [frontend/app/hooks/useScene.ts](../../frontend/app/hooks/useScene.ts) | 8 / 1 | — |
 | [frontend/app/hooks/useSession.ts](../../frontend/app/hooks/useSession.ts) | 10 / 12 | — |
 | [frontend/app/hooks/useShell.ts](../../frontend/app/hooks/useShell.ts) | 13 / 23 | [M1](../../specs/001-m01/plan.md) |
@@ -45,7 +45,7 @@
 | [frontend/app/views/OfficeNote.tsx](../../frontend/app/views/OfficeNote.tsx) | 6 / 2 | [M88](../../specs/088-m88/plan.md) |
 | [frontend/app/views/OfficeStage.tsx](../../frontend/app/views/OfficeStage.tsx) | 4 / 1 | — |
 | [frontend/app/views/ProjectDialog.tsx](../../frontend/app/views/ProjectDialog.tsx) | 4 / 1 | — |
-| [frontend/app/views/ProjectsPage.tsx](../../frontend/app/views/ProjectsPage.tsx) | 7 / 1 | — |
+| [frontend/app/views/ProjectsPage.tsx](../../frontend/app/views/ProjectsPage.tsx) | 6 / 1 | — |
 | [frontend/app/views/Rows.tsx](../../frontend/app/views/Rows.tsx) | 6 / 5 | — |
 | [frontend/app/views/SideActions.tsx](../../frontend/app/views/SideActions.tsx) | 2 / 1 | — |
 | [frontend/app/views/SidePanel.tsx](../../frontend/app/views/SidePanel.tsx) | 12 / 1 | — |
@@ -57,14 +57,14 @@
 | [frontend/app/workbench/Connections.tsx](../../frontend/app/workbench/Connections.tsx) | 2 / 1 | — |
 | [frontend/app/workbench/ModuleMenu.tsx](../../frontend/app/workbench/ModuleMenu.tsx) | 1 / 1 | [M12](../../specs/012-m12/plan.md) |
 | [frontend/app/workbench/Panel.tsx](../../frontend/app/workbench/Panel.tsx) | 4 / 1 | — |
-| [frontend/app/workbench/PanelExtras.tsx](../../frontend/app/workbench/PanelExtras.tsx) | 8 / 1 | [M44](../../specs/044-m44/plan.md) |
+| [frontend/app/workbench/PanelExtras.tsx](../../frontend/app/workbench/PanelExtras.tsx) | 4 / 1 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/app/workbench/WorkEntryProvider.tsx](../../frontend/app/workbench/WorkEntryProvider.tsx) | 2 / 2 | [M81](../../specs/081-m81/plan.md) |
-| [frontend/app/workbench/WorkbenchHome.tsx](../../frontend/app/workbench/WorkbenchHome.tsx) | 15 / 1 | [M88](../../specs/088-m88/plan.md) |
-| [frontend/app/workbench/bindings.ts](../../frontend/app/workbench/bindings.ts) | 10 / 1 | [M23](../../specs/023-m23/plan.md) |
+| [frontend/app/workbench/WorkbenchHome.tsx](../../frontend/app/workbench/WorkbenchHome.tsx) | 5 / 1 | [M88](../../specs/088-m88/plan.md) |
+| [frontend/app/workbench/bindings.ts](../../frontend/app/workbench/bindings.ts) | 9 / 1 | [M23](../../specs/023-m23/plan.md) |
 | [frontend/app/workbench/contracts.ts](../../frontend/app/workbench/contracts.ts) | 1 / 6 | — |
 | [frontend/app/workbench/navigation.ts](../../frontend/app/workbench/navigation.ts) | 1 / 1 | [M68](../../specs/068-m68/plan.md) |
 | [frontend/app/workbench/portfolio.ts](../../frontend/app/workbench/portfolio.ts) | 2 / 1 | — |
-| [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 56 / 6 | [M44](../../specs/044-m44/plan.md) |
+| [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 56 / 4 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/app/workbench/useWorkbench.ts](../../frontend/app/workbench/useWorkbench.ts) | 7 / 2 | — |
 
 ## 前端 · 业务模块 · 186
@@ -85,10 +85,11 @@
 | [frontend/modules/collaboration/views/MeetingsPanel.tsx](../../frontend/modules/collaboration/views/MeetingsPanel.tsx) | 11 / 1 | [M16](../../specs/016-m16/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/collaboration/views/NegotiationPanel.tsx](../../frontend/modules/collaboration/views/NegotiationPanel.tsx) | 6 / 1 | [M51](../../specs/051-m51/plan.md) |
 | [frontend/modules/collaboration/views/PartnershipsPanel.tsx](../../frontend/modules/collaboration/views/PartnershipsPanel.tsx) | 5 / 1 | [M23](../../specs/023-m23/plan.md) |
-| [frontend/modules/collaboration/views/TeamworkPanel.tsx](../../frontend/modules/collaboration/views/TeamworkPanel.tsx) | 17 / 1 | [M13](../../specs/013-m13/plan.md)、[M25](../../specs/025-m25/plan.md)、[M27](../../specs/027-m27/plan.md)、[M29](../../specs/029-m29/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
+| [frontend/modules/collaboration/views/TeamworkPanel.tsx](../../frontend/modules/collaboration/views/TeamworkPanel.tsx) | 16 / 1 | [M13](../../specs/013-m13/plan.md)、[M25](../../specs/025-m25/plan.md)、[M27](../../specs/027-m27/plan.md)、[M29](../../specs/029-m29/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/application/assignment.ts](../../frontend/modules/employees/application/assignment.ts) | 2 / 2 | [M2](../../specs/002-m02/plan.md) |
 | [frontend/modules/employees/application/decisions.ts](../../frontend/modules/employees/application/decisions.ts) | 8 / 1 | [M48](../../specs/048-m48/plan.md) |
 | [frontend/modules/employees/application/entryActor.ts](../../frontend/modules/employees/application/entryActor.ts) | 3 / 5 | — |
+| [frontend/modules/employees/application/executionPolicy.ts](../../frontend/modules/employees/application/executionPolicy.ts) | 0 / 2 | [M71](../../specs/071-m71/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/application/goalScope.ts](../../frontend/modules/employees/application/goalScope.ts) | 4 / 1 | [M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/application/pi.ts](../../frontend/modules/employees/application/pi.ts) | 5 / 35 | [M2](../../specs/002-m02/plan.md)、[M30](../../specs/030-m30/plan.md) |
 | [frontend/modules/employees/application/planning.ts](../../frontend/modules/employees/application/planning.ts) | 10 / 1 | [M43](../../specs/043-m43/plan.md) |
@@ -113,12 +114,12 @@
 | [frontend/modules/employees/views/Delivery.tsx](../../frontend/modules/employees/views/Delivery.tsx) | 22 / 6 | [M2](../../specs/002-m02/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/views/DeliveryReview.tsx](../../frontend/modules/employees/views/DeliveryReview.tsx) | 2 / 1 | [M78](../../specs/078-m78/plan.md) |
 | [frontend/modules/employees/views/EntryArchive.tsx](../../frontend/modules/employees/views/EntryArchive.tsx) | 5 / 5 | [M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
-| [frontend/modules/employees/views/EntryConsent.tsx](../../frontend/modules/employees/views/EntryConsent.tsx) | 10 / 2 | [M81](../../specs/081-m81/plan.md)、[M82](../../specs/082-m82/plan.md)、[M83](../../specs/083-m83/plan.md)、[M88](../../specs/088-m88/plan.md)、[M95](../../specs/095-m95/plan.md) |
+| [frontend/modules/employees/views/EntryConsent.tsx](../../frontend/modules/employees/views/EntryConsent.tsx) | 11 / 2 | [M81](../../specs/081-m81/plan.md)、[M82](../../specs/082-m82/plan.md)、[M83](../../specs/083-m83/plan.md)、[M88](../../specs/088-m88/plan.md)、[M95](../../specs/095-m95/plan.md) |
 | [frontend/modules/employees/views/EntryFeedback.tsx](../../frontend/modules/employees/views/EntryFeedback.tsx) | 5 / 1 | [M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/views/EntryMode.tsx](../../frontend/modules/employees/views/EntryMode.tsx) | 2 / 5 | [M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/views/EntryWork.tsx](../../frontend/modules/employees/views/EntryWork.tsx) | 8 / 4 | [M81](../../specs/081-m81/plan.md)、[M82](../../specs/082-m82/plan.md)、[M84](../../specs/084-m84/plan.md)、[M88](../../specs/088-m88/plan.md)、[M89](../../specs/089-m89/plan.md) |
 | [frontend/modules/employees/views/ExperienceDesk.tsx](../../frontend/modules/employees/views/ExperienceDesk.tsx) | 2 / 1 | [M75](../../specs/075-m75/plan.md) |
-| [frontend/modules/employees/views/HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) | 21 / 3 | [M68](../../specs/068-m68/plan.md)、[M71](../../specs/071-m71/plan.md)、[M72](../../specs/072-m72/plan.md)、[M73](../../specs/073-m73/plan.md)、[M74](../../specs/074-m74/plan.md)、[M75](../../specs/075-m75/plan.md)、[M76](../../specs/076-m76/plan.md)、[M77](../../specs/077-m77/plan.md)、[M78](../../specs/078-m78/plan.md)、[M79](../../specs/079-m79/plan.md)、[M82](../../specs/082-m82/plan.md)、[M83](../../specs/083-m83/plan.md)、[M84](../../specs/084-m84/plan.md)、[M89](../../specs/089-m89/plan.md)、[M95](../../specs/095-m95/plan.md)、[M96](../../specs/096-m96/plan.md)、[M98](../../specs/098-m98/plan.md) |
+| [frontend/modules/employees/views/HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) | 22 / 2 | [M68](../../specs/068-m68/plan.md)、[M71](../../specs/071-m71/plan.md)、[M72](../../specs/072-m72/plan.md)、[M73](../../specs/073-m73/plan.md)、[M74](../../specs/074-m74/plan.md)、[M75](../../specs/075-m75/plan.md)、[M76](../../specs/076-m76/plan.md)、[M77](../../specs/077-m77/plan.md)、[M78](../../specs/078-m78/plan.md)、[M79](../../specs/079-m79/plan.md)、[M82](../../specs/082-m82/plan.md)、[M83](../../specs/083-m83/plan.md)、[M84](../../specs/084-m84/plan.md)、[M88](../../specs/088-m88/plan.md)、[M89](../../specs/089-m89/plan.md)、[M95](../../specs/095-m95/plan.md)、[M96](../../specs/096-m96/plan.md)、[M98](../../specs/098-m98/plan.md) |
 | [frontend/modules/employees/views/InvitationProgress.tsx](../../frontend/modules/employees/views/InvitationProgress.tsx) | 2 / 1 | [M82](../../specs/082-m82/plan.md)、[M89](../../specs/089-m89/plan.md) |
 | [frontend/modules/employees/views/MemoryChoice.tsx](../../frontend/modules/employees/views/MemoryChoice.tsx) | 2 / 1 | [M79](../../specs/079-m79/plan.md)、[M90](../../specs/090-m90/plan.md) |
 | [frontend/modules/employees/views/MemoryDesk.tsx](../../frontend/modules/employees/views/MemoryDesk.tsx) | 6 / 1 | [M79](../../specs/079-m79/plan.md)、[M90](../../specs/090-m90/plan.md) |
@@ -127,9 +128,9 @@
 | [frontend/modules/employees/views/ModelConnections.tsx](../../frontend/modules/employees/views/ModelConnections.tsx) | 2 / 1 | [M33](../../specs/033-m33/plan.md) |
 | [frontend/modules/employees/views/ModelsPanel.tsx](../../frontend/modules/employees/views/ModelsPanel.tsx) | 6 / 1 | [M33](../../specs/033-m33/plan.md) |
 | [frontend/modules/employees/views/NegotiationProgress.tsx](../../frontend/modules/employees/views/NegotiationProgress.tsx) | 1 / 1 | [M74](../../specs/074-m74/plan.md) |
-| [frontend/modules/employees/views/OperationsPanel.tsx](../../frontend/modules/employees/views/OperationsPanel.tsx) | 8 / 1 | [M12](../../specs/012-m12/plan.md) |
+| [frontend/modules/employees/views/OperationsPanel.tsx](../../frontend/modules/employees/views/OperationsPanel.tsx) | 7 / 1 | [M12](../../specs/012-m12/plan.md) |
 | [frontend/modules/employees/views/PlanningPanel.tsx](../../frontend/modules/employees/views/PlanningPanel.tsx) | 4 / 1 | [M43](../../specs/043-m43/plan.md) |
-| [frontend/modules/employees/views/SchedulingPanel.tsx](../../frontend/modules/employees/views/SchedulingPanel.tsx) | 13 / 1 | [M35](../../specs/035-m35/plan.md) |
+| [frontend/modules/employees/views/SchedulingPanel.tsx](../../frontend/modules/employees/views/SchedulingPanel.tsx) | 12 / 1 | [M35](../../specs/035-m35/plan.md) |
 | [frontend/modules/employees/views/SessionNotice.tsx](../../frontend/modules/employees/views/SessionNotice.tsx) | 5 / 5 | [M8](../../specs/008-m08/plan.md)、[M68](../../specs/068-m68/plan.md)、[M76](../../specs/076-m76/plan.md) |
 | [frontend/modules/employees/views/SupervisorPanel.tsx](../../frontend/modules/employees/views/SupervisorPanel.tsx) | 11 / 4 | [M11](../../specs/011-m11/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/views/ToolActivity.tsx](../../frontend/modules/employees/views/ToolActivity.tsx) | 2 / 1 | [M83](../../specs/083-m83/plan.md) |
@@ -137,18 +138,18 @@
 | [frontend/modules/employees/views/WorkStatus.tsx](../../frontend/modules/employees/views/WorkStatus.tsx) | 4 / 2 | [M76](../../specs/076-m76/plan.md)、[M77](../../specs/077-m77/plan.md)、[M78](../../specs/078-m78/plan.md)、[M93](../../specs/093-m93/plan.md) |
 | [frontend/modules/employees/views/WorkStatusPanel.tsx](../../frontend/modules/employees/views/WorkStatusPanel.tsx) | 2 / 2 | [M76](../../specs/076-m76/plan.md) |
 | [frontend/modules/employees/views/WorkTransfer.tsx](../../frontend/modules/employees/views/WorkTransfer.tsx) | 5 / 4 | [M8](../../specs/008-m08/plan.md)、[M76](../../specs/076-m76/plan.md) |
-| [frontend/modules/knowledge/application/context.ts](../../frontend/modules/knowledge/application/context.ts) | 3 / 3 | [M53](../../specs/053-m53/plan.md) |
+| [frontend/modules/knowledge/application/context.ts](../../frontend/modules/knowledge/application/context.ts) | 3 / 2 | [M53](../../specs/053-m53/plan.md) |
 | [frontend/modules/knowledge/application/memoryStore.ts](../../frontend/modules/knowledge/application/memoryStore.ts) | 3 / 2 | [M54](../../specs/054-m54/plan.md) |
 | [frontend/modules/knowledge/application/research.ts](../../frontend/modules/knowledge/application/research.ts) | 8 / 1 | [M34](../../specs/034-m34/plan.md)、[M36](../../specs/036-m36/plan.md) |
 | [frontend/modules/knowledge/application/retrieval.ts](../../frontend/modules/knowledge/application/retrieval.ts) | 4 / 1 | [M38](../../specs/038-m38/plan.md)、[M98](../../specs/098-m98/plan.md) |
-| [frontend/modules/knowledge/application/webResearch.ts](../../frontend/modules/knowledge/application/webResearch.ts) | 0 / 4 | [M36](../../specs/036-m36/plan.md)、[M45](../../specs/045-m45/plan.md) |
+| [frontend/modules/knowledge/application/webResearch.ts](../../frontend/modules/knowledge/application/webResearch.ts) | 0 / 3 | [M36](../../specs/036-m36/plan.md)、[M45](../../specs/045-m45/plan.md) |
 | [frontend/modules/knowledge/views/AuditFiles.tsx](../../frontend/modules/knowledge/views/AuditFiles.tsx) | 3 / 1 | [M6](../../specs/006-m06/plan.md) |
-| [frontend/modules/knowledge/views/ContextPanel.tsx](../../frontend/modules/knowledge/views/ContextPanel.tsx) | 5 / 1 | [M53](../../specs/053-m53/plan.md) |
+| [frontend/modules/knowledge/views/ContextPanel.tsx](../../frontend/modules/knowledge/views/ContextPanel.tsx) | 4 / 1 | [M53](../../specs/053-m53/plan.md) |
 | [frontend/modules/knowledge/views/LearningPanel.tsx](../../frontend/modules/knowledge/views/LearningPanel.tsx) | 4 / 1 | [M46](../../specs/046-m46/plan.md) |
 | [frontend/modules/knowledge/views/LibraryPanel.tsx](../../frontend/modules/knowledge/views/LibraryPanel.tsx) | 6 / 1 | [M15](../../specs/015-m15/plan.md) |
 | [frontend/modules/knowledge/views/MemoryPanel.tsx](../../frontend/modules/knowledge/views/MemoryPanel.tsx) | 3 / 1 | [M34](../../specs/034-m34/plan.md) |
-| [frontend/modules/knowledge/views/MemoryStorePanel.tsx](../../frontend/modules/knowledge/views/MemoryStorePanel.tsx) | 5 / 1 | [M54](../../specs/054-m54/plan.md) |
-| [frontend/modules/knowledge/views/ResearchPanel.tsx](../../frontend/modules/knowledge/views/ResearchPanel.tsx) | 8 / 1 | — |
+| [frontend/modules/knowledge/views/MemoryStorePanel.tsx](../../frontend/modules/knowledge/views/MemoryStorePanel.tsx) | 4 / 1 | [M54](../../specs/054-m54/plan.md) |
+| [frontend/modules/knowledge/views/ResearchPanel.tsx](../../frontend/modules/knowledge/views/ResearchPanel.tsx) | 7 / 1 | — |
 | [frontend/modules/knowledge/views/RetrievalPanel.tsx](../../frontend/modules/knowledge/views/RetrievalPanel.tsx) | 5 / 1 | [M38](../../specs/038-m38/plan.md) |
 | [frontend/modules/knowledge/views/WebResearchPanel.tsx](../../frontend/modules/knowledge/views/WebResearchPanel.tsx) | 4 / 1 | [M36](../../specs/036-m36/plan.md) |
 | [frontend/modules/office/application/art.ts](../../frontend/modules/office/application/art.ts) | 7 / 1 | — |
@@ -171,16 +172,15 @@
 | [frontend/modules/office/views/TalentPanel.tsx](../../frontend/modules/office/views/TalentPanel.tsx) | 5 / 1 | [M17](../../specs/017-m17/plan.md) |
 | [frontend/modules/office/views/expansionPlan.tsx](../../frontend/modules/office/views/expansionPlan.tsx) | 3 / 1 | — |
 | [frontend/modules/organization/application/billing.ts](../../frontend/modules/organization/application/billing.ts) | 0 / 1 | [M61](../../specs/061-m61/plan.md) |
-| [frontend/modules/organization/application/expansion.ts](../../frontend/modules/organization/application/expansion.ts) | 7 / 5 | — |
+| [frontend/modules/organization/application/expansion.ts](../../frontend/modules/organization/application/expansion.ts) | 7 / 1 | — |
 | [frontend/modules/organization/application/tenants.ts](../../frontend/modules/organization/application/tenants.ts) | 0 / 1 | [M59](../../specs/059-m59/plan.md) |
 | [frontend/modules/organization/hooks/enterprise.ts](../../frontend/modules/organization/hooks/enterprise.ts) | 1 / 3 | — |
 | [frontend/modules/organization/views/BillingPanel.tsx](../../frontend/modules/organization/views/BillingPanel.tsx) | 4 / 1 | [M61](../../specs/061-m61/plan.md) |
 | [frontend/modules/organization/views/FinancePanel.tsx](../../frontend/modules/organization/views/FinancePanel.tsx) | 2 / 1 | [M19](../../specs/019-m19/plan.md) |
-| [frontend/modules/organization/views/MarketHome.tsx](../../frontend/modules/organization/views/MarketHome.tsx) | 5 / 1 | — |
 | [frontend/modules/organization/views/MarketplacePanel.tsx](../../frontend/modules/organization/views/MarketplacePanel.tsx) | 6 / 1 | [M24](../../specs/024-m24/plan.md) |
 | [frontend/modules/organization/views/TenantsPanel.tsx](../../frontend/modules/organization/views/TenantsPanel.tsx) | 4 / 1 | [M59](../../specs/059-m59/plan.md) |
 | [frontend/modules/platform/application/briefing.ts](../../frontend/modules/platform/application/briefing.ts) | 2 / 1 | [M5](../../specs/005-m05/plan.md) |
-| [frontend/modules/platform/application/cloud.ts](../../frontend/modules/platform/application/cloud.ts) | 3 / 21 | [M22](../../specs/022-m22/plan.md)、[M28](../../specs/028-m28/plan.md) |
+| [frontend/modules/platform/application/cloud.ts](../../frontend/modules/platform/application/cloud.ts) | 3 / 20 | [M22](../../specs/022-m22/plan.md)、[M28](../../specs/028-m28/plan.md) |
 | [frontend/modules/platform/application/cloudTasks.ts](../../frontend/modules/platform/application/cloudTasks.ts) | 1 / 1 | [M40](../../specs/040-m40/plan.md) |
 | [frontend/modules/platform/application/deviceWork.ts](../../frontend/modules/platform/application/deviceWork.ts) | 2 / 1 | [M99](../../specs/099-m99/plan.md) |
 | [frontend/modules/platform/application/dispatch.ts](../../frontend/modules/platform/application/dispatch.ts) | 9 / 4 | [M2](../../specs/002-m02/plan.md)、[M4](../../specs/004-m04/plan.md) |
@@ -191,7 +191,7 @@
 | [frontend/modules/platform/application/storage.ts](../../frontend/modules/platform/application/storage.ts) | 2 / 5 | [M1](../../specs/001-m01/plan.md)、[M28](../../specs/028-m28/plan.md) |
 | [frontend/modules/platform/application/sync.ts](../../frontend/modules/platform/application/sync.ts) | 4 / 2 | [M31](../../specs/031-m31/plan.md) |
 | [frontend/modules/platform/application/workers.ts](../../frontend/modules/platform/application/workers.ts) | 2 / 1 | — |
-| [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 11 / 94 | — |
+| [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 11 / 93 | — |
 | [frontend/modules/platform/views/Briefing.tsx](../../frontend/modules/platform/views/Briefing.tsx) | 6 / 5 | [M5](../../specs/005-m05/plan.md) |
 | [frontend/modules/platform/views/CloudPanel.tsx](../../frontend/modules/platform/views/CloudPanel.tsx) | 8 / 1 | [M22](../../specs/022-m22/plan.md)、[M31](../../specs/031-m31/plan.md)、[M99](../../specs/099-m99/plan.md) |
 | [frontend/modules/platform/views/CloudRun.tsx](../../frontend/modules/platform/views/CloudRun.tsx) | 1 / 1 | [M22](../../specs/022-m22/plan.md) |
@@ -201,7 +201,7 @@
 | [frontend/modules/platform/views/Preferences.tsx](../../frontend/modules/platform/views/Preferences.tsx) | 3 / 2 | — |
 | [frontend/modules/platform/views/StoragePanel.tsx](../../frontend/modules/platform/views/StoragePanel.tsx) | 3 / 1 | [M28](../../specs/028-m28/plan.md) |
 | [frontend/modules/platform/views/SyncMerge.tsx](../../frontend/modules/platform/views/SyncMerge.tsx) | 2 / 1 | [M31](../../specs/031-m31/plan.md) |
-| [frontend/modules/platform/views/WorkersPanel.tsx](../../frontend/modules/platform/views/WorkersPanel.tsx) | 7 / 1 | [M60](../../specs/060-m60/plan.md) |
+| [frontend/modules/platform/views/WorkersPanel.tsx](../../frontend/modules/platform/views/WorkersPanel.tsx) | 6 / 1 | [M60](../../specs/060-m60/plan.md) |
 | [frontend/modules/projects/application/approval.ts](../../frontend/modules/projects/application/approval.ts) | 1 / 1 | [M65](../../specs/065-m65/plan.md) |
 | [frontend/modules/projects/application/cover.ts](../../frontend/modules/projects/application/cover.ts) | 1 / 1 | — |
 | [frontend/modules/projects/application/desktopActions.ts](../../frontend/modules/projects/application/desktopActions.ts) | 2 / 2 | [M58](../../specs/058-m58/plan.md) |
@@ -210,16 +210,16 @@
 | [frontend/modules/projects/application/execution.ts](../../frontend/modules/projects/application/execution.ts) | 9 / 1 | [M64](../../specs/064-m64/plan.md) |
 | [frontend/modules/projects/application/packaging.ts](../../frontend/modules/projects/application/packaging.ts) | 2 / 1 | [M66](../../specs/066-m66/plan.md) |
 | [frontend/modules/projects/application/revisions.ts](../../frontend/modules/projects/application/revisions.ts) | 7 / 2 | [M4](../../specs/004-m04/plan.md) |
-| [frontend/modules/projects/application/scheduling.ts](../../frontend/modules/projects/application/scheduling.ts) | 7 / 3 | [M63](../../specs/063-m63/plan.md) |
+| [frontend/modules/projects/application/scheduling.ts](../../frontend/modules/projects/application/scheduling.ts) | 7 / 2 | [M63](../../specs/063-m63/plan.md) |
 | [frontend/modules/projects/application/worker64.ts](../../frontend/modules/projects/application/worker64.ts) | 2 / 1 | [M64](../../specs/064-m64/plan.md) |
 | [frontend/modules/projects/application/workflow.ts](../../frontend/modules/projects/application/workflow.ts) | 2 / 4 | [M56](../../specs/056-m56/plan.md) |
 | [frontend/modules/projects/views/ApprovalPanel.tsx](../../frontend/modules/projects/views/ApprovalPanel.tsx) | 4 / 1 | [M65](../../specs/065-m65/plan.md) |
 | [frontend/modules/projects/views/Article.tsx](../../frontend/modules/projects/views/Article.tsx) | 0 / 1 | — |
-| [frontend/modules/projects/views/DeliveryHub.tsx](../../frontend/modules/projects/views/DeliveryHub.tsx) | 4 / 3 | — |
-| [frontend/modules/projects/views/DesktopActionsPanel.tsx](../../frontend/modules/projects/views/DesktopActionsPanel.tsx) | 8 / 1 | [M58](../../specs/058-m58/plan.md) |
+| [frontend/modules/projects/views/DeliveryHub.tsx](../../frontend/modules/projects/views/DeliveryHub.tsx) | 3 / 2 | — |
+| [frontend/modules/projects/views/DesktopActionsPanel.tsx](../../frontend/modules/projects/views/DesktopActionsPanel.tsx) | 7 / 1 | [M58](../../specs/058-m58/plan.md) |
 | [frontend/modules/projects/views/DocumentsPanel.tsx](../../frontend/modules/projects/views/DocumentsPanel.tsx) | 6 / 1 | [M18](../../specs/018-m18/plan.md) |
 | [frontend/modules/projects/views/ExecutionPanel.tsx](../../frontend/modules/projects/views/ExecutionPanel.tsx) | 4 / 1 | [M64](../../specs/064-m64/plan.md) |
-| [frontend/modules/projects/views/FileCenter.tsx](../../frontend/modules/projects/views/FileCenter.tsx) | 6 / 1 | — |
+| [frontend/modules/projects/views/FileCenter.tsx](../../frontend/modules/projects/views/FileCenter.tsx) | 5 / 1 | — |
 | [frontend/modules/projects/views/PackagingPanel.tsx](../../frontend/modules/projects/views/PackagingPanel.tsx) | 3 / 1 | [M66](../../specs/066-m66/plan.md) |
 | [frontend/modules/projects/views/ProceduresPanel.tsx](../../frontend/modules/projects/views/ProceduresPanel.tsx) | 4 / 1 | [M27](../../specs/027-m27/plan.md) |
 | [frontend/modules/projects/views/ProjectFiles.tsx](../../frontend/modules/projects/views/ProjectFiles.tsx) | 13 / 1 | [M4](../../specs/004-m04/plan.md) |
@@ -228,17 +228,17 @@
 | [frontend/modules/projects/views/RevisionForm.tsx](../../frontend/modules/projects/views/RevisionForm.tsx) | 11 / 1 | [M4](../../specs/004-m04/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/projects/views/SchedulingPanel.tsx](../../frontend/modules/projects/views/SchedulingPanel.tsx) | 4 / 1 | [M63](../../specs/063-m63/plan.md) |
 | [frontend/modules/projects/views/WorkflowCanvas.tsx](../../frontend/modules/projects/views/WorkflowCanvas.tsx) | 2 / 1 | [M56](../../specs/056-m56/plan.md) |
-| [frontend/modules/projects/views/WorkflowPanel.tsx](../../frontend/modules/projects/views/WorkflowPanel.tsx) | 4 / 1 | [M56](../../specs/056-m56/plan.md) |
+| [frontend/modules/projects/views/WorkflowPanel.tsx](../../frontend/modules/projects/views/WorkflowPanel.tsx) | 3 / 1 | [M56](../../specs/056-m56/plan.md) |
 | [frontend/modules/projects/views/usePngDownload.ts](../../frontend/modules/projects/views/usePngDownload.ts) | 0 / 2 | [M4](../../specs/004-m04/plan.md)、[M18](../../specs/018-m18/plan.md) |
-| [frontend/modules/quality/application/aftercare.ts](../../frontend/modules/quality/application/aftercare.ts) | 6 / 1 | — |
-| [frontend/modules/quality/application/evaluation.ts](../../frontend/modules/quality/application/evaluation.ts) | 4 / 3 | [M57](../../specs/057-m57/plan.md) |
+| [frontend/modules/quality/application/aftercare.ts](../../frontend/modules/quality/application/aftercare.ts) | 6 / 0 | — |
+| [frontend/modules/quality/application/evaluation.ts](../../frontend/modules/quality/application/evaluation.ts) | 4 / 2 | [M57](../../specs/057-m57/plan.md) |
 | [frontend/modules/quality/application/playback.ts](../../frontend/modules/quality/application/playback.ts) | 1 / 1 | [M67](../../specs/067-m67/plan.md) |
 | [frontend/modules/quality/application/review.ts](../../frontend/modules/quality/application/review.ts) | 1 / 1 | [M52](../../specs/052-m52/plan.md) |
 | [frontend/modules/quality/application/trace.ts](../../frontend/modules/quality/application/trace.ts) | 1 / 22 | [M47](../../specs/047-m47/plan.md) |
-| [frontend/modules/quality/application/traces.ts](../../frontend/modules/quality/application/traces.ts) | 7 / 4 | [M47](../../specs/047-m47/plan.md) |
-| [frontend/modules/quality/views/AftercareHome.tsx](../../frontend/modules/quality/views/AftercareHome.tsx) | 6 / 2 | — |
-| [frontend/modules/quality/views/EvaluationPanel.tsx](../../frontend/modules/quality/views/EvaluationPanel.tsx) | 10 / 1 | [M57](../../specs/057-m57/plan.md) |
-| [frontend/modules/quality/views/ModelCheckPanel.tsx](../../frontend/modules/quality/views/ModelCheckPanel.tsx) | 6 / 1 | [M30](../../specs/030-m30/plan.md) |
+| [frontend/modules/quality/application/traces.ts](../../frontend/modules/quality/application/traces.ts) | 7 / 2 | [M47](../../specs/047-m47/plan.md) |
+| [frontend/modules/quality/views/AftercareHome.tsx](../../frontend/modules/quality/views/AftercareHome.tsx) | 1 / 1 | — |
+| [frontend/modules/quality/views/EvaluationPanel.tsx](../../frontend/modules/quality/views/EvaluationPanel.tsx) | 9 / 1 | [M57](../../specs/057-m57/plan.md) |
+| [frontend/modules/quality/views/ModelCheckPanel.tsx](../../frontend/modules/quality/views/ModelCheckPanel.tsx) | 5 / 1 | [M30](../../specs/030-m30/plan.md) |
 | [frontend/modules/quality/views/PlaybackPanel.tsx](../../frontend/modules/quality/views/PlaybackPanel.tsx) | 3 / 1 | [M67](../../specs/067-m67/plan.md) |
 | [frontend/modules/quality/views/ReviewPanel.tsx](../../frontend/modules/quality/views/ReviewPanel.tsx) | 8 / 1 | [M52](../../specs/052-m52/plan.md) |
 | [frontend/modules/quality/views/TracesPanel.tsx](../../frontend/modules/quality/views/TracesPanel.tsx) | 4 / 1 | [M47](../../specs/047-m47/plan.md) |
@@ -253,12 +253,12 @@
 | [frontend/modules/tools/views/DynamicBrowserPanel.tsx](../../frontend/modules/tools/views/DynamicBrowserPanel.tsx) | 5 / 1 | [M49](../../specs/049-m49/plan.md) |
 | [frontend/modules/tools/views/DynamicBrowserWindow.tsx](../../frontend/modules/tools/views/DynamicBrowserWindow.tsx) | 4 / 1 | [M49](../../specs/049-m49/plan.md) |
 | [frontend/modules/tools/views/IntegrationsPanel.tsx](../../frontend/modules/tools/views/IntegrationsPanel.tsx) | 4 / 1 | [M37](../../specs/037-m37/plan.md)、[M97](../../specs/097-m97/plan.md) |
-| [frontend/modules/tools/views/PluginsPanel.tsx](../../frontend/modules/tools/views/PluginsPanel.tsx) | 6 / 1 | [M55](../../specs/055-m55/plan.md)、[M83](../../specs/083-m83/plan.md)、[M95](../../specs/095-m95/plan.md) |
+| [frontend/modules/tools/views/PluginsPanel.tsx](../../frontend/modules/tools/views/PluginsPanel.tsx) | 5 / 1 | [M55](../../specs/055-m55/plan.md)、[M83](../../specs/083-m83/plan.md)、[M95](../../specs/095-m95/plan.md) |
 | [frontend/modules/tools/views/Recipes.tsx](../../frontend/modules/tools/views/Recipes.tsx) | 6 / 1 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/modules/tools/views/RuntimePanel.tsx](../../frontend/modules/tools/views/RuntimePanel.tsx) | 5 / 1 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/modules/tools/views/SandboxPanel.tsx](../../frontend/modules/tools/views/SandboxPanel.tsx) | 6 / 1 | [M39](../../specs/039-m39/plan.md) |
 | [frontend/modules/tools/views/SkillsPanel.tsx](../../frontend/modules/tools/views/SkillsPanel.tsx) | 3 / 1 | [M14](../../specs/014-m14/plan.md)、[M32](../../specs/032-m32/plan.md)、[M83](../../specs/083-m83/plan.md) |
-| [frontend/modules/tools/views/Workflow.tsx](../../frontend/modules/tools/views/Workflow.tsx) | 2 / 2 | — |
+| [frontend/modules/tools/views/Workflow.tsx](../../frontend/modules/tools/views/Workflow.tsx) | 2 / 1 | — |
 
 ## 前端 · 传输 · 8
 
@@ -271,9 +271,9 @@
 | [frontend/infrastructure/transport/connectors.ts](../../frontend/infrastructure/transport/connectors.ts) | 1 / 5 | [M37](../../specs/037-m37/plan.md)、[M97](../../specs/097-m97/plan.md) |
 | [frontend/infrastructure/transport/dutyHistory.ts](../../frontend/infrastructure/transport/dutyHistory.ts) | 3 / 1 | [M5](../../specs/005-m05/plan.md)、[M80](../../specs/080-m80/plan.md) |
 | [frontend/infrastructure/transport/employees.ts](../../frontend/infrastructure/transport/employees.ts) | 4 / 3 | [M5](../../specs/005-m05/plan.md)、[M80](../../specs/080-m80/plan.md) |
-| [frontend/infrastructure/transport/execution.ts](../../frontend/infrastructure/transport/execution.ts) | 3 / 5 | [M50](../../specs/050-m50/plan.md) |
-| [frontend/infrastructure/transport/http.ts](../../frontend/infrastructure/transport/http.ts) | 5 / 17 | [M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
-| [frontend/infrastructure/transport/models.ts](../../frontend/infrastructure/transport/models.ts) | 6 / 3 | [M30](../../specs/030-m30/plan.md)、[M33](../../specs/033-m33/plan.md)、[M80](../../specs/080-m80/plan.md) |
+| [frontend/infrastructure/transport/execution.ts](../../frontend/infrastructure/transport/execution.ts) | 3 / 4 | [M50](../../specs/050-m50/plan.md) |
+| [frontend/infrastructure/transport/http.ts](../../frontend/infrastructure/transport/http.ts) | 5 / 16 | [M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
+| [frontend/infrastructure/transport/models.ts](../../frontend/infrastructure/transport/models.ts) | 6 / 2 | [M30](../../specs/030-m30/plan.md)、[M33](../../specs/033-m33/plan.md)、[M80](../../specs/080-m80/plan.md) |
 
 ## 前端 · 宿主与通用逻辑 · 7
 
@@ -281,11 +281,11 @@
 
 | 源文件 | 直接依赖 / 被引用 | 设计引用 |
 | --- | ---: | --- |
-| [frontend/application/pipeline.ts](../../frontend/application/pipeline.ts) | 0 / 8 | — |
-| [frontend/contracts/navigation.ts](../../frontend/contracts/navigation.ts) | 0 / 6 | — |
-| [frontend/demos/demo.ts](../../frontend/demos/demo.ts) | 6 / 3 | — |
+| [frontend/application/pipeline.ts](../../frontend/application/pipeline.ts) | 0 / 2 | — |
+| [frontend/contracts/navigation.ts](../../frontend/contracts/navigation.ts) | 0 / 5 | — |
+| [frontend/demos/demo.ts](../../frontend/demos/demo.ts) | 6 / 0 | — |
 | [frontend/demos/fixtures.ts](../../frontend/demos/fixtures.ts) | 1 / 3 | — |
-| [frontend/demos/operationsDemo.ts](../../frontend/demos/operationsDemo.ts) | 9 / 5 | — |
+| [frontend/demos/operationsDemo.ts](../../frontend/demos/operationsDemo.ts) | 9 / 1 | — |
 | [frontend/host/bridge.mjs](../../frontend/host/bridge.mjs) | 3 / 1 | — |
 | [frontend/start.mjs](../../frontend/start.mjs) | 1 / 0 | — |
 
@@ -632,10 +632,10 @@
 | [shared/domain/knowledge/memory.ts](../../shared/domain/knowledge/memory.ts) | 3 / 5 | [M34](../../specs/034-m34/plan.md) |
 | [shared/domain/office/expansion.ts](../../shared/domain/office/expansion.ts) | 2 / 7 | [M21](../../specs/021-m21/plan.md) |
 | [shared/domain/office/identity.ts](../../shared/domain/office/identity.ts) | 2 / 4 | [M1](../../specs/001-m01/plan.md) |
-| [shared/domain/office/industries.ts](../../shared/domain/office/industries.ts) | 4 / 9 | [M25](../../specs/025-m25/plan.md) |
+| [shared/domain/office/industries.ts](../../shared/domain/office/industries.ts) | 4 / 8 | [M25](../../specs/025-m25/plan.md) |
 | [shared/domain/office/journal.ts](../../shared/domain/office/journal.ts) | 1 / 77 | — |
 | [shared/domain/office/layout.ts](../../shared/domain/office/layout.ts) | 3 / 14 | [M10](../../specs/010-m10/plan.md)、[M17](../../specs/017-m17/plan.md) |
-| [shared/domain/office/model.ts](../../shared/domain/office/model.ts) | 30 / 131 | [M1](../../specs/001-m01/plan.md) |
+| [shared/domain/office/model.ts](../../shared/domain/office/model.ts) | 30 / 130 | [M1](../../specs/001-m01/plan.md) |
 | [shared/domain/office/people.ts](../../shared/domain/office/people.ts) | 2 / 52 | [M7](../../specs/007-m07/plan.md) |
 | [shared/domain/office/rooms.ts](../../shared/domain/office/rooms.ts) | 1 / 7 | [M9](../../specs/009-m09/plan.md) |
 | [shared/domain/office/sessions.ts](../../shared/domain/office/sessions.ts) | 2 / 9 | — |
@@ -643,24 +643,24 @@
 | [shared/domain/office/social.ts](../../shared/domain/office/social.ts) | 4 / 5 | [M20](../../specs/020-m20/plan.md) |
 | [shared/domain/office/talent.ts](../../shared/domain/office/talent.ts) | 9 / 7 | [M17](../../specs/017-m17/plan.md)、[M24](../../specs/024-m24/plan.md)、[M34](../../specs/034-m34/plan.md) |
 | [shared/domain/office/tasks.ts](../../shared/domain/office/tasks.ts) | 4 / 3 | [M1](../../specs/001-m01/plan.md) |
-| [shared/domain/organization/finance.ts](../../shared/domain/organization/finance.ts) | 3 / 11 | [M19](../../specs/019-m19/plan.md)、[M24](../../specs/024-m24/plan.md) |
+| [shared/domain/organization/finance.ts](../../shared/domain/organization/finance.ts) | 3 / 12 | [M19](../../specs/019-m19/plan.md)、[M24](../../specs/024-m24/plan.md) |
 | [shared/domain/organization/marketplace.ts](../../shared/domain/organization/marketplace.ts) | 6 / 3 | [M24](../../specs/024-m24/plan.md) |
 | [shared/domain/platform/backgroundTeams.ts](../../shared/domain/platform/backgroundTeams.ts) | 7 / 6 | [M13](../../specs/013-m13/plan.md)、[M27](../../specs/027-m27/plan.md)、[M29](../../specs/029-m29/plan.md)、[M35](../../specs/035-m35/plan.md) |
 | [shared/domain/platform/brief.ts](../../shared/domain/platform/brief.ts) | 2 / 16 | [M43](../../specs/043-m43/plan.md) |
 | [shared/domain/platform/persistentWorkspace-store.ts](../../shared/domain/platform/persistentWorkspace-store.ts) | 2 / 3 | [M50](../../specs/050-m50/plan.md) |
-| [shared/domain/platform/work.ts](../../shared/domain/platform/work.ts) | 2 / 44 | [M2](../../specs/002-m02/plan.md) |
+| [shared/domain/platform/work.ts](../../shared/domain/platform/work.ts) | 2 / 42 | [M2](../../specs/002-m02/plan.md) |
 | [shared/domain/projects/deliveryProject.ts](../../shared/domain/projects/deliveryProject.ts) | 2 / 17 | [M63](../../specs/063-m63/plan.md)、[M64](../../specs/064-m64/plan.md)、[M65](../../specs/065-m65/plan.md)、[M67](../../specs/067-m67/plan.md) |
 | [shared/domain/projects/desktop.ts](../../shared/domain/projects/desktop.ts) | 2 / 0 | — |
 | [shared/domain/projects/desktopActions.ts](../../shared/domain/projects/desktopActions.ts) | 2 / 3 | [M58](../../specs/058-m58/plan.md)、[M66](../../specs/066-m66/plan.md)、[M97](../../specs/097-m97/plan.md) |
 | [shared/domain/projects/diff.ts](../../shared/domain/projects/diff.ts) | 0 / 4 | [M4](../../specs/004-m04/plan.md)、[M65](../../specs/065-m65/plan.md) |
 | [shared/domain/projects/documents.ts](../../shared/domain/projects/documents.ts) | 3 / 12 | [M18](../../specs/018-m18/plan.md) |
 | [shared/domain/projects/documentsWrite.ts](../../shared/domain/projects/documentsWrite.ts) | 1 / 3 | [M18](../../specs/018-m18/plan.md) |
-| [shared/domain/projects/launch.ts](../../shared/domain/projects/launch.ts) | 0 / 4 | — |
+| [shared/domain/projects/launch.ts](../../shared/domain/projects/launch.ts) | 0 / 1 | — |
 | [shared/domain/projects/procedures.ts](../../shared/domain/projects/procedures.ts) | 6 / 7 | [M27](../../specs/027-m27/plan.md) |
 | [shared/domain/projects/retrospective.ts](../../shared/domain/projects/retrospective.ts) | 6 / 4 | [M26](../../specs/026-m26/plan.md)、[M34](../../specs/034-m34/plan.md) |
 | [shared/domain/projects/review.ts](../../shared/domain/projects/review.ts) | 4 / 21 | [M4](../../specs/004-m04/plan.md)、[M18](../../specs/018-m18/plan.md)、[M26](../../specs/026-m26/plan.md) |
 | [shared/domain/projects/tabular.ts](../../shared/domain/projects/tabular.ts) | 1 / 2 | [M18](../../specs/018-m18/plan.md) |
-| [shared/domain/quality/modelCheck.ts](../../shared/domain/quality/modelCheck.ts) | 5 / 3 | [M30](../../specs/030-m30/plan.md) |
+| [shared/domain/quality/modelCheck.ts](../../shared/domain/quality/modelCheck.ts) | 5 / 2 | [M30](../../specs/030-m30/plan.md) |
 | [shared/domain/tools/recipe.ts](../../shared/domain/tools/recipe.ts) | 1 / 3 | [M44](../../specs/044-m44/plan.md) |
 | [shared/domain/tools/runtime.ts](../../shared/domain/tools/runtime.ts) | 1 / 2 | [M44](../../specs/044-m44/plan.md) |
 | [shared/domain/tools/skills.ts](../../shared/domain/tools/skills.ts) | 4 / 10 | [M14](../../specs/014-m14/plan.md)、[M24](../../specs/024-m24/plan.md)、[M83](../../specs/083-m83/plan.md) |

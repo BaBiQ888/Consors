@@ -11,7 +11,6 @@ import {
   officeDraft,
   message,
   nextDay,
-  sample,
   type App,
   type Draft,
   type Issue,
@@ -23,8 +22,8 @@ const channels = [
   { id: 'calendar', name: '日历文件', Icon: CalendarDays },
   { id: 'docx', name: 'Word', Icon: FileText },
   { id: 'xlsx', name: 'Excel', Icon: Sheet },
-  { id: 'outlook-mail', name: '发送测试邮件', Icon: Mail },
-  { id: 'outlook-event', name: '写入测试日历', Icon: CalendarDays },
+  { id: 'outlook-mail', name: 'Outlook 邮件', Icon: Mail },
+  { id: 'outlook-event', name: 'Outlook 日历', Icon: CalendarDays },
   { id: 'github', name: 'GitHub', Icon: Github },
   { id: 'feishu', name: '飞书', Icon: Send },
   { id: 'wecom', name: '企业微信', Icon: MessageSquare },
@@ -262,9 +261,6 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
                   </option>
                 ))}
               </select>
-              <button className="ws-btn" disabled={busy} onClick={() => edit(sample)}>
-                载入示例
-              </button>
             </div>
             <div className="ws-row">
               <label className="ws-field">
@@ -312,7 +308,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
                 disabled={busy}
                 rows={7}
                 value={draft.body}
-                placeholder="粘贴材料或载入示例"
+                placeholder="粘贴本次交付的材料"
                 onChange={(e) => edit({ ...draft, body: e.target.value })}
               />
             </label>
@@ -350,7 +346,7 @@ function Delivery({ c, seed, share, canWrite, duty }: ModuleProps) {
               <p className="ws-muted">
                 {bytes} / {limit} UTF-8 字节 · 标题与正文以空行连接。
                 {channel === 'wecom' && '企业微信仅支持群机器人，不连接个人微信。'}
-                {outlook && '只使用服务端配置的测试账号。'}
+                {outlook && '仅使用服务端配置的测试账号。确认后将实际发送或写入你提供的内容。'}
                 {event && '按 UTC 全天写入，无参会人和提醒。'}
               </p>
             )}

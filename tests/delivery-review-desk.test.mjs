@@ -1,3 +1,4 @@
+import { reviewTransport, editOrder } from './desk-order-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -17,10 +18,12 @@ async function until(check) {
 // us race another reviewer and return receipts for the wrong operation.
 async function desk(t, controlled = false) {
   const client = 'd'.repeat(48)
-  const settings = config(controlled ? { CONSORS_MODEL: 'controlled' } : {}, true)
+  const settings = config({ CONSORS_MODEL: 'controlled' }, true)
   const transport = () => assert.fail('不得调用外部服务')
   const duty = openDuty({ settings, path: ':memory:', transport })
-  const harness = openHarness({ path: ':memory:', settings, duty, transport, env: {} })
+  const harness = openHarness({
+    path: ':memory:', settings, duty, transport: controlled ? transport : reviewTransport, env: {},
+  })
   t.after(() => {
     harness.close()
     duty.close()
@@ -34,7 +37,7 @@ async function desk(t, controlled = false) {
     async fetch(url, options) {
       const data = JSON.parse(options.body)
       if (url === '/api/duty') {
-        if (controlled && !initialized) {
+        if (!initialized) {
           duty.request({
             client, company: data.company, action: 'limit', target: '', calls: 12, usd: null,
           })
@@ -68,7 +71,7 @@ async function desk(t, controlled = false) {
     })
   }
   await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
+  await ui.click('自主派工', '.ws-menu button')
   const field = (name) => ui.d.querySelector('.hr-panel [aria-label="' + name + '"]')
   const press = (name) => ui.click(name, '.hr-panel button')
   const button = (name) => ui.all('.hr-panel button').find((b) => b.textContent.trim() === name)
@@ -85,30 +88,34 @@ async function desk(t, controlled = false) {
     input.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
     await wait()
   }
-  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
+  await until(() => field('授权本工作单') && !panel().includes('正在连接员工后台'))
+  if (!controlled) {
+    await editOrder(ui, '工作目标', '核对开放日预约人数')
+    await until(() => !field('授权本工作单').disabled)
+  }
   return { ui, orders, tasks, field, press, button, panel, authorize, fill }
 }
 
-test('M78 本地演练更正资料后独立返工，原稿保留，返工稿单独验收', async (t) => {
+test('M78 模型更正资料后独立返工，原稿保留，返工稿单独验收', async (t) => {
   const { ui, orders, field, press, button, authorize, panel, fill } = await desk(t)
-  await press('载入协商示例')
+  await fill('授权资料', '确认：预约名额为 28 人。')
   await authorize()
   await press('授权并派工')
   await until(() => button('退回返工'))
   await press('退回返工')
   assert.equal(orders.length, 1)
-  assert.match(panel(), /不理解自由反馈/)
+  assert.equal(field('返工反馈').value, '')
   assert.ok(field('工作目标').readOnly && field('工作单负责人').disabled)
-  assert.ok(button('员工模型').disabled)
+  assert.equal(button('员工模型'), undefined)
   assert.equal(field('授权资料').value, '')
-  assert.equal(field('允许负责人按需查阅旧稿'), null)
+  assert.equal(field('允许负责人按需查阅旧稿').checked, false)
   assert.equal(field('协商与动态拆解'), null)
   await fill('返工反馈', '人数有变，请按新确认行核对')
   await press('复制原文再编辑')
   assert.equal(field('授权资料').value, orders[0].source)
-  await fill('授权资料', ' ' + orders[0].source + '\n')
-  assert.ok(field('授权本工作单').disabled)
+  await authorize()
   await fill('授权资料', orders[0].source.replace('28 人', '32 人'))
+  assert.equal(field('授权本工作单').checked, false)
   await authorize()
   await fill('返工反馈', '请按新名额核对')
   assert.ok(!field('授权本工作单').checked)
@@ -122,7 +129,9 @@ test('M78 本地演练更正资料后独立返工，原稿保留，返工稿单�
   assert.notEqual(fresh.id, old.id)
   assert.equal(fresh.goal, old.goal)
   assert.equal(fresh.owner, old.owner)
-  assert.equal(fresh.negotiation, true)
+  assert.equal(fresh.engine, 'model')
+  assert.equal(fresh.limit, 24)
+  assert.equal(fresh.negotiation, undefined)
   assert.equal(fresh.feedback, '请按新名额核对')
   assert.equal(fresh.approved, true)
   assert.ok(!('includeDraft' in fresh))
@@ -164,7 +173,7 @@ test('M78 模型返工保护草稿，旧稿单独授权，空资料不继承原�
   await press('进入员工后台')
   await press('退回返工')
   await press('替换草稿并返工')
-  assert.ok(button('本地演练').disabled)
+  assert.equal(button('本地演练'), undefined)
   assert.equal(ui.all('.hr-people input:checked').length, 1)
   assert.equal(field('授权资料').value, '')
   assert.equal(field('返工反馈').value, '')

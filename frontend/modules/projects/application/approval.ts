@@ -77,7 +77,7 @@ function target65(
   confirmed: boolean,
   allowed: Phase[],
 ) {
-  if (runningSteps(p).size) throw Error('项目仍在执行，请等待本轮完成。')
+  if (runningSteps(p).size) throw Error('项目仍在执行，请等待执行完成。')
   if (confirmed !== true) throw Error('请先核对本次操作和版本。')
   const step = p.steps.find((s) => s.id === id)
   const v = step && latest(p, id)

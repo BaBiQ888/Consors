@@ -102,6 +102,8 @@ test('M88 单员工可直接按目标派工，验收后另存，不创建固定�
   assert.match(order.origin.version, /^[a-f0-9]{64}$/)
   assert.equal(order.employees.length, 1)
   assert.equal(order.source, notice)
+  assert.equal(order.limit, 24)
+  assert.equal(ui.d.querySelector('[aria-label="自主决策上限"]'), null)
   assert.equal(order.plan, undefined)
   assert.doesNotMatch(JSON.stringify(ui.seen[0]), /书店周四开门/)
   assert.match(JSON.stringify(ui.seen[1]), /书店周四开门/)

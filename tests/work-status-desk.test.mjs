@@ -1,3 +1,4 @@
+import { fillPrivate } from './office-inputs.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
@@ -125,9 +126,9 @@ test('M76 工作状态同号跨来源独立，未变时保留，翻页替换，�
   assert.match(status(ui), /私聊已处理/)
   assert.match(
     status(ui),
-    /项目返工.*rework1.*共用额度 3 \/ 12.*还有一位同事尚未回复.*收到回信后继续/,
+    /项目返工.*rework1.*还有一位同事尚未回复.*收到回信后继续/,
   )
-  assert.doesNotMatch(status(ui), /绝不可见|敏感观察/)
+  assert.doesNotMatch(status(ui), /共用额度|绝不可见|敏感观察/)
   assert.ok(ui.btn('查看原任务', '.hr-status button'))
   assert.ok(ui.btn('查看工作单', '.hr-status button'))
   await ui.click('刷新首屏', '.hr-status button')
@@ -247,7 +248,8 @@ test('M78 工作状态只展示服务记录的验收结论，返工根单与同�
     rows.map((row) => row.querySelector('.hr-tag').textContent),
     ['已退回返工', '已交稿，待验收', '已验收', '已完成'],
   )
-  assert.match(rows[1].textContent, /返工单.*整单 4 \/ 10 轮.*查看交稿.*验收或退回/)
+  assert.match(rows[1].textContent, /返工单.*查看交稿.*验收或退回/)
+  assert.doesNotMatch(rows[1].textContent, /整单|4 \/ 10 轮/)
   assert.doesNotMatch(rows[3].textContent, /验收|退回|返工单/)
   assert.match(status(ui), /手动刷新/)
   assert.doesNotMatch(status(ui), /不显示|自动刷新/)
@@ -264,7 +266,7 @@ test('M76 私聊会话另行展开才查本人状态，切换员工和收起取�
   })
   await ui.click('查看阿言')
   await ui.click('私聊交付')
-  await ui.click('载入示例')
+  await fillPrivate(ui)
   ui.d.querySelector('.hr-session-note summary').click()
   await until(() => ui.ops.includes('sessions'))
   assert.equal(ui.calls.length, 0)

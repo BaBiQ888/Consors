@@ -100,7 +100,7 @@ export function SupervisorCard({
           <Network size={16} />
           交给哪位主管？
         </h3>
-        <small>{model ? '模型分工一次 · 本地摘录' : '本地规则演练'}</small>
+        <small>{model ? '模型分工一次 · 本地摘录' : '本地规则 · 无模型调用'}</small>
       </div>
       <div className="supervisor-select">
         {lead && <Avatar look={lead.look} size={34} />}

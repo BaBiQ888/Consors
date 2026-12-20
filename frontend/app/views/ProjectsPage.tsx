@@ -1,22 +1,18 @@
-import { ChevronRight, Clock3, FilePenLine, FileText, UsersRound } from 'lucide-react'
+import { ChevronRight, FilePenLine, FileText, UsersRound } from 'lucide-react'
 import { FileCenter } from '../../modules/projects/views/FileCenter'
 import { MissionEntry } from '../../modules/employees/views/SupervisorPanel'
 import { ProjectCard, ProjectEntry } from '../../modules/collaboration/views/Meeting'
 import { TaskRow } from './Rows'
-import { demoName } from '../../demos/demo'
 import { empty, taskLabel } from './display'
 import { type ShellState } from '../hooks/useShell'
 
 export function ProjectsPage({
   c,
-  data,
   delegate,
-  demo,
   enterProject,
   filter,
   go,
   live,
-  loadingDemo,
   match,
   mission,
   now,
@@ -32,14 +28,11 @@ export function ProjectsPage({
 }: Pick<
   ShellState,
   | 'c'
-  | 'data'
   | 'delegate'
-  | 'demo'
   | 'enterProject'
   | 'filter'
   | 'go'
   | 'live'
-  | 'loadingDemo'
   | 'match'
   | 'mission'
   | 'now'
@@ -65,9 +58,6 @@ export function ProjectsPage({
       {page === 'library' && (
         <FileCenter
           c={c}
-          demo={demo}
-          demoExists={data.companies.some((y) => y.name === demoName)}
-          loading={loadingDemo}
           open={viewProjectFiles}
           privateFile={(id) => {
             setTask(id)
@@ -105,10 +95,6 @@ export function ProjectsPage({
               </button>
             ))}
           </div>
-          <p className="demo-note">
-            <Clock3 size={16} />
-            私聊任务按执行结果交付，演示任务每轮 45 秒
-          </p>
           {projects.filter(match).map((p) => (
             <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
           ))}

@@ -87,14 +87,6 @@ export function useAssignments({
     setPrefSeat(seat)
     open('hire')
   }
-  function assign(id = '') {
-    if (!c.staff.length) {
-      hire()
-      return
-    }
-    setAssignTo(id || c.staff.find((y) => !current(y.id) && !sessionFor(y.id))?.id || c.staff[0].id)
-    open('assign')
-  }
   function delegate(retry = '') {
     setRetryId(retry)
     setSuggestion(undefined)
@@ -163,7 +155,6 @@ export function useAssignments({
     template,
     setTemplate,
     assignTo,
-    setAssignTo,
     prefSeat,
     suggestion,
     retryId,
@@ -172,7 +163,6 @@ export function useAssignments({
     updateProject,
     launch,
     hire,
-    assign,
     delegate,
     mission,
     privateChat,

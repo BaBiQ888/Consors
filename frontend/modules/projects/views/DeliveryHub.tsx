@@ -8,7 +8,6 @@ import {
   runningSteps,
 } from '../../../../shared/domain/projects/deliveryProject'
 import type { Company } from '../../../../shared/domain/office/model'
-import { example63 } from '../application/scheduling'
 import type { ModuleProps, Seed } from '../../platform/application/workspace'
 
 const stages = ['项目排期', '并行执行', '版本审批', '交付打包', '项目回放']
@@ -100,7 +99,7 @@ function Bookshop() {
       </g>
       <g fill="#fff2d5" fontSize="12.5" fontWeight="700" letterSpacing="4">
         <text x="86" y="34">
-          山野书店
+          项目交付
         </text>
       </g>
       <path d="M64 27l6 2 6-2v6l-6 2-6-2Z" stroke="#fff1cd" strokeWidth="1.6" />
@@ -127,10 +126,6 @@ function Stages({ id, open, busy = false }: { id: number; open: Open; busy?: boo
 }
 export function DeliveryHome({ c, open }: { c: Company; open: Open }) {
   const p = activeProject(c)
-  function demo() {
-    const { title, goal, source } = example63(c)
-    open(63, { name: title, text: source, goal })
-  }
   return (
     <section className="dp-home" aria-label="项目交付">
       <div className="dp-content">
@@ -139,7 +134,7 @@ export function DeliveryHome({ c, open }: { c: Company; open: Open }) {
             <BookOpen size={16} />
             项目交付
           </div>
-          <h3>{p ? p.title : '山野书店读书会'}</h3>
+          <h3>{p ? p.title : '安排项目交付'}</h3>
           <p>
             {p
               ? '已批准 ' +
@@ -148,7 +143,7 @@ export function DeliveryHome({ c, open }: { c: Company; open: Open }) {
                 p.steps.length +
                 ' 项 · 下一步，' +
                 stageName(p)
-              : '分头核对活动信息、分工和风险，汇成一份给店长的简报。'}
+              : '填写目标、分配任务和截止时间，在这里跟进交付与审批。'}
           </p>
           <div className="ws-row">
             {p && (
@@ -156,11 +151,8 @@ export function DeliveryHome({ c, open }: { c: Company; open: Open }) {
                 继续项目 <ArrowRight size={15} />
               </button>
             )}
-            <button className={p ? 'ws-btn' : 'ws-primary'} onClick={demo}>
-              读书会示例 <ArrowRight size={15} />
-            </button>
             {!p && (
-              <button className="ws-btn" onClick={() => open(63)}>
+              <button className="ws-primary" onClick={() => open(63)}>
                 自行排期
               </button>
             )}

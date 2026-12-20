@@ -321,7 +321,7 @@ export class EmployeeScheduler implements SchedulerPort {
       return this.#save(key, state)
     }
     if (!consume(state, task)) {
-      this.#complete(state, task, '本次任务及其协作任务已用完决策额度。')
+      this.#complete(state, task, '任务尚未完成，已暂停自动推进。请检查现有结果并决定是否继续。')
       return this.#save(key, state)
     }
     // The decision adapter never receives another task, a company snapshot,

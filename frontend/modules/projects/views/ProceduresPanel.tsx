@@ -7,8 +7,6 @@ import {
   type Routine,
   type VersionRef,
   current,
-  exampleRoutine,
-  exampleMaterial,
   saveRoutine,
   disableRoutine,
   checkStep,
@@ -60,18 +58,6 @@ function Editor({
       <div className="ws-row">
         <ListChecks size={20} />
         <h3 className="m27-grow">{base ? '更新流程' : seed ? '确认流程草稿' : '新建部门流程'}</h3>
-        {!base && !seed && (
-          <button
-            className="ws-btn"
-            onClick={() => {
-              setName(exampleRoutine.name)
-              setText(exampleRoutine.text)
-              warn('')
-            }}
-          >
-            载入示例流程
-          </button>
-        )}
       </div>
       <div className="ws-row">
         <label className="ws-field">
@@ -97,7 +83,7 @@ function Editor({
         <textarea
           value={text}
           rows={6}
-          placeholder={exampleRoutine.text}
+          placeholder="每行写一个可核对的工作步骤"
           onChange={(e) => setText(e.target.value)}
         />
       </label>
@@ -149,16 +135,6 @@ function NewOrder({ c, sendToTeam, r }: { r: Routine } & Pick<ModuleProps, 'c' |
       <div className="ws-row">
         <FilePlus2 size={18} />
         <h3 className="m27-grow">用 v{r.versions.length} 开新单</h3>
-        <button
-          className="ws-btn"
-          onClick={() => {
-            setName(exampleMaterial.name)
-            setText(exampleMaterial.text)
-            warn('')
-          }}
-        >
-          载入新材料示例
-        </button>
       </div>
       <label className="ws-field">
         负责主管 · {r.dept}

@@ -301,9 +301,21 @@ test('M13 React 面板经本机 SQLite 值班服务调用不同员工的配置�
   }
   const button = (name) =>
     Array.from(d.querySelectorAll('button')).find((b) => b.textContent === name)
-  await wait(() => button('载入本地示例'))
-  button('载入本地示例').click()
-  await wait(() => d.querySelector('textarea').value)
+  await wait(() => d.querySelector('[aria-label="协作目标"]'))
+  assert.equal(button('载入本地示例'), undefined)
+  for (const [label, text] of [['协作目标', exampleGoal], ['协作原文', w.sampleText]]) {
+    const field = d.querySelector('[aria-label="' + label + '"]')
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set.call(field, text)
+    field.dispatchEvent(new win.Event('input', { bubbles: true }))
+    await wait(() => field.value === text)
+  }
+  const candidates = [...d.querySelectorAll('.m13-team label')]
+  assert.equal(candidates[1].querySelector('b').textContent, editor.name)
+  for (const [index, label] of candidates.entries()) {
+    const box = label.querySelector('input')
+    if (box.checked !== (index < 2)) box.click()
+  }
+  await wait(() => d.querySelectorAll('.m13-team input:checked').length === 2)
   d.querySelectorAll('input[type=radio]')[1].click()
   await wait(() => d.body.textContent.includes('editor-2'))
   assert.ok(button('开始协作').disabled)

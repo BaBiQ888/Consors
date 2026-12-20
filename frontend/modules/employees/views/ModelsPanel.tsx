@@ -19,7 +19,7 @@ const setup = (
       中填写别名、服务地址、上游模型名及密钥变量名。
     </p>
     <p className="ws-muted">
-      仅在服务端配置密钥。确认后台任务结束后，重启本机服务并刷新工作台。完整示例见 docs/M33.md。
+      仅在服务端配置密钥。确认后台任务结束后，重启本机服务并刷新工作台。
     </p>
   </section>
 )
@@ -307,7 +307,7 @@ export default function M33Panel({
             <button className="ws-btn" onClick={() => navigate(30)}>
               前往模型验收 <ArrowRight size={15} />
             </button>
-            <small className="ws-muted">进入后选择对应员工，逐项确认是否发送样例。</small>
+            <small className="ws-muted">查看模型配置、权限和近期调用记录。</small>
           </div>
         )}
       </section>

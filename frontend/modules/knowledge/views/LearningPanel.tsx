@@ -7,13 +7,11 @@ import {
   activate,
   activeRules,
   eligible,
-  evaluate,
   evidence,
   forget,
   kinds,
   preview,
   rules,
-  sample,
   switchVersion,
   track,
   type Evidence,
@@ -37,45 +35,22 @@ const sourceNames = {
 }
 
 function Comparison({ before, after }: { before: RuleKind[]; after: RuleKind[] }) {
-  const old = evaluate(before)
-  const next = evaluate(after)
   return (
     <section className="m46-compare ws-stack" aria-label="方案对比">
       <div className="m46-compare-grid">
         <div>
           <small>当前版本</small>
-          <b>
-            {old.score} / {old.total}
-          </b>
           <span>{names(before)}</span>
         </div>
         <ArrowRight size={20} />
         <div>
           <small>候选版本</small>
-          <b>
-            {next.score} / {next.total}
-          </b>
           <span>{names(after)}</span>
         </div>
       </div>
-      <p>
-        两份虚构材料各检查分工、风险和行号索引。分数是按本范围规则提取后覆盖的检查项数，不能预测真实任务的成功率。
-      </p>
       {before.some((k) => !after.includes(k)) && (
         <b>新版本将移除本范围的「{names(before.filter((k) => !after.includes(k)))}」。</b>
       )}
-      <details>
-        <summary>查看逐项对比</summary>
-        {next.rows.map(({ name, kind, detail }, i) => (
-          <div className="m46-case" key={name + kind}>
-            <strong>
-              {name} · {rules[kind]}
-            </strong>
-            <span>当前　{old.rows[i].detail}</span>
-            <span>候选　{detail}</span>
-          </div>
-        ))}
-      </details>
     </section>
   )
 }
@@ -133,7 +108,6 @@ function Evolve(props: ModuleProps) {
   const { c, mutate, canWrite, share } = props
   const [owner, scope] = useState('')
   const [feedback, write] = useState('')
-  const [demo, load] = useState(false)
   const [selected, pick] = useState<string[]>([])
   const [staged, show] = useState<Preview>()
   const [approved, confirm] = useState(false)
@@ -142,7 +116,6 @@ function Evolve(props: ModuleProps) {
   const [error, warn] = useState('')
   const [run, restart] = useState(uid)
   const resume = props.seed?.name === '规划复盘' ? props.seed.parentRun : undefined
-  const [handoff, lastRun] = useState<string>()
   const summary = useRef<HTMLElement>(null)
   const comparison = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -164,7 +137,7 @@ function Evolve(props: ModuleProps) {
   const row = track(c, owner)
   const current = row?.active ? row.versions[row.active - 1].kinds : []
   const inherited = owner ? activeRules(c).map((r) => r.kind) : []
-  const rows = useMemo(() => evidence(c, owner, feedback, demo), [c, owner, feedback, demo])
+  const rows = useMemo(() => evidence(c, owner, feedback), [c, owner, feedback])
   const sources = rows.filter((v) => !!v.target)
   const count = new Set(sources.map((s) => s.origin.type + s.origin.id)).size
   function event(step: string, start: number, ok = true) {
@@ -190,14 +163,12 @@ function Evolve(props: ModuleProps) {
   }
   function clear() {
     reset()
-    load(false)
     pick([])
     write('')
     restart(uid())
   }
   function change(next: string) {
     clear()
-    lastRun(undefined)
     scope(next)
   }
   function simulate() {
@@ -205,7 +176,7 @@ function Evolve(props: ModuleProps) {
     reset()
     try {
       if (canWrite && !canWrite()) throw Error('当前公司已有其他修改，请重新打开。')
-      show(preview(c, { company: c.id, owner, keys: selected, feedback, demo }))
+      show(preview(c, { company: c.id, owner, keys: selected, feedback, demo: false }))
       event('预演规则', start)
     } catch (e) {
       warn((e as Error).message)
@@ -225,7 +196,6 @@ function Evolve(props: ModuleProps) {
       return
     }
     clear()
-    lastRun(run)
     info(label(owner) + ' · V' + staged.version + ' 已启用。生成新计划前请勾选要采用的规则。')
   }
   function revise() {
@@ -246,7 +216,6 @@ function Evolve(props: ModuleProps) {
       return
     }
     clear()
-    lastRun(target === 'delete' || target === 0 ? undefined : run)
     info(
       target === 'delete'
         ? '本范围版本已删除。'
@@ -285,19 +254,16 @@ function Evolve(props: ModuleProps) {
               停用规则
             </button>
           ) : null}
-          {!!current.length && writable && (
-            <button
-              className="ws-primary"
-              onClick={() => share(43, sample.name, sample.text, sample.goal, undefined, handoff)}
-            >
-              用新任务验证 <ArrowRight size={15} />
+          {!!current.length && writable && props.navigate && (
+            <button className="ws-primary" onClick={() => props.navigate?.(43)}>
+              打开自主规划 <ArrowRight size={15} />
             </button>
           )}
         </div>
         {!!current.length && (
           <small>
             「自主规划」中{owner ? '选择 ' + label(owner) + ' 负责，' : ''}
-            勾选规则后再生成计划。须另行核对并授权执行。此处只带入虚构的书店材料。
+            勾选规则后再生成计划。填写任务资料后另行核对并授权执行。
           </small>
         )}
         {!!inherited.length && (
@@ -357,22 +323,6 @@ function Evolve(props: ModuleProps) {
             <small>
               匹配 {count} 份历史记录 · 已选 {selected.length}/12 条
             </small>
-            <button
-              className="ws-btn"
-              onClick={() => {
-                reset()
-                load(!demo)
-                pick(
-                  demo
-                    ? []
-                    : evidence(c, owner, '', true)
-                        .filter((e) => e.origin.type === 'sample')
-                        .map((e) => e.key),
-                )
-              }}
-            >
-              {demo ? '移除示例' : '载入反馈示例'}
-            </button>
           </div>
           {resume && (
             <p className="m46-note">来自自主规划。未带入交付原文，请写下这一单的改进意见。</p>
@@ -395,9 +345,7 @@ function Evolve(props: ModuleProps) {
           {feedback.trim() && !rows.some((e) => e.origin.type === 'feedback') && (
             <small>未从反馈识别到可执行的改进，请具体说明分工、风险或出处。</small>
           )}
-          {!rows.length && (
-            <p className="ws-muted">没有匹配的已验收记录。可写下反馈，或载入虚构反馈示例预演。</p>
-          )}
+          {!rows.length && <p className="ws-muted">没有匹配的已验收记录。可写下本次反馈。</p>}
           {kinds.map((k) => {
             const list = rows.filter((e) => e.kind === k)
             const hits = list.filter((e) => e.target).length

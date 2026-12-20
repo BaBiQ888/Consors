@@ -1,3 +1,4 @@
+import { editOrder } from './desk-order-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -150,7 +151,7 @@ test('M83 员工后台和协作页共用可折叠用量明细，展示风险、�
   }
   root.tools = [{ id: 'service', kind: 'mcp', name: '核对日历', tool: 'mcp_verify', owners: ['a'] }]
   const ui = await desk(t, [root])
-  await ui.click('查看后台工作单', '.hr-intro button')
+  await ui.click('员工后台', '.ws-menu button')
   const activity = () => ui.d.querySelector('.hr-tool-activity')
   await ui.until(activity)
   const details = activity()
@@ -202,8 +203,8 @@ test('M83 自主派工在发单前重读插件名单，即使跨页更新通知�
   const field = (label) => ui.d.querySelector('.hr-panel [aria-label="' + label + '"]')
   const choose = () => field(plugin.name + '授权给' + owner.name)
   install('1.0.0')
-  await ui.click('自主派工', '.hr-intro button')
-  await ui.click('员工模型', '.hr-panel button')
+  await ui.click('自主派工', '.ws-menu button')
+  await editOrder(ui, '工作目标', '使用插件核对资料')
   await ui.click('进入工具授权')
   await ui.until(choose)
   assert.equal(field(plugin.name + '授权给' + peer.name), null)

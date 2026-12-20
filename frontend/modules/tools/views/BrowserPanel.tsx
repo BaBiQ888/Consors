@@ -15,8 +15,6 @@ import { uid } from '../../../../shared/domain/office/journal'
 import { trace, type TraceEvent } from '../../quality/application/trace'
 import {
   address,
-  demo,
-  demoGoal,
   extract,
   fair,
   inputs,
@@ -31,18 +29,16 @@ import {
 type Visit = { kind: 'read' | 'submit' | 'attachment'; url: string; visited?: string[] }
 type Review = Visit | { kind: 'save'; output: Output }
 type Busy = { abort: AbortController; step: string; start: number; id: string }
-const demoHome = () => inspect(demo(), [fair])
 const message = (e: unknown) => (e instanceof Error ? e.message : '操作未完成，请重新核对。')
 
 export default function M45Panel(props: ModuleProps) {
   return <Browser key={props.c.id} {...props} />
 }
 function Browser({ c, duty, share, canWrite }: ModuleProps) {
-  const [page, setPage] = useState<View | undefined>(demoHome)
-  const [remote, switchSite] = useState(false)
+  const [page, setPage] = useState<View>()
   const [origins, list] = useState<string[]>([])
   const [url, type] = useState('')
-  const [goal, editGoal] = useState(demoGoal)
+  const [goal, editGoal] = useState('')
   const [history, remember] = useState<View[]>([])
   const [values, fill] = useState<string[][]>([[]])
   const [table, selectTable] = useState(-1)
@@ -126,18 +122,9 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
     setPage(p)
     remember(previous.slice(-6))
     fill(p?.forms.map(() => []) || [])
-    type(p && new URL(p.url).origin !== fair ? p.url : '')
+    type(p?.url ?? '')
     selectTable(p?.tables.length ? 0 : -1)
     mark([])
-  }
-  function restart(web: boolean) {
-    if (running.current) return
-    run.current = uid()
-    record([])
-    switchSite(web)
-    editGoal(web ? '' : demoGoal)
-    list([])
-    show(web ? undefined : demoHome(), [])
   }
   function preview(p: View, index: number, selected: number[]) {
     try {
@@ -150,12 +137,8 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
       warn(message(e))
     }
   }
-  function loadDemo(target: string, file: boolean) {
-    return inspect(demo(target), [fair], file)
-  }
-  // Only in-memory demo links may advance without an additional gate.
   // Every remote request and every GET form, download or handoff pauses here.
-  function drive(p: View, seen: string[], previous: View[]) {
+  function drive(p: View, seen: string[]) {
     const action = next(p, goal, seen)
     if (action.kind === 'stop') {
       log('选择下一步', 'blocked', Date.now(), '需要人工选择')
@@ -167,14 +150,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
     } else if (action.kind === 'link') {
       const { link } = action
       log('选择匹配链接')
-      if (remote) ask({ kind: link.file ? 'attachment' : 'read', url: link.url, visited: seen })
-      else {
-        const opened = loadDemo(link.url, link.file)
-        const past = [...previous, p]
-        show(opened, past)
-        log('打开示例链接')
-        drive(opened, [...seen, link.url], past)
-      }
+      ask({ kind: link.file ? 'attachment' : 'read', url: link.url, visited: seen })
     } else if (action.kind === 'file') preview(p, -2, [])
     else preview(p, action.table, action.selected)
   }
@@ -185,7 +161,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
     record([])
     log('识别目标')
     try {
-      drive(page, [page.url], history)
+      drive(page, [page.url])
     } catch (e) {
       warn(message(e))
       log('规划浏览步骤', 'failed', Date.now(), '页面无法处理')
@@ -193,15 +169,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
   }
   function manual(link: Link) {
     reset()
-    if (remote) return ask({ kind: link.file ? 'attachment' : 'read', url: link.url })
-    try {
-      const p = loadDemo(link.url, link.file)
-      show(p, page ? [...history, page] : [])
-      log('打开示例链接')
-      if (link.file) preview(p, -2, [])
-    } catch (e) {
-      warn(message(e))
-    }
+    ask({ kind: link.file ? 'attachment' : 'read', url: link.url })
   }
   function cancel() {
     const work = running.current
@@ -215,7 +183,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
     note(work ? '已停止等待，已发出的请求可能到达站点。未自动重试。' : '已取消，可修改后重新预览。')
   }
   async function loadRemote(visit?: Visit) {
-    if (!remote || running.current || !duty || !fresh()) return
+    if (running.current || !duty || !fresh()) return
     if (visit && (!visit.url || address(visit.url, origins) !== visit.url))
       return warn('只可读取服务许可的安全地址。')
     const step = !visit
@@ -262,7 +230,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
         const past = page ? [...history, page] : []
         show(p, past)
         log(step, 'done', start, undefined, work.id)
-        if (visit.visited) drive(p, [...visit.visited, p.url], past)
+        if (visit.visited) drive(p, [...visit.visited, p.url])
         else if (visit.kind === 'attachment') preview(p, -2, [])
       }
     } catch (e) {
@@ -318,14 +286,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
         window.setTimeout(() => URL.revokeObjectURL(href), 1000)
         note('已请求下载 ' + name + '，请在浏览器中核对文件。')
         log('请求下载')
-      } else if (remote) void loadRemote(item)
-      else {
-        const p = loadDemo(item.url, item.kind === 'attachment')
-        const past = page ? [...history, page] : []
-        show(p, past)
-        log('提交示例查询')
-        if (item.visited) drive(p, [...item.visited, p.url], past)
-      }
+      } else void loadRemote(item)
     } catch (e) {
       warn(message(e))
       log('执行已确认操作', 'failed', Date.now(), '无法完成')
@@ -355,24 +316,6 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
         <div className="ws-row">
           <Bot size={21} />
           <strong>按目标浏览</strong>
-          <div className="ws-row m45-modes">
-            <button
-              className="ws-btn"
-              aria-pressed={!remote}
-              disabled={busy}
-              onClick={() => restart(false)}
-            >
-              会展演练
-            </button>
-            <button
-              className="ws-btn"
-              aria-pressed={remote}
-              disabled={busy || remote}
-              onClick={() => restart(true)}
-            >
-              公开站点
-            </button>
-          </div>
         </div>
         <div className="ws-row">
           <input
@@ -395,78 +338,75 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
         <p className="ws-muted">
           本地规则按目标填表、选择链接和提取内容。每次提交、对外访问和下载前暂停。页面副本仅本次保留。
         </p>
-        {remote &&
-          (!duty ? (
-            <p className="m45-hint">
-              请在本机服务版配置 CONSORS_BROWSER_ORIGINS 后打开。当前可用会展演练。
-            </p>
-          ) : (
-            <>
-              <div className="ws-row">
-                {!origins.length ? (
+        {!duty ? (
+          <p className="m45-hint">请在本机服务版配置 CONSORS_BROWSER_ORIGINS 后打开。</p>
+        ) : (
+          <>
+            <div className="ws-row">
+              {!origins.length ? (
+                <button
+                  className="ws-btn"
+                  disabled={blocked}
+                  onClick={() => {
+                    reset()
+                    void loadRemote()
+                  }}
+                >
+                  读取允许的站点
+                </button>
+              ) : (
+                <>
+                  <select
+                    aria-label="站点"
+                    value={origins.find((x) => url === x || url.startsWith(x + '/')) || ''}
+                    onChange={(e) => {
+                      reset()
+                      type(e.target.value + '/')
+                    }}
+                    disabled={busy}
+                  >
+                    <option disabled value="">
+                      选择站点
+                    </option>
+                    {origins.map((item) => (
+                      <option value={item} key={item}>
+                        {new URL(item).hostname}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label="访问地址"
+                    value={url}
+                    type="url"
+                    autoComplete="off"
+                    maxLength={2048}
+                    disabled={busy}
+                    onChange={(e) => {
+                      reset()
+                      type(e.target.value)
+                    }}
+                  />
                   <button
                     className="ws-btn"
                     disabled={blocked}
                     onClick={() => {
                       reset()
-                      void loadRemote()
+                      const target = address(url.trim(), origins)
+                      if (target) ask({ kind: 'read', url: target })
+                      else warn('请填写允许的 HTTPS 站点地址，移除敏感字段或无关参数。')
                     }}
                   >
-                    读取允许的站点
+                    预览访问
                   </button>
-                ) : (
-                  <>
-                    <select
-                      aria-label="站点"
-                      value={origins.find((x) => url === x || url.startsWith(x + '/')) || ''}
-                      onChange={(e) => {
-                        reset()
-                        type(e.target.value + '/')
-                      }}
-                      disabled={busy}
-                    >
-                      <option disabled value="">
-                        选择站点
-                      </option>
-                      {origins.map((item) => (
-                        <option value={item} key={item}>
-                          {new URL(item).hostname}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      aria-label="访问地址"
-                      value={url}
-                      type="url"
-                      autoComplete="off"
-                      maxLength={2048}
-                      disabled={busy}
-                      onChange={(e) => {
-                        reset()
-                        type(e.target.value)
-                      }}
-                    />
-                    <button
-                      className="ws-btn"
-                      disabled={blocked}
-                      onClick={() => {
-                        reset()
-                        const target = address(url.trim(), origins)
-                        if (target) ask({ kind: 'read', url: target })
-                        else warn('请填写允许的 HTTPS 站点地址，移除敏感字段或无关参数。')
-                      }}
-                    >
-                      预览访问
-                    </button>
-                  </>
-                )}
-              </div>
-              <small className="ws-muted">
-                只读静态 HTML 和 UTF-8 纯文本。表单限同站公开 GET
-                查询，不执行脚本、登录、付款或写入操作。
-              </small>
-            </>
-          ))}
+                </>
+              )}
+            </div>
+            <small className="ws-muted">
+              只读静态 HTML 和 UTF-8 纯文本。表单限同站公开 GET
+              查询，不执行脚本、登录、付款或写入操作。
+            </small>
+          </>
+        )}
       </section>
       {pending && (
         <section className="m45-review ws-card ws-stack" aria-label="浏览操作预览" ref={consent}>
@@ -524,7 +464,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
                   : pending.kind === 'attachment'
                     ? '核对附件来源'
                     : '核对本次访问'}{' '}
-                · {remote ? '公开站点' : '虚构演练'}
+                · 公开站点
               </strong>
               <code>GET {pending.url}</code>
               {new URL(pending.url).search && (
@@ -537,9 +477,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
                 </div>
               )}
               <p>
-                {remote
-                  ? '站点可看到地址、查询参数和来源 IP。请勿发送公司内部资料、凭证或个人信息。'
-                  : '只读取内置虚构页面，不访问网络。'}
+                站点可看到地址、查询参数和来源 IP。请勿发送公司内部资料、凭证或个人信息。
                 {pending.visited ? '确认后按原目标继续，在下一次授权前暂停。' : ''}
               </p>
               <div className="ws-row">
@@ -598,7 +536,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
             </button>
             <Globe size={16} />
             <code>{page.url}</code>
-            <small>{remote ? '公开页面' : '虚构演练'}</small>
+            <small>公开页面</small>
           </div>
           <h3>{page.title}</h3>
           {(page.rejected > 0 || page.limited) && (

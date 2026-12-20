@@ -1,8 +1,7 @@
 import { type Company, makeCompany, restore } from '../../../shared/domain/office/model'
 import { type WorkbenchProps } from './contracts'
 import { attachCompanies, exchangeWith } from '../../modules/organization/application/expansion'
-import { createFromTemplate, firstOrder } from '../../../shared/domain/office/industries'
-import { practiceName } from '../../demos/operationsDemo'
+import { createFromTemplate } from '../../../shared/domain/office/industries'
 import { type Session } from '../hooks/useSession'
 import { type Navigation } from '../hooks/useNavigation'
 import { type Overview } from '../hooks/useOverview'
@@ -16,13 +15,9 @@ export function workbenchBindings({
   dataRef,
   duty,
   enterProject,
-  expansion,
   go,
-  hasGrowth,
-  loadingDemo,
   mutate,
   notice,
-  practice,
   resetLayout,
   save,
   setWorkspace,
@@ -42,13 +37,9 @@ export function workbenchBindings({
   | 'dataRef'
   | 'duty'
   | 'enterProject'
-  | 'expansion'
   | 'go'
-  | 'hasGrowth'
-  | 'loadingDemo'
   | 'mutate'
   | 'notice'
-  | 'practice'
   | 'resetLayout'
   | 'save'
   | 'setWorkspace'
@@ -72,18 +63,13 @@ export function workbenchBindings({
         const state = dataRef.current
         if (state.active !== c.id) throw Error('公司已切换。')
         const company = createFromTemplate(name, templateId)
-        const draft = firstOrder(company)
         if (!switchTo(company, false, attachCompanies(state, [company]))) return false
-        if (draft) setWorkspace({ id: 13, seed: draft })
         return true
       } catch (err) {
         toast((err as Error).message)
         return false
       }
     },
-    practice,
-    expansion,
-    hasGrowth,
     partners: data.companies.filter((o) => o.id !== c.id).map(({ id, name }) => ({ id, name })),
     createPartner: (name) => {
       try {
@@ -127,8 +113,6 @@ export function workbenchBindings({
         toast((e as Error).message)
       }
     },
-    loadingDemo,
-    hasDemo: data.companies.some((x) => x.name === practiceName),
     seed: workspace.seed,
     duty: duty ?? undefined,
     volatile,

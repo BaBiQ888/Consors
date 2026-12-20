@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
@@ -331,7 +332,11 @@ test('M14 前端实际点击安装、授权、运行、撤销、卸载，并验�
   await new Promise((r) => setTimeout(r, 24))
   await click('安装技能')
   await click('授权林夏')
-  await click('载入示例')
+  assert.equal(get('载入示例'), undefined)
+  await fillField(
+    w.document.querySelector('[aria-label="技能输入"]'),
+    '阿言负责周四提交首稿。\n阿禾周五前交付封面。\n客户照片尚未授权，存在延期风险。',
+  )
   await click('运行技能')
   assert.match(w.document.querySelector('.m14-result pre').textContent, /交付封面/)
   await click('转到知识库')

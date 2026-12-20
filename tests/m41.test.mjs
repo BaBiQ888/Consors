@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { load } from './load.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -317,8 +318,12 @@ test('M41 · separate sessions hand off to a real M40 job, check newer changes b
   const { a, b, request, ask } = await station(t)
   const panel = await panels(t, request)
   const lead = await panel(a)
-  await lead.click('新建工作单', () => lead.button('载入书店示例'))
-  await lead.click('载入书店示例', () => lead.d.querySelector('textarea')?.value)
+  const { example } = await load('frontend/modules/collaboration/application/collaboration.ts')
+  await lead.click('新建工作单', () => lead.d.querySelector('.m41 textarea[rows="6"]'))
+  lead.input('.m41 input[maxlength="120"]', example.title)
+  lead.input('.m41 input[maxlength="300"]', example.goal)
+  lead.input('.m41 textarea[rows="6"]', example.text)
+  await lead.until(() => lead.d.querySelector('textarea')?.value === example.text)
   assert.equal(lead.button('创建工作单').disabled, true)
   lead.check('确认上传')
   await lead.click('创建工作单', () => lead.button('发出邀请'))

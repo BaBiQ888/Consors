@@ -361,7 +361,7 @@ export async function runReview(input: ReviewInput, options: ReviewOptions): Pro
   function guard() {
     signal.throwIfAborted()
     if (fingerprint(input) !== initial || options.current?.() === false)
-      throw Error('本轮资料、评审员或授权已变更，请重新核对。')
+      throw Error('本次资料、评审员或授权已变更，请重新核对。')
   }
   guard()
   const before = inspect(input).grade

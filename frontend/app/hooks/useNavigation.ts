@@ -24,7 +24,6 @@ export function useNavigation({
     duty?.check(true)
     setWorkspace({ id, seed })
   }
-  const [demoCompare, setDemoCompare] = useState(false)
   const [projectId, setProject] = useState('')
   const [drawing, setDrawing] = useState(false)
   const isBuild = page === 'build'
@@ -49,7 +48,6 @@ export function useNavigation({
   const close = () => {
     setError('')
     setModal(null)
-    setDemoCompare(false)
   }
   function go(p: Page) {
     if (p !== 'build') setDrawing(false)
@@ -127,8 +125,6 @@ export function useNavigation({
     workspace,
     setWorkspace,
     operate,
-    demoCompare,
-    setDemoCompare,
     projectId,
     drawing,
     setDrawing,

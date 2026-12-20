@@ -14,7 +14,6 @@ import { type ShellState } from '../hooks/useShell'
 
 export function EmployeePage({
   c,
-  assign,
   current,
   interaction,
   duty,
@@ -37,7 +36,6 @@ export function EmployeePage({
 }: Pick<
   ShellState,
   | 'c'
-  | 'assign'
   | 'current'
   | 'interaction'
   | 'duty'
@@ -105,15 +103,6 @@ export function EmployeePage({
           )}
           <details className="office-more" key={e.id}>
             <summary>员工档案与设置</summary>
-            {!current(e.id) && !sessionFor(e.id) && interaction.active(e.id) && (
-              <button
-                className="link"
-                aria-label={'给' + e.name + '派发任务'}
-                onClick={() => assign(e.id)}
-              >
-                演示任务
-              </button>
-            )}
             <AgentEntry staff={e} open={() => open('agentSettings')} />
             {!c.m17?.suspended.includes(e.id) && (
               <button

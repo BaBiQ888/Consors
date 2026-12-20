@@ -3,10 +3,8 @@ import { ArrowRight, Download, FileUp, Play, ShieldCheck } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { trialInput } from '../../../application/pipeline'
 import { validateSource56 } from '../../projects/application/workflow'
 import {
-  example55,
   key55,
   maxInputLength,
   maxPackageBytes,
@@ -153,11 +151,11 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   const [result, display] = useState<Result>()
   const [error, warn] = useState('')
   const [message, say] = useState('')
-  const [text, setText] = useState(seed?.text ?? trialInput.text)
+  const [text, setText] = useState(seed?.text ?? '')
   const file = useRef<HTMLInputElement>(null)
   const reader = useRef<FileReader | null>(null)
-  const [name, setName] = useState(seed?.name ?? trialInput.name)
-  const [goal, setGoal] = useState(seed ? seed.goal : trialInput.goal)
+  const [name, setName] = useState(seed?.name ?? '本次材料.txt')
+  const [goal, setGoal] = useState(seed?.goal)
   const invalidText = !text.trim() || text.length > maxInputLength
   const transferIssue =
     result?.text && plugin?.permissions.includes('result.transfer')
@@ -294,7 +292,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
           </div>
         )}
         <details>
-          <summary>本地插件市场 · {pluginMarket.length} 个内置示例</summary>
+          <summary>本地插件市场 · {pluginMarket.length} 个内置插件</summary>
           <div className="ws-stack">
             <label className="ws-field">
               搜索插件
@@ -330,9 +328,6 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
           </div>
         </details>
         <div className="ws-row">
-          <button className="ws-btn" onClick={() => draft(example55)}>
-            载入售后插件
-          </button>
           <input
             hidden
             ref={file}
@@ -364,7 +359,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                   rows={6}
                   value={source}
                   onChange={(e) => draft(e.target.value)}
-                  placeholder="粘贴 API 1 或 2 插件，或在本地市场选择示例"
+                  placeholder="粘贴 API 1 或 2 插件清单"
                 />
               </label>
             )}

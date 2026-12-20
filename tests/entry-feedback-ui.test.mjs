@@ -126,6 +126,7 @@ async function screen(t, options = {}) {
   await until(() => get('[data-entry-order]'))
   assert.deepEqual(requests.map(c => c.op), ['entry'])
   assert.ok(!d.body.textContent.includes(wait.reason))
+  assert.doesNotMatch(d.querySelector('[data-entry-order]').textContent, /已用\s*1\s*\/\s*4\s*轮|决策上限/)
   return { w, d, get, ask, send, check, edit, confirm, button, requests, item }
 }
 

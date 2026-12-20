@@ -22,7 +22,6 @@ import {
   drawPart,
   emptyLayout,
   freshItem,
-  sampleLayout,
   snap,
   styles,
   tones,
@@ -464,7 +463,7 @@ export function Builder({
                 ? '拖动画出横向或纵向隔断。长度达到 2.5 米后可以开门。'
                 : tool === 'place'
                   ? '在图中点击放置，或按住拖动预览位置。'
-                  : '从空地开始画房间，或用示范布局一次搭好两间办公室。'}
+                  : '从空地开始画房间，选中分区后可调整布局。'}
           </p>
           <div className="expansion">
             <div className="line">
@@ -486,21 +485,8 @@ export function Builder({
               {plan.expanded ? <Minus /> : <Plus />}
               {plan.expanded ? '收起扩建区' : '扩建空地'}
             </button>
-            {!plan.areas.some((a) => a.z + a.d > 5.5) && (
-              <button
-                className="primary wide"
-                onClick={() => {
-                  const sample = sampleLayout(c)
-                  if (arrange(sample, '已添加两间办公室和两个空工位'))
-                    choose('select', sample.layout!.areas.at(-2)!.id)
-                }}
-              >
-                <LayoutGrid />
-                套用示范分区
-              </button>
-            )}
           </div>
-          <small>示范分区使用南侧空地。布局自动保存，支持撤销和重做。</small>
+          <small>布局自动保存，支持撤销和重做。</small>
         </>
       )}
     </div>

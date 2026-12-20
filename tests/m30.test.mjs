@@ -290,13 +290,14 @@ async function until(check) {
   assert.fail('模型验收面板长时间未更新')
 }
 
-test('M30 · packaged offline panel previews only; service panel checks permission and confirms each request over loopback HTTP', async (t) => {
+test('M30 · packaged model panel reads configuration, permissions and existing receipts without sending sample requests', async (t) => {
   const offline = await run(t)
   await offline.click('经营工作台', 'nav button')
   offline.d.querySelector('[data-module="30"]').click()
   await wait(40)
   assert.match(offline.d.querySelector('.m30').textContent, /本机服务打开/)
   assert.equal(offline.all('.m30 input').length, 0)
+  assert.doesNotMatch(offline.d.querySelector('.m30').textContent, /样例|开放日|运行本项/)
 
   const up = await upstream(t)
   const settings = config(up.env)
@@ -320,67 +321,48 @@ test('M30 · packaged offline panel previews only; service panel checks permissi
   const ui = await run(t, initial, bridge)
   await ui.click('经营工作台', 'nav button')
   ui.d.querySelector('[data-module="30"]').click()
-  const checkbox = () => ui.d.querySelector('.m30 input[type="checkbox"]')
-  const button = '.m30 button'
-  await until(() => checkbox())
-  assert.equal(ui.btn('运行本项', button).disabled, true)
-  checkbox().click()
-  await wait(32)
-  await ui.click('缺资料求助', button)
-  assert.equal(checkbox().checked, false)
+  const panel = () => ui.d.querySelector('.m30')
+  await until(() => panel()?.textContent.includes('3 次'))
+  assert.equal(ui.all('.m30 input').length, 0)
+  assert.doesNotMatch(panel().textContent, /样例|开放日|运行本项|员工保密说明|fake-local-test-key/)
   const person = ui.d.querySelector('[aria-label="验收员工"]')
   person.value = c.staff[1].id
   person.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
-  await until(
-    () =>
-      !checkbox() && ui.d.querySelector('.m30 .ws-alert')?.textContent.includes('仅允许本地处理'),
-  )
+  await until(() => panel()?.querySelector('.ws-alert')?.textContent.includes('仅允许本地处理'))
   assert.equal(up.requests.length, 0)
-  person.value = c.staff[0].id
-  person.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
-  await wait(32)
-  await ui.click('撰写通知', button)
-  for (let n = 1; n <= 3; n++) {
-    assert.equal(checkbox().checked, false)
-    checkbox().click()
-    await wait(28)
-    const b = ui.btn('运行本项', button)
-    assert.equal(b.disabled, false)
-    b.click()
-    b.click()
-    await until(() => ui.all('.m30-pass').length === n)
-    await until(() => ui.company().duty?.ledger?.totals?.used === n)
-    assert.equal(up.requests.length, n)
-  }
-  assert.equal(ui.company().tasks.length, 0)
-  // The persisted ledger and the React commit can land in different turns.
-  // Check the rendered cap as well. Never diff a circular jsdom control.
-  await until(
-    () => !checkbox() && ui.d.querySelector('.m30 .ws-alert')?.textContent.includes('调用额度不足'),
-  )
-  assert.doesNotMatch(ui.d.querySelector('.m30').textContent, /fake-local-test-key|员工保密说明/)
-  await ui.click('下载验收记录', button)
-  const content = await ui.downloads[0].blob.text()
-  assert.equal(JSON.parse(content).results.length, 3)
-  assert.doesNotMatch(content, /白塔展厅|员工保密说明|fake-local-test-key/)
+  assert.equal(db.request({ client, company: c.id, action: 'sync' }).jobs.length, 0)
 
-  // Another tab commits after approval but before dispatch. No stale tab may
-  // consume the extra slot, even without receiving a storage event.
-  db.request({ action: 'limit', target: '', company: c.id, client, calls: 4, usd: 100000 })
-  const stale = await run(t, initial, bridge)
-  await stale.click('经营工作台', 'nav button')
-  stale.d.querySelector('[data-module="30"]').click()
-  await until(() => stale.d.querySelector('.m30 input[type="checkbox"]'))
-  stale.d.querySelector('.m30 input[type="checkbox"]').click()
-  await wait(35)
-  const runButton = stale.btn('运行本项', button)
-  assert.equal(runButton.disabled, false)
-  const saved = stale.state()
+  // Populate the existing ledger outside of the UI. Reading records, including
+  // on a stale tab, must not replay work or send another provider request.
+  const request = async (command) => db.request({ client, company: c.id, ...command })
+  for (const step of steps) {
+    const check = await checkModel(
+      { ...approval, owner: c.staff[0].id, company: c.id, step },
+      request,
+      new AbortController().signal,
+    )
+    assert.equal(check.passed, true)
+  }
+  const active = await run(t, initial, bridge)
+  await active.click('经营工作台', 'nav button')
+  active.d.querySelector('[data-module="30"]').click()
+  await until(() => active.all('.m30-record').length === 3)
+  const content = active.d.querySelector('.m30').textContent
+  assert.match(content, /调用额度不足/)
+  assert.match(content, /101 \/ 输出 5 Token/)
+  assert.doesNotMatch(content, /白塔展厅|员工保密说明|fake-local-test-key/)
+  await active.click('下载脱敏回执', '.m30 button')
+  const report = await active.downloads[0].blob.text()
+  assert.equal(JSON.parse(report).results.length, 3)
+  assert.doesNotMatch(report, /白塔展厅|员工保密说明|fake-local-test-key|http|person/)
+  const saved = active.state()
   saved.companies[0].name = '其他窗口的公司'
-  stale.w.localStorage.setItem('consors:workspaces:v1', JSON.stringify(saved))
-  runButton.click()
-  await wait(100)
-  assert.equal(stale.company().name, '其他窗口的公司')
+  active.w.localStorage.setItem('consors:workspaces:v1', JSON.stringify(saved))
+  const staff = active.d.querySelector('[aria-label="验收员工"]')
+  staff.value = c.staff[1].id
+  staff.dispatchEvent(new active.w.Event('change', { bubbles: true }))
+  await until(() => active.all('.m30-record').length === 0)
+  assert.equal(active.company().name, '其他窗口的公司')
   assert.equal(up.requests.length, 3)
   assert.equal(db.request({ client, company: c.id, action: 'sync' }).jobs.length, 3)
 })

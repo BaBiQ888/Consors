@@ -26,12 +26,6 @@ import {
   type Search,
 } from '../../../../shared/domain/knowledge/library'
 
-const example = {
-  name: '首发文章审核规范.md',
-  text: '# 编辑部内部规范（示例）\n\n提交首发文章前，编辑需核实案例来源。\n客户引语必须取得书面授权，未授权的引语不得公开。\n封面由设计部提交，标题不超过十四字。\n正文与封面需要 CEO 确认后才能发布。',
-  origin: '示例资料' as const,
-}
-const exampleQuestion = '客户引语可以直接公开吗？'
 type Draft = Pick<Entry, 'name' | 'text' | 'origin'>
 const blank: Draft = { name: '', text: '', origin: '手写笔记' }
 
@@ -366,13 +360,9 @@ export default function M15({ c, mutate, notify, model, seed, share, navigate }:
           ? c.staff.find((s) => s.dept === scope.dept)?.id
           : who
     setWho(whoNext || who)
-    setQuery(draft.origin === '示例资料' ? exampleQuestion : '')
+    setQuery('')
     setDraft(blank)
     open('search')
-  }
-  function loadExample() {
-    setDraft(example)
-    open('add')
   }
   return (
     <div className="ws-stack m15">
@@ -444,9 +434,6 @@ export default function M15({ c, mutate, notify, model, seed, share, navigate }:
                 </option>
               ))}
             </select>
-            <button className="ws-btn" disabled={reading} onClick={loadExample}>
-              载入示例
-            </button>
           </div>
           <label className="ws-field">
             资料名称
@@ -569,7 +556,7 @@ export default function M15({ c, mutate, notify, model, seed, share, navigate }:
                   reset()
                   setQuery(e.target.value)
                 }}
-                placeholder={exampleQuestion}
+                placeholder="输入要向员工核实的问题"
               />
               <button
                 className="ws-primary"
@@ -583,11 +570,11 @@ export default function M15({ c, mutate, notify, model, seed, share, navigate }:
               <div className="m15-empty">
                 <BookOpen size={26} />
                 <div>
-                  <b>从一份审核规范开始</b>
-                  <p>先确认谁能使用这份示例，再向员工提问，核对原文和行号。</p>
+                  <b>先收录一份资料</b>
+                  <p>在添加资料时确认使用范围，再向员工提问、核对原文和行号。</p>
                 </div>
-                <button type="button" className="ws-btn" onClick={loadExample}>
-                  载入示例
+                <button type="button" className="ws-btn" onClick={() => open('add')}>
+                  添加资料
                 </button>
               </div>
             )}

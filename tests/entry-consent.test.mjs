@@ -156,6 +156,8 @@ async function screen(t, options = {}) {
 test('M81 原入口只授权负责人，不带材料、记忆、工具和其他公司资料', async (t) => {
   const u = await screen(t)
   await u.ready()
+  assert.equal(u.find('自主决策上限'), null)
+  assert.doesNotMatch(u.d.body.textContent, /决策上限|轮次|每轮/)
   assert.equal(u.find('附带本次资料').checked, false)
   assert.equal(u.find('允许何参与本单').checked, false)
   assert.equal(u.find('允许姚参与本单'), null)
@@ -167,6 +169,7 @@ test('M81 原入口只授权负责人，不带材料、记忆、工具和其他�
   assert.deepEqual(read.owners, ['a'])
   assert.equal(cmd.op, 'submit')
   assert.equal(cmd.engine, 'model')
+  assert.equal(cmd.limit, 24)
   assert.deepEqual(cmd.origin, u.props.origin)
   assert.deepEqual(
     cmd.employees.map((p) => p.id),
@@ -285,7 +288,9 @@ test('M81 周期计划只核对单人和固定材料，不会同时创建即时�
   await u.click(u.button('授权并创建自主计划'))
   assert.deepEqual(u.submitted, ['daily'])
   assert.equal(orders[0].source, u.props.material)
-  assert.equal(orders[0].limit, 4)
+  assert.equal(orders[0].limit, 24)
+  assert.equal(u.find('自主决策上限'), null)
+  assert.doesNotMatch(u.d.body.textContent, /决策上限|轮次|每轮/)
   assert.equal(orders[0].employees.length, 1)
   assert.equal(orders[0].grants.length, 0)
   assert.equal(u.requests.filter((r) => r.op !== 'sessions').length, 0)

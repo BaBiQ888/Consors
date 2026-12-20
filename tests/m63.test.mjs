@@ -176,6 +176,7 @@ const bundle = (
    window.data=c
    root.render(<Planner c={c} seed={window.incoming} mutate={mutate} canWrite={()=>!window.block} navigate={id=>window.screen=id} />)
  }
+ window.handoff=seed=>{ window.incoming=seed; render() }
  window.init=(started=false)=>{
    if(started){
      const prev=savePlan(c,example63(c))
@@ -250,8 +251,10 @@ test('M63 · 面板展示并发试算与循环警告，授权前仅保存草稿�
   const { w, d, find, until, press, fill } = await panel(t)
   assert.equal(find('项目名称').value, '')
   assert.ok(find('保存排期').disabled)
-  await press('载入读书会示例')
+  const { title, goal, source } = example63(w.data)
+  w.handoff({ name: title, goal, text: source })
   await until(() => find('项目名称').value === '山野书店读书会')
+  assert.equal(find('任务标题').value, '核对关键事实')
   assert.match(find('排期概览').textContent, /30 分钟/)
   await fill('试算并行人数', '1')
   await until(() => find('排期概览').textContent.includes('55 分钟'))
@@ -277,6 +280,9 @@ test('M63 · 面板展示并发试算与循环警告，授权前仅保存草稿�
   assert.equal(p.states.facts.phase, 'pending')
   await fill('任务标题', '活动概况')
   await until(() => !find('前往并行执行'))
+  await press('撤销修改')
+  await press('取消')
+  assert.equal(find('任务标题').value, '活动概况')
   await press('保存排期')
   await until(() => activeProject(w.data).rev === 2)
   assert.equal(activeProject(w.data).id, p.id)
@@ -314,15 +320,13 @@ test('M63 · 已执行计划只读，复制后增删改与换序不影响原始�
   assert.deepEqual(structuredClone(w.data.portfolio.projects[1]), original)
 })
 
-test('M63 · 转交种子始终建立独立新草稿，替换时先确认', async (t) => {
+test('M63 · 转交种子建立独立新草稿，不再展示样例替换入口', async (t) => {
   const seed = { name: '店务交接', text: '只读这段资料。', goal: '制作店务交接简报。' }
   const { w, find, press, until } = await panel(t, true, seed)
   const original = structuredClone(activeProject(w.data))
   assert.equal(find('项目资料').value, seed.text)
   assert.equal(find('项目名称').value, seed.name)
-  await press('载入读书会示例')
-  await press('取消')
-  assert.equal(find('项目资料').value, seed.text)
+  assert.equal(find('载入读书会示例'), undefined)
   await press('保存排期')
   await until(() => w.data.portfolio.projects.length === 2)
   assert.equal(activeProject(w.data).source, seed.text)

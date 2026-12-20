@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -229,12 +230,15 @@ test('M97 A165 · the panel invalidates edited previews and separates Office dow
   await click('预览 Word')
   await click('下载 Word')
   assert.deepEqual(downloads, ['合成材料.docx'])
-  await click('发送测试邮件')
+  await click('Outlook 邮件')
+  assert.ok(button('Outlook 日历'))
+  assert.match(d.body.textContent, /测试账号/)
   await click('核对邮箱和邮件')
   await until(() => button('确认发送邮件'))
   assert.equal(button('确认发送邮件').disabled, true)
   assert.match(d.body.textContent, /receiver@example.invalid/)
-  await click('载入示例')
+  assert.equal(button('载入示例'), undefined)
+  await fillField(d.querySelector('input[placeholder="本次交付的主题"]'), '更新后的主题')
   assert.equal(button('确认发送邮件'), undefined)
   await click('核对邮箱和邮件')
   await until(() => button('确认发送邮件'))

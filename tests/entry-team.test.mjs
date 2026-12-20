@@ -184,7 +184,7 @@ test('M81 团队仅授权选定员工和资料，主管可自行核对交稿，�
   assert.equal(ui.company().m13?.runs?.length || 0, 0)
 })
 
-test('M81 周期授权与试跑分开确认，跨面板保留计划、暂停、恢复、验收和撤销', async (t) => {
+test('M81 周期授权与立即执行分开确认，跨面板保留计划、暂停、恢复、验收和撤销', async (t) => {
   const ui = await hosted(t, 12)
   await ui.click('周期任务', '.ws-body button')
   await ui.click('新建自主周期计划')
@@ -203,6 +203,7 @@ test('M81 周期授权与试跑分开确认，跨面板保留计划、暂停、�
   await ui.until(() => ui.field('自主计划 · 每日核对'))
   const { id, input } = ui.commands.find((c) => c.action === 'schedule' && c.operation === 'create')
   assert.equal(input.order.id, id)
+  assert.equal(input.order.limit, 24)
   assert.equal(input.order.employees.length, 1)
   assert.deepEqual(input.order.grants, [])
   assert.equal(input.order.source, material)
@@ -215,11 +216,11 @@ test('M81 周期授权与试跑分开确认，跨面板保留计划、暂停、�
   await ui.click('持续巡检', '.ws-body button')
   await ui.click('恢复自主计划')
   await ui.until(() => !!plan().next)
-  await ui.click('试跑自主计划')
+  await ui.click('立即执行自主计划')
   assert.equal(ui.seen.length, 0)
   assert.equal(plan().remaining, 2)
   const before = ui.commands.length
-  await ui.click('确认试跑一次')
+  await ui.click('确认执行一次')
   await ui.until(() => plan().remaining === 1 && ui.seen.length === 2)
   await ui.until(() =>
     ui.commands.slice(before).some((c) => c.action === 'sync' && c.delta && c.since),

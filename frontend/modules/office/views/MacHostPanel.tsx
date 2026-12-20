@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, ChevronRight, Monitor, Server, ShieldCheck } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
 
-type Operation = 'status' | 'notifications' | 'test' | 'update' | 'service' | 'hide'
+type Operation = 'status' | 'notifications' | 'update' | 'service' | 'hide'
 type Desktop = { version: string; notifications: boolean; updates: boolean }
 type Bridge = { postMessage: (op: Operation) => Promise<Desktop> }
 
@@ -42,12 +42,11 @@ export default function M62Panel({ navigate }: ModuleProps) {
         throw Error()
       if (!active.current) return
       setState(next)
-      if (op === 'test') tell('测试提醒已提交给系统。若没有显示，请检查通知权限和专注模式。')
       if (op === 'notifications') tell(next.notifications ? '已开启未读提醒。' : '已关闭未读提醒。')
     } catch {
       if (active.current)
         warn(
-          op === 'notifications' || op === 'test'
+          op === 'notifications'
             ? '提醒操作未完成，请在 Mac 的系统设置中核对 Consors 通知权限。'
             : '无法确认客户端状态，请从可信来源重新打开客户端。',
         )
@@ -120,7 +119,7 @@ export default function M62Panel({ navigate }: ModuleProps) {
                 <pre>node scripts/build-mac.mjs --out ./Consors.app</pre>
                 <p>
                   构建后自动自检。默认使用本机临时签名，未经 Apple
-                  公证。请确认来源，保留系统安全设置。完整验收见 docs/M62.md。
+                  公证。请确认来源，保留系统安全设置。
                 </p>
               </div>
             </details>
@@ -147,13 +146,6 @@ export default function M62Panel({ navigate }: ModuleProps) {
             <div className="ws-row">
               <button className="ws-btn" disabled={!!busy} onClick={() => invoke('notifications')}>
                 {state.notifications ? '关闭未读提醒' : '开启未读提醒'}
-              </button>
-              <button
-                className="ws-btn"
-                disabled={!!busy || !state.notifications}
-                onClick={() => invoke('test')}
-              >
-                发送测试提醒
               </button>
             </div>
           )}

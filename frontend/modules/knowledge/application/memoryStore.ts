@@ -159,7 +159,7 @@ export function resolve54(c: Company, person: string, entries: Memory54[], now =
       const source = data.source
       const doc = 'm15' in source ? docs.find((d) => d.id === source.m15) : source
       const rows = doc ? evidence(id, doc, data) : []
-      return { id, state: rows.length ? ('m15' in source ? 'M15' : '个人') : '来源失效', rows }
+      return { id, state: rows.length ? ('m15' in source ? '企业知识库' : '个人') : '来源失效', rows }
     })
 }
 

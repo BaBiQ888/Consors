@@ -249,7 +249,10 @@ const tap = async (ui, name) => {
 
 test('M51 · 打包页面手动协商、筛选、下载再转交，原文和通信记录不进入存档', async (t) => {
   const ui = await open(t)
-  await tap(ui, '载入开放日示例')
+  fill(ui, '协作目标', sample.goal)
+  await wait()
+  fill(ui, '核对原文', sample.text)
+  await wait()
   assert.ok(ui.btn('开始协作通信').disabled)
   await tap(ui, '授权团队通信')
   await tap(ui, '逐条协商')
@@ -278,7 +281,10 @@ test('M51 · 打包页面手动协商、筛选、下载再转交，原文和通�
 
 test('M51 · 打包页面接受补充后重新授权，修改材料撤销确认，清空后不能恢复初稿', async (t) => {
   const ui = await open(t)
-  await tap(ui, '演练缺少风险')
+  fill(ui, '协作目标', sample.goal)
+  await wait()
+  fill(ui, '核对原文', sample.text.split('\n').slice(0, -1).join('\n'))
+  await wait()
   await tap(ui, '授权团队通信')
   await tap(ui, '开始协作通信')
   await until(() => ui.d.querySelector('[aria-label="补充通信原文"]'))

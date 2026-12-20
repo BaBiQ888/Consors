@@ -326,17 +326,18 @@ test('M47 · panel local event refresh, handoff linkage and cross-company isolat
   assert.equal(w.readTrace(c.id).length, 5)
 })
 
-test('M47 · demonstration, status filter and export are isolated, source links open the original task and project', async (t) => {
+test('M47 · status filter and export use only current company receipts, source links open the original task and project', async (t) => {
   const { w, d, click, downloads } = page(t)
   const c = company()
   const id = model.addTask(c, c.staff[0].id, '自有任务', now)
+  c.duty = { ledger: { jobs: [{ ...base, status: 'uncertain', estimate: null }] } }
   const before = JSON.stringify(c)
   w.render(c)
   await wait(40)
   await click('查看任务')
   assert.equal(w.opened, id)
-  await click('查看演练')
-  assert.doesNotMatch(d.body.textContent, /自有任务/)
+  assert.doesNotMatch(d.body.textContent, /查看演练|虚构记录|M[0-9]+/)
+  assert.match(d.body.textContent, /自有任务/)
   const filter = d.querySelector('[aria-label="执行状态"]')
   filter.value = 'failed'
   filter.dispatchEvent(new w.Event('change', { bubbles: true }))
@@ -345,10 +346,9 @@ test('M47 · demonstration, status filter and export are isolated, source links 
   assert.equal(d.querySelectorAll('.m47-list button').length, 1)
   await click('导出脱敏报告')
   const report = JSON.parse(await downloads[0].text())
-  assert.equal(report.demo, true)
+  assert.equal(report.demo, false)
   assert.equal(report.summary.unknown, 1)
   assert.equal(report.summary.chains, 1)
-  await click('返回公司')
   assert.equal(JSON.stringify(c), before)
   assert.equal(w.localStorage.length, 0)
   const sample = await review.makeDemo()

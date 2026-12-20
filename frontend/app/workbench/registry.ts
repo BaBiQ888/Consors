@@ -170,8 +170,6 @@ export const modules = [
   { id: 76, name: '工作状态', Icon: MonitorCog, Panel: WorkStatusPanel },
   { id: researchRoute, name: '调研交付', Icon: Presentation, Panel: Research },
 ]
-// The cross-module workflow has a navigation slot but no separate milestone.
-export const badge = (id: number) => (id === researchRoute ? '工作流' : 'M' + id)
 
 export type ModuleEntry = (typeof modules)[number]
 const byId = new Map(modules.map((m) => [m.id, m]))

@@ -4,8 +4,8 @@ import { run, wait } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { openHub } from '../backend/dist/modules/organization/application/hub.js'
 
-const [model, m22, m25] = await Promise.all(
-  ['shared/domain/office/model.ts', 'frontend/modules/platform/application/cloud.ts', 'shared/domain/office/industries.ts'].map((k) => load(k)),
+const [model, m22, m25, { makeDemo }] = await Promise.all(
+  ['shared/domain/office/model.ts', 'frontend/modules/platform/application/cloud.ts', 'shared/domain/office/industries.ts', 'frontend/demos/demo.ts'].map((k) => load(k)),
 )
 const panel = '.ws-body'
 async function until(check, ui) {
@@ -75,16 +75,27 @@ test('M25→13→26→27→13 packaged · first order to next delivery with sepa
   const { field, click, change, authorize } = play(ui)
   const original = ui.company()
   await ui.click('经营工作台', 'nav button')
-  await click('行业模板')
+  field('.ws-directory summary').click()
+  await ui.click('行业模板', '.ws-directory button')
   await change('[aria-label="新公司名称"]', original.name)
-  await click('软件公司', '创建并预览首单')
+  await click('软件公司', '创建公司')
   assert.equal(ui.state().companies.length, 1)
   await change('[aria-label="新公司名称"]', '远山软件')
-  await click('创建并预览首单')
+  await click('创建公司')
   assert.equal(ui.company().m25.template, 'software')
   assert.equal(ui.company().staff.length, 4)
   assert.equal(ui.company().tasks.length, 0)
+  assert.equal(ui.d.querySelector(panel), null)
+  assert.equal(ui.d.querySelector('.ws-next'), null)
+  await ui.click('经营工作台', 'nav button')
+  field('.ws-directory summary').click()
+  await ui.click('团队协作', '.ws-directory button')
   assert.equal(field(panel).dataset.panel, '13')
+  assert.equal(field('[aria-label="协作原文"]').value, '')
+  assert.equal(field('[aria-label="协作目标"]').value, '')
+  const draft = m25.firstOrder(ui.company())
+  await change('[aria-label="协作目标"]', draft.goal)
+  await change('[aria-label="协作原文"]', draft.text)
   assert.match(field('[aria-label="协作原文"]').value, /旧版客户端/)
   assert.equal(ui.all('.m13-person input:checked').length, 2)
   await authorize(1)
@@ -104,7 +115,12 @@ test('M25→13→26→27→13 packaged · first order to next delivery with sepa
   assert.equal(field(panel).dataset.panel, '27')
   assert.equal(field('.m27 textarea').value, saved.steps.join('\n'))
   assert.equal(ui.company().m27, undefined)
-  await click('确认保存流程', '载入新材料示例', '带入团队协作')
+  await click('确认保存流程')
+  assert.doesNotMatch(field(panel).textContent, /载入新材料示例/)
+  const material = '.m27 textarea[placeholder="粘贴新材料，保留原文换行。"]'
+  assert.equal(field(material).value, '')
+  await change(material, '开放日在周五举行。\n小赵负责汇总名单。\n活动时间尚待确认。')
+  await click('带入团队协作')
   assert.equal(field(panel).dataset.panel, '13')
   assert.match(field('[aria-label="协作原文"]').value, /开放日/)
   assert.doesNotMatch(field('[aria-label="协作原文"]').value, /旧版客户端|叶青|试用名单/)
@@ -177,14 +193,10 @@ test('M25→13→26→27→13 packaged · first order to next delivery with sepa
 })
 
 test('M26 · project room opens the matching review even when another project is approved', async (t) => {
-  const ui = await run(t)
-  await ui.click('项目', 'nav button')
-  await ui.click('文件中心')
-  await ui.click('载入审阅示例')
-  await wait()
+  const company = await makeDemo()
+  const ui = await run(t, { companies: [company], active: company.id })
   const p = ui.company().projects.find((p) => p.stage === 'review')
   assert.ok(p)
-  await ui.click('关闭', 'dialog button')
   await ui.click('会议', 'nav button')
   await ui.click('打开项目' + p.title, '.project-card')
   await ui.click('项目复盘')
@@ -192,7 +204,7 @@ test('M26 · project room opens the matching review even when another project is
   assert.equal(ui.d.querySelector(panel).dataset.panel, '26')
 })
 
-test('M25 · original create dialog opens a four-person team and a draft with no active run', async (t) => {
+test('M25 · original create dialog opens a four-person team without a sample draft or active run', async (t) => {
   const ui = await run(t)
   await ui.click('创建公司')
   ui.val('name', '云岭设计')
@@ -203,9 +215,13 @@ test('M25 · original create dialog opens a four-person team and a draft with no
   assert.equal(c.name, '云岭设计')
   assert.equal(c.m25.template, 'design')
   assert.deepEqual(c.tasks, [])
-  ui.d.querySelector('.ws-next').click()
-  await wait()
-  assert.equal(ui.d.querySelector('[aria-label="协作原文"]').value, m25.firstOrder(c).text)
+  assert.equal(c.staff.length, 4)
+  assert.equal(ui.d.querySelector('.ws-next'), null)
+  assert.doesNotMatch(ui.d.body.textContent, /首单示例|预览首单/)
+  await ui.click('经营工作台', 'nav button')
+  ui.d.querySelector('.ws-directory summary').click()
+  await ui.click('团队协作', '.ws-directory button')
+  assert.equal(ui.d.querySelector('[aria-label="协作原文"]').value, '')
   assert.ok(ui.btn('开始协作', panel + ' button').disabled)
   assert.equal(ui.company().m13, undefined)
 })

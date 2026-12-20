@@ -2,7 +2,7 @@ import { useState, useRef, useLayoutEffect } from 'react'
 import { Download, FileCheck2, ReceiptText, Store, UsersRound, WalletCards } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
 import Avatar from '../../office/views/Avatar'
-import { freeSeats, interviews, roster } from '../../../../shared/domain/office/talent'
+import { freeSeats, roster } from '../../../../shared/domain/office/talent'
 import { personalities } from '../../../../shared/domain/office/people'
 import { money } from '../../../../shared/domain/organization/finance'
 import {
@@ -151,7 +151,7 @@ function Market({ host, staff, pick }: { host: ModuleProps; staff: boolean; pick
       <p className="ws-muted">
         {staff
           ? '每份模板可录用一位在职员工，离职后可再次使用。入职需要工位，默认只开放本机摘录和核查。'
-          : '每份指令包只需购买一次，卸载后可以免费重装。在 M14 逐人授权后即可本机组装指令，使用模型需另行确认。'}
+          : '每份指令包只需购买一次，卸载后可以免费重装。在技能市场逐人授权后即可本机组装指令，使用模型需另行确认。'}
       </p>
       <div className="ws-grid m24-market">
         {(Object.keys(products) as Sku[])
@@ -262,8 +262,8 @@ function Review({
             </div>
           </div>
           <div className="m24-box">
-            <b>模拟面试 · {interviews[0].question}</b>
-            <p>{interviews[0].answers[person.persona]}</p>
+            <b>工作习惯</b>
+            <p>{personalities[person.persona].habit}</p>
           </div>
           <div className="ws-grid">
             <label>

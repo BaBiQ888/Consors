@@ -89,7 +89,7 @@ export default function ModelConnections({ first = false }: { first?: boolean })
       <h3>模型连接已保存</h3>
       <p>{list.restart ? '此服务使用独立工作进程或应用绑定。请重启服务，再刷新工作台。'
         : '配置已生效。请刷新工作台后为员工选择模型，旧页面的授权已失效。'}</p>
-      <p className="ws-muted">保存未调用模型。请在「秘书简报 → 预算与用量」设置额度，然后到「模型验收」试用。</p>
+      <p className="ws-muted">保存未调用模型。请在「秘书简报 → 预算与用量」设置额度。</p>
       <button className="ws-primary" onClick={() => window.location.reload()}>刷新工作台</button>
     </section>
   )

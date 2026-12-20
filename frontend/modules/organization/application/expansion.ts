@@ -16,17 +16,17 @@ export function sampleRole(c: Company) {
   if (order) return order.client === c.id ? '委托方' : '承接方'
 }
 
-export async function samplePair() {
+export async function samplePair(now = Date.now()) {
   const client = await practiceCompany()
   client.name = expansionName
   Object.assign(client, sampleLayout(client))
   const provider = makeCompany(studioName, true)
   for (const c of [client, provider]) {
-    saveLife(c, { ...preferences(c, c.staff[0]), birthday: localDay(Date.now()).slice(5) })
+    saveLife(c, { ...preferences(c, c.staff[0]), birthday: localDay(now).slice(5) })
     addFloor(c)
   }
-  const order = postRequest(client, provider, { ...sampleRequest, title })
-  quote(provider, client, order, { amount: '80.00', due: '周五前交首稿' })
+  const order = postRequest(client, provider, { ...sampleRequest, title }, now)
+  quote(provider, client, order, { amount: '80.00', due: '周五前交首稿' }, now)
   return [client, provider]
 }
 

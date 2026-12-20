@@ -9,7 +9,6 @@ import {
   checkInput,
   maxRounds,
   runDecision,
-  sample,
   tools,
   type Decision,
   type Input,
@@ -54,9 +53,10 @@ export default function M48Panel(props: ModuleProps) {
 function Desk(props: ModuleProps) {
   const { c, seed, model, openBudget, share, navigate } = props
   const [draft, write] = useState(() => fromSeed(seed))
-  const [engine, mode] = useState<Decision['engine']>('local')
+  const [engine, mode] = useState<Decision['engine']>(() =>
+    model && candidates(c, 'model').some((s) => gateway(s)) ? 'model' : 'local',
+  )
   const [chosen, pick] = useState('')
-  const [rounds, setRounds] = useState(maxRounds)
   const [approval, confirm] = useState('')
   const [view, show] = useState<Decision>()
   const [error, warn] = useState('')
@@ -77,7 +77,7 @@ function Desk(props: ModuleProps) {
   )
   const remote = engine === 'model'
   const pool = candidates(c, engine)
-  const owner = chosen || pool[0]?.id || ''
+  const owner = chosen || (remote && pool.find((s) => gateway(s))?.id) || pool[0]?.id || ''
   const staff = pool.find((s) => s.id === owner)
   const route = remote && staff && gateway(staff)
   const key = scope(props, owner, engine)
@@ -88,8 +88,8 @@ function Desk(props: ModuleProps) {
   const ready = !view || paused
   const budget = c.duty?.ledger?.limits['']
   const left = remote && budget ? remaining(c) : maxRounds
-  const allowance = Math.min(maxRounds - (view?.steps.length ?? 0), rounds, left)
-  const signature = JSON.stringify([key, draft, rounds, allowance, view?.id])
+  const allowance = Math.min(maxRounds - (view?.steps.length ?? 0), left)
+  const signature = JSON.stringify([key, draft, allowance, view?.id])
   const issue = !staff
     ? '需要一名空闲员工，具备建议分工、私聊摘录和原文核查权限。模型模式还需要模型写稿权限。'
     : remote && (!model || !route)
@@ -124,7 +124,6 @@ function Desk(props: ModuleProps) {
     if (next === engine) return
     mode(next)
     pick('')
-    setRounds(next === 'model' ? 1 : maxRounds)
     clear()
   }
   function stillValid() {
@@ -187,24 +186,6 @@ function Desk(props: ModuleProps) {
             </button>
             <button className="ws-btn" aria-pressed={remote} onClick={() => changeMode('model')}>
               由模型决策
-            </button>
-            <button
-              className="ws-btn"
-              onClick={() => {
-                changeMode('local')
-                edit({ ...sample })
-              }}
-            >
-              载入开放日示例
-            </button>
-            <button
-              className="ws-btn"
-              onClick={() => {
-                changeMode('local')
-                edit({ ...sample, text: sample.text.split('\n').slice(0, 3).join('\n') })
-              }}
-            >
-              试试缺少风险
             </button>
           </div>
           <label className="ws-field">
@@ -270,7 +251,7 @@ function Desk(props: ModuleProps) {
             <div className="ws-row">
               <b>{draft.goal}</b>
               <small className="ws-muted">
-                {staff?.name} · 已完成 {view.steps.length} 轮
+                {staff?.name}
                 {remote && ' · 已提交 ' + view.calls + ' 次模型请求'}
               </small>
             </div>
@@ -386,23 +367,6 @@ function Desk(props: ModuleProps) {
         <section className="ws-card ws-stack">
           <div className="ws-row">
             <b>本次授权</b>
-            <label>
-              最多{' '}
-              <select
-                aria-label="决策轮数"
-                value={rounds}
-                onChange={(e) => {
-                  setRounds(Number(e.target.value))
-                  clear()
-                }}
-              >
-                {Array.from({ length: maxRounds }, (_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {i + 1} 轮
-                  </option>
-                ))}
-              </select>
-            </label>
             {remote && (
               <button className="ws-btn" onClick={openBudget}>
                 查看额度
@@ -410,8 +374,7 @@ function Desk(props: ModuleProps) {
             )}
           </div>
           <p className="ws-muted">
-            每轮仅执行当前计划的第一步，再按结果调整。可用工具为查找原文、同单位整数求和、逐行摘录、请求补料和核对交付。整单最多
-            8 轮。
+            员工会根据进展调整计划，按需查找原文、核算合计、摘录、请求补料或核对交付。
           </p>
           {remote && route && staff && (
             <div className="m48-notice">
@@ -419,8 +382,7 @@ function Desk(props: ModuleProps) {
                 {route.model} · {route.destination}
               </b>
               <p>
-                每轮最多提交 1
-                次，向所选模型发送员工职位和工作说明、目标、编号原文以及已有步骤。请先移除不宜外发的内容。公司剩余{' '}
+                执行中可能多次调用模型并产生费用。模型会收到员工职位和工作说明、目标、编号原文以及已有步骤。请先移除不宜外发的内容。公司剩余{' '}
                 {budget ? left : '待同步'} 次。
               </p>
               <details>
@@ -435,7 +397,7 @@ function Desk(props: ModuleProps) {
                 {issue}
               </p>
               {remote && (
-                <button className="ws-btn" onClick={() => navigate?.(30)}>
+                <button className="ws-btn" onClick={() => navigate?.(33)}>
                   检查模型配置
                 </button>
               )}
@@ -450,7 +412,7 @@ function Desk(props: ModuleProps) {
                   checked={authorized}
                   onChange={(e) => confirm(e.target.checked ? signature : '')}
                 />
-                已核对本次范围，授权{remote ? '该模型' : '本机规则'}执行至多 {allowance} 轮
+                已核对本次范围，授权{remote ? '该模型' : '本机规则'}执行本次任务
               </label>
               <button className="ws-primary" onClick={start} disabled={!authorized}>
                 <Play size={14} />
@@ -496,7 +458,7 @@ function Desk(props: ModuleProps) {
         </div>
       )}
       <small className="ws-muted">
-        本机规则按关键词和行号处理材料。模型模式通过本机服务逐轮申请额度。离开模块会停止执行，已发出的请求可能产生费用，请先保存需要的简报。
+        本机规则按关键词和行号处理材料。模型模式按实际调用使用公司额度。离开模块会停止执行，已发出的请求可能产生费用，请先保存需要的简报。
       </small>
     </div>
   )

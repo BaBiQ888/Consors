@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
@@ -274,7 +275,10 @@ async function panel(t) {
 test('M39 · actual panel, file selection, one-use consent, export, cloud and team handoff', async (t) => {
   const { w, d, files, button, click, until } = await panel(t)
   assert.equal(d.querySelector('[aria-label="文件内容 1"]').value, '内部资料不得传给模型')
-  await click('载入 CSV 示例')
+  assert.ok(!button('载入 CSV 示例'))
+  await fillField(d.querySelector('[aria-label="虚拟文件名 1"]'), sales.name)
+  await fillField(d.querySelector('[aria-label="文件内容 1"]'), sales.text)
+  await fillField(d.querySelector('[aria-label="程序源码"]'), m.salesCode)
   await click('检查程序')
   assert.ok(button('运行程序').disabled)
   assert.ok(d.querySelector('[aria-label="程序源码"]').disabled)

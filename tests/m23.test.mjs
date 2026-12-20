@@ -236,27 +236,24 @@ test('M23 panel runs both sides through a real local excerpt, revision, handoff 
     b.click()
     await wait()
   }
-  const enter = async (value) => {
-    const field = d.querySelector('textarea')
-    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(field, value)
+  const enter = async (value, selector = 'textarea') => {
+    const field = d.querySelector(selector)
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value)
     field.dispatchEvent(new w.Event('input', { bubbles: true }))
     await wait()
   }
   await wait()
-  for (const name of [
-    '新建合作公司',
-    '载入示例需求',
-    '发送需求',
-    '切到合作公司',
-    '提交报价',
-    '切到合作公司',
-    '确认签约',
-    '载入示例资料',
-    '授权资料',
-    '切到合作公司',
-    '按行摘录',
-  ])
-    await click(name)
+  await enter('承接工作室', '#m23-new')
+  await click('新建合作公司')
+  async function request() {
+    await enter(m.sampleRequest.title, '[aria-label="委托项目名称"]')
+    await enter(m.sampleRequest.brief)
+    await click('发送需求')
+  }
+  await request()
+  for (const name of ['切到合作公司', '提交报价', '切到合作公司', '确认签约']) await click(name)
+  await enter(m.sampleSource.text, '[aria-label="委托原文"]')
+  for (const name of ['授权资料', '切到合作公司', '按行摘录']) await click(name)
   assert.match(d.body.textContent, /风险 · 第 3 行/)
   assert.doesNotMatch(JSON.stringify(w.all[1]), /客户引语尚未获书面授权/)
   await click('提交交付')
@@ -287,8 +284,7 @@ test('M23 panel runs both sides through a real local excerpt, revision, handoff 
   assert.equal(w.all[0].m23.sources.length, 0)
   const first = top(w.all[0]).id
   await click('发起新委托')
-  await click('载入示例需求')
-  await click('发送需求')
+  await request()
   assert.notEqual(top(w.all[0]).id, first)
   const select = d.querySelector('[aria-label="选择外包工作单"]')
   select.value = first

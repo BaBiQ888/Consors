@@ -276,7 +276,7 @@ test('M35 · 同一员工巡检只授权一次，无异常不出单，关页执�
   assert.equal(request(again, c).totals.used, 0)
 })
 
-test('M35 · 面板示例需本次授权，交付只收一张，已验收正文可转交调研', async (t) => {
+test('M35 · 面板录入资料需本次授权，交付只收一张，已验收正文可转交调研', async (t) => {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -319,7 +319,16 @@ test('M35 · 面板示例需本次授权，交付只收一张，已验收正文�
     [...d.querySelectorAll('button')].find((n) => n.textContent.trim() === name)
   const click = async (name) =>
     (await until(() => button(name) && !button(name).disabled && button(name))).click()
-  await click('载入首发示例')
+  await click('指定资料')
+  assert.equal(button('载入首发示例'), undefined)
+  async function fill(label, value) {
+    const el = await until(() => d.querySelector('[aria-label="' + label + '"]'))
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+    el.dispatchEvent(new w.Event('input', { bubbles: true }))
+    await wait(12)
+  }
+  await fill('本单目标', '整理首发文章要点、行动清单和风险')
+  await fill('授权正文', work.sampleText)
   await until(() => button('按计划派工'))
   assert.ok(button('按计划派工').disabled)
   const grant = () =>

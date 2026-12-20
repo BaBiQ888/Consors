@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { createHmac } from 'node:crypto'
 import { readFile, mkdtemp, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -382,7 +383,9 @@ test('M37 · preview resets on edits, stale pages cannot send, only selected Git
   assert.equal(get('确认发送到群').disabled, true)
   assert.equal(d.querySelector('pre').textContent, '竞品评审\n\n请核对原文。')
   d.querySelector('[type=checkbox]').click()
-  await click('载入示例')
+  assert.ok(!get('载入示例'))
+  await fillField(d.querySelector('input[placeholder="本次交付的主题"]'), m.sample.title)
+  await fillField(d.querySelector('textarea'), m.sample.body)
   assert.ok(!get('确认发送到群'))
   await click('核对群和消息')
   await until(() => get('确认发送到群'))

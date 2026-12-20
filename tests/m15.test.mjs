@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { fillField } from './manual-input.mjs'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
@@ -157,7 +158,7 @@ test('M15 validates persisted knowledge and refuses invalid grants, duplicate ID
   }
 })
 
-test('M15 user path saves an example, verifies a source, explicitly hands off a copy, then revokes', async (t) => {
+test('M15 user path saves a manual note, verifies a source, explicitly hands off a copy, then revokes', async (t) => {
   const errors = []
   const dom = new JSDOM('<main></main>', {
     runScripts: 'outside-only',
@@ -200,7 +201,16 @@ test('M15 user path saves an example, verifies a source, explicitly hands off a 
     await wait()
   }
   await wait()
-  for (const label of ['载入示例', '确认收录并授权', '检索依据']) await click(find(label))
+  assert.ok(!find('载入示例'))
+  await click(find('添加资料'))
+  await fillField(doc.querySelector('input[placeholder="例如 首发文章审核规范"]'), '首发文章审核规范.md')
+  await fillField(
+    doc.querySelector('textarea'),
+    '# 编辑部内部规范\n\n提交首发文章前，编辑需核实案例来源。\n客户引语必须取得书面授权，未授权的引语不得公开。\n封面由设计部提交，标题不超过十四字。\n正文与封面需要 CEO 确认后才能发布。',
+  )
+  await click(find('确认收录并授权'))
+  await fillField(doc.querySelector('[aria-label="知识库问题"]'), '客户引语可以直接公开吗？')
+  await click(find('检索依据'))
   assert.match(doc.querySelector('.m15-hit').textContent, /第 4 行/)
   await click(doc.querySelector('.m15 summary'))
   assert.match(doc.querySelector('.m15-source mark').textContent, /客户引语必须取得书面授权/)

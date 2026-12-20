@@ -237,12 +237,18 @@ const tap = async (ui, selector) => {
   target.click()
   await wait()
 }
+async function writePlan(ui, input = sample) {
+  assert.doesNotMatch(ui.d.querySelector('.m43').textContent, /载入发布示例|演练缺料/)
+  await ui.fill('[aria-label="CEO 目标"]', input.goal)
+  await ui.fill('[aria-label="规划资料名"]', input.name)
+  await ui.fill('[aria-label="规划原文"]', input.text)
+}
 const consent = '[aria-label="授权本次计划"]'
 const result = '.m43-result pre'
 
 test('M43 · 打包页面离线运行可单步、跨面板返回、下载，追踪不含材料或原文', async (t) => {
   const ui = await open(t)
-  await ui.click('载入发布示例')
+  await writePlan(ui)
   await ui.click('生成计划')
   assert.ok(ui.btn('开始执行').disabled)
   await tap(ui, consent)
@@ -270,7 +276,7 @@ test('M43 · 打包页面离线运行可单步、跨面板返回、下载，追�
 
 test('M43 · 打包页面的缺料复跑重新要求授权，清空后不从本地公司恢复', async (t) => {
   const ui = await open(t)
-  await ui.click('演练缺料')
+  await writePlan(ui, { ...sample, text: sample.text.split('\n').slice(0, 3).join('\n') })
   await ui.click('生成计划')
   await tap(ui, consent)
   await ui.click('开始执行')
@@ -293,7 +299,7 @@ test('M43 · 打包页面的缺料复跑重新要求授权，清空后不从本�
   assert.equal(ui.d.querySelector('[aria-label="规划原文"]').value, '')
 })
 
-test('M43 · M46 转入的独立样例不用上次材料、员工授权或结果，规则逐条勾选', async (t) => {
+test('M43 · 复盘返回时保留原单，清空后新单不沿用上次材料或授权，规则逐条勾选', async (t) => {
   const c = setup()
   const d = {
     company: c.id,
@@ -306,13 +312,17 @@ test('M43 · M46 转入的独立样例不用上次材料、员工授权或结果
   const ui = await run(t, { active: c.id, companies: [c] })
   await ui.click('经营工作台', 'nav button')
   await ui.click('自主规划', '[data-module]')
-  await ui.click('载入发布示例')
+  await writePlan(ui)
   await ui.click('生成计划')
   await tap(ui, consent)
   await ui.click('开始执行')
   await until(() => ui.d.querySelector(result))
   await ui.click('去复盘改进')
-  await ui.click('用新任务验证')
+  await ui.click('打开自主规划')
+  assert.match(ui.d.querySelector(result).textContent, /展架运输延期/)
+  await ui.click('清空本单')
+  assert.equal(ui.d.querySelector('[aria-label="规划原文"]').value, '')
+  await writePlan(ui, evolution.sample)
   assert.equal(ui.d.querySelector('[aria-label="规划原文"]').value, evolution.sample.text)
   assert.equal(ui.d.querySelector(result), null)
   const rules = ui.all('.m43-rules input')

@@ -2,7 +2,7 @@ import { useEntryMode } from '../../employees/views/EntryMode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Download, MessageSquareText, Plus } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
-import { fileName, sampleText } from '../../../../shared/domain/platform/work'
+import { fileName } from '../../../../shared/domain/platform/work'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { gateway } from '../../employees/application/pi'
 import { SessionNotice } from '../../employees/views/SessionNotice'
@@ -13,7 +13,6 @@ import { WorkTransfer } from '../../employees/views/WorkTransfer'
 import {
   beginTurn,
   convene,
-  currentRound,
   decide,
   excerpts,
   findMeeting,
@@ -38,8 +37,6 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
   const [topics, setTopics] = useState('')
   const [source, setSource] = useState(seed?.text || '')
   const [origin, setOrigin] = useState(seed?.name.slice(0, 120) || '会前资料')
-  const [rounds, setRounds] = useState(2)
-  const [limit, setLimit] = useState(0)
   const [members, setMembers] = useState(
     c.staff
       .filter((s) => isFree(c, s.id))
@@ -63,14 +60,6 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
       return (e as Error).message
     }
   }, [source, agenda])
-  function example() {
-    setName('首发文章评审会')
-    setTopics('哪些材料可以用于首发？\n封面和初稿如何交接？')
-    setSource(sampleText)
-    setOrigin('选题会记录.md')
-    setLimit(0)
-    setAccepted(false)
-  }
   function start() {
     let key = ''
     if (
@@ -82,8 +71,9 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
           source,
           sourceName: origin,
           members,
-          rounds,
-          limit,
+          // Meeting storage bounds are separate from each topic's explicit model permission.
+          rounds: 3,
+          limit: model ? 12 : 0,
         })
       })
     )
@@ -94,15 +84,13 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
       <section className="ws-card ws-stack" onChange={() => setAccepted(false)}>
         <div className="ws-row m16-between">
           <h3>准备会议</h3>
-          <button className="ws-btn" onClick={example}>
-            载入评审示例
-          </button>
         </div>
         <div className="m16-columns">
           <div className="ws-stack">
             <label className="ws-field">
               会议名称
               <input
+                aria-label="会议名称"
                 value={name}
                 maxLength={60}
                 placeholder="例如，产品上线评审"
@@ -113,6 +101,7 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
               议题 · 每行一项，最多 4 项
               <textarea
                 rows={4}
+                aria-label="议题"
                 value={topics}
                 maxLength={404}
                 placeholder="哪些风险会影响上线时间？"
@@ -123,12 +112,18 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
           <div className="ws-stack">
             <label className="ws-field">
               资料名称
-              <input value={origin} maxLength={120} onChange={(e) => setOrigin(e.target.value)} />
+              <input
+                aria-label="资料名称"
+                value={origin}
+                maxLength={120}
+                onChange={(e) => setOrigin(e.target.value)}
+              />
             </label>
             <label className="ws-field">
               会前资料 · {source.length.toLocaleString()} / 30,000 字
               <textarea
                 rows={4}
+                aria-label="会前资料"
                 value={source}
                 maxLength={30000}
                 placeholder="粘贴相关记录，保留原始换行"
@@ -179,33 +174,6 @@ function Setup({ c, seed, mutate, model, enter }: ModuleProps & { enter: (id: st
             })}
           </div>
           {c.staff.length < 2 && <p className="ws-muted">请先到员工页招聘至少两名员工。</p>}
-        </div>
-        <div className="m16-columns">
-          <label className="ws-field">
-            每个议题的轮次上限
-            <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-              {[1, 2, 3].map((n) => (
-                <option value={n} key={n}>
-                  {n} 轮 · 每题最多 {members.length * n} 次发言
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="ws-field">
-            全场模型发言上限
-            <select
-              value={limit}
-              disabled={!model}
-              onChange={(e) => setLimit(Number(e.target.value))}
-            >
-              <option value={0}>0 次 · 仅本机发言</option>
-              {Array.from({ length: 12 }, (_, n) => (
-                <option key={n} value={n + 1}>
-                  {n + 1} 次
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
       </section>
       <div className="ws-row m16-between">
@@ -270,7 +238,7 @@ function Topic({
   const [paid, setPaid] = useState(false)
   const [busy, setBusy] = useState(false)
   const entry = topicSource(c, m, index)
-  const mode = useEntryMode('逐轮讨论 · 本地或模型发言', () => {
+  const mode = useEntryMode('按人发言 · 本地或模型', () => {
     setPaid(false)
     setBy('')
   }, { enabled: !d && !!entry.members.length, busy })
@@ -373,18 +341,14 @@ function Topic({
   const capped = paid && m.calls >= m.limit
   const lead = d?.owner || by || (mode.autonomous
     ? entry.members[0] : owner || entry.members[0]) || ''
-  const inProgress = busy ? '请先暂停讨论或等待本轮发言结束。' : undefined
+  const inProgress = busy ? '请先暂停讨论或等待当前发言结束。' : undefined
   return (
     <div className="m16-discussion">
       <section className="ws-card ws-stack">
         <div className="ws-row m16-between">
           <h3>{issue.title}</h3>
           <span className="m16-tag">
-            {d
-              ? '已结束'
-              : remaining.length
-                ? '第 ' + Math.min(m.rounds, currentRound(m, issue)) + ' / ' + m.rounds + ' 轮'
-                : '等待决策'}
+            {d ? '已结束' : remaining.length ? '讨论中' : '等待决策'}
           </span>
         </div>
         {mode.choice}
@@ -397,7 +361,7 @@ function Topic({
               ) : (
                 <>
                   <b>先听听团队的提案</b>
-                  <span>自动讨论会让每人每轮发言一次。你可以随时插话或提前决定。</span>
+                  <span>自动讨论时可以随时暂停、插话或提前决定。</span>
                 </>
               )}
             </div>
@@ -477,11 +441,11 @@ function Topic({
                       setPaid(e.target.checked)
                     }}
                   />
-                  授权本题使用模型发言 · 全场已申请 {m.calls} / {m.limit} 次
+                  授权本题使用模型发言，可能产生费用
                 </label>
                 <p>
                   每位发言人的模型只接收该员工的已确认偏好，以及会议名、议题、本人信息与提示词、
-                  资料摘录和最近 6 条本题发言。停止或失败仍占本场申请次数。
+                  资料摘录和最近 6 条本题发言。停止或失败仍可能产生费用。
                 </p>
                 <p>
                   {people
@@ -507,11 +471,7 @@ function Topic({
                   </button>
                 </>
               )}
-              <span className="ws-muted">
-                {capped
-                  ? '已达本场上限，可关闭模型发言'
-                  : '还可发言 ' + (m.rounds * people.length - latest.length) + ' 次'}
-              </span>
+              {capped && <span className="ws-muted">本场模型预算已用完，可关闭模型发言或直接决策。</span>}
             </div>
           </>
         )}
@@ -542,7 +502,7 @@ function Topic({
         <h3>{d ? (d.task ? '已拍板' : '已暂缓') : 'CEO 决策'}</h3>
         {!d && supportsEntries() && (
           <small className="ws-muted">
-            自主工作使用单独授权的轮次和公司、会议预算，不占会议发言次数。引用稿件会新增一条 CEO
+            自主工作须另行授权，受公司和会议预算约束。引用稿件会新增一条 CEO
             意见，拍板仍由你决定。
           </small>
         )}
@@ -580,7 +540,7 @@ function Topic({
           material={issue.posts.at(-1)?.text}
           blocked={
             busy
-              ? '请先暂停讨论或等待本轮发言结束。'
+              ? '请先暂停讨论或等待当前发言结束。'
               : !d && (comment || note || due)
                 ? '离开会议会丢失未提交的文字。请先处理插话、决定或期限。'
                 : undefined
@@ -695,7 +655,7 @@ function Room(props: RoomProps & { leave: () => void }) {
       <details className="m16-details">
         <summary>
           {m.members.map((p) => p.name).join('、')}　·　{m.evidence.length}{' '}
-          条摘录　·　模型发言已申请 {m.calls} / {m.limit} 次
+          条摘录
         </summary>
         <b>{m.sourceName}</b>
         {m.evidence.map((e, n) => (

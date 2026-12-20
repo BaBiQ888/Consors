@@ -1,3 +1,4 @@
+import { historicalOrder, editOrder } from './desk-order-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -53,34 +54,31 @@ async function desk(t, tasks) {
     },
   })
   await ui.click('经营工作台', 'nav button')
-  await ui.click('自主派工', '.hr-intro button')
+  await ui.click('自主派工', '.ws-menu button')
   const field = (name) => ui.d.querySelector('.hr-panel [aria-label="' + name + '"]')
   const press = (name) => ui.click(name, '.hr-panel button')
   const toggle = async (name) => {
     field(name).click()
     await wait()
   }
-  await until(() => field('授权本工作单') && !field('授权本工作单').disabled)
-  return { ui, press, field, orders, toggle }
+  await until(() => field('授权本工作单'))
+  return { ui, press, field, orders, toggle, harness }
 }
 
-test('M74 从协商示例到交稿，第二版只改派有分歧的分项，旧建议留在历史', async (t) => {
-  const { ui, press, field, orders, toggle } = await desk(t)
-  assert.equal(field('协商与动态拆解').checked, false)
-  await press('载入协商示例')
-  assert.equal(field('协商与动态拆解').checked, true)
-  assert.equal(field('多人并行复核').checked, false)
-  assert.equal(field('整单决策上限').value, '12')
-  assert.equal(ui.all('.hr-people input:checked').length, 3)
+test('M74 历史协商单第二版只改派有分歧的分项，旧建议留在历史', async (t) => {
+  const { ui, press, field, orders, harness } = await desk(t)
+  assert.equal(field('协商与动态拆解'), null)
+  assert.equal(field('多人并行复核'), null)
+  assert.equal(field('整单决策上限'), null)
   assert.equal(orders.length, 0)
   assert.ok(ui.btn('授权并派工').disabled)
-  await toggle('授权本工作单')
-  await press('授权并派工')
+  const sent = await historicalOrder(harness, client, ui.company(), 'negotiation')
+  await press('进入员工后台')
+  await press('刷新进度')
   await until(
     () => ui.d.querySelector('.hr-result') && ui.d.querySelector('.hr-plan progress')?.value === 2,
   )
-  assert.equal(orders.length, 1)
-  const [sent] = orders
+  assert.equal(orders.length, 0)
   assert.equal(sent.engine, 'local')
   assert.equal(sent.negotiation, true)
   assert.equal(sent.parallelReviews, undefined)
@@ -105,44 +103,32 @@ test('M74 从协商示例到交稿，第二版只改派有分歧的分项，旧�
   verify()
 })
 
-test('M74 编辑、切换与替换示例重新确认，模型不携带本地演练开关', async (t) => {
+test('M74 模型派工在目标、材料和协作范围变化后重新确认，不带演练参数', async (t) => {
   const { ui, press, field, orders, toggle } = await desk(t, [])
   const consent = field('授权本工作单')
-  await toggle('协商与动态拆解')
   assert.ok(consent.disabled)
-  await press('载入三人示例')
-  await toggle('授权本工作单')
-  await toggle('协商与动态拆解')
-  assert.ok(!field('多人并行复核').checked && !consent.checked && consent.disabled)
-  const limit = field('整单决策上限')
-  limit.value = '11'
-  limit.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
-  await wait()
-  assert.equal(consent.disabled, false)
-  await toggle('授权本工作单')
-  const source = field('授权资料')
-  Object.getOwnPropertyDescriptor(ui.w.HTMLTextAreaElement.prototype, 'value').set.call(
-    source,
-    '自己的资料',
-  )
-  source.dispatchEvent(new ui.w.Event('input', { bubbles: true }))
-  await wait()
-  assert.equal(consent.checked, false)
-  await press('载入协商示例')
-  assert.ok(consent.disabled)
-  await press('保留当前输入')
-  assert.equal(source.value, '自己的资料')
-  await press('载入协商示例')
-  await press('确认载入示例')
-  assert.match(source.value, /确认：预约名额为 28 人/)
-  await toggle('授权本工作单')
-  await press('员工模型')
-  assert.ok(!consent.checked && !field('协商与动态拆解'))
+  assert.equal(field('整单决策上限'), null)
+  assert.doesNotMatch(ui.d.querySelector('.hr-panel').textContent, /载入协商示例|本地演练/)
+  await editOrder(ui, '工作目标', '核对开放日信息')
   await until(() => !consent.disabled)
+  await toggle('授权本工作单')
+  await editOrder(ui, '授权资料', '自己的资料')
+  assert.equal(consent.checked, false)
+  await toggle('授权本工作单')
+  await editOrder(ui, '工作目标', '核对人数')
+  assert.equal(consent.checked, false)
+  await toggle('授权本工作单')
+  await toggle('允许' + ui.company().staff[1].name + '参与')
+  assert.equal(consent.checked, false)
+  assert.equal(orders.length, 0)
   await toggle('授权本工作单')
   await press('授权并派工')
   await until(() => orders.length === 1)
   assert.equal(orders[0].engine, 'model')
+  assert.equal(orders[0].employees.length, 2)
+  assert.equal(orders[0].source, '自己的资料')
+  assert.equal(orders[0].goal, '核对人数')
+  assert.equal(orders[0].limit, 24)
   assert.ok(!('negotiation' in orders[0]) && !('parallelReviews' in orders[0]))
 })
 

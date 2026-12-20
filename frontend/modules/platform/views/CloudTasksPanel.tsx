@@ -16,7 +16,6 @@ import {
   issue,
   jobId,
   newDraft,
-  sample,
   statusLabels,
   type Draft,
   type Job,
@@ -295,20 +294,6 @@ function Queue({
         <section className="ws-card ws-stack">
           <div className="ws-row">
             <h3>授权本次资料</h3>
-            {!draft.text && !draft.workspaceRef && (
-              <button
-                className="ws-btn m40-right"
-                disabled={busy}
-                onClick={() => {
-                  write(sample())
-                  allow('')
-                  warn('')
-                  info('')
-                }}
-              >
-                载入云端示例
-              </button>
-            )}
             {(draft.text || draft.workspaceRef) && (
               <button
                 className="ws-btn m40-right"
@@ -407,7 +392,7 @@ function Queue({
       ) : (
         <section className="ws-stack">
           {jobs.length === 0 ? (
-            <p className="ws-card">当前账号还没有任务。可先载入云端示例。</p>
+            <p className="ws-card">当前账号还没有任务。填写工作目标和原文后即可提交。</p>
           ) : (
             <div className="m40-grid">
               <div className="m40-list" aria-label="云端任务列表">

@@ -9,12 +9,10 @@ import {
   depart,
   freeSeats,
   hire,
-  interviews,
   openNotes,
   promote,
   reactivate,
   roster,
-  sample,
   train,
   transfer,
   trial,
@@ -83,7 +81,7 @@ function Job({
   )
 }
 
-function Sample({ result }: { result: ReturnType<typeof trial> }) {
+function TrialResult({ result }: { result: ReturnType<typeof trial> }) {
   return (
     <div className="m17-sample">
       <b>{result.first}优先</b>
@@ -96,7 +94,6 @@ function Sample({ result }: { result: ReturnType<typeof trial> }) {
 }
 
 function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) => void }) {
-  const [q, question] = useState(0)
   const [index, choose] = useState(0)
   const [name, setName] = useState<string>(roster[0].name)
   const [job, setJob] = useState<Position>({
@@ -106,11 +103,10 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
   })
   const [seat, setSeat] = useState(freeSeats(c)[0]?.id || '')
   const [ratings, rate] = useState<number[]>(roster.map(() => 3))
-  const [goal, setGoal] = useState('从采访记录中提炼三条要点，列出分工与风险')
-  const [source, setSource] = useState(sample)
+  const [goal, setGoal] = useState('')
+  const [source, setSource] = useState('')
   const [results, show] = useState<ReturnType<typeof trial>[]>([])
   const [error, warn] = useState('')
-  const interview = interviews[q]
   function run() {
     warn('')
     try {
@@ -137,15 +133,8 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
     <div className="ws-stack">
       <section className="ws-card ws-stack">
         <div className="m17-heading">
-          <h3>面试室</h3>
-          <span className="ws-muted">4 个工作风格模板 · 本机模拟问答</span>
-        </div>
-        <div className="m17-tabs">
-          {interviews.map((v, i) => (
-            <button className="ws-btn" aria-pressed={i === q} key={i} onClick={() => question(i)}>
-              {v.question}
-            </button>
-          ))}
+          <h3>选择工作风格</h3>
+          <span className="ws-muted">用自己的材料比较本地摘录效果</span>
         </div>
         <details className="m17-trial" open>
           <summary>同题试岗</summary>
@@ -153,6 +142,7 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
             <label>
               试岗要求
               <input
+                aria-label="试岗要求"
                 maxLength={120}
                 value={goal}
                 onChange={(e) => {
@@ -165,6 +155,7 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
               试岗材料
               <textarea
                 rows={4}
+                aria-label="试岗材料"
                 maxLength={8000}
                 value={source}
                 onChange={(e) => {
@@ -174,7 +165,7 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
               />
             </label>
             <div className="ws-row">
-              <button className="ws-primary" onClick={run}>
+              <button className="ws-primary" disabled={!goal.trim() || !source.trim()} onClick={run}>
                 开始同题试岗
               </button>
               <span className="ws-muted">按原句和行号比较四份结果。材料仅用于本页，不入档。</span>
@@ -198,8 +189,8 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
                 <small>{personalities[p.persona].name}</small>
               </div>
             </div>
-            <p>{interview.answers[p.persona]}</p>
-            {results[i] && <Sample result={results[i]} />}
+            <p>{personalities[p.persona].habit}</p>
+            {results[i] && <TrialResult result={results[i]} />}
             <div className="m17-heading">
               <label className="m17-score">
                 面试评价
@@ -258,15 +249,13 @@ function Recruiting({ c, mutate, enter }: ModuleProps & { enter: (id: string) =>
 function Development({ c, person, mutate, openStaff }: ModuleProps & { person: Staff }) {
   const focus = personality(person)
   const next = grades[grades.indexOf(grade(person)) + 1]
-  const [training, select] = useState<Persona>(focus === 'driver' ? 'careful' : 'driver')
+  const [training, select] = useState<Persona>(focus)
   const [job, setJob] = useState<Position>({
     role: person.role,
     dept: person.dept,
     boss: person.boss,
   })
   const history = career(c, person.id)
-  const [test, show] = useState<ReturnType<typeof trial>[]>([])
-  const [tested, done] = useState<Persona>()
   const unchanged = job.role === person.role && job.dept === person.dept && job.boss === person.boss
   const blocked = blockers(c, person.id)
   return (
@@ -313,11 +302,7 @@ function Development({ c, person, mutate, openStaff }: ModuleProps & { person: S
               className="ws-btn m17-course"
               key={k}
               aria-pressed={training === k}
-              onClick={() => {
-                select(k)
-                show([])
-                done(undefined)
-              }}
+              onClick={() => select(k)}
             >
               <b>{personalities[k].name}</b>
               <small>{personalities[k].habit}</small>
@@ -326,40 +311,15 @@ function Development({ c, person, mutate, openStaff }: ModuleProps & { person: S
         </div>
         <div className="ws-row">
           <button
-            className="ws-btn"
-            disabled={training === focus}
-            onClick={() => {
-              show([trial(focus, '采访交接', sample), trial(training, '采访交接', sample)])
-              done(training)
-            }}
-          >
-            对照试做
-          </button>
-          <button
             className="ws-primary"
-            disabled={tested !== training || training === focus || !!blocked.length}
-            onClick={() => {
-              if (mutate((x) => train(x, person.id, training), '新工作风格已生效')) {
-                show([])
-                done(undefined)
-              }
-            }}
+            disabled={training === focus || !!blocked.length}
+            onClick={() => mutate((x) => train(x, person.id, training), '新工作风格已生效')}
           >
             <GraduationCap size={16} />
             完成培训
           </button>
           <small>更新派工推荐和摘编顺序，保留个人经验。</small>
         </div>
-        {test.length > 0 && (
-          <div className="ws-grid">
-            {test.map((r, i) => (
-              <div key={i}>
-                <b>{i ? '实训结果' : '当前风格'}</b>
-                <Sample result={r} />
-              </div>
-            ))}
-          </div>
-        )}
       </section>
       <section className="ws-card ws-stack">
         <h3>调岗与汇报关系</h3>

@@ -47,13 +47,6 @@ export function newDraft(seed?: Seed): Draft {
     ...(source?.workspaceRef ? { workspaceRef: source.workspaceRef } : {}),
   }
 }
-export function sample(): Draft {
-  return newDraft({
-    name: '山雀展厅 · 开放日准备（虚构）',
-    goal,
-    text: '开放日安排在下周五，地点为山雀展厅。\n林夏负责周三前提交到访名单。\n展台布置尚未确认，存在延期风险。',
-  })
-}
 export function issue(d: Draft) {
   if (!d.title.trim() || d.title.length > 150 || /[\r\n\t]/.test(d.title))
     return '请填写 1 至 150 字的单行标题。'

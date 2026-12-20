@@ -107,7 +107,7 @@ export function receiveCycle(c: Company, r: Receipt, result?: Delivery) {
     return
   const success = r.status === 'done' && !!result?.output.body
   if (!success && r.status !== 'failed') return
-  const title = (cycle.manual ? '试跑' : '定时') + ' · ' + cycle.title + ' · ' + stamp(cycle.slot)
+  const title = (cycle.manual ? '手动' : '定时') + ' · ' + cycle.title + ' · ' + stamp(cycle.slot)
   const task: Task = {
     id: r.target,
     owner: r.owner,
@@ -127,7 +127,7 @@ export function receiveCycle(c: Company, r: Receipt, result?: Delivery) {
       finished: r.updated,
       step: success ? '等待验收' : '执行失败',
       trace: [
-        cycle.manual ? '手动试跑' : '周期触发',
+        cycle.manual ? '手动执行' : '周期触发',
         '本地 Pi 摘录',
         success ? '已提交 Markdown' : '执行失败',
       ],

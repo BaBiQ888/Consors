@@ -83,20 +83,6 @@ function Editor({
         <Bookmark size={18} />
         <h3>{previous ? '重新审阅记忆' : base ? '提炼经验' : '写一条记忆'}</h3>
         <span className="ws-muted">{sourceName(base?.source ?? null)}</span>
-        {!base && (
-          <button
-            className="ws-btn"
-            disabled={!!(draft.title || draft.text)}
-            onClick={() =>
-              edit({
-                title: '竞品调研的价格对比（示例）',
-                text: '对比套餐时标明币种、计费周期、来源和核对日期。缺少公开报价的产品单独列为待核实。',
-              })
-            }
-          >
-            载入示例
-          </button>
-        )}
       </div>
       {base && !previous && (
         <blockquote>

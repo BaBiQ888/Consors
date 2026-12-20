@@ -1,3 +1,4 @@
+import { fillProject } from './office-inputs.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { config, createHandler } from '../backend/dist/http/gateway.js'
@@ -172,7 +173,7 @@ async function initialReview(t) {
   await ui.click('会议', 'nav button')
   ui.d.querySelector('.project-entry').click()
   await wait()
-  await ui.click('载入示例')
+  await fillProject(ui)
   ui.d.querySelector('.grant input').click()
   await wait()
   await ui.click('立项并开会')
@@ -311,6 +312,8 @@ test('办公室 · 员工侧栏复用私聊来源，邀请同事后重新核权�
   const invited = () => ui.d.querySelector('[aria-label="允许' + partner.name + '参与本单"]')
   await until(ui, () => check() && !check().disabled)
   assert.equal(invited().checked, true)
+  assert.equal(ui.d.querySelector('[aria-label="自主决策上限"]'), null)
+  assert.doesNotMatch(ui.d.querySelector('aside').textContent, /决策上限|轮次|每轮|整单共享|演示任务/)
   assert.equal(ui.d.querySelector('[aria-label="附带本次资料"]').checked, false)
   assert.equal(check().checked, false)
   check().click()
@@ -330,6 +333,7 @@ test('办公室 · 员工侧栏复用私聊来源，邀请同事后重新核权�
   assert.equal(order.origin.kind, 'private')
   assert.equal(order.origin.id, owner.id)
   assert.equal(order.goal, '虚构活动通知')
+  assert.equal(order.limit, 24)
   assert.equal(order.source, '')
   assert.deepEqual(order.employees.map((p) => p.id).sort(), [owner.id, partner.id].sort())
   assert.deepEqual(order.grants, [])

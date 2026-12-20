@@ -375,7 +375,9 @@ test('M38 packaged service UI sends one approved batch and the local gateway ref
     client: '8'.repeat(48),
     fetch: (path, opts) => handle(wrap(path, opts)),
   }
-  const ui = await run(t, undefined, bridge)
+  const initial = m.firstSave()
+  initial.companies[0] = h.demoCorpus(initial.companies[0])
+  const ui = await run(t, initial, bridge)
   ui.w.Date.now = Date.now
   await enter(ui, 38)
   const click = (text) => ui.click(text, control)
@@ -386,7 +388,7 @@ test('M38 packaged service UI sends one approved batch and the local gateway ref
     assert.equal(ui.all('.m38-preview li').length, 6)
     assert.ok(ui.btn('调用一次并重排', control).disabled)
   }
-  await click('载入退货示例')
+  await ui.fill('[aria-label="混合检索问题"]', h.demoQuestion)
   await click('检索依据')
   assert.match(ui.d.querySelector('.m38-hit').textContent, /概念 · 退款/)
   await openPreview()

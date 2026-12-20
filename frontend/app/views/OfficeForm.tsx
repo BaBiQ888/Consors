@@ -1,5 +1,4 @@
 import Avatar from '../../modules/office/views/Avatar'
-import { Clock3 } from 'lucide-react'
 import { type Dialog } from '../application/routes'
 import M25Templates from '../../modules/office/views/IndustriesTemplates'
 import { ProfileFields } from '../../modules/employees/views/Career'
@@ -8,34 +7,26 @@ import { canManage, lookNames } from '../../../shared/domain/office/model'
 import { type ShellState } from '../hooks/useShell'
 
 export function OfficeForm({
-  assignTo,
   c,
-  current,
   editing,
   error,
   look,
   modal,
   occupied,
   prefSeat,
-  sessionFor,
-  setAssignTo,
   setLook,
   setTemplate,
   submit,
   template,
 }: Pick<
   ShellState,
-  | 'assignTo'
   | 'c'
-  | 'current'
   | 'editing'
   | 'error'
   | 'look'
   | 'modal'
   | 'occupied'
   | 'prefSeat'
-  | 'sessionFor'
-  | 'setAssignTo'
   | 'setLook'
   | 'setTemplate'
   | 'submit'
@@ -156,35 +147,6 @@ export function OfficeForm({
           </label>
         </>
       )}
-      {modal === 'assign' && (
-        <>
-          <label>
-            交给谁
-            <select name="owner" value={assignTo} onChange={(ev) => setAssignTo(ev.target.value)}>
-              {c.staff.map((y) => (
-                <option key={y.id} value={y.id}>
-                  {y.name} · {y.role}
-                  {current(y.id) || sessionFor(y.id) ? ' （已有任务）' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            任务内容
-            <textarea
-              name="title"
-              required
-              maxLength={160}
-              placeholder="例如，为我们的 Agent 平台写一篇首发文章"
-              rows={4}
-            />
-          </label>
-          <p className="demo-note">
-            <Clock3 size={16} />
-            45 秒流程演示，不调用模型或生成文件
-          </p>
-        </>
-      )}
       {modal === 'cancel' && <p>取消后将移除这条演示记录，员工可以接收新任务。</p>}
       {modal === 'remove' && <p>移除后可以在布置面板中撤销。</p>}
       {error && (
@@ -200,7 +162,6 @@ export function OfficeForm({
             department: '确认创建',
             hire: '确认入职',
             edit: '保存档案',
-            assign: '确认派发',
             cancel: '确认取消',
             remove: '确认移除',
           }[modal]
@@ -212,8 +173,8 @@ export function OfficeForm({
 
 function isFormDialog(
   value: Dialog,
-): value is 'assign' | 'cancel' | 'remove' | 'department' | 'hire' | 'edit' | 'rename' | 'create' {
-  return ['assign', 'cancel', 'remove', 'department', 'hire', 'edit', 'rename', 'create'].includes(
+): value is 'cancel' | 'remove' | 'department' | 'hire' | 'edit' | 'rename' | 'create' {
+  return ['cancel', 'remove', 'department', 'hire', 'edit', 'rename', 'create'].includes(
     value,
   )
 }

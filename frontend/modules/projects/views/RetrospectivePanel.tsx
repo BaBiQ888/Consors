@@ -28,7 +28,7 @@ const stamp = (ms?: number) =>
     ? '时间未记录'
     : new Date(ms).toLocaleString('zh-CN', { hour12: false })
 const label = (d: Delivery) =>
-  d.kind === 'project' ? '正文 V' + d.version : '任务第 ' + d.version + ' 轮'
+  d.kind === 'project' ? '正文 V' + d.version : '任务 V' + d.version
 
 function Playback({ data }: { data: Replay }) {
   const [index, show] = useState(0)
@@ -399,7 +399,7 @@ export default function M26Panel(props: ModuleProps) {
           <History size={20} />
           还没有可回放的交付
         </b>
-        <p>先在团队协作中交付一单，或在项目中生成文章和封面。纯计时演示任务不进入回放。</p>
+        <p>先在团队协作中交付一单，或在项目中生成文章和封面。</p>
         <div>
           <button className="ws-primary" onClick={() => navigate?.(13)}>
             前往团队协作

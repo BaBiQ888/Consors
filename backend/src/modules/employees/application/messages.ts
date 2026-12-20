@@ -319,7 +319,7 @@ export function sendMessage(state: WorkState, task: WorkTask, call: ToolCall, no
     else check(canRequestReviews(task), '本次演练未开启并行复核。')
     check(
       batchCapacity(state, task, inviting) >= requests.length,
-      '本单剩余轮次不足以安排分工和汇总。',
+      '当前无法继续拆分，请根据已有结果汇总或请求协助。',
     )
   } else {
     const tree = state.tasks.filter((q) => q.root === task.root)

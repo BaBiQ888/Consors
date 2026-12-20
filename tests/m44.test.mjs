@@ -430,7 +430,8 @@ test('M44 · panel keeps transferred material out of executable source and trace
   assert.match(d.body.textContent, /存档已变化/)
   w.paint('second')
   await until(() => !d.querySelector('.m44-result'))
-  assert.doesNotMatch(find('输入文件内容').value, /保密文本/)
+  assert.equal(find('输入文件内容').value, '')
+  assert.equal(find('自定义程序源码').value, '')
 })
 
 test('M44 · panel stops pending work, ignores late responses, hides controls offline', async (t) => {

@@ -487,44 +487,6 @@ const fromText = ({ name, text }: Seed, source = name): Draft => ({
   source: source.slice(0, 200),
   content: { kind: 'docx', text },
 })
-function example(kind: Content['kind']): Draft {
-  const content: Content =
-    kind === 'xlsx'
-      ? {
-          kind,
-          sheets: [
-            {
-              name: '制作预算',
-              rows: [
-                ['工作项', '估算（元）', '实付（元）', '负责人'],
-                ['采访整理', '180', '160', '编辑'],
-                ['文章校对', '120', '100', '内容主管'],
-                ['封面设计', '200', '180', '设计师'],
-                ['合计', '=SUM(B2:B4)', '=SUM(C2:C4)', ''],
-              ],
-            },
-          ],
-        }
-      : kind === 'pptx'
-        ? {
-            kind,
-            slides: [
-              {
-                title: '首发文章的两个选题',
-                body: '方案一　跟随编辑，把三页采访记录整理成一份有出处的简报。\n方案二　从产品功能开始，逐个介绍工具。',
-              },
-              {
-                title: '发布前还要确认什么？',
-                body: '内容主管核对采访原句和引用许可。\n设计师按最终标题排版封面。\nCEO 审阅定稿后单独决定是否发布。',
-              },
-            ],
-          }
-        : {
-            kind,
-            text: '# 首发稿审阅意见\n\n编辑整理采访时，最费时间的是找回上下文。建议从一次查找原句的过程讲起。\n\n## 交付前检查\n\n1. 为每条引语标明出处。\n2. 删除未经授权的客户名称。\n3. 保持封面和正文标题一致。',
-          }
-  return { title: '首发项目 · ' + labels[kind], source: '演示资料，人物和金额均为示例', content }
-}
 type Editor = { draft: Draft; id: string; base: number; dirty: boolean }
 const openDraft = (draft: Draft, id = '', base = 0, dirty = false): Editor => ({
   draft: copy(draft),
@@ -793,17 +755,6 @@ export default function M18({ c, seed, notify, mutate, share }: ModuleProps) {
           </button>
         </div>
         {draft.source && <small>来源　{draft.source}</small>}
-        {!dirty && !file && (
-          <div className="ws-row">
-            <button
-              className="ws-btn"
-              onClick={() => replace(openDraft(example(content.kind), '', 0, true))}
-            >
-              载入示例
-            </button>
-            <small>从一份首发项目的{labels[content.kind]}开始，或直接编辑空白文件。</small>
-          </div>
-        )}
         {preview ? (
           <div className="m18-view">
             <Preview content={content} />

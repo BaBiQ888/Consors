@@ -2,12 +2,10 @@ import { useState } from 'react'
 import { ArrowRight, ChevronRight, Factory, ListChecks, History } from 'lucide-react'
 import type { ModuleProps, Seed } from '../../platform/application/workspace'
 import type { Company } from '../../../../shared/domain/office/model'
-import { firstOrder, templateTitle, type TemplateId } from '../../../../shared/domain/office/industries'
+import { templateTitle, type TemplateId } from '../../../../shared/domain/office/industries'
 import M25Templates from './IndustriesTemplates'
 import { hasRecap } from '../../../../shared/domain/projects/retrospective'
 
-// Use the actual local company, including edited and imported copies. The
-// introductory order is always a draft, never an auto-approved background job.
 export default function Industry({ c, startCompany, navigate }: ModuleProps) {
   const [name, setName] = useState('')
   const [id, pick] = useState<TemplateId>('software')
@@ -47,9 +45,8 @@ export default function Industry({ c, startCompany, navigate }: ModuleProps) {
               if (!startCompany?.(name.trim(), id)) warn('未创建公司，请核对名称或本地存储空间。')
             }}
           >
-            {id === 'empty' ? '创建空白公司' : '创建并预览首单'} <ArrowRight size={16} />
+            {id === 'empty' ? '创建空白公司' : '创建公司'} <ArrowRight size={16} />
           </button>
-          {id !== 'empty' && <small>先核对人员和示例资料，授权后才会执行。</small>}
         </div>
         {error && <p role="alert">{error}</p>}
       </section>
@@ -79,31 +76,26 @@ export function NextOrder({
   open: (id: number, seed?: Seed) => void
   taskPage: (id: string) => void
 }) {
-  const draft = firstOrder(c)
   const current = c.tasks.find((t) => t.work?.body && (t.state === 'review' || t.state === 'done'))
   const available = c.m27?.routines.some((x) => !x.disabled)
-  if (!draft && !available) return null
   const pending = c.tasks.find(
     (t) => t.state === 'review' && c.m27?.links.some((l) => l.task === t.id),
   )
-  const recapped = current && hasRecap(c, current.id)
+  if (!pending && !available && (!c.m25 || !current)) return null
   const label = pending
     ? '查看流程清单'
     : available
       ? '按流程开新单'
-      : !current
-        ? '预览首单'
-        : current.state === 'review'
-          ? '审阅交付'
-          : recapped
-            ? '整理部门流程'
-            : '复盘这一单'
+      : current?.state === 'review'
+        ? '审阅交付'
+        : current && hasRecap(c, current.id)
+          ? '整理部门流程'
+          : '复盘这一单'
   function follow() {
     if (pending) open(27, { name: '任务编号', text: pending.id })
     else if (available) open(27)
     else if (current?.state === 'review') taskPage(current.id)
     else if (current) open(26, { name: '任务编号', text: current.id })
-    else open(13, draft)
   }
   return (
     <button className="ws-next" onClick={follow}>
@@ -113,9 +105,7 @@ export function NextOrder({
         </b>
         <small>
           {pending?.title ??
-            (available
-              ? '本次使用新资料，逐项核对交付'
-              : (current?.title ?? draft?.name.replace(/\.md$/, '')))}
+            (available ? '本次使用新资料，逐项核对交付' : current?.title)}
         </small>
       </span>
       <strong>{label}</strong>

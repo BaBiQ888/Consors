@@ -18,7 +18,6 @@ import { linkTrace, trace } from '../application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
   previewReview,
-  reviewSample,
   runReview,
   scope,
   verifiedDelivery,
@@ -220,14 +219,7 @@ function ReviewDesk(props: ModuleProps) {
           <div className="ws-row">
             <ClipboardCheck size={20} />
             <h3>独立评审</h3>
-            <button
-              className="ws-btn m52-push"
-              disabled={busy}
-              onClick={() => change(reviewSample, true)}
-            >
-              载入开放日示例
-            </button>
-            <button className="ws-btn" disabled={busy} onClick={() => change(blank, true)}>
+            <button className="ws-btn m52-push" disabled={busy} onClick={() => change(blank, true)}>
               清空
             </button>
           </div>
@@ -238,7 +230,7 @@ function ReviewDesk(props: ModuleProps) {
               disabled={busy}
               maxLength={1200}
               value={draft.goal}
-              placeholder="例如，核实余位合计、分工和风险"
+              placeholder="填写要核实的事实、数字或要求"
               onChange={(e) => change({ ...draft, goal: e.target.value })}
             />
           </label>
@@ -263,7 +255,7 @@ function ReviewDesk(props: ModuleProps) {
                 maxLength={12000}
                 rows={6}
                 value={draft.text}
-                placeholder="逐行给出要点、行动或风险，末尾注明出处，如「行动：小林负责复核。〔第 1 行〕」。"
+                placeholder="逐行给出要点、行动或风险，末尾注明原文行号。"
                 onChange={(e) => change({ ...draft, text: e.target.value })}
               />
             </label>

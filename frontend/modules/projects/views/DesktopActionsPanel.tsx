@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Download, FileText, FolderOpen, Monitor, Sheet, Upload } from 'lucide-react'
 import { limits } from '../../../../shared/domain/projects/deliveryProject'
 import { uid } from '../../../../shared/domain/office/journal'
-import { launchInput } from '../../../../shared/domain/projects/launch'
 import {
   formats58,
   import58,
@@ -331,16 +330,6 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
             <Monitor size={18} />
             准备桌面交付
           </h3>
-          <button
-            className="ws-btn"
-            disabled={busy}
-            onClick={() => {
-              change(launchInput)
-              choose('docx')
-            }}
-          >
-            载入市集示例
-          </button>
           <button className="ws-btn" disabled={busy} onClick={() => file.current?.click()}>
             <Upload size={15} />
             选择本机文件
@@ -375,6 +364,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
           <label className="ws-field">
             交付文件名
             <input
+              aria-label="交付文件名"
               value={input.name}
               disabled={busy}
               onChange={(e) => change({ ...input, name: e.target.value })}

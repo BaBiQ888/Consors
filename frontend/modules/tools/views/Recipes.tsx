@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calculator, ArrowRight } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { columns, recipeExample, totals, report } from '../../../../shared/domain/tools/recipe'
+import { columns, totals, report } from '../../../../shared/domain/tools/recipe'
 import type { ModuleProps } from '../../platform/application/workspace'
 
 export default function Recipes({ c, seed, share, canWrite }: ModuleProps) {
   const local = hasLocalService()
-  const [text, write] = useState(seed?.text ?? recipeExample)
+  const [text, write] = useState(seed?.text ?? '')
   const [index, pick] = useState(-1)
   const [dual, setDual] = useState(local)
   const [approval, setApproval] = useState<(() => boolean) | undefined>()
@@ -24,6 +24,7 @@ export default function Recipes({ c, seed, share, canWrite }: ModuleProps) {
   const [open, toggle] = useState(!!seed?.name.toLowerCase().endsWith('.csv'))
   useEffect(() => () => current.current?.abort(), [])
   const { choices, problem } = useMemo(() => {
+    if (!text.trim()) return { choices: [], problem: '' }
     try {
       return { choices: columns(text), problem: '' }
     } catch (e) {
@@ -110,17 +111,6 @@ export default function Recipes({ c, seed, share, canWrite }: ModuleProps) {
           />
         </label>
         <div className="ws-row">
-          <button
-            className="ws-btn"
-            disabled={busy}
-            onClick={() => {
-              reset()
-              pick(-1)
-              write(recipeExample)
-            }}
-          >
-            载入余位示例
-          </button>
           {column && (
             <label>
               统计列{' '}

@@ -170,7 +170,7 @@ export function openSchedule({
     } else if (operation === 'resume') {
       if (row.next === null) setNext(calendar(plan, now), space, id)
     } else if (operation === 'preview') {
-      check(row.next !== null && validId(data.run), '请先恢复计划再试跑')
+      check(row.next !== null && validId(data.run), '请先恢复计划再执行')
       fire(row, plan, now, now, data.run)
     } else check(false)
   }
