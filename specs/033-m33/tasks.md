@@ -14,6 +14,7 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/connection-prices.test.mjs](../../tests/connection-prices.test.mjs)
 - [tests/m33.test.mjs](../../tests/m33.test.mjs)
 - [tests/model-protocols.test.mjs](../../tests/model-protocols.test.mjs)
 - [tests/model-connections.test.mjs](../../tests/model-connections.test.mjs)

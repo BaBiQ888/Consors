@@ -93,6 +93,7 @@ export class ModelConnections {
 
   #list() {
     return {
+      priceUpdates: true,
       version: this.#version, restart: this.restart, fixedDefault: !!this.#initial.model, defaultAlias: this.#initial.model || this.#entries[0]?.alias || '',
       connections: this.#entries.map(({ alias, protocol, baseURL, model, key, prices }) =>
         ({ alias, model, protocol, origin: new URL(baseURL).origin, hasKey: !!key, prices })),
@@ -111,6 +112,12 @@ export class ModelConnections {
       check(!this.#initial.model && entry, '环境配置中的默认模型请在服务端更改。')
       next.splice(next.indexOf(entry), 1)
       next.unshift(entry)
+    } else if (data.op === 'prices') {
+      check(exact(data, ['op', 'alias', 'prices', 'approved', 'version']))
+      const pos = next.findIndex(item => item.alias === data.alias)
+      check(pos >= 0, '只能修改已保存的本机连接单价。')
+      // The public summary deliberately omits credentials and the tenant path.
+      next[pos] = parse({ ...next[pos], prices: data.prices })
     } else if (data.op === 'remove' && exact(data, ['op', 'alias', 'approved', 'version'])) {
       const pos = next.findIndex(item => item.alias === data.alias)
       check(pos >= 0)

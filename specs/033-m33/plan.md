@@ -19,7 +19,11 @@
 
 [协议清单和地址规则](../../shared/contracts/model-protocols.ts)由页面与后端共用。选择协议后按模型 ID 和 Base URL 生成实际资源地址，保留代理路径，仅官方源省略版本时补版本。拒绝未知协议、携带认证信息的 URL、查询串、片段、非回环 HTTP 与不匹配的末尾资源。业务命令只能选别名，不能写地址、请求头或凭据。
 
-[连接表单](../../frontend/modules/employees/views/ModelConnections.tsx)通过[同源传输](../../frontend/infrastructure/transport/models.ts)访问 `POST /api/model-connections`。只向本机服务注册，沿用页面令牌及同源校验，限制 16 KiB。`list` 只读脱敏摘要，`save`、`default`、`remove` 需要用户确认和当前版本。应用层[合并连接](../../backend/src/application/model-connections.ts)，环境别名只读，首个本机连接补空缺默认值，合计 24 项。列表只在进入配置时加载，不随账本轮询。单服务进程内串行替换，版本不提供跨进程文件锁。
+[连接表单](../../frontend/modules/employees/views/ModelConnections.tsx)通过[同源传输](../../frontend/infrastructure/transport/models.ts)访问 `POST /api/model-connections`。只向本机服务注册，沿用页面令牌及同源校验，限制 16 KiB。`list` 只读脱敏摘要，`save`、`prices`、`default`、`remove` 需要用户确认和当前版本。应用层[合并连接](../../backend/src/application/model-connections.ts)，环境别名只读，首个本机连接补空缺默认值，合计 24 项。列表只在进入配置时加载，不随账本轮询。单服务进程内串行替换，版本不提供跨进程文件锁。
+
+`list` 的 `priceUpdates: true` 声明单独修改单价的能力。`prices` 只接受操作名、当前版本、确认标记、本机别名和一对有效报价或 `null`。服务端按别名合并原私有记录，复用配置校验、写入、令牌轮换和重启逻辑。拒绝修改环境连接、未知别名和附带其他字段的命令。历史账单保持原值，新请求重新核对价格和授权。[单价测试](../../tests/connection-prices.test.mjs)覆盖原子保存与隔离。
+
+完整编辑不回填原路径或密钥。页面向用户指出阻塞勾选的字段，填写或清除后撤销本次确认。已存在密钥时须重新输入或明确选择移除。旧服务不声明单价更新能力，页面保留完整编辑并提示升级，不将缺少凭据的改价操作降级为整条覆盖。见[保存复验](../../docs/acceptance/model-connections.md#保存连接与修改单价)。
 
 [本机文件](../../backend/src/infrastructure/storage/model-connections.ts)最多 192 KiB，拒绝链接、外部所有者及过宽权限，0600 临时文件写完同步后同目录替换。只保存本机追加项，写入失败不修改运行态。密钥明文保存在启动目录，配置只适合可信的本机单用户。数据库无变更，业务备份不含此文件。默认 SQLite 服务同步替换路由表并轮换页面令牌，读取请求体后再次检查令牌。独立工作进程或开放应用使用启动快照，提示重启后生效。`CONSORS_MODEL_SETUP=off` 可停用并跳过读取。
 

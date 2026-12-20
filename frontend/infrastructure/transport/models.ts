@@ -98,6 +98,6 @@ export async function modelConnections(command: object, signal: AbortSignal) {
       typeof data.fixedDefault !== 'boolean' || typeof data.defaultAlias !== 'string' ||
       !Array.isArray(data.connections) || data.connections.length > 24 || !data.connections.every(summary))
     throw Error('连接清单格式异常，请核对服务版本。')
-  return { version: data.version, restart: data.restart, defaultAlias: data.defaultAlias,
+  return { priceUpdates: data.priceUpdates === true, version: data.version, restart: data.restart, defaultAlias: data.defaultAlias,
     fixedDefault: data.fixedDefault, connections: data.connections }
 }

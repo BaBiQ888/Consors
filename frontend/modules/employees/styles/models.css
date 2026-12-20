@@ -125,6 +125,8 @@
   min-width: 0;
 }
 .m33-approve {
+  cursor: pointer;
+  user-select: none;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -134,4 +136,17 @@
 .m33-approve input {
   flex: 0 0 auto;
   margin-top: 4px;
+}
+.m33-blocker {
+  color: #805018;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.m33-approve:has(:disabled) {
+  cursor: not-allowed;
+  color: #627568;
 }

@@ -89,7 +89,7 @@ test('M33 · 启动配置只读，独立进程待重启，拒绝无确认、非�
   assert.throws(() => modelFile(file + '.link').read(), /无法读写/)
 })
 
-async function editor(t, origin, token, address) {
+async function mountEditor(t, origin, token, transport) {
   const { outputFiles } = await build({
     stdin: { loader: 'tsx', resolveDir: process.cwd(), contents: `
       import {createRoot} from 'react-dom/client'
@@ -102,7 +102,7 @@ async function editor(t, origin, token, address) {
     { url: origin, runScripts: 'outside-only', pretendToBeVisual: true })
   t.after(() => w.close())
   Object.assign(w, { AbortController, AbortSignal, TextDecoder, TextEncoder,
-    fetch: (url, init) => fetch(origin + url, { ...init, headers: { ...init.headers, origin } }) })
+    fetch: transport })
   w.eval(outputFiles[0].text)
   const one = selector => w.document.querySelector(selector)
   const view = () => one('main').textContent
@@ -114,6 +114,18 @@ async function editor(t, origin, token, address) {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
     el.dispatchEvent(new w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
   }
+  async function click(text) {
+    const button = [...w.document.querySelectorAll('button')].find(b => b.textContent === text)
+    assert.ok(button && !button.disabled, text + ' 不可用')
+    button.click()
+    await pause(8)
+  }
+  return { w, one, view, fill, click }
+}
+
+async function editor(t, origin, token, address) {
+  const { w, one, view, fill } = await mountEditor(t, origin, token,
+    (url, init) => fetch(origin + url, { ...init, headers: { ...init.headers, origin } }))
   fill('API Key', 'old-secret')
   fill('接口协议', entry.protocol)
   assert.equal(one('input[type=password]').value, '')
@@ -133,6 +145,106 @@ async function editor(t, origin, token, address) {
   assert.match(view(), /连接已保存/)
   assert.ok(!one('input[type=password]') && !w.localStorage.length && !view().includes(secret))
 }
+
+async function savedEditor(t, legacy = false) {
+  const { list, save, store, run } = setup(t)
+  save({ prices: null })
+  const commands = []
+  const ui = await mountEditor(t, 'http://127.0.0.1:4400', 'f'.repeat(48), async (_, init) => {
+    const data = JSON.parse(init.body)
+    commands.push(data)
+    const receipt = data.op === 'list' ? list() : run(data)
+    if (legacy) delete receipt.priceUpdates
+    return Response.json(receipt)
+  })
+  return { ...ui, commands, store }
+}
+
+test('M33 · 旧服务编辑仅填单价时指出缺少完整地址，补齐后可用确认文字勾选', async t => {
+  const { click, fill, view, one, commands } = await savedEditor(t, true)
+  await click('修改')
+  fill('输入单价', '1')
+  fill('输出单价', '1')
+  await pause(8)
+  const approve = () => one('.m33-approve input')
+  assert.equal(approve().disabled, true)
+  assert.match(one('.m33-blocker').textContent, /Base URL/)
+  assert.doesNotMatch(view(), /tenant|sample-only-credential/)
+  assert.equal(one('button.ws-primary').disabled, true)
+  fill('Base URL', 'http://example.invalid/v1')
+  await pause(8)
+  assert.match(one('.m33-blocker').textContent, /HTTPS/)
+  fill('Base URL', entry.baseURL)
+  await pause(8)
+  assert.match(one('.m33-blocker').textContent, /API Key/)
+  fill('API Key', entry.key)
+  await pause(8)
+  one('.m33-approve').click()
+  await pause(8)
+  assert.equal(approve().checked, true)
+  assert.equal(one('button.ws-primary').disabled, false)
+  fill('输入单价', '2')
+  await pause(8)
+  assert.equal(approve().checked, false)
+  assert.equal(one('button.ws-primary').disabled, true)
+  assert.deepEqual(commands, [{ op: 'list' }])
+})
+
+test('M33 · 只改单价时不回填密钥或地址，确认后仅提交本连接的报价', async t => {
+  const { click, fill, view, one, commands, store } = await savedEditor(t)
+  await click('修改单价')
+  assert.equal(one('input[type=password]'), null)
+  assert.doesNotMatch(view(), /proxy.invalid\/v1|sample-only-credential/)
+  fill('输入单价', '1')
+  await pause(8)
+  assert.match(one('.m33-blocker').textContent, /两项/)
+  assert.equal(one('button.ws-primary').disabled, true)
+  fill('输出单价', '1')
+  await pause(8)
+  assert.equal(one('button.ws-primary').disabled, true)
+  one('.m33-approve').click()
+  await pause(8)
+  await click('保存单价')
+  assert.match(view(), /单价已保存/)
+  assert.equal(commands.length, 2)
+  assert.deepEqual(commands[1], { op: 'prices', version: commands[1].version,
+    alias: entry.alias, approved: true, prices: [1, 1] })
+  assert.ok(commands[1].version)
+  assert.deepEqual(store.read(), [{ ...entry, prices: [1, 1] }])
+})
+
+test('M33 · 重新配置时可直接改为只更新报价，沿用已输入的单价', async t => {
+  const { click, fill, view, one, store } = await savedEditor(t)
+  await click('修改')
+  fill('输入单价', '0')
+  fill('输出单价', '0.3')
+  await pause(8)
+  await click('只改单价，沿用原连接')
+  assert.equal(one('input[type=password]'), null)
+  one('.m33-approve input').click()
+  await pause(8)
+  await click('保存单价')
+  assert.match(view(), /单价已保存/)
+  assert.deepEqual(store.read(), [{ ...entry, prices: [0, 0.3] }])
+})
+
+test('M33 · 有密钥的连接不能因空白输入意外移除密钥，主动移除仍需确认', async t => {
+  const { click, fill, one, store, commands } = await savedEditor(t, true)
+  await click('修改')
+  await click('去填写')
+  assert.equal(one('input:focus').value, '')
+  fill('Base URL', entry.baseURL)
+  await pause(8)
+  assert.equal(one('.m33-approve input').disabled, true)
+  one('label.ws-muted input[type=checkbox]').click()
+  await pause(8)
+  assert.equal(one('button.ws-primary').disabled, true)
+  one('.m33-approve span').click()
+  await pause(8)
+  await click('保存模型连接')
+  assert.equal(commands.length, 2)
+  assert.deepEqual(store.read(), [{ ...entry, prices: null, key: '' }])
+})
 
 test('M33 / M71 · 本机工作台首配 → 刷新 → SQLite 员工决策 → 预算结算', { timeout: 18000 }, async t => {
   const dir = directory(t)
@@ -202,4 +314,28 @@ test('M33 / M71 · 本机工作台首配 → 刷新 → SQLite 员工决策 → 
   const ledger = await command('duty', { action: 'sync' })
   assert.deepEqual(ledger.totals, { used: 1, held: 0, amount: 17, unknown: 0 })
   assert.deepEqual(ledger.prices, [1, 3])
+
+  // Change only the quote through the live HTTP handler. Keep the old receipt.
+  const pricing = await mountEditor(t, origin, current.token,
+    (url, init) => fetch(origin + url, { ...init, headers: { ...init.headers, origin } }))
+  await pricing.click('修改单价')
+  pricing.fill('输出单价', '1')
+  await pause(5)
+  pricing.one('.m33-approve span').click()
+  await pause(5)
+  await pricing.click('保存单价')
+  for (let i = 0; i < 200 && !pricing.view().includes('单价已保存'); i++) await pause(10)
+  assert.match(pricing.view(), /单价已保存/)
+  assert.equal((await post(api.modelConnections, list, current.token)).status, 403)
+  const updated = await session()
+  const snapshot = await (await post(api.modelConnections, list, updated.token)).json()
+  assert.deepEqual(snapshot.connections[0].prices, [1, 1])
+  assert.equal(snapshot.connections[0].hasKey, true)
+  assert.doesNotMatch(JSON.stringify(snapshot), /sample-only-credential|private\/v1/)
+  const [stored] = modelFile(join(dir, '.consors-models.local.json')).read()
+  assert.deepEqual(stored, { ...entry, baseURL: address, prices: [1, 1] })
+  const after = await (await post(api.duty, { ...scope, action: 'sync' }, updated.token)).json()
+  assert.deepEqual(after.totals, ledger.totals)
+  assert.deepEqual(after.prices, [1, 1])
+  assert.equal(requests.length, 1)
 })
