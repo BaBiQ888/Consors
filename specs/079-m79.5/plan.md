@@ -41,3 +41,7 @@
 ## 非默认端口与恢复
 
 [健康探针](../../deploy/health.mjs)与[独立站配置](../../backend/src/bootstrap/station-settings.ts)共用端口约定，默认 4400。命令行仅访问容器内回环地址，沿用原有 Host 检查。[部署测试](../../tests/team-deploy.test.mjs)在临时端口调用真实命令，另见[隔离复验](../../docs/acceptance/local-verification.md)。
+
+## 独立站同网段复验
+
+[办公线程实测](../../tests/postgres-office-load.test.mjs)只连接隔离 Compose 项目的数据库服务，随机模式隔离员工与值班数据。核对固定连接数、并发拒绝、锁等待、会话复用、滚动删除、资源采样和退出释放。参见[复现步骤](../../docs/guides/team-deploy.md#在独立测试站检查办公线程)。

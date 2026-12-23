@@ -24,6 +24,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A50 两台设备接续 · 部分验证
 
-- [x] 核对本机行为。[m31.test.mjs](../../tests/m31.test.mjs) 同机两个独立客户端核对连接码，拒绝旧版，合并发布 v3，恢复 v1，撤销指定会话。修复合并后旧复盘遮住新增意见的问题。
+- [x] 核对本机行为。[m31.test.mjs](../../tests/m31.test.mjs) 同机两个独立客户端核对连接码，拒绝旧版，合并发布 v3，恢复 v1，撤销指定会话。修复合并后旧复盘遮住新增意见的问题。[部署复验](../../docs/acceptance/deployment-follow-up.md)独立站重启并还原后仍能读到合并版 v3 和原版 v1，已撤会话访问被拒。
 - [ ] 继续复验。两台实体设备跨网络接续
 - [查看原始验收记录](../../docs/acceptance/M24-M35.md)

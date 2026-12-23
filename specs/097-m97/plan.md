@@ -30,3 +30,7 @@
 ## 本机复验
 
 复用 M58 原文导出和 M18 导入路径，核对转义串、小数及原生 Office 编辑。外部仓库和群聊权限边界不变。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+## 无效目标与重放
+
+Microsoft 365 沿用[应用入口](../../backend/src/modules/tools/delivery.ts)的单次确认。执行时即使目标配置无效也消耗确认，修正后须重新预览。[回归](../../tests/m97.test.mjs)覆盖邮箱、凭据、日期改变后恢复原值，确认失败不发请求。

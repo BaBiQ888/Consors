@@ -79,6 +79,24 @@ test('M97 A165 · fixed mailbox, explicit single approval, no recipient override
   assert.doesNotMatch(await readFile(join(directory, 'apps.sqlite'), 'utf8'), /fixture-|合成材料|example.invalid/)
 })
 
+test('M97 A165 · 无效目标、日期、正文或失效配置也消耗当次确认', async (t) => {
+  const { call, approve, requests } = await fixture(t, () => new Response(null, { status: 202 }))
+  for (const [request, edit, settings] of [
+    [mail, { to: 'other@example.invalid' }, env],
+    [mail, { text: '无正文' }, env],
+    [event, { day: '2027-02-29' }, env],
+    [mail, {}, { ...env, CONSORS_GRAPH_MAIL_TOKEN: '' }],
+    [mail, { company: 'other' }, env],
+  ]) {
+    const job = await approve(request)
+    await assert.rejects(call({ ...job, ...edit }, settings))
+    await assert.rejects(call(job), /授权失效/)
+  }
+  assert.equal(requests.length, 0)
+  assert.equal((await call(await approve(mail))).accepted, true)
+  assert.equal(requests.length, 1)
+})
+
 test('M97 A165 · UTC all-day event binds date, includes no invitations and checks transaction identity', async (t) => {
   let wrong = false
   const { call, approve, requests } = await fixture(t, (_, options) => Response.json({

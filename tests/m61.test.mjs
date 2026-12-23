@@ -119,7 +119,9 @@ function fixture(t, config = {}) {
         assert.equal(form.get('cancel_at_period_end'), 'true')
         f.sub.cancel_at_period_end = true
       }
-      return Response.json(f.sub)
+      const response = Response.json(f.sub)
+      await f.beforeSubscriptionReply?.()
+      return response
     }
     if (path === 'billing/meter_events') {
       const payload = {
@@ -357,6 +359,42 @@ test('M61 · 订阅标识、金额与客户必须一致，同一账单重复通�
   )
   assert.deepEqual((await f.read(peer)).receipts, [])
   assert.doesNotMatch(JSON.stringify(bill), /cus_A|sub_A|in_First|cs_Order|whsec_|sk_test|alice/)
+})
+
+test('M61 · 取消后迟到的已付账单仍须核对，不能恢复旧订阅或重复入账', async (t) => {
+  const f = fixture(t)
+  await f.subscribe()
+  f.sub.status = 'canceled'
+  await f.notify('evt_End', 'customer.subscription.deleted', f.sub)
+  const ended = await f.read()
+  assert.equal(ended.status, 'canceled')
+  const invoice = {
+    id: 'in_Late', status: 'paid', amount_paid: 400, currency: 'usd', customer: 'cus_A',
+    parent: { subscription_details: { subscription: 'sub_A' } },
+    status_transitions: { paid_at: now / 1000 },
+  }
+  await f.notify('evt_Late', 'invoice.paid', invoice)
+  const current = await f.read()
+  assert.deepEqual(current.receipts.map((r) => ({ ...r })), [{ paid: now, cents: 400 }])
+  assert.equal(current.status, 'canceled')
+  assert.equal(current.revision, ended.revision)
+  assert.ok((await f.notify('evt_Late', 'invoice.paid', invoice)).duplicate)
+  await f.notify('evt_Again', 'invoice.paid', invoice)
+  await assert.rejects(f.notify('evt_Conflict', 'invoice.paid', { ...invoice, amount_paid: 401 }), /归属/)
+  await assert.rejects(f.notify('evt_Mismatch', 'invoice.paid', { ...invoice, customer: 'cus_B' }), /不匹配/)
+  await assert.rejects(f.notify('evt_BadOrder', 'invoice.paid', {
+    ...invoice, parent: { subscription_details: { subscription: 'sub_A', metadata: { consors_order: 'other' } } },
+  }), /不匹配/)
+  assert.equal((await f.read()).receipts.length, 1)
+  assert.deepEqual((await f.read(peer)).receipts, [])
+  assert.ok((await f.notify('evt_OldUpdate', 'customer.subscription.updated', f.sub)).ignored)
+
+  // Another checkout replaces the account while the old subscription is being verified.
+  f.beforeSubscriptionReply = () => f.action('checkout')
+  await assert.rejects(f.notify('evt_Race', 'invoice.paid', { ...invoice, id: 'in_Race' }), /订阅已有变化/)
+  const next = await f.read()
+  assert.equal(next.status, 'pending')
+  assert.deepEqual(next.receipts, current.receipts)
 })
 
 test('M61 · 同一任务和试用不补收，超出按美分报价，确认范围变化拒绝上报，失败沿用原事件号', async (t) => {

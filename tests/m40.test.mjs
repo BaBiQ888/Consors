@@ -231,6 +231,31 @@ test('M40 · owner quotas count deleted requests and release after the rolling d
   assert.throws(() => call(create()), fault(429))
 })
 
+test('M40 · 自检途中站点重启，旧连接码不能搭配新队列通过', async (t) => {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const port = server.address().port
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  function station() {
+    const hub = openHub({ path: ':memory:' })
+    t.after(() => hub.close())
+    const cfg = cloudSettings({ CONSORS_CLOUD_PORT: String(port) })
+    return httpListener(createHandler(cfg, '<html><head></head></html>', fetch, undefined, hub), cfg)
+  }
+  const first = station(), second = station()
+  let pages = 0, requests = 0
+  server.on('request', (req, res) => {
+    if (req.method === 'GET') pages++
+    const listener = requests++ < 2 ? first : second
+    return listener(req, res)
+  })
+  await assert.rejects(checkJobs(port), /队列未就绪/)
+  assert.equal(pages, 1)
+  assert.equal((await checkJobs(port)).ready, true)
+  assert.equal(pages, 2)
+})
+
 test('M40 · isolated HTTP station self-check, unattended execution after logout and second-device delivery', async (t) => {
   const server = createServer()
   server.listen(0, '127.0.0.1')

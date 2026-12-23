@@ -177,6 +177,11 @@ export async function handleApps(
   env: Environment = process.env,
   directory = '.consors',
 ) {
+  // A run spends its confirmation even when the new target or payload fails
+  // validation. Restoring the old settings must not revive that approval.
+  const now = Date.now()
+  tickets.expire(now)
+  const approval = record(data) && data.action === 'run' ? tickets.take(data.nonce) : undefined
   const fields = ['action', 'app', 'client', 'company', 'text']
   if (record(data) && data.app === 'outlook-event') fields.push('day')
   const preview = record(data) && data.action === 'preview'
@@ -216,10 +221,8 @@ export async function handleApps(
     : destination(app, env)
   if (privateLabel(target.preview.label, env)) throw Error('请核对目标配置。')
   const key = digest([app, client, company, text, target])
-  const now = Date.now()
-  tickets.expire(now)
   if (preview) return { ...target.preview, app, ...tickets.issue(key, now) }
-  if (tickets.take(data.nonce) !== key || data.confirmed !== true) {
+  if (approval !== key || data.confirmed !== true) {
     throw Error('授权失效或内容、公司、目的地已经改变，请重新核对。')
   }
   const timer = deadline(signal, 15000)

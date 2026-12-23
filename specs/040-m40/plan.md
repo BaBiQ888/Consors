@@ -25,3 +25,5 @@
 - [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+任务队列自检复用 M31 首次读取的页面凭证，连接码与队列状态在一次时限内核对。切换实例后旧凭证失效，应从头重查。[中途重启用例](../../tests/m40.test.mjs)也核对每次仅取一次首页。

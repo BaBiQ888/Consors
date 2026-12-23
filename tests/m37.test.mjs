@@ -145,7 +145,12 @@ test('M37 · reject stale authorizations, injected destinations, extra fields, o
   }
   await assert.rejects(call(await prepare(data), { ...env, CONSORS_FEISHU_GROUP: '换了群' }))
   await assert.rejects(call(await prepare(data), { ...env, CONSORS_FEISHU_SECRET: 'new-secret' }))
-  await assert.rejects(call(await prepare(data), env, AbortSignal.abort()))
+  const original = await prepare(data)
+  await assert.rejects(call({ ...original, text: '' }))
+  await assert.rejects(call(original), /授权失效/)
+  const stopped = await prepare(data)
+  await assert.rejects(call(stopped, env, AbortSignal.abort()))
+  await assert.rejects(call(stopped), /授权失效/)
   assert.deepEqual(await readdir(directory), [])
   assert.equal(calls.length, 0)
 })

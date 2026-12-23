@@ -26,6 +26,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A41 云端同步 · 部分验证
 
-- [x] 核对本机行为。[m22.test.mjs](../../tests/m22.test.mjs)、[cloud.test.mjs](../../tests/cloud.test.mjs) 和 [expansion.test.mjs](../../tests/expansion.test.mjs) 验证账号隔离、回环 HTTP 双客户端拉取更新、旧版冲突保留本地、关页与重启巡检。
+- [x] 核对本机行为。[m22.test.mjs](../../tests/m22.test.mjs)、[cloud.test.mjs](../../tests/cloud.test.mjs) 和 [expansion.test.mjs](../../tests/expansion.test.mjs) 验证账号隔离、回环 HTTP 双客户端拉取更新、旧版冲突保留本地、关页与重启巡检。[部署复验](../../docs/acceptance/deployment-follow-up.md)用 PostgreSQL 16.11 多会话复核快照隔离、退出后的巡检和备份还原。
 - [ ] 继续复验。两台实体设备跨网络接续，公网部署
 - [查看原始验收记录](../../docs/acceptance/M12-M23.md)

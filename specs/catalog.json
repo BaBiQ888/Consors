@@ -967,7 +967,8 @@
         "backend/src/modules/organization/application/station.ts",
         "frontend/modules/platform/application/sync.ts",
         "backend/src/bootstrap/station-settings.ts",
-        "backend/src/http/page.ts"
+        "backend/src/http/page.ts",
+        "scripts/m31-check.mjs"
       ],
       "tests": [
         "tests/m31.test.mjs",
@@ -2626,7 +2627,7 @@
       "title": "双数据库与基础设施接口",
       "folder": "specs/079-m79.5/",
       "scope": "工作台和独立同步站可选 PostgreSQL，保留本机 SQLite，提供停服导入和资源接口",
-      "state": "部分验证",
+      "state": "本机通过",
       "files": [
         "backend/src/bootstrap/worker-protocol.ts",
         "backend/src/bootstrap/services.ts",
@@ -2658,7 +2659,8 @@
         "tests/unified-sessions.test.mjs",
         "tests/memory-store.test.mjs",
         "tests/resource-ports.test.mjs",
-        "tests/team-deploy.test.mjs"
+        "tests/team-deploy.test.mjs",
+        "tests/postgres-office-load.test.mjs"
       ],
       "criteria": [
         "A113",
@@ -3073,7 +3075,8 @@
         "tests/storage-recovery.test.mjs",
         "tests/postgres.test.mjs",
         "tests/entry-query.test.mjs",
-        "tests/work-status-harness.test.mjs"
+        "tests/work-status-harness.test.mjs",
+        "tests/postgres-office-load.test.mjs"
       ],
       "criteria": [
         "A131",
@@ -4102,7 +4105,7 @@
       "file": "M12-M23.md",
       "id": "M22",
       "state": "部分验证",
-      "proof": "[m22.test.mjs](../../tests/m22.test.mjs)、[cloud.test.mjs](../../tests/cloud.test.mjs) 和 [expansion.test.mjs](../../tests/expansion.test.mjs) 验证账号隔离、回环 HTTP 双客户端拉取更新、旧版冲突保留本地、关页与重启巡检。",
+      "proof": "[m22.test.mjs](../../tests/m22.test.mjs)、[cloud.test.mjs](../../tests/cloud.test.mjs) 和 [expansion.test.mjs](../../tests/expansion.test.mjs) 验证账号隔离、回环 HTTP 双客户端拉取更新、旧版冲突保留本地、关页与重启巡检。[部署复验](../../docs/acceptance/deployment-follow-up.md)用 PostgreSQL 16.11 多会话复核快照隔离、退出后的巡检和备份还原。",
       "gap": "两台实体设备跨网络接续，公网部署",
       "scenario": "云端同步",
       "condition": "账号间快照隔离，第二台设备可拉取并更新，旧版本冲突保留本地，已排队的巡检可关页运行"
@@ -4183,7 +4186,7 @@
       "file": "M24-M35.md",
       "id": "M31",
       "state": "部分验证",
-      "proof": "[m31.test.mjs](../../tests/m31.test.mjs) 同机两个独立客户端核对连接码，拒绝旧版，合并发布 v3，恢复 v1，撤销指定会话。修复合并后旧复盘遮住新增意见的问题。",
+      "proof": "[m31.test.mjs](../../tests/m31.test.mjs) 同机两个独立客户端核对连接码，拒绝旧版，合并发布 v3，恢复 v1，撤销指定会话。修复合并后旧复盘遮住新增意见的问题。[部署复验](../../docs/acceptance/deployment-follow-up.md)独立站重启并还原后仍能读到合并版 v3 和原版 v1，已撤会话访问被拒。",
       "gap": "两台实体设备跨网络接续",
       "scenario": "两台设备接续",
       "condition": "核对同步站，旧版被拒后显式合并，恢复历史副本，撤销指定设备会话"
@@ -4237,8 +4240,8 @@
       "file": "M36-M47.md",
       "id": "M37",
       "state": "部分验证",
-      "proof": "[m37.test.mjs](../../tests/m37.test.mjs) 解析 EML 和 ICS，检查指定仓库议题筛选、群投递预览及 SQLite 去重。飞书两种状态字段冲突时重新授权也不会重发。",
-      "gap": "真实 GitHub、飞书、企业微信联调，原生邮件与日历导入",
+      "proof": "[m37.test.mjs](../../tests/m37.test.mjs) 解析 EML 和 ICS，检查指定仓库议题筛选、群投递预览及 SQLite 去重。飞书两种状态字段冲突时重新授权也不会重发。[部署复验](../../docs/acceptance/deployment-follow-up.md)独立解析器回读中文草稿与闰日日程，系统可预览全天日程。公开空仓库议题列表只读一次，异常执行也会用掉确认。",
+      "gap": "授权仓库非空议题、飞书与企业微信实际投递、原生邮件与日历导入",
       "scenario": "应用交付",
       "condition": "生成邮件草稿和日历，读取指定仓库议题，预览确认后才可向预设群发送，未知结果不重发"
     },
@@ -4264,7 +4267,7 @@
       "file": "M36-M47.md",
       "id": "M40",
       "state": "部分验证",
-      "proof": "[m40.test.mjs](../../tests/m40.test.mjs) 用可控时钟验证退出后执行、重启恢复和租约过期接管。回环 HTTP 下同账号新会话可取稿和停止，另一个账号读取或停止均返回 404。",
+      "proof": "[m40.test.mjs](../../tests/m40.test.mjs) 用可控时钟验证退出后执行、重启恢复和租约过期接管。回环 HTTP 下同账号新会话可取稿和停止，另一个账号读取或停止均返回 404。[部署复验](../../docs/acceptance/deployment-follow-up.md)真实计时，退出并重启后到期任务完成，新会话停止第二单，备份还原及断库恢复后状态一致。自检不再混用重启前后的站点凭证。",
       "gap": "两台实体设备跨网络接续",
       "scenario": "云端任务",
       "condition": "用户退出后独立站按时处理，重启可恢复，另一设备登录同账号可查看和停止，其他账号不可访问"
@@ -4453,7 +4456,7 @@
       "file": "M60-M72.md",
       "id": "M61",
       "state": "部分验证",
-      "proof": "[m61.test.mjs](../../tests/m61.test.mjs) 交付和计量同进同退，重复回执不增账。未确认不结账，测试密钥验证原始体、时效、重复回调及跨月 CSV。",
+      "proof": "[m61.test.mjs](../../tests/m61.test.mjs) 交付和计量同进同退，重复回执不增账。未确认不结账，测试密钥验证原始体、时效、重复回调及跨月 CSV。[部署复验](../../docs/acceptance/deployment-follow-up.md)离线核对 Stripe SDK 签名，补测取消后迟到的已付发票、重复回执及重新结账竞争。",
       "gap": "Stripe 测试商户真实结账、回调和核账",
       "scenario": "订阅与成功任务计费",
       "condition": "交稿与计量同步提交，重复回执不多计。结账需确认，支付回调验签，CSV 按月汇总"
@@ -4767,9 +4770,9 @@
     "A115": {
       "file": "M79.5-M79.5.md",
       "id": "M79.5",
-      "state": "部分验证",
-      "proof": "[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。[隔离复验](../../docs/acceptance/local-verification.md)通过非默认端口启动独立站，核对探针、新目录备份还原、会话和存档版本。",
-      "gap": "临时绑定目录使用 PostgreSQL 15.15。指定 16.11 镜像、命名卷、生产网络和长期压力待测",
+      "state": "本机通过",
+      "proof": "[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。[隔离复验](../../docs/acceptance/local-verification.md)通过非默认端口启动独立站，核对探针、新目录备份还原、会话和存档版本。[部署复验](../../docs/acceptance/deployment-follow-up.md)PostgreSQL 16.11 两个隔离项目完成探针、备份还原和断库恢复。[办公线程](../../tests/postgres-office-load.test.mjs)实测连接限制、锁超时及五分钟资源采样。",
+      "gap": "命名卷由本机临时目录承载。默认卷空间不足，生产网络与长期压力另验",
       "scenario": "部署与运行",
       "condition": "独立站容器与数据库隔离，探针不领取工作。执行站点与办公线程验证，检查连接上限、超时、恢复、内存与备份回退"
     },
@@ -4930,8 +4933,8 @@
       "file": "M85-M85.md",
       "id": "M85",
       "state": "部分验证",
-      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)原生 PostgreSQL 15.13 主备追平后停主、提升备库，两次新进程接管验证。",
-      "gap": "生产连接池、持续运行负载和长期内存走势待测",
+      "proof": "[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)原生 PostgreSQL 15.13 主备追平后停主、提升备库，两次新进程接管验证。[部署复验](../../docs/acceptance/deployment-follow-up.md)同网段运行 PostgreSQL 16.11，办公线程连续读写五分钟，验证锁超时、恢复及连接释放。",
+      "gap": "生产负载下的连接池表现与长期内存走势待测",
       "scenario": "升级与故障恢复",
       "condition": "验证旧库升级、异常回滚、备份恢复、跨库迁移以及正文损坏时的拒绝行为。检查原生 PostgreSQL 故障恢复及长时间运行表现"
     },
@@ -5218,7 +5221,7 @@
       "file": "M97-M97.md",
       "id": "M97",
       "state": "部分验证",
-      "proof": "[模块测试](../../tests/m97.test.mjs)核对受控邮件与全天日程请求是否绑定预设邮箱、公司、内容和日期，界面修改预览后撤销确认。",
+      "proof": "[模块测试](../../tests/m97.test.mjs)核对受控邮件与全天日程请求是否绑定预设邮箱、公司、内容和日期，界面修改预览后撤销确认。[部署复验](../../docs/acceptance/deployment-follow-up.md)无效收件人、凭据或日期均使执行确认失效，恢复配置后旧确认无法重用。",
       "gap": "真实 Microsoft 365 测试账号收发与日程仍待复验",
       "scenario": "邮件日历目标与审批",
       "condition": "限定测试公司、邮箱和接收人，核对邮件或日程预览，任何目标或内容变化都不能沿用旧确认"
@@ -5236,8 +5239,8 @@
       "file": "M97-M97.md",
       "id": "M97",
       "state": "部分验证",
-      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。[隔离复验](../../docs/acceptance/local-verification.md)已在 Mac 调用 Word 和 Excel 打开样例。[本机复验](../../docs/acceptance/local-follow-up.md)原生 Office 编辑读回、字体及分页信息核对通过，修复工作簿特殊文本失真。",
-      "gap": "真实仓库、群聊及其他 Office 版本仍需复验",
+      "proof": "[模块测试](../../tests/m97.test.mjs)覆盖合成 GitHub、群聊传输及 Office 编解码往返，检查最少字段与公式文本处理。[隔离复验](../../docs/acceptance/local-verification.md)已在 Mac 调用 Word 和 Excel 打开样例。[本机复验](../../docs/acceptance/local-follow-up.md)原生 Office 编辑读回、字体及分页信息核对通过，修复工作簿特殊文本失真。[部署复验](../../docs/acceptance/deployment-follow-up.md)项目公开仓库匿名读取空议题列表，预览零请求、确认后一次 GET、重放被拒。",
+      "gap": "授权仓库非空议题、真实群聊及其他 Office 版本仍需复验",
       "scenario": "仓库、群聊与办公交付",
       "condition": "仅限预设仓库和已确认群聊，核对 Word 与 Excel 下载内容并在原生应用验证编辑和排版"
     },

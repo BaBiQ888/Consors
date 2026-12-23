@@ -36,3 +36,5 @@ pushCommand 使用实际拉取或上传后保存的版本，刷新列表不会�
 [实现](../../frontend/infrastructure/transport/cloud.ts) · [设计与恢复](../../docs/architecture/service-resources.md) · [service-resources.test.mjs](../../tests/service-resources.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+在本机独立站验证两个设备会话之间的版本冲突、历史回读及退出登录后巡检。使用 PostgreSQL 16.11 的独立实例，跨物理设备和公网部署另验。

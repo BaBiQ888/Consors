@@ -26,3 +26,7 @@
 
 - [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+## 执行请求与一次性确认
+
+[应用入口](../../backend/src/modules/tools/delivery.ts)在收到执行动作时即取走一次性确认，再校验内容、目标和中止信号。仅凭据、目标、公司及正文等与预览一致且已明确确认时才允许调用。投递去重仍独立生效。[回归](../../tests/m37.test.mjs)覆盖无效正文、取消与原请求重放。

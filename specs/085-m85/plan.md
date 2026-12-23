@@ -38,3 +38,5 @@ SQLite 在独占事务内升级，出错保留原版。PostgreSQL 空库依次�
 ## 本机复验
 
 隔离原生实例回放到提交位置后停主并提升备库。检查旧租约失效、两个全新进程依次接管及原单记录。详见[操作说明](../../docs/architecture/postgres-recovery.md)。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+[同网段实测](../../tests/postgres-office-load.test.mjs)用生产 PostgreSQL 驱动和独立办公线程重复读写分离正文的工单，保留 8 份，按 30 轮检查会话复用、上限和连接数。连续短测与长期内存走势分开记录。

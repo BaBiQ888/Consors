@@ -22,6 +22,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/memory-store.test.mjs](../../tests/memory-store.test.mjs)
 - [tests/resource-ports.test.mjs](../../tests/resource-ports.test.mjs)
 - [tests/team-deploy.test.mjs](../../tests/team-deploy.test.mjs)
+- [tests/postgres-office-load.test.mjs](../../tests/postgres-office-load.test.mjs)
 
 ## 逐项记录
 
@@ -37,8 +38,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - 验证边界。范围为接口和临时实现。远端适配器单独立项
 - [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)
 
-### A115 部署与运行 · 部分验证
+### A115 部署与运行 · 本机通过
 
-- [x] 核对本机行为。[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。[隔离复验](../../docs/acceptance/local-verification.md)通过非默认端口启动独立站，核对探针、新目录备份还原、会话和存档版本。
-- [ ] 继续复验。临时绑定目录使用 PostgreSQL 15.15。指定 16.11 镜像、命名卷、生产网络和长期压力待测
+- [x] 核对本机行为。[独立站](../../tests/team-deploy.test.mjs)验证配置、权限与探针，服务进程与旧库迁移命令单独联调。[隔离复验](../../docs/acceptance/local-verification.md)通过非默认端口启动独立站，核对探针、新目录备份还原、会话和存档版本。[部署复验](../../docs/acceptance/deployment-follow-up.md)PostgreSQL 16.11 两个隔离项目完成探针、备份还原和断库恢复。[办公线程](../../tests/postgres-office-load.test.mjs)实测连接限制、锁超时及五分钟资源采样。
+- 验证边界。命名卷由本机临时目录承载。默认卷空间不足，生产网络与长期压力另验
 - [查看原始验收记录](../../docs/acceptance/M79.5-M79.5.md)

@@ -46,6 +46,7 @@
 | 哪次提交改了这个功能，相关文档在哪里 | [按主题查提交](history/commits.md) |
 | 聊天、原入口操作、知识管理与文件历史 | [工作台复验](acceptance/office-follow-up.md) |
 | 目标项目交接、预算和派工授权 | [目标项目复验](acceptance/goal-projects.md) |
+| 29 项待验证条件的后续本机复验 | [独立站恢复、办公线程、应用确认与迟到发票](acceptance/deployment-follow-up.md) |
 | 31 项待验证条件的后续本机复验 | [原生交付、跨页接续和主备切换](acceptance/local-follow-up.md) |
 | 上轮 40 项待验证条件 | [隔离复验](acceptance/local-verification.md) |
 | 具体测过什么，还有什么要验证 | [验收与待复验清单](acceptance/README.md) |

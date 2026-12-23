@@ -34,3 +34,7 @@
 [实现](../../backend/src/modules/organization/persistence/ledger-store.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+## 已付款通知迟到
+
+[回调](../../backend/src/modules/organization/application/payment-events.ts)对已取消且仍绑定原订阅的已付发票核对客户、随附订单和渠道配置，查询提供方后在写事务内复查账户版本和归属。跳过订阅状态变更，沿用事件号去重及发票金额、时间核验。已换订阅的历史账单仍需人工核对。[回归](../../tests/m61.test.mjs)覆盖重复回调、冲突、跨组织隔离和查询期间重新结账。

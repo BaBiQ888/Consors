@@ -79,8 +79,26 @@ docker compose -f deploy/compose.yaml up --build --wait station
 
 ## 验证范围
 
-使用 `make test FILE=tests/team-deploy.test.mjs` 校验构建清单、Compose 解析和隔离服务的 HTTP 探针。缺少 Compose v2 时解析用例跳过。镜像拉取、Linux 构建、容器权限、卷恢复和外部 HTTPS 需要在对应的部署环境另验。
+使用 `make test FILE=tests/team-deploy.test.mjs` 校验构建清单、Compose 解析和隔离服务的 HTTP 探针。缺少 Compose v2 时解析用例跳过。镜像拉取、Linux 构建、容器权限和卷恢复见[本机实测](../acceptance/deployment-follow-up.md)。目标主机的存储条件和外部 HTTPS 仍须实测。
 
 ## 自定义同步站端口
 
 默认端口为 4400。如需改用其他空闲端口，同时修改站点的 `CONSORS_CLOUD_PORT` 和回环端口映射，容器内外保持一致。重新构建站点镜像。健康探针读取容器内配置，端口超出 1024 至 65535 时检查失败。见[隔离恢复记录](../acceptance/local-verification.md)。
+
+## 在独立测试站检查办公线程
+
+仅在一次性 Compose 项目里执行。使用新的项目名、临时密钥、空卷和回环端口，禁止指向日常数据库。先按上文启动一台独立站，并确认站点和数据库均健康。测试要求起始时只有站点占用一条应用连接。它在临时容器内启动真实办公线程和两条专用数据库连接，另外使用一个独立的观测连接。无须发布数据库端口。
+
+在完整源码根目录使用与启动站点时相同的项目名和密钥目录。下面的命令只运行一个测试文件。
+
+```sh
+docker compose -f deploy/compose.yaml run --rm --no-deps -T \
+  -e CONSORS_TEST_OFFICE_SECONDS=300 \
+  -v "$PWD/tests/postgres-office-load.test.mjs:/app/tests/postgres-office-load.test.mjs:ro" \
+  --entrypoint node station --test --test-concurrency=1 tests/postgres-office-load.test.mjs
+```
+
+- 时长可选 1 至 3600 秒，不含启动、锁等待和清理。未设置时跳过。先检查 33 个并发请求的上限，再锁住随机测试模式中的工单表，核对锁等待超时和释放后的读取。只对临时模式加锁。
+- 每轮检查工单、值班队列和取消监听器。每 30 轮新建一单，保留最近 8 单并核对员工会话和连接数。员工使用本地演练引擎，不调用模型或外部工具。
+- 查看进程常驻内存、主线程堆、办公线程诊断与连接变化。短测只能说明该负载下的表现。结束时关闭两条办公连接并清除随机模式。若进程遭强制终止，测试数据可能残留，应停用整个临时项目并核对专用卷。
+- 若默认数据卷报告空间不足，请检查容器运行环境内的磁盘余量。宿主机空间和 Docker 虚拟机空间可能不同。更换存储位置时使用全新测试卷，保留旧卷直至完成备份复核。

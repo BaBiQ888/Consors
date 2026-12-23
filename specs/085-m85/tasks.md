@@ -22,6 +22,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/postgres.test.mjs](../../tests/postgres.test.mjs)
 - [tests/entry-query.test.mjs](../../tests/entry-query.test.mjs)
 - [tests/work-status-harness.test.mjs](../../tests/work-status-harness.test.mjs)
+- [tests/postgres-office-load.test.mjs](../../tests/postgres-office-load.test.mjs)
 
 ## 逐项记录
 
@@ -39,6 +40,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A133 升级与故障恢复 · 部分验证
 
-- [x] 核对本机行为。[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)原生 PostgreSQL 15.13 主备追平后停主、提升备库，两次新进程接管验证。
-- [ ] 继续复验。生产连接池、持续运行负载和长期内存走势待测
+- [x] 核对本机行为。[旧库迁移](../../tests/storage-migration.test.mjs)、[员工升级](../../tests/employee-postgres.test.mjs)、[跨域导入](../../tests/transfer-storage.mjs)及[数据库执行入口](../../tests/postgres.test.mjs)验证异常中断、回滚、损坏拒绝和备份恢复。[隔离复验](../../docs/acceptance/local-verification.md)补测共享员工库、双进程争锁、断流接管和未决回执。[本机复验](../../docs/acceptance/local-follow-up.md)原生 PostgreSQL 15.13 主备追平后停主、提升备库，两次新进程接管验证。[部署复验](../../docs/acceptance/deployment-follow-up.md)同网段运行 PostgreSQL 16.11，办公线程连续读写五分钟，验证锁超时、恢复及连接释放。
+- [ ] 继续复验。生产负载下的连接池表现与长期内存走势待测
 - [查看原始验收记录](../../docs/acceptance/M85-M85.md)

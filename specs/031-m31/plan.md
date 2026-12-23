@@ -28,3 +28,5 @@ M22 [云端同步](../../frontend/modules/platform/views/CloudPanel.tsx) 读取�
 - [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
 - [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)
 - [双进程运行](../../docs/architecture/iteration.md) · [split.test.mjs](../../tests/split.test.mjs)
+
+[站点检查](../../scripts/m31-check.mjs)可选核对队列，复用同一页面凭证。站点重启后不得组合旧连接码和新队列结果。默认只核对站点，返回值保持兼容。
