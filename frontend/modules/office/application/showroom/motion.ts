@@ -1,127 +1,163 @@
 import { meeting, reserved, roles } from '../../../../../shared/domain/collaboration/project'
 import { occupiedBy } from '../../../../../shared/domain/office/people'
 import { visits, type Visit } from '../../../../../shared/domain/office/rooms'
-import type { Company } from '../../../../../shared/domain/office/model'
-import { finished, startVisit, walk } from '../life'
+import type { Company, Item, Point } from '../../../../../shared/domain/office/model'
+import { seatPoint, yaw, route } from '../../../../../shared/domain/office/layout'
+import { finished, startVisit, walk, type Trip } from '../life'
+import { person } from '../art'
 import { EmployeeFigure } from './actor'
 import type { Studio } from './geometry'
-import { pathTo, platform, seats, stops } from './routes'
+import { toDesk, toMeeting, meetingSeats } from './routes'
+import type { Group } from 'three'
 
-function assignedSeats(c: Company) {
-  const room = c.projects?.find(meeting)
-  const attendees = new Set(room ? roles.map((k) => room.members[k].id) : [])
-  const meetingSeats = [1, 2, 4, 6]
-  const order = new Map<string, number>()
-  // Preserve seated attendees and move only people who need to trade places.
-  const template = [2, 1, 0, 3, 4, 5]
-  const desks = c.items.filter((i) => i.kind === 'desk' && c.staff.some((s) => s.seat === i.id))
-  for (const e of c.staff) {
-    const index = desks.findIndex((d) => d.id === e.seat)
-    const seat = c.staff.length < 3 ? [0, 3][index] : template[index]
-    if (
-      seat !== undefined &&
-      ![...order.values()].includes(seat) &&
-      (!room || meetingSeats.includes(seat) === attendees.has(e.id))
-    )
-      order.set(e.id, seat)
-  }
-  for (const e of c.staff)
-    if (!order.has(e.id)) {
-      const pool = !room ? template : attendees.has(e.id) ? meetingSeats : [0, 3, 5]
-      order.set(e.id, pool.find((n) => ![...order.values()].includes(n))!)
-    }
-  return { order, attendees }
+type Actor = {
+  root: Group
+  figure?: EmployeeFigure
+  simple?: ReturnType<typeof person>
+  seat: string
+  look: number
+  path: Point[]
+  target: string
+  trip?: Trip
+  activity: string
+  meetingSeat: number
 }
-function returnToSeat(a: EmployeeFigure) {
+function back(c: Company, a: Actor, desk: Item) {
   a.trip = undefined
-  a.path = pathTo(a.root.position, seats[a.seat], a.path[0])
-  a.target = a.path.length ? 'back' : ''
+  a.meetingSeat = -1
+  a.path = toDesk(c, a.root.position, desk)
+  a.target = 'back'
 }
-
 type Rehearsal = { id: string; wait: number; keys: number }
 export class StudioMotion {
-  readonly actors = new Map<string, EmployeeFigure>()
-  private turn = 0
+  readonly actors = new Map<string, Actor>()
   private demo?: Rehearsal
-  private attendees = new Set<string>()
+  private phase = ''
+  private turn = 0
+  private layoutKey = ''
   constructor(
-    private studio: Studio,
+    private studio: Studio | undefined,
     private activity: (id: string, text: string) => void,
     private preview: (phase: string) => void,
+    private remove: (root: Group) => void = () => {},
   ) {}
-
-  sync(c: Company) {
-    const { order, attendees } = assignedSeats(c)
-    this.attendees = attendees
+  get playing() {
+    return !!this.demo
+  }
+  private announce(text: string) {
+    if (this.phase !== text) this.preview(text)
+    this.phase = text
+  }
+  sync(c: Company, build = false) {
+    const key = JSON.stringify([c.id, build, c.layout, c.items])
+    const edited = key !== this.layoutKey
+    this.layoutKey = key
+    if (edited) {
+      this.demo = undefined
+      this.announce('')
+    }
     for (const [id, a] of this.actors) {
-      const person = c.staff.find((s) => s.id === id)
-      if (!person || person.look !== a.look) {
-        if (this.demo?.id === id) this.stop()
+      const e = c.staff.find((s) => s.id === id)
+      if (!e || e.look !== a.look || e.seat !== a.seat) {
+        if (this.demo?.id === id) {
+          this.demo = undefined
+          this.announce('')
+        }
+        this.remove(a.root)
         a.root.removeFromParent()
         this.actors.delete(id)
       }
     }
-    for (const person of c.staff) {
-      const id = person.id,
-        seat = order.get(id)!
-      const existing = this.actors.get(id)
-      if (!existing) {
-        const a = new EmployeeFigure(this.studio, person.look)
-        a.seat = seat
-        const at = seats[seat]
-        a.root.position.set(at.x, platform(at), at.z)
-        a.root.rotation.y = at.face
-        this.actors.set(id, a)
-        this.studio.scene.add(a.root)
-      } else if (existing.seat !== seat) {
-        existing.seat = seat
-        returnToSeat(existing)
+    for (const e of c.staff) {
+      const desk = c.items.find((i) => i.id === e.seat)
+      if (!desk) continue
+      let a = this.actors.get(e.id)
+      if (a && !edited) continue
+      if (!a) {
+        const model = this.studio
+          ? { figure: new EmployeeFigure(this.studio, e.look) }
+          : { simple: person(e.look) }
+        const root = model.figure?.root ?? model.simple!.root
+        a = {
+          ...model,
+          root,
+          seat: e.seat,
+          look: e.look,
+          target: '',
+          path: [],
+          activity: '',
+          meetingSeat: -1,
+        }
+        this.actors.set(e.id, a)
       }
+      const p = seatPoint(desk)
+      a.root.position.set(p.x, 0, p.z)
+      a.root.rotation.y = yaw(desk) + (this.studio ? 0 : 0.26)
+      a.target = ''
+      a.path = []
+      a.meetingSeat = -1
+      a.trip = undefined
+      a.figure?.pose(0, 0, 0, true, false, true)
     }
   }
   visit(c: Company, kind: Visit, skip = '', report?: string) {
-    const result = startVisit(c, this.actors, kind, this.turn, skip, report, {
-      spots: stops[kind],
-      path: pathTo,
-    })
+    if (this.demo) this.stop(c)
+    const result = startVisit(c, this.actors, kind, this.turn, skip, report)
     if (!result.error) this.turn++
     return result
   }
-  // Explicit visual rehearsal; it never edits a task or reports a working state.
+  private stop(c: Company) {
+    const a = this.demo && this.actors.get(this.demo.id)
+    if (a?.target === 'preview') back(c, a, c.items.find((i) => i.id === a.seat)!)
+    this.demo = undefined
+    this.announce('')
+  }
+  // An explicit visual preview uses the nearest available employee and a
+  // reachable destination. It never creates a work order or reserves a seat.
   rehearse(c: Company) {
     if (this.demo) {
-      this.stop()
+      this.stop(c)
       return
     }
-    const id = c.staff.find((e) => this.actors.get(e.id)?.seat === 0)?.id
-    if (!id) return c.staff.length ? '等前排员工回到工位后再试' : '请先招聘员工'
-    const a = this.actors.get(id)
-    if (
-      !a ||
-      a.target ||
-      !a.seated ||
-      a.seat !== 0 ||
-      reserved(c, id) ||
-      c.tasks.some((t) => occupiedBy(t, id)) ||
-      [...this.actors.values()].some((v) => v.trip?.kind === 'coffee' || v.trip?.kind === 'chat')
+    if (!c.staff.length) return { error: '请先招聘员工' }
+    const people = [...this.actors].filter(
+      ([id, a]) =>
+        !a.target &&
+        a.figure?.seated &&
+        !reserved(c, id) &&
+        !c.tasks.some((t) => occupiedBy(t, id)),
     )
-      return '请等前排员工和咖啡角空闲后再试'
-    this.demo = { id, wait: 0.75, keys: 3.5 }
-    a.target = 'preview'
-    a.path = pathTo(a.root.position, stops.coffee[0])
-    this.preview('起身')
-    return undefined
+    if (!people.length) return { error: '请等员工空闲后再试' }
+    for (const kind of ['coffee', 'files', 'read', 'dog'] as const) {
+      if (
+        [...this.actors.values()].some(
+          (a) => a.trip && visits[a.trip.kind].room === visits[kind].room,
+        )
+      )
+        continue
+      const goal = visits[kind].spots[0]
+      const distance = (p: Point) => Math.hypot(goal.x - p.x, goal.z - p.z)
+      people.sort(([, a], [, b]) => distance(a.root.position) - distance(b.root.position))
+      for (const [id, a] of people) {
+        const path = route(c.items, a.root.position, goal, false, c.layout)
+        if (!path.length || distance(path[path.length - 1]) > 0.32) continue
+        a.target = 'preview'
+        a.path = path
+        this.demo = { id, wait: 0.75, keys: 3.5 }
+        this.announce('起身')
+        return { path: [a.root.position.clone(), ...path] }
+      }
+    }
+    return { error: '活动点暂时不可达，请检查过道或稍后再试' }
   }
-  private stop() {
-    const a = this.demo && this.actors.get(this.demo.id)
-    if (a?.target === 'preview') returnToSeat(a)
-    this.demo = undefined
-    this.preview('')
-  }
-  step(c: Company, time: number, dt: number, still: boolean) {
+  step(c: Company, time: number, dt: number, still: boolean, build = false) {
+    const room = !build && c.projects?.find(meeting)
+    const attendees = room ? roles.map((k) => room.members[k].id) : []
     for (const [id, a] of this.actors) {
+      const desk = c.items.find((i) => i.id === a.seat)!
       const task = c.tasks.find((t) => occupiedBy(t, id))
-      const attending = this.attendees.has(id)
+      const seat = attendees.indexOf(id)
+      const attending = seat >= 0
       const reservation = reserved(c, id)
       const busy =
         task?.state === 'doing' ||
@@ -131,59 +167,75 @@ export class StudioMotion {
           !task &&
           ('teamRun' in reservation || reservation.stage !== 'failed')
         )
-      if (this.demo?.id === id && (task || reservation || a.seat !== 0)) this.stop()
+      if (this.demo?.id === id && (task || reservation || attending)) this.stop(c)
       const demo = this.demo?.id === id ? this.demo : undefined
-      if (a.trip && finished(a.trip, this.actors, c, time)) returnToSeat(a)
-      if (demo && a.target === 'preview' && !a.path.length && (demo.wait -= dt) <= 0)
-        returnToSeat(a)
       const p = a.root.position
+      if (attending && a.meetingSeat !== seat) {
+        a.meetingSeat = seat
+        a.path = toMeeting(c, p, seat)
+        a.target = 'meeting'
+        a.trip = undefined
+      } else if (
+        !attending &&
+        (a.target === 'meeting' || (a.trip && finished(a.trip, this.actors, c, time)))
+      ) {
+        back(c, a, desk)
+      }
+      if (demo && a.target === 'preview' && !a.path.length && (demo.wait -= dt) <= 0)
+        back(c, a, desk)
       const oldX = p.x,
-        oldZ = p.z
-      const previous = a.root.rotation.y
+        oldZ = p.z,
+        previous = a.root.rotation.y
       let face = previous
-      if (a.path.length && a.standing) {
-        walk(a.root, a.path, dt * (busy || attending ? 2.38 : 1.62))
+      if (a.path.length && (!a.figure || a.figure.standing)) {
+        walk(a.root, a.path, dt * (busy || attending ? 3.45 : 1.85))
         face = a.root.rotation.y
         if (!a.path.length && a.target === 'back') a.target = ''
       }
       if (!a.path.length) {
         face = a.trip
-          ? stops[a.trip.kind][a.trip.ids.indexOf(id)].face
+          ? visits[a.trip.kind].spots[a.trip.ids.indexOf(id)].face
           : a.target === 'preview'
-            ? stops.coffee[0].face
-            : seats[a.seat].face
+            ? face
+            : attending
+              ? meetingSeats[seat].face
+              : yaw(desk) + (a.figure ? 0 : 0.26)
       }
       const turn = Math.atan2(Math.sin(face - previous), Math.cos(face - previous))
-      a.root.rotation.y = still
+      const instant = (still && !demo) || !a.figure
+      a.root.rotation.y = instant
         ? face
         : previous + Math.sign(turn) * Math.min(Math.abs(turn), dt * 9.5)
-      p.y = platform(p)
-      const sitting = !a.target && !a.path.length && (still || Math.abs(turn) < 0.21)
-      const direction = a.trip && !a.path.length ? a.trip.kind : undefined
-      const rehearsal = !!demo && sitting && a.seated
-      a.pose(
+      if (a.figure) p.y = Math.max(0, Math.min(0.145, (-1.51 - p.x) * 0.54, (-2.22 - p.z) * 0.54))
+      const sitting =
+        (!a.target || attending) && !a.path.length && (instant || Math.abs(turn) < 0.21)
+      const waiting = a.trip?.kind === 'chat' && !a.trip.until
+      const direction = a.trip && !a.path.length && !waiting ? a.trip.kind : undefined
+      const rehearsal = !!demo && sitting && !!a.figure?.seated
+      a.figure?.pose(
         dt,
         time,
         Math.hypot(oldX - p.x, oldZ - p.z),
         sitting,
-        (busy && !attending) || rehearsal,
+        (!build && busy && !attending) || rehearsal,
         still && !demo,
         direction,
       )
+      a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy, direction)
       if (demo) {
         const phase = sitting
-          ? a.seated
+          ? a.figure?.seated
             ? '打字'
             : '坐下'
-          : !a.standing
+          : !a.figure?.standing
             ? '起身'
             : a.path.length
               ? '走路'
               : a.target
-                ? '茶歇'
+                ? '停留'
                 : '转身'
-        if (rehearsal && (demo.keys -= dt) <= 0) this.stop()
-        else this.preview(phase)
+        if (rehearsal && (demo.keys -= dt) <= 0) this.stop(c)
+        else this.announce(phase)
       }
       const text = attending
         ? '开会中'
@@ -195,9 +247,11 @@ export class StudioMotion {
               ? a.trip?.report
                 ? '前往汇报'
                 : '走动中'
-              : direction
-                ? visits[direction].text
-                : '在工位'
+              : waiting
+                ? '等同事'
+                : direction
+                  ? visits[direction].text
+                  : '在工位'
       if (a.activity !== text) {
         a.activity = text
         this.activity(id, text)

@@ -28,7 +28,6 @@ export function OfficeStage({
   hidden,
   inPlan,
   inStudio,
-  switchStudio,
   demoPhase,
   inspect,
   interaction,
@@ -64,7 +63,6 @@ export function OfficeStage({
   | 'hidden'
   | 'inPlan'
   | 'inStudio'
-  | 'switchStudio'
   | 'demoPhase'
   | 'inspect'
   | 'interaction'
@@ -120,9 +118,9 @@ export function OfficeStage({
         <FloorGuide
           key={c.id}
           room={cameraRoom}
-          areas={inStudio ? [] : (c.layout?.areas ?? [])}
+          areas={c.layout?.areas ?? []}
           inStudio={inStudio}
-          switchStudio={switchStudio}
+          expanded={!!c.layout?.expanded}
           demoPhase={demoPhase}
           rehearse={() => world.current?.control('preview')}
           areaId={areaId}
@@ -137,18 +135,16 @@ export function OfficeStage({
       <section
         onDrop={interaction.drop}
         onDragOver={interaction.drop}
-        className={inStudio ? 'world showroom' : inPlan ? 'world planning' : 'world'}
+        className={inPlan ? 'world planning' : inStudio ? 'world showroom' : 'world'}
         aria-label="三维办公室"
       >
         <canvas
-          key={inStudio ? 'studio' : 'floor'}
           ref={canvas}
           aria-label="拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作"
         />
         <div ref={board} className="plan-host" />
-        <div className="pins" key={inStudio ? 'studio-pins' : 'floor-pins'} ref={pins}>
+        <div className="pins" ref={pins}>
           {tags &&
-            !inStudio &&
             !isBuild &&
             c.layout?.areas.map((a) => (
               <button
@@ -180,9 +176,7 @@ export function OfficeStage({
                   aria-label={name}
                   title={name}
                   onClick={() => inspect(cue)}
-                >
-                  {inStudio && (cue.review ? <FileText size={17} /> : '!')}
-                </button>
+                />
               )
             })}
           {tags && !isBuild && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (

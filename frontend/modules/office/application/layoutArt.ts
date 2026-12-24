@@ -105,9 +105,9 @@ function divider(g: T.Group, wall: Wall) {
     }
   }
 }
-export function construction(plan: Layout, floor?: string) {
+export function construction(plan: Layout, floor?: string, includeSlab = true) {
   const g = new T.Group()
-  if (plan.expanded) {
+  if (plan.expanded && includeSlab) {
     box(g, '#bb8056', 0, -0.33, 8.5, 14.22, 0.61, 6.204, 0.14)
     box(g, '#f2c991', 0, -0.155, 8.5, 14.19, 0.29, 6.165, 0.09)
     for (let row = 0; row < 12; row++) {

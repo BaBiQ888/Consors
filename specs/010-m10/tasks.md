@@ -14,6 +14,7 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/showroom.test.mjs](../../tests/showroom.test.mjs)
 - [tests/layout.test.mjs](../../tests/layout.test.mjs)
 - [tests/interface.test.mjs](../../tests/interface.test.mjs)
 - [tests/shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
@@ -22,16 +23,16 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A25 扩建与部门规划 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 扩建、绘制、改名为“编辑一室”、调尺寸、套用示范和按工位招聘。[layout.test.mjs](../../tests/layout.test.mjs) 删除房间保留家具。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 扩建、绘制、改名为“编辑一室”、调尺寸、套用示范和按工位招聘。[layout.test.mjs](../../tests/layout.test.mjs) 删除房间保留家具。[实机记录](../../docs/acceptance/showroom.md)覆盖南区 D5、D6 及自动补位 D7。
 - 验证边界。真机拖绘手感
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A26 隔断与通行 · 本机通过
 
-- [x] 核对本机行为。[layout.test.mjs](../../tests/layout.test.mjs) 实墙挡人和宠物，门洞恢复通行。新增未扩建楼层挡门测试，候选布局被拒，旧档仍可载入修正。
+- [x] 核对本机行为。[layout.test.mjs](../../tests/layout.test.mjs) 实墙挡人和宠物，门洞恢复通行。新增未扩建楼层挡门测试，候选布局被拒，旧档仍可载入修正。[showroom.test.mjs](../../tests/showroom.test.mjs)验证南区员工经门洞返岗。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A27 家具、预览与存档 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 两种视图混合撤销、重做。[layout.test.mjs](../../tests/layout.test.mjs) 在同一存档往返验证房间、独立隔断、旋转工位和 D5 员工。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 两种视图混合撤销、重做。[layout.test.mjs](../../tests/layout.test.mjs) 在同一存档往返验证房间、独立隔断、旋转工位和 D5 员工。[showroom.test.mjs](../../tests/showroom.test.mjs)核对四个朝向、跨视图整组撤销重做与七人存档往返。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)

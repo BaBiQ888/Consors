@@ -20,7 +20,6 @@ bpy.ops.wm.open_mainfile(
 scene = bpy.context.scene
 models = []
 groups = defaultdict(list)
-world_points, triangles = [], []
 # Match each piece by its authored parent instead of relying on global object order.
 actors = ["Barista", "Presenter", "Editor", "Reporter", "Illustrator", "Copy editor"]
 roots = [bpy.data.objects[f"{i + 1:02} • {s}"] for i, s in enumerate(actors)]
@@ -57,24 +56,89 @@ def classify(ob):
                 return None, None
             return f"chair{i}", top
         return None, None
-    if area == "09":
-        return None, None
+    # Only the architectural shell retains room coordinates. Detachable
+    # components are exported in their own pivot frame, usually the Empty
+    # authored in Blender. Bare primitives are selected by their design datum.
+    name = top.name.split(".")[0]
+    x, y, z = top.location
+    # Standalone rings have their pivot at the scene origin. Identify them
+    # by their control points so lamp trims never get baked into a carpet.
+    if top == ob and ob.type == "CURVE" and area in {"06", "07", "08"}:
+        points = ob.data.splines[0].bezier_points
+        x, y, z = sum((p.co for p in points), Vector()) / len(points)
+    if area == "01":
+        if ob.name.startswith("Oak board"):
+            return "floor", None
+        if z < 0:
+            return "base", None
+        return ("windows" if x < 0.1 else "wall"), None
     if area == "02":
         if ob.name.startswith("Form") and ob.scale.x < 0.1 and round(ob.location.x * 100) % 4:
             return None, None
         return "sky", None
+    if area == "03":
+        return {"Pantry": "pantry", "Icebox": "fridge", "Greenery": "fern"}[name], top
+    if area == "04":
+        if name == "Team table":
+            return "conference", top
+        if name == "Idea board":
+            return "board", top
+        if name == "Greenery":
+            return None, None
+        if ob.active_material.name in ["Glazing", "Glint"]:
+            return "glass", None
+        return "meeting", None
+    if area == "05":
+        if name == "Studio monitor" and x < 5:
+            return "display", top
+        if name == "Filing storage" and x < 5:
+            return "drawer", top
+        if name == "Reading light":
+            return "reading", top
+        if name == "Cappuccino":
+            return ("mug" if x < 5 else "clayCup"), top
+        if name == "Greenery" and x < 5:
+            return "succulent", top
+        if name == "Proof":
+            return "paper", top
+        if top == ob and z < 0.97:
+            return "worktop", (5.775, 3.487, 0)
+        if top == ob and 6.28 < x < 7.18 and y > 3.75:
+            return "keyboard", (6.741, 4, 0.974)
+    if area == "06":
+        if name == "Window desk":
+            if (
+                ob.parent == top
+                and ob.location.y > -0.395
+                and (ob.location.z < 0.8 or abs(ob.location.x) < 0.5)
+            ):
+                return "chair0", top
+            return "executive", top
+        if name == "Tangerine sofa":
+            return "sofa", top
+        if name == "Mountain print":
+            return "print", top
+        if name == "Walnut library" or (name == "Greenery" and z > 3):
+            return ("library", (6.965, 10.595, 0)) if x < 8 else ("books", (10.291, 10.572, 0))
+        if name == "Greenery" and x > 10:
+            return "plant", top
+        if top == ob and abs(x - 7.354) < 0.005 and abs(y - 6.856) < 0.005:
+            return "lamp", (7.354, 6.856, 0)
+        if 3.6 < y < 5.7 and x > 9.5 and z > 0.07:
+            return "teaTable", (10.321, 4.687, 0.047)
+        if top == ob and y < 6 and z < 0.07:
+            return "rug", (9.178, 4.224, 0)
+    if area == "07":
+        if name == "Catalogues":
+            return "shelf", top
+        if name == "Greenery" and 1.8 < x < 2:
+            return "palm", top
     if area == "08":
-        return ("dog" if "Corgi" in top.name else "cat" if "Cat" in top.name else "room"), None
-    if ob.active_material.name in ["Glazing", "Glint"]:
-        return "glass", None
-    if ob.name.startswith("Oak board"):
-        return "floor", None
-    if ob.active_material.name == "Lamps • amber":
-        return "light", None
-    if top.name.startswith("Window desk") and ob.parent == top:
-        if ob.location.y > -0.395 and (ob.location.z < 0.8 or abs(ob.location.x) < 0.5):
-            return "chair0", top
-    return "room", None
+        if "Corgi" in name or "Cat" in name:
+            return ("dog" if "Corgi" in name else "cat"), top
+        if top == ob and z < 0.29:
+            return "ball", (9.342, 3.347, 0.208)
+    return None, None
 
 
 # Preserve the custom normals on wide bevels. Tiny objects use smaller, shared
@@ -191,27 +255,17 @@ for ob, group, relative, color in objects:
     if not me.loop_triangles:
         continue
     model = prototype(me)
-    source = (relative.matrix_world.inverted() if relative else identity) @ ob.matrix_world
+    if isinstance(relative, tuple):
+        pivot = Matrix.Translation(relative)
+    else:
+        pivot = relative.matrix_world if relative else identity
+    source = pivot.inverted() @ ob.matrix_world
     mat = axis @ source
-    data, idx = models[model]
     batch = [model, color, [round(n * 100000) for row in list(mat)[:3] for n in row]]
     groups[group].append(batch)
-    if group in ("room", "floor"):
-        offset = len(world_points)
-        world_points.extend(
-            mat @ Vector([q / 4096 for q in data[i : i + 3]]) for i in range(0, len(data), 6)
-        )
-        triangles.extend(tuple(q + offset for q in idx[i : i + 3]) for i in range(0, len(idx), 3))
-print(
-    "Geometry",
-    len(models),
-    len(world_points),
-    len(triangles),
-    {key: len(value) for key, value in groups.items()},
-    flush=True,
-)
+
+print("Geometry", len(models), {key: len(value) for key, value in groups.items()}, flush=True)
 # Short-range vertex occlusion. Rays never see people or other moving parts.
-tree = BVHTree.FromPolygons(world_points, triangles, all_triangles=True)
 directions = []
 for i in range(18):
     z = (i + 0.5) / 9 - 1
@@ -220,9 +274,15 @@ for i in range(18):
             (math.sqrt(1 - z * z) * math.cos(i * 2.4), z, math.sqrt(1 - z * z) * math.sin(i * 2.4))
         )
     )
-for item in groups["room"]:
+
+
+def transform(m):
+    return Matrix([[q / 100000 for q in m[i : i + 4]] for i in [0, 4, 8]] + [[0, 0, 0, 1]])
+
+
+def bake(tree, item):
     k, _, m = item
-    mat = Matrix([[q / 100000 for q in m[i : i + 4]] for i in [0, 4, 8]] + [[0, 0, 0, 1]])
+    mat = transform(m)
     normal = mat.to_3x3().inverted_safe().transposed()
     values = []
     data = models[k][0]
@@ -239,6 +299,27 @@ for item in groups["room"]:
                 ao += factor * (1 - dist / 0.56)
         values.append(round(15 - min(9, ao * 1.76)))
     item.append("".join("0123456789abcdef"[q] for q in values))
+
+
+# Bake shadows within each rigid assembly, never onto the editable floor.
+for name, batch in groups.items():
+    if name in {"floor", "base", "glass", "sky", "windows", "wall"} or name.startswith(
+        ("head", "body", "chair")
+    ):
+        continue
+    world_points, triangles = [], []
+    for model, _, m in batch:
+        mat = transform(m)
+        data, idx = models[model]
+        offset = len(world_points)
+        world_points.extend(
+            mat @ Vector([q / 4096 for q in data[i : i + 3]]) for i in range(0, len(data), 6)
+        )
+        triangles.extend(tuple(q + offset for q in idx[i : i + 3]) for i in range(0, len(idx), 3))
+    tree = BVHTree.FromPolygons(world_points, triangles, all_triangles=True)
+    for item in batch:
+        bake(tree, item)
+
 # Compact repeating geometry regardless of material name.
 unique = {}
 for batch in groups.values():

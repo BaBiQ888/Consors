@@ -14,6 +14,7 @@ import {
   Trash2,
   UserRoundPlus,
 } from 'lucide-react'
+import { emptyLayout } from '../../../shared/domain/office/layout'
 import { Builder } from '../../modules/office/views/Builder'
 import { type Item, decor } from '../../../shared/domain/office/model'
 import { empty } from './display'
@@ -76,7 +77,24 @@ export function LayoutPage({
       {isBuild && !inPlan && (
         <>
           <div className="sub">
-            <h3>添加家具</h3>
+            <div className="line">
+              <h3>添加家具</h3>
+              {c.layout?.expanded ? (
+                <small>南区已扩建 · 84 m²</small>
+              ) : (
+                <button
+                  className="link"
+                  onClick={() =>
+                    arrange(
+                      { items: c.items, layout: { ...(c.layout ?? emptyLayout), expanded: true } },
+                      '南区已扩建 84 平方米，可添加工位或划分房间',
+                    )
+                  }
+                >
+                  扩建南区 +84 m²
+                </button>
+              )}
+            </div>
           </div>
           <div className="furniture">
             {(Object.keys(decor) as Item['kind'][]).map((kind) => {

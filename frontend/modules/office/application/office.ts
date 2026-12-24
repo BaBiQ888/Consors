@@ -1,14 +1,35 @@
+import { loadStudio } from './showroom/geometry'
+import { interior, furniture, companionModel } from './showroom/world'
+import { StudioMotion } from './showroom/motion'
+import { shade } from './shade'
 import { groundTheme } from '../../../../shared/domain/office/expansion'
 import { construction } from './layoutArt'
-import { seatPoint, yaw, offset, doorway, accessError, type Layout } from '../../../../shared/domain/office/layout'
-import { rooms, activities, visits, type Visit, type Room } from '../../../../shared/domain/office/rooms'
-import { companion, finished, speech, startVisit, walk, type Trip } from './life'
-import { occupiedBy } from '../../../../shared/domain/office/people'
+import {
+  seatPoint,
+  yaw,
+  offset,
+  accessError,
+  type Layout,
+} from '../../../../shared/domain/office/layout'
+import {
+  rooms,
+  activities,
+  visits,
+  type Visit,
+  type Room,
+} from '../../../../shared/domain/office/rooms'
+import { companion, speech, startVisit } from './life'
 import { periodAt, illumination, deskSignal, type Period } from './studio'
-import { meeting, roles, reserved } from '../../../../shared/domain/collaboration/project'
+import { meeting } from '../../../../shared/domain/collaboration/project'
 import * as T from 'three'
-import { architecture, disposeArt, free, furnishing, person, pet, postMarker } from './art'
-import { allowed, footprint, route, type Point, type Company, type Item } from '../../../../shared/domain/office/model'
+import { architecture, disposeArt, free, furnishing, pet, postMarker } from './art'
+import {
+  allowed,
+  footprint,
+  type Point,
+  type Company,
+  type Item,
+} from '../../../../shared/domain/office/model'
 import { software } from '../../tools/application/software'
 
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor'; id: string }
@@ -21,6 +42,7 @@ export type WorldState = {
   period?: Period
 }
 export type EventHooks = {
+  preview?: (phase: string) => void
   beginStaff?: (event: PointerEvent, id: string) => void
   pick: (s: Selection) => void
   move: (i: Item) => void
@@ -49,6 +71,21 @@ export function sceneBase(period: Period = 'day') {
   setPeriod(scene, period)
   return scene
 }
+type Frame = { x: number; z: number; width: number; depth: number }
+function pathFrame(path: Point[]): Frame {
+  const xs = path.map((p) => p.x),
+    zs = path.map((p) => p.z)
+  const left = Math.min(...xs),
+    right = Math.max(...xs)
+  const top = Math.min(...zs),
+    bottom = Math.max(...zs)
+  return {
+    x: (left + right) / 2,
+    z: (top + bottom) / 2,
+    width: Math.max(4, right - left + 3.4),
+    depth: bottom - top + 2.8,
+  }
+}
 export function positionCamera(
   camera: T.OrthographicCamera,
   width: number,
@@ -60,15 +97,18 @@ export function positionCamera(
   room: Room = 'all',
   layout?: Layout,
   areaId = '',
+  focus?: Frame,
+  elevation = 0.633,
 ) {
   const a = layout?.areas.find((area) => area.id === areaId)
-  const view = a
-    ? { x: a.x + a.w / 2, z: a.z + a.d / 2, width: a.w + 1, depth: a.d + 1 }
-    : room === 'all' && layout?.expanded
-      ? { ...rooms.all, depth: 17.4, z: 3 }
-      : rooms[room]
+  const view =
+    focus ??
+    (a
+      ? { x: a.x + a.w / 2, z: a.z + a.d / 2, width: a.w + 1, depth: a.d + 1 }
+      : room === 'all' && layout?.expanded
+        ? { ...rooms.all, depth: 17.4, z: 3 }
+        : rooms[room])
   const center = new T.Vector3(view.x, 1.49, view.z)
-  const elevation = 0.633
   camera.position
     .set(30 * Math.sin(angle), 30 * Math.tan(elevation), 30 * Math.cos(angle))
     .add(center)
@@ -91,12 +131,17 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     ? new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
     : software(canvas)
   if (renderer instanceof T.WebGLRenderer) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(T.MathUtils.clamp(window.devicePixelRatio || 1, 1.25, 1.65))
+    renderer.toneMapping = T.AgXToneMapping
+    renderer.toneMappingExposure = 1.35
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = T.PCFSoftShadowMap
+    renderer.shadowMap.type = T.PCFShadowMap
     renderer.setClearColor(0, 0)
   }
-  const scene = new T.Scene(),
+  const studio = gl ? loadStudio() : undefined
+  const space = studio && interior(studio)
+  let focusView: Frame | undefined
+  const scene = studio?.scene ?? new T.Scene(),
     camera = new T.OrthographicCamera(-9, 9, 8, -8, 0.1, 110)
   const ray = new T.Raycaster(),
     pointer = new T.Vector2(),
@@ -108,13 +153,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     panY = 0,
     cameraRoom: Room = 'all',
     areaId = '',
-    angle = 0.38,
+    angle = studio ? 0.59 : 0.38,
     zoom = 1
   let raf = 0,
     prev = 0,
     elapsed = 0,
     nextIdle = 9,
-    turn = 0,
     lastLocation = -1
   let built: T.Group | undefined,
     layoutKey = ''
@@ -122,20 +166,19 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   const mail = new Map<string, { root: T.Group; review: boolean }>()
   let minute: T.Object3D | undefined, hour: T.Object3D | undefined
   const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const actors = new Map<
-    string,
-    ReturnType<typeof person> & {
-      seat: string
-      look: number
-      path: Point[]
-      target: string
-      trip?: Trip
-      activity: string
-    }
-  >()
-  const pets = [pet(false), pet(true)]
-  const habits = pets.map((pet, i) => companion(i, pet.root))
   const entities = new Map<T.Object3D, Selection>()
+  const motion = new StudioMotion(
+    studio,
+    hooks.activity,
+    (text) => hooks.preview?.(text),
+    (root) => {
+      entities.delete(root)
+      free(root)
+    },
+  )
+  const actors = motion.actors
+  const pets = [false, true].map((dog) => (studio ? companionModel(studio, dog) : pet(dog)))
+  const habits = pets.map((pet, i) => companion(i, pet.root))
   const pickable = (root: T.Group, s: Selection) => {
     scene.add(root)
     entities.set(root, s)
@@ -170,7 +213,27 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
     panY = T.MathUtils.clamp(panY, -h * 0.47 * zoom, h * 0.47 * zoom)
-    positionCamera(camera, w, h, angle, zoom, panX, panY, cameraRoom, state?.c.layout, areaId)
+    const expanded = state?.c.layout?.expanded
+    const frame =
+      areaId === '@main'
+        ? { x: 0, z: expanded ? 3 : 0, width: 14, depth: expanded ? 17 : 11 }
+        : areaId === '@south'
+          ? { x: 0, z: 8.5, width: 14, depth: 6 }
+          : undefined
+    positionCamera(
+      camera,
+      w,
+      h,
+      angle,
+      zoom,
+      panX,
+      panY,
+      cameraRoom,
+      state?.c.layout,
+      areaId,
+      focusView ?? frame,
+      studio ? (state?.build ? 0.72 : focusView ? 0.435 : 0.505) : undefined,
+    )
   }
   function size() {
     const bounds = canvas.getBoundingClientRect()
@@ -182,20 +245,36 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   const resize = new ResizeObserver(size)
   resize.observe(canvas)
   size()
+  function home() {
+    view('all', studio ? '@main' : '')
+  }
   function view(key: Room, area = '') {
+    focusView = undefined
     areaId = area
     cameraRoom = key
     panX = panY = 0
     zoom = 1
-    angle = key === 'all' && !area ? 0.38 : 0.25
+    angle = key === 'all' && (!area || area === '@main') ? (studio ? 0.59 : 0.38) : 0.25
     hooks.room?.(key, areaId)
     hooks.zoom(zoom)
     frameCamera()
   }
   function control(op: string) {
+    if (op === 'preview' && studio && !state.build) {
+      const result = motion.rehearse(state.c)
+      if (result?.error) return hooks.message(result.error)
+      if (result?.path) {
+        home()
+        focusView = pathFrame(result.path)
+        angle = 0.62
+        frameCamera()
+      }
+      nextIdle = elapsed + 24
+      return
+    }
     if (op === 'plus' || op === 'minus')
       zoom = T.MathUtils.clamp(zoom * (op === 'plus' ? 1.16 : 1 / 1.16), 0.62, 2.6)
-    if (op === 'reset') return view('all')
+    if (op === 'reset') return home()
     if (op === 'rotate') angle = angle > 0.68 ? 0.125 : angle + 0.234
     hooks.zoom(zoom)
     frameCamera()
@@ -279,7 +358,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const d = drag
     drag = null
     canvas.style.cursor = 'grab'
-    if (d.item) pieces.get(d.item.id)?.position.set(d.item.x, 0, d.item.z)
+    if (d.item) {
+      pieces.get(d.item.id)?.position.set(d.item.x, 0, d.item.z)
+      const occupant = [...actors.values()].find((a) => a.seat === d.item?.id)
+      if (occupant && studio) {
+        const seat = seatPoint(d.item)
+        occupant.root.position.set(seat.x, 0, seat.z)
+      }
+    }
     if (e.type === 'pointercancel') return
     if (d.preview) hooks.move(d.preview)
     else if (!d.moved) {
@@ -290,12 +376,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function visit(kind: Visit, report?: string) {
     if (state.build) return
-    const result = startVisit(state.c, actors, kind, turn, '', report)
+    const result = motion.visit(state.c, kind, '', report)
     if (result.error) {
       hooks.message(result.error)
       return
     }
-    turn++
     nextIdle = elapsed + 16
     const key = visits[kind].room
     view(key)
@@ -317,7 +402,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     state = s
     const period = s.period ?? periodAt('auto', new Date().getHours())
     const theme = groundTheme(s.c)
-    if (scene.userData.period !== period || scene.userData.floor !== theme?.floor) {
+    if (studio && space) {
+      studio.illuminate(period)
+      studio.decorate(theme)
+      space.south.visible = !!s.c.layout?.expanded
+    } else if (scene.userData.period !== period || scene.userData.floor !== theme?.floor) {
       setPeriod(scene, period, theme)
       hour = scene.getObjectByName('hour')
       minute = scene.getObjectByName('minute')
@@ -340,50 +429,59 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (key !== layoutKey) {
       layoutKey = key
       if (built) free(built)
-      built = layout ? construction(layout, theme?.floor) : undefined
+      built = layout ? construction(layout, theme?.floor, !studio) : undefined
       if (built) scene.add(built)
       grid.scale.z = layout?.expanded ? 17 / 14 : 11 / 14
       grid.position.z = layout?.expanded ? 3 : 0
       if (
         layout?.expanded !== had?.c.layout?.expanded ||
-        (areaId && !layout?.areas.some((a) => a.id === areaId))
+        (areaId && !areaId.startsWith('@') && !layout?.areas.some((a) => a.id === areaId))
       )
-        view('all')
+        home()
       else frameCamera()
     }
     grid.visible = s.build
-    if (s.build && !had?.build && (areaId || cameraRoom !== 'all')) view('all')
+    if ((!had && studio) || (s.build && !had?.build)) home()
     if (changed || s.build !== had?.build) {
       habits.forEach((h) => h.reset(elapsed))
-      nextIdle = elapsed + 9
+      nextIdle = elapsed + (studio ? 15 : 9)
+      drag = null
+      frameCamera()
     }
     if (changed) {
       control('reset')
-      turn = 0
       lastLocation = -1
       drag = null
     }
     for (const [id, m] of pieces)
-      if (changed || !s.c.items.some((i) => i.id === id)) {
+      if (changed || !s.c.items.some((i) => i.id === id && i.kind === m.userData.kind)) {
         entities.delete(m)
         free(m)
         pieces.delete(id)
       }
     for (const i of s.c.items) {
       if (!pieces.has(i.id)) {
-        const m = furnishing(i)
+        const m = studio ? furniture(studio, i) : furnishing(i)
+        m.userData.kind = i.kind
         pieces.set(i.id, m)
         pickable(m, { kind: 'item', id: i.id })
       }
       pieces.get(i.id)!.rotation.y = yaw(i)
       if (drag?.item?.id !== i.id) pieces.get(i.id)!.position.set(i.x, 0, i.z)
     }
+    studio?.taskLights(pieces, period)
+    motion.sync(s.c, s.build)
+    for (const piece of pieces.values()) {
+      const chair = piece.getObjectByName('swivel')
+      if (chair) {
+        chair.position.set(0, 0, -0.61)
+        chair.rotation.y = 0
+      }
+    }
     for (const [id, a] of actors) {
-      const employee = s.c.staff.find((e) => e.id === id)
-      if (changed || !employee || employee.look !== a.look || employee.seat !== a.seat) {
-        entities.delete(a.root)
-        free(a.root)
-        actors.delete(id)
+      if (!entities.has(a.root)) {
+        if (studio) shade(a.root, 0, 0, 1.34, 1.25)
+        pickable(a.root, { kind: 'staff', id })
       }
     }
     for (const e of s.c.staff) {
@@ -399,27 +497,6 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         }
         const flag = offset(seat, 1.23, 0.23)
         mail.get(e.id)?.root.position.set(flag.x, 1.97, flag.z)
-      }
-      if (!actors.has(e.id)) {
-        const a = {
-          ...person(e.look),
-          seat: e.seat,
-          look: e.look,
-          path: [],
-          target: '',
-          activity: '',
-        }
-        actors.set(e.id, a)
-        pickable(a.root, { kind: 'staff', id: e.id })
-      }
-      const a = actors.get(e.id)!
-      if (s.build || !a.target || had?.build !== s.build) {
-        a.path = []
-        a.target = ''
-        a.trip = undefined
-        const p = seatPoint(seat)
-        a.root.position.set(p.x, 0, p.z)
-        a.root.rotation.y = yaw(seat) + 0.26
       }
     }
     // A fresh receipt can send the actual supervisor to the CEO. Never replay
@@ -455,7 +532,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     raf = requestAnimationFrame(tick)
     if (!state || state.planning || document.hidden || time - prev < (gl ? 30 : drag ? 100 : 170))
       return
-    const dt = Math.min(0.25, (time - prev) / 1000)
+    const dt = Math.min(studio ? 0.1 : 0.25, (time - prev) / 1000)
     prev = time
     elapsed += dt
     const { c, build, selected, focus } = state
@@ -472,99 +549,48 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       label('mail' + id, root.position, 0)
     }
     const room = !build && c.projects?.find(meeting)
-    const attending = room ? roles.map((k) => room.members[k].id) : []
     if (!build && (c.projects?.length || c.tasks.some((t) => t.work?.body)))
       label('archive', new T.Vector3(6.2, 0, -2.12), 2.64)
     if (room) label('meeting', new T.Vector3(-4.13, 0, -3.8), 3.76)
-    if (!build && !still && elapsed >= nextIdle) {
+    if (!build && !still && !motion.playing && elapsed >= nextIdle) {
       const pick =
         lastLocation < 0
           ? 0
           : (lastLocation + 1 + Math.floor(Math.random() * (activities.length - 1))) %
             activities.length
       lastLocation = pick
-      const result = startVisit(c, actors, activities[pick], turn, focus)
-      if (!result.error) turn++
+      const kind = activities[pick]
+      const result = motion.visit(
+        c,
+        studio && areaId === '@main' && kind === 'wash' ? 'read' : kind,
+        focus,
+      )
       nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
+    motion.step(c, elapsed, dt, still, build)
+    if (space) {
+      space.wing.visible =
+        (cameraRoom === 'all' && !areaId) ||
+        cameraRoom === 'ceo' ||
+        cameraRoom === 'wash' ||
+        [...actors.values()].some((a) => a.root.position.x > 6.6)
+    }
     for (const [id, a] of actors) {
-      const desk = c.items.find((i) => i.id === a.seat)!
-      const ongoing = c.tasks.find((t) => occupiedBy(t, id))
-      const seat = attending.indexOf(id)
-      const inRoom = seat >= 0
-      const busy = ongoing?.state === 'doing' || (!inRoom && !!reserved(c, id))
-      // The table is blocked in the public aisle grid. Enter along its east
-      // edge, then follow the assigned row of chairs, never across the table.
-      const door = doorway
-      if (inRoom && a.target !== 'meeting') {
-        const z = seat < 2 ? -4.81 : -2.77
-        a.path = [
-          ...route(c.items, a.root.position, door, false, c.layout),
-          { x: -1.8, z: door.z },
-          { x: -1.8, z },
-          { x: seat % 2 === 0 ? -5.13 : -3.13, z },
-        ]
-        a.target = 'meeting'
-        a.trip = undefined
-      } else if (
-        !inRoom &&
-        a.target &&
-        a.target !== 'back' &&
-        (busy || a.target === 'meeting' || (a.trip && finished(a.trip, actors, c, elapsed)))
-      ) {
-        const end = seatPoint(desk)
-        const leaving =
-          a.target === 'meeting' && a.root.position.x < -1.55 && a.root.position.z < -2.28
-        a.path = leaving
-          ? [
-              { x: -1.8, z: a.root.position.z },
-              { x: -1.8, z: door.z },
-              ...route(c.items, door, end, false, c.layout),
-              end,
-            ]
-          : [...route(c.items, a.root.position, end, false, c.layout), end]
-        a.trip = undefined
-        a.target = 'back'
-      }
-      if (a.path.length) {
-        walk(a.root, a.path, dt * (busy || inRoom ? 3.45 : 1.85))
-        if (!a.path.length) {
-          a.root.rotation.y = seat >= 2 ? Math.PI : inRoom ? 0.26 : yaw(desk) + 0.26
-          if (a.trip) {
-            const { kind, ids } = a.trip
-            a.root.rotation.y = visits[kind].spots[ids.indexOf(id)].face
-          }
-          if (a.target === 'back') a.target = ''
+      const inRoom = a.meetingSeat >= 0
+      if (a.figure) {
+        const chair = pieces.get(a.seat)?.getObjectByName('swivel')
+        if (chair) {
+          const push = 1 - a.figure.posture
+          chair.position.set(0.716 * push, 0, -0.61 - push * 0.12)
+          chair.rotation.y = -push * 0.46
+        }
+        if (build && drag?.preview?.id === a.seat) {
+          const p = seatPoint(drag.preview)
+          a.root.position.set(p.x, 0.16, p.z)
         }
       }
-      const waiting = a.trip?.kind === 'chat' && !a.trip.until
-      const text = inRoom
-        ? '开会中'
-        : busy
-          ? '工作中'
-          : ongoing
-            ? '已暂停'
-            : a.path.length
-              ? a.trip?.report
-                ? '前往汇报'
-                : '走动中'
-              : waiting
-                ? '等同事'
-                : a.trip
-                  ? visits[a.trip.kind].text
-                  : '在工位'
-      if (text !== a.activity) {
-        a.activity = text
-        hooks.activity(id, text)
-      }
-      a.pose(
-        elapsed + a.look * 1.47,
-        !!a.path.length,
-        !a.target || (inRoom && !a.path.length),
-        busy,
-        !waiting && !a.path.length ? a.trip?.kind : undefined,
-      )
-      if (!inRoom || a.path.length) label('e' + id, a.root.position, 2.39)
+      const height = a.figure ? 2.62 + 0.34 * (1 - a.figure.posture) : 2.39
+      if (!inRoom || a.path.length) label('e' + id, a.root.position, height)
       const pin = overlay.querySelector<HTMLElement>('[data-pin="e' + id + '"]')
       if (pin) pin.hidden = inRoom && !a.path.length
     }
@@ -591,7 +617,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (!build)
       for (const a of c.layout?.areas ?? [])
         label('area' + a.id, new T.Vector3(a.x + a.w / 2, 0, a.z + a.d - 0.3), 0.16)
-    for (const [id, p] of pieces) label('i' + id, p.position, 2.07)
+    for (const [id, p] of pieces)
+      label('i' + id, p.position, studio && p.userData.kind === 'desk' ? 3.08 : 2.07)
     const marked = drag?.preview || c.items.find((i) => i.id === selected)
     marker.visible = !!marked && build
     if (marked) {
@@ -611,6 +638,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   raf = requestAnimationFrame(tick)
   return {
+    enhanced: !!studio,
     update,
     staffAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
       if (state.build || state.planning) return ''
@@ -635,9 +663,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       marker.geometry.dispose()
       marker.material.dispose()
       scene.traverse((o) => {
-        if (o instanceof T.DirectionalLight) o.shadow.dispose()
+        if (!studio && o instanceof T.DirectionalLight) o.shadow.dispose()
       })
       free(scene)
+      studio?.dispose()
       disposeArt()
       renderer.dispose()
     },

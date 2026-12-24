@@ -23,13 +23,13 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A22 楼层导览与布局兼容 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[样板间实机记录](../../docs/acceptance/showroom.md)覆盖入口、布置和无 WebGL 2 回退。
-- 验证边界。其他显卡与小屏
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。
+- 验证边界。其他显卡与触屏真机
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A23 员工活动与中断 · 本机通过
 
-- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字及会议中断。
+- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A24 宠物与空间边界 · 本机通过

@@ -22,6 +22,7 @@ import {
   drawPart,
   emptyLayout,
   freshItem,
+  sampleLayout,
   snap,
   styles,
   tones,
@@ -485,6 +486,18 @@ export function Builder({
               {plan.expanded ? <Minus /> : <Plus />}
               {plan.expanded ? '收起扩建区' : '扩建空地'}
             </button>
+            {!plan.expanded && (
+              <button
+                className="secondary wide"
+                onClick={() => {
+                  if (arrange(sampleLayout(c), '南区已增设两间工作室和两个空工位'))
+                    choose('select')
+                }}
+              >
+                <LayoutGrid size={16} />
+                扩建并布置两间工作室
+              </button>
+            )}
           </div>
           <small>布局自动保存，支持撤销和重做。</small>
         </>

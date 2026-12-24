@@ -128,7 +128,7 @@ function executiveOffice(g: T.Group, glow: T.Group) {
   box(g, brass, 8.02, 0.016, -0.25, 1.76, 0.03, 0.12)
 }
 
-function washroom(g: T.Group, glow: T.Group) {
+export function washroom(g: T.Group, glow: T.Group) {
   const tile = '#99ccc6',
     grout = '#d5eee4',
     rim = '#497c7a'

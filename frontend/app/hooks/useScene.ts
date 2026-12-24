@@ -1,4 +1,3 @@
-import { showroom } from '../../modules/office/application/showroom/world'
 import { useOfficeInteraction } from './useOfficeInteraction'
 import { type EventHooks, office } from '../../modules/office/application/office'
 import { type Mode, lightKey, loadLight, periodAt } from '../../modules/office/application/studio'
@@ -69,20 +68,8 @@ export function useScene({
   const [zoom, setZoom] = useState(1),
     [cameraRoom, setCameraRoom] = useState<Room>('all'),
     [tags, setTags] = useState(true)
-  const [show, setShow] = useState(() => window.location.hash === '#showroom')
+  const [inStudio, setInStudio] = useState(false)
   const [demoPhase, setDemoPhase] = useState('')
-  const inStudio = show && !isBuild && !inPlan && c.staff.length <= 6
-  useEffect(() => {
-    if (show && c.staff.length > 6) {
-      setShow(false)
-      toast('样板间最多展示六人，已切回原办公室')
-    }
-  }, [show, c.staff.length])
-  function switchStudio() {
-    if (!inStudio && c.staff.length > 6)
-      return toast('样板间最多可展示六人，当前公司请使用自由布置的办公室')
-    setShow(!inStudio)
-  }
   const [areaId, setAreaId] = useState('')
   const board = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -181,21 +168,18 @@ export function useScene({
         setAreaId(id)
       },
       message: toast,
+      preview: setDemoPhase,
       activity: (i, s) => callbacks.current.activity(i, s),
     }
     setDemoPhase('')
     setCameraRoom('all')
     setAreaId('')
     setZoom(1)
-    const stage = inStudio && showroom(canvas.current!, pins.current!, hooks, setDemoPhase)
-    if (inStudio && !stage) {
-      setShow(false)
-      toast('此设备暂不支持 WebGL 2，已返回原办公室')
-    }
-    const scene = stage || office(canvas.current!, pins.current!, hooks)
+    const scene = office(canvas.current!, pins.current!, hooks)
+    setInStudio(scene.enhanced)
     world.current = scene
     return () => scene.dispose()
-  }, [inStudio, c.id])
+  }, [c.id])
   useLayoutEffect(() => {
     world.current?.update({
       c,
@@ -205,7 +189,7 @@ export function useScene({
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, inPlan, selected, page, employee, inStudio])
+  }, [c, period, isBuild, inPlan, selected, page, employee])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
@@ -241,7 +225,6 @@ export function useScene({
 
   return {
     inStudio,
-    switchStudio,
     demoPhase,
     interaction,
     canvas,

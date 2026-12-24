@@ -97,7 +97,6 @@ export function loadStudio() {
     color: 0xa4dad7,
     roughness: 0.22,
   })
-  const bulbs = new T.MeshBasicMaterial({ color: 0xffebaa })
   const floor = surfaces.clone()
   const backdrop = surfaces.clone()
   backdrop.onBeforeCompile = (shader) => {
@@ -153,19 +152,17 @@ export function loadStudio() {
   }
   function part(key: string) {
     const geo = models.get(key)
-    if (!geo) throw Error('样板间缺少模型 ' + key)
+    if (!geo) throw Error('办公室缺少模型 ' + key)
     const material =
       key === 'glass'
         ? glass
         : key === 'sky'
           ? sky
-          : key === 'light'
-            ? bulbs
-            : key === 'floor'
-              ? floor
-              : key === 'room'
-                ? backdrop
-                : surfaces
+          : key === 'floor'
+            ? floor
+            : key === 'wall'
+              ? backdrop
+              : surfaces
     const mesh = new T.Mesh(geo, material)
     mesh.name = key
     mesh.castShadow = material === surfaces || material === backdrop
@@ -173,34 +170,19 @@ export function loadStudio() {
     return mesh
   }
   const scene = new T.Scene()
-  // The front desk was drawn with a pen tablet. Give the typing pose a
-  // physical row of keys, aligned with the tilted surface of that tablet.
-  const keycap = new T.BoxGeometry(0.053, 0.021, 0.052)
-  const enamel = new T.MeshStandardMaterial({ color: 0xc9cfc3 })
-  const keys = new T.InstancedMesh(keycap, enamel, 41)
-  for (let i = 0; i < 40; i++)
-    keys.setMatrixAt(
-      i,
-      new T.Matrix4().makeTranslation(
-        ((i % 10) - 4.5) * 0.069,
-        0,
-        (Math.floor(i / 10) - 1.5) * 0.071,
-      ),
-    )
-  keys.setMatrixAt(40, new T.Matrix4().makeScale(4.8, 1, 1).setPosition(0, 0, 0.178))
-  keys.position.set(4.759, 1.038, -2.966)
-  keys.rotation.y = 0.126
-  keys.receiveShadow = true
-  scene.add(keys)
-  const cat = part('cat'),
-    dog = part('dog')
-  scene.add(part('room'), part('sky'), part('glass'), part('light'), part('floor'), cat, dog)
   const hemi = new T.HemisphereLight(0xfff8f0, 0xffd4ae, 1.82)
   const key = new T.DirectionalLight(0xffe4b4, 2.62)
-  key.target.position.set(5, 0, -5)
-  key.position.set(-5, 6, -9)
+  key.target.position.set(1, 0, 1)
+  key.position.set(-14, 11, -5)
   key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.4, far: 28 })
+  Object.assign(key.shadow.camera, {
+    left: -15,
+    right: 15,
+    top: 14,
+    bottom: -14,
+    near: 0.4,
+    far: 44,
+  })
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.mapSize.set(2048, 2048)
   key.shadow.normalBias = 0.019
@@ -208,7 +190,27 @@ export function loadStudio() {
   key.shadow.radius = 2.8
   const fill = new T.DirectionalLight(0xfff3e5, 0.71)
   fill.position.set(5, 7, 6)
-  scene.add(hemi, key, key.target, fill)
+  // A bounded number of pooled point lights keeps the shader cost independent
+  // of the number of desks. Use the actual position of each edited task lamp.
+  const warm = Array.from({ length: 6 }, () => new T.PointLight(0xffbc63, 0, 4.25, 1.6))
+  warm[0].position.set(0.91, 2.21, -4.19)
+  warm[1].position.set(-5.8, 1.64, 4.26)
+  scene.add(hemi, key, key.target, fill, ...warm)
+  function taskLights(desks: Map<string, T.Group>, period: Period) {
+    const strength = period === 'night' ? 4.85 : period === 'sunset' ? 1.5 : 0
+    warm.forEach((light, i) => (light.intensity = i < 2 ? strength : 0))
+    if (!strength) return
+    let index = 2
+    for (const piece of desks.values()) {
+      const lamp = piece.getObjectByName('reading') ?? piece.getObjectByName('lamp')
+      if (!lamp) continue
+      const light = warm[index++]
+      lamp.getWorldPosition(light.position)
+      light.position.y += lamp.name === 'reading' ? 0.44 : 1.69
+      light.intensity = lamp.name === 'reading' ? strength * 0.48 : strength
+      if (index === warm.length) break
+    }
+  }
   function illuminate(period: Period) {
     const night = period === 'night',
       sunset = period === 'sunset'
@@ -216,21 +218,26 @@ export function loadStudio() {
     key.intensity = night ? 0.75 : sunset ? 2.6 : 3.15
     hemi.color.set(night ? 0x9daffd : 0xfffaf1)
     hemi.intensity = night ? 0.97 : sunset ? 1.21 : 1.63
-    sky.color.set(night ? 0x394373 : sunset ? 0xffc18d : 0xffffff)
+    sky.color.set(night ? 0x212c56 : sunset ? 0xffc18d : 0xffffff)
     fill.color.set(night ? 0xffc688 : 0xfff6e5)
   }
   function dispose() {
     key.shadow.dispose()
-    keys.dispose()
-    keycap.dispose()
-    enamel.dispose()
     for (const g of models.values()) g.dispose()
-    for (const m of [surfaces, glass, sky, bulbs, floor, backdrop, solid, ...palette.values()])
-      m.dispose()
+    for (const m of [surfaces, glass, sky, floor, backdrop, solid, ...palette.values()]) m.dispose()
     sphere.dispose()
     rod.dispose()
     scene.clear()
   }
-  return { scene, cat, dog, illuminate, part, limb, dispose }
+  function decorate(theme?: { floor: string; wall: string }) {
+    // Match the tint to the oak and plaster albedo already baked into the model.
+    floor.color.set(theme?.floor ?? 0xffffff)
+    backdrop.color.set(theme?.wall ?? 0xffffff)
+    if (theme) {
+      floor.color.multiply(new T.Color(1.28, 1.99, 3.24))
+      backdrop.color.multiplyScalar(1.17)
+    }
+  }
+  return { scene, taskLights, decorate, illuminate, part, limb, dispose }
 }
 export type Studio = ReturnType<typeof loadStudio>

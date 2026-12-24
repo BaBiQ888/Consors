@@ -1,10 +1,8 @@
 import * as T from 'three'
 import type { Studio } from './geometry'
 import type { Visit } from '../../../../../shared/domain/office/rooms'
-import type { Point } from '../../../../../shared/domain/office/model'
-import type { Trip } from '../life'
 
-const gaze = [-0.39, 0.232, -0.816, 0.381, 0.493, 0.5]
+const gaze = [0.19, 0.232, 0.08, 0.195, 0.193, 0.14]
 const fabrics = ['#D68A2D', '#445D4A', '#F1D5AB', '#F1CD8C', '#3D604F', '#F0CC95']
 const up = new T.Vector3(0, 1, 0)
 const smooth = (v: number) => v * v * (3 - 2 * v)
@@ -29,11 +27,6 @@ export class EmployeeFigure {
   private phase = 0
   private typing = 0
   private bend = 1
-  target = ''
-  path: Point[] = []
-  trip?: Trip
-  activity = ''
-  seat = 0
   constructor(
     studio: Studio,
     readonly look: number,
@@ -101,7 +94,7 @@ export class EmployeeFigure {
     this.torso.rotation.x = -0.03 * midway + 0.018 * this.typing
     this.head.rotation.set(
       0.04 + f * 0.077 + this.typing * (0.047 + 0.022 * Math.sin(8 * t)),
-      0.084 * Math.sin(t * 1.04) + (this.look === 2 && this.seat !== 0 ? 0.05 : this.gaze) * f,
+      0.084 * Math.sin(t * 1.04) + this.gaze * f,
       0.034 * Math.sin(t * 1.89),
     )
     for (const l of this.limbs) {

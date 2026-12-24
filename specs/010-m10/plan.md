@@ -10,6 +10,8 @@
 
 ## 数据与接口
 
+[三维布置](../../frontend/app/views/LayoutPage.tsx)提供南区空地入口。[平面建造](../../frontend/modules/office/views/Builder.tsx)在尚未扩建时允许一次应用两间工作室。沿用现有布局校验与撤销栈，整个方案一次提交。工位、绿植、落地灯、软墩、沙发和书柜按物件编号、位置和旋转创建实例。拖动只预览，提交后使用更新后的布局计算路线。招聘复用现有空位或自动补位逻辑，不向存档写入模型、动画或镜头。见[跨视图与七人场景测试](../../tests/showroom.test.mjs)。
+
 [layout.ts](../../shared/domain/office/layout.ts) 用 `Layout` 保存扩建状态、房间与隔断。`Snapshot` 同时包含家具和布局，`footprint`、`seatPoint` 根据朝向计算占地与座位。`updatePart` 返回候选快照，原布局保留至校验通过。
 
 ## 关键流程与设计取舍

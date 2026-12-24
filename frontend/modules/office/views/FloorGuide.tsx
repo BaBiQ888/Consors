@@ -44,12 +44,12 @@ export function FloorGuide({
   expand,
   floors,
   inStudio,
-  switchStudio,
+  expanded,
   demoPhase,
   rehearse,
 }: {
   inStudio: boolean
-  switchStudio: () => void
+  expanded: boolean
   demoPhase: string
   rehearse: () => void
   room: Room
@@ -87,6 +87,7 @@ export function FloorGuide({
     }
   }, [open])
   const area = areas.find((a) => a.id === areaId)
+  const zone = areaId === '@main' ? '主办公区' : areaId === '@south' ? '南区' : ''
   const Icon = room === 'all' ? FloorMap : icons[room]
   return (
     <div className="floor-guide" ref={ref}>
@@ -99,19 +100,8 @@ export function FloorGuide({
           onClick={() => toggle(!open)}
         >
           <Icon size={16} />
-          <span>{area?.name ?? (room === 'all' ? '楼层导览' : rooms[room].name)}</span>
+          <span>{area?.name ?? (zone || (room === 'all' ? '楼层导览' : rooms[room].name))}</span>
           <ChevronDown size={14} />
-        </button>
-        <button
-          type="button"
-          aria-pressed={inStudio}
-          title="小满样板间 · 固定陈设，最多六人"
-          onClick={() => {
-            close()
-            switchStudio()
-          }}
-        >
-          {inStudio ? '返回办公室' : '小满样板间'}
         </button>
         {inStudio && (
           <button
@@ -127,7 +117,7 @@ export function FloorGuide({
             {demoPhase ? '停止演示 · ' + demoPhase : '动作演示'}
           </button>
         )}
-        {(area || room !== 'all') && (
+        {(area || room !== 'all' || areaId === '@south') && (
           <button
             aria-label="返回全层"
             title="返回全层"
@@ -155,25 +145,46 @@ export function FloorGuide({
               {live ? '回到会议' : '发起选题会'}
             </button>
           </div>
-          {inStudio && <small>小满样板间 · 座位按当前团队展示，布置时返回原办公室。</small>}
           <div className="room-grid">
+            {inStudio && (
+              <button
+                type="button"
+                aria-pressed={areaId === '@main'}
+                onClick={() => {
+                  view('all', '@main')
+                  close()
+                }}
+              >
+                <LayoutGrid size={16} />
+                主办公区
+              </button>
+            )}
+            {inStudio && expanded && (
+              <button
+                type="button"
+                aria-pressed={areaId === '@south'}
+                onClick={() => {
+                  view('all', '@south')
+                  close()
+                }}
+              >
+                <LayoutGrid size={16} />
+                南区
+              </button>
+            )}
             {(Object.keys(rooms) as Room[]).map((key) => {
               const Item = icons[key]
               return (
                 <button
                   key={key}
-                  aria-pressed={!area && room === key}
+                  aria-pressed={!areaId && room === key}
                   onClick={() => {
                     view(key)
                     close()
                   }}
                 >
                   <Item size={16} />
-                  {inStudio && key === 'wash'
-                    ? '水槽'
-                    : inStudio && key === 'lounge'
-                      ? '休息区'
-                      : rooms[key].name}
+                  {rooms[key].name}
                 </button>
               )
             })}

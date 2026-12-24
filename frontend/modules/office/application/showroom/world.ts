@@ -1,306 +1,171 @@
 import * as T from 'three'
-import { meeting } from '../../../../../shared/domain/collaboration/project'
-import { visits, type Room, type Visit } from '../../../../../shared/domain/office/rooms'
-import type { EventHooks, office, WorldState } from '../office'
-import { speech } from '../life'
-import { shade, freeShadows } from '../shade'
-import { deskSignal } from '../studio'
-import { loadStudio } from './geometry'
-import { StudioMotion } from './motion'
-import { seats, shots, platform } from './routes'
+import type { Item } from '../../../../../shared/domain/office/model'
+import { box, flatten, group } from '../../../../demos/fixtures'
+import { washroom } from '../wing'
+import { shade } from '../shade'
+import { furnishing } from '../art'
+import type { Studio } from './geometry'
+import { meetingSeats } from './routes'
 
-const clamp = T.MathUtils.clamp
-const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
-const rad = T.MathUtils.degToRad
-const visitsOnBreak: Visit[] = ['dog', 'coffee', 'chat', 'read', 'cat', 'files']
-
-export function showroom(
-  canvas: HTMLCanvasElement,
-  overlay: HTMLElement,
-  hooks: EventHooks,
-  preview: (phase: string) => void,
-): ReturnType<typeof office> | undefined {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true })
-  if (!gl) return
-  const studio = loadStudio()
-  const { scene } = studio
-  const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(Math.max(1.25, window.devicePixelRatio || 1), 1.65))
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
-  renderer.toneMapping = T.AgXToneMapping
-  renderer.toneMappingExposure = 1.35
-  renderer.setClearColor(0, 0)
-  const camera = new T.OrthographicCamera(-9, 9, 8, -8, 0.1, 90)
-  const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  let state: WorldState
-  let time = 0,
-    prev = 0,
-    raf = 0,
-    idle = 15,
-    turn = 0,
-    phase = ''
-  const motion = new StudioMotion(studio, hooks.activity, (text) => {
-    if (phase !== text) preview(text)
-    phase = text
-  })
-  const chairs = seats.map((at) => {
-    const chair = studio.part('chair' + at.chair)
-    chair.rotation.y = at.face
-    scene.add(chair)
-    shade(scene, at.x, at.z, 1.32, 1.45, platform(at) + 0.012)
-    return chair
-  })
-  const furniture = new T.Group()
-  scene.add(furniture)
-  shade(furniture, 2.66, -0.37, 2.23, 2.08)
-  shade(furniture, 10.29, -4.65, 1.65, 1.52, 0.078)
-  shade(furniture, 5.75, -3.46, 6.23, 3.42)
-  shade(furniture, 9.51, -6.56, 4.52, 1.89)
-  shade(furniture, 9, -3.91, 1.43, 1.41, 0.063)
-  shade(furniture, 3.33, -8.16, 3.79, 2.17, 0.187)
-  shade(furniture, 3.33, -8.16, 4.72, 2.87, 0.183)
-  shade(furniture, 2.55, -0.33, 2.54, 1.74)
-  shade(furniture, 7.71, -1.17, 3.91, 1.21)
-  shade(furniture, 0.69, -2.56, 1.92, 6.83)
-
-  const pets = [studio.cat, studio.dog]
-  const petLocations = [v(3.87, 2.18, -5.21), v(8.97, 1.45, -3.91)]
-  const happy = [0, 0]
-  let showPath = false
-  let width = 1,
-    height = 1,
-    panX = 0,
-    panY = 0,
-    zoom = 1,
-    azimuth = 0,
-    room: Room = 'all'
-  function frame() {
-    const [x, y, z, w, h, angle, tilt] = showPath
-      ? [4.22, 3.034, 1.395, 9.25, 6.24, 42, 24]
-      : shots[room]
-    const a = rad(angle + azimuth),
-      e = rad(tilt)
-    const focus = v(x, z, -y)
-    camera.position
-      .set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e))
-      .multiplyScalar(26)
-      .add(focus)
-    camera.lookAt(focus)
-    const unit = Math.min(width / w, height / h) * zoom
-    panX = clamp(panX, -width * 0.62 * zoom, width * 0.62 * zoom)
-    panY = clamp(panY, -height * 0.62 * zoom, height * 0.62 * zoom)
-    camera.left = (-width / 2 - panX) / unit
-    camera.right = (width / 2 - panX) / unit
-    camera.top = (height / 2 + panY) / unit
-    camera.bottom = (-height / 2 + panY) / unit
-    camera.near = room === 'meeting' && !azimuth ? 24.645 : 0.1
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
+// The placement origin is the centre of the editable footprint. The seat is
+// 61 cm behind it in the same local space used by offset() and seatPoint().
+function assemble(studio: Studio, parent: T.Object3D) {
+  return (name: string, x: number, z: number, y = 0, angle = 0, size = 1) => {
+    const part = studio.part(name)
+    part.position.set(x, y, z)
+    part.rotation.y = angle
+    part.scale.setScalar(size)
+    parent.add(part)
+    return part
   }
-  function size() {
-    const rect = canvas.getBoundingClientRect()
-    width = Math.max(1, rect.width)
-    height = Math.max(1, rect.height)
-    renderer.setSize(width, height, false)
-    frame()
-  }
-  const resize = new ResizeObserver(size)
-  resize.observe(canvas)
-  size()
-  function view(key: Room) {
-    showPath = false
-    room = key
-    zoom = 1
-    panX = panY = azimuth = 0
-    frame()
-    hooks.room?.(key, '')
-    hooks.zoom(zoom)
-  }
-  function control(op: string) {
-    if (op === 'reset') return view('all')
-    if (op === 'preview') {
-      const starting = !phase
-      const error = motion.rehearse(state.c)
-      if (error) hooks.message(error)
-      else if (starting) {
-        view('all')
-        showPath = true
-        frame()
-      }
-      idle = time + 25
-      return
-    }
-    if (op === 'rotate') azimuth = azimuth === 0 ? 21 : azimuth > 0 ? -27 : 0
-    if (op === 'plus' || op === 'minus')
-      zoom = clamp(zoom * (op === 'plus' ? 1.16 : 1 / 1.16), 0.63, 3.24)
-    frame()
-    hooks.zoom(zoom)
-  }
-  function wheel(e: WheelEvent) {
-    e.preventDefault()
-    const rect = canvas.getBoundingClientRect()
-    const old = zoom
-    zoom = clamp(old * Math.exp(-e.deltaY * 0.00175), 0.63, 3.24)
-    panX += (e.clientX - rect.left - width / 2 - panX) * (1 - zoom / old)
-    panY += (e.clientY - rect.top - height / 2 - panY) * (1 - zoom / old)
-    frame()
-    hooks.zoom(zoom)
-  }
-  function visit(kind: Visit, report?: string) {
-    if (phase) control('preview')
-    const result = motion.visit(state.c, kind, '', report)
-    if (result.error) return hooks.message(result.error)
-    idle = time + 19
-    view(visits[kind].room)
-    if (!report) hooks.message(result.names + ' · ' + visits[kind].action)
-  }
-  function play(id: string) {
-    const i = Number(id)
-    happy[i] = time + 1.8
-    hooks.message(i ? '豆包在等你扔球' : '橘子在午睡')
-  }
-  const ray = new T.Raycaster()
-  const point = new T.Vector2()
-  function hit(e: Pick<PointerEvent, 'clientX' | 'clientY'>) {
-    const rect = canvas.getBoundingClientRect()
-    point.set(((e.clientX - rect.left) / width) * 2 - 1, 1 - ((e.clientY - rect.top) / height) * 2)
-    ray.setFromCamera(point, camera)
-    const people = [...motion.actors]
-    const top = ray.intersectObjects([...people.map(([, a]) => a.root), ...pets], true)[0]
-    if (!top) return
-    let node = top.object
-    while (node.parent && node.parent !== scene) node = node.parent
-    const staff = people.find(([, a]) => a.root === node)
-    if (staff) return { kind: 'staff', id: staff[0] }
-    return { kind: 'pet', id: node === pets[0] ? '0' : '1' }
-  }
-  let drag: { id: number; x: number; y: number; px: number; py: number; pet?: string } | undefined
-  function down(e: PointerEvent) {
-    if (e.button !== 0 || drag) return
-    const picked = hit(e)
-    if (picked?.kind === 'staff') {
-      if (hooks.beginStaff) hooks.beginStaff(e, picked.id)
-      else hooks.pick({ kind: 'staff', id: picked.id })
-      return
-    }
-    canvas.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: panX, py: panY, pet: picked?.id }
-  }
-  function move(e: PointerEvent) {
-    if (!drag) {
-      canvas.style.cursor = hit(e) ? 'pointer' : 'grab'
-      return
-    }
-    if (e.pointerId !== drag.id) return
-    panX = drag.px + e.clientX - drag.x
-    panY = drag.py + e.clientY - drag.y
-    canvas.style.cursor = 'grabbing'
-    frame()
-  }
-  function up(e: PointerEvent) {
-    if (drag?.id !== e.pointerId) return
-    if (
-      drag.pet &&
-      e.type === 'pointerup' &&
-      Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4
+}
+export function furniture(studio: Studio, item: Item) {
+  if (item.kind === 'stool') return furnishing(item)
+  const root = new T.Group()
+  const put = assemble(studio, root)
+  if (item.kind === 'desk') {
+    const style = Number(item.id.slice(1)) % 6
+    put('worktop', 0, 0.41).scale.set(0.602, 1, 0.735)
+    put('drawer', 0.862, 0.415)
+    put(
+      'display',
+      style % 2 ? -0.27 : -0.128,
+      0.747,
+      0.971,
+      Math.PI - (style % 2 ? 0.23 : 0.1),
+      0.94,
     )
-      play(drag.pet)
-    drag = undefined
-    canvas.style.cursor = 'grab'
+    put('keyboard', 0, 0.164, 0.976, Math.PI, 0.99)
+    put(style % 2 ? 'mug' : 'clayCup', 0.653, 0.072, 0.97, 1.36, 0.91)
+    put('paper', -0.838, 0.089, 0.976, 0.08, 0.76)
+    put(style % 2 ? 'succulent' : 'reading', -0.99, 0.722, 0.97, 0, style % 2 ? 0.485 : 1.19)
+    put(style % 2 ? 'reading' : 'succulent', 0.94, 0.723, 0.97, Math.PI, style % 2 ? 1.2 : 0.51)
+    const chair = put('chair' + style, 0, -0.61)
+    chair.name = 'swivel'
+    shade(root, 0, 0.35, 3.61, 1.94)
+    shade(root, 0.89, 0.462, 1.55, 1.45)
+    shade(root, 0, -0.61, 1.39, 1.41)
+  } else {
+    const dims = {
+      plant: [1.1, 1.24, 1.1],
+      lamp: [1, 1, 1],
+      sofa: [0.64, 0.82, 0.72],
+      shelf: [0.738, 1, 0.76],
+    }[item.kind]
+    put(item.kind, 0, 0).scale.set(dims[0], dims[1], dims[2])
+    shade(
+      root,
+      0,
+      0,
+      item.kind === 'sofa' ? 3.4 : item.kind === 'shelf' ? 2.31 : 1.57,
+      item.kind === 'sofa' ? 1.75 : 1.38,
+    )
   }
-  canvas.addEventListener('wheel', wheel, { passive: false })
-  canvas.addEventListener('pointerdown', down)
-  canvas.addEventListener('pointermove', move)
-  canvas.addEventListener('pointerup', up)
-  canvas.addEventListener('pointercancel', up)
+  return root
+}
 
-  function update(next: WorldState) {
-    state = next
-    studio.illuminate(next.period ?? 'day')
-    motion.sync(next.c)
-    for (const a of motion.actors.values()) {
-      if (!a.root.userData.shadow) {
-        shade(a.root, 0, 0, 1.34, 1.25)
-        a.root.userData.shadow = true
-      }
-    }
+// Repeat the Blender plinth and boards only for actual floor area. The shell
+// and fixtures occupy the permanent rectangles used by the shared planner.
+function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, d: number) {
+  const put = assemble(studio, parent)
+  for (const name of ['base', 'floor']) {
+    const m = put(name, x, z + (d * 11) / (11 + 44 / 37))
+    m.scale.set(w / 11.6, 1, d / (11 + 44 / 37))
   }
-  function label(key: string, p: T.Vector3, offset = 0, hide = false) {
-    const el = overlay.querySelector<HTMLElement>('[data-pin="' + key + '"]')
-    if (!el) return
-    const xy = p.clone()
-    xy.y += offset
-    xy.project(camera)
-    el.hidden = hide || xy.z < -1 || xy.z > 1
-    if (!el.hidden) {
-      el.style.left = ((1 + xy.x) * width) / 2 + 'px'
-      el.style.top = ((1 - xy.y) * height) / 2 + 'px'
-    }
-    return el
+}
+
+export function interior(studio: Studio) {
+  const root = new T.Group()
+  const put = assemble(studio, root)
+  slab(studio, root, -7, -5.5, 14, 11)
+  const wing = group(root)
+  slab(studio, wing, 7, -5.5, 6, 11)
+  wing.visible = false
+  const south = group(root)
+  slab(studio, south, -7, 5.5, 14, 6)
+  south.visible = false
+  put('windows', -7, 5.5)
+  put('sky', -7, 5.5)
+  put('wall', -7, 5.5).scale.x = 14 / 11
+  assemble(studio, wing)('wall', 7, 5.5).scale.x = 6 / 11
+
+  for (const name of ['meeting', 'glass']) put(name, -7.56, 1.74).scale.set(0.98, 0.864, 0.65)
+  put('conference', -4.13, -3.78, 0.146).scale.set(1.121, 1, 0.756)
+  put('board', -4.05, -5.25, 2.12)
+  put('fern', -6.27, -4.69, 0.15, 0, 1.12)
+  put('palm', -6.33, -2.98, 0.15, 0, 0.85)
+  for (const [n, seat] of meetingSeats.entries()) {
+    put('chair' + (n + 1), seat.x, seat.z, 0.145, seat.face)
+    shade(root, seat.x, seat.z, 1.33, 1.18, 0.16)
   }
-  function tick(now: number) {
-    raf = requestAnimationFrame(tick)
-    if (!state || document.hidden || now - prev < 30) return
-    const dt = Math.min(0.1, (now - prev) / 1000)
-    time += dt
-    prev = now
-    const c = state.c
-    if (time >= idle && !phase && !still) {
-      motion.visit(c, visitsOnBreak[turn++ % visitsOnBreak.length], state.focus)
-      idle = time + 21
-    }
-    motion.step(c, time, dt, still)
-    const people = [...motion.actors]
-    const live = c.projects?.find(meeting)
-    for (const [i, chair] of chairs.entries()) {
-      const occupant = people.find(([, a]) => a.seat === i)?.[1]
-      const at = seats[i]
-      chair.visible = i !== 6 || !!live
-      const slide = (1 - (occupant?.posture ?? 1)) * 0.41
-      chair.position.set(
-        at.x - Math.sin(at.face) * slide,
-        platform(at),
-        at.z - Math.cos(at.face) * slide,
-      )
-    }
-    for (const [id, a] of people) {
-      const p = a.root.position
-      label('e' + id, p, 2.62 + 0.34 * (1 - a.posture), a.activity === '开会中' && a.seated)
-      if (deskSignal(c, id)) label('mail' + id, v(p.x + 0.86, p.y + 2.27, p.z))
-    }
-    const report = people.find(([, a]) => a.trip?.kind === 'brief')?.[1].trip
-    const text = report && speech(report, c, time)
-    const speaker = text && motion.actors.get(text.speaker)
-    const bubble = label('smalltalk', speaker?.root.position ?? v(0, 0, 0), 2.77, !speaker)
-    if (text && bubble && bubble.textContent !== text.line) bubble.textContent = text.line
-    label('archive', v(7.75, 1.64, -1.17))
-    label('meeting', v(3.33, 3.6, -8.31))
-    for (const i of [0, 1]) label('pet' + i, petLocations[i], 0, happy[i] <= time)
-    renderer.render(scene, camera)
+  shade(root, -4.12, -3.8, 4.9, 2.37, 0.156)
+
+  put('pantry', 1.27, -4.894)
+  put('fridge', 3.964, -4.912)
+  put('plant', -0.958, -4.89, 0, 0, 1.27)
+  put('books', 5.534, -5.02)
+  put('palm', 6.665, -4.88)
+  put('shelf', 6.078, -2.904, 0, Math.PI / 2, 0.96)
+  put('plant', 6.381, -3.626, 0, 0, 0.82)
+  put('print', 4.046, -5.345, 3.507, 0, 0.582)
+  put('plant', 6.231, -0.927, 0, 0, 1.36)
+  put('palm', 6.413, 3.568, 0, 0, 1.44)
+  put('lamp', 6.089, 3.957)
+  // Reading nook and pets occupy the left and front edges of the build grid.
+  put('library', -6.46, -0.57, 0, Math.PI / 2)
+  put('plant', -6.351, 0.568, 0, 0, 1.15)
+  put('palm', -5.67, -1.114, 0, 0, 0.85)
+  put('sofa', -6.074, 2.379, 0, Math.PI / 2, 0.964)
+  put('lamp', -6.389, 4.41)
+  put('fern', -5.811, 4.79, 0, 0, 1.12)
+  put('rug', -5.18, 2.362, 0, 0, 0.927)
+  put('teaTable', -4.437, 2.218, 0.049, 0, 0.942)
+  put('rug', 4.46, 3.153, 0, 0, 0.88)
+  put('ball', 4.895, 3.642, 0.21)
+  shade(root, -6.06, 2.339, 2.26, 4.487, 0.063)
+  shade(root, -4.44, 2.23, 1.8, 1.47, 0.068)
+  shade(root, 1.45, -4.907, 7.2, 1.95)
+  shade(root, 6.34, -2.1, 1.72, 3.85)
+
+  const east = assemble(studio, wing)
+  east('books', 7.982, -5.04)
+  east('library', 12.194, -5.077)
+  east('print', 10.03, -5.321, 2.554, 0, 1.342)
+  east('fern', 7.865, -3.946, 0, 0, 1.3)
+  east('executive', 10.333, -4.033, 0.045, 0, 1.14)
+  east('chair0', 10.33, -4.053, 0.048)
+  east('rug', 10.313, -3.195).scale.set(1.311, 0.78, 0.93)
+  shade(wing, 10.31, -3.334, 4, 2.43, 0.066)
+  const fittings = group(wing)
+  const glow = group(fittings)
+  washroom(fittings, glow)
+  for (const [z, d] of [
+    [-2.7, 5.6],
+    [4, 3],
+  ]) {
+    box(fittings, '#526858', 7, 0.439, z, 0.15, 0.88, d)
+    box(fittings, '#E1A36B', 7, 0.92, z, 0.21, 0.086, d, 0.018)
   }
-  raf = requestAnimationFrame(tick)
-  return {
-    update,
-    view,
-    control,
-    visit,
-    play,
-    staffAt(event) {
-      const selected = hit(event)
-      return selected?.kind === 'staff' ? selected.id : ''
-    },
-    dispose() {
-      cancelAnimationFrame(raf)
-      resize.disconnect()
-      canvas.removeEventListener('wheel', wheel)
-      canvas.removeEventListener('pointerdown', down)
-      canvas.removeEventListener('pointermove', move)
-      canvas.removeEventListener('pointerup', up)
-      canvas.removeEventListener('pointercancel', up)
-      studio.dispose()
-      freeShadows()
-      renderer.dispose()
-    },
+  for (const z of [0.06, 2.54]) box(fittings, '#805735', 7, 1.33, z, 0.19, 2.66, 0.18, 0.026)
+  box(fittings, '#E1AC71', 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
+  flatten(fittings)
+  studio.scene.add(root)
+  return { root, south, wing }
+}
+
+export function companionModel(studio: Studio, dog: boolean) {
+  const root = new T.Group()
+  const body = studio.part(dog ? 'dog' : 'cat')
+  body.scale.setScalar(dog ? 1.06 : 0.987)
+  root.add(body)
+  const y = dog ? -0.035 : -0.025
+  shade(root, 0, 0, 1.56, 1.25, -0.015)
+  function pose(t: number, happy: boolean, moving: boolean, resting: boolean) {
+    body.position.y =
+      y +
+      (happy ? 0.135 * Math.abs(Math.sin(t * 7)) : moving ? 0.044 * Math.abs(Math.sin(t * 10)) : 0)
+    body.rotation.z = happy ? 0.106 * Math.sin(9 * t) : moving ? 0.059 * Math.sin(t * 10) : 0
+    body.rotation.x = resting ? 0.022 * Math.cos(t * 2) : 0
   }
+  return { root, pose }
 }
