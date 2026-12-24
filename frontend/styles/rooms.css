@@ -113,3 +113,43 @@
     max-height: calc(100dvh - 118px);
   }
 }
+
+.floor-switch .preview-motion {
+  background: #2e5b43;
+  color: #fffaf1;
+}
+.floor-switch .preview-motion:hover {
+  background: #20452e;
+}
+@media (min-width: 801px) {
+  .world.showroom {
+    top: 0;
+    bottom: 0;
+    left: 0;
+  }
+}
+@media (max-width: 800px) {
+  /* Leave the existing bottom inset tied to the height of the work panel. */
+  .world.showroom {
+    top: 102px;
+    left: 26px;
+  }
+}
+.showroom canvas {
+  filter: saturate(1.185) contrast(1.135) brightness(1.04) drop-shadow(0 13px 14px #61422123);
+}
+.showroom .mail-hit {
+  background: #fff5dc;
+  border: 2px solid #c48a3d;
+  color: #8d4d18;
+  box-shadow: 0 2px 6px #60321024;
+}
+@media (max-width: 570px) {
+  .floor-switch {
+    max-width: calc(100vw - 20px);
+    flex-wrap: wrap;
+  }
+  .floor-switch button {
+    padding: 0 7px;
+  }
+}

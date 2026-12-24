@@ -21,6 +21,7 @@ export function startVisit(
   turn: number,
   skip: string,
   report?: string,
+  navigation?: { spots: Point[]; path: (from: Point, to: Point) => Point[] },
 ) {
   const task = report && reportTask(c, report)
   if (report && (!task || kind !== 'brief')) return { error: '这份汇报已处理' }
@@ -46,10 +47,11 @@ export function startVisit(
   const queue = people.slice(turn % people.length).concat(people.slice(0, turn % people.length))
   if (host) queue.unshift(host)
   const plans = []
-  for (const spot of v.spots) {
+  for (const spot of navigation?.spots ?? v.spots) {
     let path: Point[] = []
     const index = queue.findIndex((e) => {
-      path = route(c.items, actors.get(e.id)!.root.position, spot, false, c.layout)
+      const from = actors.get(e.id)!.root.position
+      path = navigation ? navigation.path(from, spot) : route(c.items, from, spot, false, c.layout)
       return path.length > 0 && distance(path.at(-1)!, spot) < 0.32
     })
     if (index < 0) return { error: '通道被挡住了，请在布置模式下移开家具' }

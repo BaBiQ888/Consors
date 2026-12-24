@@ -227,6 +227,8 @@ for (const [path, pattern] of [
 // New reference files require an explicit review before entering source archives.
 for (const file of [
   'docs/assets/office-concept.png',
+  'docs/assets/little-sun.blend',
+  'scripts/export-showroom.py',
   'docs/assets/office-m1.png',
   'docs/assets/office-m10.png',
   'docs/assets/office-m24.png',

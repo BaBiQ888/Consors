@@ -27,6 +27,9 @@ export function OfficeStage({
   go,
   hidden,
   inPlan,
+  inStudio,
+  switchStudio,
+  demoPhase,
   inspect,
   interaction,
   isBuild,
@@ -60,6 +63,9 @@ export function OfficeStage({
   | 'go'
   | 'hidden'
   | 'inPlan'
+  | 'inStudio'
+  | 'switchStudio'
+  | 'demoPhase'
   | 'inspect'
   | 'interaction'
   | 'isBuild'
@@ -114,7 +120,11 @@ export function OfficeStage({
         <FloorGuide
           key={c.id}
           room={cameraRoom}
-          areas={c.layout?.areas ?? []}
+          areas={inStudio ? [] : (c.layout?.areas ?? [])}
+          inStudio={inStudio}
+          switchStudio={switchStudio}
+          demoPhase={demoPhase}
+          rehearse={() => world.current?.control('preview')}
           areaId={areaId}
           view={(key, id) => world.current?.view(key, id)}
           visit={(kind) => world.current?.visit(kind)}
@@ -127,16 +137,18 @@ export function OfficeStage({
       <section
         onDrop={interaction.drop}
         onDragOver={interaction.drop}
-        className={inPlan ? 'world planning' : 'world'}
+        className={inStudio ? 'world showroom' : inPlan ? 'world planning' : 'world'}
         aria-label="三维办公室"
       >
         <canvas
+          key={inStudio ? 'studio' : 'floor'}
           ref={canvas}
           aria-label="拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作"
         />
         <div ref={board} className="plan-host" />
-        <div className="pins" ref={pins}>
+        <div className="pins" key={inStudio ? 'studio-pins' : 'floor-pins'} ref={pins}>
           {tags &&
+            !inStudio &&
             !isBuild &&
             c.layout?.areas.map((a) => (
               <button
@@ -168,7 +180,9 @@ export function OfficeStage({
                   aria-label={name}
                   title={name}
                   onClick={() => inspect(cue)}
-                />
+                >
+                  {inStudio && (cue.review ? <FileText size={17} /> : '!')}
+                </button>
               )
             })}
           {tags && !isBuild && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (
@@ -222,7 +236,17 @@ export function OfficeStage({
       </section>
       {!isBuild && !modal && !workspace && !showVersions && (
         <HeadActions
-          key={JSON.stringify([c.id, page, employee, hidden, tags, areaId, cameraRoom, zoom])}
+          key={JSON.stringify([
+            c.id,
+            page,
+            employee,
+            hidden,
+            tags,
+            inStudio,
+            areaId,
+            cameraRoom,
+            zoom,
+          ])}
           c={c}
           canvas={canvas}
           current={current}

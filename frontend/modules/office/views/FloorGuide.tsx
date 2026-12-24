@@ -14,7 +14,13 @@ import {
   Droplets,
   X,
 } from 'lucide-react'
-import { rooms, visits, activities, type Room, type Visit } from '../../../../shared/domain/office/rooms'
+import {
+  rooms,
+  visits,
+  activities,
+  type Room,
+  type Visit,
+} from '../../../../shared/domain/office/rooms'
 
 const icons = {
   all: LayoutGrid,
@@ -37,7 +43,15 @@ export function FloorGuide({
   live,
   expand,
   floors,
+  inStudio,
+  switchStudio,
+  demoPhase,
+  rehearse,
 }: {
+  inStudio: boolean
+  switchStudio: () => void
+  demoPhase: string
+  rehearse: () => void
   room: Room
   areas: Area[]
   areaId: string
@@ -88,6 +102,31 @@ export function FloorGuide({
           <span>{area?.name ?? (room === 'all' ? '楼层导览' : rooms[room].name)}</span>
           <ChevronDown size={14} />
         </button>
+        <button
+          type="button"
+          aria-pressed={inStudio}
+          title="小满样板间 · 固定陈设，最多六人"
+          onClick={() => {
+            close()
+            switchStudio()
+          }}
+        >
+          {inStudio ? '返回办公室' : '小满样板间'}
+        </button>
+        {inStudio && (
+          <button
+            type="button"
+            className="preview-motion"
+            title="只播放动作，不运行任务或调用模型"
+            onClick={() => {
+              close()
+              rehearse()
+            }}
+          >
+            <Footprints size={15} />
+            {demoPhase ? '停止演示 · ' + demoPhase : '动作演示'}
+          </button>
+        )}
         {(area || room !== 'all') && (
           <button
             aria-label="返回全层"
@@ -116,6 +155,7 @@ export function FloorGuide({
               {live ? '回到会议' : '发起选题会'}
             </button>
           </div>
+          {inStudio && <small>小满样板间 · 座位按当前团队展示，布置时返回原办公室。</small>}
           <div className="room-grid">
             {(Object.keys(rooms) as Room[]).map((key) => {
               const Item = icons[key]
@@ -129,7 +169,11 @@ export function FloorGuide({
                   }}
                 >
                   <Item size={16} />
-                  {rooms[key].name}
+                  {inStudio && key === 'wash'
+                    ? '水槽'
+                    : inStudio && key === 'lounge'
+                      ? '休息区'
+                      : rooms[key].name}
                 </button>
               )
             })}
