@@ -6,6 +6,10 @@
 
 [Consors Desktop](../M111.md)在 Apple Silicon Mac 上随包启动本机服务，关窗后可从程序坞恢复。原有网页、离线页和 Swift 版保留。[验证与限制](../acceptance/M111-M114.md)
 
+## 未发布 · 照片生成员工形象
+
+在招聘和员工档案中用[AI 捏脸](../guides/office.md#ai-捏脸)从单人照生成三维形象，支持对照、撤销和继续精调。两份本机模型随网页提供，照片无需离开设备。沿用精调存档和办公室动作。[验证和回退](../acceptance/office-photo.md)。
+
 ## 未发布 · 精细捏脸
 
 [精细捏脸](../guides/office.md#精细捏脸)支持直接拖动三维五官、输入数值、左右分开调节及对比原貌。员工头像、办公室、招聘与档案复用精调参数。旧档可直接打开。[验证和回退](../acceptance/office-face.md)

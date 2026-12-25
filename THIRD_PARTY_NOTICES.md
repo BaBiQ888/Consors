@@ -9,6 +9,7 @@ Consors 自有代码的项目级许可证尚未选定。此页记录随仓库和
 | React、React DOM、scheduler、Three.js、fflate、TypeBox | npm 包及固定版本见 [package-lock.json](package-lock.json) | 随使用这些依赖的构建物嵌入许可原文 |
 | PostgreSQL 客户端 | [node-postgres](https://github.com/brianc/node-postgres) 的 [pg 8.16.3](https://www.npmjs.com/package/pg/v/8.16.3)，MIT，未修改，npm 发行包解压 88,242 字节，不含依赖 | 按 [锁文件](package-lock.json) 安装，许可保留在各包内。仅 PostgreSQL 模式动态加载，不进入网页。升级后复验连接池、事务、数值和关停 |
 | 后端开发类型 | npm 官方源的 [@types/node 26.1.1](https://www.npmjs.com/package/@types/node/v/26.1.1) 与 [undici-types 8.3.0](https://www.npmjs.com/package/undici-types/v/8.3.0)，均为 MIT | 仅类型检查，解压分别为 2,445,010 与 118,441 字节。保留 npm 包内 LICENSE，锁文件固定来源和完整性。类型由 DefinitelyTyped 和 Undici 维护，版本高于最低 Node 运行版本，新增 API 须另核对 Node 22.13 兼容性。 |
+| 人脸定位和面部网格 | [@mediapipe/face_mesh 0.4.1633559619](https://www.npmjs.com/package/@mediapipe/face_mesh/v/0.4.1633559619) 中两个未修改的 TFLite 文件，共 1,470,928 字节 | [来源和摘要](vendor/mediapipe/README.md)、[Apache 2.0](vendor/mediapipe/LICENSE)、[声明](vendor/mediapipe/NOTICE)，网页内嵌模型及声明 |
 | Lucide React 图标 | npm 包 lucide-react，含 Feather 来源部分 | 网页内嵌该包的完整许可声明 |
 
 ## Mac 桌面试用版

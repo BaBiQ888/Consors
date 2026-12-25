@@ -1,8 +1,13 @@
+import { photoModels } from './photo-models.mjs'
 import { uiLicenses } from './build-meta.mjs'
 import { build } from 'esbuild'
 import { readFile, writeFile } from 'node:fs/promises'
 const desktop = process.argv.includes('--desktop')
-const licenses = await uiLicenses()
+const licenses = [
+  ...(await uiLicenses()),
+  await readFile('vendor/mediapipe/NOTICE', 'utf8'),
+  await readFile('vendor/mediapipe/LICENSE', 'utf8'),
+]
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid package version')
 // Embed the local extractors so a file URL also runs without a server or CDN.
@@ -21,6 +26,17 @@ const worker64 = (
     treeShaking: true,
   })
 ).outputFiles[0].text
+const photoWorker = (
+  await build({
+    entryPoints: ['frontend/modules/office/application/photo/worker.ts'],
+    bundle: true,
+    write: false,
+    minify: true,
+    format: 'iife',
+    target: 'es2020',
+    define: { __FACE_MODELS__: JSON.stringify(await photoModels()) },
+  })
+).outputFiles[0].text
 const result = await build({
   entryPoints: [desktop ? 'desktop/web/start.ts' : 'frontend/app/main.tsx'],
   bundle: true,
@@ -29,7 +45,11 @@ const result = await build({
   format: 'iife',
   target: 'es2020',
   legalComments: 'inline',
-  define: { 'process.env.NODE_ENV': '"production"', __CONSORS_64__: JSON.stringify(worker64) },
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    __CONSORS_64__: JSON.stringify(worker64),
+    __CONSORS_PHOTO__: JSON.stringify(photoWorker),
+  },
 })
 const styles = [
   'frontend/styles/style.css',
@@ -109,6 +129,7 @@ const styles = [
   'frontend/styles/research.css',
   'frontend/styles/company-surface.css',
   'frontend/modules/office/styles/appearance.css',
+  'frontend/modules/office/styles/photo.css',
 ]
 const css = (await Promise.all(styles.map((file) => readFile(file, 'utf8')))).join('\n')
 const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')

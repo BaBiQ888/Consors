@@ -1,4 +1,4 @@
-// Portable service and reproducible source snapshots. Keep runtime data, models,
+// Portable service and reproducible source snapshots. Keep runtime data, user models,
 // local configuration and all credentials out of both, even in a dirty checkout.
 import { readFile, readdir, writeFile, mkdir, lstat, link, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -238,6 +238,11 @@ for (const [path, pattern] of [
   await collect(path, pattern, ['frontend', 'shared'].includes(path))
 // New reference files require an explicit review before entering source archives.
 for (const file of [
+  'vendor/mediapipe/LICENSE',
+  'vendor/mediapipe/NOTICE',
+  'vendor/mediapipe/README.md',
+  'vendor/mediapipe/face_detection_short_range.tflite',
+  'vendor/mediapipe/face_landmark.tflite',
   'docs/assets/office-concept.png',
   'docs/assets/little-sun.blend',
   'scripts/export-showroom.py',

@@ -40,6 +40,8 @@
 
 [拾取](../../frontend/modules/office/application/showroom/facePicking.ts)投影当前头部的部位中心与两个移动方向。指针按下时固定投影，拖动期间暂停动作，松开后恢复先前的播放状态。正面与斜前方支持直接拖动，背面、全身和双指手势保留镜头操作。[头像](../../frontend/modules/office/views/Portrait.tsx)与三维共享局部比例与偏移。详见[实测与边界](../../docs/acceptance/office-face.md)。
 
+[图像入口](../../frontend/modules/office/application/photo/image.ts)在创建位图前检查格式和大小，按照片方向解码，最长边收至 1024 像素。单次 Worker 使用[固定模型](../../vendor/mediapipe/README.md)完成 128 像素人脸检测和 192 像素局部网格推理。按眼线矫正旋转，过滤多人和低置信结果。[参数映射](../../frontend/modules/office/application/photo/fit.ts)以面宽和面高归一化，减弱左右偏差并限制调整幅度。肤色、瞳色和发色取自局部采样，头发长度和刘海为近似。仅返回外观参数。渲染、动画、头像及预览与手动捏脸共用路径。资源变更须重跑[照片验收](../../docs/acceptance/office-photo.md)。
+
 ## 异常与验证
 
 人数不足或第二个站位被挡时保留原活动。[rooms.test.mjs](../../tests/rooms.test.mjs) 检查往返路线、等待、中断和宠物回应。[interface.test.mjs](../../tests/interface.test.mjs) 验证相机投影和布置复位，显卡渲染效果仍需实机核对。

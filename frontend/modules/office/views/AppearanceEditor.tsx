@@ -5,6 +5,7 @@ import {
   SlidersHorizontal,
   ChevronRight,
   Dices,
+  Sparkles,
   Glasses,
   Palette,
   Redo2,
@@ -26,6 +27,7 @@ import {
 } from '../../../../shared/domain/office/appearance'
 import { AppearanceStage } from './AppearanceStage'
 import { FaceControls, useFaceControls } from './FaceControls'
+import { PhotoPanel, usePhotoFit } from './PhotoPanel'
 import { Portrait } from './Portrait'
 
 const tabs = [
@@ -134,6 +136,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
     at: 0,
   })
   const value = history[index]
+  const photo = usePhotoFit(value)
   const fine = useFaceControls(value, initial, change)
   function change(patch: Partial<Appearance>, key = '') {
     fine.showOriginal(false)
@@ -162,6 +165,12 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
     el.showModal()
     return () => el.close()
   }, [])
+  // Switching panels can remove the focused button. Keep Escape inside
+  // the modal instead of letting it trigger the office keyboard shortcuts.
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    if (document.activeElement === document.body) el.focus()
+  }, [photo.active, photo.selection, fine.active])
   function options(key: Selection, title: string, icons = false) {
     return (
       <section>
@@ -254,13 +263,31 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       </section>
     )
   }
+  function tunePhoto() {
+    if (!photo.draft) return
+    change({ ...photo.draft, sculpt: photo.draft.sculpt })
+    photo.reset(false)
+    fine.enable(true)
+  }
   const enter = (
-    <button className="sculpt-enter" aria-label="精细捏脸" onClick={() => fine.enable(true)}>
-      <SlidersHorizontal />
-      <strong>精细捏脸</strong>
-      <span>大小、位置与形状</span>
-      <ChevronRight />
-    </button>
+    <div className="face-entry">
+      <button
+        className="sculpt-enter photo-enter"
+        aria-label="AI 捏脸"
+        onClick={() => photo.reset(true)}
+      >
+        <Sparkles />
+        <strong>AI 捏脸</strong>
+        <span>照片生成</span>
+        <ChevronRight />
+      </button>
+      <button className="sculpt-enter" aria-label="精细捏脸" onClick={() => fine.enable(true)}>
+        <SlidersHorizontal />
+        <strong>精细捏脸</strong>
+        <span>手动调整</span>
+        <ChevronRight />
+      </button>
+    </div>
   )
   return createPortal(
     <dialog
@@ -271,7 +298,8 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       onCancel={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        cancel()
+        if (photo.active) photo.reset(false)
+        else cancel()
       }}
     >
       <div className="fitting-header">
@@ -279,32 +307,43 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
           <Palette size={21} />
           自定义形象
         </h2>
-        <button
-          aria-label="换一套"
-          onClick={() => change(shuffle(value))}
-          title="随机搭配发型、配饰和穿搭"
-        >
-          <Dices />
-          换一套
-        </button>
-        <button aria-label="撤销" title="撤销" disabled={index === 0} onClick={() => step(-1)}>
-          <Undo2 />
-        </button>
-        <button
-          aria-label="重做"
-          title="重做"
-          disabled={index === history.length - 1}
-          onClick={() => step(1)}
-        >
-          <Redo2 />
-        </button>
+        {!photo.active && (
+          <>
+            <button
+              aria-label="换一套"
+              onClick={() => change(shuffle(value))}
+              title="随机搭配发型、配饰和穿搭"
+            >
+              <Dices />
+              换一套
+            </button>
+            <button aria-label="撤销" title="撤销" disabled={index === 0} onClick={() => step(-1)}>
+              <Undo2 />
+            </button>
+            <button
+              aria-label="重做"
+              title="重做"
+              disabled={index === history.length - 1}
+              onClick={() => step(1)}
+            >
+              <Redo2 />
+            </button>
+          </>
+        )}
         <button aria-label="关闭外观编辑器" onClick={cancel}>
           <X />
         </button>
       </div>
       <div className="fitting-body">
-        <AppearanceStage value={fine.shown} look={look} fine={fine} />
-        {fine.active ? (
+        <AppearanceStage
+          value={!photo.compare && photo.draft ? photo.draft : fine.shown}
+          look={look}
+          fine={fine}
+          photo={photo.active}
+        />
+        {photo.active ? (
+          <PhotoPanel state={photo} />
+        ) : fine.active ? (
           <FaceControls state={fine} />
         ) : (
           <div className="fitting-settings">
@@ -371,17 +410,41 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
         )}
       </div>
       <div className="fitting-footer">
-        <button disabled={!index} onClick={() => change(initial)}>
-          还原初始形象
-        </button>
-        <small>{name ? '正在编辑 ' + name : '应用后，记得提交员工表单'}</small>
-        <button className="secondary" onClick={cancel}>
-          取消
-        </button>
-        <button className="primary" onClick={() => apply(value)}>
-          <Check />
-          {name ? '保存形象' : '应用形象'}
-        </button>
+        {photo.active ? (
+          <>
+            <button onClick={() => photo.reset(false)}>取消生成</button>
+            <button
+              className="secondary"
+              disabled={!photo.draft || photo.compare}
+              onClick={tunePhoto}
+            >
+              <SlidersHorizontal />
+              采用并精调
+            </button>
+            <button
+              className="primary"
+              disabled={!photo.draft || photo.compare}
+              onClick={() => photo.draft && apply(photo.draft)}
+            >
+              <Check />
+              {name ? '保存形象' : '应用形象'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button disabled={!index} onClick={() => change(initial)}>
+              还原初始形象
+            </button>
+            <small>{name ? '正在编辑 ' + name : '应用后，记得提交员工表单'}</small>
+            <button className="secondary" onClick={cancel}>
+              取消
+            </button>
+            <button className="primary" onClick={() => apply(value)}>
+              <Check />
+              {name ? '保存形象' : '应用形象'}
+            </button>
+          </>
+        )}
       </div>
     </dialog>,
     document.body,

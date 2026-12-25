@@ -1,3 +1,4 @@
 # Self-contained browser release, rebuilt from frontend and shared by scripts/build.mjs.
 Consors.html linguist-generated=true -diff
 vendor/playwright-core/** linguist-vendored=true -diff
+vendor/mediapipe/*.tflite linguist-vendored=true binary

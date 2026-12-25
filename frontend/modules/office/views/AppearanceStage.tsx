@@ -23,9 +23,11 @@ export function AppearanceStage({
   look,
   value,
   fine,
+  photo,
 }: {
   look: number
   value: Appearance
+  photo?: boolean
   fine: FaceControlsState
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -38,7 +40,7 @@ export function AppearanceStage({
   const [angle, rotate] = useState(startAngle)
   const [zoom, scale] = useState(1)
   const [flat, fallback] = useState(false)
-  const detail = fine.active
+  const detail = fine.active || !!photo
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ origin: Touch; move: (dx: number, dy: number) => void } | null>(null)
   const state = { look, value, action, paused: paused || dragging, angle, zoom, detail }
@@ -53,7 +55,7 @@ export function AppearanceStage({
     setDragging(false)
   }
   function pick(el: HTMLCanvasElement, x: number, y: number) {
-    if (!detail || fine.compare || zoom <= 1.45) return
+    if (!fine.active || fine.compare || zoom <= 1.45) return
     const rect = el.getBoundingClientRect()
     return renderer.current?.pick(x - rect.left, y - rect.top)
   }
@@ -140,7 +142,7 @@ export function AppearanceStage({
           p.set(e.pointerId, next)
         }}
       />
-      {detail && (
+      {fine.active && (
         <div className="sculpt-view">
           <button aria-pressed={fine.compare} onClick={() => fine.showOriginal(!fine.compare)}>
             <SplitSquareHorizontal />
@@ -165,7 +167,7 @@ export function AppearanceStage({
         <>
           <div className="fitting-guide">
             <MoveHorizontal size={16} />
-            {detail && zoom > 1.45 && !fine.compare
+            {fine.active && zoom > 1.45 && !fine.compare
               ? '拖动五官定位 · 拖动空白旋转'
               : '拖动旋转 · 滚轮或双指缩放'}
           </div>
