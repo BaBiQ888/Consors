@@ -48,14 +48,17 @@ function prices(a: Record<string,string>) {
   return value
 }
 const registry = (signal: AbortSignal) => modelConnections({ op: 'list' }, AbortSignal.any([signal, AbortSignal.timeout(12000)]))
-const models: BusinessModule = { id: 33, name: '模型中心', actions: {
-  routes: action('查询当前可选模型及报价，或按预计输入输出 Token 数估价及推荐。', 'input? output?', ({ ports }, a) => {
+const models: BusinessModule = { id: 33, name: '模型中心', scope: '模型连接、报价，routes 按输入输出词元数估算模型费用和推荐', actions: {
+  routes: action('查询模型路由及报价。估算费用并推荐时提供输入词元数 input 和输出词元数 output。microUSD 是百万分之一美元。没有单价不能估价，也不能宣称免费。', 'input? output?', ({ ports }, a) => {
     const routes = ports.routes ?? []
     if (!a.input && !a.output) return { observation: routes }
     const i = Number(a.input), o = Number(a.output)
     if (![i,o].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1e6) || !i && !o) throw Error('请核对预计输入与输出。')
-    return { observation: { best: economical(routes, i, o)?.alias, estimates: routes.map(route =>
-      ({ alias: route.alias, microUSD: quote(route, i, o) })) } }
+    const best = economical(routes, i, o)?.alias
+    return { observation: { input: i, output: o, best,
+      notice: best ? undefined : '当前路由缺少单价，无法估价或推荐。未知费用不能按零计算。',
+      estimates: routes.map(route =>
+        ({ alias: route.alias, microUSD: quote(route, i, o) })) } }
   }),
   connections: action('列出本机允许管理的模型别名、协议和报价，不读取密钥。', '', async ({ signal }) => {
     const r = await registry(signal)

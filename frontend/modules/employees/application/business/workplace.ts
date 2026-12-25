@@ -56,23 +56,24 @@ const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
     return { observation:{ refreshed:true, count } }
   }),
 } }
-function traces(ctx: BusinessContext, a: Record<string,string>) {
+function traces(ctx: BusinessContext, a: Record<string,string>, events = readTrace(ctx.c.id)) {
   const period = Object.keys(windows).find((p):p is keyof typeof windows => p === (a.period || 'all'))
   const state = a.state ? Object.keys(phases47).find((p):p is keyof typeof phases47 => p === a.state) : 'all'
   if (!period || !state) throw Error('时间段或状态无效。')
-  return select(chains(ctx.c,readTrace(ctx.c.id)),{ period, state, module:a.module ?? 'all', query:a.query ?? '' })
+  return select(chains(ctx.c,events),{ period, state, module:a.module ?? 'all', query:a.query ?? '' })
 }
-const trace: BusinessModule = { id:47, name:'执行观测', actions:{
-  report: action('统计执行、用时和费用。period 可选 hour、day、week。按模块、状态或关键词过滤。','period? state? module? query? offset?', (ctx,a) => {
-    const rows = traces(ctx,a)
+const trace: BusinessModule = { id:47, name:'执行观测', scope:'report 查询和核对本机轨迹、export 下载报告、clear 清除轨迹', actions:{
+  report: action('核对本机轨迹及统计执行、用时和费用。不带参数返回全部。localEvents 是本机轨迹条数，清空后工作单和账本仍在统计内。period 可选 hour、day、week。按模块、状态或关键词过滤。','period? state? module? query? offset?', (ctx,a) => {
+    const events = readTrace(ctx.c.id)
+    const rows = traces(ctx,a,events)
     const items = rows.map(r=>({ run:r.run, module:r.module, state:r.state, start:r.start, end:r.end, count:r.points.length }))
-    return { observation:{ stats:measure(rows), ...page(items,a.offset).observation } }
+    return { observation:{ localEvents:events.length, stats:measure(rows), ...page(items,a.offset).observation } }
   }),
   export: action('下载指定范围的脱敏链路报告。','period? state? module? query?', (ctx,a) => {
     const rows = traces(ctx,a)
     return saveText('执行观测.json',safeReport(rows),[rows.length + ' 条执行链路'])
   }),
-  clear: action('仅清除本公司本机执行轨迹，不清除账本或任务。','', ({ c }) => {
+  clear: action('仅本人明确要求删除时清除本公司本机执行轨迹，不清除账本或任务。查询是否已清空只用 report。','', ({ c }) => {
     const events = JSON.stringify(readTrace(c.id))
     return { observation:{ staged:true }, preview:['清除本机执行轨迹 · ' + c.name, '不可撤销'], execute:async () => {
       if (JSON.stringify(readTrace(c.id)) !== events) throw Error('执行记录已更新。')

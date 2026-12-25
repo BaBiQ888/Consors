@@ -56,12 +56,12 @@ const operations: BusinessModule = { id: 12, name: '自主经营', scope: '晨�
     }),
 } }
 
-const teams: BusinessModule = { id: 13, name: '团队协作', actions: {
-  roster: action('查看可主持旧式协作的主管及其候选池、近期协作编号和状态。自主协作优先用 team_plan。', '', ({ c }) =>
+const teams: BusinessModule = { id: 13, name: '团队协作', scope: '主管与可选协作人、指定人员的部门协作单（本地摘录或模型处理）、活动单 activeTeams 可用 control，传 id 与 operation（stop 停止或 resume 恢复）', actions: {
+  roster: action('查询有权主持团队协作的主管及其可选协作人，列出近期协作单编号和状态。teams 是活动单，runs 是已结束的单。', '', ({ c }) =>
     ({ observation: { leads: supervisors(c).map(s => ({ name: s.name, workers: candidates(c, s).map(p => p.member.name) })),
       runs: c.m13?.runs.slice(0, 20).map(({ id, status, goal }) => ({ id, status, goal })),
       teams: c.duty?.ledger?.teams?.map(t => ({ id: t.id, state: t.status })) } })),
-  collaborate: action('原团队单，支持部门流程。指定主管、逗号分隔的协作者和材料。text 或 file 办公文件编号或 attachment。engine 为本地摘录 extract 或计费 model，skills=yes 允许使用本地技能。',
+  collaborate: action('创建指定人员的协作单，支持部门流程。lead 为主持人，names 为其余协作者，用逗号分隔。text 或 file 办公文件编号或 attachment。engine 为本地摘录 extract 或计费 model，skills=yes 允许使用本地技能。',
     'lead names goal text? file? engine skills?', async (ctx, a) => {
       const { c, ports } = ctx
       const text = await material(ctx,{body:a.text, file:a.file},12000)
@@ -72,7 +72,7 @@ const teams: BusinessModule = { id: 13, name: '团队协作', actions: {
       return dutyAction(ports.request, { action: 'team', operation: 'create', ticket },
         ['提交协作单 · ' + ticket.id, a.lead + ' · ' + a.names, a.engine + (flag(a.skills) ? ' · 允许技能' : ''), a.goal, text])
     }),
-  control: action('按原协作单号停止 stop 或核准恢复 resume。中断时请本人先核账。', 'id operation', ({ c, ports }, a) => {
+  control: action('id 取自 activeTeams 或 roster 的 teams，operation 为 stop 停止或 resume 核准恢复。已结束的协作无法停止。中断时请本人先核账。', 'id operation', ({ c, ports }, a) => {
     const t = c.duty?.ledger?.teams?.find(t => t.id === a.id)
     const operation = a.operation
     if (!t || (operation !== 'resume' && operation !== 'stop')) throw Error('协作单或操作无效。')
@@ -81,11 +81,13 @@ const teams: BusinessModule = { id: 13, name: '团队协作', actions: {
   }),
 } }
 
-const hiring: BusinessModule = { id: 17, name: '人才管理', actions: {
-  interview: action('查询候选人及面试回答。如提供 goal 和 text，按同一材料做四种风格的本地试岗。', 'goal? text?', (_, a) => {
+const hiring: BusinessModule = { id: 17, name: '人才管理', scope: '候选人面试、材料试岗与录用、职级、普通职业培训（不含培训室来访）', actions: {
+  interview: action('面试与材料试岗。仅查回答可省略参数。需要试岗必须同时提供 goal 试岗任务和 text 原材料，返回各候选人的试岗结果。候选人尚未入职，不能派工。', 'goal? text?', (_, a) => {
     if (!!a.goal !== !!a.text) throw Error('试岗需目标和材料。')
     return { observation: roster.map(({ name, role, persona }) => ({ name, role, persona,
-      answers: interviews.map(i => [i.question, i.answers[persona]]), result: a.goal ? trial(persona, a.goal, a.text) : undefined })) }
+      answers: interviews.map(i => [i.question, i.answers[persona]]),
+      trial: a.goal ? undefined : '尚未试岗。试岗请带 goal 和 text 再调用 interview，不向候选人派工。',
+      result: a.goal ? trial(persona, a.goal, a.text) : undefined })) }
   }),
   onboard: action('按候选人原名录用，保留面试评分、风格，初始仅本地摘录。', 'candidate name role department rating manager?', ({ c, draft }, a) => {
     hire(c, roster.findIndex(r => r.name === a.candidate), { name: a.name, role: a.role, dept: a.department,
@@ -97,9 +99,9 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', actions: {
     return { observation: { grade: grade(s), style: personality(s), career: career(c, s.id),
       blockers: blockers(c, s.id).length, courses: personalities } }
   }),
-  train: action('一般职业培训。若员工正在楼层培训室来访，请查公司扩张的培训室活动。style 为 analyst、driver、careful、inventive。', 'name style', ({ c, draft }, a) => {
+  train: action('一般职业培训。若员工正在楼层培训室来访，请查公司扩张的培训室活动。style 为 analyst 分析型、driver 执行型、careful 谨慎型、inventive 创意型。', 'name style', ({ c, draft }, a) => {
     const style = Object.keys(personalities).find((s): s is keyof typeof personalities => s === a.style)
-    if (!style) throw Error('课程不存在。')
+    if (!style) throw Error('课程不存在，请填写课程的英文编号。')
     train(c, byName(c, a.name).id, style)
     return change(draft, '培训 · ' + a.name + ' · ' + personalities[style].name, [], undefined, false)
   }),
@@ -110,7 +112,7 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', actions: {
   }),
 } }
 
-const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题发言、会议决议转任务、纪要', actions: {
+const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题意见、提案发言、会议决议转任务、下载原始会议纪要、删除会议', actions: {
   comment: action('按本人原意为指定议题补充意见。', 'title topic note', ({ c, draft }, a) => {
     const m = meetingByTitle(c, a.title)
     interject(m, m.issues.findIndex(i => i.title === a.topic), a.note)
@@ -136,7 +138,7 @@ const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题�
       return s.name + ' · ' + body.slice(0, 900)
     } }
   }),
-  assign: action('按已有员工发言作出决议并交付原会议单，format 为执行清单、风险核查单或决议简报。', 'title topic name note format due?', ({ c, draft }, a) => {
+  assign: action('按已有员工发言作出决议并交付原会议单。承办人需有本地摘录权限，name 是参会员工姓名，note 是决议，format 为执行清单、风险核查单或决议简报。', 'title topic name note format due?', ({ c, draft }, a) => {
     const m = meetingByTitle(c, a.title)
     const format = formats.find(f => f === a.format)
     if (!format) throw Error('交付格式无效。')
@@ -160,10 +162,11 @@ const finance: BusinessModule = { id: 19, name: '经营分析', scope: '收支�
       net: r.net, revenue: r.revenue, expenses: r.expenses, actual: r.actual, estimated: r.estimated, unknown: r.unknown,
       links: [...r.links].slice(0, 30), people: r.personnel.slice(0, 30) } }
   }),
-  link: action('按关联编号和原凭证登记美元收支。kind 为 income 或 expense。', 'target amount day note kind', ({ c, draft }, a) => {
+  link: action('按原凭证登记收支。target 须从本模块 summary 的 links 里核对，每项依次是编号和标题。只传编号，不可猜测。day 用当地 YYYY-MM-DD，amount 为美元小数，kind 为 income 或 expense。', 'target amount day note kind', ({ c, draft }, a) => {
     const kind = a.kind
     if (kind !== 'income' && kind !== 'expense') throw Error('收支类别无效。')
     const amount = amountOf(a.amount)
+    if (!report(c, 'all').links.has(a.target)) throw Error('未找到目标，请从经营概览 links 核实工作编号。')
     const id = record(c, { target: a.target, kind, amount, day: a.day, note: a.note }, true)
     return change(draft, '登记' + (kind === 'income' ? '收入' : '支出') + ' · ' + money(amount), [a.target, a.day, a.note], { id })
   }),
@@ -179,7 +182,7 @@ const scheduling: BusinessModule = { id: 35, name: '自主调度', scope: '巡�
     if (c.duty?.ledger?.schedules?.some(p => p.mode === 'watch' && p.owner === s.id)) throw Error('已有巡检，请核对原计划。')
     return dutyAction(ports.request, watchOrder(c, s.id, a.time, uid(), true), [s.name + ' · 每天 ' + a.time + ' 巡检值班异常'])
   }),
-  schedule: action('从待办编号组成一单本地摘录计划。ids 为逗号分隔的 1 至 4 项，也可给出 goal 与 text。跨部门需 cross=yes。', 'name focus? ids? cross? goal? text?', ({ c, draft, ports }, a) => {
+  schedule: action('给指定主管创建一单本地摘录调度。用原始材料 text 与目标 goal，或指定 1 至 4 个待办编号 ids，逗号分隔。focus 可选 urgent、due、review。默认仅本部门，跨部门需 cross=yes。', 'name focus? ids? cross? goal? text?', ({ c, draft, ports }, a) => {
     if (!!a.ids === !!a.text || !!a.goal !== !!a.text) throw Error('请指定待办或目标和材料。')
     const input: import('../../../../../shared/domain/employees/scheduling').Brief = { focus: focus(a.focus), selected: a.ids?.split(',') ?? [], lead: byName(c, a.name).id,
       cross: flag(a.cross), notes: a.text ? { name: '本次调度', goal: a.goal, text: a.text } : undefined }

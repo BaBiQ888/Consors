@@ -30,3 +30,7 @@ blockers 同时检查任务参与人、待选人员、项目、会议和值班�
 会话容量覆盖 64 名在职和 512 名离岗员工。离岗记录保留原有编号，不能把历史会话分配给新员工。旧存档超限时允许已有身份继续使用。
 
 [实现](../../backend/src/modules/employees/domain/turns.ts) · [设计](../../docs/architecture/session-capacity.md) · [session-capacity.test.mjs](../../tests/session-capacity.test.mjs)
+
+## 公司助手线上验收
+
+工具说明区分候选人试岗、模板录用、自定义招聘和在岗派工。培训室来访的工作风格训练需检验来访身份。试岗使用原文，核对候选人实际返回的行号。[分项结果与限制](../../docs/acceptance/M110-online.md)

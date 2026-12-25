@@ -1,3 +1,4 @@
+import { declaration, normalizeFields } from './gemini-fields.ts'
 import { record } from '../../../shared/contracts/agent-runtime.ts'
 import type { Protocol } from '../../../shared/contracts/model-protocols.ts'
 import type { ModelInput, ModelTarget } from '../application/model-provider.ts'
@@ -116,8 +117,7 @@ const gemini: Codec = {
       contents: [{ role: 'user', parts: [{ text: input }] }],
       generationConfig: { maxOutputTokens: limit, candidateCount: 1 },
       ...(tools.length ? {
-        tools: [{ functionDeclarations: tools.map(({ name, description, parameters }) =>
-          ({ name, description, parametersJsonSchema: parameters })) }],
+        tools: [{ functionDeclarations: tools.map(declaration) }],
         toolConfig: { functionCallingConfig: { mode: required ? 'ANY' : 'AUTO' } },
       } : {}),
     }
@@ -137,7 +137,9 @@ const gemini: Codec = {
       if (!record(part)) return done()
       if (record(part.functionCall) && !call && !part.thought && part.text === undefined &&
           (part.functionCall.args === undefined || record(part.functionCall.args)))
-        call = { name: part.functionCall.name, args: part.functionCall.args ?? {} }
+        try {
+          call = { name: part.functionCall.name, args: normalizeFields(part.functionCall.name, part.functionCall.args ?? {}) }
+        } catch { return done() }
       else if (typeof part.text === 'string' && part.functionCall === undefined) {
         if (!part.thought) text += part.text
       } else return done()

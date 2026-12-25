@@ -2,7 +2,7 @@ import { assistantOwner, parseCompanyCall } from '../../../../shared/contracts/c
 import { restore, uid, type Company, type Save } from '../../../../shared/domain/office/model'
 import { key55 } from '../../tools/application/plugins'
 import { inspect, type Assignment, type CompanyDraft } from './companyTools'
-import { businessDirectory } from './business'
+import { businessDirectory, businessFields, unknownActionKey } from './business'
 import { hasKnowledgeCredential } from './companyKnowledge'
 import { prepareAction } from './companyActions'
 import { memoryFor, dispatchCompanyWork, workSource, type Prepared } from './companyOrders'
@@ -40,7 +40,7 @@ export type ManagementPorts = {
   request?: RequestDuty
   dispatch: (company: Company, work: Assignment, signal: AbortSignal) => Promise<string>
 }
-export type CompanyResult = { message: string; records: string[]; root?: string; warning?: string }
+export type CompanyResult = { message: string; records: string[]; root?: string; warning?: string; operation?: string }
 export type Completed = { operation: string; key: string }
 export type Proposal = {
   followUp?: Completed
@@ -55,8 +55,12 @@ const stale = '公司、人员、连接或授权已变化，请重新描述需�
 
 function guidance(last: Observation | undefined, duplicate: boolean) {
   if (duplicate) return '重复查询已阻止。请依据已有结果回答或继续处理尚未完成的步骤。'
+  if (last?.status === 'ok' && last.tool === 'organization_list')
+    return '名册只说明人员情况，尚未安排员工工作。需要员工处理时请继续核对相应业务工具。'
   if (last?.status === 'pending')
     return '本项已准备完毕。请勿重复调用。系统会在 finish 后展示必要的确认，无需使用 clarify 代办确认。'
+  if (last?.status === 'ok' && last.value === null)
+    return '本次查询没有找到对应记录。请检查必要的前置条件，不能凭空引用尚未创建的记录。'
   if (last?.status === 'ok' && last.tool.startsWith('business_execute/'))
     return '上项操作成功。空列表表示当前没有对应记录。若已满足需求，请依据该结果调用 finish 回答。'
 }
@@ -70,10 +74,15 @@ const managed = [
 
 // Background billing changes while the model thinks. Include active staffing
 // conflicts but never overwrite a newer receipt, queue, event or task.
-function version(c: Company, own?: Set<string>) {
+export function managementRevision(c: Company, own?: Set<string>) {
   const ledger = c.duty?.ledger
-  return JSON.stringify([c.id, c.name, managed.map(key => c[key]), ledger?.limits, ledger?.teams, ledger?.schedules,
-    ledger?.jobs.filter(j => j.owner !== assistantOwner && !own?.has(j.id) &&
+  // Active teams reserve their whole membership. A new substep or call
+  // inside that reservation does not invalidate a pending stop. Changes to
+  // membership, status, authorization or an unrelated job still invalidate it.
+  const teams = ledger?.teams?.map(({ steps, phase, calls, cached, ...binding }) => binding)
+  const active = new Set(teams?.map(t => t.id))
+  return JSON.stringify([c.id, c.name, managed.map(key => c[key]), ledger?.limits, teams, ledger?.schedules,
+    ledger?.jobs.filter(j => j.owner !== assistantOwner && !own?.has(j.id) && !(j.teamRun && active.has(j.teamRun)) &&
       ['queued', 'budget', 'running', 'calling', 'designing'].includes(j.status)).map(j => j.id)])
 }
 function apply(c: Company, d: CompanyDraft, records: string[]) {
@@ -113,11 +122,11 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
   const own = new Set<string>()
   const planning = { ...ports, decide: ((owner, prompt, source, active, kind, target) =>
     ports.decide(owner, prompt, source, active, kind, target, undefined, id => own.add(id))) satisfies ModelCall }
-  const revision = version(original)
+  const revision = managementRevision(original)
   const before = ports.storage.getItem(key55(original.id))
   const check = () => {
     signal.throwIfAborted()
-    if (!ports.current() || version(ports.read(), own) !== revision ||
+    if (!ports.current() || managementRevision(ports.read(), own) !== revision ||
       ports.storage.getItem(key55(original.id)) !== before) throw Error(stale)
   }
   let draft: CompanyDraft = { company: structuredClone(original), shelf: before, changes: [] }
@@ -133,12 +142,20 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
   const target = uid()
   for (let i = 0; i < autonomousTurnLimit; i++) {
     check()
+    const priorTool = observations.at(-1)?.tool
+    // A staff lookup may precede any company operation. Keep the full
+    // directory available instead of limiting it to personnel management.
+    const related = priorTool === 'organization_list' ? directory :
+      priorTool && !priorTool.startsWith('business_') ? businessDirectory(priorTool) : undefined
     const context = () => JSON.stringify({
       company: original.name, completed: completed.map(row => row.operation), models: ports.models, now: new Date(Date.now()).toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, history: history.slice(-4).map(s => s.slice(0, 600)),
       attachment: ports.attachment ? { bytes: ports.attachment.size, type: ports.attachment.type } : undefined,
+      activeTeams: original.duty?.ledger?.teams?.slice(0, 20).map(team => ({
+        id: team.id, lead: original.staff.find(s => s.id === team.lead)?.name, status: team.status,
+      })),
       staged: draft.changes.map(r => r.text.slice(0, 180)), work: !!draft.assignment,
-      directory: observations.length ? undefined : directory, observations,
+      directory: observations.length ? related : directory, observations,
       knowledgeCredential: hasKnowledgeCredential(ports.credential?.()),
       canContinue: !!effect && !draft.assignment && completed.length < 5,
       notice: guidance(observations.at(-1), duplicate),
@@ -156,7 +173,8 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         return { changes: [], review: false, submit: async () => ({ message, records: [] }) }
       if (failed.size) throw Error([...failed.values()].join(' ') + ' 未通过校验，未提交变更。')
       const work = draft.assignment
-      if (call.args.next && (!effect || work || completed.length >= 5))
+      const followUp = call.args.next === 'continue'
+      if (followUp && (!effect || work || completed.length >= 5))
         throw Error('只有待核准的单项服务操作能续办，每个需求最多续办五次。本轮未提交。')
       const worker = work && draft.company.staff.find(s => s.id === work.owner)
       if (work && !worker) throw Error('接单员工已变化，未提交变更。')
@@ -212,11 +230,11 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         if (draft.company.hiring?.some(r => !original.hiring?.some(x => x.id === r.id) && r.expires <= Date.now()))
           throw Error('委托期限已过。')
       }
-      const binding = version(draft.company, own)
+      const binding = managementRevision(draft.company, own)
       verifyMandate()
       let used = false
       return {
-        review, changes: preview, followUp: call.args.next ? effect : undefined,
+        review, changes: preview, followUp: followUp ? effect : undefined,
         async submit() {
           if (used) throw Error('本次请求已经处理。')
           used = true
@@ -236,9 +254,12 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
             if (!action.execute) continue
             try {
               signal.throwIfAborted()
-              if (!ports.current() || version(ports.read(), own) !== binding ||
+              if (!ports.current() || managementRevision(ports.read(), own) !== binding ||
                   ports.storage.getItem(key55(original.id)) !== draft.shelf) throw Error(stale)
               result.records.push(await action.execute(signal))
+              // Execution may return private source, files or employee text.
+              // Keep only the name of the acknowledged action in future turns.
+              result.operation = effect?.operation
             } catch (error) {
               result.warning = (error instanceof Error ? error.message : '后台操作未确认。') + ' 请先核对已有回执，后续操作未执行。'
               return result
@@ -248,7 +269,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
             try {
               for (const action of actions) await action.verify?.(signal)
               signal.throwIfAborted()
-              if (!ports.current() || version(ports.read(), own) !== binding ||
+              if (!ports.current() || managementRevision(ports.read(), own) !== binding ||
                 ports.storage.getItem(key55(original.id)) !== draft.shelf) throw Error(stale)
               result.root = await ports.dispatch(ports.read(), work, signal)
             } catch (err) {
@@ -305,13 +326,19 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       observations.push({ tool: operation, value: next.plan.observation,
         status: pending ? 'pending' : 'ok' })
       failed.delete(operation)
+      if (call.name === 'business_execute') {
+        const unknown = unknownActionKey(call.args)
+        if (unknown) failed.delete(unknown)
+      }
       report(draft.changes.at(-1)?.text ?? '正在核对业务操作')
     } catch (error) {
       check()
       const reason = error instanceof Error ? error.message : '操作未通过校验。'
       if (++errors >= 3) throw Error(reason + ' 已放弃草稿。')
-      failed.set(operation, reason)
-      observations.push({ tool: operation, value: { error: reason }, status: 'error' })
+      const fields = call.name === 'business_execute' ? businessFields(call.args) : undefined
+      const unknown = call.name === 'business_execute' && !fields ? unknownActionKey(call.args) : undefined
+      failed.set(unknown ?? operation, reason)
+      observations.push({ tool: operation, value: { error: reason, fields }, status: 'error' })
       report('正在核对 · ' + reason)
     }
   }
@@ -332,10 +359,10 @@ export function managementPorts(read: () => Company, write: ManagementPorts['wri
       if (localStorage.getItem(marker68(company))) await restrictWork(c)
     },
     dispatch: (c, work, signal) => {
-      const basis = version(c)
+      const basis = managementRevision(c)
       const shelf = localStorage.getItem(key55(c.id))
       return dispatchCompanyWork(c, work, AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-        () => current() && version(read()) === basis && localStorage.getItem(key55(c.id)) === shelf)
+        () => current() && managementRevision(read()) === basis && localStorage.getItem(key55(c.id)) === shelf)
     },
   }
 }

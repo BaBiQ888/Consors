@@ -59,13 +59,13 @@ function visitor(c: Company, name: string, kind: Facility) {
 
 const slot = (room: string) => 'ABCD'.indexOf(pick(['A', 'B', 'C', 'D'], room))
 const floors: BusinessModule = {
-  id: 21, name: '公司扩张', scope: '楼层、访客、培训室、图书馆、机房', actions: {
+  id: 21, name: '公司扩张', scope: 'add 启用并命名办公楼层、remove 关闭楼层、decorate 楼层装修、fit 设置房间用途、visit 到访登记、train 培训来访员工、图书馆检索、机房权限查询', actions: {
     list: action('查询装修主题、楼层、房间及访客', '', ({ c }) => ({ observation: {
       themes: Object.entries(themes).map(([id, t]) => ({ id, name: t.name })), ground: c.m21?.ground ?? 'oak',
       floors: c.m21?.floors.map((f, i) => ({ level: i + 2, name: f.name, theme: f.theme, rooms: f.rooms.map(
         (r, j) => ({ room: 'ABCD'[j], kind: r.kind, visitors: r.visitors.map(id => c.staff.find(s => s.id === id)?.name) })) })) ?? [],
     } })),
-    add: action('启用下一楼层，可命名', 'name?', ({ c, draft }, { name }) => {
+    add: action('启用下一楼层并可指定楼层名 name。无需创建组织部门。', 'name?', ({ c, draft }, { name }) => {
       const level = addFloor(c)
       if (name) renameFloor(c, level, name)
       return change(draft, '启用 ' + level + 'F ' + (name ?? ''), [], { staged: true, level })
@@ -78,7 +78,7 @@ const floors: BusinessModule = {
       decorate(c, positive(level, 8), key(themes, theme))
       return change(draft, level + 'F 装修 · ' + theme, [], undefined, false)
     }),
-    fit: action('设置二楼及以上 A/B/C/D 房间为 training、library、server 或 empty', 'level room kind', ({ c, draft }, a) => {
+    fit: action('改变房间用途。level 是二楼及以上的楼层号。room 按位置依次为 A/B/C/D。kind 可选 training 培训室、library 图书馆、server 机房、empty 待规划', 'level room kind', ({ c, draft }, a) => {
       fitRoom(c, positive(a.level, 8), slot(a.room), key(facilities, a.kind))
       return change(draft, a.level + 'F ' + a.room + ' 用途 · ' + a.kind)
     }),
@@ -86,7 +86,7 @@ const floors: BusinessModule = {
       removeTop(c, positive(level, 8))
       return change(draft, '关闭楼层 ' + level + 'F')
     }),
-    visit: action('登记员工到访二楼及以上 A/B/C/D', 'level room name', ({ c, draft }, { level, room, name }) => {
+    visit: action('登记员工到访。level 是二楼及以上的楼层号，根据 list 中的 kind 与房间用途核对 room，按位置依次为 A/B/C/D。', 'level room name', ({ c, draft }, { level, room, name }) => {
       beginFloorVisit(c, positive(level, 8), slot(room), byName(c, name).id)
       return change(draft, name + ' 到访 ' + level + 'F ' + room, [], undefined, false)
     }),
@@ -96,7 +96,7 @@ const floors: BusinessModule = {
       endFloorVisit(c, id)
       return change(draft, name + ' 结束楼上来访', [], undefined, false)
     }),
-    train: action('培训室来访员工改为 analyst/careful/driver/inventive 风格', 'name style', ({ c, draft }, { name, style }) => {
+    train: action('只为正在培训室的员工培训，style 可选 analyst 分析、careful 谨慎、driver 执行、inventive 创意。房间改造请用 fit。', 'name style', ({ c, draft }, { name, style }) => {
       train(c, visitor(c, name, 'training').id, key(personalities, style))
       return change(draft, name + ' · 培训 ' + style)
     }),

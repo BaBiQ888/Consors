@@ -8,7 +8,7 @@ import { startingCompany, selectRequests, userInput, key } from './online-reques
 import { load } from './load.mjs'
 import { inventory, requests } from './goals-packet.mjs'
 
-const { businessDirectory } = await load('frontend/modules/employees/application/business/index.ts')
+const { businessDirectory, businessFields, unknownActionKey } = await load('frontend/modules/employees/application/business/index.ts')
 const catalog = inventory()
 
 test('M110 线上问题只含用户需求及核验标识，简明目录与执行器逐项相等', () => {
@@ -17,6 +17,14 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
     assert.ok(name && actions)
     return actions.split(' ').map(action => ({module, action}))
   })
+  assert.deepEqual(businessDirectory('meeting_manage').map(row=>row[0]),['16'])
+  assert.deepEqual(businessDirectory('not-registered'),[])
+  assert.equal(unknownActionKey({module:'16', action:'missing'}), unknownActionKey({module:'16', action:'speak'}))
+  assert.notEqual(unknownActionKey({module:'16'}), unknownActionKey({module:'19'}))
+  assert.equal(unknownActionKey({module:'unknown'}),undefined)
+  assert.equal(businessFields({module:'17', action:'constructor'}), undefined)
+  for (const {module,action,required,optional,description} of catalog)
+    assert.deepEqual(businessFields({module,action}), {description,required,optional})
   const prompts = requests()
   assert.equal(entries.length, 329)
   assert.deepEqual(keys(entries), keys(catalog))
@@ -38,14 +46,46 @@ test('M101 根据本次授权与待确认状态缩小实际传给模型的函数
   assert.ok(!tools(initial).some(t=>t.name.startsWith('knowledge_')))
   assert.ok(tools(initial).some(t=>t.name==='business_catalog'))
   assert.ok(hasNext({canContinue:true,knowledgeCredential:false}))
+  const finish = tools({canContinue:true}).find(t=>t.name==='finish')
+  assert.deepEqual(finish.parameters.properties.next.enum,['done','continue'])
+  assert.ok(!finish.parameters.required.includes('next'))
   assert.ok(tools({knowledgeCredential:true}).some(t=>t.name==='knowledge_list'))
   assert.ok(hasNext({}))
+})
+
+test('M101 活动协作内部进度不改变占用，撤权、人员和独立任务仍使草稿失效', async () => {
+  const {managementRevision} = await load('frontend/modules/employees/application/companyAssistant.ts')
+  const company=startingCompany([])
+  const owner=company.staff[0].id
+  const team={id:'team1',members:[owner],status:'running',phase:'开始',calls:0,cached:0,steps:[]}
+  const ledger={teams:[team],jobs:[]}
+  company.duty={ledger}
+  const initial=managementRevision(company)
+  team.calls++
+  team.phase='整理材料'
+  team.steps.push({action:'检查'})
+  ledger.jobs.push({id:'work',owner,teamRun:team.id,status:'calling'})
+  assert.equal(managementRevision(company),initial)
+  for (const change of [{status:'budget'},{confirmation:'updated'},{members:[]},{id:'team2'}]) {
+    ledger.teams=[{...team,...change}]
+    assert.notEqual(managementRevision(company),initial)
+  }
+  ledger.teams=[]
+  assert.notEqual(managementRevision(company),initial)
+  ledger.teams=[team]
+  ledger.jobs.push({id:'outside',owner,status:'running'})
+  assert.notEqual(managementRevision(company),initial)
 })
 
 test('M33 免费额度耗尽与普通权限拒绝分开提示，不传播错误正文、凭据或链接', async () => {
   const hint = (status, payload) =>
     rejectionHint(Response.json(payload,{status}),new AbortController().signal)
   const message = 'Free quota exhausted. Sensitive diagnostic https://test.invalid/secret'
+  const detail = {message:'per minute https://test.invalid/secret',
+    details:[{violations:[{quotaId:'RequestsPerDayPerProject'}]}]}
+  assert.equal(await hint(429,{error:detail}),'模型服务今日额度已用尽，请在额度恢复后继续。')
+  assert.equal(await hint(429,{message:'per minute'}),'模型服务达到每分钟限额，请稍后再试。')
+  assert.equal(await hint(429,{error:{details:[null,{}]}}),'模型服务限流或额度不足。')
   const quota = await hint(403,{error:{code:'PERMISSION_DENIED',message}})
   assert.match(quota,/免费额度已耗尽/)
   assert.doesNotMatch(quota,/Sensitive|secret|https/)
@@ -54,6 +94,7 @@ test('M33 免费额度耗尽与普通权限拒绝分开提示，不传播错误�
   assert.equal(await hint(403,{message:message.repeat(300)}),'该模型未授权。')
   assert.match(await hint(401,{message}),/密钥/)
   assert.match(await hint(429,{message}),/限流/)
+  assert.match(await hint(503,{message}),/暂时不可用/)
 })
 
 test('M110 选择单组需求并保留组内前置描述，拒绝不存在的范围', async () => {
@@ -62,6 +103,13 @@ test('M110 选择单组需求并保留组内前置描述，拒绝不存在的范
   assert.equal(key(group.at(-1)), '21/tools')
   assert.ok(group.every(r => r.module === '21'))
   assert.ok(group.filter(r => r.action === 'visit').length > 1)
+  const partial=selectRequests('org:21','21/fit',undefined,'21/rename,21/decorate')
+  assert.deepEqual(partial.map(key),['21/add','21/fit'])
+  assert.throws(()=>selectRequests('org:21','21/fit',undefined,'25/list'))
+  assert.throws(()=>selectRequests('org:21','21/add',undefined,'21/add'))
+  const single = selectRequests('management:12','12/digest','12/digest')
+  assert.deepEqual(single.map(key),['12/digest'])
+  assert.throws(() => selectRequests('org:21', undefined, '17/train'))
   assert.throws(() => selectRequests('org:21', '17/train'))
   assert.throws(() => selectRequests('org:21,101'))
   assert.throws(() => selectRequests('all'))
@@ -70,6 +118,14 @@ test('M110 选择单组需求并保留组内前置描述，拒绝不存在的范
     assert.ok(input.goal.startsWith(goal) && input.goal.length <= 1200)
     if (input.file) assert.ok(input.file.size > 0)
   }
+})
+
+test('M110 调度的合成材料同时有事实、行动和风险证据', async () => {
+  const {collect} = await load('shared/domain/platform/brief.ts')
+  const [entry] = selectRequests('management:35','35/schedule','35/schedule')
+  const text = userInput(entry.goal).goal.split('“')[1].split('”')[0]
+  const groups = collect('',{text},true)
+  assert.ok(groups.facts.length && groups.actions.length && groups.risks.length)
 })
 
 test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度相符', async () => {
@@ -103,9 +159,28 @@ test('M110 会议与收支素材可载入，未预填发言、决议和交易', 
   const goals = selectRequests('management:16,19').map(r=>r.goal)
   const company = startingCompany(goals)
   const restored = restore(JSON.stringify({format:'consors-company',version:1,company}), [])
+  assert.deepEqual(restored.staff.find(s=>s.name==='小林').agent.tools.sort(),['build_brief','meeting'])
   assert.equal(restored.m16.meetings[0].issues[0].posts.length,0)
   assert.ok(!restored.m16.meetings[0].issues[0].resolution)
   assert.equal(restored.tasks.length,1)
   assert.ok(!restored.tasks[0].work.body)
   assert.equal(restored.m19?.entries.length ?? 0,0)
+})
+
+test('M33 Gemini 参数列表保持原文本，重复、非文本和多余字段一律拒绝', async () => {
+  const {declaration, normalizeFields} = await import('../backend/dist/providers/gemini-fields.js')
+  const {companyTools} = await load('shared/contracts/company-assistant.ts')
+  const spec = companyTools.find(tool=>tool.name==='business_execute')
+  const schema = declaration(spec).parametersJsonSchema
+  assert.equal(schema.properties.input.type,'array')
+  assert.equal(spec.parameters.properties.input.type,'string')
+  const field = {key:'text',value:'含有“引号”、"双引号"、反斜线\\与\n换行'}
+  const normalize = input => normalizeFields(spec.name,{input}).input
+  assert.deepEqual(JSON.parse(normalize([field])),{text:field.value})
+  assert.equal(normalize('{}'),'{}')
+  assert.equal(normalizeFields('other',{input:[field]}).input[0],field)
+  for (const invalid of [[field,field],[{...field,value:2}],[{...field,extra:'1'}],
+    [{...field,key:'__proto__'}],[{...field,key:''}],[{...field,value:' '}], [null]]) {
+    assert.throws(()=>normalize(invalid))
+  }
 })

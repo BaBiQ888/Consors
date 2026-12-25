@@ -40,20 +40,37 @@ function engine(value: string): 'javascript' | 'python' {
   if (value !== 'javascript' && value !== 'python') throw Error('请选择 python 或 javascript。')
   return value
 }
-const virtual: BusinessModule = { id: 39, name: '代码沙箱', actions: {
+// Generated source is private to this conversation. The assistant may
+// reference it by employee, but never receives the text as model history.
+type Program = { company: string; owner: string; code: string }
+const programs = new WeakMap<object, Program>()
+const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地虚拟文件，syntax 语言与步数，draft 请员工起草程序（name、goal），run 运行草稿（name、draft=yes）', actions: {
   syntax: action('查看本地受限语言、文件和步数限制。', '', () => ({ observation: { language, limits, summaryCode } })),
-  draft: action('请一名获授权员工调用模型起草沙箱程序，结果只给本人。不会执行。', 'name goal', ({ c, ports }, a) => {
+  draft: action('按员工姓名 name 和明确的任务描述 goal 起草本地虚拟文件程序。调用该员工模型，不执行。本人核对源码后可在本对话引用。', 'name goal', ({ c, ports }, a) => {
     const person = byName(c, a.name)
     const route = gateway(person, 'draft_markdown')
     if (!route) throw Error('该员工未获写稿模型权限。')
     return { observation: { staged: true }, preview: ['起草程序 · ' + a.name + ' · ' + route.model + ' · ' + route.destination,
-      '调用一次，可能计费', language, a.goal], execute: async signal => authored(await ports.decide(person.id, language, a.goal, signal, 'private')) }
+      '调用一次，可能计费', language, a.goal], execute: async signal => {
+      const code = authored(await ports.decide(person.id, language, a.goal, signal, 'private'))
+      signal.throwIfAborted()
+      if (!ports.current() || ports.lifetime?.aborted) throw Error('对话已变化，未保留程序。')
+      if (ports.session) programs.set(ports.session, { company: c.id, owner: person.id, code })
+      return code
+    } }
   }),
-  run: action('用本地受限语言处理虚拟文件，不访问系统。' + options, 'name code files? attachment? title?', async (ctx, a) => {
-    const { c } = ctx
-    const job = { company: c.id, owner: byName(c, a.name).id, code: a.code, inputs: await files(ctx, a) }
+  run: action('用本地受限语言处理虚拟文件，不访问系统。运行本对话该员工刚起草的程序时填 draft=yes，省略 code。另行提供源码则只填 code。' + options,
+    'name code? draft? files? attachment? title?', async (ctx, a) => {
+    const { c, ports } = ctx
+    const owner = byName(c, a.name).id
+    if (a.draft !== undefined && (a.draft !== 'yes' || a.code))
+      throw Error('请选择当前草稿或独立源码，不能同时指定。')
+    const saved = ports.session && !ports.lifetime?.aborted ? programs.get(ports.session) : undefined
+    const code = a.draft === 'yes' && saved?.company === c.id && saved.owner === owner ? saved.code : a.code
+    if (!code) throw Error('请提供源码或先在本对话请该员工起草。')
+    const job = { company: c.id, owner, code, inputs: await files(ctx, a) }
     const review = inspect(c, job)
-    return { observation: { staged: true }, preview: ['本地虚拟文件 · ' + a.name, a.code, display(job.inputs), a.title ?? '仅本次显示'],
+    return { observation: { staged: true }, preview: ['本地虚拟文件 · ' + a.name, code, display(job.inputs), a.title ?? '仅本次显示'],
       execute: async signal => {
         const result = await execute(ctx.ports.read(), job, review, true, signal)
         signal.throwIfAborted()

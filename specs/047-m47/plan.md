@@ -19,3 +19,7 @@
 ## 异常与验证
 
 本地最多保留 500 条事件，存储失败时使用页内存。[m47.test.mjs](../../tests/m47.test.mjs) 验证缺失回执、分类、计费和脱敏，[automation.test.mjs](../../tests/automation.test.mjs) 核对三段转交关系。
+
+## 公司助手工具边界
+
+执行观测报告的 localEvents 返回本公司本机轨迹总条数。统计仍包含工作单和账本，删除轨迹后仍可查看。询问清理结果时只需只读报告。回退后旧客户端仍可使用原统计字段。[线上验证范围](../../docs/acceptance/M110-online.md)

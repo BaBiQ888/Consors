@@ -15,6 +15,12 @@
 3. [公司助手](../../frontend/modules/employees/application/companyAssistant.ts)根据最新观察继续选工具。查询、普通新稿和可撤销的低风险调整直接办理。涉及原件、权限、跨公司、持久记忆、后台服务、费用、外发和删除的操作会显示核准内容。每轮最多 24 次决策。若还需另一项服务，模型可选择 finish.next=continue。收到本次操作回执后沿原需求读取新状态再决定，最多续办五次，每次仍受预算与单次核准约束。重复提交、授权过期或执行状态不明时停止，已经受理的操作保留。派工后由接单员工继续执行。
 4. 公司变更按版本校验后只提交托管字段和事件。账本、员工会话和运行中工作由原服务维护。M76 每页取 20 条状态摘要，M68–M72 在核对指定单、偏好、授权或分支时读取当前公司后台快照，过期或跨范围请求被拒绝。只把对应动作的观察交给模型。文件、记忆原文和执行详情等面向本人的回执不拼入后续对话。对话关闭时取消在途准备，释放临时资源。关页无法撤销已发送的请求。
 
+### 模型怎样修正一次选错的操作
+
+首次决策及查阅名册后可见完整目录摘要。其他专用工具返回后附带关联模块的摘要。执行参数不合规时会返回该操作已公开的字段说明。不存在的动作未进入执行器，其错误在同模块合法操作成功后解除。已有动作的校验失败仍须原操作成功才能解除。超过重试上限、重复写入或仍有错误时放弃草稿。模型决定是继续还是结束，只有满足续办条件时才能请求继续。测试不向模型提供验收编号或正确答案。
+
+协作单进行中会更新步骤。公司助手核对活动单的成员、状态和授权，保留对其他工作单的冲突检查。单内计数和日常进度不再使停止请求失效，终态仍会令旧请求失效。代码沙箱只在当前对话保存最近一份员工程序，原稿不会放入工具观察或模型历史。另见[虚拟文件程序设计](../../specs/039-m39/plan.md)。
+
 ## 核对表
 
 第二列是原入口，第三列是本次核对的业务范围。第四列每项均有字段声明和处理函数。原入口不会因工具可用而自动展开。
@@ -23,7 +29,7 @@
 | --- | --- | --- | --- | --- |
 | 独立入口 调研交付 | 高级 | 按来源摘录、生成待审任务与文稿 | produce | — |
 | M12 自主经营 | 服务 | 晨报、员工日报、摘录计划和立即执行 | daily、export、run、digest | schedule_manage |
-| M13 团队协作 | 助手 | 主管人选、按部门流程提交团队单、停止和恢复 | roster、collaborate、control | team_plan、work_assign |
+| M13 团队协作 | 助手 | 主管人选、按部门流程提交团队单、停止和恢复 | roster、collaborate、control | team_plan、work_assign、organization_list、work_list |
 | M14 技能市场 | 助手 | 技能及 MCP 连接、授权、回退、调用、归档与回执 | list、parameters、receipts、builtin、import、catalog、probe、connect、rollback、uninstall、grant、export、archive、run | capability_list、capability_install、capability_set |
 | M15 企业知识库 | 助手 | 本地来源、历史版本、读者、选段、问答与撤回 | list、sources、collect、add、revise、grant、retire、search、excerpts、answer | knowledge_list、knowledge_manage |
 | M16 智能会议 | 助手 | 议题意见、员工计费发言、决议派工、纪要和移除 | comment、speak、assign、minutes、remove | meeting_manage、work_assign |
@@ -45,7 +51,7 @@
 | M36 网页调研 | 高级 | 逐站访问、跟随链接、摘引及清除历史 | sites、read、history、links、follow、collect、clear | — |
 | M37 应用交付 | 助手 | 已有应用目录、确认投递与核对回执 | 沿用专用工具 | office_catalog、office_deliver、office_receipts |
 | M38 混合检索 | 服务 | 融合检索、按来源选段、向量服务预检与调用 | search、extract、embed | — |
-| M39 代码沙箱 | 服务 | 虚拟文件、受限语言、生成代码与本地运行 | syntax、draft、run | work_assign |
+| M39 代码沙箱 | 服务 | 虚拟文件、受限语言、生成代码与本地运行 | syntax、draft、run | work_assign、office_catalog |
 | M40 云端任务 | 高级 | 云端任务、文档、停止、删除和下载 | list、create、document、stop、delete、download | — |
 | M41 多人协作 | 高级 | 共享任务、邀请、分工、评论、交稿、验收与转文稿 | list、inspect、create、join、decline、invite、cancelInvite、revoke、assign、comment、submit、approve、return、delete、extract、submitJob、document、download | — |
 | M42 消息中心 | 工作 | 查询消息、切换已读、通知和同步 | list、mark、notify、sync | — |

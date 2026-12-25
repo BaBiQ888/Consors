@@ -25,3 +25,7 @@ validatePlan 限制为一至四项，每项最多八行，只能引用更早的�
 ## 跨层回归
 
 - [共享状态和交接](../../docs/architecture/domain.md) · [domain-layers.test.mjs](../../tests/domain-layers.test.mjs)
+
+## 公司助手线上验收
+
+活动协作单保留人员占用、授权、运行状态和凭据版本。成员在同一单中产生新步骤或调用时，不让公司助手丢失待核对的停止请求。已有单结束、人员变更、授权改变或出现另一项独立工作时仍中止。用 `tests/online-guards.test.mjs` 检查版本边界，真实停止以后台终态为准。[分项结果与限制](../../docs/acceptance/M110-online.md)

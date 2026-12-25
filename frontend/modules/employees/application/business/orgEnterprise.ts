@@ -244,7 +244,7 @@ function billingChange(op: 'sync' | 'cancel' | 'checkout') {
 }
 
 const billing: BusinessModule = {
-  id: 61, name: '订阅与计费', actions: {
+  id: 61, name: '订阅与计费', scope: '订阅套餐与席位，模型词元估价另查模型中心', actions: {
     estimate: action('按示例套餐离线试算美元美分，不发起结账', 'units', (_, { units }) => {
       const estimate = estimate61(units)
       if (!estimate) throw Error('用量须为 0 至 99999999 的整数。')

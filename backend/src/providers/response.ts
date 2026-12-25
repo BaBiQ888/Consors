@@ -49,6 +49,19 @@ export function deadline(parent: AbortSignal | undefined, ms: number) {
   }
 }
 
+// Read only quota identifiers and the provider's reason. Never show the
+// upstream body, links, model input or account metadata.
+export function quotaWindow(error: unknown) {
+  if (!record(error)) return
+  const details = Array.isArray(error.details) ? error.details : []
+  const ids = details.flatMap(d => record(d) && Array.isArray(d.violations)
+    ? d.violations.flatMap(v => record(v) && typeof v.quotaId === 'string' ? [v.quotaId] : [])
+    : [])
+  const reason = [typeof error.message === 'string' ? error.message : '', ...ids].join(' ')
+  if (/per ?day/i.test(reason)) return 'daily'
+  if (/per ?minute/i.test(reason)) return 'minute'
+}
+
 // Some gateways use the same permission code for denied access and an
 // exhausted free quota. Never forward arbitrary upstream text or billing URLs.
 export async function rejectionHint(response: Response, signal: AbortSignal) {
@@ -61,12 +74,19 @@ export async function rejectionHint(response: Response, signal: AbortSignal) {
     }
     return '该模型未授权。'
   }
+  if (response.status === 429) {
+    const payload: unknown = await boundedJson(response, 8192, signal).catch(() => null)
+    const window = quotaWindow(record(payload) ? payload.error ?? payload : undefined)
+    if (window === 'daily') return '模型服务今日额度已用尽，请在额度恢复后继续。'
+    if (window === 'minute') return '模型服务达到每分钟限额，请稍后再试。'
+    return '模型服务限流或额度不足。'
+  }
   discard(response)
   switch (response.status) {
     case 400: return '请求不兼容或超出模型上下文，请精简资料并核对模型。'
     case 401: return '密钥无效，请检查本机模型配置。'
     case 404: return '找不到模型或接口，请核对地址与模型名。'
-    case 429: return '模型服务限流或额度不足。'
+    case 503: return '模型服务暂时不可用，请稍后再试。已提交的操作请先核对回执。'
     default: return '模型服务请求失败，请稍后重试。'
   }
 }

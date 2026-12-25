@@ -76,7 +76,9 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
         cloudAuth: () => ({ username: account.current?.value.trim() ?? '', password: password.current?.value ?? '',
           invite: invite.current?.value.trim() || undefined }),
         credential: () => secret.current?.value ?? '' }, text.trim(),
-        rows.slice(-2).flatMap(({ goal, result }) => [goal, result.warning ? '上次操作未确认，请先核对记录。' : result.message]),
+        rows.slice(-2).flatMap(({ goal, result }) => [goal, result.warning
+          ? '上次操作未确认，请先核对记录。'
+          : (result.operation ? '已收到操作回执 ' + result.operation + '。提交前说明为 ' : '') + result.message]),
         signal, report, completed.current)
       let plan = approved ?? await prepare()
       while (!controller.signal.aborted) {

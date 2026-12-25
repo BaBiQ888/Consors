@@ -15,9 +15,26 @@ function fixture() {
     { module:String(module),action,input:JSON.stringify(input) })
   return { c, ports, signal, run }
 }
+test('M33 没有参考单价时估价保留未知，不能推荐或按免费计算',async ()=>{
+  const {ports,run}=fixture()
+  ports.routes=[{alias:'待定',prices:null}]
+  const {observation}=await run(33,'routes',{input:'1000',output:'2000'})
+  assert.equal(observation.estimates[0].microUSD,null)
+  assert.equal(observation.best,undefined)
+  assert.match(observation.notice,/无法估价/)
+  ports.routes.push({alias:'有单价',prices:[1,3]})
+  const {observation:priced}=await run(33,'routes',{input:'1000',output:'2000'})
+  assert.equal(priced.best,'有单价')
+  assert.equal(priced.estimates[1].microUSD,7000)
+})
+
 test('M39、44 沙箱按已确认的代码输出到文档，未登记语言不能送到容器', async () => {
   const { c, signal, run } = fixture()
   const code = (await run(39,'syntax')).observation.summaryCode
+  const name = c.staff[0].name
+  await assert.rejects(run(39,'run',{name,draft:'yes'}),/本对话/)
+  await assert.rejects(run(39,'run',{name,draft:'yes',code}),/不能同时指定/)
+  await assert.rejects(run(39,'run',{name,draft:'no'}),/请选择/)
   const job = await run(39,'run',{ name:c.staff[0].name,code,title:'摘要',
     files:JSON.stringify([{ name:'input.txt', text:'核对税费\n\n申请复核。' }]) })
   assert.match(job.preview.join(' '),/核对税费/)
@@ -44,6 +61,8 @@ test('M42、47 隐去远端标题，拒绝标记已有变化的消息，执行�
 })
 test('M43、48、51 本地规划续办、决策和协商复用原执行器，关闭会话后不能串用进度',async () => {
   const { run, signal, ports } = fixture()
+  await assert.rejects(run(43,'run',{text:planning.text}),/缺少 goal/)
+  await assert.rejects(run(43,'run',{goal:planning.goal}),/缺少 text/)
   const original = await run(43,'run',{goal:planning.goal,text:planning.text,one:'yes'})
   assert.equal((await run(43,'status')).observation,null)
   await original.execute(signal)

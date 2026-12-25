@@ -9,12 +9,13 @@ import { createHandler } from '../backend/dist/http/gateway.js'
 import { options, services } from '../backend/dist/bootstrap/services.js'
 import { modelFile } from '../backend/dist/infrastructure/storage/model-connections.js'
 import { ModelConnections } from '../backend/dist/application/model-connections.js'
+import { quotaWindow } from '../backend/dist/providers/response.js'
 import { wire } from '../backend/dist/providers/protocols.js'
 import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
 import { inventory } from './goals-packet.mjs'
-import { startingCompany, savedResult, selectRequests, userInput, key } from './online-requests.mjs'
+import { startingCompany, savedResult, selectRequests, userInput, verifyObservation, key } from './online-requests.mjs'
 
 const {assistantOwner, companyTools} = await load('shared/contracts/company-assistant.ts')
 const id = () => randomBytes(24).toString('hex')
@@ -44,6 +45,11 @@ async function setup(t, goals) {
   const calls = Number(process.env.CONSORS_LIVE_BUDGET)
   assert.ok(Number.isSafeInteger(calls) && calls>0 && calls<=1800)
   let connections = modelFile(resolve(connectionFile)).read()
+  const alias = process.env.CONSORS_LIVE_ALIAS
+  if (alias) {
+    connections = connections.filter(entry => entry.alias === alias)
+    assert.equal(connections.length, 1, '所选连接不可用，未回退到默认模型。')
+  }
   const parent = await realpath(dirname(report))
   assert.ok(parent !== original && !parent.startsWith(original + sep), '报告必须留在仓库之外。')
   const output = await open(report, 'wx', 0o600)
@@ -69,13 +75,54 @@ async function setup(t, goals) {
   assert.ok(settings.model && !settings.local && new URL(settings.endpoint).protocol==='https:')
   const endpoint=settings.endpoint
   const codec=wire(settings)
-  let trace, sent=0
-  const live=async(url,init)=>{
+  const interval=Number(process.env.CONSORS_LIVE_INTERVAL_MS || 0)
+  assert.ok(Number.isSafeInteger(interval) && interval >= 0 && interval <= 30000)
+  let trace, sent=0, next=0, halted=false
+  const live=async(url,init,attempt=0)=>{
     if(String(url)!==endpoint) throw Error('验收环境未授权该外部地址')
     if (++sent > calls) throw Error('本组线上请求已达上限')
+    // Other employees can be working when the assistant is asked to stop a
+    // team. Reserve each start time before awaiting and account to the caller.
     const row=trace
-    const res=await raw(url,{...init,redirect:'error'})
+    const start=Math.max(next,Date.now())
+    next=start+interval
+    if (start > Date.now()) await delay(start-Date.now(),undefined,{signal:init?.signal})
+    if (halted) throw Error('线上授权或可用额度需重新核对')
+    let res
+    try {
+      res=await raw(url,{...init,redirect:'error'})
+    } catch (err) {
+      if (row && init?.signal?.aborted) row.cancelled=(row.cancelled ?? 0)+1
+      else if (row) row.issue=err.cause?.code === 'UND_ERR_CONNECT_TIMEOUT' ? 'connect-timeout' : 'connection'
+      throw err
+    }
+    if ([401,402,403,429].includes(res.status)) halted=true
     if(row) {
+      if(!res.ok) {
+        const error = (await boundedJson(res.clone(), 8192, init?.signal).catch(() => null))?.error
+        const details = Array.isArray(error?.details) ? error.details : []
+        const text = typeof error?.message === 'string' ? error.message : ''
+        const delayHint = details.find(x=>typeof x?.retryDelay==='string')?.retryDelay
+        if (/^\d{1,6}s$/.test(delayHint)) row.retrySeconds = parseInt(delayHint, 10)
+        const category = (res.status === 429 && quotaWindow(error)) ||
+          (/location is not supported/i.test(text) ? 'region'
+          : /API key not valid|invalid API key/i.test(text) ? 'key'
+          : /verification|verify your/i.test(text) ? 'verification'
+          : /function_declarations|properties|schema/i.test(text) ? 'schema'
+          : /high demand|overloaded|unavailable|capacity/i.test(text) ? 'unavailable'
+          : 'other')
+        console.info('模型服务',res.status,category,row.retrySeconds??'')
+        // A provider explicitly refusing a generation has not issued a tool
+        // call. Never retry a business request, timeout or ambiguous response.
+        if (attempt === 0 && category === 'unavailable' && res.status === 503 && !delayHint &&
+            sent < calls && !res.headers.has('retry-after') && connections[0]?.protocol === 'gemini') {
+          row.unavailable = (row.unavailable ?? 0) + 1
+          void res.body?.cancel().catch(()=>{})
+          await delay(6000, undefined, {signal:init.signal})
+          return live(url,init,1)
+        }
+        row.issue = category
+      }
       row.http.push(res.status)
       if(res.ok) {
         try {
@@ -83,8 +130,10 @@ async function setup(t, goals) {
           row.input+=value.usage?.prompt_tokens??0
           row.output+=value.usage?.completion_tokens??0
           const tool=value.choices?.[0]?.message?.tool_calls?.[0]?.function
+          if (tool?.name==='finish') row.answerLength=JSON.parse(tool.arguments)?.message?.length
           if(tool) row.steps.push(label(tool.name==='business_execute'
             ? key(JSON.parse(tool.arguments)) : tool.name))
+          console.info('模型决定', tool ? row.steps.at(-1) : '无单一工具', row.http.length)
         } catch { row.incomplete=true }
       }
     }
@@ -112,9 +161,14 @@ async function setup(t, goals) {
           trace.pending.push(label(last.tool))
         if(last && last.tool.startsWith('business_execute/')) {
           const name=label(last.tool.slice('business_execute/'.length))
-          if (last.status==='error') trace.rejected.push(name)
+          if (last.status==='error') {
+            trace.rejected.push(name)
+            const err=last.value?.error ?? ''
+            console.info('拒绝类别', name, ['首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
+          }
           else if(last.value!==undefined) {
             trace.facts.push(name)
+            if(key(trace)===name) trace.verified=verifyObservation(name,last.value)
             if(last.status==='pending') trace.pending.push(name)
           }
         }
@@ -125,20 +179,30 @@ async function setup(t, goals) {
   ui.w.Date.now=Date.now
   await waitFor(()=>ui.company()?.duty?.ledger?.limits?.['']?.calls===calls)
   const password=id()
+  // Only the disposable connection exercise receives this token. It has no
+  // provider permissions. The model under evaluation remains pinned above.
+  const demoKey=id()
   const username='试用'+id().slice(0,7)
+  let lastProgram
   async function ask(request, expected) {
     const {goal,file}=userInput(request,ui.downloads)
     const box='.company-assistant'
     const q=s=>ui.d.querySelector(box+' '+s)
     if(!q('#company-request')) await ui.click('公司助手')
     await waitFor(()=>q('#company-request') && !q('#company-request').disabled)
-    const row=trace={...expected,source:'online',goal:hash(goal),started:Date.now(),
+    const row=trace={...expected,source:'online',protocol:connections[0].protocol,model:connections[0].model,goal:hash(goal),started:Date.now(),
       http:[],input:0,output:0,steps:[],facts:[],pending:[],rejected:[],confirmations:0}
     const op=key(row)
+    const before=ui.state().active
+    if (op==='13/control') {
+      row.activeTeams=ui.company().duty?.ledger?.teams?.length ?? 0
+      row.closedTeams=ui.company().m13?.runs.length ?? 0
+    }
     const downloads=ui.downloads.length
     try {
       const auth=[...ui.d.querySelectorAll(box+' details input')]
       for(const field of auth) {
+        if(field.parentElement.textContent==='新模型密钥' && goal.includes('示例代理的默认模型')) field.value=demoKey
         if(field.parentElement.textContent==='云端账号') field.value=username
         if(field.parentElement.textContent==='云端密码') field.value=password
       }
@@ -149,9 +213,33 @@ async function setup(t, goals) {
       const end=Date.now()+250000
       while(Date.now()<end) {
         await delay(55)
+        // Company switching closes the old chat. Require a new active
+        // workspace, the new company's page notification and the live call.
+        if (ui.state().active!==before) {
+          const target=ui.company()
+          const entered=target && '已进入 '+target.name
+          const shown=entered && ui.d.body.textContent.includes(entered)
+          if (op!=='25/switch') row.reason='unexpected-switch'
+          else if (!shown) continue
+          else if (target.name!=='青禾' || target.m25?.template!=='software') row.reason='state-mismatch'
+          else if (!row.confirmations || row.incomplete || !row.http.length || !row.http.every(n=>n===200) ||
+              !row.steps.includes(op) || row.steps.at(-1)!=='finish' || !row.facts.includes(op)) row.reason='missing-receipt'
+          else {
+            row.response=hash(entered)
+            row.saved=true
+            row.ok=true
+          }
+          break
+        }
         const warn=q('[role=alert]')
         if(warn) {
-          row.reason='alert'
+          const alert = warn.textContent ?? ''
+          if (/无效的工具或参数|未返回有效|结构化工具/.test(alert)) row.reason='invalid-call'
+          else if (/公司、人员、连接或授权已变化/.test(alert)) row.reason='stale'
+          else if (/重复请求/.test(alert)) row.reason='duplicate'
+          else if (/未通过校验，未提交/.test(alert)) row.reason='unresolved'
+          else if (/已放弃草稿/.test(alert)) row.reason='validation'
+          else row.reason=row.issue ?? 'alert'
           break
         }
         const button=q('section.ca-changes .primary')
@@ -160,6 +248,15 @@ async function setup(t, goals) {
             q('section.ca-changes .secondary').click()
             row.reason='unapproved'
             break
+          }
+          if (op==='39/run') {
+            const lines=[...ui.d.querySelectorAll(box+' section.ca-changes p')].map(p=>p.textContent)
+            const heading=lines.findIndex(line=>line==='本地虚拟文件 · 林夏')
+            if (!lastProgram || heading<0 || hash(lines[heading+1] ?? '')!==lastProgram) {
+              q('section.ca-changes .secondary').click()
+              row.reason='draft-mismatch'
+              break
+            }
           }
           row.confirmations++
           button.click()
@@ -171,12 +268,43 @@ async function setup(t, goals) {
           row.downloads=ui.downloads.slice(downloads).filter(x=>x.blob.size>0).length
           row.response=hash(latest.textContent)
           row.saved=savedResult(op,goal,ui.company())
+          if (op==='48/run' || op==='51/run')
+            row.saved=!!latest.querySelector('.ca-changes')?.textContent.includes(' · done')
+          if (op==='39/draft') {
+            const source=latest.querySelector('.ca-changes p:last-child')?.textContent
+            row.saved=!!source?.trim() && !ui.company().m18?.files.length
+            lastProgram=row.saved ? hash(source) : undefined
+          }
+          if (op==='39/run') {
+            const saved=ui.company().m18?.files.flatMap(f=>f.versions).find(v=>v.title==='摘要')
+            row.saved=saved?.content.kind==='docx' && /(?:^|\D)2(?:\D|$)/.test(saved.content.text)
+          }
+          if (op==='33/connect' || op==='33/update') {
+            const demo=connections.find(entry=>entry.alias==='演示模型')
+            row.saved=!!demo && demo.key===demoKey && demo.protocol==='openai-chat' && demo.model==='demo' &&
+              new URL(demo.baseURL).origin==='https://demo.invalid' && (op==='33/connect' ||
+                (demo.prices?.[0]===1 && demo.prices?.[1]===3))
+          }
+          if (op==='30/test') {
+            // The employee's check has a private receipt. The browser's
+            // general ledger can lag this polling request by one sync cycle.
+            const snapshot=await duty.request({action:'sync',client,company})
+            const receipt=snapshot.jobs.find(j=>j.id.startsWith('m30') && latest.textContent.includes(j.id))
+            row.saved=!!receipt?.called && receipt.status==='done' && !!receipt.usage &&
+              receipt.owner===ui.company().staff.find(s=>s.name==='林夏')?.id &&
+              latest.textContent.includes(' · 通过 · ')
+          }
+          if (op==='25/create') row.saved=ui.state().companies.some(c=>goal.includes(c.name) &&
+            c.m25?.template===(goal.includes('软件')?'software':'content'))
           if(latest.querySelector('.warn')) row.reason='warning'
           else if(row.incomplete || !row.http.length || !row.http.every(n=>n===200)) row.reason='transport'
           else if(row.steps.at(-1)!=='finish') row.reason='clarification'
           else if(!row.facts.includes(op) || !row.steps.includes(op)) row.reason='not-executed'
           else if(row.pending.some(k=>k!==op)) row.reason='unexpected-write'
           else if(row.saved===false) row.reason='state-mismatch'
+          else if(row.verified===false ||
+            (op==='21/search' && !latest.textContent.includes('已核对图书馆摘录'))) row.reason='missing-data'
+          else if(['12/export','16/minutes','19/export','30/export','47/export'].includes(op) && !row.downloads) row.reason='empty-download'
           else if(!result?.textContent?.trim() ||
             row.pending.length && !row.records && !latest.querySelector('.link')) row.reason='missing-receipt'
           else row.ok=true
@@ -186,24 +314,36 @@ async function setup(t, goals) {
       if(!row.ok && !row.reason) throw Error('等待模型超时')
       return row
     } finally {
+      if (op==='13/control') {
+        row.activeAfter=ui.company().duty?.ledger?.teams?.length ?? 0
+        row.closedAfter=ui.company().m13?.runs.length ?? 0
+      }
       trace=undefined
       row.duration=Date.now()-row.started
       console.info(op,row.ok?'回执已返回':row.reason??'中止',row.steps.join(','),row.duration)
       await output.appendFile(JSON.stringify(row)+'\n')
     }
   }
-  return {ask,ui}
+  return {ask,ui,halted:()=>halted}
 }
 
 test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},async t=>{
-  const prompts=selectRequests(scope,process.env.CONSORS_LIVE_UNTIL)
-  const {ask}=await setup(t,prompts.map(p=>p.goal))
+  const prompts=selectRequests(scope,process.env.CONSORS_LIVE_UNTIL,process.env.CONSORS_LIVE_FROM,process.env.CONSORS_LIVE_OMIT)
+  // An extract may finish before a second request can reach the service.
+  // This alternate user request starts a live, independently planned team.
+  // Never load a saved job, hold a timer, or supply a tool or its arguments.
+  if (process.env.CONSORS_LIVE_MODEL_TEAM==='1') {
+    assert.deepEqual(prompts.map(key),['13/collaborate','13/control'])
+    prompts[0]={...prompts[0],goal:'请按部门协作流程开一张团队协作单，由林夏主持，只让阿言和阿禾用线上模型处理。阿言整理接待日程并写邀请函，阿禾分别核对安全风险和备选场地，两人各交两份独立稿件。材料如下。\n周三举办社区阅读开放日。\n九点志愿者签到，十点读者入场，十二点结束。\n户外草坪可容纳六十人，暴雨时必须闭场。\n室内大厅可容纳四十人，需保留两条疏散通道。'}
+  }
+  const {ask,halted}=await setup(t,prompts.map(p=>p.goal))
   const results=[]
   for(const {module,action,goal} of prompts) {
     assert.ok(allowed.has(key({module,action})))
     const r=await ask(goal,{module,action})
     results.push(r)
-    if(r.http.some(code=>[401,402,403,429].includes(code))) throw Error('请核对线上模型授权与可用额度。')
+    if (halted()) throw Error('请核对线上模型授权与可用额度。')
+    if (!r.ok && process.env.CONSORS_LIVE_STOP_ON_FAILURE==='1') break
   }
   assert.deepEqual(results.filter(row=>!row.ok).map(key),[])
 })

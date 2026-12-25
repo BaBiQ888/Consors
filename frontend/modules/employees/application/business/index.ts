@@ -15,13 +15,13 @@ import { connections } from './connections'
 // Keep existing native tools callable directly. Only the company operator has
 // this registry. No name supplied by a model is used as a path or JS method.
 const dedicated: Record<number, string[]> = {
-  12: ['schedule_manage'], 13: ['team_plan','work_assign'], 14: ['capability_list','capability_install','capability_set'],
+  12: ['schedule_manage'], 13: ['team_plan','work_assign','organization_list','work_list'], 14: ['capability_list','capability_install','capability_set'],
   15: ['knowledge_list','knowledge_manage'], 16: ['meeting_manage','work_assign'],
   17: ['organization_list','department_create','employee_create','employee_update','employee_status','hiring_policy'],
   18: ['office_deliver'], 19: ['finance_entry','budget_manage','business_report'],
   33: ['employee_update'], 34: ['work_assign'], 35: ['schedule_manage','work_assign'],
   37: ['office_catalog','office_deliver','office_receipts'],
-  39: ['work_assign'], 43: ['work_assign'], 45: ['office_catalog','work_assign'], 48: ['work_assign'],
+  39: ['work_assign','office_catalog'], 43: ['work_assign'], 45: ['office_catalog','work_assign'], 48: ['work_assign'],
   49: ['office_catalog','work_assign'], 51: ['team_plan','work_assign'], 55: ['capability_set'],
   58: ['office_catalog','work_assign'], 63: ['project_manage'], 65: ['work_follow'],
   69: ['capability_list','capability_inspect','capability_set'], 70: ['team_plan','work_assign'],
@@ -47,8 +47,9 @@ function find(id?: string | string[]) {
 function summary(item: BusinessModule) {
   return { module: String(item.id), name: item.name, native: dedicated[item.id], actions: Object.keys(item.actions) }
 }
-export function businessDirectory() {
-  return entries.filter(item => Object.keys(item.actions).length).map(item => [
+export function businessDirectory(native?: string) {
+  return entries.filter(item => Object.keys(item.actions).length &&
+    (!native || dedicated[item.id]?.includes(native))).map(item => [
     String(item.id), [item.name, item.scope].filter(Boolean).join(' · '), Object.keys(item.actions).join(' '),
   ])
 }
@@ -59,10 +60,29 @@ export function businessCatalog(id?: string | string[]) {
     ({ action, description, required, optional })) }
 }
 
+// Re-expose only the public declaration on rejection. A failed attempt
+// never supplies a replacement value or changes the employee's permissions.
+export function businessFields(args: Args) {
+  if (typeof args.module !== 'string' || typeof args.action !== 'string') return
+  const entry = modules.get(args.module)
+  if (!entry || !Object.hasOwn(entry.actions, args.action)) return
+  const { description, required, optional } = entry.actions[args.action]
+  return { description, required, optional }
+}
+
+// An unknown action never reaches an executor. Keep its error until a
+// registered action of this module succeeds. Real failures keep their own key.
+export function unknownActionKey(args: Args) {
+  if (typeof args.module !== 'string' || !modules.has(args.module)) return
+  return 'unknown-action/' + args.module
+}
+
 export async function runBusiness(ctx: BusinessContext, args: Args) {
   const item = find(args.module)
   const name = field(args, 'action')
-  if (!name || !Object.hasOwn(item.actions, name)) throw Error('请按目录选择操作。native 中的工具要直接调用。')
+  if (!name || !Object.hasOwn(item.actions, name)) throw Error(
+    item.name + ' 可用操作为 ' + (Object.keys(item.actions).join('、') || '无') + '。请查询目录核对字段。native 中的工具要直接调用。',
+  )
   if (args.input !== undefined && typeof args.input !== 'string') throw Error('请提供 JSON 对象字符串。')
   const spec = item.actions[name]
   ctx.signal.throwIfAborted()
