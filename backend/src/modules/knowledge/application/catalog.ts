@@ -27,11 +27,14 @@ interface Command extends Tenant {
   id: string
   expected: string | null
 }
-export interface Publish extends Command, Omit<Source, 'revision'> {
+export interface AccessGrant extends Command {
+  expires?: number
   project: Project | null
   readers: Reader[]
 }
+export interface Publish extends AccessGrant, Omit<Source, 'revision'> {}
 export interface KnowledgeAdmin {
+  grant(input: AccessGrant): { revision: string }
   put(input: Publish): { revision: string }
   remove(input: Command, erase: boolean): void
   list(input: Tenant): unknown[]
@@ -73,10 +76,21 @@ export function manage(admin: KnowledgeAdmin, data: unknown, lookup?: KnowledgeR
     admin.remove(command, op === 'delete')
     return { id, status: op === 'delete' ? 'deleted' : 'revoked' }
   }
-  const { title, body, readers } = data
-  check(op === 'put' && Object.keys(data).length === 10 && project(data.project) &&
-    typeof title === 'string' && title.length <= 80 && !title.includes('\n') && validBody(title) &&
-    validBody(body) && Array.isArray(readers) && readers.length >= 1 && readers.length <= 16 &&
+  const { title, body, readers, expires } = data
+  const timed = Object.hasOwn(data, 'expires')
+  check(!timed || (typeof expires === 'number' && Number.isSafeInteger(expires) &&
+    expires > Date.now() && expires <= 8640000000000000))
+  check(project(data.project) && Array.isArray(readers) && readers.length >= 1 && readers.length <= 16 &&
     readers.every(reader) && new Set(readers.map((r) => r.owner)).size === readers.length)
-  return { id, ...admin.put({ ...command, title, body, readers, project: data.project }) }
+  const grant = { ...command, readers, project: data.project,
+    ...(typeof expires === 'number' ? { expires } : {}) }
+  const fields = Object.keys(data).length - Number(timed)
+  if (op === 'grant') {
+    check(fields === 8 && expected)
+    return { id, ...admin.grant(grant) }
+  }
+  check(op === 'put' && fields === 10 &&
+    typeof title === 'string' && title.length <= 80 && !title.includes('\n') && validBody(title) &&
+    validBody(body))
+  return { id, ...admin.put({ ...grant, title, body }) }
 }

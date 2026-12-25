@@ -282,6 +282,8 @@ export function transfer(c: Company, key: string, p: Position) {
   if (!c.depts.includes(p.dept) || !field(p.role.trim(), 20) || !canManage(c, key, p.boss))
     throw Error('请核对岗位、部门和上级，汇报关系不得成环')
   const prev = s.dept + ' · ' + s.role
+  if (s.dept !== p.dept || s.role !== p.role.trim())
+    c.hiring = c.hiring?.filter(rule => rule.supervisor !== key)
   s.dept = p.dept
   s.role = p.role.trim()
   s.boss = p.boss
@@ -319,6 +321,7 @@ export function depart(c: Company, key: string, mode: 'suspend' | 'resign', succ
   for (const p of reports) p.boss = successor
   for (const n of notes) n.assignee = target?.name || 'CEO'
   revoke(c, s.id)
+  c.hiring = c.hiring?.filter(rule => rule.supervisor !== key)
   endFloorVisit(c, s.id)
   const m = profile(c)
   c.staff = c.staff.filter((p) => p.id !== s.id)

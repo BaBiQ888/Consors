@@ -14,18 +14,20 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/company-finance.test.mjs](../../tests/company-finance.test.mjs)
 - [tests/m19.test.mjs](../../tests/m19.test.mjs)
+- [tests/company-operations.test.mjs](../../tests/company-operations.test.mjs)
 
 ## 逐项记录
 
-### A193 成本与质量 · 待开发
+### A193 成本与质量 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证成本与质量
+- [x] 核对本机行为。[经营报告](../../tests/company-finance.test.mjs)按项目及员工核对实际、估算、未知和质量状态。
+- 验证边界。统计范围为本机保留记录
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)
 
-### A194 异常处置 · 待开发
+### A194 异常处置 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证异常处置
+- [x] 核对本机行为。[预算](../../tests/company-finance.test.mjs)验证两笔等待任务增额后只恢复指定一笔。[原账本](../../tests/duty.test.mjs)覆盖价格未知。
+- 验证边界。未使用付费供应商
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)

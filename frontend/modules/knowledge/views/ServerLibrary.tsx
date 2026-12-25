@@ -1,13 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
-import { currentVersion } from '../../../../shared/domain/projects/review'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
-import { revisionVersion } from '../../projects/application/entryRevision'
-import { entryDigest } from '../../employees/hooks/entryClient'
+import { knowledgeBinding, knowledgeProjects } from '../../employees/application/companyKnowledge'
 
 type Reader = { owner: string; session: string }
-type Source = { id: string; title: string; revision: string; project: string; version: string; readers: number }
+type Source = { id: string; title: string; revision: string; project: string; version: string; readers: number; expires?: number }
 type Catalog = { items: Source[]; readers: Reader[] }
 type Mode = 'put' | 'delete' | 'revoke'
 const labels = { put: '收录新版', revoke: '撤销全部读者', delete: '永久删除' }
@@ -16,7 +14,8 @@ function readCatalog(result: Catalog) {
   if (!Array.isArray(result?.items) || result.items.length > 32 ||
     !result.items.every((s) => typeof s?.title === 'string' && /^[a-f0-9]{32}$/.test(s.revision) &&
       /^[a-zA-Z0-9_-]{1,128}$/.test(s.id) && typeof s.project === 'string' &&
-      typeof s.version === 'string' && Number.isSafeInteger(s.readers)) ||
+      typeof s.version === 'string' && Number.isSafeInteger(s.readers) &&
+      (s.expires === undefined || (Number.isSafeInteger(s.expires) && s.expires >= 0 && s.expires <= 8640000000000000))) ||
     !Array.isArray(result.readers) || !result.readers.every((r) =>
       typeof r?.owner === 'string' && typeof r.session === 'string')) throw Error()
   return result
@@ -43,16 +42,13 @@ export function ServerLibrary({ c }: { c: Company }) {
     profileOf(s).tools.includes('cite_lines') && profileOf(s).model !== null &&
     catalog?.readers.some((r) => r.owner === s.id))
   const readers = catalog?.readers.filter((r) => owners.includes(r.owner) && staff.some((s) => s.id === r.owner)) ?? []
-  const projects = (c.projects ?? []).flatMap((p) => {
-    const v = currentVersion(p)
-    const key = v && revisionVersion(c, p, v.number)
-    return key ? [{ id: p.id, title: p.title, number: v.number, key }] : []
-  })
+  const projects = knowledgeProjects(c)
+  const expires = selected?.expires
   const project = projects.find((p) => p.id === projectId)
   const ready = mode !== 'put' || (/^[a-zA-Z0-9_-]{1,128}$/.test(id) && !!title.trim() &&
     !!body.trim() && body.split('\n').length <= 48 && readers.length > 0 && readers.length <= 16 &&
-    readers.length === owners.length && (!projectId || !!project))
-  const version = JSON.stringify([mode, selected?.revision, id, title, body, readers, project?.key])
+    readers.length === owners.length && (!projectId || !!project) && (!expires || expires > Date.now()))
+  const version = JSON.stringify([mode, selected?.revision, id, title, body, readers, project?.key, expires])
   const current = useRef('')
   useLayoutEffect(() => { current.current = version })
   useLayoutEffect(() => { sign('') }, [version])
@@ -81,15 +77,13 @@ export function ServerLibrary({ c }: { c: Company }) {
     let sent = false
     try {
       if (save) {
-        const bound = project ? { id: project.id, version: await entryDigest(JSON.stringify([
-          JSON.stringify([c.id, 'revision', project.id, null]), project.key,
-        ])) } : null
+        const bound = project ? await knowledgeBinding(c.id, project) : null
         signal.throwIfAborted()
         if (current.current !== version) throw Error()
         const command = { op: mode, id, expected: selected?.revision ?? null, approved: true }
         sent = true
         const receipt = await send(mode === 'put'
-          ? { ...command, title: title.trim(), body, readers, project: bound } : command)
+          ? { ...command, title: title.trim(), body, readers, project: bound, ...(expires ? { expires } : {}) } : command)
         if (receipt?.id !== id || (mode === 'put' ? !/^[a-f0-9]{32}$/.test(receipt.revision)
           : receipt.status !== (mode === 'delete' ? 'deleted' : 'revoked'))) throw Error()
       }
@@ -129,6 +123,7 @@ export function ServerLibrary({ c }: { c: Company }) {
             <div className="ws-card ws-stack" key={s.id}>
               <strong>{s.title} · {s.id}</strong>
               <small>版本 {s.revision.slice(0, 8)} · {s.readers ? s.readers + ' 位读者' : '已撤权'} · {s.project ? '项目 ' + s.project + ' / ' + s.version.slice(0, 8) : '不限项目'}</small>
+              {!!s.expires && <small>{s.expires <= Date.now() ? '已过期' : '授权截止'} · {new Date(s.expires).toLocaleString()}</small>}
               <div className="ws-row">
                 {(['put', 'revoke', 'delete'] as const).map((op) =>
                   <button key={op} type="button" className="ws-btn" disabled={op === 'revoke' && !s.readers}
@@ -150,9 +145,10 @@ export function ServerLibrary({ c }: { c: Company }) {
               <select value={projectId} onChange={(e) => limit(e.target.value)}>
                 <option value="">所选读者的全部获准工作</option>
                 {projectId && !project && <option value={projectId} disabled>原项目不可用，请重新选择</option>}
-                {projects.map((p) => <option key={p.id} value={p.id}>{p.title} · 仅正文 V{p.number} 返工</option>)}
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             </label>
+            {!!expires && <small>保留原期限 · {new Date(expires).toLocaleString()}。续期或修改期限请使用公司助手。</small>}
             <strong>指定读者 · {readers.length} / 16</strong>
             <small>仅列出已有会话且具备模型和原文核查权限的在岗员工。更新需重填原文并重新授权。</small>
             {staff.map((s) => <label key={s.id}>

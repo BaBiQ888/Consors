@@ -107,6 +107,7 @@ import M65 from '../../modules/projects/views/ApprovalPanel'
 import M66 from '../../modules/projects/views/PackagingPanel'
 import M67 from '../../modules/quality/views/PlaybackPanel'
 import Research from '../../modules/knowledge/views/ResearchPanel'
+import { moduleDestinations } from './destinations'
 import { researchRoute } from '../../contracts/navigation'
 
 export const modules = [
@@ -171,6 +172,7 @@ export const modules = [
   { id: researchRoute, name: '调研交付', Icon: Presentation, Panel: Research },
 ]
 
+export const destinations = moduleDestinations(modules)
 export type ModuleEntry = (typeof modules)[number]
 const byId = new Map(modules.map((m) => [m.id, m]))
 if (byId.size !== modules.length) throw Error('经营工作台模块编号重复')

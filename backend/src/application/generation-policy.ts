@@ -1,4 +1,4 @@
-import { companyTools, assistantInstruction } from '../../../shared/contracts/company-assistant.ts'
+import { companyTools, assistantInstruction, staffingTools, staffingInstruction } from '../../../shared/contracts/company-assistant.ts'
 import { record } from '../../../shared/contracts/agent-runtime.ts'
 import {
   validAgent,
@@ -49,6 +49,10 @@ function taskPolicy(data: GenerationRequest): {
       tools: () => companyTools,
       invalidTool: '公司助手需要支持单次工具调用的模型。',
     }
+  if (data.staffing) return {
+    kind: 'delegate', instructions: staffingInstruction, tools: () => staffingTools,
+    invalidTool: '主管需要返回有效的组队或求助决定。',
+  }
   if (data.chatOnly) return { kind: 'chat', instructions, tools: () => [] }
   if (data.planning)
     return {

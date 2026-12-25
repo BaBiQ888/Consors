@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { DailyView } from '../hooks/useCompanySurface'
 import { ChevronRight, FilePenLine, FileText, UsersRound } from 'lucide-react'
 import { FileCenter } from '../../modules/projects/views/FileCenter'
 import { GoalProjects } from '../../modules/projects/views/GoalProject'
@@ -45,9 +47,10 @@ export function ProjectsPage({
   | 'taskPage'
   | 'viewProjectFiles'
 >) {
+  const daily = useContext(DailyView)
   return (
     <>
-      {page === 'library' && (
+      {!daily && page === 'library' && (
         <button className="link shelf-link" onClick={() => operate(18)}>
           <FilePenLine />
           专业办公

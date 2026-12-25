@@ -84,7 +84,7 @@ export async function execute(
       throw Error('正文交接的公司、任务或接收人不一致')
   }
   if (job.kind === 'agent' && !job.profile) throw Error('缺少员工工具权限')
-  if (job.profile) validateAccess(job.profile, job.chatOnly ? 'chat' : job.kind, job.engine)
+  if (job.profile) validateAccess(job.profile, job.staffing ? 'delegate' : job.chatOnly ? 'chat' : job.kind, job.engine)
   const { scope, name, role, source, prompt, engine } = job
   const turn = options.turn ?? ((_owner, _kind, run) => run())
   if (job.kind === 'delegate' || job.kind === 'mission') {
@@ -111,6 +111,7 @@ export async function execute(
         step,
         grant: grant(scope, source),
         generate: options.generate,
+        staffing: job.staffing,
         chatOnly: job.chatOnly,
         audit: job.kind === 'audit',
         auto: job.kind === 'agent',

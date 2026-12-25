@@ -81,6 +81,8 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
     person.persona = personality(person)
 
     if (modal === 'edit') {
+      if (x.staff[previous].dept !== person.dept || x.staff[previous].role !== person.role)
+        x.hiring = x.hiring?.filter(rule => rule.supervisor !== person.id)
       x.staff[previous] = person
       log(x, '更新了' + name + '的档案')
     } else onboard(x, person, '')

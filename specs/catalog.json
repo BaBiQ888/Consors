@@ -3679,7 +3679,8 @@
         "frontend/modules/knowledge/application/retrieval.ts",
         "shared/contracts/knowledge.ts",
         "frontend/modules/knowledge/views/ServerLibrary.tsx",
-        "backend/src/modules/knowledge/application/operator.ts"
+        "backend/src/modules/knowledge/application/operator.ts",
+        "frontend/modules/employees/application/companyKnowledge.ts"
       ],
       "tests": [
         "tests/knowledge.test.mjs",
@@ -3891,12 +3892,20 @@
       "title": "知识、记忆与资料访问",
       "folder": "specs/105-m105/",
       "scope": "按资料版本和读者范围维护知识授权",
-      "state": "待开发",
+      "state": "本机通过",
       "files": [
-        "backend/src/modules/employees/application/knowledge-tools.ts"
+        "shared/contracts/company-assistant.ts",
+        "frontend/modules/employees/application/companyKnowledge.ts",
+        "frontend/modules/knowledge/views/ServerLibrary.tsx",
+        "backend/src/modules/knowledge/application/operator.ts",
+        "backend/src/modules/knowledge/application/catalog.ts",
+        "backend/src/modules/employees/application/knowledge-tools.ts",
+        "backend/src/modules/knowledge/adapters/sqlite.ts",
+        "frontend/modules/employees/application/companyOrders.ts"
       ],
       "tests": [
-        "tests/tool-runtime.test.mjs"
+        "tests/company-knowledge.test.mjs",
+        "tests/knowledge.test.mjs"
       ],
       "criteria": [
         "A185",
@@ -3915,12 +3924,21 @@
       "title": "自主招聘与组建团队",
       "folder": "specs/106-m106/",
       "scope": "按任务缺口评估复用员工或获准增员",
-      "state": "待开发",
+      "state": "本机通过",
       "files": [
-        "backend/src/modules/employees/application/team-discovery.ts"
+        "frontend/modules/employees/application/companyAssistant.ts",
+        "frontend/modules/employees/application/companyActions.ts",
+        "frontend/modules/employees/application/companyTeam.ts",
+        "shared/contracts/company-assistant.ts",
+        "frontend/modules/platform/application/workspace.ts",
+        "backend/src/application/generation-policy.ts",
+        "shared/domain/office/hiring.ts",
+        "shared/domain/office/snapshot.ts",
+        "shared/domain/office/talent.ts"
       ],
       "tests": [
-        "tests/entry-team.test.mjs"
+        "tests/company-team.test.mjs",
+        "tests/company-operations.test.mjs"
       ],
       "criteria": [
         "A187",
@@ -3940,11 +3958,19 @@
       "title": "项目、会议与经营调度",
       "folder": "specs/107-m107/",
       "scope": "通过工具管理项目、议题、周期和交付状态",
-      "state": "待开发",
+      "state": "本机通过",
       "files": [
+        "frontend/modules/employees/application/companyOperations.ts",
+        "shared/domain/collaboration/project.ts",
+        "shared/domain/collaboration/meetings.ts",
+        "frontend/modules/employees/application/companyOrders.ts",
+        "shared/contracts/agent-runtime.ts",
+        "backend/src/modules/employees/application/commands.ts",
+        "shared/domain/employees/operations.ts",
         "backend/src/modules/workforce/application/recurring.ts"
       ],
       "tests": [
+        "tests/company-operations.test.mjs",
         "tests/entry-schedule.test.mjs"
       ],
       "criteria": [
@@ -3964,12 +3990,22 @@
       "title": "办公应用与外部交付",
       "folder": "specs/108-m108/",
       "scope": "统一文件加工、受限操作、预览和外发",
-      "state": "待开发",
+      "state": "本机通过",
       "files": [
-        "frontend/modules/tools/views/IntegrationsPanel.tsx"
+        "frontend/modules/employees/application/companyOffice.ts",
+        "shared/contracts/company-assistant.ts",
+        "frontend/modules/tools/views/IntegrationsPanel.tsx",
+        "frontend/modules/tools/application/integrations.ts",
+        "backend/src/modules/tools/delivery.ts",
+        "shared/contracts/sandbox.ts",
+        "backend/src/modules/tools/sandbox.ts",
+        "backend/src/modules/tools/delivery-store.ts"
       ],
       "tests": [
-        "tests/m97.test.mjs"
+        "tests/company-office.test.mjs",
+        "tests/m97.test.mjs",
+        "tests/m37.test.mjs",
+        "tests/m96.test.mjs"
       ],
       "criteria": [
         "A191",
@@ -3990,12 +4026,18 @@
       "title": "经营分析、质量与异常",
       "folder": "specs/109-m109/",
       "scope": "主动汇报成本、质量偏差与可选处置",
-      "state": "待开发",
+      "state": "本机通过",
       "files": [
-        "frontend/modules/organization/views/FinancePanel.tsx"
+        "frontend/modules/employees/application/companyFinance.ts",
+        "shared/domain/organization/finance.ts",
+        "shared/application/duty.ts",
+        "frontend/modules/employees/application/companyOrders.ts",
+        "frontend/app/views/CompanyHome.tsx"
       ],
       "tests": [
-        "tests/m19.test.mjs"
+        "tests/company-finance.test.mjs",
+        "tests/m19.test.mjs",
+        "tests/company-operations.test.mjs"
       ],
       "criteria": [
         "A193",
@@ -4018,12 +4060,20 @@
       "title": "界面精简与全业务验收",
       "folder": "specs/110-m110/",
       "scope": "办公室、对话、工作、成果四个日常入口",
-      "state": "待开发",
+      "state": "本机通过",
       "files": [
-        "frontend/app/workbench/registry.ts"
+        "frontend/app/OfficeShell.tsx",
+        "frontend/app/hooks/useCompanySurface.ts",
+        "frontend/app/views/CompanyHome.tsx",
+        "frontend/app/workbench/registry.ts",
+        "frontend/app/workbench/destinations.ts",
+        "frontend/app/workbench/LocalWork.tsx",
+        "frontend/app/views/CompanyResults.tsx"
       ],
       "tests": [
-        "tests/work-status-desk.test.mjs"
+        "tests/company-assistant.test.mjs",
+        "tests/company-operations.test.mjs",
+        "tests/company-surface.test.mjs"
       ],
       "criteria": [
         "A195",
@@ -5691,108 +5741,108 @@
     "A185": {
       "file": "M101-M110.md",
       "id": "M105",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证资料授权",
+      "state": "本机通过",
+      "proof": "[资料授权](../../tests/company-knowledge.test.mjs)核对部门名单、期限、会话、读者变化和旧库写入回滚。",
+      "gap": "本机知识服务与合成资料",
       "scenario": "资料授权",
       "condition": "自然语言指定读者、范围与期限，撤权在下一轮生效"
     },
     "A186": {
       "file": "M101-M110.md",
       "id": "M105",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证隐私隔离",
+      "state": "本机通过",
+      "proof": "[项目隔离](../../tests/company-knowledge.test.mjs)验证换项目、换人、换版与重授。[个人资料](../../tests/entry-consent.test.mjs)核对本人引用。",
+      "gap": "不能撤回已发出的内容",
       "scenario": "隐私隔离",
       "condition": "换项目、换版本或复制员工时不泄露私人记忆和旧材料"
     },
     "A187": {
       "file": "M101-M110.md",
       "id": "M106",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证动态组队",
+      "state": "本机通过",
+      "proof": "[主管组队](../../tests/company-team.test.mjs)在同一目标下按缺口复用、招聘或求助。[联调](../../tests/company-operations.test.mjs)核对项目接单。",
+      "gap": "注入受控主管决策",
       "scenario": "动态组队",
       "condition": "现有员工足够时可直接派工，能力不足时按授权创建或求助"
     },
     "A188": {
       "file": "M101-M110.md",
       "id": "M106",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证委托撤回",
+      "state": "本机通过",
+      "proof": "[委托边界](../../tests/company-team.test.mjs)覆盖撤销、伪造、人数、期限和放弃后已记账的调用。",
+      "gap": "编制和调用上限独立于公司预算",
       "scenario": "委托撤回",
       "condition": "人数、成本或期限越界均阻断，撤销后不可继续招聘"
     },
     "A189": {
       "file": "M101-M110.md",
       "id": "M107",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证业务衔接",
+      "state": "本机通过",
+      "proof": "[原单联调](../../tests/company-operations.test.mjs)验证会议议题、项目派工、补证、返工、逐版验收和来源变化。",
+      "gap": "会议材料为合成数据",
       "scenario": "业务衔接",
       "condition": "可按目标开项目、开会、安排负责人、返工和跟进"
     },
     "A190": {
       "file": "M101-M110.md",
       "id": "M107",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证计划约束",
+      "state": "本机通过",
+      "proof": "[周期](../../tests/entry-schedule.test.mjs)验证每天、工作日、每周、撤销及过期。[对话](../../tests/company-operations.test.mjs)创建及撤销每周计划。",
+      "gap": "使用受控时钟，未运行数周",
       "scenario": "计划约束",
       "condition": "团队与限时工具按执行时状态复查，取消或过期不再触发"
     },
     "A191": {
       "file": "M101-M110.md",
       "id": "M108",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证工具交付",
+      "state": "本机通过",
+      "proof": "[办公工具](../../tests/company-office.test.mjs)核对环境、单人单次授权、文件生成和目标变化。",
+      "gap": "模拟环境状态，未实机控制桌面",
       "scenario": "工具交付",
       "condition": "文件、浏览器、应用与桌面工具根据授权及实际环境选择"
     },
     "A192": {
       "file": "M101-M110.md",
       "id": "M108",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证回执核账",
+      "state": "本机通过",
+      "proof": "[回执](../../tests/company-office.test.mjs)验证已发未明阻断、拒绝、重启、旧库和跨公司隔离。",
+      "gap": "临时 SQLite，未向真实账号发送",
       "scenario": "回执核账",
       "condition": "参数变化使确认失效，已发未明保留核对记录"
     },
     "A193": {
       "file": "M101-M110.md",
       "id": "M109",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证成本与质量",
+      "state": "本机通过",
+      "proof": "[经营报告](../../tests/company-finance.test.mjs)按项目及员工核对实际、估算、未知和质量状态。",
+      "gap": "统计范围为本机保留记录",
       "scenario": "成本与质量",
       "condition": "按项目和员工归因，估算与真实回执分列"
     },
     "A194": {
       "file": "M101-M110.md",
       "id": "M109",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证异常处置",
+      "state": "本机通过",
+      "proof": "[预算](../../tests/company-finance.test.mjs)验证两笔等待任务增额后只恢复指定一笔。[原账本](../../tests/duty.test.mjs)覆盖价格未知。",
+      "gap": "未使用付费供应商",
       "scenario": "异常处置",
       "condition": "超额暂停并说明影响，用户调整后只恢复获准工作"
     },
     "A195": {
       "file": "M101-M110.md",
       "id": "M110",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证入口收敛",
+      "state": "本机通过",
+      "proof": "[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、59 个注册项归属、离线、键盘和完整模式。",
+      "gap": "保留专用编辑、维护和诊断",
       "scenario": "入口收敛",
       "condition": "按功能注册表逐项核对工具、服务或高级管理的去向"
     },
     "A196": {
       "file": "M101-M110.md",
       "id": "M110",
-      "state": "待开发",
-      "proof": "已定义场景与验收条件",
-      "gap": "待实现并验证整体验收",
+      "state": "本机通过",
+      "proof": "[空公司](../../tests/company-assistant.test.mjs)与[已有公司](../../tests/company-operations.test.mjs)在构建页完成管理、派工、跟进、交付和追溯。[异常与成果](../../tests/company-surface.test.mjs)保留根单。",
+      "gap": "模拟浏览器、受控模型和本机服务",
       "scenario": "整体验收",
       "condition": "在空公司和已有公司验证创建、派工、异常、撤权、交付和追溯，无需逐页配置"
     }

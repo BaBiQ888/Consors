@@ -98,6 +98,15 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
     }
 
     if (d.op === 'read') return render(s, revision)
+    if (d.op === 'companyOrders') {
+      // Operator index only. The assistant must verify a versioned entry
+      // separately before it can present a delivery for review.
+      const orders = s.tasks.filter(t => !t.parent && !t.openVersion)
+        .map(({ id, owner, team, phase, review, origin, updated, continuedBy, reworkOf }) => ({
+          id, owner, team, phase, review: review?.decision, origin, updated, continuedBy, reworkOf,
+        })).sort((a, b) => b.updated - a.updated)
+      return { version: 1, orders }
+    }
     if (d.op === 'entryPending') {
       const root = s.tasks.find((row) => row.id === d.id)
       check(root)

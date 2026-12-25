@@ -9,19 +9,34 @@ import { type Definition, allowsTextTool, install, setGrant, staffTextCatalog } 
 import { open55, type Center55 } from '../../tools/application/plugins'
 
 export type Change = { text: string; sensitive?: boolean; preview?: string }
-export type Assignment = { owner: string; goal: string }
+export type Assignment = {
+  owner: string; goal: string; members?: string[]; memory?: string[]; sandbox?: string[]
+  project?: string; meeting?: string; topic?: string; material?: string; limit?: number
+  memories?: {owner: string; session: string; revision: string}[]
+  mandate?: string; expires?: number
+  follow?: { id: string; feedback?: string; version?: string; origin: import('../../../../shared/contracts/handoff').WorkOrigin }
+}
 export type CompanyDraft = {
   company: Company
   shelf: string | null
   changes: Change[]
   assignment?: Assignment
 }
-type Args = ReturnType<typeof parseCompanyCall>['args']
-function field(args: Args, key: string) {
+export type Args = ReturnType<typeof parseCompanyCall>['args']
+export function field(args: Args, key: string) {
   const value = args[key]
   return typeof value === 'string' ? value : undefined
 }
-function byName(c: Company, name?: string) {
+export function expiresAt(raw: string | string[] | undefined) {
+  if (raw === undefined) return
+  const iso = /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/
+  if (typeof raw !== 'string' || !iso.test(raw) || !(Date.parse(raw) > Date.now()) ||
+      new Date(raw.slice(0, 10)).toISOString().slice(0, 10) !== raw.slice(0, 10))
+    throw Error('期限必须是含时区的未来日期和时间。')
+  return Date.parse(raw)
+}
+
+export function byName(c: Company, name?: string) {
   const people = c.staff.filter(p => p.name === name)
   if (people.length !== 1) throw Error('在岗员工姓名不存在或不唯一，请先核对名单。')
   return people[0]
@@ -291,7 +306,16 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
       const s = byName(c, name)
       const info = inspect(d, s, models)
       if (!info.modelAvailable || !info.autonomous) throw Error('需先配置模型并开通自主接单。')
-      d.assignment = { owner: s.id, goal: field(args, 'goal')! }
+      const group = (key: string) => Array.isArray(args[key]) ? args[key].map(n => byName(c, n).id) : []
+      const members = group('members').filter(id => id !== s.id)
+      const memory = group('memory')
+      const limit = Number(field(args, 'limit') ?? 24)
+      if (!Number.isInteger(limit) || limit < 1 || limit > 24) throw Error('本单决策次数应在 1 到 24 之间。')
+      if (memory.some(id => id !== s.id && !members.includes(id))) throw Error('只能授权本次参与者的本人记忆。')
+      if ((args.project && args.meeting) || !!args.meeting !== !!args.topic) throw Error('每单只关联一个项目或会议议题。')
+      d.assignment = { owner: s.id, goal: field(args, 'goal')!, members, memory, limit,
+        project: field(args, 'project'), meeting: field(args, 'meeting'), topic: field(args, 'topic'),
+        material: field(args, 'material'), sandbox: Array.isArray(args.sandbox) ? args.sandbox : [] }
       return { staged: true, owner: name }
     }
     default: throw Error('不支持该操作。')

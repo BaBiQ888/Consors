@@ -14,18 +14,19 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
-- [tests/tool-runtime.test.mjs](../../tests/tool-runtime.test.mjs)
+- [tests/company-knowledge.test.mjs](../../tests/company-knowledge.test.mjs)
+- [tests/knowledge.test.mjs](../../tests/knowledge.test.mjs)
 
 ## 逐项记录
 
-### A185 资料授权 · 待开发
+### A185 资料授权 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证资料授权
+- [x] 核对本机行为。[资料授权](../../tests/company-knowledge.test.mjs)核对部门名单、期限、会话、读者变化和旧库写入回滚。
+- 验证边界。本机知识服务与合成资料
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)
 
-### A186 隐私隔离 · 待开发
+### A186 隐私隔离 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证隐私隔离
+- [x] 核对本机行为。[项目隔离](../../tests/company-knowledge.test.mjs)验证换项目、换人、换版与重授。[个人资料](../../tests/entry-consent.test.mjs)核对本人引用。
+- 验证边界。不能撤回已发出的内容
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)

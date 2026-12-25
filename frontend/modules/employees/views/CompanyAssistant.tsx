@@ -23,6 +23,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
   const [proposal, review] = useState<Proposal>()
   const active = useRef<AbortController | undefined>(undefined)
   const log = useRef<HTMLDivElement>(null)
+  const secret = useRef<HTMLInputElement>(null)
   const model = gateway()
   const available = !!model && ready && remaining(c) > 0
   const busy = !!progress
@@ -47,8 +48,8 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
     report(approved ? '正在提交' : '正在理解需求')
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240000)])
-      const plan = approved ?? await planCompanyRequest(ports(signal), text.trim(),
-        rows.slice(-2).flatMap(({ goal, result }) => [goal, JSON.stringify(result)]),
+      const plan = approved ?? await planCompanyRequest({ ...ports(signal), credential: () => secret.current?.value ?? '' }, text.trim(),
+        rows.slice(-2).flatMap(({ goal, result }) => [goal, result.warning ?? result.message]),
         signal, report)
       if (controller.signal.aborted) return
       if (!approved && plan.review) {
@@ -79,7 +80,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
         {!rows.length && <section>
           <Bot size={25} />
           <h3>想让 {c.name} 做什么？</h3>
-          <p>可以直接招人、调整分工、开关工具或交代工作。</p>
+          <p>可以组队、开项目、安排会议、交代工作，也可以查进度、核对费用和交付成果。</p>
           <button type="button" disabled={busy || !!proposal}
             onClick={() => edit('成立售后部，招一名售后质检员小岚，给她开启文档脱敏。')}>
             成立售后部，招一名售后质检员小岚，给她开启文档脱敏。
@@ -89,7 +90,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
           <section key={index}>
             <p className="ca-goal">{goal}</p>
             {result.records.length > 0 && <div className="ca-changes">
-              <b>已保存到公司</b>
+              <b>执行记录</b>
               {result.records.map((r, i) => <p key={i}>{r}</p>)}
             </div>}
             {!!result.root && <button className="link" onClick={() => showWork(result.root!)}>
@@ -131,6 +132,11 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
             <ArrowUp size={16} />发送
           </button>}
       </form>
+      {model && <details>
+        <summary>连接本机知识库</summary>
+        <label>管理员凭据<input ref={secret} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+        <small>仅供本次对话连接本机知识服务，不发送给模型。请勿在需求中填写凭据。</small>
+      </details>}
       {model && <small>发送即委托助手按需求管理本公司。{model.model} · {model.destination} 可接收需求、近期对话和相关组织信息，多次调用会计费。敏感操作另行确认。</small>}
     </div>
   )

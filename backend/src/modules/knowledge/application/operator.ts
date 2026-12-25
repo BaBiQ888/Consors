@@ -14,12 +14,12 @@ export function knowledgeOperator(admin: KnowledgeAdmin, secret: string | undefi
     if (typeof credential !== 'string' || !/^[a-f0-9]{64}$/.test(credential) ||
         !timingSafeEqual(Buffer.from(secret), Buffer.from(credential)))
       throw Error('请核对知识库管理凭据。')
-    if (!record(data) || typeof data.op !== 'string' || !['list', 'put', 'revoke', 'delete'].includes(data.op) ||
+    if (!record(data) || typeof data.op !== 'string' || !['list', 'put', 'grant', 'revoke', 'delete'].includes(data.op) ||
         'space' in data || 'company' in data || Buffer.byteLength(JSON.stringify(data)) > 32768)
       throw Error('请核对知识库命令。')
     const input = { ...data, ...tenant }
     if (data.op === 'list') return { items: manage(admin, input), readers: sessions() }
-    if (data.op === 'put') {
+    if (data.op === 'put' || data.op === 'grant') {
       const current = sessions()
       if (!Array.isArray(data.readers) || data.readers.length > 16 ||
           !data.readers.every((r: unknown) => record(r) &&

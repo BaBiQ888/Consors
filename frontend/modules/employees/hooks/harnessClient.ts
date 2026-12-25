@@ -438,7 +438,7 @@ export function automaticPairs(tools: ReturnType<typeof imported69>) {
     .map(owner => JSON.stringify([g.id, owner])))
 }
 
-export async function restrictWork(c: Company, permits = imported69(c), current = () => true) {
+export async function restrictWork(c: Company, permits = imported69(c, true), current = () => true) {
   const people = active68(c).map(person68)
   const command = {
     op: 'restrict', receiptOnly: true,
@@ -463,7 +463,7 @@ export function useHarnessRestrictions(c: Company, notify: (s: string) => void) 
       const people = active68(c).map(person68)
       let permits: ReturnType<typeof imported69> = []
       try {
-        permits = imported69(c)
+        permits = imported69(c, true)
       } catch {
         /* A damaged directory can no longer authorize calls. */
       }

@@ -1,4 +1,7 @@
-import { Bot, ChevronDown, CircleHelp, Plus, Save as SaveIcon } from 'lucide-react'
+import { Bot, ChevronDown, CircleHelp, PanelTop, Plus, Save as SaveIcon } from 'lucide-react'
+import { useContext } from 'react'
+import { DailyView } from '../hooks/useCompanySurface'
+import { AdvancedMenu } from './AdvancedMenu'
 import { LightPicker } from '../../modules/office/views/LightPicker'
 import M42Bell from '../../modules/collaboration/views/InboxBell'
 import { clock } from './display'
@@ -34,6 +37,7 @@ export function TopBar({
   storageWarning,
   viewVersions,
   volatile,
+  toggleView,
 }: Pick<
   ShellState,
   | 'c'
@@ -53,7 +57,8 @@ export function TopBar({
   | 'storageWarning'
   | 'viewVersions'
   | 'volatile'
->) {
+> & { toggleView: () => void }) {
+  const daily = useContext(DailyView)
   return (
     <header>
       <button
@@ -86,28 +91,26 @@ export function TopBar({
                 : '本机服务版'
               : '已在本地保存'}
         </button>
-        <button className="primary assistant-launch" aria-label="公司助手" title="公司助手" onClick={() => open('assistant')}>
-          <Bot size={20} /><span>公司助手</span>
-        </button>
         <M42Bell c={c} open={() => operate(42)} />
-        <button
-          className="glass icon"
-          aria-label="使用指南"
-          title="使用指南"
-          onClick={() => open('help')}
-        >
-          <CircleHelp />
-        </button>
-        <button
-          className="glass create"
-          onClick={() => {
-            setTemplate('content')
-            open('create')
-          }}
-        >
-          <Plus />
-          创建公司
-        </button>
+        {daily ? (
+          <AdvancedMenu {...{ go, page, open, operate, setTemplate, toggleView }} />
+        ) : (
+          <>
+            <button className="primary assistant-launch" aria-label="公司助手" title="公司助手" onClick={() => open('assistant')}>
+              <Bot size={20} /><span>公司助手</span>
+            </button>
+            <button className="glass icon" aria-label="使用指南" title="使用指南" onClick={() => open('help')}>
+              <CircleHelp />
+            </button>
+            <button className="glass create" onClick={() => { setTemplate('content'); open('create') }}>
+              <Plus />
+              创建公司
+            </button>
+            <button className="glass icon" aria-label="切换到精简界面" title="切换到精简界面" onClick={toggleView}>
+              <PanelTop />
+            </button>
+          </>
+        )}
       </div>
     </header>
   )

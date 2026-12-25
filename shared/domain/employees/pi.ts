@@ -27,6 +27,7 @@ export type ModelInfo = {
 }
 export type ModelRequest = {
   management?: true
+  staffing?: true
   chatOnly?: true
   planning?: boolean
   prompt: string
@@ -42,6 +43,7 @@ const noModel: Generator = async () => {
   throw Error('没有配置模型调用服务。')
 }
 export type Job = {
+  staffing?: true
   chatOnly?: true
   scope: Scope
   grant: Grant
@@ -190,6 +192,7 @@ export async function runPi(job: Job, driver: StepDriver = piDriver): Promise<Ou
             source: source.text,
             ...(job.profile ? { profile: job.profile } : {}),
             ...(job.reply ? { reply: true } : {}),
+            ...(job.staffing ? { staffing: true as const } : {}),
             ...(job.chatOnly ? { chatOnly: true as const } : {}),
             ...(job.scope.owner === assistantOwner ? { management: true as const } : {}),
           },

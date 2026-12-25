@@ -1,3 +1,7 @@
+import { useContext } from 'react'
+import { DailyView } from '../hooks/useCompanySurface'
+import { CompanyHome } from './CompanyHome'
+import { CompanyResults } from './CompanyResults'
 import { ArrowLeft, PanelRightClose } from 'lucide-react'
 import { CompaniesPage } from './CompaniesPage'
 import { Dashboard } from './Dashboard'
@@ -26,16 +30,20 @@ const pages = {
 } satisfies Record<Page, React.ComponentType<ShellState>>
 export function SidePanel(state: ShellState) {
   const { title, page, navPage, go, duty, dutyError, c, showBrief, hide, inPlan } = state
+  const daily = useContext(DailyView)
+  const home = daily && page === 'home'
+  const library = daily && page === 'library'
+  const heading = home ? '办公室' : library ? '成果' : title
   const ActivePage = pages[page]
   return (
-    <aside className="glass" aria-label={title}>
+    <aside className="glass" aria-label={heading}>
       <div className="titleline paneltitle">
         {['employee', 'task', 'company', 'room', 'library'].includes(page) && (
-          <button className="icon back" title="返回" aria-label="返回" onClick={() => go(navPage)}>
+          <button className="icon back" title="返回" aria-label="返回" onClick={() => go(daily ? 'home' : navPage)}>
             <ArrowLeft />
           </button>
         )}
-        <h2>{title}</h2>
+        <h2>{heading}</h2>
         {duty && page !== 'home' && (
           <button className="link panel-brief" onClick={showBrief}>
             {dutyError
@@ -54,9 +62,23 @@ export function SidePanel(state: ShellState) {
         className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')}
         key={JSON.stringify([page, c.id, inPlan, page === 'employee' && state.employee])}
       >
-        <ActivePage {...state} />
+        {home ? (
+          <>
+            <CompanyHome {...state} />
+            <details className="company-manual">
+              <summary>手动操作</summary>
+              <Dashboard {...state} manual />
+              <SideActions {...state} />
+            </details>
+          </>
+        ) : (
+          <>
+            {library && duty && <CompanyResults key={c.id} c={c} operate={state.operate} />}
+            <ActivePage {...state} />
+          </>
+        )}
       </div>
-      <SideActions {...state} />
+      {!home && !library && <SideActions {...state} />}
     </aside>
   )
 }

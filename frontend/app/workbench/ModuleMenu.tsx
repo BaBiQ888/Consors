@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleDollarSign, Files, LayoutDashboard, MessageCircle } from 'lucide-react'
 import type { WorkbenchProps } from './contracts'
-import { modules, type ModuleEntry } from './registry'
+import { modules, destinations, type ModuleEntry } from './registry'
 
 const pinned = [76, 42, 33, 14]
 const common = pinned.map((id) => modules.find((m) => m.id === id)!)
@@ -40,6 +40,7 @@ export function ModuleMenu({
       <button
         key={id}
         data-module={id}
+        data-access={destinations.get(id)}
         aria-label={name}
         aria-current={current === id ? 'page' : undefined}
         onClick={() => change(id)}

@@ -1,3 +1,6 @@
+import { useContext } from 'react'
+import { DailyView } from './hooks/useCompanySurface'
+import { LocalWork } from './workbench/LocalWork'
 import { ModuleMenu } from './workbench/ModuleMenu'
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
@@ -32,6 +35,9 @@ export function Operations(props: WorkbenchProps) {
     deferred,
     defer,
   } = controller
+  const daily = useContext(DailyView)
+  const focused = daily && props.start !== 12 && [42, 72, 76].includes(selected.id)
+  const title = selected.id === 0 ? '工作概览' : focused && active.id === 72 ? '工作单' : active.name
   const model = gateway()
   const remote = !duty && !!document.querySelector('meta[name=consors-cloud]')
   function prepare(draft: WorkTransferDraft) {
@@ -44,15 +50,15 @@ export function Operations(props: WorkbenchProps) {
     <WorkEntryProvider prepare={prepare} canWrite={props.canWrite} openWork={context.openWork}>
       <dialog
         ref={dialog}
-        aria-label="经营工作台"
-        className="operations"
+        aria-label={focused ? title : '经营工作台'}
+        className={focused ? 'operations company-focused' : 'operations'}
         onCancel={(e) => {
           e.preventDefault()
           leave()
         }}
       >
         <div className="ws-shell">
-          <div className="ws-rail">
+          {!focused && <div className="ws-rail">
             <div className="ws-sign">
               <PanelsTopLeft size={22} />
               <div>
@@ -75,11 +81,11 @@ export function Operations(props: WorkbenchProps) {
                   ? '快照、后台任务与协作'
                   : '关页运行需本机服务'}
             </div>
-          </div>
+          </div>}
           <div className="ws-stage">
             <div className="ws-bar">
-              <h2>{selected.id === 0 ? '工作概览' : active.name}</h2>
-              <select
+              <h2>{title}</h2>
+              {!focused && <select
                 aria-label="切换经营模块"
                 className="ws-compact-menu"
                 value={selected.id}
@@ -91,9 +97,9 @@ export function Operations(props: WorkbenchProps) {
                     {m.name}
                   </option>
                 ))}
-              </select>
-              <M42Bell c={c} open={() => change(42)} compact />
-              {duty && (
+              </select>}
+              {!focused && <M42Bell c={c} open={() => change(42)} compact />}
+              {!focused && duty && (
                 <button className="link" onClick={() => guard(openBudget)}>
                   <ClipboardList size={16} />
                   秘书简报
@@ -160,6 +166,7 @@ export function Operations(props: WorkbenchProps) {
                   ) : (
                     <PanelHost key={selected.key} info={active} context={context} read={props.read} />
                   )}
+                  {focused && selected.id === 76 && <LocalWork {...context} />}
                 </>
               )}
             </div>

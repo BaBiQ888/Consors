@@ -14,18 +14,19 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/company-operations.test.mjs](../../tests/company-operations.test.mjs)
 - [tests/entry-schedule.test.mjs](../../tests/entry-schedule.test.mjs)
 
 ## 逐项记录
 
-### A189 业务衔接 · 待开发
+### A189 业务衔接 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证业务衔接
+- [x] 核对本机行为。[原单联调](../../tests/company-operations.test.mjs)验证会议议题、项目派工、补证、返工、逐版验收和来源变化。
+- 验证边界。会议材料为合成数据
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)
 
-### A190 计划约束 · 待开发
+### A190 计划约束 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证计划约束
+- [x] 核对本机行为。[周期](../../tests/entry-schedule.test.mjs)验证每天、工作日、每周、撤销及过期。[对话](../../tests/company-operations.test.mjs)创建及撤销每周计划。
+- 验证边界。使用受控时钟，未运行数周
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)

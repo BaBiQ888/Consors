@@ -2,11 +2,15 @@
 
 [迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M110 设计](../specs/README.md) · [复验清单](acceptance/README.md)
 
-## M101–M104 公司助手
+## M101–M110 公司助手与业务工具
 
 [公司助手](../frontend/modules/employees/views/CompanyAssistant.tsx)在当前可写公司内发起管理会话。[原生工具契约](../shared/contracts/company-assistant.ts)由前后端共用，管理身份通过公司预算队列按轮调用模型。普通员工和插件没有管理工具。人员、组织与能力变更由[领域操作](../frontend/modules/employees/application/companyTools.ts)应用于草稿。确认后，浏览器写入原公司存档和插件目录。
 
-[提交与回执](../frontend/modules/employees/application/companyAssistant.ts)先核对组织版本并收紧旧单，再按已有即时派工契约提交新单，员工使用各自会话。组织保存、权限同步、接单分别核对。已接单的任务由后台继续执行。待开发部分见 [M105–M110 计划](roadmap/M101-M110.md)。
+[提交与回执](../frontend/modules/employees/application/companyAssistant.ts)先核对组织版本并收紧旧单，再按已有即时派工契约提交新单，员工使用各自会话。组织保存、权限同步、接单分别核对。已接单的任务由后台继续执行。
+
+[业务工具分发](../frontend/modules/employees/application/companyActions.ts)把模型选择映射到公司草稿、知识服务、主管受限决策、项目与会议、工单及周期、文件与应用、经营账本。只向模型返回必要观察。确认绑定当前版本与目标，已发未明的动作留待核账，禁止自动重发。知识库升级与应用回执兼容见[验收与回退](acceptance/M101-M110.md)。
+
+[日常导航](../frontend/app/hooks/useCompanySurface.ts)只控制可见入口。[功能归属](../frontend/app/workbench/destinations.ts)与功能注册表逐项匹配，完整模式保留原工作台。授权始终由原业务规则与服务复查。
 
 ## 办公室与员工入口
 

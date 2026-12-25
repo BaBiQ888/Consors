@@ -143,9 +143,10 @@ export function workbenchBindings({
       else go(target)
     },
     openProject: (id) => {
+      const live = dataRef.current.companies.find(g => g.id === c.id)
       if (
         dataRef.current.active !== c.id ||
-        !dataRef.current.companies.find((g) => g.id === c.id)?.projects?.some((p) => p.id === id)
+        !(live?.projects?.some(p => p.id === id) || live?.goalProjects?.some(p => p.id === id))
       )
         return toast('项目已变化，请刷新消息。')
       setWorkspace(null)

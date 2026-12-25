@@ -2,20 +2,22 @@
 
 ## 职责与边界
 
-我想每周让主管组织例会，追踪上次承诺并交付周报。按原单与来源版本归档，未来周期授权独立，不继承临时权限。
+用户描述项目目标、议题或周期。助手根据当前事实选择立项、开会、安排工作、追踪和返工。项目、会议与即时工作共用来源和交付版本。未来周期只在独立授权内执行。
 
 ## 入口与依赖
 
-待开发，现有基线为[业务入口](../../backend/src/modules/workforce/application/recurring.ts)。依赖 M16、M81、M84、M106，按[分阶段计划](../../docs/roadmap/M101-M110.md)集成。
+[业务命令](../../frontend/modules/employees/application/companyOperations.ts)复用[目标项目](../../shared/domain/collaboration/project.ts)与[会议](../../shared/domain/collaboration/meetings.ts)规则。[工单适配](../../frontend/modules/employees/application/companyOrders.ts)通过[共享契约](../../shared/contracts/agent-runtime.ts)接入[原服务](../../backend/src/modules/employees/application/commands.ts)。依赖 M16、M81、M84、M106。
 
 ## 数据与接口
 
-通过工具管理项目、议题、周期和交付状态。命令只处理发起公司内已核准的对象，结果回到发起上下文。
+project_manage 操作负责人、交付期限、验收标准和归档状态。meeting_manage 操作参会人、议题和结论。work_assign 可带来源、参与人、本单材料与逐人授权。work_list 按当前公司读取工单摘要。work_follow 按原编号停止、验收、退回或补充后续工作。work_intervene 处理补证、单次工具许可和未知结果核对。核准只针对本人看见的当前版本。未知结果只允许核账结束。
+
+schedule_manage 通过[周期契约](../../shared/domain/employees/operations.ts)与[调度器](../../backend/src/modules/workforce/application/recurring.ts)管理一名员工的定时工作。每天、周一至周五、每周指定一天，按服务端当地时间执行 1–7 次。有效期分别为一周、两周、次数乘一周。未带周期的旧计划沿用每天和原指纹。新计划不携带即时扩展、私人记忆或沙箱授权。
 
 ## 关键流程与设计取舍
 
-A189 可按目标开项目、开会、安排负责人、返工和跟进。保留现有入口，先让工具和原入口共用业务规则，再调整可见菜单。
+A189 派工由当前项目或议题生成来源版本，变更及归档前核对未完结工作。负责人、材料和成员权限在确认时复核。返工绑定待验收版本，保留原单和新单关系。验收要求本人看过完整交付。项目和会议不会因创建就触发付费工作。周期任务使用单独来源，不自动继承会议记录。
 
 ## 异常与验证
 
-A190 团队与限时工具按执行时状态复查，取消或过期不再触发。待扩展的基线见[用例](../../tests/entry-schedule.test.mjs)，验收状态见[记录](../../docs/acceptance/M101-M110.md)。
+A190 [对话联调](../../tests/company-operations.test.mjs)覆盖跨来源隔离、项目派工、返工验收、创建及撤销周期。[调度回归](../../tests/entry-schedule.test.mjs)验证周期、执行前权限、取消和过期。回退前撤销每周及工作日计划，核对已接单的任务，避免旧版按每天解释。详见[验收记录](../../docs/acceptance/M101-M110.md)。

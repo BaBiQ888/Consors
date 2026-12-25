@@ -180,7 +180,12 @@ export function openRecurring({
     )
     const { owner, limit } = order
     check(preferenceOf(sessions, space, owner) === order.preferences[0].text, denied)
-    const version = hash([space, id, title, time, count, order])
+    const cadence = input.cadence ?? 'daily'
+    const weekday = input.weekday ?? 0
+    check((cadence === 'daily' || cadence === 'weekly' || cadence === 'workdays') &&
+      typeof weekday === 'number' && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6 &&
+      (cadence === 'weekly' || weekday === 0), '请核对周期和星期。')
+    const version = hash([space, id, title, time, count, order, ...(cadence === 'daily' ? [] : [cadence, weekday])])
     if (row) {
       const existing: Plan | null = row.plan ? JSON.parse(row.plan) : null
       check(
@@ -195,11 +200,11 @@ export function openRecurring({
       owner,
       title,
       prompt: '自主工作单',
-      cadence: 'daily',
+      cadence,
       time,
-      weekday: 0,
+      weekday,
       created,
-      expires: created + week,
+      expires: created + week * (cadence === 'weekly' ? count : cadence === 'workdays' ? 2 : 1),
       count,
       remaining: count,
       limit,
@@ -255,7 +260,8 @@ export function openRecurring({
     check(
       pin === grant.pin &&
         order.owner === plan.owner &&
-        hash([space, id, title, time, count, order]) === version &&
+        hash([space, id, title, time, count, order,
+          ...(plan.cadence === 'daily' ? [] : [plan.cadence, plan.weekday])]) === version &&
         preferenceOf(sessions, space, plan.owner) === order.preferences[0].text,
       denied,
     )

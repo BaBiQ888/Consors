@@ -16,8 +16,10 @@ export type ModelCall = (
   prompt: string,
   source: string,
   signal: AbortSignal,
-  kind?: 'private' | 'reply' | 'agent' | 'chat',
+  kind?: 'private' | 'reply' | 'agent' | 'chat' | 'staffing',
   target?: string,
+  slot?: string,
+  onTicket?: (id: string) => void,
 ) => Promise<string>
 
 export type ModuleProps = {
@@ -69,7 +71,7 @@ export function modelFor(
   lifetime: AbortSignal,
   canWrite?: () => boolean,
 ): ModelCall {
-  return async (personId, prompt, text, signal, kind = 'private', target = uid()) => {
+  return async (personId, prompt, text, signal, kind = 'private', target = uid(), _slot, onTicket) => {
     if (canWrite && !canWrite()) throw Error('本页存档已过期，请先核对本地版本。')
     const current = read()
     if (current.id !== company) throw Error('公司已经切换，请重新授权')
@@ -79,16 +81,18 @@ export function modelFor(
       : current.staff.find((e) => e.id === personId)
     if (!person) throw Error('该员工已离开公司')
     const profile = profileOf(person)
-    validateAccess(profile, kind, 'model')
+    validateAccess(profile, kind === 'staffing' ? 'delegate' : kind, 'model')
     const info = gateway(person)
     if (!info) throw Error('模型不可用，请检查员工设置和本机模型配置')
     if (!prompt.trim() || !text.trim() || prompt.length > 1200 || text.length > 30000)
       throw Error('本次需要 1 至 1200 字的指令和 1 至 30000 字的资料。')
     const id = uid()
+    onTicket?.(id)
     const source = { id: uid(), name: '本次授权材料', text }
     const ticket: Ticket = {
       id,
-      kind: kind === 'chat' ? 'private' : kind,
+      kind: kind === 'chat' || kind === 'staffing' ? 'private' : kind,
+      ...(kind === 'staffing' ? { staffing: true } : {}),
       ...(kind === 'chat' ? { chatOnly: true } : {}),
       ...(managing ? { omitPreference: true } : {}),
       profile,

@@ -1,3 +1,4 @@
+import { goalProjectId } from '../../../../../shared/contracts/work-status.ts'
 import type { KnowledgeReader, Scope } from '../../knowledge/application/catalog.ts'
 import type { Decision, DecisionTask, HistoryEntry, ToolDefinition, WorkState } from '../domain/types.ts'
 import type { ToolProvider } from './ports.ts'
@@ -22,7 +23,8 @@ function eligible(state: WorkState, task: DecisionTask) {
 function scopeOf(space: string | undefined, state: WorkState, task: DecisionTask): Scope | undefined {
   if (!space || !task.session || !eligible(state, task)) return
   const origin = rootOf(state, task)?.origin
-  const project = origin?.kind === 'revision' && origin.version ? { id: origin.id, version: origin.version } : null
+  const project = origin?.version && (goalProjectId(origin.id) ? origin.kind === 'team' : origin.kind === 'revision')
+    ? { id: origin.id, version: origin.version } : null
   return { space, company: state.company, owner: task.owner, session: task.session, project }
 }
 

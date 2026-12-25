@@ -60,9 +60,11 @@ export function useShell(storage: WorkspaceStore) {
       return companies.find(c => c.id === active)!
     }
     const id = controls.c.id
-    return managementPorts(read,
+    const ports = managementPorts(read,
       edit => !!commitCompany(dataRef.current, id, edit, next => save(next, true), Date.now(), true),
       controls.canWrite, modelFor(id, read, () => duty?.check(true), signal, controls.canWrite))
+    if (duty) ports.request = command => duty.request(id, command)
+    return ports
   }
   const actions = {
     companyPorts,

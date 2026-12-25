@@ -28,6 +28,7 @@ export function Dashboard({
   go,
   hire,
   interaction,
+  manual,
   mission,
   note,
   open,
@@ -62,13 +63,13 @@ export function Dashboard({
   | 'startProject'
   | 'status'
   | 'taskPage'
->) {
+> & { manual?: boolean }) {
   const latest = c.tasks.find((t) => t.work && t.state === 'review') ?? c.tasks.find((t) => t.work)
   return (
     <>
       {page === 'home' && (
         <>
-          <div className="stats">
+          {!manual && <div className="stats">
             <button onClick={() => go('team')}>
               <b>{c.staff.length}</b>员工
             </button>
@@ -83,23 +84,23 @@ export function Dashboard({
             >
               <b>{active}</b>进行中
             </button>
-          </div>
+          </div>}
           <OfficeNote c={c} interaction={interaction} />
           <DeliveryResume c={c} open={operate} />
           <NextOrder c={c} open={operate} taskPage={taskPage} />
           {duty && <BriefButton c={c} error={dutyError} open={showBrief} />}
           <SupervisorInbox c={c} open={taskPage} />
           <div className="sub">
-            <h3>团队成员</h3>
+            <h3>{manual ? '人员与部门' : '团队成员'}</h3>
             <button className="link" onClick={() => hire()}>
               <UserRoundPlus />
               招聘员工
             </button>
           </div>
-          {c.staff.slice(0, 5).map((p) => (
+          {!manual && c.staff.slice(0, 5).map((p) => (
             <StaffRow key={p.id} p={p} status={status} staffPage={interaction.visit} />
           ))}
-          {c.staff.length > 5 && (
+          {!manual && c.staff.length > 5 && (
             <button className="link" onClick={() => go('team')}>
               查看全部 {c.staff.length} 人 <ChevronRight />
             </button>

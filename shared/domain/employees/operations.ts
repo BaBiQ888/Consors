@@ -31,6 +31,8 @@ export type AutonomousSchedule = Omit<ScheduleBase, 'mode'> &
     locked?: boolean
   }
 export type AutonomousScheduleInput = {
+  cadence?: ScheduleBase['cadence']
+  weekday?: number
   mode: 'autonomous'
   engine: 'model'
   authorized: true

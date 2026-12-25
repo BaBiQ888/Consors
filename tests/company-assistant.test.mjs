@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { config, createHandler } from '../backend/dist/http/gateway.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
-import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
-import { openHarness } from '../backend/dist/modules/employees/runtime.js'
-import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
-import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
-import { html, run, wait } from './browser-fixture.mjs'
-import { call } from './work-order-fixture.mjs'
 import { load } from './load.mjs'
+import { companyUI } from './company-ui-fixture.mjs'
 const { makeCompany } = await load('shared/domain/office/model.ts')
 const { planCompanyRequest } = await load('frontend/modules/employees/application/companyAssistant.ts')
 const answer = (name, args) => JSON.stringify({ name, arguments: args })
@@ -82,12 +75,6 @@ test('M101 写入后可以再次核对，读操作不能清除写入失败，补
 
 test('M101 空公司原生工具连续建组、配置、接单和计费，管理工具不下放', async t => {
   const c = makeCompany('合成公司', false)
-  const scope = { client: 'd'.repeat(48), company: c.id }
-  const settings = config({ CONSORS_MODEL: 'test-management' })
-  const store = open72(':memory:')
-  const sessions = createSessions(store.sessionStore)
-  const kernel = createKernel(sessions)
-  const seen = []
   const script = [
     ['department_create', { department: '售后部' }],
     ['employee_create', { name: '小岚', role: '质检员', department: '售后部' }],
@@ -97,51 +84,7 @@ test('M101 空公司原生工具连续建组、配置、接单和计费，管理
     ['capability_set', { names: ['小岚'], action: 'disable', ids: ['local:mask'] }],
     ['finish', { message: '已调整。' }],
   ]
-  const duty = openDuty({ path: ':memory:', settings, sessions, kernel,
-    async transport(url, options) {
-      const body = JSON.parse(options.body)
-      const [name, args] = script[seen.length]
-      seen.push(body)
-      assert.ok(body.tools.some(t => t.function.name === name))
-      return Response.json({
-        choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant',
-          tool_calls: [{ type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }],
-        usage: { prompt_tokens: 12, completion_tokens: 9 },
-      })
-    },
-  })
-  const employeeCalls = []
-  const harness = openHarness({ store, sessions, kernel, settings, duty, env: {},
-    transport: async (_, options) => {
-      employeeCalls.push(JSON.parse(options.body))
-      return call('finish', { text: '检查清单' })
-    },
-  })
-  t.after(() => {
-    harness.close()
-    duty.close()
-    sessions.close()
-    store.close()
-  })
-  duty.request({ ...scope, action: 'limit', target: '', calls: 20, usd: null })
-  const handle = createHandler(settings, html, assert.fail, duty, undefined, harness)
-  const { origin } = settings
-  const host = new URL(origin).host
-  const page = await handle(new Request(origin, { headers: { host } }))
-  const ui = await run(t, { active: c.id, companies: [c] }, {
-    client: scope.client, html: await page.text(),
-    fetch: (path, opts) => handle(new Request(origin + path, { ...opts, headers: { ...opts.headers, host, origin } })),
-  })
-  async function until(f) {
-    for (let i = 0; i < 320; i++) {
-      if (f()) return
-      if (ui.d.querySelector('.company-assistant [role="alert"]')) break
-      await wait()
-    }
-    assert.fail((ui.d.querySelector('.company-assistant')?.textContent ?? '无页面') + ' calls=' + seen.length)
-  }
-  await until(() => ui.company().duty?.ledger?.limits[''].calls === 20)
-  await ui.click('公司助手')
+  const { ui, until, seen, duty, scope, employeeCalls } = await companyUI(t, c, script)
   await ui.fill('#company-request', '建售后部，招小岚做质检，开通脱敏并让她交付检查清单。')
   await ui.click('发送', '.company-assistant button')
   await until(() => ui.d.querySelector('.company-assistant')?.textContent.includes('确认执行'))

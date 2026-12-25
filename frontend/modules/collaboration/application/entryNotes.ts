@@ -26,7 +26,7 @@ function eligible(c: Company, roster: Author[]) {
     const profile = profileOf(person)
     return profile.model !== null &&
       profile.tools.includes('meeting') &&
-      profile.tools.includes('draft_markdown')
+      (profile.autonomous ?? profile.tools.includes('draft_markdown'))
       ? [id]
       : []
   })

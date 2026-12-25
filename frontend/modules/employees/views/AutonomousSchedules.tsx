@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { uid } from '../../../../shared/domain/office/journal'
 import {
+  repetition,
   stamp,
   type AutonomousSchedule,
   type ScheduleCommand,
@@ -212,7 +213,7 @@ function Plan({
         <strong>{phase}</strong>
       </div>
       <p>
-        {employee?.name || '员工不可用'} · 每天 {plan.time} · 剩余{' '}
+        {employee?.name || '员工不可用'} · {repetition(plan)} · 剩余{' '}
         {plan.remaining} / {plan.count} 次 · {stamp(plan.expires)} 过期
       </p>
       <small>

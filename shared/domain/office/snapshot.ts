@@ -25,6 +25,7 @@ import { validM17 } from './talent'
 import { validM18 } from '../projects/documents'
 import { validM19 } from '../organization/finance'
 import { allowed, layoutError } from './layout'
+import { validHiring } from './hiring'
 import { validAgent } from '../employees/agent'
 import { validPreferences } from '../projects/review'
 import { validFileVersions } from '../projects/fileVersions'
@@ -38,6 +39,7 @@ export function backup(c: Company) {
       company: {
         ...c,
         duty: undefined,
+        hiring: undefined,
         employeeSessions: undefined,
         pendingSpeeches: undefined,
         m23: snapshotM23(c),
@@ -168,7 +170,7 @@ export function restore(raw: string, existing: Company[]): Company {
   // Validate optional modules before assigning the backup a new identity.
   try {
     if (
-      !validEmployeeSessions(c) ||
+      !validHiring(c) || !validEmployeeSessions(c) ||
       !validPendingSpeeches(c) ||
       (c.portfolio !== undefined && !validPortfolio(c.portfolio)) ||
       (c.m25 !== undefined && !validM25(c.m25, c)) ||
@@ -202,6 +204,7 @@ export function restore(raw: string, existing: Company[]): Company {
         .join('') + suffix
   }
   // A restored company has a new identity and cannot act on another firm’s contracts.
+  delete c.hiring
   for (const person of c.staff) delete person.pluginIdentity
   for (const grant of c.m14?.installed ?? []) delete grant.automatic
   delete c.m23

@@ -14,18 +14,20 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
-- [tests/work-status-desk.test.mjs](../../tests/work-status-desk.test.mjs)
+- [tests/company-assistant.test.mjs](../../tests/company-assistant.test.mjs)
+- [tests/company-operations.test.mjs](../../tests/company-operations.test.mjs)
+- [tests/company-surface.test.mjs](../../tests/company-surface.test.mjs)
 
 ## 逐项记录
 
-### A195 入口收敛 · 待开发
+### A195 入口收敛 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证入口收敛
+- [x] 核对本机行为。[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、59 个注册项归属、离线、键盘和完整模式。
+- 验证边界。保留专用编辑、维护和诊断
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)
 
-### A196 整体验收 · 待开发
+### A196 整体验收 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证整体验收
+- [x] 核对本机行为。[空公司](../../tests/company-assistant.test.mjs)与[已有公司](../../tests/company-operations.test.mjs)在构建页完成管理、派工、跟进、交付和追溯。[异常与成果](../../tests/company-surface.test.mjs)保留根单。
+- 验证边界。模拟浏览器、受控模型和本机服务
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)

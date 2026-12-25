@@ -361,3 +361,24 @@ test('M81 同时到期的计划跨页扫描，前页仍排队时不遗漏也不�
     db.close()
   }
 })
+
+test('M107 每周与工作日计划绑定具体周期，计划撤销后不触发也不沿用原单', async t => {
+  const q = office(t)
+  assert.throws(() => q.send(create({ cadence: 'weekly', weekday: 7 })))
+  const first = q.send(create({ cadence: 'weekly', weekday: 1 })).schedules[0]
+  assert.equal(first.next, start + 1000)
+  assert.equal(first.expires, start + 14 * day)
+  assert.throws(() => q.send(create({ cadence: 'weekly', weekday: 2 })), /变更/)
+  q.tick(first.next)
+  await q.latest('done')
+  assert.equal(q.plan().next, start + 1000 + 7 * day)
+  q.send(action('revoke'))
+  q.tick(start + 1000 + 7 * day)
+  assert.equal(q.seen.length, 1)
+  assert.equal(q.plan(), undefined)
+  const next = 'weekdays'
+  const plan = q.send({ ...create({ cadence: 'workdays', order: { ...order, id: next,
+    origin: { kind: 'schedule', id: next } } }), id: next }).schedules[0]
+  assert.equal(plan.cadence, 'workdays')
+  assert.equal(plan.next, start + 1000 + 8 * day)
+})

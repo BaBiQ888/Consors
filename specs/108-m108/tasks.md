@@ -14,18 +14,21 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/company-office.test.mjs](../../tests/company-office.test.mjs)
 - [tests/m97.test.mjs](../../tests/m97.test.mjs)
+- [tests/m37.test.mjs](../../tests/m37.test.mjs)
+- [tests/m96.test.mjs](../../tests/m96.test.mjs)
 
 ## 逐项记录
 
-### A191 工具交付 · 待开发
+### A191 工具交付 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证工具交付
+- [x] 核对本机行为。[办公工具](../../tests/company-office.test.mjs)核对环境、单人单次授权、文件生成和目标变化。
+- 验证边界。模拟环境状态，未实机控制桌面
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)
 
-### A192 回执核账 · 待开发
+### A192 回执核账 · 本机通过
 
-- [ ] 核对本机行为。已定义场景与验收条件
-- [ ] 继续复验。待实现并验证回执核账
+- [x] 核对本机行为。[回执](../../tests/company-office.test.mjs)验证已发未明阻断、拒绝、重启、旧库和跨公司隔离。
+- 验证边界。临时 SQLite，未向真实账号发送
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)

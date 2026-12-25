@@ -67,6 +67,7 @@ export type Task = {
   round: number
 }
 export type Company = {
+  hiring?: import('./hiring').HiringPolicy[]
   employeeSessions?: EmployeeSession[]
   pendingSpeeches?: PendingSpeech[]
   portfolio?: Portfolio

@@ -1,4 +1,4 @@
-import { assistantOwner, assistantInstruction, companyTools } from '../../../../../shared/contracts/company-assistant.ts'
+import { assistantOwner, assistantInstruction, companyTools, staffingInstruction, staffingTools } from '../../../../../shared/contracts/company-assistant.ts'
 import { record } from '../../../../../shared/contracts/agent-runtime.ts'
 import type { Ticket } from '../../../generated/worker.js'
 import type { Prices } from '../domain/budget.ts'
@@ -39,7 +39,9 @@ function validate(j: unknown, company: string, settings: Settings): asserts j is
   )
   const { scope, source } = j
   check(j.chatOnly === undefined || (j.chatOnly === true && j.kind === 'private' && j.engine === 'model'))
-  const access = j.chatOnly ? 'chat' : j.kind
+  check(j.staffing === undefined || (j.staffing === true && j.kind === 'private' &&
+    j.engine === 'model' && !!j.profile && !j.chatOnly && record(scope) && scope.owner !== assistantOwner))
+  const access = j.staffing ? 'delegate' : j.chatOnly ? 'chat' : j.kind
   check(
     record(scope) && scope.company === company &&
       validId(scope.owner) &&
@@ -125,6 +127,7 @@ function allocation(prices: Prices, j: Ticket | TeamStep, preference = '') {
     input:
       bytes +
       ('scope' in j && j.scope.owner === assistantOwner ? managementBytes : 0) +
+      ('staffing' in j && j.staffing ? Buffer.byteLength(staffingInstruction + JSON.stringify(staffingTools)) : 0) +
       Buffer.byteLength(j.profile?.system || '') +
       (preference ? Buffer.byteLength(JSON.stringify(preference)) + 256 : 0) +
       (j.kind === 'agent' ? 4096 : j.kind === 'audit' ? 3072 : 1024),

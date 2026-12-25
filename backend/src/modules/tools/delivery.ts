@@ -177,6 +177,29 @@ export async function handleApps(
   env: Environment = process.env,
   directory = '.consors',
 ) {
+  if (record(data) && (data.action === 'catalog' || data.action === 'receipts')) {
+    if (signal?.aborted || !exact(data, ['action', 'client', 'company']) ||
+      typeof data.client !== 'string' || !/^[a-f0-9]{48}$/.test(data.client) ||
+      typeof data.company !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(data.company))
+      throw Error('应用查询无效。')
+    const { company, client } = data
+    if (data.action === 'receipts') {
+      return { receipts: new SqliteDeliveries(directory, digest([client, company])).recent() }
+    }
+    // Probe configuration only. No network, token, recipient or ticket is
+    // needed by the model to select a channel.
+    const channels = ['feishu', 'wecom', 'github', 'outlook-mail', 'outlook-event'] as const
+    const apps = channels.filter(app => {
+      try {
+        const target = app === 'outlook-mail' || app === 'outlook-event'
+          ? outlookTarget(app, company, '标题\n\n正文', '2028-01-01', env)
+          : destination(app, env)
+        return !privateLabel(target.preview.label, env)
+      } catch { return false }
+    })
+    const sandbox = env.CONSORS_EMPLOYEE_SANDBOX === '1'
+    return { apps, sandbox, reveal: sandbox && process.platform === 'darwin' }
+  }
   // A run spends its confirmation even when the new target or payload fails
   // validation. Restoring the old settings must not revive that approval.
   const now = Date.now()
@@ -230,16 +253,17 @@ export async function handleApps(
     redirect: 'error', credentials: 'omit', cache: 'no-store', signal: timer.signal,
   } as const
   try {
+    const records = new SqliteDeliveries(directory, digest([client, company]), app)
     if (target.adapter === 'outlook') {
       // Token rotation invalidates approval but must never bypass the duplicate barrier.
       const id = digest([client, company, app, target.url, target.recipient, target.dates?.day, text])
-      return await sendOnce(new SqliteDeliveries(directory), id, timer.signal, async (acknowledge) => {
+      return await sendOnce(records, id, timer.signal, async (acknowledge) => {
         acknowledge(await postOutlook(target, id, transport, timer.signal))
       })
     }
     if (app === 'github') return await issues(target, options, transport)
     if (app !== 'feishu' && app !== 'wecom') throw Error('请选择受支持的应用。')
-    return await deliver({ app, client, company, text }, target, options, transport, new SqliteDeliveries(directory))
+    return await deliver({ app, client, company, text }, target, options, transport, records)
   } finally {
     timer.close()
   }

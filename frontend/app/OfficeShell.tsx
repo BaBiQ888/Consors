@@ -11,6 +11,7 @@ import { SidePanel } from './views/SidePanel'
 import { TopBar } from './views/TopBar'
 import { VersionDialog } from './views/VersionDialog'
 import { type WorkspaceStore } from '../modules/platform/application/storage'
+import { DailyView, useCompanySurface } from './hooks/useCompanySurface'
 import { useShell } from './hooks/useShell'
 
 // A single company-scoped read feeds the two bells, the overview and the inbox.
@@ -21,6 +22,7 @@ function AttentionProvider({ company, children }: { company: string; children: R
 
 export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
   const state = useShell(storage)
+  const surface = useCompanySurface()
   const { hidden, period, notice, workbench, c } = state
   function prepare(draft: WorkTransferDraft) {
     const seed = transferSeed(c, draft)
@@ -35,19 +37,24 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
       canWrite={() => !workbench && state.canWrite()}
       openWork={(root) => state.operate(72, { name: '工作单编号', text: '', workRoot: root })}
     >
-      <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
-        <TopBar {...state} />
-        <OfficeStage {...state} />
-        <NavigationBar {...state} />
-        {!hidden && <SidePanel {...state} />}
-        <div className={'toast ' + (notice ? 'show' : '')} role="status">
-          {notice}
-        </div>
+      <DailyView.Provider value={surface.daily}>
+        <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
+          <TopBar {...state} toggleView={() => {
+            state.go('home')
+            surface.toggle()
+          }} />
+          <OfficeStage {...state} />
+          <NavigationBar {...state} />
+          {!hidden && <SidePanel {...state} />}
+          <div className={'toast ' + (notice ? 'show' : '')} role="status">
+            {notice}
+          </div>
 
-        {workbench && <Operations key={c.id} {...workbench} />}
-        <ActiveDialog {...state} />
-        <VersionDialog {...state} />
-      </main>
+          {workbench && <Operations key={c.id} {...workbench} />}
+          <ActiveDialog {...state} />
+          <VersionDialog {...state} />
+        </main>
+      </DailyView.Provider>
     </WorkEntryProvider>
   )
   return supportsEntryFeedback() ? (
