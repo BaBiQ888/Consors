@@ -59,7 +59,7 @@ function visitor(c: Company, name: string, kind: Facility) {
 
 const slot = (room: string) => 'ABCD'.indexOf(pick(['A', 'B', 'C', 'D'], room))
 const floors: BusinessModule = {
-  id: 21, name: '公司扩张', actions: {
+  id: 21, name: '公司扩张', scope: '楼层、访客、培训室、图书馆、机房', actions: {
     list: action('查询装修主题、楼层、房间及访客', '', ({ c }) => ({ observation: {
       themes: Object.entries(themes).map(([id, t]) => ({ id, name: t.name })), ground: c.m21?.ground ?? 'oak',
       floors: c.m21?.floors.map((f, i) => ({ level: i + 2, name: f.name, theme: f.theme, rooms: f.rooms.map(
@@ -112,13 +112,13 @@ const floors: BusinessModule = {
 }
 
 const market: BusinessModule = {
-  id: 24, name: '员工与技能', actions: {
+  id: 24, name: '员工与技能', scope: '商店与模板录用', actions: {
     list: action('查询候选员工、技能模板、可用性、工位和最近使用记录', '', ({ c }) => ({ observation: {
       templates: Object.entries(products).map(([sku, { name, about, kind }]) => ({
         sku, name, about, kind, reason: availability(c, key(products, sku)).reason })),
       freeSeats: freeSeats(c).map(item => item.id), history: priorTemplates(c).slice(-20),
     } })),
-    hire: action('按员工模板录用。可指定姓名、部门、空工位、面试评价 1–5。扩建须明确 expand=yes', 'sku name? department? seat? rating? expand?',
+    hire: action('按商店模板录用。只需 sku。未指定时沿用模板姓名、公司首个部门、首个空工位及默认评价 3 分。无空工位时可省略 seat，在现有空间增设工位。仅用户明确同意扩建时使用 expand=yes', 'sku name? department? seat? rating? expand?',
       ({ c, draft }, a) => {
         const sku = key(products, a.sku)
         const item = products[sku]

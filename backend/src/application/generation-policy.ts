@@ -34,6 +34,21 @@ export function chosenModel(settings: ModelSelection, profile: Profile | undefin
   if (!name || !settings.models.includes(name)) throw Error('该员工的模型不可用，请核对 AI 设置')
   return name
 }
+// Hide unavailable administrative tools and invalid continuations.
+// This only narrows the schema. The planner still verifies the actual state.
+function managementTools(source: string) {
+  let state: unknown
+  try { state = JSON.parse(source) } catch { /* Older clients may send plain text. */ }
+  if (!record(state)) return companyTools
+  const tools = state.knowledgeCredential === false
+    ? companyTools.filter(tool => tool.name !== 'knowledge_list' && tool.name !== 'knowledge_manage')
+    : companyTools
+  if (state.canContinue !== false) return tools
+  return tools.map(tool => tool.name !== 'finish' ? tool : {
+    ...tool, parameters: { ...tool.parameters, properties: { message: tool.parameters.properties.message } },
+  })
+}
+
 // Each role binds its instruction and tool list together. A role cannot
 // accidentally request tools from one mode while using another mode's prompt.
 function taskPolicy(data: GenerationRequest): {
@@ -46,7 +61,7 @@ function taskPolicy(data: GenerationRequest): {
     return {
       kind: 'private',
       instructions: assistantInstruction,
-      tools: () => companyTools,
+      tools: () => managementTools(data.source),
       invalidTool: '公司助手需要支持单次工具调用的模型。',
     }
   if (data.staffing) return {

@@ -1,3 +1,4 @@
+import { record } from '../../../shared/contracts/agent-runtime.ts'
 import { boundedJson, discard } from '../../../shared/contracts/bytes.ts'
 export { discard }
 
@@ -45,6 +46,28 @@ export function deadline(parent: AbortSignal | undefined, ms: number) {
       clearTimeout(timer)
       parent?.removeEventListener('abort', abort)
     },
+  }
+}
+
+// Some gateways use the same permission code for denied access and an
+// exhausted free quota. Never forward arbitrary upstream text or billing URLs.
+export async function rejectionHint(response: Response, signal: AbortSignal) {
+  if (response.status === 403) {
+    const payload: unknown = await boundedJson(response, 8192, signal).catch(() => null)
+    const detail = record(payload) && record(payload.error) ? payload.error : payload
+    if (record(detail) && typeof detail.message === 'string' &&
+        /^free quota exhausted(?:[.\s]|$)/i.test(detail.message.trim())) {
+      return '模型服务的免费额度已耗尽。请等待额度恢复或使用其他已授权的连接。'
+    }
+    return '该模型未授权。'
+  }
+  discard(response)
+  switch (response.status) {
+    case 400: return '请求不兼容或超出模型上下文，请精简资料并核对模型。'
+    case 401: return '密钥无效，请检查本机模型配置。'
+    case 404: return '找不到模型或接口，请核对地址与模型名。'
+    case 429: return '模型服务限流或额度不足。'
+    default: return '模型服务请求失败，请稍后重试。'
   }
 }
 

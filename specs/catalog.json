@@ -1099,7 +1099,8 @@
         "tests/split.test.mjs",
         "tests/macos-api.test.mjs",
         "tests/entry-private.test.mjs",
-        "tests/goal-receipts.test.mjs"
+        "tests/goal-receipts.test.mjs",
+        "tests/online-guards.test.mjs"
       ],
       "criteria": [
         "A52"
@@ -3810,7 +3811,8 @@
       ],
       "tests": [
         "tests/company-assistant.test.mjs",
-        "tests/goal-receipts.test.mjs"
+        "tests/goal-receipts.test.mjs",
+        "tests/online-guards.test.mjs"
       ],
       "criteria": [
         "A177",
@@ -4115,7 +4117,9 @@
         "tests/company-assistant.test.mjs",
         "tests/company-operations.test.mjs",
         "tests/company-surface.test.mjs",
-        "tests/goals-coverage.test.mjs"
+        "tests/goals-coverage.test.mjs",
+        "tests/company-online.test.mjs",
+        "tests/online-guards.test.mjs"
       ],
       "criteria": [
         "A195",

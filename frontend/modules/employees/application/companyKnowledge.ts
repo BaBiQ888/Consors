@@ -92,11 +92,15 @@ async function localRequest(company: string, command: object, signal: AbortSigna
   return callHarness(company, command, signal)
 }
 
+export function hasKnowledgeCredential(secret?: string): secret is string {
+  return !!secret && /^[a-f0-9]{64}$/.test(secret)
+}
+
 export async function knowledgeTool(c: Company, name: string, args: Args, signal: AbortSignal,
   credential?: () => string, send = localRequest): Promise<KnowledgePlan> {
   const secret = credential?.()
   const company = c.id
-  if (!secret || !/^[a-f0-9]{64}$/.test(secret))
+  if (!hasKnowledgeCredential(secret))
     throw Error('本机管理员需在独立凭据栏连接知识库，切勿在对话中提供凭据。')
   const check = (active: AbortSignal) => {
     active.throwIfAborted()

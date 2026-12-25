@@ -133,9 +133,9 @@
 | [frontend/modules/employees/application/business/workplace.ts](../../frontend/modules/employees/application/business/workplace.ts) | 16 / 2 | [M110](../../specs/110-m110/plan.md) |
 | [frontend/modules/employees/application/chatHistory.ts](../../frontend/modules/employees/application/chatHistory.ts) | 0 / 1 | [M68](../../specs/068-m68/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/application/companyActions.ts](../../frontend/modules/employees/application/companyActions.ts) | 10 / 1 | [M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
-| [frontend/modules/employees/application/companyAssistant.ts](../../frontend/modules/employees/application/companyAssistant.ts) | 16 / 5 | [M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
+| [frontend/modules/employees/application/companyAssistant.ts](../../frontend/modules/employees/application/companyAssistant.ts) | 18 / 5 | [M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
 | [frontend/modules/employees/application/companyFinance.ts](../../frontend/modules/employees/application/companyFinance.ts) | 7 / 5 | [M109](../../specs/109-m109/plan.md) |
-| [frontend/modules/employees/application/companyKnowledge.ts](../../frontend/modules/employees/application/companyKnowledge.ts) | 9 / 2 | [M98](../../specs/098-m98/plan.md)、[M105](../../specs/105-m105/plan.md) |
+| [frontend/modules/employees/application/companyKnowledge.ts](../../frontend/modules/employees/application/companyKnowledge.ts) | 9 / 3 | [M98](../../specs/098-m98/plan.md)、[M105](../../specs/105-m105/plan.md) |
 | [frontend/modules/employees/application/companyOffice.ts](../../frontend/modules/employees/application/companyOffice.ts) | 8 / 3 | [M108](../../specs/108-m108/plan.md) |
 | [frontend/modules/employees/application/companyOperations.ts](../../frontend/modules/employees/application/companyOperations.ts) | 10 / 2 | [M107](../../specs/107-m107/plan.md) |
 | [frontend/modules/employees/application/companyOrders.ts](../../frontend/modules/employees/application/companyOrders.ts) | 17 / 9 | [M105](../../specs/105-m105/plan.md)、[M107](../../specs/107-m107/plan.md)、[M109](../../specs/109-m109/plan.md) |
@@ -682,7 +682,7 @@
 | [backend/src/providers/chat-completions.ts](../../backend/src/providers/chat-completions.ts) | 3 / 1 | [M33](../../specs/033-m33/plan.md) |
 | [backend/src/providers/model-routes.ts](../../backend/src/providers/model-routes.ts) | 2 / 12 | [M33](../../specs/033-m33/plan.md)、[M87](../../specs/087-m87/plan.md)、[M94](../../specs/094-m94/plan.md) |
 | [backend/src/providers/protocols.ts](../../backend/src/providers/protocols.ts) | 3 / 2 | [M33](../../specs/033-m33/plan.md)、[M71](../../specs/071-m71/plan.md) |
-| [backend/src/providers/response.ts](../../backend/src/providers/response.ts) | 1 / 7 | [M33](../../specs/033-m33/plan.md) |
+| [backend/src/providers/response.ts](../../backend/src/providers/response.ts) | 2 / 7 | [M33](../../specs/033-m33/plan.md) |
 | [backend/src/providers/settings.ts](../../backend/src/providers/settings.ts) | 2 / 6 | [M33](../../specs/033-m33/plan.md)、[M87](../../specs/087-m87/plan.md) |
 | [backend/src/start.ts](../../backend/src/start.ts) | 7 / 0 | [M72](../../specs/072-m72/plan.md)、[M100](../../specs/100-m100/plan.md)、[M111](../../specs/111-m111/plan.md)、[M114](../../specs/114-m114/plan.md) |
 
@@ -692,7 +692,7 @@
 
 | 源文件 | 直接依赖 / 被引用 | 设计引用 |
 | --- | ---: | --- |
-| [shared/contracts/agent-runtime.ts](../../shared/contracts/agent-runtime.ts) | 0 / 51 | [M80](../../specs/080-m80/plan.md)、[M84](../../specs/084-m84/plan.md)、[M88](../../specs/088-m88/plan.md)、[M99](../../specs/099-m99/plan.md)、[M107](../../specs/107-m107/plan.md) |
+| [shared/contracts/agent-runtime.ts](../../shared/contracts/agent-runtime.ts) | 0 / 52 | [M80](../../specs/080-m80/plan.md)、[M84](../../specs/084-m84/plan.md)、[M88](../../specs/088-m88/plan.md)、[M99](../../specs/099-m99/plan.md)、[M107](../../specs/107-m107/plan.md) |
 | [shared/contracts/api.ts](../../shared/contracts/api.ts) | 0 / 6 | [M86](../../specs/086-m86/plan.md)、[M111](../../specs/111-m111/plan.md) |
 | [shared/contracts/bytes.ts](../../shared/contracts/bytes.ts) | 0 / 12 | [M33](../../specs/033-m33/plan.md) |
 | [shared/contracts/company-assistant.ts](../../shared/contracts/company-assistant.ts) | 0 / 9 | [M101](../../specs/101-m101/plan.md)、[M105](../../specs/105-m105/plan.md)、[M106](../../specs/106-m106/plan.md)、[M108](../../specs/108-m108/plan.md) |

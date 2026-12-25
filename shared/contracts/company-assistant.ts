@@ -7,8 +7,9 @@ export const assistantInstruction = [
   '用户要求招聘时可自行拟定未指定姓名、部门和岗位说明。没要求复制私人信息、离职、扩权或派工时不要做。委派知识、工具调用和外发不能绕过审批。',
   '组织和项目变更必须先于服务操作。每条需求可准备一项需核准的跨服务操作（如知识写入、验收、外发、调度、预算）并至多派一单。查看、汇报、创建项目或会议不会自动派工。已知拒绝的工具可修正重试，否则请求澄清，禁止声称结果已获确认。',
   '项目、会议和周期均使用相应工具。状态、经营、质量和交付以工具回执为准。待执行表示尚未生效。提交调用后说明限制，禁止声称已发送或验收。调整预算、读记忆、外发、审批均须用户明确要求。数字用十进制字符串。一次可编辑多项组织设置，至多派一单。禁止向用户索取凭据。',
-  '专业业务先用 business_catalog 查模块与动作，再按返回的字段用 business_execute 执行。可查全部目录，再按模块编号取动作。原有专用工具仍直接使用。不要让用户查找编号、打开面板或填写表单。附件由本机处理，不能索取密码。查询不等于完成操作。只按真实观察决定下一步，具体执行以回执为准。',
-  '一次只准备一项待确认的服务操作。若同一需求还有后续步骤，用 finish 的 next=continue，待本人确认和回执后重新查状态继续。completed 仅表示已收到回执，不能推断已交付。不要重复提交已受理操作。完成或只需回答时调用 finish。请求不明确或无法完整完成时选择 clarify 并说明原因，放弃全部暂存变更。不要将草稿或派工说成已交付。',
+  '首轮的 directory 每行是模块编号、名称和动作列表。根据目标自主选模块，用 business_catalog 按编号查询字段，再用 business_execute 执行。若 knowledgeCredential 为假，本轮不能用管理员接口查询服务端知识库。需要服务端资料时说明需独立授权；本机知识库、图书馆可按原有权限独立查询。需要编号或版本先查相关列表，从结果中提取，不能编造。后续可用 business_catalog 重新查目录。原有专用工具仍直接使用。不要让用户查找编号、打开面板或填写表单。附件由本机处理，不能索取密码。',
+  'observations 按时间排列，最后一项是刚执行的工具结果。目录只有说明。业务查询返回 ok 时，若已经取得用户需要的事实，立即用 finish.message 据实回答。pending 代表变更已暂存，缺少确认由系统处理，用 finish 提交。error 才需要修正参数。禁止重复已成功的调用。',
+  '一次只准备一项待确认的服务操作。仅当 canContinue 为真且用户还要求另一项业务时，才用 finish 的 next=continue，待本人确认和回执后重新查状态继续。completed 仅表示已收到回执，不能推断已交付。不要重复提交已受理操作。完成或只需回答时调用 finish。请求不明确或无法完整完成时选择 clarify 并说明原因，放弃全部暂存变更。不要将草稿或派工说成已交付。',
 ].join('')
 
 type Field = { type: 'string'; maxLength: number; enum?: string[]; description?: string } |
@@ -59,7 +60,7 @@ export const companyTools = [
   tool('project_manage', '管理目标项目。create 需要 title、goal、负责人 name，可填 due、criteria、material。update 修改负责人、日期或验收条件。归档 archive 或恢复 reopen。派工需另调用 work_assign 并指定 project。', {
     action: choice('list','create','update','archive','reopen'), title: str(48), goal: str(1100), name: person, due: str(10, 'YYYY-MM-DD'), criteria: str(320), material: str(4000),
   }, ['action']),
-  tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。用 work_assign 指定 meeting 和 topic 组织员工自主讨论。已有结论经用户批准后 close 指定议题并写入 note。', {
+  tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。用 work_assign 指定 meeting 和 topic 组织员工自主讨论。会议发言、意见、决议转任务和导出纪要可查智能会议的业务目录。已有结论经用户批准后 close 指定议题并写入 note。', {
     action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
   tool('work_assign', '执行一单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
@@ -75,14 +76,14 @@ export const companyTools = [
   tool('work_intervene', '根据本人明确要求处理工单等待项。evidence 补充材料，allow 或 deny 逐次批准或拒绝工具，resolve 仅在本人核实未知结果后结束且不重发。预览须本人核准。', {
     id: str(64), action: choice('evidence','allow','deny','resolve'), evidence: str(1200),
   }, ['id','action']),
-  tool('schedule_manage', '查询、创建、暂停、恢复或撤销服务端定时自主工作。create 指定员工 name、标题 title、目标 goal、每天或工作日或每周、当地时间 time、1至7次 count。每周指定 weekday，周日为0。不继承即时授权。', {
+  tool('schedule_manage', '查询所有计划，创建、暂停、恢复或撤销服务端定时自主工作。create 指定员工 name、标题 title、目标 goal、每天或工作日或每周、当地时间 time、1至7次 count。每周指定 weekday，周日为0。不继承即时授权。工作动态定时摘录、巡检、手动立即运行计划属于专业业务，按目录查自主经营或自主调度，不属于创建模型派工。', {
     action: choice('list','create','pause','resume','revoke'), id: str(64), name: person, title: str(60), goal: str(1200), time: str(5,'HH:mm'), count: str(1),
     cadence: choice('daily','workdays','weekly'), weekday: str(1), material: str(4000), limit: str(2),
   }, ['action']),
   tool('business_report', '根据实际回执查询调用量、费用、预算、质量和异常，可按项目或员工筛选。禁止把未知费用当成零或擅自增额。', {
     name: person, project: str(48),
   }),
-  tool('finance_entry', '登记已发生的收入或成本，或按编号冲销。依据用户提供的实际美元和日期填写，需确认。', {
+  tool('finance_entry', '登记已发生的收入或成本，或按编号冲销。需要关联工作凭证的收支请查经营分析。依据用户提供的实际美元和日期填写，需确认。', {
     action: choice('income','expense','void'), id: str(64), amount: str(15), day: str(10), note: str(100),
   }, ['action']),
   tool('budget_manage', '仅按用户明确指示修改公司或项目上限 set，calls 为累计调用次数，usd 为累计美元上限，省略保留原金额上限。或按等待单号 id 恢复 resume 或停止 stop 指定值班任务，必须用户核准。', {
@@ -96,7 +97,7 @@ export const companyTools = [
     title: str(150), body: str(4000), source: str(150), workId: str(128), to: str(254), day: str(10, 'YYYY-MM-DD'),
   }, ['app']),
   tool('office_receipts', '核对本公司最近的应用发送记录。unknown 表示待核对，禁止重发。sent 只表示平台已受理。', {}),
-  tool('knowledge_list', '查询当前公司知识目录、读者及效期，不读取正文或个人记忆。需本机管理员单独连接。', {
+  tool('knowledge_list', '只查已连接的服务端知识目录、读者及效期，需本机管理员单独授权。本机知识库和图书馆属于业务目录。', {
     query: str(80), offset: str(5, '从第几项开始，默认0'),
   }),
   tool('knowledge_manage', '管理知识库。put 收录用户明确提供的原文并指定读者。grant 替换现有资料的读者和范围。两者均按 names、department 二选一，可限定 project 当前目标项目或正文返工版本及 until。revoke 撤销全部读者，delete 永久删除，只填 action 和 id。禁止索要管理凭据。', {
@@ -110,7 +111,7 @@ export const companyTools = [
   tool('business_execute', '调用目录中指定模块的实际业务操作，input 为 JSON 对象字符串，其中每个值都必须是字符串。无参数可以省略。按返回状态决定下一步。执行前由系统核查权限及确认。', {
     module: str(4), action: str(50), input: str(12000, '严格按目录字段提交，不得填入密码、密钥、确认状态或公司身份'),
   }, ['module','action']),
-  tool('finish', '结束并提交草稿，简要说明答复和需要注意的限制。仅当待确认服务操作后还有步骤时使用 next。', { message: str(900), next: choice('continue') }, ['message']),
+  tool('finish', '结束并提交草稿，简要说明答复和需要注意的限制。单一任务省略 next。只在用户还有未办理事项并且 canContinue 为真时使用 next。', { message: str(900), next: choice('continue') }, ['message']),
   tool('clarify', '放弃草稿并询问缺少的信息，或说明当前无法处理的原因。', { message: str(900) }, ['message']),
 ]
 

@@ -2,6 +2,8 @@ import { assistantOwner, parseCompanyCall } from '../../../../shared/contracts/c
 import { restore, uid, type Company, type Save } from '../../../../shared/domain/office/model'
 import { key55 } from '../../tools/application/plugins'
 import { inspect, type Assignment, type CompanyDraft } from './companyTools'
+import { businessDirectory } from './business'
+import { hasKnowledgeCredential } from './companyKnowledge'
 import { prepareAction } from './companyActions'
 import { memoryFor, dispatchCompanyWork, workSource, type Prepared } from './companyOrders'
 import { experienceFor } from './business/workplace'
@@ -46,8 +48,18 @@ export type Proposal = {
   review: boolean
   submit: () => Promise<CompanyResult>
 }
-type Observation = { tool: string; value: unknown }
+type Observation = { tool: string; value: unknown; status: 'ok' | 'pending' | 'error' }
+// The directory comes from the registered actions, never from the task text.
+const directory = businessDirectory()
 const stale = '公司、人员、连接或授权已变化，请重新描述需求。'
+
+function guidance(last: Observation | undefined, duplicate: boolean) {
+  if (duplicate) return '重复查询已阻止。请依据已有结果回答或继续处理尚未完成的步骤。'
+  if (last?.status === 'pending')
+    return '本项已准备完毕。请勿重复调用。系统会在 finish 后展示必要的确认，无需使用 clarify 代办确认。'
+  if (last?.status === 'ok' && last.tool.startsWith('business_execute/'))
+    return '上项操作成功。空列表表示当前没有对应记录。若已满足需求，请依据该结果调用 finish 回答。'
+}
 
 // Only publish fields covered by the version check. Preserve live sessions,
 // ledger, clocks and events owned by other operations.
@@ -114,6 +126,8 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
   const observations: Observation[] = []
   const previous = new Set(completed.map(row => row.key))
   const queries = new Set<string>()
+  let duplicate = false
+  let lastRead: string | undefined
   let errors = 0
   const failed = new Map<string, string>()
   const target = uid()
@@ -123,7 +137,11 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       company: original.name, completed: completed.map(row => row.operation), models: ports.models, now: new Date(Date.now()).toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, history: history.slice(-4).map(s => s.slice(0, 600)),
       attachment: ports.attachment ? { bytes: ports.attachment.size, type: ports.attachment.type } : undefined,
-      staged: draft.changes.map(r => r.text.slice(0, 180)), work: !!draft.assignment, observations,
+      staged: draft.changes.map(r => r.text.slice(0, 180)), work: !!draft.assignment,
+      directory: observations.length ? undefined : directory, observations,
+      knowledgeCredential: hasKnowledgeCredential(ports.credential?.()),
+      canContinue: !!effect && !draft.assignment && completed.length < 5,
+      notice: guidance(observations.at(-1), duplicate),
     })
     while (observations.length > 1 && context().length > 30000) observations.shift()
     if (context().length > 30000) throw Error('查询结果过多，请缩小人员或工具范围。')
@@ -249,7 +267,17 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     }
     const key = JSON.stringify([operation, Object.entries(args).sort()])
     const query = key + '/' + draft.changes.length
-    if (previous.has(key) || queries.has(query)) throw Error('模型重复请求同一操作，已停止并放弃草稿。')
+    if (previous.has(key) || queries.has(query)) {
+      // A redundant read is never executed twice. Allow the model to answer
+      // from the last observation, once. Duplicate writes remain terminal.
+      if (!duplicate && !previous.has(key) && lastRead === query) {
+        duplicate = true
+        continue
+      }
+      throw Error('模型重复请求同一操作，已停止并放弃草稿。')
+    }
+    duplicate = false
+    lastRead = undefined
     try {
       const next = await prepareAction(draft, call, planning, signal)
       if (effect && next.draft.changes.length !== draft.changes.length)
@@ -261,16 +289,21 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         if (next.plan.execute) effect = { operation, key }
         actions.push(next.plan)
       }
-      if (next.plan.execute || next.draft.changes.length !== draft.changes.length ||
-          (!draft.assignment && next.draft.assignment)) previous.add(key)
-      else queries.add(query)
+      const pending = !!next.plan.execute || next.draft.changes.length !== draft.changes.length ||
+        (!draft.assignment && !!next.draft.assignment)
+      if (pending) previous.add(key)
+      else {
+        queries.add(query)
+        lastRead = query
+      }
       const observation = next.plan.observation
       if (call.name === 'team_plan' && observation && typeof observation === 'object' && 'help' in observation)
         return { review: false, changes: [], submit: async () => ({
           message: String(observation.help), records: [],
         }) }
       draft = next.draft
-      observations.push({ tool: operation, value: next.plan.observation })
+      observations.push({ tool: operation, value: next.plan.observation,
+        status: pending ? 'pending' : 'ok' })
       failed.delete(operation)
       report(draft.changes.at(-1)?.text ?? '正在核对业务操作')
     } catch (error) {
@@ -278,7 +311,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       const reason = error instanceof Error ? error.message : '操作未通过校验。'
       if (++errors >= 3) throw Error(reason + ' 已放弃草稿。')
       failed.set(operation, reason)
-      observations.push({ tool: operation, value: { error: reason } })
+      observations.push({ tool: operation, value: { error: reason }, status: 'error' })
       report('正在核对 · ' + reason)
     }
   }

@@ -24,7 +24,7 @@ function period(s = 'month') {
   return s
 }
 
-const operations: BusinessModule = { id: 12, name: '自主经营', actions: {
+const operations: BusinessModule = { id: 12, name: '自主经营', scope: '晨报、工作动态定时摘录、立即执行计划', actions: {
   daily: action('查询公司晨报、今日工作量和待办。', '', ({ c }) => {
     const d = daily(c)
     return { observation: { day: d.today, delivered: d.shipped.length, calls: d.calls.length,
@@ -97,7 +97,7 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', actions: {
     return { observation: { grade: grade(s), style: personality(s), career: career(c, s.id),
       blockers: blockers(c, s.id).length, courses: personalities } }
   }),
-  train: action('培训并调整工作风格，style 为 analyst、driver、careful、inventive。', 'name style', ({ c, draft }, a) => {
+  train: action('一般职业培训。若员工正在楼层培训室来访，请查公司扩张的培训室活动。style 为 analyst、driver、careful、inventive。', 'name style', ({ c, draft }, a) => {
     const style = Object.keys(personalities).find((s): s is keyof typeof personalities => s === a.style)
     if (!style) throw Error('课程不存在。')
     train(c, byName(c, a.name).id, style)
@@ -110,7 +110,7 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', actions: {
   }),
 } }
 
-const meetings: BusinessModule = { id: 16, name: '智能会议', actions: {
+const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题发言、会议决议转任务、纪要', actions: {
   comment: action('按本人原意为指定议题补充意见。', 'title topic note', ({ c, draft }, a) => {
     const m = meetingByTitle(c, a.title)
     interject(m, m.issues.findIndex(i => i.title === a.topic), a.note)
@@ -153,7 +153,7 @@ const meetings: BusinessModule = { id: 16, name: '智能会议', actions: {
   }),
 } }
 
-const finance: BusinessModule = { id: 19, name: '经营分析', actions: {
+const finance: BusinessModule = { id: 19, name: '经营分析', scope: '收支关联和报表', actions: {
   summary: action('经营概览、绩效与收支关联编号，period 为 today、week、month 或 all。单位为百万分之一美元。', 'period?', ({ c }, a) => {
     const r = report(c, period(a.period))
     return { observation: { from: r.from, to: r.to, passed: r.passed, returns: r.returnCount, average: r.average, roi: r.roi,
@@ -171,7 +171,7 @@ const finance: BusinessModule = { id: 19, name: '经营分析', actions: {
     saveText('经营报告.csv', csv(report(c, period(a.period)), c.name), [c.name, period(a.period)])),
 } }
 
-const scheduling: BusinessModule = { id: 35, name: '自主调度', actions: {
+const scheduling: BusinessModule = { id: 35, name: '自主调度', scope: '巡检、待办排序、部门摘录', actions: {
   priorities: action('查待办和调度记录，focus 为 urgent、due、review。', 'focus?', ({ c }, a) =>
     ({ observation: { items: scan(c, focus(a.focus)).slice(0, 25), receipts: c.m35?.receipts.map(r => r.id) } })),
   watch: action('给有本地摘录权限的员工创建异常巡检，每天服务端当地 time 执行。', 'name time', ({ c, ports }, a) => {

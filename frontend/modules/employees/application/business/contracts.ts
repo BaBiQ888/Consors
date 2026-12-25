@@ -10,7 +10,7 @@ export type BusinessContext = {
   signal: AbortSignal
 }
 type Handler = (ctx: BusinessContext, input: Record<string, string>) => Prepared | Promise<Prepared>
-export type BusinessModule = { id: number; name: string; actions: Record<string, ReturnType<typeof action>> }
+export type BusinessModule = { id: number; name: string; scope?: string; actions: Record<string, ReturnType<typeof action>> }
 
 // Fields are strings on the wire. Nested inputs belong to the domain validator.
 // Keeping the schema with the handler makes the catalog an executable contract.

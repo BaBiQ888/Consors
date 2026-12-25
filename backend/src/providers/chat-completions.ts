@@ -1,7 +1,7 @@
 // Provider-specific wire format and response validation. Employee authorization
 // and instruction selection are performed by the generation use case.
 import { wire } from './protocols.ts'
-import { connectionIssue, deadline, discard, readJson } from './response.ts'
+import { connectionIssue, deadline, rejectionHint, readJson } from './response.ts'
 
 import {
   connectionHint, ProviderError, type ModelProvider, type ModelTarget, type ModelInput,
@@ -65,18 +65,7 @@ export async function complete(
       signal: timeout.signal,
       redirect: 'error',
     })
-    if (!response.ok) {
-      discard(response)
-      const errors: Record<number, string> = {
-        400: '请求不兼容或超出模型上下文，请精简资料并核对模型。',
-        401: '密钥无效，请检查本机模型配置。',
-        403: '该模型未授权。',
-        404: '找不到模型或接口，请核对地址与模型名。',
-        429: '模型服务限流或额度不足。',
-      }
-      const message = errors[response.status] || '模型服务请求失败，请稍后重试。'
-      throw new ProviderError(message)
-    }
+    if (!response.ok) throw new ProviderError(await rejectionHint(response, timeout.signal))
     const result = fields(codec.decode(await readJson(response, timeout.signal)))
     const choice = fields(Array.isArray(result.choices) && result.choices.length === 1 ? result.choices[0] : undefined)
     const message = fields(choice.message)

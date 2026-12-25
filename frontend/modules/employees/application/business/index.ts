@@ -47,6 +47,11 @@ function find(id?: string | string[]) {
 function summary(item: BusinessModule) {
   return { module: String(item.id), name: item.name, native: dedicated[item.id], actions: Object.keys(item.actions) }
 }
+export function businessDirectory() {
+  return entries.filter(item => Object.keys(item.actions).length).map(item => [
+    String(item.id), [item.name, item.scope].filter(Boolean).join(' · '), Object.keys(item.actions).join(' '),
+  ])
+}
 export function businessCatalog(id?: string | string[]) {
   if (id === undefined) return entries.map(summary)
   const entry = find(id)
