@@ -13,8 +13,8 @@ async function dialog(t, f, employeeResponse) {
   const client = await companyUI(t, f.read(), script, employeeResponse)
   const { ui, until } = client
   const view = () => ui.d.querySelector('.company-assistant').textContent
-  const send = async (goal, steps) => {
-    script.push(...steps, finish)
+  const send = async (goal, steps, end = finish) => {
+    script.push(...steps, end)
     await ui.fill('#company-request', goal)
     await ui.click('发送', '.company-assistant button')
   }
@@ -127,4 +127,18 @@ test('员工提议在核准后才写入本人经验，另单选用不把正文�
   await until(()=>employeeCalls.length === 3)
   assert.doesNotMatch(JSON.stringify(seen), /先对照修订时间/)
   assert.ok((await harness.request({...scope,op:'read'})).tasks.some(t=>t.experienceOwners?.includes(job.owner)))
+})
+
+test('M42 发行页通过真实消息端口拒绝假成功，不以模型的结束语替代通知授权与登录', async t => {
+  const { ui, send, approve, until, view, seen } = await dialog(t, management())
+  await send('请打开这页的系统提醒。', [act(42, 'notify', { state: 'on' })],
+    ['finish', { message: '提醒已打开，接着处理其他工作。', next: 'continue' }])
+  await approve()
+  await until(() => view().includes('此浏览器不支持系统提醒'))
+  assert.doesNotMatch(view(), /提醒已打开|执行记录/)
+  assert.equal(seen.length, 2)
+  await send('刷新云端消息。', [act(42, 'sync')])
+  await until(() => !!ui.d.querySelector('.company-assistant [role=alert]'))
+  assert.match(view(), /云端消息刷新未确认/)
+  assert.doesNotMatch(view(), /请核对回执。/)
 })

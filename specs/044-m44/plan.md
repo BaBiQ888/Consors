@@ -27,3 +27,7 @@
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
 - [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+## 公司助手对话回执
+
+容器返回失败时，写入失败轨迹，保留有限的运行诊断供本人查看。公司助手显示警告并停止，不将异常输出存为成功文档。见[回执复验](../../tests/goal-receipts.test.mjs)和[逐项验收与限制](../../docs/acceptance/M110-dialogs.md)。

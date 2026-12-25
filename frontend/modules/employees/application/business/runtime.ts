@@ -87,7 +87,8 @@ const container: BusinessModule = { id: 44, name: '代码运行', actions: {
             signal.throwIfAborted()
             const items = artifacts(result)
             done = result.ok
-            return (done ? '运行成功' : '运行异常') + ' · ' + result.duration + ' ms\n' + output(ctx, items, done ? a.title : undefined)
+            if (!done) throw Error('隔离运行异常，未保存文档。' + display(items).slice(0, 1200))
+            return '运行成功 · ' + result.duration + ' ms\n' + output(ctx, items, a.title)
           } finally {
             trace(ctx.c.id, { run, module: 44, step: job.language + ' 隔离运行', start, end: Math.max(start, Date.now()),
               status: done ? 'done' : signal.aborted ? 'stopped' : 'failed' })

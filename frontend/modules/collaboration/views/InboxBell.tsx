@@ -77,6 +77,7 @@ export function mark(items: Entry[], read: boolean) {
     }
   }
   if (changed.size) emit()
+  return items.every(item => !temporary.has(item.scope) && markers(item.scope).has(item.id) === read)
 }
 
 let owner: CloudSession | undefined
@@ -135,6 +136,7 @@ export async function refresh() {
     remote = accountNotices(account.username, result.items)
     received = true
     issue = ''
+    return remote.length
   } catch (error) {
     if (request !== active || session() !== account) return
     remote = []
@@ -260,6 +262,10 @@ export function useInbox(c: Company) {
     supported: supported(),
     enabled: optIn?.company === c.id && account === owner,
     toggle: () => toggle(c.id, items),
+    async toggleWithReceipt() {
+      const message = await toggle(c.id, items)
+      return { message, enabled: optIn?.company === c.id && session() === owner }
+    },
     temporary: items.some((item) => temporary.has(item.scope)),
   }
 }

@@ -29,8 +29,9 @@ export type ManagementPorts = {
   lifetime?: AbortSignal
   modelKey?: () => string
   inbox?: () => { items: import('../../collaboration/application/inbox').Entry[]; enabled: boolean
-    mark: (items: import('../../collaboration/application/inbox').Entry[], read: boolean) => void
-    refresh: () => Promise<void>; toggle: () => Promise<string> }
+    mark: (items: import('../../collaboration/application/inbox').Entry[], read: boolean) => boolean
+    refresh: () => Promise<number | undefined>
+    toggle: () => Promise<{ message: string; enabled: boolean }> }
   cloudAuth?: () => { username: string; password: string; invite?: string }
   workspace?: { current: () => Save; save: (state: Save) => void; switchTo?: (company: Company) => boolean }
   credential?: () => string

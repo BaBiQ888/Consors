@@ -17,6 +17,7 @@ const [inbox, model, practice, demo, code] = await Promise.all([
       resolveDir: process.cwd(),
       contents: `
       import {createRoot} from 'react-dom/client'
+      import {DailyView} from './frontend/app/hooks/useCompanySurface'
       import {Operations} from './frontend/app/Operations'
       import Bell,{refresh} from './frontend/modules/collaboration/views/InboxBell'
       import {setSession,currentSession,cloudPost} from './frontend/modules/platform/application/cloud'
@@ -28,7 +29,9 @@ const [inbox, model, practice, demo, code] = await Promise.all([
         const callbacks=Object.fromEntries(events.map(name=>[name,(...args)=>trace.push([name,...args])]))
         root.render(<>
           <Bell c={c} open={()=>trace.push(['inbox'])}/>
-          <Operations {...callbacks} c={c} read={()=>c} start={42} />
+          <DailyView.Provider value={!window.fullInterface}>
+            <Operations {...callbacks} c={c} read={()=>c} start={42} />
+          </DailyView.Provider>
         </>)
       }
     `,
@@ -183,6 +186,7 @@ async function page(t, c, options = {}) {
       return Response.json({ error: '读取失败' }, { status: error.status ?? 503 })
     }
   }
+  w.fullInterface = options.fullInterface
   w.eval(code.outputFiles[0].text)
   if (options.user) w.setSession(options.user)
   w.render(c)
@@ -228,7 +232,7 @@ async function page(t, c, options = {}) {
 
 test('M42 · 离线双入口同步、筛选、单条与批量已读、公司隔离及本页通知', async (t) => {
   const c = taskCompany()
-  const { w, query, click, select, until, rows, notifications, requests, grants } = await page(t, c)
+  const { w, query, click, select, until, rows, notifications, requests, grants } = await page(t, c, { fullInterface: true })
   assert.equal(grants(), 0)
   assert.equal(query('.glass.m42-bell span').textContent, '1')
   assert.equal(query('.m42-compact span').textContent, '1')
@@ -300,6 +304,7 @@ test('M42 · 真实同步站 M22 登录、M40 云端任务和 M41 授权、跳�
   const c = taskCompany()
   const { w, query, row, rows, select, requests, click, until } = await page(t, c, {
     online: true,
+    fullInterface: true,
     user: bob,
     handle: (data) => db.request(data),
   })
@@ -392,6 +397,7 @@ test('M42 · 发行页从铃铛定位当前任务和项目，验收后只显示�
     page.d.querySelector('.topright .m42-bell').click()
     await wait()
     assert.ok(page.d.querySelector('[data-panel="42"]'))
+    assert.equal(page.d.querySelector('.m42-compact'), null)
   }
   await open(ui)
   await ui.click('查看任务', '.m42 button')

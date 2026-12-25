@@ -70,7 +70,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240000)])
       const prepare = () => planCompanyRequest({ ...ports(signal),
         session: lifetime.current, lifetime: lifetime.current.signal,
-        inbox: () => ({ ...latest.current, mark, refresh }),
+        inbox: () => ({ ...latest.current, mark, refresh, toggle: latest.current.toggleWithReceipt }),
         modelKey: () => modelKey.current?.value.trim() ?? '',
         attachment: attachment.current?.files?.[0],
         cloudAuth: () => ({ username: account.current?.value.trim() ?? '', password: password.current?.value ?? '',

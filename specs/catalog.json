@@ -1095,7 +1095,8 @@
         "tests/service-resources.test.mjs",
         "tests/split.test.mjs",
         "tests/macos-api.test.mjs",
-        "tests/entry-private.test.mjs"
+        "tests/entry-private.test.mjs",
+        "tests/goal-receipts.test.mjs"
       ],
       "criteria": [
         "A52"
@@ -1338,7 +1339,8 @@
         "frontend/modules/collaboration/application/inbox.ts"
       ],
       "tests": [
-        "tests/m42.test.mjs"
+        "tests/m42.test.mjs",
+        "tests/goal-receipts.test.mjs"
       ],
       "criteria": [
         "A61"
@@ -1399,7 +1401,8 @@
         "tests/automation.test.mjs",
         "tests/shell-layers.test.mjs",
         "tests/gateway-layers.test.mjs",
-        "tests/transport-layers.test.mjs"
+        "tests/transport-layers.test.mjs",
+        "tests/goal-receipts.test.mjs"
       ],
       "criteria": [
         "A63"
@@ -3803,7 +3806,8 @@
         "frontend/modules/employees/application/companyActions.ts"
       ],
       "tests": [
-        "tests/company-assistant.test.mjs"
+        "tests/company-assistant.test.mjs",
+        "tests/goal-receipts.test.mjs"
       ],
       "criteria": [
         "A177",
@@ -4107,7 +4111,8 @@
         "tests/business-browsing.test.mjs",
         "tests/company-assistant.test.mjs",
         "tests/company-operations.test.mjs",
-        "tests/company-surface.test.mjs"
+        "tests/company-surface.test.mjs",
+        "tests/goals-coverage.test.mjs"
       ],
       "criteria": [
         "A195",

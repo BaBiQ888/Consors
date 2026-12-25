@@ -1,4 +1,4 @@
-import { isProtocol, modelEndpoint, validPrices } from '../../../../../shared/contracts/model-protocols'
+import { isProtocol, modelEndpoint, validPrices, type Protocol } from '../../../../../shared/contracts/model-protocols'
 import { profileOf } from '../../../../../shared/domain/employees/agent'
 import { economical, quote } from '../../../../../shared/domain/employees/models'
 import { cases, checkModel, checkTicket, steps } from '../../../../../shared/domain/quality/modelCheck'
@@ -66,7 +66,7 @@ const models: BusinessModule = { id: 33, name: '模型中心', actions: {
     const r = await registry(signal)
     const row = r.connections.find(x => x.alias === a.alias)
     const op = a.operation
-    if (!row || !['default','remove','prices'].includes(op) || (op === 'prices' ? !r.priceUpdates || !a.input : !!(a.input || a.output)))
+    if (!row || (op !== 'default' && op !== 'remove' && op !== 'prices') || (op === 'prices' ? !r.priceUpdates || !a.input : !!(a.input || a.output)))
       throw Error('请核对操作、现有连接及单价。')
     const next = prices(a)
     return { observation: { staged: true }, preview: [({ default:'设为默认', remove:'移除', prices:'修改单价' }[op] ?? op) + ' · ' + row.alias,
@@ -92,8 +92,24 @@ const models: BusinessModule = { id: 33, name: '模型中心', actions: {
         } }
     }),
 } }
-async function update(command: object, signal: AbortSignal) {
+type Change = { version: string } & (
+  | { op: 'save'; replace: boolean; entry: { alias: string; model: string; protocol: Protocol; baseURL: string; key: string; prices: number[] | null } }
+  | { op: 'default' | 'remove' | 'prices'; alias: string; prices?: number[] }
+)
+async function update(command: Change, signal: AbortSignal) {
   const r = await modelConnections({ ...command, approved: true }, AbortSignal.any([signal, AbortSignal.timeout(12000)]))
+  const alias = command.op === 'save' ? command.entry.alias : command.alias
+  const rows = r.connections.filter(row => row.alias === alias)
+  const row = rows[0]
+  const matches = command.op === 'remove' ? rows.length === 0 : rows.length === 1 && (
+    command.op === 'default' ? r.defaultAlias === alias :
+    command.op === 'prices' ? JSON.stringify(row.prices) === JSON.stringify(command.prices) :
+    command.op === 'save' && row.model === command.entry.model && row.protocol === command.entry.protocol &&
+      row.origin === new URL(command.entry.baseURL).origin && row.hasKey === !!command.entry.key &&
+      JSON.stringify(row.prices) === JSON.stringify(command.entry.prices)
+  )
+  if (!r.version || r.version === command.version || !matches)
+    throw Error('模型设置回执与本次操作不符，请核对连接清单。')
   return '模型设置已保存。' + (r.restart ? '请先重启本机服务，再刷新页面。' : '请刷新页面。')
 }
 export const connections = [checks, models]

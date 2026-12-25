@@ -8,7 +8,7 @@
 
 | 我想做什么 | 从这里开始 |
 | --- | --- |
-| 描述需求，让 AI 招人、分工、开关能力和派工 | [公司助手](guides/company-assistant.md) · [59 项业务清单](architecture/business-tools.md) |
+| 描述需求，让 AI 招人、分工、开关能力和派工 | [公司助手](guides/company-assistant.md) · [59 项业务清单](architecture/business-tools.md) · [329 项对话验收](acceptance/M110-dialogs.md) |
 | 开公司、招员工、布置办公区 | [办公室与员工](guides/office.md) |
 | 让一名员工摘录、查证或交稿 | [私聊交付与工具权限](guides/personal.md) |
 | 让同事分工、复核并解决分歧 | [团队派工](guides/team.md) · [协商示例](M74.md) · [保存个人经验](M75.md) · [管理长期记忆](M79.md) |

@@ -6,6 +6,7 @@
 
 | 提交 | 交付内容 | 参考文档 |
 | --- | --- | --- |
+| [公司助手对话复验](https://github.com/BaBiQ888/Consors/commits/main/tests/goals-coverage.test.mjs) | 回放独立模型选择并核对 329 项操作，修正模型设置、消息和隔离运行回执 | [逐项记录](../acceptance/M110-dialogs.md) |
 | [工作台业务接入](https://github.com/BaBiQ888/Consors/commits/main/frontend/modules/employees/application/business) | 逐项登记业务动作，确认后按状态续办，保留系统授权 | [核对清单](../architecture/business-tools.md) · [复验](../acceptance/M101-M110.md) |
 | [公司助手业务工具](https://github.com/BaBiQ888/Consors/commits/main/shared/contracts/company-assistant.ts) | 招聘与能力管理、共享知识、主管组队、调度、办公交付、预算及日常入口 | [计划](../roadmap/M101-M110.md) · [复验](../acceptance/M101-M110.md) |
 | [模型配置保存](https://github.com/BaBiQ888/Consors/commits/main/frontend/modules/employees/views/ModelConnections.tsx) | 明确保存条件，单独修改报价并保留原连接 | [设计](../../specs/033-m33/plan.md) · [复验](../acceptance/model-connections.md#保存连接与修改单价) |

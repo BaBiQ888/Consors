@@ -32,7 +32,7 @@ const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
     return { observation:{ staged:true }, preview:[text, ...found.slice(0,20).map(i => i.title)], execute:async () => {
       const fresh = ports.inbox!()
       if (found.some(i => !fresh.items.some(n => n.id === i.id && n.scope === i.scope && n.at === i.at))) throw Error('消息范围已变化。')
-      fresh.mark(found,a.state === 'read')
+      if (!fresh.mark(found,a.state === 'read')) throw Error('消息标记未能保存，可能只在本页生效。')
       return text
     } }
   }),
@@ -43,13 +43,17 @@ const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
     return { observation:{ staged:true }, preview:[(data.enabled ? '关闭' : '开启') + '本页系统提醒'], execute:async () => {
       const latest = ports.inbox!()
       if (data.enabled !== latest.enabled) throw Error('提醒状态已变化。')
-      return latest.toggle()
+      const result = await latest.toggle()
+      if (result.enabled !== (a.state === 'on')) throw Error(result.message)
+      return result.message
     } }
   }),
   sync: action('刷新当前云端账号的消息。','', async ({ ports }) => {
     if (!ports.inbox) throw Error('当前没有消息中心。')
-    await ports.inbox().refresh()
-    return { observation:{ requested:true } }
+    const count = await ports.inbox().refresh()
+    if (count === undefined || !Number.isSafeInteger(count) || count < 0)
+      throw Error('云端消息刷新未确认，请核对账号和连接。')
+    return { observation:{ refreshed:true, count } }
   }),
 } }
 function traces(ctx: BusinessContext, a: Record<string,string>) {
