@@ -2,7 +2,7 @@
 
 # M111 桌面运行与启动 · 需求规格
 
-[模块总表](../README.md) · [技术设计](plan.md) · [验证任务](tasks.md) · [产品需求](../../docs/agent-working-prd.md)
+[模块总表](../README.md) · [技术设计](plan.md) · [验证任务](tasks.md) · [产品需求](../../docs/agent-working-prd.md) · [使用说明](../../docs/M111.md)
 
 ## 用户场景
 

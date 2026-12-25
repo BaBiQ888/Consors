@@ -1,3 +1,4 @@
+import { desktopClient } from '../../../infrastructure/transport/desktop'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ChevronRight, Monitor, Server, ShieldCheck } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
@@ -69,6 +70,16 @@ export default function M62Panel({ navigate }: ModuleProps) {
     }
   }, [])
 
+  if (desktopClient) return (
+    <section className="m62 ws-card ws-stack">
+      <h3>Consors 桌面版 · v{version}</h3>
+      <p>本机服务已随应用启动。关闭窗口后，已接单的后台工作仍可继续。点程序坞图标可返回，完全退出会停止服务。</p>
+      <button className="ws-btn" onClick={() => void desktopClient?.hide().catch(() => warn('无法收起窗口。'))}>
+        收起窗口
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  )
   return (
     <div className="m62 ws-stack">
       <section className="ws-card ws-stack">

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="consors-version" content="__VERSION__">
+  <title>Consors · 我的办公室</title>
+  <link rel="stylesheet" href="office.css">
+  <style>
+    #startup { position:fixed; inset:0; z-index:10000; background:#eef1e9; color:#1a5941;
+      display:grid; place-content:center; justify-items:center; text-align:center; gap:14px }
+    #startup[hidden],#startup [hidden]{display:none}
+    #startup h1 { font:600 32px Georgia,serif; margin:0 }
+    #startup p { font-size:15px; margin:0; max-width:32em; line-height:1.7 }
+    #startup button { color:white; background:#1a5941; padding:10px 18px; border:0; border-radius:8px }
+    body:has(#root > *) #startup { inset: auto 16px 16px auto; box-shadow:0 6px 24px #0002;
+      padding:16px; border-radius:12px; max-width:min(410px,80vw) }
+    body:has(#root > *) #startup h1 {display:none}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <section id="startup" role="status" aria-live="polite">
+    <h1>Consors</h1>
+    <p id="message">正在打开本机办公室…</p>
+    <button hidden>重新连接工作台</button>
+  </section>
+  <script src="office.js"></script>
+</body>
+</html>

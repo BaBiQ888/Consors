@@ -2,6 +2,10 @@
 
 这里按版本记录主要变化，示例命令沿用当前[启动方式](../guides/start.md)。按功能查[里程碑](milestones.md)，核对源码变更查[分类提交记录](commits.md)。
 
+## 未发布 · Mac 独立运行试用版
+
+[Consors Desktop](../M111.md)在 Apple Silicon Mac 上随包启动本机服务，关窗后可从程序坞恢复。原有网页、离线页和 Swift 版保留。[验证与限制](../acceptance/M111-M114.md)
+
 ## 未发布 · 精细捏脸
 
 [精细捏脸](../guides/office.md#精细捏脸)支持直接拖动三维五官、输入数值、左右分开调节及对比原貌。员工头像、办公室、招聘与档案复用精调参数。旧档可直接打开。[验证和回退](../acceptance/office-face.md)

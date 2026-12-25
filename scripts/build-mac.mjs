@@ -74,7 +74,7 @@ function info({ version, feed, key, hash }) {
 }
 
 // A small arched office window in the workbench palette. ICNS supports PNG chunks.
-function icon62() {
+export function icon62(single = false) {
   function uint(n) {
     const b = Buffer.alloc(4)
     b.writeUInt32BE(n)
@@ -112,6 +112,7 @@ function icon62() {
       chunk('IEND', Buffer.alloc(0)),
     ])
   }
+  if (single) return png(256)
   return block(
     'icns',
     Buffer.concat(

@@ -17,23 +17,25 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/m62.test.mjs](../../tests/m62.test.mjs)
 - [tests/transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
 - [tests/split.test.mjs](../../tests/split.test.mjs)
+- [tests/desktop.test.mjs](../../tests/desktop.test.mjs)
+- [tests/desktop-mac.test.mjs](../../tests/desktop-mac.test.mjs)
 
 ## 逐项记录
 
-### A197 独立启动 · 待开发
+### A197 独立启动 · 部分验证
 
-- [ ] 核对本机行为。已列入[M111 设计](../../specs/111-m111/plan.md)，暂无实现证据
-- [ ] 继续复验。在干净 Mac 上验证随包运行时、重复启动和失败恢复
+- [x] 核对本机行为。[图形自检](../../tests/desktop-mac.test.mjs)用包内运行时启动办公室，隐藏窗口后读取本地摘录。[受控模型](../../tests/desktop.test.mjs)完成首配与派工
+- [ ] 继续复验。待在无开发工具的另一台 Mac 复验安装、服务异常恢复和真实模型
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)
 
-### A198 桌面通信 · 待开发
+### A198 桌面通信 · 本机通过
 
-- [ ] 核对本机行为。已列入[M111 设计](../../specs/111-m111/plan.md)，暂无实现证据
-- [ ] 继续复验。补齐桌面通道、旧版隔离和异常进程实测
+- [x] 核对本机行为。[管道测试](../../tests/desktop.test.mjs)验证越权、错版、限额、分块、断连、取消和单次计量。Rust 测试验证窗口来源与错配回执
+- 验证边界。受控模型与本机进程，未做长期负载测试
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)
 
-### A199 保留 Web · 待开发
+### A199 保留 Web · 本机通过
 
-- [ ] 核对本机行为。已列入[M111 设计](../../specs/111-m111/plan.md)，暂无实现证据
-- [ ] 继续复验。原 Web 占用默认端口时同时启动桌面，分别验证使用和退出
+- [x] 核对本机行为。[双端联调](../../tests/desktop-mac.test.mjs)验证并行运行与退出隔离，[分离启动](../../tests/split.test.mjs)和[传输校验](../../tests/transport-layers.test.mjs)复验浏览器与离线边界
+- 验证边界。使用隔离端口，未操作用户的原服务，未做公网或 Windows 验证
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)

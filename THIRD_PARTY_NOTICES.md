@@ -11,4 +11,12 @@ Consors 自有代码的项目级许可证尚未选定。此页记录随仓库和
 | 后端开发类型 | npm 官方源的 [@types/node 26.1.1](https://www.npmjs.com/package/@types/node/v/26.1.1) 与 [undici-types 8.3.0](https://www.npmjs.com/package/undici-types/v/8.3.0)，均为 MIT | 仅类型检查，解压分别为 2,445,010 与 118,441 字节。保留 npm 包内 LICENSE，锁文件固定来源和完整性。类型由 DefinitelyTyped 和 Undici 维护，版本高于最低 Node 运行版本，新增 API 须另核对 Node 22.13 兼容性。 |
 | Lucide React 图标 | npm 包 lucide-react，含 Feather 来源部分 | 网页内嵌该包的完整许可声明 |
 
+## Mac 桌面试用版
+
+[桌面构建](scripts/build-desktop.mjs)使用 Tauri 2.11.2、tauri-build 2.6.2、Tokio 1.52.3、Serde 1.0.228、serde_json 1.0.149 和 uuid 1.23.1。分别用于 WebView 与构建、异步回执、消息校验和实例标识。由 crates.io 提供，依赖版本、来源和校验值见 [Cargo.lock](desktop/Cargo.lock)。Rust 工具链仅用于开发。本机开发包约 143 MiB，未优化体积。构建时汇总当前架构的包名、版本、许可标识、来源和包根目录中的许可声明到 `Rust-NOTICES.txt`。未附完整许可文本的依赖和再分发条件仍需逐项核对，限本机试用。
+
+内置 [Node.js 24.10.0](https://nodejs.org/dist/v24.10.0/) 的 macOS arm64 二进制，许可及第三方声明保存在 `Node-LICENSE.txt`。[官方清单](https://nodejs.org/dist/v24.10.0/SHASUMS256.txt)中 darwin-arm64.tar.xz 的 SHA-256 为 `0ba4910a69a256798729d5a3a42539d0b72670c052b67519b5f79f246121084a`，本机构建在临时签名前另核对可执行文件和许可的摘要。使用原网页与内置工具的许可声明。正式分发前须检查运行时安全更新，独立重验后才更换锁定版本。
+
+## 维护
+
 [构建脚本](scripts/build-meta.mjs)从本机已安装依赖及仓库读取原文，保留现有版权与许可标记。[发布脚本](scripts/release.mjs)校验浏览器子集并随适用包保留相关声明。源码构建依赖见 [package.json](package.json)。更新第三方组件时同步核对来源、固定版本、适配差异、上游声明及校验值，禁止仅为绕过检查改写摘要。

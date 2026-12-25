@@ -1,6 +1,7 @@
 import { uiLicenses } from './build-meta.mjs'
 import { build } from 'esbuild'
 import { readFile, writeFile } from 'node:fs/promises'
+const desktop = process.argv.includes('--desktop')
 const licenses = await uiLicenses()
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid package version')
@@ -21,7 +22,7 @@ const worker64 = (
   })
 ).outputFiles[0].text
 const result = await build({
-  entryPoints: ['frontend/app/main.tsx'],
+  entryPoints: [desktop ? 'desktop/web/start.ts' : 'frontend/app/main.tsx'],
   bundle: true,
   write: false,
   minify: true,
@@ -111,7 +112,13 @@ const styles = [
 ]
 const css = (await Promise.all(styles.map((file) => readFile(file, 'utf8')))).join('\n')
 const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-await writeFile(
+if (desktop) {
+  const page = await readFile('desktop/web/index.html', 'utf8')
+  await writeFile('desktop/ui/index.html', page.replace('__VERSION__', version))
+  await writeFile('desktop/ui/office.js', result.outputFiles[0].text)
+  await writeFile('desktop/ui/office.css', css)
+  await writeFile('desktop/ui/NOTICE.txt', licenses.join('\n'))
+} else await writeFile(
   'Consors.html',
   `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>Consors · 我的办公室</title>
@@ -122,4 +129,4 @@ await writeFile(
 <style>${css}</style></head><body><div id="root"></div><script>${code}</script>
 <!-- ${licenses.join('\n').replaceAll('--', '—')} --></body></html>`,
 )
-console.log('Built Consors.html')
+console.log(desktop ? 'Built desktop UI' : 'Built Consors.html')

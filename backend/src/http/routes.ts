@@ -44,6 +44,12 @@ const definitions = new Map<string, Policy>([
   [api.webhook, { limit: 256 * KiB, audience: 'webhook' }],
 ])
 
+// Private desktop transport uses exactly the registered browser audience.
+export function pageLimit(path: string) {
+  const policy = definitions.get(path)
+  return policy?.audience === 'page' ? policy.limit : undefined
+}
+
 export function byteLimit(path: string) {
   // GET / has no body, but the Node listener still bounds streamed bytes.
   return path === '/' ? standard : definitions.get(path)?.limit

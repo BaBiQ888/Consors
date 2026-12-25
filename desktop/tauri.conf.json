@@ -1,0 +1,14 @@
+{
+  "productName": "Consors Desktop",
+  "identifier": "com.consors.office.desktop",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "capabilities": [{ "identifier": "office", "windows": ["main"], "permissions": ["allow-office", "allow-desktop-window"] }],
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; worker-src blob:"
+    }
+  },
+  "bundle": { "active": false }
+}

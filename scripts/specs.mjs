@@ -133,7 +133,7 @@ for (const [i, id] of ids.entries()) {
   assert.ok(
     plan.startsWith('# ' + id + ' ') &&
       plan.includes('../../tests/') &&
-      /\.\.\/\.\.\/(?:backend|mac|frontend|shared|scripts|examples|sdk)\//.test(plan),
+      /\.\.\/\.\.\/(?:backend|desktop|mac|frontend|shared|scripts|examples|sdk)\//.test(plan),
     id + ' 需有正确标题、实现与测试链接',
   )
   for (const h of headings) {
@@ -164,7 +164,7 @@ for (const [i, id] of ids.entries()) {
   const files = Array.from(
     new Set(
       Array.from(
-        plan.matchAll(/\]\(\.\.\/\.\.\/((?:backend|mac|frontend|shared|scripts|examples|sdk)\/[\w./-]+)\)/g),
+        plan.matchAll(/\]\(\.\.\/\.\.\/((?:backend|desktop|mac|frontend|shared|scripts|examples|sdk)\/[\w./-]+)\)/g),
         (m) => m[1],
       ),
     ),

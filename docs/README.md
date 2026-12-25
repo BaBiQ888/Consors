@@ -4,6 +4,8 @@
 
 ## 使用产品
 
+[在 Mac 上打开 Consors Desktop](M111.md) · [原 Swift 离线版](M62.md)
+
 | 我想做什么 | 从这里开始 |
 | --- | --- |
 | 描述需求，让 AI 招人、分工、开关能力和派工 | [公司助手](guides/company-assistant.md) · [59 项业务清单](architecture/business-tools.md) |

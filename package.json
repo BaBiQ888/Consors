@@ -24,6 +24,7 @@
     "check:harness": "node scripts/check-harness.mjs",
     "check:delivery": "node scripts/check-delivery.mjs",
     "check:market": "node scripts/check-market.mjs",
+    "build:desktop": "node scripts/build-desktop.mjs",
     "build:mac": "node scripts/build-mac.mjs",
     "check:browser": "node backend/dist/modules/tools/browser.js --self-test",
     "check:tools": "node scripts/m32-check.mjs",

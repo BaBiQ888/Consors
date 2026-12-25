@@ -1,3 +1,4 @@
+import { desktopClient } from './desktop'
 import { api } from '../../../shared/contracts/api'
 import { runtimeVersion, type RuntimeSource as Source } from '../../../shared/contracts/agent-runtime'
 import { boundedJson } from '../../../shared/contracts/bytes'
@@ -183,16 +184,20 @@ export async function post(name: PageRoute, ...[payload, signal, offline, approv
     source && meta('duty')?.agentRuntime?.split(' ').includes(source)
       ? runtimeAction(source, payload)
       : undefined
-  const response = await fetch(expected ? api.agentRuntime : paths[name], {
-    method: 'POST',
-    mode: 'same-origin',
-    credentials: 'omit',
-    redirect: 'error',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', 'X-Consors': credential },
-    signal,
-    keepalive: close,
-    body: JSON.stringify(expected ? { version: runtimeVersion, source, command: payload } : payload),
-  })
+  const path = expected ? api.agentRuntime : paths[name]
+  const body = JSON.stringify(expected ? { version: runtimeVersion, source, command: payload } : payload)
+  const response = desktopClient
+    ? await desktopClient.request(path, body, credential, signal)
+    : await fetch(path, {
+        method: 'POST',
+        mode: 'same-origin',
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Consors': credential },
+        signal,
+        keepalive: close,
+        body,
+      })
   return source ? employeeReply(response, signal, expected) : response
 }

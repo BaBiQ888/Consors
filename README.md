@@ -10,6 +10,8 @@ Consors 是一款 AI 团队经营游戏。你在 3D 办公室里招聘员工、�
 
 ## 试试第一单
 
+在 Apple Silicon Mac 上可试用[自带本机服务的桌面版](docs/M111.md)。以下为 Web 版启动方法。
+
 安装 Node.js 22.13 或更高版本。使用源码时，先在仓库根目录执行 `npm ci` 和 `npm run build`。完整运行包可直接解压使用。运行 `make dev`，没有 Make 时可用 `node scripts/develop.mjs`。
 
 1. 打开[本机办公室](http://127.0.0.1:4399/)，[为员工接入模型并设置预算](docs/guides/models.md)。

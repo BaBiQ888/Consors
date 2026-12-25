@@ -1,3 +1,4 @@
+import { desktopClient } from '../../../../infrastructure/transport/desktop'
 import { action, type BusinessModule } from './contracts'
 import { approval, pick } from './orgSupport'
 import { cloud } from './orgCloud'
@@ -71,6 +72,16 @@ function command(op: Exclude<Command, 'status'>, description: string) {
   return action(description, op === 'notifications' ? 'enabled' : '', async ({ signal }, { enabled }) => {
     const target = op === 'notifications' && pick(['yes', 'no'], enabled) === 'yes'
     const label = op === 'notifications' ? (target ? '开启' : '关闭') + '离线工作台未读提醒' : description
+    if (desktopClient) {
+      const client = desktopClient
+      if (op === 'service') return { observation: { service: true } }
+      if (op !== 'hide') throw Error('当前桌面版尚不支持这项系统操作。')
+      return approval(['收起桌面窗口', '已接单的后台工作仍可继续。'], async active => {
+        active.throwIfAborted()
+        await client.hide()
+        return '已收起桌面窗口。'
+      })
+    }
     const channel = bridge()
     if (!channel) return requestReview(op, label, target)
     const state = await invoke(channel, 'status', signal)
@@ -90,6 +101,7 @@ function command(op: Exclude<Command, 'status'>, description: string) {
 const mac: BusinessModule = {
   id: 62, name: 'Mac 客户端', actions: {
     status: action('核对运行环境和 Mac 逐次核准支持。仅离线主窗口可读取通知和更新源状态', '', async ({ signal }) => {
+      if (desktopClient) return { observation: { native: true, service: true, hide: true, notifications: false, updates: false } }
       const channel = bridge()
       return { observation: channel ? { native: true, ...await invoke(channel, 'status', signal) }
         : { native: false, macReview: !!station(), service: typeof document !== 'undefined' && !!document.querySelector('meta[name=consors-duty]') } }
