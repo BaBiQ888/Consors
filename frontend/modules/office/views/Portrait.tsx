@@ -1,3 +1,4 @@
+import { shapeOf } from '../application/faceShape'
 import type { Appearance } from '../../../../shared/domain/office/appearance'
 
 export function Portrait({ value: a, size }: { value: Appearance; size: number }) {
@@ -5,6 +6,12 @@ export function Portrait({ value: a, size }: { value: Appearance; size: number }
   const long = a.hair === 'long' || a.hair === 'bob'
   const happy = a.eyes === 'happy'
   const width = a.width / 100
+  const nose = shapeOf('nose', 1, a.sculpt)
+  const mouth = shapeOf('mouth', 1, a.sculpt)
+  const smile = a.mouth === 'smile' ? 1.25 : a.mouth === 'laugh' ? 2.5 : 0
+  function pose(q: ReturnType<typeof shapeOf>, x: number, y: number) {
+    return `translate(${x + (q.x - q.cx) * 38} ${y - (q.y - q.cy) * 38}) rotate(${(-q.angle * 180) / Math.PI}) scale(${q.width} ${q.height}) translate(${-x} ${-y})`
+  }
   return (
     <svg className="portrait" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <circle cx="32" cy="32" r="31" fill={a.topColor} opacity=".24" />
@@ -35,19 +42,22 @@ export function Portrait({ value: a, size }: { value: Appearance; size: number }
         <path d="M26 48Q32 52 38 48" stroke="#fff5df" strokeWidth="3" fill="none" />
       )}
       <g transform={'translate(32 0) scale(' + width + ' 1) translate(-32 0)'}>
-        {[-1, 1].map((s) => (
-          <g key={s}>
-            <circle cx={32 + s * 18} cy="34" r="4" fill={skin} />
-            {a.earrings !== 'none' && (
-              <circle
-                cx={32 + s * 19.5}
-                cy="38"
-                r={a.earrings === 'pearl' ? 2.3 : 1.6}
-                fill={a.earrings === 'pearl' ? '#fff9eb' : '#eaa848'}
-              />
-            )}
-          </g>
-        ))}
+        {[-1, 1].map((s) => {
+          const ear = shapeOf('ear', s, a.sculpt)
+          return (
+            <g key={s} transform={pose(ear, 32 + s * 18, 34)}>
+              <ellipse cx={32 + s * 18} cy="34" rx={4 + ear.shape * 0.9} ry="4" fill={skin} />
+              {a.earrings !== 'none' && (
+                <circle
+                  cx={32 + s * 19.5}
+                  cy="38"
+                  r={a.earrings === 'pearl' ? 2.3 : 1.6}
+                  fill={a.earrings === 'pearl' ? '#fff9eb' : '#eaa848'}
+                />
+              )}
+            </g>
+          )
+        })}
         <rect
           x={a.face === 'oval' ? 16 : 14}
           y="15"
@@ -89,71 +99,70 @@ export function Portrait({ value: a, size }: { value: Appearance; size: number }
               fill={hair}
             />
           ))}
-        {[-1, 1].map((s) => (
-          <g key={s} transform={'translate(' + (32 + s * 7) + ' 34)'}>
-            <path
-              d={
-                a.brows === 'arc'
-                  ? 'M-2.8 -5Q0 -7 2.8 -5'
-                  : a.brows === 'flat'
-                    ? 'M-3 -5h6'
-                    : 'M-3 -4l6 -2'
-              }
-              transform={'scale(' + s + ' 1)'}
-              stroke={hair}
-              strokeWidth="1.35"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <ellipse cx={s * 4.2} cy="3.4" rx="3" ry="1.7" fill="#e96f58" opacity=".55" />
-            {happy ? (
-              <path
-                d="M-2.1 1Q0 -3 2.1 1"
-                fill="none"
-                stroke={a.iris}
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            ) : (
-              <>
-                <ellipse
-                  rx={a.eyes === 'round' ? 2.45 : 2.1}
-                  ry={a.eyes === 'round' ? 2.5 : 3.1}
-                  fill={a.iris}
+        {[-1, 1].map((s) => {
+          const eye = shapeOf('eye', s, a.sculpt),
+            brow = shapeOf('brow', s, a.sculpt)
+          const rx = a.eyes === 'round' ? 2.45 : 2.1,
+            ry = a.eyes === 'round' ? 2.5 : 3.1
+          return (
+            <g key={s} transform={'translate(' + (32 + s * 7) + ' 34)'}>
+              <g transform={pose(brow, 0, -5)}>
+                <path
+                  d={`M-2.8 -5Q0 ${(a.brows === 'arc' ? -7 : a.brows === 'tilt' ? -6 : -5) - 2.4 * brow.shape} 2.8 ${a.brows === 'tilt' ? -7 : -5}`}
+                  transform={'scale(' + s + ' 1)'}
+                  stroke={hair}
+                  strokeWidth="1.35"
+                  strokeLinecap="round"
+                  fill="none"
                 />
-                <circle cx="-.6" cy="-1" r=".72" fill="white" />
-              </>
-            )}
-            {a.glasses !== 'none' && (
-              <rect
-                x="-5.9"
-                y="-5.6"
-                width="11.8"
-                height="11.2"
-                rx={a.glasses === 'square' ? 2.6 : 5.6}
-                stroke="#303337"
-                strokeWidth="1.55"
-                fill="none"
-              />
-            )}
-          </g>
-        ))}
+              </g>
+              <ellipse cx={s * 4.2} cy="3.4" rx="3" ry="1.7" fill="#e96f58" opacity=".55" />
+              <g transform={pose(eye, 0, 0)}>
+                {happy ? (
+                  <path
+                    d={`M-2.1 1Q0 ${-3 - 2 * eye.shape} 2.1 1`}
+                    fill="none"
+                    stroke={a.iris}
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                ) : (
+                  <>
+                    <path
+                      d={`M0 ${-ry} C${rx * 1.33} ${-ry - eye.shape} ${rx * 1.33} ${ry - eye.shape} 0 ${ry} C${-rx * 1.33} ${ry - eye.shape} ${-rx * 1.33} ${-ry - eye.shape} 0 ${-ry}`}
+                      fill={a.iris}
+                    />
+                    <circle cx="-.6" cy="-1" r=".72" fill="white" />
+                  </>
+                )}
+              </g>
+              {a.glasses !== 'none' && (
+                <rect
+                  x="-5.9"
+                  y="-5.6"
+                  width="11.8"
+                  height="11.2"
+                  rx={a.glasses === 'square' ? 2.6 : 5.6}
+                  stroke="#303337"
+                  strokeWidth="1.55"
+                  fill="none"
+                />
+              )}
+            </g>
+          )
+        })}
         {a.glasses !== 'none' && <path d="M30.5 33h3" stroke="#303337" strokeWidth="1.4" />}
         <circle
+          transform={pose(nose, 32, 37)}
           cx="32"
-          cy="37"
+          cy={37 - 0.28 * nose.shape}
           r={a.nose === 'button' ? 1.55 : a.nose === 'soft' ? 0.65 : 1}
           fill="#ac5037"
-          opacity=".46"
+          opacity={0.46 + 0.19 * nose.shape}
         />
         <path
-          d={
-            a.mouth === 'smile'
-              ? 'M29.6 40.5Q32 43 34.4 40.5'
-              : a.mouth === 'calm'
-                ? 'M30 41h4'
-                : 'M29.5 40Q32 45 34.5 40Z'
-          }
+          transform={pose(mouth, 32, 41)}
+          d={`M29.5 ${40.5 - mouth.shape * 1.38} Q32 ${40.5 + smile * 2 + mouth.shape * 1.6} 34.5 ${40.5 - mouth.shape * 1.38}${a.mouth === 'laugh' ? 'Z' : ''}`}
           fill={a.mouth === 'laugh' ? '#dd7566' : 'none'}
           stroke="#903d31"
           strokeWidth="1.55"

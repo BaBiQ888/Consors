@@ -31,7 +31,7 @@ export function changeAppearance(x: Company, id: string, value: Appearance) {
   if (!person) throw Error('员工已变化，请重新打开档案。')
   assertEditable(x, id)
   if (!validAppearance(value)) throw Error('员工外观无效，请重新选择。')
-  person.appearance = { ...value }
+  person.appearance = structuredClone(value)
   log(x, '更新了' + person.name + '的形象')
 }
 
@@ -104,7 +104,7 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
       pluginIdentity: x.staff[previous]?.pluginIdentity,
       memory: x.staff.find((y) => y.id === id)?.memory,
     }
-    if (appearance) person.appearance = { ...appearance }
+    if (appearance) person.appearance = structuredClone(appearance)
     person.persona = personality(person)
 
     if (modal === 'edit') {

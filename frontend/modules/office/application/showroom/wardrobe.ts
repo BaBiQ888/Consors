@@ -1,3 +1,5 @@
+import { smoothFace } from './smoothFace'
+import { bindSculpt, type FaceRange } from './sculpt'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
@@ -24,7 +26,8 @@ export function patterns(
   // The bun model has two ears, a separate face, and seven swept fringe locks.
   save('face', [h[16]])
   save('ears', [h[19], h[26]])
-  save('blush', by('head2', 0xed8969))
+  save('blush', [h[24], h[31]])
+  save('earInside', [h[20], h[27]])
   save('brows', [h[0], h[2]])
   save('eyes', by('head2', 0x2b1a1a))
   save('lights', by('head2', 0xfffdf5, 0xfff1d6), false)
@@ -73,6 +76,18 @@ export function patterns(
   save('shirt', by('body1', 0xfff1d6, 0xd7984d), false)
   save('hoodie', by('body4', 0x3d604f))
   save('strings', by('body4', 0xfff1d6, 0xd7984d), false)
+  for (const name of [
+    'face',
+    'eyes',
+    'ears',
+    'nose',
+    'blush',
+    'earInside',
+    'lights',
+    'stud',
+    'laugh',
+  ])
+    smoothFace(pieces.get(name)!)
   return pieces
 }
 
@@ -86,6 +101,9 @@ export function tailor(
   a: Appearance,
 ) {
   const parts: T.BufferGeometry[] = []
+  const regions: FaceRange[] = []
+  let feature: FaceRange['feature'] | undefined
+  let vertex = 0
   function add(g: T.BufferGeometry, hex?: string) {
     g.deleteAttribute('uv')
     const pos = g.getAttribute('position')
@@ -97,6 +115,13 @@ export function tailor(
         colors.setXYZ(i, c.r * colors.getX(i), c.g * colors.getY(i), c.b * colors.getZ(i))
     }
     g.setAttribute('color', colors)
+    const end = vertex + pos.count
+    if (feature) {
+      const last = regions.at(-1)
+      if (last?.feature === feature && last.end === vertex) last.end = end
+      else regions.push({ feature, start: vertex, end })
+    }
+    vertex = end
     parts.push(g)
     return g
   }
@@ -154,37 +179,48 @@ export function tailor(
     }
     face.computeVertexNormals()
   }
+  const blush = mix(a.skin, '#d34c40', 0.54)
+  use('blush', blush)
+  feature = 'ear'
   use('ears', a.skin)
-  use('blush', mix(a.skin, '#d34c40', 0.54))
+  use('earInside', blush)
+  if (a.earrings === 'stud') use('stud', '#da9e51')
+  if (a.earrings === 'pearl')
+    for (const s of [-1, 1]) {
+      ball('#d59a44', s * 0.518, -0.152, 0.084, 0.019, 0.036, 0.019)
+      ball('#fff3db', s * 0.518, -0.197, 0.086, 0.043, 0.049, 0.043)
+    }
+  feature = 'nose'
   const nose = use('nose', mix(a.skin, '#b3503b', 0.35))
   if (a.nose === 'button') nose.scale(1.55, 1.6, 1.05).translate(0, 0.06, -0.014)
   if (a.nose === 'soft') nose.scale(0.72, 0.75, 1).translate(0, -0.026, 0)
+  feature = 'mouth'
   if (a.mouth === 'calm') ball('#843c37', 0, -0.185, 0.43, 0.058, 0.012, 0.011)
   else use(a.mouth)
+  feature = 'eye'
   if (a.eyes !== 'happy') {
     use('eyes', a.iris)
     use('lights')
     if (a.eyes === 'oval') use('lashes', shade)
     else for (const g of parts.slice(-2)) g.scale(1.08, 0.79, 1).translate(0, -0.009, 0)
-  }
-  if (a.brows === 'arc') use('brows', shade)
-  for (const s of [-1, 1]) {
-    if (a.brows !== 'arc')
-      curve(shade, 0.014, [
-        [s * 0.113, 0.096, 0.449],
-        [s * 0.17, 0.101, 0.433],
-        [s * 0.228, a.brows === 'tilt' ? 0.139 : 0.095, 0.402],
-      ])
-    if (a.eyes === 'happy')
+  } else
+    for (const s of [-1, 1])
       curve(a.iris, 0.016, [
         [s * 0.114, -0.063, 0.454],
         [s * 0.165, -0.02, 0.44],
         [s * 0.226, -0.058, 0.416],
       ])
-    if (a.earrings === 'pearl') {
-      ball('#d59a44', s * 0.518, -0.152, 0.084, 0.019, 0.036, 0.019)
-      ball('#fff3db', s * 0.518, -0.197, 0.086, 0.043, 0.049, 0.043)
-    }
+  feature = 'brow'
+  if (a.brows === 'arc') use('brows', shade)
+  else
+    for (const s of [-1, 1])
+      curve(shade, 0.014, [
+        [s * 0.113, 0.096, 0.449],
+        [s * 0.17, 0.101, 0.433],
+        [s * 0.228, a.brows === 'tilt' ? 0.139 : 0.095, 0.402],
+      ])
+  feature = undefined
+  for (const s of [-1, 1]) {
     if (a.glasses === 'square') {
       const points: Point[] = [
         [0.044, 0.017, 0.494],
@@ -204,7 +240,6 @@ export function tailor(
       )
     }
   }
-  if (a.earrings === 'stud') use('stud', '#da9e51')
   if (a.glasses !== 'none') use(a.glasses === 'square' ? 'bridge' : 'round', '#303337')
   use('hair', a.hairColor)
   locks('back')
@@ -286,6 +321,8 @@ export function tailor(
     use('shell', a.accent)
   }
   const head = finish('custom-head')
+  const sculpt = bindSculpt(head.geometry, regions, a.face)
+  sculpt(a.sculpt)
   use('neck', a.skin)
   const seam = mix(a.topColor, '#372932', 0.28)
   if (a.top === 'hoodie') {
@@ -321,12 +358,12 @@ export function tailor(
   const body = finish('custom-body')
   const hem = body.geometry.getAttribute('position')
   for (let i = 0; i < hem.count; i++) if (hem.getY(i) < 0.704) hem.setY(i, 0.704)
-  if (a.bottom === 'pants') return { head, body }
+  if (a.bottom === 'pants') return { head, body, sculpt }
   add(new T.CylinderGeometry(0.316, 0.424, 0.368, 36).translate(0, -0.184, 0), a.bottomColor)
   add(
     new T.CylinderGeometry(0.422, 0.426, 0.022, 36).translate(0, -0.351, 0),
     mix(a.bottomColor, '#ffdbbb', 0.19),
   )
   const skirt = finish('custom-skirt')
-  return { head, body, skirt }
+  return { head, body, skirt, sculpt }
 }

@@ -437,3 +437,287 @@ dialog.fitting {
     height: 86%;
   }
 }
+
+.fitting .sculpt-enter {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  justify-content: flex-start;
+  color: #205941;
+  border: 1px solid #cddfcf;
+  border-radius: 13px;
+  padding: 14px;
+  background: linear-gradient(112deg, #e3f1e5, #f3f7ed);
+  margin-bottom: 21px;
+}
+.sculpt-enter span {
+  font-size: 12px;
+  margin-left: auto;
+  color: #557668;
+}
+.sculpt-enter:hover {
+  box-shadow: 0 3px 10px #37604b1b;
+}
+.sculpt-tools {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  padding: 18px 25px 0;
+}
+.sculpt-heading,
+.sculpt-scope,
+.sculpt-view,
+.sculpt-scope > div {
+  display: flex;
+  align-items: center;
+}
+.sculpt-heading,
+.sculpt-scope {
+  justify-content: space-between;
+}
+.fitting .sculpt-heading h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.sculpt-tools button {
+  font-size: 12px;
+  color: #39634f;
+  gap: 5px;
+}
+.sculpt-heading button:first-child {
+  min-width: 72px;
+  justify-content: start;
+}
+.sculpt-tools button .lucide,
+.sculpt-view button .lucide {
+  width: 15px;
+  height: 15px;
+}
+.sculpt-parts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin: 18px 0 14px;
+}
+.sculpt-parts button {
+  border-radius: 14px;
+  padding: 9px 0;
+  flex-direction: column;
+  color: #50665b;
+  background: #f4f5ef;
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.sculpt-parts button[aria-pressed='true'] {
+  color: #225a47;
+  background: #e5f1e7;
+  border-color: #488166;
+  font-weight: 660;
+}
+.sculpt-parts button:hover {
+  background: #ebf1e8;
+}
+.sculpt-scope {
+  min-height: 34px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.sculpt-scope > div {
+  border-radius: 10px;
+  padding: 3px;
+  background: #eff1eb;
+}
+.sculpt-scope > div button {
+  min-height: 28px;
+  padding: 0 12px;
+  color: #67756e;
+}
+.sculpt-scope > div button[aria-pressed='true'] {
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 5px #1a432018;
+  color: #23583f;
+  font-weight: 620;
+}
+.sculpt-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px 5px 16px;
+  margin: 0 -5px;
+}
+.sculpt-scroll small {
+  color: #85602a;
+  display: block;
+  margin: 6px 0;
+}
+.sculpt-slider {
+  display: grid;
+  grid-template-columns: 68px 1fr 49px 23px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid #eff1ea;
+}
+.sculpt-slider:last-child {
+  border: 0;
+}
+.sculpt-slider span {
+  font-size: 13px;
+  color: #385546;
+  font-weight: 540;
+}
+.sculpt-slider input[type='number'] {
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 0;
+  appearance: textfield;
+  border-radius: 8px;
+  background: #f7f9f4;
+  line-height: 1.3;
+}
+.sculpt-slider input[type='number']::-webkit-inner-spin-button,
+.sculpt-slider input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.sculpt-slider input[type='range'] {
+  appearance: none;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  height: 26px;
+  background:
+    linear-gradient(#8fa297, #8fa297) center / 1px 12px no-repeat,
+    linear-gradient(
+        to right,
+        #dfe6dc 0 var(--start),
+        #428264 var(--start) var(--end),
+        #dfe6dc var(--end)
+      )
+      center/100% 4px no-repeat;
+}
+.sculpt-slider input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #236249;
+  border: 2px solid #fffffa;
+  box-shadow:
+    0 0 0 1px #23624925,
+    0 2px 5px #14362140;
+}
+.sculpt-slider input[type='range']::-moz-range-thumb {
+  border-radius: 50%;
+  background: #236249;
+  border: 2px solid #fffefa;
+}
+.sculpt-slider input:focus-visible {
+  outline: 2px solid #db9b46;
+  outline-offset: 2px;
+}
+.sculpt-slider button {
+  height: 32px;
+}
+.sculpt-view {
+  position: absolute;
+  z-index: 1;
+  top: 13px;
+  right: 14px;
+  gap: 5px;
+}
+.sculpt-view button {
+  height: 32px;
+  padding: 0 9px;
+  gap: 5px;
+  border-radius: 10px;
+  background: #fffef4d9;
+  color: #305940;
+  font-size: 12px;
+  box-shadow: 0 2px 5px #1f4a2b0f;
+}
+.sculpt-view button[aria-pressed='true'] {
+  color: #fff;
+  background: #235a47;
+}
+.sculpt-stage .fitting-camera {
+  right: 12px;
+}
+.sculpt-stage .fitting-guide {
+  left: 15px;
+  font-size: 11px;
+}
+@media (max-width: 950px) {
+  .sculpt-stage .fitting-guide {
+    max-width: 108px;
+    top: 12px;
+  }
+  .sculpt-tools {
+    padding: 16px 14px 0;
+  }
+  .sculpt-slider {
+    gap: 7px;
+    grid-template-columns: 62px minmax(45px, 1fr) 44px 22px;
+  }
+  .sculpt-scope > div button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 760px), (max-height: 680px) {
+  .sculpt-tools {
+    padding: 10px 14px 0;
+  }
+  .sculpt-parts {
+    margin: 9px 0 6px;
+    gap: 5px;
+  }
+  .sculpt-parts button {
+    font-size: 12px;
+    gap: 1px;
+    padding: 3px 0;
+    border-radius: 10px;
+  }
+  .sculpt-parts button svg {
+    height: 21px;
+    width: 21px;
+  }
+  .sculpt-slider {
+    min-height: 38px;
+  }
+  .sculpt-slider span {
+    font-size: 12px;
+  }
+  .sculpt-scope {
+    margin-bottom: 2px;
+  }
+  .sculpt-view {
+    top: 7px;
+    right: 8px;
+  }
+  .sculpt-view button {
+    padding: 0 7px;
+    font-size: 11px;
+    height: 27px;
+  }
+  .sculpt-stage .fitting-guide {
+    max-width: 83px;
+    top: 7px;
+    left: 10px;
+    font-size: 10px;
+  }
+  .sculpt-stage .fitting-camera {
+    right: 8px;
+    top: 47%;
+  }
+  .fitting .sculpt-enter {
+    padding: 9px 11px;
+    margin-bottom: 14px;
+  }
+}
+.fitting-stage.sculpt-stage canvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

@@ -1,3 +1,4 @@
+import { faceHandle } from './facePicking'
 import * as T from 'three'
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import { EmployeeFigure } from './actor'
@@ -10,6 +11,7 @@ export type PreviewState = {
   value: Appearance
   action: Action
   paused: boolean
+  detail: boolean
   zoom: number
   angle: number
 }
@@ -94,6 +96,7 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
     dirty = true,
     width = 0,
     height = 0
+  const focus = new T.Vector3()
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
     const dt = Math.min((now - last) / 1000, 0.067)
@@ -130,11 +133,22 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
     const f = figure.posture
     plinth.scale.set(desk.visible ? 1.53 : 1, 1, desk.visible ? 1.53 : 1)
     stage.rotation.y = state.angle
-    const span = Math.max(4.06, ((desk.visible ? 3.8 : 2.46) * h) / w) / state.zoom
+    const close = state.detail && state.zoom > 1.45
+    const span = close
+      ? (Math.max(4.06, (((4.13 * h) / w) * state.value.width) / 100) * state.value.head) /
+        100 /
+        state.zoom
+      : Math.max(4.06, ((desk.visible ? 3.8 : 2.46) * h) / w) / state.zoom
     const center =
       1.384 - f * 0.113 + Math.min(1, Math.max(0, (state.zoom - 1) / 1.1)) * (0.837 - 0.142 * f)
-    camera.position.set(0, center + 1.48, 8)
-    camera.lookAt(0, center, 0)
+    if (close) {
+      figure.faceAnchor.getWorldPosition(focus)
+      focus.y += 0.065
+    } else focus.set(0, center, 0)
+    camera.position.copy(focus)
+    camera.position.y += close ? 0.16 : 1.48
+    camera.position.z += 8
+    camera.lookAt(focus)
     camera.top = span / 2
     camera.bottom = -span / 2
     camera.right = (span * w) / h / 2
@@ -149,12 +163,21 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
   resize.observe(canvas)
   frame = requestAnimationFrame(draw)
   return {
+    pick(x: number, y: number) {
+      return faceHandle(figure.faceAnchor, camera, state.value.sculpt, width, height, x, y)
+    },
     update(next: PreviewState) {
       if (state.value !== next.value) {
-        const replacement = new EmployeeFigure(studio, next.look, next.value, figure)
-        figure.dispose()
-        figure = replacement
-        stage.add(figure.root)
+        const { sculpt: _previous, ...from } = state.value
+        const { sculpt, ...to } = next.value
+        if (JSON.stringify(from) === JSON.stringify(to)) {
+          figure.sculpt(sculpt)
+        } else {
+          const replacement = new EmployeeFigure(studio, next.look, next.value, figure)
+          figure.dispose()
+          figure = replacement
+          stage.add(figure.root)
+        }
       }
       const changed = state.action !== next.action
       state = next

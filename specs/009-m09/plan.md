@@ -36,6 +36,10 @@
 
 [试装场景](../../frontend/modules/office/application/showroom/preview.ts)只组装人物和预览所需的家具。与现场共用 EmployeeFigure，调整身高时固定臀部坐标、脚底与键盘目标。外观变化按员工替换模型，保留行走进度、路线、会议座位与工位。预览覆盖期间暂停背景绘制，关闭时释放动画帧、监听器和预览上下文。换装释放私有几何和材质，共享模板随场景释放。无 WebGL 2 时显示头像并在办公室使用简化人物。
 
+[面部编辑](../../frontend/modules/office/application/showroom/sculpt.ts)记录合批后的局部顶点范围。加载时沿原法线细分眼睛等曲面。每次调节从局部初始坐标计算形变，依据脸型调整表面深度，用局部变换的逆转置更新法线。耳饰、眼部高光和睫毛随对应五官变动。预览只改精调时复用头部网格、姿态与材质。保留原有身体动作、工位和会议路线。
+
+[拾取](../../frontend/modules/office/application/showroom/facePicking.ts)投影当前头部的部位中心与两个移动方向。指针按下时固定投影，拖动期间暂停动作，松开后恢复先前的播放状态。正面与斜前方支持直接拖动，背面、全身和双指手势保留镜头操作。[头像](../../frontend/modules/office/views/Portrait.tsx)与三维共享局部比例与偏移。详见[实测与边界](../../docs/acceptance/office-face.md)。
+
 ## 异常与验证
 
 人数不足或第二个站位被挡时保留原活动。[rooms.test.mjs](../../tests/rooms.test.mjs) 检查往返路线、等待、中断和宠物回应。[interface.test.mjs](../../tests/interface.test.mjs) 验证相机投影和布置复位，显卡渲染效果仍需实机核对。

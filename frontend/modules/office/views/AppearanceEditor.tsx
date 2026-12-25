@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Check,
+  SlidersHorizontal,
+  ChevronRight,
   Dices,
   Glasses,
   Palette,
@@ -23,6 +25,7 @@ import {
   type pigments,
 } from '../../../../shared/domain/office/appearance'
 import { AppearanceStage } from './AppearanceStage'
+import { FaceControls, useFaceControls } from './FaceControls'
 import { Portrait } from './Portrait'
 
 const tabs = [
@@ -124,23 +127,35 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, select] = useState(0)
   const [initial] = useState(() => appearance ?? appearanceFor(look))
-  const [history, setHistory] = useState([initial])
-  const [index, seek] = useState(0)
+  const [{ history, index }, setHistory] = useState({
+    history: [initial],
+    index: 0,
+    key: '',
+    at: 0,
+  })
   const value = history[index]
-  const stamp = useRef({ key: '', time: 0 })
+  const fine = useFaceControls(value, initial, change)
   function change(patch: Partial<Appearance>, key = '') {
-    const next = { ...value, ...patch }
-    if (JSON.stringify(value) === JSON.stringify(next)) return
-    const now = performance.now()
-    const merge = key && index > 0 && stamp.current.key === key && now - stamp.current.time < 400
-    const list = [...history.slice(0, merge ? index : index + 1), next].slice(-64)
-    setHistory(list)
-    seek(list.length - 1)
-    stamp.current = { key, time: now }
+    fine.showOriginal(false)
+    const at = performance.now()
+    setHistory((current) => {
+      const { history, index } = current
+      const currentValue = history[index]
+      const next = { ...currentValue, ...patch }
+      if (!next.sculpt) delete next.sculpt
+      if (JSON.stringify(currentValue) === JSON.stringify(next)) return current
+      const merge =
+        key &&
+        index > 0 &&
+        key === current.key &&
+        (key.startsWith('drag:') || at - current.at < 400)
+      const list = [...history.slice(0, merge ? index : index + 1), next].slice(-64)
+      return { history: list, index: list.length - 1, key, at }
+    })
   }
   function step(delta: number) {
-    stamp.current.key = ''
-    seek(index + delta)
+    fine.showOriginal(false)
+    setHistory((current) => ({ ...current, index: current.index + delta, key: '' }))
   }
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -239,6 +254,14 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       </section>
     )
   }
+  const enter = (
+    <button className="sculpt-enter" aria-label="精细捏脸" onClick={() => fine.enable(true)}>
+      <SlidersHorizontal />
+      <strong>精细捏脸</strong>
+      <span>大小、位置与形状</span>
+      <ChevronRight />
+    </button>
+  )
   return createPortal(
     <dialog
       ref={dialog}
@@ -280,67 +303,72 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
         </button>
       </div>
       <div className="fitting-body">
-        <AppearanceStage value={value} look={look} />
-        <div className="fitting-settings">
-          <div className="fitting-tabs" role="group" aria-label="外观分类">
-            {tabs.map(([title, Icon], i) => (
-              <button key={title} aria-pressed={tab === i} onClick={() => select(i)}>
-                <Icon />
-                {title}
-              </button>
-            ))}
+        <AppearanceStage value={fine.shown} look={look} fine={fine} />
+        {fine.active ? (
+          <FaceControls state={fine} />
+        ) : (
+          <div className="fitting-settings">
+            <div className="fitting-tabs" role="group" aria-label="外观分类">
+              {tabs.map(([title, Icon], i) => (
+                <button key={title} aria-pressed={tab === i} onClick={() => select(i)}>
+                  <Icon />
+                  {title}
+                </button>
+              ))}
+            </div>
+            <div className="fitting-scroll" key={tab}>
+              {(tab === 0 || tab === 1) && enter}
+              {tab === 0 && (
+                <>
+                  {options('face', '脸型轮廓', true)}
+                  {slider('width', '脸宽')}
+                  {colors('skin', '肤色', skin)}
+                </>
+              )}
+              {tab === 1 && (
+                <>
+                  {options('eyes', '眼睛')}
+                  {colors('iris', '瞳色', eyes)}
+                  {options('brows', '眉毛')}
+                  {options('nose', '鼻子')}
+                  {options('mouth', '嘴型')}
+                </>
+              )}
+              {tab === 2 && (
+                <>
+                  {options('hair', '发型', true)}
+                  {options('fringe', '刘海')}
+                  {colors('hairColor', '发色', hair)}
+                </>
+              )}
+              {tab === 3 && (
+                <>
+                  {options('glasses', '眼镜')}
+                  {options('headwear', '头饰')}
+                  {colors('accent', '头饰颜色')}
+                  {options('earrings', '耳饰')}
+                </>
+              )}
+              {tab === 4 && (
+                <>
+                  {options('top', '上装')}
+                  {colors('topColor', '上装颜色')}
+                  {options('bottom', '下装')}
+                  {colors('bottomColor', '下装颜色')}
+                  {options('shoes', '鞋款')}
+                  {colors('shoeColor', '鞋子颜色')}
+                </>
+              )}
+              {tab === 5 && (
+                <>
+                  {slider('height', '身高')}
+                  {slider('build', '胖瘦')}
+                  {slider('head', '头部大小')}
+                </>
+              )}
+            </div>
           </div>
-          <div className="fitting-scroll" key={tab}>
-            {tab === 0 && (
-              <>
-                {options('face', '脸型轮廓', true)}
-                {slider('width', '脸宽')}
-                {colors('skin', '肤色', skin)}
-              </>
-            )}
-            {tab === 1 && (
-              <>
-                {options('eyes', '眼睛')}
-                {colors('iris', '瞳色', eyes)}
-                {options('brows', '眉毛')}
-                {options('nose', '鼻子')}
-                {options('mouth', '嘴型')}
-              </>
-            )}
-            {tab === 2 && (
-              <>
-                {options('hair', '发型', true)}
-                {options('fringe', '刘海')}
-                {colors('hairColor', '发色', hair)}
-              </>
-            )}
-            {tab === 3 && (
-              <>
-                {options('glasses', '眼镜')}
-                {options('headwear', '头饰')}
-                {colors('accent', '头饰颜色')}
-                {options('earrings', '耳饰')}
-              </>
-            )}
-            {tab === 4 && (
-              <>
-                {options('top', '上装')}
-                {colors('topColor', '上装颜色')}
-                {options('bottom', '下装')}
-                {colors('bottomColor', '下装颜色')}
-                {options('shoes', '鞋款')}
-                {colors('shoeColor', '鞋子颜色')}
-              </>
-            )}
-            {tab === 5 && (
-              <>
-                {slider('height', '身高')}
-                {slider('build', '胖瘦')}
-                {slider('head', '头部大小')}
-              </>
-            )}
-          </div>
-        </div>
+        )}
       </div>
       <div className="fitting-footer">
         <button disabled={!index} onClick={() => change(initial)}>

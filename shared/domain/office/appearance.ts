@@ -1,3 +1,4 @@
+import { validSculpt, type Sculpt } from './face'
 // The save file contains only selections. Geometry and preview controls stay local.
 export const variants = {
   face: ['round', 'oval', 'square'],
@@ -27,7 +28,7 @@ export const pigments = [
 export type Appearance = {
   [K in keyof typeof variants]: (typeof variants)[K][number]
 } & Record<keyof typeof proportions, number> &
-  Record<(typeof pigments)[number], string>
+  Record<(typeof pigments)[number], string> & { sculpt?: Sculpt }
 
 const count = Object.keys(variants).length + Object.keys(proportions).length + pigments.length
 export function validAppearance(value: unknown): value is Appearance {
@@ -35,11 +36,12 @@ export function validAppearance(value: unknown): value is Appearance {
     !value ||
     typeof value !== 'object' ||
     Array.isArray(value) ||
-    Object.keys(value).length !== count
+    Object.keys(value).length !== count + Number(Object.hasOwn(value, 'sculpt'))
   )
     return false
   const a = value as Record<string, unknown>
   return (
+    (!Object.hasOwn(a, 'sculpt') || validSculpt(a.sculpt)) &&
     Object.entries(variants).every(
       ([key, choices]) => Object.hasOwn(a, key) && (choices as readonly unknown[]).includes(a[key]),
     ) &&

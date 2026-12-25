@@ -86,6 +86,12 @@ export class EmployeeFigure {
     })
   }
 
+  get faceAnchor() {
+    return this.head
+  }
+  sculpt(edits: Appearance['sculpt']) {
+    this.costume?.sculpt(edits)
+  }
   dispose() {
     this.root.removeFromParent()
     this.costume?.head.geometry.dispose()

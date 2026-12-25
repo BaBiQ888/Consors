@@ -1,3 +1,4 @@
+import {shapeOf} from './faceShape'
 import type { Appearance } from '../../../../shared/domain/office/appearance'
 import { editable, fittings } from '../../../../shared/domain/office/fittings'
 import { simpleFitting } from './simpleFitting'
@@ -463,15 +464,17 @@ export function person(look: number, a?: Appearance) {
     body = group(root),
     head = group(body, 0, 1.611, 0)
   const skin = a?.skin ?? ['#ffcca0', '#ffd1a3', '#efb488', '#f7c69d', '#eab38a', '#ffce9f'][look]
-  const hair = a?.hairColor ?? ['#512f25', '#342725', '#302421', '#703d2c', '#44322e', '#523726'][look]
+  const hair =
+    a?.hairColor ?? ['#512f25', '#342725', '#302421', '#703d2c', '#44322e', '#523726'][look]
   const shirt = a?.topColor ?? hues[look],
-    pants = a?.bottomColor ?? ['#324750', '#445d4a', '#37404f', '#85472f', '#3a4057', '#684e41'][look]
+    pants =
+      a?.bottomColor ?? ['#324750', '#445d4a', '#37404f', '#85472f', '#3a4057', '#684e41'][look]
   const glasses = a ? a.glasses !== 'none' : look === 1 || look === 4
   if (a) {
-    const h=a.head/100
-    head.scale.set(h*a.width/100,h,h)
-    head.position.y+=(a.height-100)*.009
-    if(a.bottom==='skirt')cyl(body,pants,0,.701,0,.316,.31,.408)
+    const h = a.head / 100
+    head.scale.set((h * a.width) / 100, h, h)
+    head.position.y += (a.height - 100) * 0.009
+    if (a.bottom === 'skirt') cyl(body, pants, 0, 0.701, 0, 0.316, 0.31, 0.408)
   }
   ball(body, shirt, 0, 1.035, 0, 0.382 * ((a?.build ?? 100) / 100), 0.475, 0.308)
   cyl(body, white, 0, 1.266, 0, 0.211, 0.067)
@@ -489,9 +492,53 @@ export function person(look: number, a?: Appearance) {
   ball(head, skin, 0, 0.049, 0, 0.524, 0.507, 0.487)
   ball(head, hair, 0, 0.238, -0.071, 0.567, 0.473, 0.531)
   for (const i of [-1, 1]) {
-    ball(head, skin, 0.493 * i, 0, 0, 0.084, 0.113, 0.079)
-    ball(head, a?.iris ?? '#34281e', 0.18 * i, 0.019, 0.454, 0.044, 0.069, 0.029)
-    ball(head, white, 0.18 * i - 0.008, 0.043, 0.479, 0.014)
+    const eye = shapeOf('eye', i, a?.sculpt)
+    const ear = shapeOf('ear', i, a?.sculpt)
+    ball(
+      head,
+      skin,
+      ear.x + 0.013 * i,
+      ear.y - ear.cy,
+      0,
+      0.084 * ear.width,
+      0.113 * ear.height,
+      0.079 * ear.scale,
+    ).rotation.z = ear.angle
+    const ex = eye.x + 0.011 * i,
+      ey = 0.019 + eye.y - eye.cy
+    const ez = 0.454 - 0.4 * (Math.abs(eye.x) - 0.169)
+    ball(
+      head,
+      a?.iris ?? '#34281e',
+      ex,
+      ey,
+      ez,
+      0.044 * eye.width,
+      0.069 * eye.height,
+      0.029,
+    ).rotation.z = eye.angle
+    ball(
+      head,
+      white,
+      ex - 0.008 * eye.width,
+      ey + 0.024 * eye.height,
+      ez + 0.025,
+      0.014 * eye.scale,
+    )
+    if (a?.sculpt) {
+      const q = shapeOf('brow', i, a.sculpt)
+      for (const sign of [-1, 1]) {
+        const x = q.x + 0.06 * q.width * sign
+        const y = q.y + 0.049 + sign * 0.06 * q.width * Math.sin(q.angle)
+        rod(
+          head,
+          hair,
+          [q.x, q.y + 0.059 + 0.023 * q.shape, 0.452 - 0.42 * (Math.abs(q.x) - 0.167)],
+          [x, y, 0.452 - 0.42 * (Math.abs(x) - 0.167)],
+          0.012 * q.height,
+        )
+      }
+    }
     ball(head, '#f29673', 0.294 * i, -0.077, 0.384, 0.073, 0.036, 0.026)
     ball(head, hair, 0.427 * i, 0.228, 0.223, 0.094, 0.238, 0.129).rotation.z = i * 0.27
     if (glasses) {
@@ -507,8 +554,37 @@ export function person(look: number, a?: Appearance) {
     }
   }
   if (glasses) box(head, dark, 0, 0.036, 0.502, 0.106, 0.026, 0.023)
-  for (const i of [-1, 1])
-    rod(head, '#9d4a38', [0, -0.135, 0.461], [i * 0.069, -0.107, 0.466], 0.012)
+  if (a?.sculpt) {
+    const nose = shapeOf('nose', 1, a.sculpt)
+    ball(
+      head,
+      skin,
+      nose.x,
+      nose.y + 0.049,
+      0.485,
+      0.028 * nose.width,
+      0.021 * nose.height,
+      0.019 * nose.scale * (1 + 0.5 * nose.shape),
+    ).rotation.z = nose.angle
+    const q = shapeOf('mouth', 1, a.sculpt)
+    const y = q.y + 0.053
+    for (const i of [-1, 1]) {
+      const x = i * 0.069 * q.width
+      rod(
+        head,
+        '#9d4a38',
+        [q.x, y, 0.466 + (y + 0.135) * 0.3],
+        [
+          q.x + x,
+          y + (0.028 + q.shape * 0.043) * q.height + x * Math.sin(q.angle),
+          0.47 + (y + 0.135) * 0.3,
+        ],
+        0.012 * q.height,
+      )
+    }
+  } else
+    for (const i of [-1, 1])
+      rod(head, '#9d4a38', [0, -0.135, 0.461], [i * 0.069, -0.107, 0.466], 0.012)
   for (let j = 0; j < 5; j++) {
     const x = j * 0.18 - 0.36
     ball(
@@ -522,13 +598,13 @@ export function person(look: number, a?: Appearance) {
       0.126,
     ).rotation.z = 0.4
   }
-  if (a ? a.hair==='bun' || a.hair==='pony' : look === 0 || look === 3) {
+  if (a ? a.hair === 'bun' || a.hair === 'pony' : look === 0 || look === 3) {
     ball(head, hair, 0, 0.566, -0.328, 0.309, 0.288, 0.26)
     ball(head, a?.accent ?? shirt, 0, 0.521, -0.178, 0.336, 0.093, 0.256)
     ball(head, hair, 0, 0.049, -0.277, 0.581, 0.573, 0.381)
     for (const i of [-1, 1]) ball(head, hair, i * 0.484, -0.051, -0.111, 0.152, 0.421, 0.235)
   }
-  if (a ? a.headwear==='headset' : look === 2 || look === 3) {
+  if (a ? a.headwear === 'headset' : look === 2 || look === 3) {
     for (const i of [-1, 1]) {
       ball(head, dark, 0.55 * i, 0.079, 0, 0.097, 0.214, 0.211)
       ball(head, a?.accent ?? shirt, 0.612 * i, 0.076, 0.011, 0.068, 0.161, 0.17)
@@ -543,16 +619,17 @@ export function person(look: number, a?: Appearance) {
     )
     hoop.scale.y = 1.107
   }
-  if (a ? a.headwear==='cap' : look === 5 || look === 1) {
+  if (a ? a.headwear === 'cap' : look === 5 || look === 1) {
     ball(head, a?.accent ?? shirt, 0, 0.516, -0.011, 0.553, 0.265, 0.51)
     ball(head, a?.accent ?? shirt, 0, 0.431, 0.339, 0.527, 0.049, 0.364)
     ball(head, white, 0, 0.768, -0.026, 0.05)
   }
-  if (a?.hair==='long'||a?.hair==='bob'||a?.hair==='curly') {
-    for(const s of [-1,1])ball(head,hair,s*.46,-.05,-.142,.16,a.hair==='long'?.58:.39,.244)
+  if (a?.hair === 'long' || a?.hair === 'bob' || a?.hair === 'curly') {
+    for (const s of [-1, 1])
+      ball(head, hair, s * 0.46, -0.05, -0.142, 0.16, a.hair === 'long' ? 0.58 : 0.39, 0.244)
   }
-  if (a?.headwear==='bow') {
-    for(const s of [-1,1])ball(head,a.accent,s*.118,.698,.11,.153,.105,.08)
+  if (a?.headwear === 'bow') {
+    for (const s of [-1, 1]) ball(head, a.accent, s * 0.118, 0.698, 0.11, 0.153, 0.105, 0.08)
   }
   bake(head)
   bake(body)

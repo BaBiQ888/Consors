@@ -1,3 +1,4 @@
+import type { FaceControlsState } from './FaceControls'
 import { useEffect, useRef, useState } from 'react'
 import {
   RotateCcw,
@@ -8,6 +9,8 @@ import {
   Pause,
   Play,
   MoveHorizontal,
+  Glasses,
+  SplitSquareHorizontal,
 } from 'lucide-react'
 import type { Appearance } from '../../../../shared/domain/office/appearance'
 import { actions, preview, type Action } from '../application/showroom/preview'
@@ -16,7 +19,15 @@ import { Portrait } from './Portrait'
 const startAngle = -0.32
 type Touch = { x: number; y: number }
 const gap = (a: Touch, b: Touch) => Math.hypot(a.x - b.x, a.y - b.y)
-export function AppearanceStage({ look, value }: { look: number; value: Appearance }) {
+export function AppearanceStage({
+  look,
+  value,
+  fine,
+}: {
+  look: number
+  value: Appearance
+  fine: FaceControlsState
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<ReturnType<typeof preview>>(undefined)
   const pointers = useRef(new Map<number, Touch>())
@@ -27,7 +38,25 @@ export function AppearanceStage({ look, value }: { look: number; value: Appearan
   const [angle, rotate] = useState(startAngle)
   const [zoom, scale] = useState(1)
   const [flat, fallback] = useState(false)
-  const state = { look, value, action, paused, angle, zoom }
+  const detail = fine.active
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ origin: Touch; move: (dx: number, dy: number) => void } | null>(null)
+  const state = { look, value, action, paused: paused || dragging, angle, zoom, detail }
+  const focusZoom = 2.38
+  function reset() {
+    scale(detail ? focusZoom : 1)
+    rotate(detail ? 0 : startAngle)
+  }
+  useEffect(reset, [detail])
+  function endDrag() {
+    drag.current = null
+    setDragging(false)
+  }
+  function pick(el: HTMLCanvasElement, x: number, y: number) {
+    if (!detail || fine.compare || zoom <= 1.45) return
+    const rect = el.getBoundingClientRect()
+    return renderer.current?.pick(x - rect.left, y - rect.top)
+  }
   function magnify(k: number) {
     scale((old) => Math.max(0.78, Math.min(2.75, old * k)))
   }
@@ -62,9 +91,9 @@ export function AppearanceStage({ look, value }: { look: number; value: Appearan
   }, [])
   useEffect(() => {
     renderer.current?.update(state)
-  }, [value, action, paused, angle, zoom])
+  }, [value, action, paused, angle, zoom, detail, dragging])
   return (
-    <div className="fitting-stage">
+    <div className={detail ? 'fitting-stage sculpt-stage' : 'fitting-stage'}>
       <canvas
         ref={canvas}
         aria-label="实时 3D 预览"
@@ -78,20 +107,55 @@ export function AppearanceStage({ look, value }: { look: number; value: Appearan
         }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
-          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+          const origin = { x: e.clientX, y: e.clientY }
+          pointers.current.set(e.pointerId, origin)
+          if (pointers.current.size > 1) {
+            endDrag()
+            return
+          }
+          const hit = pick(e.currentTarget, e.clientX, e.clientY)
+          if (hit) {
+            drag.current = { origin, move: fine.grab(hit) }
+            setDragging(true)
+          }
         }}
-        onLostPointerCapture={(e) => pointers.current.delete(e.pointerId)}
+        onLostPointerCapture={(e) => {
+          pointers.current.delete(e.pointerId)
+          endDrag()
+        }}
         onPointerMove={(e) => {
           const p = pointers.current,
             old = p.get(e.pointerId)
-          if (!old) return
+          if (!old) {
+            e.currentTarget.style.cursor = pick(e.currentTarget, e.clientX, e.clientY) ? 'move' : ''
+            return
+          }
           const next = { x: e.clientX, y: e.clientY },
             other = [...p.values()].find((x) => x !== old)
           if (other) magnify(Math.max(1, gap(next, other)) / Math.max(1, gap(old, other)))
-          else rotate((a) => a + (next.x - old.x) * 0.014)
+          else if (drag.current) {
+            const { origin, move } = drag.current
+            move(next.x - origin.x, next.y - origin.y)
+          } else rotate((a) => a + (next.x - old.x) * 0.014)
           p.set(e.pointerId, next)
         }}
       />
+      {detail && (
+        <div className="sculpt-view">
+          <button aria-pressed={fine.compare} onClick={() => fine.showOriginal(!fine.compare)}>
+            <SplitSquareHorizontal />
+            {fine.compare ? '正在看原貌' : '对比原貌'}
+          </button>
+          <button
+            aria-pressed={fine.clear}
+            title="临时隐藏发型与配饰，不影响保存"
+            onClick={() => fine.uncover(!fine.clear)}
+          >
+            <Glasses />
+            {fine.clear ? '恢复穿戴' : '移开遮挡'}
+          </button>
+        </div>
+      )}
       {flat ? (
         <div className="fitting-flat">
           <Portrait value={value} size={185} />
@@ -101,13 +165,15 @@ export function AppearanceStage({ look, value }: { look: number; value: Appearan
         <>
           <div className="fitting-guide">
             <MoveHorizontal size={16} />
-            拖动旋转 · 滚轮或双指缩放
+            {detail && zoom > 1.45 && !fine.compare
+              ? '拖动五官定位 · 拖动空白旋转'
+              : '拖动旋转 · 滚轮或双指缩放'}
           </div>
           <div className="fitting-camera">
             <button
               aria-label={zoom > 1.45 ? '查看全身' : '查看面部'}
               title={zoom > 1.45 ? '查看全身' : '查看面部'}
-              onClick={() => scale(zoom > 1.45 ? 1 : 2.13)}
+              onClick={() => scale(zoom > 1.45 ? 1 : detail ? focusZoom : 2.13)}
             >
               {zoom > 1.45 ? <PersonStanding /> : <ScanFace />}
             </button>
@@ -117,14 +183,7 @@ export function AppearanceStage({ look, value }: { look: number; value: Appearan
             <button aria-label="缩小" onClick={() => magnify(1 / 1.18)}>
               <ZoomOut />
             </button>
-            <button
-              aria-label="重置视角"
-              title="重置视角"
-              onClick={() => {
-                scale(1)
-                rotate(startAngle)
-              }}
-            >
+            <button aria-label="重置视角" title="重置视角" onClick={reset}>
               <RotateCcw />
             </button>
           </div>
