@@ -10,7 +10,7 @@ export type MemoryEntry = {
   source?: string
   layer?: MemoryLayer
 }
-type Directory = { owner: string; session: string; revision: string; entries: MemoryEntry[] }
+export type Directory = { owner: string; session: string; revision: string; entries: MemoryEntry[] }
 export type MemoryChange =
   | {
       op: 'saveMemory'
@@ -26,7 +26,7 @@ export type MemoryChange =
 
 // A write returns a new list. Check the one requested change and the other
 // rows before displaying success, including when the server assigned the id.
-function matches(previous: Directory, next: Directory, change: MemoryChange) {
+export function matches(previous: Directory, next: Directory, change: MemoryChange) {
   if (previous.revision !== change.revision || next.revision === previous.revision) return false
   const rows = new Map(next.entries.map((entry) => [entry.id, entry]))
   const original = previous.entries.find((entry) => entry.id === change.id)

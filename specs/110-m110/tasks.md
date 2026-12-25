@@ -14,6 +14,15 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/business-catalog.test.mjs](../../tests/business-catalog.test.mjs)
+- [tests/business-conversation.test.mjs](../../tests/business-conversation.test.mjs)
+- [tests/business-management.test.mjs](../../tests/business-management.test.mjs)
+- [tests/business-execution.test.mjs](../../tests/business-execution.test.mjs)
+- [tests/business-projects.test.mjs](../../tests/business-projects.test.mjs)
+- [tests/business-files.test.mjs](../../tests/business-files.test.mjs)
+- [tests/business-organization.test.mjs](../../tests/business-organization.test.mjs)
+- [tests/business-resources.test.mjs](../../tests/business-resources.test.mjs)
+- [tests/business-browsing.test.mjs](../../tests/business-browsing.test.mjs)
 - [tests/company-assistant.test.mjs](../../tests/company-assistant.test.mjs)
 - [tests/company-operations.test.mjs](../../tests/company-operations.test.mjs)
 - [tests/company-surface.test.mjs](../../tests/company-surface.test.mjs)
@@ -22,7 +31,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A195 入口收敛 · 本机通过
 
-- [x] 核对本机行为。[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、59 个注册项归属、离线、键盘和完整模式。
+- [x] 核对本机行为。[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、离线、键盘和完整模式。[目录校验](../../tests/business-catalog.test.mjs)逐项核对 59 个模块的动作和专用工具。
 - 验证边界。保留专用编辑、维护和诊断
 - [查看原始验收记录](../../docs/acceptance/M101-M110.md)
 

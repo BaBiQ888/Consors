@@ -13,6 +13,10 @@ export type Assignment = {
   owner: string; goal: string; members?: string[]; memory?: string[]; sandbox?: string[]
   project?: string; meeting?: string; topic?: string; material?: string; limit?: number
   memories?: {owner: string; session: string; revision: string}[]
+  extensions?: { owner:string; id:string }[]
+  explicitOnly?: boolean
+  experience?: { owner:string; session:string; id:string }[]
+  requestedExperience?: { owner:string; id:string }[]
   mandate?: string; expires?: number
   follow?: { id: string; feedback?: string; version?: string; origin: import('../../../../shared/contracts/handoff').WorkOrigin }
 }
@@ -308,12 +312,26 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
       if (!info.modelAvailable || !info.autonomous) throw Error('需先配置模型并开通自主接单。')
       const group = (key: string) => Array.isArray(args[key]) ? args[key].map(n => byName(c, n).id) : []
       const members = group('members').filter(id => id !== s.id)
+      function selected(key: string) {
+        const values = args[key]
+        if (!Array.isArray(values)) return
+        return values.map(value => {
+          const candidates = [s.id,...members].map(id => c.staff.find(p => p.id === id)!)
+            .filter(p => value.startsWith(p.name + '='))
+          if (candidates.length !== 1) throw Error('扩展或经验只能授予本单指定成员，按姓名=编号选择。')
+          const [person] = candidates
+          const id = value.slice(person.name.length+1)
+          if (!id) throw Error('缺少工具或经验编号。')
+          return { owner:person.id, id }
+        })
+      }
       const memory = group('memory')
       const limit = Number(field(args, 'limit') ?? 24)
       if (!Number.isInteger(limit) || limit < 1 || limit > 24) throw Error('本单决策次数应在 1 到 24 之间。')
       if (memory.some(id => id !== s.id && !members.includes(id))) throw Error('只能授权本次参与者的本人记忆。')
       if ((args.project && args.meeting) || !!args.meeting !== !!args.topic) throw Error('每单只关联一个项目或会议议题。')
       d.assignment = { owner: s.id, goal: field(args, 'goal')!, members, memory, limit,
+        extensions: selected('extensions'), explicitOnly: args.extensionsMode === 'only', requestedExperience: selected('experience'),
         project: field(args, 'project'), meeting: field(args, 'meeting'), topic: field(args, 'topic'),
         material: field(args, 'material'), sandbox: Array.isArray(args.sandbox) ? args.sandbox : [] }
       return { staged: true, owner: name }

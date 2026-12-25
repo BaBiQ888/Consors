@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { mark, refresh, useInbox } from '../../collaboration/views/InboxBell'
 import { ArrowUp, Bot, Square } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
-import { planCompanyRequest, type CompanyResult, type ManagementPorts, type Proposal } from '../application/companyAssistant'
+import { planCompanyRequest, type CompanyResult, type Completed, type ManagementPorts, type Proposal } from '../application/companyAssistant'
 
 type Props = {
   c: Company
@@ -22,16 +23,34 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
   const [warning, warn] = useState('')
   const [proposal, review] = useState<Proposal>()
   const active = useRef<AbortController | undefined>(undefined)
+  const completed = useRef<Completed[]>([])
   const log = useRef<HTMLDivElement>(null)
+  const lifetime = useRef(new AbortController())
+  const inbox = useInbox(c)
+  const latest = useRef(inbox)
+  latest.current = inbox
+  const modelKey = useRef<HTMLInputElement>(null)
+  const attachment = useRef<HTMLInputElement>(null)
+  const account = useRef<HTMLInputElement>(null)
+  const password = useRef<HTMLInputElement>(null)
+  const invite = useRef<HTMLInputElement>(null)
+  function clearInputs() {
+    completed.current = []
+    for (const input of [attachment, account, password, invite, modelKey]) if (input.current) input.current.value = ''
+  }
   const secret = useRef<HTMLInputElement>(null)
   const model = gateway()
   const available = !!model && ready && remaining(c) > 0
   const busy = !!progress
-  useLayoutEffect(() => () => active.current?.abort(), [])
+  useLayoutEffect(() => {
+    if (lifetime.current.signal.aborted) lifetime.current = new AbortController()
+    return () => { active.current?.abort(); lifetime.current.abort() }
+  }, [])
   useLayoutEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [rows, proposal, progress])
   function stop() {
+    clearInputs()
     active.current?.abort()
     active.current = undefined
     review(undefined)
@@ -42,24 +61,39 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
     if (!text.trim() || (!approved && (!available || active.current))) return
     const controller = approved ? active.current : new AbortController()
     if (!controller) return
+    if (!approved) completed.current = []
     active.current = controller
     review(undefined)
     warn('')
     report(approved ? '正在提交' : '正在理解需求')
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240000)])
-      const plan = approved ?? await planCompanyRequest({ ...ports(signal), credential: () => secret.current?.value ?? '' }, text.trim(),
-        rows.slice(-2).flatMap(({ goal, result }) => [goal, result.warning ?? result.message]),
-        signal, report)
-      if (controller.signal.aborted) return
-      if (!approved && plan.review) {
-        review(plan)
-        report('')
-        return
+      const prepare = () => planCompanyRequest({ ...ports(signal),
+        session: lifetime.current, lifetime: lifetime.current.signal,
+        inbox: () => ({ ...latest.current, mark, refresh }),
+        modelKey: () => modelKey.current?.value.trim() ?? '',
+        attachment: attachment.current?.files?.[0],
+        cloudAuth: () => ({ username: account.current?.value.trim() ?? '', password: password.current?.value ?? '',
+          invite: invite.current?.value.trim() || undefined }),
+        credential: () => secret.current?.value ?? '' }, text.trim(),
+        rows.slice(-2).flatMap(({ goal, result }) => [goal, result.warning ? '上次操作未确认，请先核对记录。' : result.message]),
+        signal, report, completed.current)
+      let plan = approved ?? await prepare()
+      while (!controller.signal.aborted) {
+        if (plan !== approved && plan.review) {
+          review(plan)
+          return
+        }
+        const result = await plan.submit()
+        if (controller.signal.aborted) return
+        update(prev => [...prev.slice(-7), { goal: text.trim(), result }])
+        if (result.warning || !plan.followUp) break
+        completed.current.push(plan.followUp)
+        report('已收到回执，正在核对下一步')
+        plan = await prepare()
       }
-      const result = await plan.submit()
       if (controller.signal.aborted) return
-      update(prev => [...prev.slice(-7), { goal: text.trim(), result }])
+      clearInputs()
       edit('')
     } catch (err) {
       if (controller.signal.aborted) return
@@ -67,7 +101,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
     } finally {
       if (active.current === controller) {
         report('')
-        if (approved || controller.signal.aborted) active.current = undefined
+        if (controller.signal.aborted) active.current = undefined
       }
     }
   }
@@ -132,6 +166,17 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
             <ArrowUp size={16} />发送
           </button>}
       </form>
+      {model && <details>
+        <summary>附件与连接授权</summary>
+        <label>本次附件<input ref={attachment} type="file" disabled={busy || !!proposal} /></label>
+        <small>助手只收到文件类型和大小。按需授权本机工具处理文件。</small>
+        <label>新模型密钥<input ref={modelKey} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+        <small>仅在本人确认模型服务地址后保存。不会作为对话发给模型。</small>
+        <label>云端账号<input ref={account} autoComplete="off" disabled={busy || !!proposal} /></label>
+        <label>云端密码<input ref={password} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+        <label>注册邀请码<input ref={invite} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+        <small>仅在授权登录或注册时使用。不要在需求中填写这些信息。</small>
+      </details>}
       {model && <details>
         <summary>连接本机知识库</summary>
         <label>管理员凭据<input ref={secret} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>

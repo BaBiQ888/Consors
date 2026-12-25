@@ -1,18 +1,16 @@
 import { parseCompanyCall } from '../../../../shared/contracts/company-assistant'
-import type { Company } from '../../../../shared/domain/office/model'
-import type { ModelCall } from '../../platform/application/workspace'
+import type { ManagementPorts } from './companyAssistant'
+import { businessCatalog, runBusiness } from './business'
 import { stageTool, type CompanyDraft } from './companyTools'
 import { hiringPolicy, planTeam } from './companyTeam'
-import { budgetTool, financeEntry, reportCompany, type RequestDuty } from './companyFinance'
+import { budgetTool, financeEntry, reportCompany } from './companyFinance'
 import { acceptedWork, companyOrders, followWork, intervene, orderSummary, type Prepared } from './companyOrders'
 import { meetingTool, projectTool, scheduleTool } from './companyOperations'
 import { officeTool } from './companyOffice'
 import { knowledgeTool } from './companyKnowledge'
 
-type Ports = { models: string[]; decide: ModelCall; request?: RequestDuty; credential?: () => string; read: () => Company }
-
 export async function prepareAction(old: CompanyDraft, call: ReturnType<typeof parseCompanyCall>,
-  ports: Ports, signal: AbortSignal): Promise<{draft: CompanyDraft; plan: Prepared}> {
+  ports: ManagementPorts, signal: AbortSignal): Promise<{draft: CompanyDraft; plan: Prepared}> {
   const { name, args } = call
   const draft = structuredClone(old)
   const c = draft.company
@@ -20,6 +18,12 @@ export async function prepareAction(old: CompanyDraft, call: ReturnType<typeof p
   c.duty = structuredClone(original.duty)
   let plan: Prepared
   switch (name) {
+    case 'business_catalog':
+      plan = { observation: businessCatalog(args.module) }
+      break
+    case 'business_execute':
+      plan = await runBusiness({ c, draft, signal, ports }, args)
+      break
     case 'hiring_policy':
       plan = { observation: hiringPolicy(draft, args) }
       break

@@ -63,6 +63,16 @@ export function useShell(storage: WorkspaceStore) {
     const ports = managementPorts(read,
       edit => !!commitCompany(dataRef.current, id, edit, next => save(next, true), Date.now(), true),
       controls.canWrite, modelFor(id, read, () => duty?.check(true), signal, controls.canWrite))
+    ports.workspace = {
+      current: () => dataRef.current,
+      switchTo: company => ports.current() && dataRef.current.companies.some(c =>
+        c.id === company.id && c.name === company.name) && controls.switchTo(company),
+      save: next => {
+        if (!ports.current() || dataRef.current.active !== id || next.active !== id)
+          throw Error('公司或写入权已变化。')
+        if (!save(next, true)) throw Error('未保存工作区变更。')
+      },
+    }
     if (duty) ports.request = command => duty.request(id, command)
     return ports
   }

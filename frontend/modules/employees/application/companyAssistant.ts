@@ -1,15 +1,16 @@
 import { assistantOwner, parseCompanyCall } from '../../../../shared/contracts/company-assistant'
-import { restore, uid, type Company } from '../../../../shared/domain/office/model'
+import { restore, uid, type Company, type Save } from '../../../../shared/domain/office/model'
 import { key55 } from '../../tools/application/plugins'
 import { inspect, type Assignment, type CompanyDraft } from './companyTools'
 import { prepareAction } from './companyActions'
 import { memoryFor, dispatchCompanyWork, workSource, type Prepared } from './companyOrders'
+import { experienceFor } from './business/workplace'
 import { sandboxGrants } from './companyOffice'
 import type { RequestDuty } from './companyFinance'
 import type { ModelCall } from '../../platform/application/workspace'
 import { identity } from '../../platform/application/duty'
 import { currentModel, gateway } from './pi'
-import { marker68, restrictWork } from '../hooks/harnessClient'
+import { imported69, marker68, restrictWork } from '../hooks/harnessClient'
 import { autonomousTurnLimit } from './executionPolicy'
 
 type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -20,15 +21,26 @@ export type ManagementPorts = {
   decide: ModelCall
   current: () => boolean
   models: string[]
-  routes?: { alias: string; model: string; destination: string }[]
+  routes?: import('../../../../shared/domain/employees/models').ModelRoute[]
   defaultModel?: string
   sync: (company: Company) => Promise<void>
+  attachment?: File
+  session?: object
+  lifetime?: AbortSignal
+  modelKey?: () => string
+  inbox?: () => { items: import('../../collaboration/application/inbox').Entry[]; enabled: boolean
+    mark: (items: import('../../collaboration/application/inbox').Entry[], read: boolean) => void
+    refresh: () => Promise<void>; toggle: () => Promise<string> }
+  cloudAuth?: () => { username: string; password: string; invite?: string }
+  workspace?: { current: () => Save; save: (state: Save) => void; switchTo?: (company: Company) => boolean }
   credential?: () => string
   request?: RequestDuty
   dispatch: (company: Company, work: Assignment, signal: AbortSignal) => Promise<string>
 }
 export type CompanyResult = { message: string; records: string[]; root?: string; warning?: string }
+export type Completed = { operation: string; key: string }
 export type Proposal = {
+  followUp?: Completed
   changes: string[]
   review: boolean
   submit: () => Promise<CompanyResult>
@@ -36,18 +48,26 @@ export type Proposal = {
 type Observation = { tool: string; value: unknown }
 const stale = '公司、人员、连接或授权已变化，请重新描述需求。'
 
+// Only publish fields covered by the version check. Preserve live sessions,
+// ledger, clocks and events owned by other operations.
+const managed = [
+  'staff','depts','layout','items','tasks','projects','goalProjects','preferences','portfolio','hiring',
+  'm13','m14','m15','m16','m17','m18','m19','m20','m21','m23','m24','m25','m26','m27','m34','m35','m46',
+] as const satisfies readonly (keyof Company)[]
+
 // Background billing changes while the model thinks. Include active staffing
 // conflicts but never overwrite a newer receipt, queue, event or task.
 function version(c: Company, own?: Set<string>) {
   const ledger = c.duty?.ledger
-  return JSON.stringify([c.id, c.name, c.staff, c.depts, c.layout, c.items, c.m14, c.m15, c.m17, c.m18,
-    c.m21, c.m34, c.m46, c.hiring, c.goalProjects, c.m19, ledger?.limits, c.tasks, c.projects, c.m16, ledger?.teams, ledger?.schedules,
+  return JSON.stringify([c.id, c.name, managed.map(key => c[key]), ledger?.limits, ledger?.teams, ledger?.schedules,
     ledger?.jobs.filter(j => j.owner !== assistantOwner && !own?.has(j.id) &&
       ['queued', 'budget', 'running', 'calling', 'designing'].includes(j.status)).map(j => j.id)])
 }
 function apply(c: Company, d: CompanyDraft, records: string[]) {
-  const { staff, depts, items, m14, m15, m17, m18, m21, m34, m46, m16, m19, goalProjects, hiring } = d.company
-  Object.assign(c, { staff, depts, items, m14, m15, m17, m18, m21, m34, m46, m16, m19, goalProjects, hiring })
+  for (const key of managed) {
+    if (key in d.company) Object.assign(c, { [key]: d.company[key] })
+    else delete c[key]
+  }
   const entries = records.map(text => ({ time: Date.now(), text: ('公司助手 · ' + text).slice(0, 290) }))
   c.events = [...entries.reverse(), ...c.events].slice(0, 40)
   restore(JSON.stringify({ format: 'consors-company', version: 1, company: c }), [])
@@ -74,7 +94,7 @@ function commit(ports: ManagementPorts, draft: CompanyDraft, before: string | nu
 }
 
 export async function planCompanyRequest(ports: ManagementPorts, goal: string, history: string[],
-  signal: AbortSignal, report: (message: string) => void): Promise<Proposal> {
+  signal: AbortSignal, report: (message: string) => void, completed: Completed[] = []): Promise<Proposal> {
   if (!goal.trim() || goal.length > 1200) throw Error('请描述 1 至 1,200 字的需求。')
   const original = ports.read()
   const own = new Set<string>()
@@ -88,18 +108,20 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       ports.storage.getItem(key55(original.id)) !== before) throw Error(stale)
   }
   let draft: CompanyDraft = { company: structuredClone(original), shelf: before, changes: [] }
-  let effect: string | undefined
+  let effect: Completed | undefined
   const actions: Prepared[] = []
   const observations: Observation[] = []
-  const previous = new Set<string>()
+  const previous = new Set(completed.map(row => row.key))
+  const queries = new Set<string>()
   let errors = 0
   const failed = new Map<string, string>()
   const target = uid()
   for (let i = 0; i < autonomousTurnLimit; i++) {
     check()
     const context = () => JSON.stringify({
-      company: original.name, models: ports.models, now: new Date(Date.now()).toISOString(),
+      company: original.name, completed: completed.map(row => row.operation), models: ports.models, now: new Date(Date.now()).toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, history: history.slice(-4).map(s => s.slice(0, 600)),
+      attachment: ports.attachment ? { bytes: ports.attachment.size, type: ports.attachment.type } : undefined,
       staged: draft.changes.map(r => r.text.slice(0, 180)), work: !!draft.assignment, observations,
     })
     while (observations.length > 1 && context().length > 30000) observations.shift()
@@ -115,6 +137,8 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         return { changes: [], review: false, submit: async () => ({ message, records: [] }) }
       if (failed.size) throw Error([...failed.values()].join(' ') + ' 未通过校验，未提交变更。')
       const work = draft.assignment
+      if (call.args.next && (!effect || work || completed.length >= 5))
+        throw Error('只有待核准的单项服务操作能续办，每个需求最多续办五次。本轮未提交。')
       const worker = work && draft.company.staff.find(s => s.id === work.owner)
       if (work && !worker) throw Error('接单员工已变化，未提交变更。')
       const changes = draft.changes.map(row => row.text)
@@ -136,7 +160,20 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
           const route = ports.routes?.find(r => r.alias === alias)
           const tools = info.extensions.filter(g => g.automatic && g.eligible).map(g => g.id)
           if (route) preview.push(person.name + ' · 目标、工作说明和偏好将发送至 ' + route.model + ' · ' + route.destination)
-          if (tools.length) preview.push(person.name + ' 持续选用 · ' + tools.join('、'))
+          if (tools.length && !work.explicitOnly) preview.push(person.name + ' 持续选用 · ' + tools.join('、'))
+        }
+        if (work.explicitOnly) preview.push('本单不自动带入持续选用的扩展。')
+        const allowed = imported69(draft.company)
+        for (const item of work.extensions ?? []) {
+          const s = draft.company.staff.find(p => p.id === item.owner)
+          if (!s || !allowed.some(g => g.id === item.id && g.owners.includes(item.owner)))
+            throw Error('本单所选扩展未获授权或已撤销。')
+          preview.push(s.name + ' · 仅本单选用 ' + item.id)
+        }
+        if (work.requestedExperience?.length) {
+          const selected = await experienceFor(draft.company,work.requestedExperience,signal)
+          work.experience = selected.map(({ owner, session, id })=>({ owner, session, id }))
+          preview.push(...selected.map(x=>x.name + ' · 仅本人本单经验 · ' + x.text))
         }
         if (work.sandbox?.length) {
           sandboxGrants(work.owner, work.sandbox)
@@ -160,7 +197,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       verifyMandate()
       let used = false
       return {
-        review, changes: preview,
+        review, changes: preview, followUp: call.args.next ? effect : undefined,
         async submit() {
           if (used) throw Error('本次请求已经处理。')
           used = true
@@ -190,6 +227,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
           }
           if (work) {
             try {
+              for (const action of actions) await action.verify?.(signal)
               signal.throwIfAborted()
               if (!ports.current() || version(ports.read(), own) !== binding ||
                 ports.storage.getItem(key55(original.id)) !== draft.shelf) throw Error(stale)
@@ -202,38 +240,44 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         },
       }
     }
-    const query = ['organization_list', 'capability_list', 'capability_inspect', 'work_list',
-      'knowledge_list','office_catalog','business_report'].includes(call.name) || ['list','inspect'].includes(String(call.args.action))
-    const key = JSON.stringify([call.name, Object.entries(call.args).sort(), query ? draft.changes.length : null])
-    if (previous.has(key)) throw Error('模型重复请求同一操作，已停止并放弃草稿。')
-    previous.add(key)
+    const operation = call.name === 'business_execute' ? [call.name, call.args.module, call.args.action].join('/') : call.name
+    const args = { ...call.args }
+    if (call.name === 'business_execute') {
+      try { args.input = JSON.stringify(Object.entries(JSON.parse(String(args.input ?? '{}'))).sort()) }
+      catch { /* The handler will report invalid JSON to the model. */ }
+    }
+    const key = JSON.stringify([operation, Object.entries(args).sort()])
+    const query = key + '/' + draft.changes.length
+    if (previous.has(key) || queries.has(query)) throw Error('模型重复请求同一操作，已停止并放弃草稿。')
     try {
       const next = await prepareAction(draft, call, planning, signal)
       if (effect && next.draft.changes.length !== draft.changes.length)
         throw Error('请先安排组织和项目变更，再准备服务操作，以免确认内容失效。')
       check()
-      if (next.plan.execute || next.plan.verify) {
+      if (next.plan.execute || next.plan.verify || next.plan.preview?.length) {
         if (actions.some(a => a.execute) && next.plan.execute)
           throw Error('一次只确认一项服务操作，请拆分外发、授权或预算变更。')
-        if (next.plan.execute) effect = call.name
+        if (next.plan.execute) effect = { operation, key }
         actions.push(next.plan)
       }
+      if (next.plan.execute || next.draft.changes.length !== draft.changes.length ||
+          (!draft.assignment && next.draft.assignment)) previous.add(key)
+      else queries.add(query)
       const observation = next.plan.observation
       if (call.name === 'team_plan' && observation && typeof observation === 'object' && 'help' in observation)
         return { review: false, changes: [], submit: async () => ({
           message: String(observation.help), records: [],
         }) }
       draft = next.draft
-      observations.push({ tool: call.name, value: next.plan.observation })
-      failed.delete(call.name)
-      report(draft.changes.at(-1)?.text ?? '正在核对人员与能力')
+      observations.push({ tool: operation, value: next.plan.observation })
+      failed.delete(operation)
+      report(draft.changes.at(-1)?.text ?? '正在核对业务操作')
     } catch (error) {
       check()
       const reason = error instanceof Error ? error.message : '操作未通过校验。'
       if (++errors >= 3) throw Error(reason + ' 已放弃草稿。')
-      failed.set(call.name, reason)
-      previous.delete(key)
-      observations.push({ tool: call.name, value: { error: reason } })
+      failed.set(operation, reason)
+      observations.push({ tool: operation, value: { error: reason } })
       report('正在核对 · ' + reason)
     }
   }

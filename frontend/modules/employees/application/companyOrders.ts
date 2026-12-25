@@ -210,7 +210,13 @@ export async function orderFor(c: Company, work: Assignment, signal: AbortSignal
   const { origin, scope, source } = await workSource(c, work)
   const sessions = await sessionsFor(c, ids, signal)
   if (sandbox.length) await checkSandbox(c.id, sandbox, signal)
-  const permissions = scheduled ? [] : automaticPairs(imported69(c))
+  const available = scheduled ? [] : imported69(c)
+  const permissions = work.explicitOnly ? [] : automaticPairs(available)
+  for (const { id, owner } of work.extensions ?? []) {
+    if (!ids.includes(owner) || !available.some(g => g.id === id && g.owners.includes(owner)))
+      throw Error('本单选用的工具未获授权或已撤销。')
+    permissions.push(JSON.stringify([id,owner]))
+  }
   const { employees, routes, grants } = entryRoster(c, ids, ids, permissions, !!scheduled)
   grants.push(...sandboxGrants(owner, sandbox))
   const issue = pluginSelectionIssue(grants)
@@ -223,6 +229,7 @@ export async function orderFor(c: Company, work: Assignment, signal: AbortSignal
     limit: work.limit ?? autonomousTurnLimit,
     preferences: ids.map(owner => ({ owner, text: sessions.find(s => s.owner === owner)?.preference ?? '' })),
     origin: scheduled ? { kind: 'schedule', id } : origin,
+    ...(work.experience ? { experience:work.experience } : {}),
     ...(work.memories ? { memories: work.memories } : {}),
   }
   return { order, scope }

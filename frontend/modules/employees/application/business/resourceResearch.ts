@@ -1,0 +1,103 @@
+import { researchRequest } from '../../../../infrastructure/transport/connectors'
+import { destination, excerpt, formatResearch, parsePage, searchUrl, selectRows, type Page } from '../../../knowledge/application/webResearch'
+import { prepare, research } from '../../../knowledge/application/research'
+import { uid } from '../../../../../shared/domain/office/journal'
+import { byName } from '../companyTools'
+import { action, type BusinessContext, type BusinessModule } from './contracts'
+import { copy, live, material, page, selection, sourceHint, split } from './resourceSupport'
+
+type Snapshot = { id: string; company: string; at: number; page: Page }
+const snapshots = new WeakMap<object, Snapshot[]>()
+function recent(ctx: BusinessContext) {
+  const now = Date.now()
+  const rows = (snapshots.get(ctx.ports.session ?? ctx.ports.storage) ?? []).filter(s => s.company === ctx.c.id &&
+    now >= s.at && now - s.at < 600000)
+  snapshots.set(ctx.ports.session ?? ctx.ports.storage, rows)
+  return rows
+}
+function get(ctx: BusinessContext, id: string) {
+  const found = recent(ctx).find(s => s.id === id)
+  if (!found) throw Error('未找到本公司十分钟内的网页快照。')
+  return found.page
+}
+
+async function origins(signal: AbortSignal) {
+  const { origins } = await researchRequest({ action: 'origins' }, AbortSignal.any([signal, AbortSignal.timeout(10000)]))
+  if (!Array.isArray(origins) || !origins.every(v => typeof v === 'string')) throw Error('请核对允许访问的站点。')
+  return origins
+}
+async function load(ctx: BusinessContext, address: string) {
+  const allowed = await origins(ctx.signal)
+  const url = destination(address, allowed)
+  if (!url) throw Error('请核对已配置的公开 HTTPS 网址及查询参数。')
+  return { observation: { staged: true }, preview: ['读取公开网页，保留最近六页十分钟', url],
+    execute: async (signal: AbortSignal) => {
+      live(ctx, signal)
+      const reply = await researchRequest({ action: 'read', url, confirmed: true }, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
+      live(ctx, signal)
+      if (reply?.url !== url) throw Error('网页回执地址不一致。')
+      const next = parsePage(reply, allowed)
+      const item = { company: ctx.c.id, page: next, at: Date.now(), id: uid() }
+      const rows = recent(ctx).filter(s => s.page.url !== url).slice(0,5)
+      snapshots.set(ctx.ports.session ?? ctx.ports.storage, [item, ...rows])
+      return [item.id, url, next.title, next.clipped ? '仅保留部分内容' : '', ...next.rows.map((s,i) => (i+1) + '. ' + s)].join('\n')
+    } }
+}
+function selected(ctx: BusinessContext, ids: string, goal?: string, lines?: string) {
+  const keys = split(ids)
+  if (keys.length > 6 || (!!lines === !!goal) || (lines && keys.length !== 1)) throw Error('请选择一个目标或一页的具体行号。')
+  return formatResearch(keys.map(id => {
+    const p = get(ctx, id)
+    return excerpt(p, lines ? selection(lines, p.rows.length).map(n => n + 1) : selectRows(p, goal!))
+  }))
+}
+export const web: BusinessModule = {
+  id: 36, name: '网页调研', actions: {
+    sites: action('查看本机允许读取的公开站点。','', async ({ signal }) => ({ observation: await origins(signal) })),
+    read: action('预览并授权读取一个允许的公开静态网页。','url', (ctx, a) => load(ctx, a.url)),
+    history: action('列本公司最近授权的页面编号，十分钟内有效。','', ctx => ({
+      observation: recent(ctx).map(({ id, page }) => ({ id, title: page.title, lines: page.rows.length,
+        links: page.links.length, search: !!page.search })),
+    })),
+    links: action('列出快照中的可用链接标题与序号，不访问目标。','id offset?', (ctx, a) =>
+      page(get(ctx, a.id).links.map((r,i) => ({ rank: i+1, label: r.label })), a.offset)),
+    follow: action('按快照的 link 序号打开链接或用该页搜索入口搜索 query，二选一。再次核准网址。','id link? query?', (ctx, a) => {
+      const p = get(ctx, a.id)
+      if (!!a.link === !!a.query || (a.link && !/^[1-9]\d*$/.test(a.link))) throw Error('请指定一条链接序号或搜索词。')
+      return load(ctx, a.query ? searchUrl(p, a.query) : p.links[Number(a.link)-1]?.url ?? '')
+    }),
+    collect: action('选取已读网页生成带来源的本机文档。ids 逗号分隔，goal 匹配目标或单页 lines 指定1至8个行号。','ids title goal? lines?', (ctx, a) =>
+      copy(ctx, a.title, selected(ctx, a.ids, a.goal, a.lines), '网页来源摘录')),
+    clear: action('清空本公司的网页快照。','', ctx => ({ observation: { staged: true }, preview: ['清空网页快照'],
+      execute: async signal => {
+        live(ctx, signal)
+        snapshots.delete(ctx.ports.session ?? ctx.ports.storage)
+        return '已清空网页快照。'
+      },
+    })),
+  },
+}
+
+export const delivery: BusinessModule = {
+  id: -1, name: '调研交付', actions: {
+    produce: action('本机摘录生成待审任务、文档和演示。owner 主管，members 1至6名同事，seats 估算人数，memories 共享记忆编号。列表以逗号分隔。材料可选网页快照 pages 或' + sourceHint,
+      'owner members goal title seats body? file? pages? memories?', async (ctx, a) => {
+        if (!/^[1-9]\d*$/.test(a.seats) || (a.pages && (a.body || a.file))) throw Error('请指定人数和唯一资料来源。')
+        const text = a.pages ? selected(ctx, a.pages, a.goal) : await material(ctx, a, 12000)
+        const req = { company: ctx.c.id, lead: byName(ctx.c, a.owner).id,
+          pool: split(a.members).map(name => byName(ctx.c, name).id), name: a.title, text, goal: a.goal,
+          memories: a.memories ? split(a.memories) : [], seats: Number(a.seats) }
+        const { memory } = prepare(ctx.c, req)
+        return { observation: { staged: true }, preview: ['本机摘录 · 生成待审稿、文档和演示，非模型协作',
+          a.owner + ' · ' + a.members, a.title, a.goal, a.seats + ' 人', text, memory],
+          execute: async signal => {
+            const c = live(ctx, signal)
+            if (prepare(c, req).memory !== memory) throw Error('共享记忆已变化。')
+            const run = await research(c, req, signal)
+            live(ctx, signal)
+            if (!ctx.ports.write(run.commit)) throw Error('未保存调研交付，请核对本公司文件。')
+            return '已生成待审调研稿及文档、演示两份文件 · ' + run.product.run.run.id
+          } }
+      }),
+  },
+}

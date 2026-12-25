@@ -55,7 +55,7 @@ export function meetingTool(d: CompanyDraft, args: Args): Prepared {
   const c = d.company
   const title = field(args, 'title')
   if (args.action === 'list') return { observation: (c.m16?.meetings ?? []).filter(m => !title || m.title === title)
-    .map(m => ({ title: m.title, members: m.members.map(s => s.name),
+    .map(m => ({ title: m.title, members: m.members.map(s => s.name), rounds: m.rounds, limit: m.limit, calls: m.calls,
       topics: m.issues.map(i => ({ topic: i.title, closed: !!i.resolution, posts: i.posts.length })) })) }
   if (!title) throw Error('请指定会议。')
   let text: string
@@ -63,9 +63,12 @@ export function meetingTool(d: CompanyDraft, args: Args): Prepared {
     if (c.m16?.meetings.some(m => m.title === title) || !Array.isArray(args.names) || !Array.isArray(args.topics))
       throw Error('请核对会议名称、与会者和议题。')
     const members = args.names.map(n => byName(c, n).id)
-    convene(c, { title, members, topics: args.topics, rounds: 2, limit: 0,
+    const rounds = Number(field(args, 'rounds') ?? 2)
+    const limit = Number(field(args, 'limit') ?? Math.min(12, rounds * members.length * args.topics.length))
+    convene(c, { title, members, topics: args.topics, rounds, limit,
       sourceName: title, source: field(args, 'material') ?? args.topics.join('。\n') + '。' })
-    text = '召开会议 · ' + title + ' · ' + args.names.join('、') + ' · ' + args.topics.join('、')
+    text = '召开会议 · ' + title + ' · ' + args.names.join('、') + ' · ' + args.topics.join('、') +
+      ' · ' + rounds + ' 轮，模型发言上限 ' + limit + ' 次，每次另行核准'
   } else {
     const m = meetingByTitle(c, title)
     const i = m.issues.findIndex(issue => issue.title === args.topic)

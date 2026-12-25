@@ -34,6 +34,29 @@ private func accepts62(_ url: URL?, page: URL, service: Bool) -> Bool {
     ? url.absoluteString == serviceURL.absoluteString
     : url.isFileURL && url.absoluteString == page.absoluteString
 }
+// A service can ask the person at the Mac to perform one fixed action.
+// It never receives a script handler, native state or arbitrary input/output.
+private enum Review62: String {
+  case enable = "ConsorsReview/1/enable"
+  case disable = "ConsorsReview/1/disable"
+  case test = "ConsorsReview/1/test"
+  case update = "ConsorsReview/1/update"
+  case hide = "ConsorsReview/1/hide"
+  var label: String {
+    switch self {
+    case .enable: return "开启离线工作台未读提醒"
+    case .disable: return "关闭离线工作台未读提醒"
+    case .test: return "发送一条固定的测试提醒"
+    case .update: return "检查客户端签名更新"
+    case .hide: return "收起当前服务窗口到菜单栏"
+    }
+  }
+}
+private func review62(_ request: String, _ text: String?, main: Bool, url: URL?) -> Review62? {
+  guard main, url?.absoluteString == serviceURL.absoluteString, text?.isEmpty != false
+  else { return nil }
+  return Review62(rawValue: request)
+}
 private func safeFile62(_ filename: String) -> String {
   let name = (filename as NSString).lastPathComponent
   let ext = (name as NSString).pathExtension.lowercased()
@@ -63,6 +86,11 @@ private struct Main {
           !accepts62(
             URL(string: "http://127.0.0.1:4399/other"), page: resources.page, service: true),
           !accepts62(URL(string: "file:///tmp/Consors.html"), page: resources.page, service: false),
+          review62("ConsorsReview/1/enable", "", main: true, url: serviceURL) == .enable,
+          review62("ConsorsReview/1/enable", nil, main: false, url: serviceURL) == nil,
+          review62("ConsorsReview/1/test", nil, main: true, url: resources.page) == nil,
+          review62("ConsorsReview/1/status", "", main: true, url: serviceURL) == nil,
+          review62("ConsorsReview/1/update", "url", main: true, url: serviceURL) == nil,
           safeFile62("../清单.xlsx") == "清单.xlsx", safeFile62("a.command") == "Consors.txt"
         else { throw DeskError.check }
         print("Consors " + resources.version + " · 桌面资源与来源隔离、版本、签名和包摘要自检通过")
@@ -93,6 +121,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
   private var station: NSWindow?
   private var service: WKWebView?
   private var notificationMenu: NSMenuItem!
+  private var requestingReview = false
   private var inFlight = false
   private var checking = false
   private var previousUnread: Int?
@@ -189,7 +218,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     } else {
       // No script handlers or shared cookies for a process listening on localhost.
       cfg.websiteDataStore = WKWebsiteDataStore.nonPersistent()
-      cfg.applicationNameForUserAgent = "ConsorsService/" + resources.version
+      cfg.applicationNameForUserAgent = "ConsorsService/" + resources.version + " ConsorsReview/1"
     }
     let web = WKWebView(frame: .zero, configuration: cfg)
     web.navigationDelegate = self
@@ -264,7 +293,7 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
       guard
         prompt(
           "连接本机服务？",
-          "请先启动可信的 Consors 服务。此窗口只连接 127.0.0.1:4399，无法调用客户端原生接口。页面存档和登录仅在本次应用运行期间保留，退出前请导出公司。", "连接"
+          "请先启动可信的 Consors 服务。此窗口只连接 127.0.0.1:4399，没有原生桥。提醒、检查更新和收起服务窗口的请求均需在 Mac 上逐次确认。页面存档和登录仅在本次应用运行期间保留，退出前请导出公司。", "连接"
         )
       else { return }
       station = makeWindow("Consors · 本机服务 · 临时会话", local: false)
@@ -333,6 +362,54 @@ private final class Client: NSObject, NSApplicationDelegate, NSWindowDelegate, W
     panel.canChooseDirectories = false
     panel.allowsMultipleSelection = params.allowsMultipleSelection
     panel.begin { result in completionHandler(result == .OK ? panel.urls : nil) }
+  }
+  func webView(
+    _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt request: String,
+    defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping (String?) -> Void
+  ) {
+    guard webView === service, !requestingReview, station?.isKeyWindow == true,
+      accepts62(webView.url, page: resources.page, service: true),
+      let op = review62(request, defaultText, main: frame.isMainFrame, url: frame.request.url)
+    else {
+      completionHandler(nil)
+      return
+    }
+    requestingReview = true
+    let respond = { [self] (result: String) in
+      requestingReview = false
+      completionHandler(op.rawValue + "/" + resources.version + "/" + result)
+    }
+    let alert = NSAlert()
+    alert.messageText = "允许本机服务请求以下操作？"
+    alert.informativeText = op.label + "。请求来自 127.0.0.1:4399。请仅在本人刚刚发起该操作时允许。"
+    alert.addButton(withTitle: "取消")
+    alert.addButton(withTitle: "仅允许一次")
+    guard alert.runModal() == .alertSecondButtonReturn else {
+      respond("cancelled")
+      return
+    }
+    guard webView === service, station?.isVisible == true,
+      accepts62(webView.url, page: resources.page, service: true)
+    else {
+      respond("unconfirmed")
+      return
+    }
+    switch op {
+    case .enable, .disable:
+      guard !inFlight else { respond("unconfirmed"); return }
+      setAlerts(op == .enable) { respond($0 ? "accepted" : "unconfirmed") }
+    case .test:
+      guard notified else { respond("unconfirmed"); return }
+      sendNotice("系统提醒测试。") { respond($0 ? "accepted" : "unconfirmed") }
+    case .update:
+      guard !checking, resources.channel != nil else { respond("unconfirmed"); return }
+      checkNow()
+      respond("accepted")
+    case .hide:
+      station?.orderOut(nil)
+      respond("accepted")
+    }
   }
   // Single, fixed vocabulary. Only the verified bundled top frame has a bridge.
   func userContentController(

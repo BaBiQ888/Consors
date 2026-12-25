@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[功能注册表](../../frontend/app/workbench/registry.ts)与[入口归属](../../frontend/app/workbench/destinations.ts)按编号逐项核对，重复、遗漏和过期归属会报错。下表表示主要去向，每个模块的完整操作仍可通过高级管理访问。归为助手的模块仅开放其已有工具契约允许的操作。
+[功能注册表](../../frontend/app/workbench/registry.ts)与[入口归属](../../frontend/app/workbench/destinations.ts)按编号逐项核对，重复、遗漏和过期归属会报错。下表记录原显示去向。业务能力单独按[逐项清单](../../docs/architecture/business-tools.md)和[执行目录](../../frontend/modules/employees/application/business/index.ts)复核。手动入口继续作为回退。
 
 | 日常去向 | 原工作台编号 | 操作边界 |
 | --- | --- | --- |
@@ -20,6 +20,14 @@
 | 后台服务 | 12、38、39、43、44、47、48、50、51、53、54、60、68、70 | 执行、会话、协作与记录沿用各自权限，无需用户选择执行器 |
 | 高级管理 | 18、20–27、30、34、36、40、41、46、52、56、57、59、61–67、调研交付 | 专用编辑、维护、诊断和旧流程保留，手动入口默认收起 |
 
+## 业务动作与落点
+
+[字段契约](../../frontend/modules/employees/application/business/contracts.ts)将说明、参数和实现登记在一起。下列路径复用原领域规则和服务，不调用面板按钮。
+
+- [经营与人才](../../frontend/modules/employees/application/business/management.ts)、[模型连接](../../frontend/modules/employees/application/business/connections.ts)、[会话、授权与工作](../../frontend/modules/employees/application/business/workplace.ts)使用公司、账本和后台回执。
+- [规划与协商](../../frontend/modules/employees/application/business/analysis.ts)、[隔离执行](../../frontend/modules/employees/application/business/runtime.ts)保留本地演练与真实模型的区别。
+- [组织](../../frontend/modules/employees/application/business/organization.ts)、[知识和插件](../../frontend/modules/employees/application/business/resources.ts)、[网页](../../frontend/modules/employees/application/business/browsing.ts)、[项目与文档](../../frontend/modules/employees/application/business/projects.ts)、[工作区和桌面](../../frontend/modules/employees/application/business/files.ts)按账号、来源、权限和有效期复核，保留本人登录与系统确认。M37 沿用原应用工具。
+
 ## 关键流程与设计取舍
 
 A195 「工作」直达状态与[本地项目和任务](../../frontend/app/workbench/LocalWork.tsx)。本地目标项目按原组件分页，其他项目和任务每次增加八条。点开原单时保留必要的授权与核账。日常访问移除经营模块菜单，收起执行诊断和派工配置。离线只展示本地项目与文件，办公室的「手动操作」可展开。
@@ -27,6 +35,8 @@ A195 「工作」直达状态与[本地项目和任务](../../frontend/app/workb
 [成果页](../../frontend/app/views/CompanyResults.tsx)按公司读取工作状态，每页最多二十条工作记录，筛选已交稿根单，保留服务端的验收状态。翻页按版本替换，当前页没有交稿仍可翻页。只展示标题、员工与步骤，点击后按根单编号加载详情，未验收的交稿不会自动写入文件中心。既有项目文件和历史交付稿仍可按原入口查阅。断网与过期时提示刷新，不凭旧记录推断成功。
 
 ## 异常与验证
+
+A195 [逐项检查](../../tests/business-catalog.test.mjs)核对工作台、动作清单、参数和专用工具。A196 [从对话到后台](../../tests/business-conversation.test.mjs)验证核准、续办、原单和员工会话。分别验证[经营](../../tests/business-management.test.mjs)、[执行](../../tests/business-execution.test.mjs)、[项目](../../tests/business-projects.test.mjs)、[工作区](../../tests/business-files.test.mjs)、[组织](../../tests/business-organization.test.mjs)、[知识](../../tests/business-resources.test.mjs)和[浏览](../../tests/business-browsing.test.mjs)。
 
 A196 [公司助手联调](../../tests/company-assistant.test.mjs)覆盖空公司描述、招聘、配置、接单和撤权。[已有公司联调](../../tests/company-operations.test.mjs)覆盖增员、项目工单、返工、复核和周期管理。[界面专项](../../tests/company-surface.test.mjs)覆盖空公司、已有公司、异常提示、成果筛选、键盘关闭、目录归属和手动回退。按[验收记录](../../docs/acceptance/M101-M110.md)逐文件复验。
 

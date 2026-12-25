@@ -1880,10 +1880,12 @@
         "scripts/build-mac.mjs",
         "frontend/modules/office/views/MacHostPanel.tsx",
         "mac/Consors.swift",
+        "frontend/modules/employees/application/business/organization.ts",
         "mac/Updates.swift"
       ],
       "tests": [
-        "tests/m62.test.mjs"
+        "tests/m62.test.mjs",
+        "tests/business-organization.test.mjs"
       ],
       "criteria": [
         "A81"
@@ -3787,7 +3789,9 @@
         "frontend/modules/employees/application/companyAssistant.ts",
         "shared/contracts/company-assistant.ts",
         "frontend/modules/platform/application/workspace.ts",
-        "frontend/modules/employees/views/CompanyAssistant.tsx"
+        "frontend/modules/employees/views/CompanyAssistant.tsx",
+        "frontend/modules/employees/application/business/index.ts",
+        "frontend/modules/employees/application/companyActions.ts"
       ],
       "tests": [
         "tests/company-assistant.test.mjs"
@@ -4067,10 +4071,31 @@
         "frontend/app/views/CompanyHome.tsx",
         "frontend/app/workbench/registry.ts",
         "frontend/app/workbench/destinations.ts",
+        "frontend/modules/employees/application/business/index.ts",
+        "frontend/modules/employees/application/business/contracts.ts",
+        "frontend/modules/employees/application/business/management.ts",
+        "frontend/modules/employees/application/business/connections.ts",
+        "frontend/modules/employees/application/business/workplace.ts",
+        "frontend/modules/employees/application/business/analysis.ts",
+        "frontend/modules/employees/application/business/runtime.ts",
+        "frontend/modules/employees/application/business/organization.ts",
+        "frontend/modules/employees/application/business/resources.ts",
+        "frontend/modules/employees/application/business/browsing.ts",
+        "frontend/modules/employees/application/business/projects.ts",
+        "frontend/modules/employees/application/business/files.ts",
         "frontend/app/workbench/LocalWork.tsx",
         "frontend/app/views/CompanyResults.tsx"
       ],
       "tests": [
+        "tests/business-catalog.test.mjs",
+        "tests/business-conversation.test.mjs",
+        "tests/business-management.test.mjs",
+        "tests/business-execution.test.mjs",
+        "tests/business-projects.test.mjs",
+        "tests/business-files.test.mjs",
+        "tests/business-organization.test.mjs",
+        "tests/business-resources.test.mjs",
+        "tests/business-browsing.test.mjs",
         "tests/company-assistant.test.mjs",
         "tests/company-operations.test.mjs",
         "tests/company-surface.test.mjs"
@@ -5832,10 +5857,10 @@
       "file": "M101-M110.md",
       "id": "M110",
       "state": "本机通过",
-      "proof": "[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、59 个注册项归属、离线、键盘和完整模式。",
+      "proof": "[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、离线、键盘和完整模式。[目录校验](../../tests/business-catalog.test.mjs)逐项核对 59 个模块的动作和专用工具。",
       "gap": "保留专用编辑、维护和诊断",
       "scenario": "入口收敛",
-      "condition": "按功能注册表逐项核对工具、服务或高级管理的去向"
+      "condition": "逐项核对 59 个模块的入口、实际执行器、参数校验和权限边界"
     },
     "A196": {
       "file": "M101-M110.md",
@@ -5844,7 +5869,7 @@
       "proof": "[空公司](../../tests/company-assistant.test.mjs)与[已有公司](../../tests/company-operations.test.mjs)在构建页完成管理、派工、跟进、交付和追溯。[异常与成果](../../tests/company-surface.test.mjs)保留根单。",
       "gap": "模拟浏览器、受控模型和本机服务",
       "scenario": "整体验收",
-      "condition": "在空公司和已有公司验证创建、派工、异常、撤权、交付和追溯，无需逐页配置"
+      "condition": "在空公司和已有公司验证创建、派工、异常、撤权、交付和追溯，无需逐页配置，确认后可按原需求续办"
     }
   }
 }

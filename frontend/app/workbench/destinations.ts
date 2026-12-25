@@ -1,7 +1,7 @@
 import { researchRoute } from '../../contracts/navigation'
 
-// A route's primary daily access path. Advanced mode keeps the original module,
-// including features of a module not exposed to employees as tools.
+// Navigation only. The company assistant discovers actions independently
+// through the business catalog. This map does not grant tool access.
 const groups = {
   work: [42, 72, 76],
   connection: [33],

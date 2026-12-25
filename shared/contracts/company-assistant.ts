@@ -7,7 +7,8 @@ export const assistantInstruction = [
   '用户要求招聘时可自行拟定未指定姓名、部门和岗位说明。没要求复制私人信息、离职、扩权或派工时不要做。委派知识、工具调用和外发不能绕过审批。',
   '组织和项目变更必须先于服务操作。每条需求可准备一项需核准的跨服务操作（如知识写入、验收、外发、调度、预算）并至多派一单。查看、汇报、创建项目或会议不会自动派工。已知拒绝的工具可修正重试，否则请求澄清，禁止声称结果已获确认。',
   '项目、会议和周期均使用相应工具。状态、经营、质量和交付以工具回执为准。待执行表示尚未生效。提交调用后说明限制，禁止声称已发送或验收。调整预算、读记忆、外发、审批均须用户明确要求。数字用十进制字符串。一次可编辑多项组织设置，至多派一单。禁止向用户索取凭据。',
-  '完成或只需回答时调用 finish。请求不明确或无法完整完成时选择 clarify 并说明原因，放弃全部暂存变更。不要将草稿或派工说成已交付。',
+  '专业业务先用 business_catalog 查模块与动作，再按返回的字段用 business_execute 执行。可查全部目录，再按模块编号取动作。原有专用工具仍直接使用。不要让用户查找编号、打开面板或填写表单。附件由本机处理，不能索取密码。查询不等于完成操作。只按真实观察决定下一步，具体执行以回执为准。',
+  '一次只准备一项待确认的服务操作。若同一需求还有后续步骤，用 finish 的 next=continue，待本人确认和回执后重新查状态继续。completed 仅表示已收到回执，不能推断已交付。不要重复提交已受理操作。完成或只需回答时调用 finish。请求不明确或无法完整完成时选择 clarify 并说明原因，放弃全部暂存变更。不要将草稿或派工说成已交付。',
 ].join('')
 
 type Field = { type: 'string'; maxLength: number; enum?: string[]; description?: string } |
@@ -58,12 +59,12 @@ export const companyTools = [
   tool('project_manage', '管理目标项目。create 需要 title、goal、负责人 name，可填 due、criteria、material。update 修改负责人、日期或验收条件。归档 archive 或恢复 reopen。派工需另调用 work_assign 并指定 project。', {
     action: choice('list','create','update','archive','reopen'), title: str(48), goal: str(1100), name: person, due: str(10, 'YYYY-MM-DD'), criteria: str(320), material: str(4000),
   }, ['action']),
-  tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。用 work_assign 指定 meeting 和 topic 组织员工自主讨论。已有结论经用户批准后 close 指定议题并写入 note。', {
-    action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), material: str(4000), topic: str(100), note: str(480),
+  tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。用 work_assign 指定 meeting 和 topic 组织员工自主讨论。已有结论经用户批准后 close 指定议题并写入 note。', {
+    action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
-  tool('work_assign', '执行一单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅用户明确要求时填 memory 指定复用本人记忆的成员姓名。', {
+  tool('work_assign', '执行一单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
     name: person, goal: str(1200), members: list(10,7), project: str(48), meeting: str(60), topic: str(100),
-    sandbox: list(32,3), memory: list(10,8), material: str(4000), limit: str(2),
+    sandbox: list(32,3), memory: list(10,8), extensions: list(220,16), extensionsMode: choice('only'), experience: list(96,8), material: str(4000), limit: str(2),
   }, ['name','goal']),
   tool('work_list', '查询公司工单状态、编号、负责人、来源、验收和待处理情况，不读正文。按项目名称或员工过滤。', {
     project: str(48), name: person,
@@ -103,7 +104,13 @@ export const companyTools = [
     title: str(80), body: str(4096), names: list(10, 16), department: str(24),
     project: str(80, '项目名称，省略为任意项目和直接工作'), until: str(35, '含时区的 ISO 8601 时间，省略为长期'),
   }, ['action', 'id']),
-  tool('finish', '结束并提交草稿，简要说明答复和需要注意的限制。', { message: str(900) }, ['message']),
+  tool('business_catalog', '发现全部业务模块。省略 module 列出编号、业务和可用工具。提供 module 获取操作、描述、必填和可选字段。', {
+    module: str(4, '目录返回的编号，如 18 或 -1'),
+  }),
+  tool('business_execute', '调用目录中指定模块的实际业务操作，input 为 JSON 对象字符串，其中每个值都必须是字符串。无参数可以省略。按返回状态决定下一步。执行前由系统核查权限及确认。', {
+    module: str(4), action: str(50), input: str(12000, '严格按目录字段提交，不得填入密码、密钥、确认状态或公司身份'),
+  }, ['module','action']),
+  tool('finish', '结束并提交草稿，简要说明答复和需要注意的限制。仅当待确认服务操作后还有步骤时使用 next。', { message: str(900), next: choice('continue') }, ['message']),
   tool('clarify', '放弃草稿并询问缺少的信息，或说明当前无法处理的原因。', { message: str(900) }, ['message']),
 ]
 

@@ -1,0 +1,98 @@
+import { uid } from '../../../../../shared/domain/office/journal'
+import { saveRevision } from '../../../../../shared/domain/projects/documents'
+import { action, type BusinessContext, type BusinessModule } from './contracts'
+import { byName } from '../companyTools'
+import { gateway } from '../pi'
+import { trace } from '../../../quality/application/trace'
+import { authored, execute, inspect, language, limits, summaryCode, type VirtualFile } from '../../../tools/application/sandbox'
+import { runtime as request, issue, artifacts, type Environment, type Preview, type Outcome } from '../../../tools/application/runtime'
+import { json, list, object, text } from './projectSupport'
+import { split } from './resourceSupport'
+
+async function files(ctx: BusinessContext, input: Record<string, string>) {
+  const items: VirtualFile[] = []
+  if (input.files) {
+    for (const item of list(json(input.files))) {
+      object(item, 'name text')
+      items.push({ name: text(item.name), text: text(item.text) })
+    }
+  }
+  if (input.attachment) {
+    const file = ctx.ports.attachment
+    if (!file || file.size > 64000) throw Error('请在本轮附上不超过 64,000 字节的 UTF-8 文件。')
+    items.push({ name: input.attachment, text: new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()) })
+  }
+  return items
+}
+function display(rows: VirtualFile[]) {
+  return rows.map(row => row.name + '\n' + row.text).join('\n\n')
+}
+function output(ctx: BusinessContext, result: VirtualFile[], title?: string) {
+  if (!ctx.ports.current()) throw Error('公司已变化，未保存输出。')
+  const body = display(result)
+  if (!title || !body) return body
+  if (!ctx.ports.write(c => saveRevision(c, { title, source: '经授权的隔离运行输出', content: { kind: 'docx', text: body } })))
+    throw Error('输出尚未保存，请核对存档。')
+  return '已另存办公文档 · ' + title + '\n' + body
+}
+const options = 'files 可填 JSON 数组，每项含 name、text。attachment 指本轮附件的虚拟文件名。title 表示另存到公司文档。'
+function engine(value: string): 'javascript' | 'python' {
+  if (value !== 'javascript' && value !== 'python') throw Error('请选择 python 或 javascript。')
+  return value
+}
+const virtual: BusinessModule = { id: 39, name: '代码沙箱', actions: {
+  syntax: action('查看本地受限语言、文件和步数限制。', '', () => ({ observation: { language, limits, summaryCode } })),
+  draft: action('请一名获授权员工调用模型起草沙箱程序，结果只给本人。不会执行。', 'name goal', ({ c, ports }, a) => {
+    const person = byName(c, a.name)
+    const route = gateway(person, 'draft_markdown')
+    if (!route) throw Error('该员工未获写稿模型权限。')
+    return { observation: { staged: true }, preview: ['起草程序 · ' + a.name + ' · ' + route.model + ' · ' + route.destination,
+      '调用一次，可能计费', language, a.goal], execute: async signal => authored(await ports.decide(person.id, language, a.goal, signal, 'private')) }
+  }),
+  run: action('用本地受限语言处理虚拟文件，不访问系统。' + options, 'name code files? attachment? title?', async (ctx, a) => {
+    const { c } = ctx
+    const job = { company: c.id, owner: byName(c, a.name).id, code: a.code, inputs: await files(ctx, a) }
+    const review = inspect(c, job)
+    return { observation: { staged: true }, preview: ['本地虚拟文件 · ' + a.name, a.code, display(job.inputs), a.title ?? '仅本次显示'],
+      execute: async signal => {
+        const result = await execute(ctx.ports.read(), job, review, true, signal)
+        signal.throwIfAborted()
+        return '已运行 ' + result.steps + ' 步\n' + output(ctx, result.files, a.title)
+      } }
+  }),
+} }
+const container: BusinessModule = { id: 44, name: '代码运行', actions: {
+  environment: action('检查已配置隔离容器和离线包，language 为 python 或 javascript。', 'language', async ({ signal }, a) => {
+    const env = await request<Environment>({ action: 'status', language: engine(a.language) }, AbortSignal.any([signal, AbortSignal.timeout(10000)]))
+    if (typeof env.ready !== 'boolean' || !Array.isArray(env.packages)) throw Error('无法核对隔离环境。')
+    return { observation: { ready: env.ready, packages: env.packages.map(p => ({ name: p.name, version: p.version })) } }
+  }),
+  run: action('在本机配置的隔离容器执行 python 或 javascript，packages 可填逗号分隔的已安装包名。' + options,
+    'language code packages? files? attachment? title?', async (ctx, a) => {
+      const job = { language: engine(a.language), code: a.code, packages: a.packages ? split(a.packages) : [], files: await files(ctx, a) }
+      const error = issue(job)
+      if (error) throw Error(error)
+      const plan = await request<Preview>({ action: 'preview', job }, AbortSignal.any([ctx.signal, AbortSignal.timeout(10000)]))
+      if (!/^[0-9a-f]{48}$/.test(plan.token) || !/^sha256:[0-9a-f]{64}$/.test(plan.imageId) ||
+        !Number.isSafeInteger(plan.expires) || plan.expires <= Date.now() || !Array.isArray(plan.packages)) throw Error('预览无效。')
+      return { observation: { staged: true }, preview: ['隔离运行 · ' + job.language, plan.image + ' · ' + plan.imageId,
+        JSON.stringify(plan.packages), job.code, display(job.files), a.title ? '另存公司文档 · ' + a.title : '输出仅本次显示'],
+        execute: async signal => {
+          if (Date.now() >= plan.expires) throw Error('预览已过期。')
+          const start = Date.now(), run = uid()
+          let done = false
+          try {
+            const result = await request<Outcome>({ action: 'run', job, token: plan.token, confirmed: true },
+              AbortSignal.any([signal, AbortSignal.timeout(31000)]))
+            signal.throwIfAborted()
+            const items = artifacts(result)
+            done = result.ok
+            return (done ? '运行成功' : '运行异常') + ' · ' + result.duration + ' ms\n' + output(ctx, items, done ? a.title : undefined)
+          } finally {
+            trace(ctx.c.id, { run, module: 44, step: job.language + ' 隔离运行', start, end: Math.max(start, Date.now()),
+              status: done ? 'done' : signal.aborted ? 'stopped' : 'failed' })
+          }
+        } }
+    }),
+} }
+export const runtime = [virtual, container]
