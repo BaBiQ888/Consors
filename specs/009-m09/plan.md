@@ -26,7 +26,9 @@
 - [路线](../../frontend/modules/office/application/showroom/routes.ts)沿用公司布局的寻路网格，以会议室门口衔接内部座位。[动作协调](../../frontend/modules/office/application/showroom/motion.ts)按员工编号绑定真实座位，依据任务占用、预留与会议成员决定返岗、参会和打字。换布局时作废旧路线。[姿态](../../frontend/modules/office/application/showroom/actor.ts)按路程驱动步态，平滑过渡到坐姿后交替按键。
 - 手动演示仅改变画面，不创建业务事件。系统减少动态效果时关闭随机外出和日常打字。详见[动作与布局测试](../../tests/showroom.test.mjs)和[实机记录](../../docs/acceptance/showroom.md)。
 
-[楼层坐标](../../shared/domain/office/floor.ts)将取景点、宠物垫、访客活动点、阻挡范围和会议座位从原始坐标映射到当前布局。参会者经新门口走进会议室，再沿椅子所在的一排入座。转向和台阶高度在会议室局部坐标中计算。布局变更后清理旧路线，重新读取任务和会议状态。[迁移测试](../../tests/office-floor.test.mjs)比对四个朝向的模型位置与员工座位。
+[楼层坐标](../../shared/domain/office/floor.ts)将取景点、宠物垫、访客活动点、阻挡范围和会议座位从原始坐标映射到当前布局。参会者从实际门口进入，沿[室内路线](../../shared/domain/office/seating.ts)抵达对应椅子。转向和台阶高度在会议室局部坐标中计算。布局变更后清理旧路线，重新读取任务和会议状态。[迁移测试](../../tests/office-floor.test.mjs)比对四个朝向的模型位置与员工座位。
+
+[会议动画](../../frontend/modules/office/application/showroom/motion.ts)按选题项目的角色顺序分配座位，沿用会议及等待决策阶段。会议室空闲时，新议程和新增发言可触发短时入场。手动预览只用空闲员工。外部路线在门口连接 10 厘米室内网格，错开过门时间，坐下前先转向。退场从当前位置逆向衔接门口。额外站位面向桌子，保留站姿。室内图只随家具列表变化而重算，整间旋转时只转换坐标。茶歇及洗手点由[楼层规则](../../shared/domain/office/floor.ts)计算。[动作验证](../../docs/acceptance/office-interior.md)
 
 ## 异常与验证
 

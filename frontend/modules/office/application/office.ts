@@ -1,6 +1,8 @@
 import { position } from './amenities'
 import {
   bounds,
+  amenity,
+  angle as fixtureYaw,
   amenities,
   destinations,
   spots,
@@ -247,7 +249,15 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       state?.c.layout,
       areaId,
       focusView ?? frame,
-      studio ? (state?.build ? 0.72 : focusView ? 0.435 : 0.505) : undefined,
+      studio
+        ? state?.build
+          ? 0.72
+          : focusView
+            ? 0.435
+            : cameraRoom === 'meeting'
+              ? 0.865
+              : 0.505
+        : undefined,
     )
   }
   function size() {
@@ -267,14 +277,24 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     focusView = undefined
     areaId = area
     cameraRoom = key
+    if (space) space.front.visible = key !== 'meeting'
     panX = panY = 0
     zoom = 1
     angle = key === 'all' && (!area || area === '@main') ? (studio ? 0.59 : 0.38) : 0.25
+    if (key === 'meeting' || key === 'tea')
+      angle = fixtureYaw(amenity(key, state?.c.layout)) + (key === 'meeting' ? 0.46 : 0.25)
     hooks.room?.(key, areaId)
     hooks.zoom(zoom)
     frameCamera()
   }
   function control(op: string) {
+    if (op === 'meeting-preview' && studio && !state.build) {
+      const result = motion.previewMeeting(state.c)
+      if (result?.error) return hooks.message(result.error)
+      view('meeting')
+      nextIdle = elapsed + 26
+      return
+    }
     if (op === 'preview' && studio && !state.build) {
       const result = motion.rehearse(state.c)
       if (result?.error) return hooks.message(result.error)
@@ -436,6 +456,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       space.arrange(layout)
     } else if (
       resized ||
+      JSON.stringify(had?.c.layout?.interiors) !== JSON.stringify(s.c.layout?.interiors) ||
       scene.userData.period !== period ||
       scene.userData.floor !== theme?.floor
     ) {

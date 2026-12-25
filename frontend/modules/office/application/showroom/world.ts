@@ -1,14 +1,27 @@
 import { pivot, position } from '../amenities'
-import { amenities, bounds, type Fixture } from '../../../../../shared/domain/office/floor'
+import {
+  amenities,
+  bounds,
+  fixtures,
+  angle,
+  type Fixture,
+} from '../../../../../shared/domain/office/floor'
 import type { Layout } from '../../../../../shared/domain/office/layout'
 import * as T from 'three'
 import type { Item } from '../../../../../shared/domain/office/model'
 import { box, flatten, group } from '../../../../demos/fixtures'
-import { washroom } from '../wing'
+import { sanitary, washroom } from '../wing'
 import { shade } from '../shade'
 import { furnishing } from '../art'
 import type { Studio } from './geometry'
-import { meetingSeats } from './routes'
+import {
+  catalogue,
+  fittings,
+  layer,
+  suites,
+  type Fitting,
+  type Suite,
+} from '../../../../../shared/domain/office/fittings'
 
 // The placement origin is the centre of the editable footprint. The seat is
 // 61 cm behind it in the same local space used by offset() and seatPoint().
@@ -76,6 +89,74 @@ function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, 
   }
 }
 
+function model(studio: Studio, room: Suite, q: Fitting, chair: number) {
+  const root = new T.Group(),
+    k = q.kind
+  const y = room === 'meeting' ? 0.145 : room === 'ceo' ? 0.047 : 0
+  const put = assemble(studio, root)
+  root.position.set(q.x, y, q.z)
+  root.rotation.y = angle(q)
+  root.name = 'fitting-' + q.id
+  const [, w, d] = catalogue[k]
+  switch (k) {
+    case 'screen':
+    case 'vanity':
+    case 'wc':
+      sanitary(root, k)
+      break
+    case 'conference':
+    case 'square':
+      put('conference', 0, 0).scale.set(
+        k === 'square' ? 0.61 : 1.121,
+        1,
+        k === 'square' ? 0.66 : 0.756,
+      )
+      break
+    case 'chair':
+      put('chair' + (1 + (chair % 4)), 0, 0)
+      break
+    case 'swivel':
+      put('chair0', 0, 0)
+      break
+    case 'art':
+    case 'print':
+      put('print', 0, 0, k === 'art' ? 2.51 : 3.507, 0, k === 'art' ? 1.342 : 0.582)
+      break
+    case 'board':
+      put('board', 0, 0, 1.975)
+      if (q.z > -1.43 || q.rotation) {
+        for (const x of [-1.22, 1.22]) {
+          box(root, '#886145', x, 0.66, 0, 0.055, 1.32, 0.05)
+          box(root, '#886145', x, 0.041, 0, 0.17, 0.082, 0.34)
+        }
+      }
+      break
+    case 'executive':
+      put(k, 0, -0.938, 0, 0, 1.14)
+      break
+    case 'side':
+      put('teaTable', 0, 0, 0, 0, 0.942)
+      break
+    case 'palm':
+      put(k, 0, 0, 0, 0, 0.85)
+      break
+    case 'fern':
+      put(k, 0, 0, 0, 0, room === 'ceo' ? 1.3 : 1.12)
+      break
+    case 'plant':
+      put(k, 0, 0, 0, 0, room === 'tea' ? 1.27 : 1)
+      break
+    case 'sofa':
+    case 'shelf':
+      put(k, 0, 0, 0, 0, 0.964)
+      break
+    default:
+      put(k, 0, 0)
+  }
+  if (layer(k) === '地面') shade(root, 0, 0, w * 1.5 + 0.2, d * 1.43 + 0.2)
+  return root
+}
+
 export function interior(studio: Studio) {
   const root = new T.Group()
   const shell = group(root)
@@ -89,45 +170,47 @@ export function interior(studio: Studio) {
   }
   const meeting = section('meeting')
   let put = assemble(studio, meeting)
-  for (const name of ['meeting', 'glass']) put(name, -7.56, 1.74).scale.set(0.98, 0.864, 0.65)
-  put('conference', -4.13, -3.78, 0.146).scale.set(1.121, 1, 0.756)
-  put('board', -4.05, -5.25, 2.12)
-  put('fern', -6.27, -4.69, 0.15, 0, 1.12)
-  put('palm', -6.33, -2.98, 0.15, 0, 0.85)
-  for (const [n, seat] of meetingSeats.entries()) {
-    put('chair' + (n + 1), seat.x, seat.z, 0.145, seat.face)
-    shade(meeting, seat.x, seat.z, 1.33, 1.18, 0.16)
+  for (const name of ['meeting', 'meetingFront', 'glass'])
+    put(name, -7.56, 1.74).scale.set(0.98, 0.864, 0.65)
+  const tea = section('tea'),
+    lounge = section('lounge')
+  assemble(studio, lounge)('rug', -5.18, 2.362, 0, 0, 0.927)
+  const executive = section('ceo')
+  assemble(studio, executive)('rug', 10.313, -3.195).scale.set(1.311, 0.78, 0.93)
+  const wash = section('wash')
+  washroom(wash, group(wash), true)
+  flatten(wash)
+  const rooms = {
+    meeting,
+    tea,
+    wash,
+    lounge,
+    ceo: executive,
+    books: section('books'),
+    archive: section('archive'),
+    lamp: section('lamp'),
   }
-  shade(meeting, -4.12, -3.8, 4.9, 2.37, 0.156)
-
-  const tea = section('tea')
-  put = assemble(studio, tea)
-  put('pantry', 1.27, -4.894)
-  put('fridge', 3.964, -4.912)
-  put('plant', -0.958, -4.89, 0, 0, 1.27)
-  put('print', 4.046, -5.345, 3.507, 0, 0.582)
-  shade(tea, 1.45, -4.907, 7.2, 1.95)
-  put = assemble(studio, section('books'))
-  put('books', 5.534, -5.02)
-  put('palm', 6.665, -4.88)
-  const archive = section('archive')
-  put = assemble(studio, archive)
-  put('shelf', 6.078, -2.904, 0, Math.PI / 2, 0.96)
-  put('plant', 6.381, -3.626, 0, 0, 0.82)
-  put('plant', 6.231, -0.927, 0, 0, 1.36)
-  shade(archive, 6.34, -2.1, 1.72, 3.85)
-  put = assemble(studio, section('lamp'))
-  put('palm', 6.413, 3.568, 0, 0, 1.44)
-  put('lamp', 6.089, 3.957)
-  const lounge = section('lounge')
-  put = assemble(studio, lounge)
-  put('library', -6.46, -0.57, 0, Math.PI / 2)
-  put('plant', -6.351, 0.568, 0, 0, 1.15)
-  put('palm', -5.67, -1.114, 0, 0, 0.85)
-  put('sofa', -6.074, 2.379, 0, Math.PI / 2, 0.964)
-  put('lamp', -6.389, 4.41)
-  put('fern', -5.811, 4.79, 0, 0, 1.12)
-  put('rug', -5.18, 2.362, 0, 0, 0.927)
+  const contents = new Map<Suite, T.Group>()
+  for (const f of suites) contents.set(f, group(rooms[f], fixtures[f].x, 0, fixtures[f].z))
+  function decorate(p?: Layout) {
+    for (const [f, parent] of contents) {
+      const list = fittings(f, p),
+        key = JSON.stringify(list)
+      if (parent.userData.layout === key) continue
+      parent.userData.layout = key
+      parent.clear()
+      let n = 0
+      for (const q of list) {
+        const item = model(studio, f, q, q.kind === 'chair' ? n++ : 0)
+        if (
+          q.kind === 'rack' &&
+          list.some((v) => v.kind === 'fridge' && Math.abs(v.x - q.x) < 2.23)
+        )
+          item.position.y += 0.29
+        parent.add(item)
+      }
+    }
+  }
   const table = section('table')
   put = assemble(studio, table)
   put('teaTable', -4.437, 2.218, 0.049, 0, 0.942)
@@ -136,33 +219,19 @@ export function interior(studio: Studio) {
   put = assemble(studio, section('dog'))
   put('rug', 4.46, 3.153, 0, 0, 0.88)
   put('ball', 4.895, 3.642, 0.21)
-  shade(lounge, -6.06, 2.339, 2.26, 4.487, 0.063)
   shade(table, -4.44, 2.23, 1.8, 1.47, 0.068)
 
-  const executive = section('ceo')
-  const east = assemble(studio, executive)
-  east('books', 7.982, -5.04)
-  east('library', 12.194, -5.077)
-  east('print', 10.03, -5.321, 2.554, 0, 1.342)
-  east('fern', 7.865, -3.946, 0, 0, 1.3)
-  east('executive', 10.333, -4.033, 0.045, 0, 1.14)
-  east('chair0', 10.33, -4.053, 0.048)
-  east('rug', 10.313, -3.195).scale.set(1.311, 0.78, 0.93)
-  shade(executive, 10.31, -3.334, 4, 2.43, 0.066)
-  const wash = section('wash')
-  washroom(wash, group(wash))
-  flatten(wash)
-  const fittings = group(wing)
+  const fittingsGroup = group(wing)
   for (const [z, d] of [
     [-2.7, 5.6],
     [4, 3],
   ]) {
-    box(fittings, '#526858', 7, 0.439, z, 0.15, 0.88, d)
-    box(fittings, '#E1A36B', 7, 0.92, z, 0.21, 0.086, d, 0.018)
+    box(fittingsGroup, '#526858', 7, 0.439, z, 0.15, 0.88, d)
+    box(fittingsGroup, '#E1A36B', 7, 0.92, z, 0.21, 0.086, d, 0.018)
   }
-  for (const z of [0.06, 2.54]) box(fittings, '#805735', 7, 1.33, z, 0.19, 2.66, 0.18, 0.026)
-  box(fittings, '#E1AC71', 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
-  flatten(fittings)
+  for (const z of [0.06, 2.54]) box(fittingsGroup, '#805735', 7, 1.33, z, 0.19, 2.66, 0.18, 0.026)
+  box(fittingsGroup, '#E1AC71', 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
+  flatten(fittingsGroup)
   slab(studio, wing, 7, -5.5, 6, 11)
   assemble(studio, wing)('wall', 7, 5.5).scale.x = 6 / 11
   wing.visible = false
@@ -180,6 +249,7 @@ export function interior(studio: Studio) {
   const backCeo = backing(executive, 10.05, -5.459, 5.81, 3.96)
   let previous = ''
   function arrange(p?: Layout) {
+    decorate(p)
     const b = bounds(p)
     for (const a of amenities(p)) position(units.get(a.facility)!, a)
     backTea.visible = !!(p?.placements?.tea || b.top !== -5.5)
@@ -210,7 +280,8 @@ export function interior(studio: Studio) {
   }
   arrange()
   studio.scene.add(root)
-  return { root, south, wing, units, arrange }
+  const front = meeting.getObjectByName('meetingFront')!
+  return { root, south, wing, units, arrange, front }
 }
 
 export function companionModel(studio: Studio, dog: boolean) {

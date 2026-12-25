@@ -76,6 +76,8 @@ export class EmployeeFigure {
     working: boolean,
     still: boolean,
     visit?: Visit,
+    meetingSeat?: number,
+    participants = 4,
   ) {
     this.bend = still
       ? Number(sit)
@@ -97,6 +99,12 @@ export class EmployeeFigure {
       0.084 * Math.sin(t * 1.04) + this.gaze * f,
       0.034 * Math.sin(t * 1.89),
     )
+    const discussing = !still && meetingSeat !== undefined && !gait
+    const speaking = discussing && Math.floor(time / 2) % participants === meetingSeat
+    if (discussing) {
+      this.head.rotation.x += 0.08 * Math.sin(t * (speaking ? 5 : 2.2)) - 0.08
+      this.head.rotation.y += 0.18 * Math.sin(t * 1.7)
+    }
     for (const l of this.limbs) {
       const s = l.side
       const swing = stride * s,
@@ -130,6 +138,8 @@ export class EmployeeFigure {
           0.065 * this.typing * press,
         mix(0.147 - 0.314 * swing, 0.69, f) + this.typing * (0.093 + 0.038 * Math.cos(8 * t + s)),
       )
+      if (speaking && s === 1)
+        hand.set(0.39 + 0.065 * Math.sin(t * 4), 1.36 + 0.1 * Math.sin(t * 5), 0.53)
       if (visit === 'brief' || visit === 'chat' || visit === 'coffee') {
         if (s === 1) hand.set(0.33, 1.343 + 0.136 * Math.sin(3 * t), 0.513)
       }

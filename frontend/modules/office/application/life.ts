@@ -1,12 +1,18 @@
 import { amenity, angle, project, spots } from '../../../../shared/domain/office/floor'
-import type { Layout } from '../../../../shared/domain/office/layout'
+import { sofaVisit, type Layout } from '../../../../shared/domain/office/layout'
 import type { Group } from 'three'
 import { occupiedBy, skills } from '../../../../shared/domain/office/people'
 import { reserved } from '../../../../shared/domain/collaboration/project'
 import { route, type Company, type Item, type Point } from '../../../../shared/domain/office/model'
 import { rooms, visits, type Visit } from '../../../../shared/domain/office/rooms'
 
-export type Trip = { kind: Visit; ids: string[]; until: number; report?: string }
+export type Trip = {
+  kind: Visit
+  ids: string[]
+  until: number
+  report?: string
+  sofa?: ReturnType<typeof sofaVisit>
+}
 type Traveler = { root: Group; target: string; trip?: Trip; path: Point[] }
 function available(c: Company, id: string) {
   return !reserved(c, id) && !c.tasks.some((t) => occupiedBy(t, id))
@@ -25,8 +31,11 @@ export function startVisit(
 ) {
   const task = report && reportTask(c, report)
   if (report && (!task || kind !== 'brief')) return { error: '这份汇报已处理' }
+  let sofa = kind === 'read' ? sofaVisit(c.items, c.layout) : undefined
   const v = visits[kind],
     targets = spots(kind, c.layout)
+  if (!targets.length)
+    return { error: kind === 'wash' ? '请先在卫生间放置洗手台' : '请先在茶水间放置咖啡机台' }
   const existing = [...actors.values()].find(
     (a) => a.trip && visits[a.trip.kind].room === v.room,
   )?.trip
@@ -58,11 +67,18 @@ export function startVisit(
     let path: Point[] = []
     const index = queue.findIndex((e) => {
       const from = actors.get(e.id)!.root.position
+      if (sofa) {
+        path = route(c.items, from, sofa.start, false, c.layout)
+        if (path.length && distance(path.at(-1)!, sofa.start) < 0.32) return true
+        sofa = undefined
+      }
       path = route(c.items, from, spot, false, c.layout)
       return path.length > 0 && distance(path.at(-1)!, spot) < 0.32
     })
     if (index < 0) return { error: '通道被挡住了，请在布置模式下移开家具' }
     const [employee] = queue.splice(index, 1)
+    if (sofa) path.push(sofa.start, ...sofa.steps)
+    else if (c.layout?.interiors) path.push(spot)
     plans.push({ employee, path })
   }
   const trip: Trip = {
@@ -70,6 +86,7 @@ export function startVisit(
     ids: plans.map((p) => p.employee.id),
     until: 0,
     ...(report ? { report } : {}),
+    ...(sofa ? { sofa } : {}),
   }
   for (const { employee, path } of plans) {
     const a = actors.get(employee.id)!

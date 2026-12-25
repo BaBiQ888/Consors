@@ -17,6 +17,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [tests/showroom.test.mjs](../../tests/showroom.test.mjs)
 - [tests/model.test.mjs](../../tests/model.test.mjs)
 - [tests/interface.test.mjs](../../tests/interface.test.mjs)
+- [tests/office-interior.test.mjs](../../tests/office-interior.test.mjs)
 - [tests/shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
 
 ## 逐项记录

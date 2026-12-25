@@ -1,5 +1,13 @@
+import { editable, fittings } from '../../../../shared/domain/office/fittings'
+import { simpleFitting } from './simpleFitting'
 import { pivot, position } from './amenities'
-import { amenities, bounds, type Fixture } from '../../../../shared/domain/office/floor'
+import {
+  amenities,
+  angle,
+  bounds,
+  fixtures,
+  type Fixture,
+} from '../../../../shared/domain/office/floor'
 import type { Layout } from '../../../../shared/domain/office/layout'
 import { loungeSeat, bookcase } from './layoutArt'
 import type { Visit } from '../../../../shared/domain/office/rooms'
@@ -400,7 +408,21 @@ export function architecture(
   cyl(g, '#ffdf9d', 4.566, 0.07, 3.12, 1.23, 0.01)
   ball(g, clay, 5.268, 0.241, 3.568, 0.167)
   const wing = group(shell, b.right - 7)
-  addRooms(wing, section)
+  // Software rendering keeps the inexpensive original for untouched rooms.
+  for (const a of amenities(layout)) {
+    const f = a.facility
+    if (!editable(f) || !layout?.interiors?.[f]) continue
+    const { body, light } = section(f)
+    body.clear()
+    light.clear()
+    const parent = group(body, fixtures[f].x, 0, fixtures[f].z)
+    if (f === 'meeting') box(parent, '#78a796', 0, 0.07, 0, 5.32, 0.14, 3.08, 0.024)
+    for (const q of fittings(f, layout)) {
+      const g = group(parent, q.x, f === 'meeting' ? 0.145 : 0, q.z, angle(q))
+      simpleFitting(g, q.kind)
+    }
+  }
+  addRooms(wing, section, layout)
   flatten(shell)
   shell.add(luminous(windows))
   for (const a of amenities(layout)) {

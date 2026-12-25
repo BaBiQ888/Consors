@@ -1,3 +1,5 @@
+import { InteriorEditor } from '../../modules/office/views/InteriorEditor'
+import { editable } from '../../../shared/domain/office/fittings'
 import {
   ArrowDown,
   ArrowLeft,
@@ -80,6 +82,15 @@ export function LayoutPage({
       )}
       {isBuild && !inPlan && (
         <>
+          <InteriorEditor
+            c={c}
+            arrange={arrange}
+            initial={
+              cardItem && 'facility' in cardItem && editable(cardItem.facility)
+                ? cardItem.facility
+                : 'meeting'
+            }
+          />
           <FloorResize c={c} arrange={arrange} />
           <div className="sub divider">
             <h3>添加家具</h3>

@@ -30,7 +30,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A23 员工活动与中断 · 本机通过
 
-- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。[office-floor.test.mjs](../../tests/office-floor.test.mjs)核对转向后的座位和茶歇。
+- [x] 核对本机行为。[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。[office-floor.test.mjs](../../tests/office-floor.test.mjs)核对转向后的座位和茶歇。[入座与茶歇](../../docs/acceptance/office-interior.md)。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A24 宠物与空间边界 · 本机通过

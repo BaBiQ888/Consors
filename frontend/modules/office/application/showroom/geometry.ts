@@ -1,4 +1,5 @@
-import { bounds, project } from '../../../../../shared/domain/office/floor'
+import { fittings } from '../../../../../shared/domain/office/fittings'
+import { bounds, localToWorld } from '../../../../../shared/domain/office/floor'
 import type { Layout } from '../../../../../shared/domain/office/layout'
 import * as T from 'three'
 import { unzlibSync, strFromU8 } from 'fflate'
@@ -60,10 +61,83 @@ function merge(shapes: Shape[], batch: Instance[]) {
   return g
 }
 
+// The source .blend has one Pantry collection. Separate the authored
+// instances before batching, preserving vertex colours, normals and baked AO.
+// Use transformed bounds because curves (e.g. the tap) have a zero origin.
+function pantry(shapes: Shape[], batch: Instance[]) {
+  const parts: Record<string, Instance[]> = {
+    prep: [],
+    coffee: [],
+    sink: [],
+    rack: [],
+    pendant: [],
+  }
+  const modules = [
+    ['prep', -1.325, 1.19],
+    ['coffee', -0.18, 1.1],
+    ['sink', 1.145, 1.55],
+  ] as const
+  for (const instance of batch) {
+    const [index, rgb, m, ao] = instance
+    const v = shapes[index][0]
+    function span(row: number) {
+      let low = Infinity,
+        high = -Infinity
+      for (let i = 0; i < v.length; i += 6) {
+        const a =
+          (m[row + 3] + (m[row] * v[i] + m[row + 1] * v[i + 1] + m[row + 2] * v[i + 2]) / 4096) /
+          100000
+        low = Math.min(low, a)
+        high = Math.max(high, a)
+      }
+      return { mid: (low + high) / 2, width: high - low }
+    }
+    const { mid: x, width } = span(0),
+      y = span(4).mid,
+      z = span(8).mid
+    function put(key: string, dx: number, dz = 0, scale = 1) {
+      const t = m.slice()
+      for (let i = 0; i < 3; i++) t[i] *= scale
+      t[3] = (m[3] - x * 100000) * scale + dx * 100000
+      t[11] += dz * 100000
+      parts[key].push([index, rgb, t, ao])
+    }
+    if (y > 2.5 && z > 0) {
+      // The two pendants are identical. Instance one shared mesh twice.
+      if (x < 0) put('pendant', x + 1.21, -0.06)
+    } else if (y > 2 || (y > 1.8 && x < -0.9)) {
+      put('rack', x + 0.26, 0.389)
+    } else if (width > 3.5) {
+      // Continuous worktop, carcass and backsplash, each with closed ends.
+      for (const [key, , w] of modules) put(key, 0, 0, w / 3.84)
+    } else if (y < 0.93) {
+      // Redistribute the five door fronts as 2 / 1 / 2, with their handles.
+      const index = x < -0.36 ? 0 : x > 0.36 ? 2 : 1
+      const [key, , w] = modules[index]
+      put(
+        key,
+        index === 1 ? 0 : (Math.sign(x) * (Math.abs(x) > 1.1 ? 1 : -1) * w) / 4,
+        0,
+        w / (index === 1 ? 0.78 : 1.55),
+      )
+    } else {
+      const [key, centre] = modules[x < -0.73 ? 0 : x > 0.37 ? 2 : 1]
+      put(key, x - centre)
+    }
+  }
+  return parts
+}
+
 export function loadStudio() {
   const bytes = Uint8Array.from(atob(asset), (c) => c.charCodeAt(0))
   const [shapes, groups]: SceneData = JSON.parse(strFromU8(unzlibSync(bytes)))
   const models = new Map<string, T.BufferGeometry>()
+  // Keep the camera-side rail separate for a cutaway close-up. The glass,
+  // sill, platform, door and side posts remain in the room.
+  const front = ([, , m]: Instance) => m[7] > 28000 && m[11] > -780000
+  groups.meetingFront = groups.meeting.filter(front)
+  groups.meeting = groups.meeting.filter((v) => !front(v))
+  Object.assign(groups, pantry(shapes, groups.pantry))
   for (const [key, batch] of Object.entries(groups)) models.set(key, merge(shapes, batch))
   const surfaces = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -215,13 +289,20 @@ export function loadStudio() {
       })
       key.shadow.camera.updateProjectionMatrix()
     }
-    const tea = project('tea', { x: 0.91, z: -4.19 }, layout),
-      lamp = project('lounge', { x: -5.8, z: 4.26 }, layout)
-    warm[0].position.set(tea.x, 2.21, tea.z)
-    warm[1].position.set(lamp.x, 1.64, lamp.z)
+    const tea = fittings('tea', layout).find((q) => q.kind === 'pendant')
+    const lamp = fittings('lounge', layout).find((q) => q.kind === 'lamp')
     const strength = period === 'night' ? 4.85 : period === 'sunset' ? 1.5 : 0
-    warm.forEach((light, i) => (light.intensity = i < 2 ? strength : 0))
+    warm.forEach((light) => (light.intensity = 0))
     if (!strength) return
+    for (const [i, f, q, h] of [
+      [0, 'tea', tea, 2.21],
+      [1, 'lounge', lamp, 1.64],
+    ] as const) {
+      if (!q) continue
+      const p = localToWorld(f, q, layout)
+      warm[i].position.set(p.x, h, p.z)
+      warm[i].intensity = strength
+    }
     let index = 2
     for (const piece of desks.values()) {
       const lamp = piece.getObjectByName('reading') ?? piece.getObjectByName('lamp')

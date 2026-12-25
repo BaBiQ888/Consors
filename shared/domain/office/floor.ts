@@ -1,3 +1,4 @@
+import { editable, fittings, layer, size, validInteriors, type Interiors } from './fittings'
 import type { Layout, Rect } from './layout'
 import type { Point } from './model'
 import { barriers, rooms, visits, type Room, type Visit } from './rooms'
@@ -67,10 +68,12 @@ export const fixtureKeys = Object.keys(fixtures) as Fixture[]
 export type Placement = Point & { rotation?: number }
 export type Amenity = Placement & { facility: Fixture; id: string }
 export type FloorData = {
+  interiors?: Interiors
   strips?: Partial<Record<Side, number>>
   placements?: Partial<Record<Fixture, Placement>>
 }
 export function validFloor(p: Layout) {
+  if (p.interiors !== undefined && !validInteriors(p.interiors)) return false
   const record = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x)
   if (p.strips !== undefined) {
     if (!record(p.strips)) return false
@@ -171,11 +174,56 @@ export const destinations: Record<Visit, Fixture> = {
   dog: 'dog',
   files: 'archive',
 }
+export function localToWorld(f: Fixture, q: Point, p?: Layout) {
+  const a = amenity(f, p)
+  const v = turn(q.x, q.z, a.rotation ?? 0)
+  return { x: v.x + a.x, z: v.z + a.z }
+}
 export function spots(kind: Visit, p?: Layout) {
   const f = destinations[kind]
+  const yaw = angle(amenity(f, p))
+  const at = (x: number, z: number, face: number) => ({
+    ...localToWorld(f, { x, z }, p),
+    face: face + yaw,
+  })
+  if (editable(f) && p?.interiors?.[f]) {
+    const list = fittings(f, p)
+    const counter = list.find((q) => q.kind === 'coffee')
+    if (kind === 'wash') {
+      const basin = list.find((q) => q.kind === 'vanity')
+      if (!basin) return []
+      const front = turn(0, 1.2, basin.rotation)
+      return [at(basin.x + front.x, basin.z + front.z, Math.PI + angle(basin))]
+    }
+    if (kind === 'coffee') {
+      if (!counter) return []
+      const front = turn(0, 1.23, counter.rotation)
+      return [at(counter.x + front.x, counter.z + front.z, Math.PI + angle(counter))]
+    }
+    if (kind === 'chat') {
+      const x = Math.min(
+        1.94,
+        Math.max(-1.94, (counter ?? list.find((q) => q.kind === 'prep'))?.x ?? 0),
+      )
+      return [at(x - 0.8, 1.62, Math.PI / 2), at(x + 0.8, 1.62, -Math.PI / 2)]
+    }
+    if (kind === 'brief' || kind === 'files' || kind === 'read') {
+      const target =
+        kind === 'brief'
+          ? list.find((q) => q.kind === 'executive')
+          : kind === 'files'
+            ? list.find((q) => q.kind === 'shelf')
+            : (list.find((q) => q.kind === 'library' || q.kind === 'books') ??
+              list.find((q) => q.kind === 'sofa'))
+      if (target) {
+        const front = turn(0, kind === 'brief' ? 1.37 : 1.48, target.rotation)
+        return [at(target.x + front.x, target.z + front.z, Math.PI + angle(target))]
+      }
+    }
+  }
   return visits[kind].spots.map((s) => ({
     ...project(f, s, p),
-    face: s.face + angle(amenity(f, p)),
+    face: s.face + yaw,
   }))
 }
 export const doorway = { x: -1.2, z: -3.2 }
@@ -193,13 +241,33 @@ export function roomView(room: Room, p?: Layout) {
 }
 export function wingObstacles(p?: Layout): Rect[] {
   const shift = count('east', p) * band
-  return Object.entries(barriers).map(([k, r]) => {
-    if (k === 'archiveWall' || k === 'screen') return { ...r, x: r.x + shift }
-    const f = ['executive', 'cabinet', 'plant'].includes(k) ? 'ceo' : 'wash'
-    const { w, d } = r
-    return {
-      ...project(f, r, p),
-      ...((amenity(f, p).rotation ?? 0) % 2 ? { w: d, d: w } : { w, d }),
-    }
-  })
+  const moved = (['ceo', 'wash'] as const).flatMap(
+    (f) =>
+      p?.interiors?.[f]
+        ?.filter((q) => layer(q.kind) === '地面')
+        .map((q) => {
+          const { w, d } = size(q)
+          return {
+            ...localToWorld(f, q, p),
+            ...((amenity(f, p).rotation ?? 0) % 2 ? { w: d, d: w } : { w, d }),
+          }
+        }) ?? [],
+  )
+  return moved.concat(
+    Object.entries(barriers)
+      .filter(
+        ([k]) =>
+          !(p?.interiors?.ceo && ['executive', 'cabinet', 'plant'].includes(k)) &&
+          !(p?.interiors?.wash && ['vanity', 'cubicle', 'fern'].includes(k)),
+      )
+      .map(([k, r]) => {
+        if (k === 'archiveWall' || k === 'screen') return { ...r, x: r.x + shift }
+        const f = ['executive', 'cabinet', 'plant'].includes(k) ? 'ceo' : 'wash'
+        const { w, d } = r
+        return {
+          ...project(f, r, p),
+          ...((amenity(f, p).rotation ?? 0) % 2 ? { w: d, d: w } : { w, d }),
+        }
+      }),
+  )
 }

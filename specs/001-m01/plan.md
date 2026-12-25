@@ -24,6 +24,8 @@
 
 存档损坏或其他页面已改写时停止覆盖。[model.test.mjs](../../tests/model.test.mjs) 覆盖循环汇报、座位冲突与恢复，[interface.test.mjs](../../tests/interface.test.mjs) 验证拖动、刷新、宠物点击和走动中派工。真实设备的光影与触控仍需体验。
 
+[内部家具草稿](../../frontend/modules/office/views/InteriorEditor.tsx)通过现有布局入口一次写入公司存档，Esc 丢弃草稿。存档无内部覆盖时使用默认布置。见[兼容与撤销测试](../../tests/office-interior.test.mjs)。
+
 ## 跨层回归
 
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)

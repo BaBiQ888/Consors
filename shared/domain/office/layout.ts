@@ -1,7 +1,11 @@
+import { editable, fittings, size, layer, suites } from './fittings'
+import { interiorError } from './seating'
 import type { Company, Item, Point } from './model'
 import { uid } from './journal'
 import {
   amenities,
+  amenity,
+  localToWorld,
   angle,
   bounds,
   entrance,
@@ -96,7 +100,7 @@ export function footprint(i: Movable): Rect {
   return { x: i.x, z: i.z, w, d }
 }
 export const yaw = angle
-export function offset(i: Item, x: number, z: number) {
+export function offset(i: Point & { rotation?: number }, x: number, z: number) {
   const c = Math.cos(yaw(i)),
     s = Math.sin(yaw(i))
   return { x: i.x + x * c + z * s, z: i.z + z * c - x * s }
@@ -232,6 +236,11 @@ export function layoutError(
     p.walls.length > 80
   )
     return bad
+  for (const f of suites)
+    if (p.interiors?.[f]) {
+      const issue = interiorError(f, p)
+      if (issue) return issue
+    }
   const services = amenities(p)
   const solids = services.map(footprintOf)
   for (const [i, a] of services.entries()) {
@@ -300,7 +309,7 @@ export function layoutError(
   if (items.some((i) => !inside(footprint(i), p))) return '请先移走扩建区的家具'
   // Older unpartitioned saves allowed furniture in the doorway. Keep them
   // readable, but check the same routes as expanded floors on every new edit.
-  return editing || p.expanded || p.strips || p.placements || walls.length
+  return editing || p.expanded || p.strips || p.placements || p.interiors || walls.length
     ? accessError(items, p)
     : ''
 }
@@ -416,6 +425,43 @@ export function route(items: Item[], a: Point, b: Point, pet = false, layout?: L
   for (let k = end; k !== -1; k = prev.get(k)!) path.unshift(grid.cells.get(k)!)
   return path
 }
+// Approach the end cushion from the open aisle, clear of the coffee table
+// and the other fittings. A blocked couch does not make the bookcase unusable.
+export function sofaVisit(items: Item[], plan?: Layout) {
+  const sofa = fittings('lounge', plan).find((q) => q.kind === 'sofa')
+  if (!sofa) return
+  const others = fittings('lounge', plan)
+    .filter((q) => q !== sofa && layer(q.kind) === '地面')
+    .map(size)
+  const barriers = [
+    ...items.map(footprint),
+    ...allWalls(plan).flatMap(segments),
+    ...wingObstacles(plan),
+    ...amenities(plan)
+      .filter((q) => q.facility !== 'lounge')
+      .map(footprintOf),
+  ]
+  const clear = (a: Point, b: Point, rs: Rect[]) =>
+    !rs.some((r) => crosses(a, b, { ...r, w: r.w + 0.28, d: r.d + 0.28 }))
+  const local = (x: number, z: number) => offset(sofa, x, z)
+  const world = (q: Point) => localToWorld('lounge', q, plan)
+  for (const side of [1, -1]) {
+    const seat = local(0.73 * side, 0.36),
+      corner = local(1.7 * side, 0.68),
+      start = local(2 * side, 1.67)
+    if (!clear(seat, corner, others) || !clear(corner, start, others)) continue
+    const a = world(start),
+      b = world(corner),
+      end = world(seat)
+    if (
+      !inside({ ...a, w: 0.4, d: 0.4 }, plan) ||
+      !clear(a, b, barriers) ||
+      !clear(b, end, barriers)
+    )
+      continue
+    return { start: a, steps: [b, end], face: angle(sofa) + angle(amenity('lounge', plan)) }
+  }
+}
 export function accessError(items: Item[], plan?: Layout) {
   const grid = aisles(items, plan),
     prev = grid.flood(grid.closest(entrance(plan), plan?.placements?.meeting ? 0.43 : 0.32))
@@ -429,9 +475,20 @@ export function accessError(items: Item[], plan?: Layout) {
       return '门口无法通行，请挪开家具或换个开门方向'
   }
   for (const kind of activities) {
-    if (!plan?.placements?.[destinations[kind]]) continue
+    const f = destinations[kind]
+    const changed = editable(f) && plan?.interiors?.[f]
+    if (!plan?.placements?.[f] && !changed) continue
     for (const spot of spots(kind, plan)) {
-      if (!prev.has(grid.closest(spot, 0.32)))
+      if (
+        (changed &&
+          [
+            ...obstacles(plan),
+            ...wingObstacles(plan),
+            ...items.map(footprint),
+            ...allWalls(plan).flatMap(segments),
+          ].some((r) => overlaps({ ...spot, w: 0.3, d: 0.3 }, r))) ||
+        !prev.has(grid.closest(spot, 0.32))
+      )
         return fixtures[destinations[kind]].name + '的活动位置无法到达，请留出通道'
     }
   }

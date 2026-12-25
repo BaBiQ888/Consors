@@ -122,6 +122,7 @@ export function OfficeStage({
           inStudio={inStudio}
           layout={c.layout}
           demoPhase={demoPhase}
+          previewMeeting={() => world.current?.control('meeting-preview')}
           rehearse={() => world.current?.control('preview')}
           areaId={areaId}
           view={(key, id) => world.current?.view(key, id)}

@@ -20,6 +20,8 @@ remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。按�
 
 每题最多三轮，每场最多十二次模型请求。已决议题拒绝再次派工。[m16.test.mjs](../../tests/m16.test.mjs) 验证发言顺序、插话、配额、迟到答复与决议恢复。
 
+[办公室画面](../../frontend/modules/office/application/showroom/motion.ts)仅观察当前公司的新议程与发言变化，短时展示实际可用成员就座。关闭议题、选题会、布局切换和真实任务优先。读取旧记录不会触发演出。动画不创建发言、任务、权限或预留，不改变会议数据。见[隔离测试](../../tests/office-interior.test.mjs)。
+
 ## 跨层回归
 
 - [共享状态和交接](../../docs/architecture/domain.md) · [domain-layers.test.mjs](../../tests/domain-layers.test.mjs)

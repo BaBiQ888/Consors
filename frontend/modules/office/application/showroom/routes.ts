@@ -5,57 +5,55 @@ import {
   angle,
   entrance,
   fixtures,
-  project,
+  localToWorld,
   relative,
 } from '../../../../../shared/domain/office/floor'
+import { seating } from '../../../../../shared/domain/office/seating'
+import { fittings } from '../../../../../shared/domain/office/fittings'
 
-export const meetingSeats = [
-  { x: -5.13, z: -4.81, face: 0 },
-  { x: -3.13, z: -4.81, face: 0 },
-  { x: -5.13, z: -2.77, face: Math.PI },
-  { x: -3.13, z: -2.77, face: Math.PI },
-]
+// Only the local furniture changes the indoor graph. Never rebuild it on
+// animation frames, camera changes or a rigid move of the entire room.
+let graph = seating()
+let previous = fittings('meeting')
+function plan(layout?: Layout) {
+  const key = fittings('meeting', layout)
+  if (key !== previous) {
+    graph = seating(layout)
+    previous = key
+  }
+  return graph
+}
+export const capacity = (layout?: Layout) => Math.min(6, plan(layout).seats.length)
 export function meetingChair(index: number, layout?: Layout) {
-  const seat = meetingSeats[index]
+  const seat = plan(layout).seats[index]
   return {
-    ...project('meeting', seat, layout),
-    face: seat.face + angle(amenity('meeting', layout)),
+    ...localToWorld('meeting', seat, layout),
+    face: angle(seat) + angle(amenity('meeting', layout)),
+    seated: seat.seated,
   }
 }
-
-// Resolve the doorway and the two rows of seats in the same local frame,
-// including when a meeting is cancelled halfway along the table.
-const inside = { x: -1.83, z: -3.77 }
+export const meetingSeats = graph.seats.filter((q) => q.seated).map((_, i) => meetingChair(i))
 export function platformHeight(from: Point, layout?: Layout) {
-  const { x, z } = relative('meeting', from, layout)
-  const r = fixtures.meeting
+  const { x, z } = relative('meeting', from, layout),
+    r = fixtures.meeting
   return Math.max(
     0,
     Math.min(0.145, (r.w / 2 - Math.abs(x)) * 0.54, (r.d / 2 - Math.abs(z)) * 0.54),
   )
 }
 function aisle(from: Point, layout?: Layout) {
-  const q = relative('meeting', from, layout)
-  if (Math.abs(q.x) > fixtures.meeting.w / 2 || Math.abs(q.z) > fixtures.meeting.d / 2) return []
-  return [
-    project('meeting', { x: inside.x, z: q.z + fixtures.meeting.z }, layout),
-    project('meeting', inside, layout),
-  ]
+  const p = relative('meeting', from, layout)
+  if (Math.abs(p.x) > fixtures.meeting.w / 2 || Math.abs(p.z) > fixtures.meeting.d / 2) return []
+  const nav = plan(layout)
+  const near = nav.seats.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.43)
+  const path = nav.pathTo(p, near?.id)
+  return path.reverse().map((q) => localToWorld('meeting', q, layout))
 }
 export function toMeeting(c: Company, from: Point, index: number) {
   const p = c.layout
   const path = aisle(from, p)
-  if (!path.length)
-    path.push(
-      ...route(c.items, from, entrance(p), false, p),
-      entrance(p),
-      project('meeting', inside, p),
-    )
-  return [
-    ...path,
-    project('meeting', { x: inside.x, z: meetingSeats[index].z }, p),
-    meetingChair(index, p),
-  ]
+  if (!path.length) path.push(...route(c.items, from, entrance(p), false, p), entrance(p))
+  return [...path, ...plan(p).seats[index].path.map((q) => localToWorld('meeting', q, p))]
 }
 export function toDesk(c: Company, from: Point, desk: Item) {
   const end = seatPoint(desk),

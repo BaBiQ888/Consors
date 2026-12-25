@@ -48,11 +48,13 @@ export function FloorGuide({
   layout,
   demoPhase,
   rehearse,
+  previewMeeting,
 }: {
   inStudio: boolean
   layout?: Layout
   demoPhase: string
   rehearse: () => void
+  previewMeeting: () => void
   room: Room
   areas: Area[]
   areaId: string
@@ -224,6 +226,17 @@ export function FloorGuide({
           </h3>
           <small>只邀请空闲员工，不调用模型。</small>
           <div className="room-grid outings">
+            {inStudio && !live && !demoPhase && (
+              <button
+                onClick={() => {
+                  close()
+                  previewMeeting()
+                }}
+              >
+                <MessagesSquare size={15} />
+                会议演示
+              </button>
+            )}
             {activities.map((kind) => (
               <button
                 key={kind}

@@ -1,3 +1,5 @@
+import { InteriorEditor } from './InteriorEditor'
+import { editable } from '../../../../shared/domain/office/fittings'
 import { FloorResize } from './FloorResize'
 import {
   amenities,
@@ -467,6 +469,9 @@ export function Builder({
           )}
           {'facility' in picked && (
             <>
+              {editable(picked.facility) && (
+                <InteriorEditor c={c} arrange={arrange} initial={picked.facility} />
+              )}
               <div className="facility-caption">
                 <span>{describe(picked)}</span>
                 <button className="link" onClick={() => save(home(picked.facility, plan))}>

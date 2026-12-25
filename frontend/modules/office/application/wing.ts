@@ -1,3 +1,4 @@
+import type { Layout } from '../../../../shared/domain/office/layout'
 import type { Fixture } from '../../../../shared/domain/office/floor'
 import type * as T from 'three'
 import {
@@ -29,6 +30,7 @@ const walnut = '#925939',
 export function addRooms(
   wing: T.Group,
   section: (f: Fixture) => { body: T.Group; light: T.Group },
+  layout?: Layout,
 ) {
   let g = section('meeting').body
   const rail = (x: number, z: number, w: number, d: number, height: number) => {
@@ -56,12 +58,13 @@ export function addRooms(
       )
     }
   box(g, wood, 1.65, 0.022, -4.22, 5.9, 0.028, 0.075)
-  for (let i = 0; i < 3; i++) {
-    const x = 3.38 + i * 0.46
-    cyl(g, dark, x, 3.36, -4.14, 0.017, 0.89)
-    cyl(g, mint, x, 2.92, -4.14, 0.135, 0.24, 0.21)
-    ball(glow, '#ffe591', x, 2.79, -4.14, 0.156, 0.087, 0.156)
-  }
+  if (!layout?.interiors?.tea)
+    for (let i = 0; i < 3; i++) {
+      const x = 3.38 + i * 0.46
+      cyl(g, dark, x, 3.36, -4.14, 0.017, 0.89)
+      cyl(g, mint, x, 2.92, -4.14, 0.135, 0.24, 0.21)
+      ball(glow, '#ffe591', x, 2.79, -4.14, 0.156, 0.087, 0.156)
+    }
   g = wing
   const { archiveWall, screen } = barriers
   rail(archiveWall.x, archiveWall.z, archiveWall.w, archiveWall.d, 1.68)
@@ -71,8 +74,8 @@ export function addRooms(
   for (const z of [0.06, 2.54]) box(g, walnut, 7, 1.33, z, 0.21, 2.66, 0.18, 0.025)
   box(g, oak, 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
   for (let i = 0; i < 3; i++) box(g, white, 8.04, 0.023, 0.4 + i * 0.55, 0.66, 0.033, 0.24, 0.013)
-  executiveOffice(section('ceo').body, section('ceo').light)
-  washroom(section('wash').body, section('wash').light)
+  if (!layout?.interiors?.ceo) executiveOffice(section('ceo').body, section('ceo').light)
+  washroom(section('wash').body, section('wash').light, !!layout?.interiors?.wash)
 }
 
 function executiveOffice(g: T.Group, glow: T.Group) {
@@ -136,7 +139,7 @@ function executiveOffice(g: T.Group, glow: T.Group) {
   box(g, brass, 8.02, 0.016, -0.25, 1.76, 0.03, 0.12)
 }
 
-export function washroom(g: T.Group, glow: T.Group) {
+export function washroom(g: T.Group, glow: T.Group, shellOnly = false) {
   const tile = '#99ccc6',
     grout = '#d5eee4',
     rim = '#497c7a'
@@ -149,45 +152,69 @@ export function washroom(g: T.Group, glow: T.Group) {
       box(g, (i + j) % 2 ? '#c1e1db' : '#ddf1e2', x, 0.021, 0.25 + j * 0.5, 0.488, 0.041, 0.488)
     for (let j = 0; j < 5; j++) box(g, tile, x, 0.225 + j * 0.45, -0.135, 0.487, 0.439, 0.034)
   }
-  const basin = group(g, barriers.vanity.x, 0, 0.45)
-  box(basin, rim, 0, 0.51, 0, 1.81, 0.832, 0.79, 0.052)
-  for (const x of [-0.429, 0.429]) {
-    box(basin, tile, x, 0.536, 0.4, 0.831, 0.716, 0.05)
-    ball(basin, brass, x * 0.35, 0.717, 0.445, 0.045)
+  if (!shellOnly) {
+    sanitary(group(g, barriers.vanity.x, 0, 0.45), 'vanity')
+    sanitary(group(g, cubicle.x, 0, 1.06), 'wc')
+    sanitary(group(g, cubicle.x - cubicle.w / 2, 0, 1.35), 'screen')
+    leaves(g, fern.x, 0.04, fern.z, 1.31, white)
+    box(glow, '#fffac7', 10, 2.51, 0.02, 1.15, 0.065, 0.08)
   }
-  box(basin, porcelain, 0, 0.968, 0, 1.95, 0.134, 0.97, 0.058)
-  ball(basin, porcelain, 0, 1.08, 0.02, 0.57, 0.204, 0.367)
-  ball(basin, '#a6d7d9', 0, 1.224, 0.02, 0.425, 0.078, 0.25)
-  rod(basin, rim, [0, 1.04, -0.34], [0, 1.485, -0.34], 0.049)
-  rod(basin, rim, [0, 1.462, -0.34], [0, 1.462, -0.056], 0.045)
-  leaves(basin, 0.72, 1.045, -0.11, 0.346, clay)
-  box(basin, '#e7b558', -0.732, 1.18, -0.066, 0.195, 0.31, 0.195, 0.049)
-  box(basin, rim, -0.69, 1.39, -0.066, 0.158, 0.062, 0.082)
-  for (const [r, z, c] of [
-    [0.565, -0.07, brass],
-    [0.51, -0.022, '#b0dcf0'],
-  ] as const)
-    cyl(g, c, 10, 1.902, z, r, 0.07).rotation.x = Math.PI / 2
-  for (let i = 0; i < 2; i++)
-    box(g, porcelain, 9.84 + i * 0.153, 1.972, 0.03, 0.048, 0.481 - i * 0.12, 0.018).rotation.z =
-      -0.57
-  box(glow, '#fffac7', 10, 2.51, 0.02, 1.15, 0.065, 0.08)
-  const stallX = cubicle.x - cubicle.w / 2
-  box(g, rim, stallX, 1.08, 1.35, 0.123, 2.15, 2.97, 0.046)
-  box(g, grout, stallX - 0.07, 1.12, 1.34, 0.05, 1.91, 2.75)
-  rod(g, brass, [stallX - 0.19, 1.33, 1.39], [stallX - 0.19, 1.33, 2.34], 0.036)
-  box(g, white, stallX - 0.2, 1.016, 1.89, 0.082, 0.682, 0.55, 0.031)
-  box(g, tile, stallX - 0.246, 0.798, 1.89, 0.011, 0.075, 0.55)
-  const wc = group(g, cubicle.x, 0, 0.47)
-  box(wc, porcelain, 0, 0.768, 0, 1, 1.22, 0.427, 0.1)
-  box(wc, rim, 0, 1.392, 0, 0.17, 0.026, 0.082)
-  cyl(wc, porcelain, 0, 0.336, 0.59, 0.398, 0.616, 0.31)
-  ball(wc, porcelain, 0, 0.592, 0.704, 0.503, 0.275, 0.644)
-  ball(wc, rim, 0, 0.756, 0.704, 0.526, 0.113, 0.681)
-  ball(wc, white, 0, 0.81, 0.704, 0.54, 0.126, 0.691)
   box(g, rim, washScreen.x, 0.665, washScreen.z, washScreen.w, 1.33, washScreen.d, 0.052)
   box(g, oak, washScreen.x, 1.36, washScreen.z, 0.2, 0.11, washScreen.d, 0.044)
-  leaves(g, fern.x, 0.04, fern.z, 1.31, white)
   box(g, rim, 10.19, 0.055, 3.84, 1.54, 0.026, 1.035)
   for (let i = 0; i < 5; i++) box(g, tile, 10.19, 0.074, 3.47 + i * 0.18, 1.44, 0.018, 0.077)
+}
+
+export function sanitary(g: T.Group, k: 'vanity' | 'wc' | 'screen') {
+  const tile = '#99ccc6',
+    grout = '#d5eee4',
+    rim = '#497c7a'
+  if (k === 'vanity') {
+    const basin = g
+    box(basin, rim, 0, 0.51, 0, 1.81, 0.832, 0.79, 0.052)
+    for (const x of [-0.429, 0.429]) {
+      box(basin, tile, x, 0.536, 0.4, 0.831, 0.716, 0.05)
+      ball(basin, brass, x * 0.35, 0.717, 0.445, 0.045)
+    }
+    box(basin, porcelain, 0, 0.968, 0, 1.95, 0.134, 0.97, 0.058)
+    ball(basin, porcelain, 0, 1.08, 0.02, 0.57, 0.204, 0.367)
+    ball(basin, '#a6d7d9', 0, 1.224, 0.02, 0.425, 0.078, 0.25)
+    rod(basin, rim, [0, 1.04, -0.34], [0, 1.485, -0.34], 0.049)
+    rod(basin, rim, [0, 1.462, -0.34], [0, 1.462, -0.056], 0.045)
+    leaves(basin, 0.72, 1.045, -0.11, 0.346, clay)
+    box(basin, '#e7b558', -0.732, 1.18, -0.066, 0.195, 0.31, 0.195, 0.049)
+    box(basin, rim, -0.69, 1.39, -0.066, 0.158, 0.062, 0.082)
+    for (const [r, z, c] of [
+      [0.565, -0.07, brass],
+      [0.51, -0.022, '#b0dcf0'],
+    ] as const)
+      cyl(g, c, 0, 1.902, z - 0.45, r, 0.07).rotation.x = Math.PI / 2
+    for (let i = 0; i < 2; i++)
+      box(
+        g,
+        porcelain,
+        -0.16 + i * 0.153,
+        1.972,
+        -0.42,
+        0.048,
+        0.481 - i * 0.12,
+        0.018,
+      ).rotation.z = -0.57
+    box(g, '#fffac7', 0, 2.51, -0.43, 1.15, 0.065, 0.08)
+  } else if (k === 'screen') {
+    const stallX = 0
+    box(g, rim, stallX, 1.08, 0, 0.123, 2.15, 2.97, 0.046)
+    box(g, grout, stallX - 0.07, 1.12, -0.01, 0.05, 1.91, 2.75)
+    rod(g, brass, [stallX - 0.19, 1.33, 0.04], [stallX - 0.19, 1.33, 0.99], 0.036)
+    box(g, white, stallX - 0.2, 1.016, 0.54, 0.082, 0.682, 0.55, 0.031)
+    box(g, tile, stallX - 0.246, 0.798, 0.54, 0.011, 0.075, 0.55)
+  } else {
+    const wc = group(g, 0, 0, -0.59)
+    box(wc, porcelain, 0, 0.768, 0, 1, 1.22, 0.427, 0.1)
+    box(wc, rim, 0, 1.392, 0, 0.17, 0.026, 0.082)
+    cyl(wc, porcelain, 0, 0.336, 0.59, 0.398, 0.616, 0.31)
+    ball(wc, porcelain, 0, 0.592, 0.704, 0.503, 0.275, 0.644)
+    ball(wc, rim, 0, 0.756, 0.704, 0.526, 0.113, 0.681)
+    ball(wc, white, 0, 0.81, 0.704, 0.54, 0.126, 0.691)
+  }
 }
