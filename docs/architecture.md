@@ -1,6 +1,10 @@
 # Consors 0.100 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M110 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M114 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M111–M114 桌面客户端规划
+
+[桌面路线图](roadmap/M111-M114.md)拟用 Rust 和 Tauri 2 承担窗口、系统集成与子进程管理。先在 Mac 验证，Windows 复用相同的宿主接口。业务界面和原 TypeScript 服务保持共用，桌面与浏览器只在入口、传输和本机数据目录上区分。现有 [Swift 客户端](M62.md)继续使用原构建与隔离方式。新方案尚待[逐项验证](acceptance/M111-M114.md)。
 
 ## M101–M110 公司助手与业务工具
 
