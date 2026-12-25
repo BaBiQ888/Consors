@@ -6,11 +6,17 @@ Mac 客户端管理常驻、通知、导航和文件选择。只有已获授权�
 
 ## 入口与依赖
 
-参考[现有菜单与通知](../../mac/Consors.swift)、[更新检查](../../mac/Updates.swift)和[工作状态查询](../../backend/src/modules/employees/application/work-status.ts)。前台通过[状态列表](../../frontend/modules/employees/hooks/useWorkStatus.ts)和[统一契约](../../shared/contracts/work-status.ts)回到原单。现有列表隐藏时可以停表，系统提醒必须独立于前台计时器。
+[Rust 宿主](../../desktop/src/main.rs)持有工作区锁、窗口和子进程。[状态监测与导航](../../desktop/src/system.rs)限定来源和动作。仅 macOS 构建[原生适配器](../../desktop/src/mac.rs)与[系统菜单、提醒及选择器](../../desktop/src/Mac.swift)。系统框架通过 Xcode 命令行工具编译链接，无新增第三方包。[构建脚本](../../desktop/build.rs)在旧工具链有两份同内容的 SwiftBridging 声明时，仅在本次编译隐藏重复声明，沿用 M62 的处理，不更改 SDK。更新工具链后若不再出现重复声明，移除此兼容分支并复验构建。
+
+[桌面接口](../../frontend/infrastructure/transport/desktop.ts)隔离平台差异。浏览器和原 Swift 客户端不安装此接口。Windows 待接入自己的托盘、通知、文件选择和退出处理，复用同一消息契约、[子进程管道](../../desktop/src/service.rs)和[页面跳转](../../frontend/app/hooks/useDesktopNavigation.ts)。
 
 ## 数据与接口
 
-服务从已经提交的工单变化生成精简事件，拟只带客户端范围、公司、来源、根单、事件类别、版本与游标。按范围、来源、根单、类别和版本去重。首次连接建立基线，重连按游标补读，每页最多 20 项，游标失效重新核对待办。禁止仅观察工作列表第一页推断全部变化。每个工作区只保留一条订阅，退出、撤权或切换范围时释放。
+[工作区仓储](../../backend/src/infrastructure/storage/desktop-workspace.ts)仅在链接或提交成功后确定当前公司与待回收、待验收或失败的值班编号。[桌面服务](../../backend/src/bootstrap/desktop-runtime.ts)按安装身份创建一个[待办读取器](../../backend/src/bootstrap/desktop-activity.ts)。宿主每两秒串行查询，页面隐藏不影响查询。读取不启动新服务，不调用模型，不确认收货。重连、切换公司或恢复时建立基线，显示积压数量，不重放历史通知。
+
+读取器对照[工作状态](../../backend/src/modules/employees/application/work-status.ts)的合并列表与员工待办视图。未变时仅核对修订号，变化后用签名游标逐页读取，每页 20 项，每个视图最多 512 页。读完再核对版本。游标失效、超限或混合修订时放弃本批，下次重新核对。连续失败三次显示不可用。每个来源与根单只计一项，依据状态和更新时间去重。同一批以最新变化提醒一次。当前内存缓存只服务当前公司，不持久化通知事件，两个采样点之间已经解决的待办可能不发提醒。
+
+[系统通知设置](../../frontend/modules/office/views/MacHostPanel.tsx)默认关闭。仅用户主动操作时请求权限。系统只接收通用文案和随机编号，编号随当前待办版本失效。点击时先等存档落盘，重新读取待办，并在跳转前确认公司、页面写入权和草稿。员工工作单按根单编号重新读取，值班任务按当前公司的目标编号打开，缺失时只展示工作状态。
 
 系统通知只显示通用提示，如“有一项工作需要你确认”。不携带文件名、客户资料、模型回答、审批参数或密钥。点开后先核对公司、权限和最新版本，再进入对应原单。已撤权、已办结或公司不匹配时不展示旧正文。
 
@@ -28,8 +34,12 @@ Mac 客户端管理常驻、通知、导航和文件选择。只有已获授权�
 
 先在 Apple Silicon 做内部自检，再单独验证 Intel 构建和最低系统版本。外部分发候选使用签名应用和 DMG。按 [Apple 公证要求](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)逐项核对主程序和内置可执行文件的签名、强化运行时、时间戳及公证票据，在干净设备验证安装、首次启动和升级。未取得发布授权时不对外分发。
 
-首版手动升级，先完成 M112 的备份与回读。旧 M62 更新器限定 pkg 和 64 MiB 上限，新包不共用旧更新通道。升级失败时保留旧程序与匹配备份，禁止降低旧版校验要求。
+[工作单附件](../../frontend/modules/employees/views/WorkAttachment.tsx)依照现有文本读取器核对扩展名与容量。草稿不超过 12,000 字，换单或改动草稿后丢弃旧选择。放入草稿会清除原授权。[员工交稿](../../frontend/modules/employees/views/HarnessDesk.tsx)另存前核对当前工作单、更新时间及正文。[任务版本](../../frontend/modules/employees/views/DeliveryReader.tsx)另存当前选中的文本。宿主只接收 Markdown 文件名和不超过 512 KiB 的正文，保存位置由系统面板决定，拒绝路径和非普通目标，原子写入。退出确认覆盖其他公司的工作和未提交草稿。图形自检使用独立临时目录，绕开系统授权和人工选择。
+
+[构建与校验](../../scripts/build-desktop.mjs)可选生成本机 DMG，只从当次已验证的应用创建镜像。构建号 113 沿用工作区版本 0.100.2。强化运行时下仅 Node 需要 JIT 权限。首版手动升级，先完成 M112 的备份与回读。旧 M62 更新器限定 pkg 和 64 MiB 上限，新包不共用旧更新通道。升级失败时保留旧程序与匹配备份，禁止降低旧版校验要求。
 
 ## 异常与验证
+
+[隔离待办](../../tests/desktop-activity.test.mjs)、[受控模型与管道](../../tests/desktop.test.mjs)、[真实 Mac 窗口](../../tests/desktop-mac.test.mjs)与[两版工作区](../../tests/desktop-workspace.test.mjs)分别验证分页、权限变化、窗口隐藏、文件交付、回退和计量。详见[使用说明](../../docs/M113.md)与[分项结果](../../docs/acceptance/M111-M114.md)。
 
 [工作状态测试](../../tests/work-status-desk.test.mjs)、[现有 Mac 测试](../../tests/m62.test.mjs)和[打包输入检查](../../tests/release-inputs.test.mjs)仅提供已有行为基线。依照[体验样本](../../docs/roadmap/M111-M114.md)复验真实通知、拒绝通知、跨公司跳转、重复事件、长时间隐藏、断网、休眠、退出及恢复。记录测试时长、进程数、订阅数、内存回落、重复通知和重复扣账情况。受控模型、获准的真实模型与签名分发分别取证。

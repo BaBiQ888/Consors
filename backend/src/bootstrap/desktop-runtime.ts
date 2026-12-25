@@ -7,6 +7,7 @@ import { DesktopWorkspace } from '../infrastructure/storage/desktop-workspace.ts
 import { requireState, WorkspaceError } from '../infrastructure/storage/desktop-files.ts'
 import { options, services } from './services.ts'
 import { localHandler } from './handler.ts'
+import { DesktopActivity } from './desktop-activity.ts'
 import { DesktopChannel } from './desktop-channel.ts'
 
 // Only the packaged child changes directory. The browser, cloud station and
@@ -14,7 +15,7 @@ import { DesktopChannel } from './desktop-channel.ts'
 export class DesktopRuntime {
   private readonly root = process.cwd()
   private readonly workspace: DesktopWorkspace
-  private live?: { channel: DesktopChannel; close: () => Promise<unknown>; client: string; canSnapshot: () => boolean }
+  private live?: { activity: DesktopActivity; channel: DesktopChannel; close: () => Promise<unknown>; client: string; canSnapshot: () => boolean }
   private busy = false
   private running = 0
 
@@ -25,7 +26,8 @@ export class DesktopRuntime {
   private async start(input: Record<string, unknown>) {
     const { root, ...binding } = this.workspace.link(input)
     if (this.live) {
-      requireState(this.live.client === binding.client)
+      requireState(this.live.client === binding.client && this.workspace.focus)
+      await this.live.activity.baseline(this.workspace.focus)
       return binding
     }
     const station = join(this.root, '.consors')
@@ -40,8 +42,10 @@ export class DesktopRuntime {
       const { duty, cloud, harness } = resources
       const channel = new DesktopChannel(opts.settings,
         localHandler(opts.settings, null, fetch, duty, cloud, harness, connections.request), binding.client)
-      requireState(resources.canSnapshot)
-      this.live = { channel, close: resources.close, client: binding.client, canSnapshot: resources.canSnapshot }
+      requireState(resources.canSnapshot && harness && this.workspace.focus)
+      const activity = new DesktopActivity(binding.client, harness)
+      await activity.baseline(this.workspace.focus)
+      this.live = { activity, channel, close: resources.close, client: binding.client, canSnapshot: resources.canSnapshot }
       return binding
     } catch (error) {
       await resources.close()
@@ -53,6 +57,14 @@ export class DesktopRuntime {
     if (this.busy) throw Error()
     if (kind !== 'workspace') {
       if (!this.live) throw Error()
+      if (kind === 'activity') {
+        const focus = this.workspace.focus
+        const live = this.live
+        requireState(focus)
+        const result = await live.activity.read(focus, input)
+        requireState(this.workspace.focus === focus && this.live === live)
+        return result
+      }
       this.running++
       try { return await this.live.channel.run(kind, id, input) }
       finally { this.running-- }
@@ -64,9 +76,13 @@ export class DesktopRuntime {
         case 'status': return this.workspace.status()
         case 'link': return await this.start(input)
         case 'page': return this.workspace.chunk(input.revision, input.offset)
-        case 'commit':
+        case 'commit': {
           requireState(this.live)
-          return this.workspace.commit(input)
+          const result = this.workspace.commit(input)
+          requireState(this.workspace.focus)
+          await this.live.activity.baseline(this.workspace.focus)
+          return result
+        }
         case 'remove':
           this.workspace.maintain(input)
           return { ok: true }

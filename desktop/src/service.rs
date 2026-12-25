@@ -20,6 +20,7 @@ type Reply = Result<Value, &'static str>;
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
+    Activity,
     Workspace,
     Session,
     Open,
@@ -126,6 +127,20 @@ fn receive(output: impl Read, calls: &Calls, instance: &str) {
     }
     if let Ok(mut active) = calls.lock() {
         active.clear();
+    }
+}
+
+impl Request {
+    pub fn poll() -> Self {
+        Self {
+            kind: Kind::Activity,
+            id: Uuid::new_v4().simple().to_string(),
+            input: serde_json::json!({"op":"poll"}),
+        }
+    }
+
+    pub fn internal(&self) -> bool {
+        self.kind == Kind::Activity && self.input["op"] != "resolve"
     }
 }
 

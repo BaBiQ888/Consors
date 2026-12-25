@@ -32,7 +32,17 @@ function page(raw: unknown) {
   })
   const active = companies.find(c => c.id === data.active)
   requireState(active && new Set(companies.map(c => c.id)).size === companies.length)
-  return { raw, name: active.name, companies: companies.map(c => c.id) }
+  const company: unknown = data.companies.find((c: unknown) => record(c) && c.id === active.id)
+  requireState(record(company) && Array.isArray(company.tasks))
+  const receipts = new Set<string>()
+  if (record(company.duty) && Array.isArray(company.duty.pending))
+    for (const ref of company.duty.pending) if (record(ref) && typeof ref.id === 'string') receipts.add(ref.id)
+  for (const task of company.tasks)
+    if (record(task) && (task.state === 'review' || task.state === 'failed') &&
+        record(task.work) && typeof task.work.attempt === 'string')
+      receipts.add(task.work.attempt)
+  const focus = { company: active.id, receipts }
+  return { raw, name: active.name, companies: companies.map(c => c.id), focus }
 }
 
 function readPage(root: string, binding: Binding) {
@@ -79,6 +89,7 @@ function describe(root: string, slot: string, binding: Binding) {
 // be mistaken for the live office, including after a crash during restore.
 export class DesktopWorkspace {
   private readonly pointer: string
+  focus?: { company: string; receipts: ReadonlySet<string> }
   private transfer?: { revision: string; next: number; data: Buffer }
   constructor(private readonly root: string, private readonly build: string) {
     this.pointer = join(root, 'workspace.json')
@@ -191,7 +202,9 @@ export class DesktopWorkspace {
       }
     }
     const b = this.binding()
-    return { id: b.id, client: b.client, revision: this.current(b).revision, root: this.path(b.slot) }
+    const current = this.current(b)
+    this.focus = current.focus
+    return { id: b.id, client: b.client, revision: current.revision, root: this.path(b.slot) }
   }
 
   initialized() {
@@ -207,7 +220,9 @@ export class DesktopWorkspace {
     this.transfer = undefined
     const b = this.binding()
     requireState(input.id === b.id && input.client === b.client && this.current(b).revision === input.revision, mismatch)
-    return { revision: savePage(this.path(b.slot), b, page(input.raw).raw).revision }
+    const saved = savePage(this.path(b.slot), b, page(input.raw).raw)
+    this.focus = saved.focus
+    return { revision: saved.revision }
   }
 
   private switch(b: Binding, slot: string, upgrade = false) {

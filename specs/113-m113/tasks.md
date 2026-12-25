@@ -14,26 +14,30 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/desktop-activity.test.mjs](../../tests/desktop-activity.test.mjs)
+- [tests/desktop.test.mjs](../../tests/desktop.test.mjs)
+- [tests/desktop-mac.test.mjs](../../tests/desktop-mac.test.mjs)
+- [tests/desktop-workspace.test.mjs](../../tests/desktop-workspace.test.mjs)
 - [tests/work-status-desk.test.mjs](../../tests/work-status-desk.test.mjs)
 - [tests/m62.test.mjs](../../tests/m62.test.mjs)
 - [tests/release-inputs.test.mjs](../../tests/release-inputs.test.mjs)
 
 ## 逐项记录
 
-### A203 关窗与退出 · 待开发
+### A203 关窗与退出 · 部分验证
 
-- [ ] 核对本机行为。已列入[M113 设计](../../specs/113-m113/plan.md)，暂无实现证据
-- [ ] 继续复验。复验关窗、退出、休眠、故障恢复与进程释放
+- [x] 核对本机行为。[图形自检](../../tests/desktop-mac.test.mjs)关窗后经菜单回到原单，退出后独立 Web 仍可用。[受控模型](../../tests/desktop.test.mjs)只计量一次
+- [ ] 继续复验。待复验长时间隐藏、真实休眠、意外退出和未知外部动作
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)
 
-### A204 提醒与文件 · 待开发
+### A204 提醒与文件 · 部分验证
 
-- [ ] 核对本机行为。已列入[M113 设计](../../specs/113-m113/plan.md)，暂无实现证据
-- [ ] 继续复验。实机核对提醒、补料、交付、取消保存与权限变化
+- [x] 核对本机行为。[变化与跳转](../../tests/desktop-activity.test.mjs)核对三页、失效与去重。[应用自检](../../desktop/web/verify.ts)实测菜单、授权草稿和 Markdown 回读
+- [ ] 继续复验。真实系统通知的授权、拒绝和点击，Finder 拖放及保存面板的取消、覆盖仍待实测
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)
 
-### A205 Mac 安装 · 待开发
+### A205 Mac 安装 · 部分验证
 
-- [ ] 核对本机行为。已列入[M113 设计](../../specs/113-m113/plan.md)，暂无实现证据
-- [ ] 继续复验。独立验证依赖许可、架构、签名、公证、安装和恢复
+- [x] 核对本机行为。[本地安装镜像](../../scripts/build-desktop.mjs)与[两版服务原单回读](../../tests/desktop-workspace.test.mjs)在 Apple Silicon 上复验
+- [ ] 继续复验。本机临时签名。待依赖再分发复核、Developer ID、时间戳、公证、Intel 与干净设备安装验收
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)

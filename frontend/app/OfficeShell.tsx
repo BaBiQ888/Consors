@@ -12,6 +12,7 @@ import { TopBar } from './views/TopBar'
 import { VersionDialog } from './views/VersionDialog'
 import { type WorkspaceStore } from '../modules/platform/application/storage'
 import { DailyView, useCompanySurface } from './hooks/useCompanySurface'
+import { useDesktopNavigation } from './hooks/useDesktopNavigation'
 import { useShell } from './hooks/useShell'
 
 // A single company-scoped read feeds the two bells, the overview and the inbox.
@@ -23,6 +24,7 @@ function AttentionProvider({ company, children }: { company: string; children: R
 export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
   const state = useShell(storage)
   const surface = useCompanySurface()
+  const desktopVisit = useDesktopNavigation(state)
   const { hidden, period, notice, workbench, c } = state
   function prepare(draft: WorkTransferDraft) {
     const seed = transferSeed(c, draft)
@@ -50,7 +52,7 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
             {notice}
           </div>
 
-          {workbench && <Operations key={c.id} {...workbench} />}
+          {workbench && <Operations key={c.id + ':' + desktopVisit} {...workbench} />}
           <ActiveDialog {...state} />
           <VersionDialog {...state} />
         </main>

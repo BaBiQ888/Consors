@@ -1,6 +1,9 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod mac;
 mod service;
+mod system;
 use service::{Host, Request};
 use std::{
     fs::{self, File},
@@ -12,6 +15,7 @@ use std::{
     thread,
     time::Duration,
 };
+use system::{desktop_alerts, route, save_markdown};
 use tauri::{
     Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
@@ -21,6 +25,7 @@ struct Desktop {
     _lock: File,
     probe: bool,
     passed: AtomicBool,
+    quitting: AtomicBool,
 }
 
 fn local(url: &tauri::Url) -> bool {
@@ -49,6 +54,9 @@ async fn office(
     request: Request,
 ) -> Result<serde_json::Value, &'static str> {
     trusted(&window)?;
+    if request.internal() {
+        return Err("此操作仅限宿主。");
+    }
     let reply = state
         .host
         .lock()
@@ -66,15 +74,33 @@ async fn desktop_window(
     trusted(&window)?;
     match action.as_str() {
         "ready" => return Ok(state.probe),
-        "hide" => window.hide().map_err(|_| "无法收起窗口。")?,
-        "show" if state.probe => window.show().map_err(|_| "无法显示窗口。")?,
+        "hide" => {
+            #[cfg(target_os = "macos")]
+            if state.probe {
+                system::main_thread(&window, || mac::confirm(false)).await?;
+            } else {
+                window
+                    .run_on_main_thread(|| mac::confirm(false))
+                    .map_err(|_| "无法收起窗口。")?;
+            }
+            #[cfg(not(target_os = "macos"))]
+            window.hide().map_err(|_| "无法收起窗口。")?;
+        }
+        "show" | "settings" | "wake" if state.probe => route(window.app_handle(), &action),
+        #[cfg(target_os = "macos")]
+        "inbox" if state.probe => return system::main_thread(&window, mac::probe).await,
         "passed" if state.probe => {
             if window.is_visible().unwrap_or(true) {
                 return Err("未隐藏窗口。");
             }
             window.show().map_err(|_| "恢复失败。")?;
             state.passed.store(true, Ordering::Release);
-            println!("Consors Desktop: WebGL, service, hidden job and restore OK / import preview and copy OK / backup, restore and identity repair OK");
+            println!("Consors Desktop: WebGL, service, hidden job and restore OK / import preview and copy OK / backup, restore and identity repair OK / menu, pending order and Markdown OK / attachment consent OK");
+            #[cfg(target_os = "macos")]
+            window
+                .run_on_main_thread(|| mac::confirm(true))
+                .map_err(|_| "退出失败。")?;
+            #[cfg(not(target_os = "macos"))]
             window.app_handle().exit(0);
         }
         "failed" if state.probe => window.app_handle().exit(1),
@@ -96,7 +122,12 @@ fn resources() -> std::io::Result<PathBuf> {
 fn main() {
     let probe = std::env::args().nth(1).as_deref() == Some("--self-test");
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![office, desktop_window])
+        .invoke_handler(tauri::generate_handler![
+            office,
+            desktop_window,
+            save_markdown,
+            desktop_alerts
+        ])
         .setup(move |app| {
             let data = if probe {
                 std::env::temp_dir().join(format!("consors-check-{}", uuid::Uuid::new_v4()))
@@ -126,6 +157,7 @@ fn main() {
                 _lock: lock,
                 probe,
                 passed: AtomicBool::new(false),
+                quitting: AtomicBool::new(false),
             });
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -147,22 +179,17 @@ fn main() {
                     handle.exit(1);
                 });
             }
-            let handle = app.handle().clone();
-            thread::spawn(move || loop {
-                thread::sleep(Duration::from_secs(1));
-                let state = handle.state::<Desktop>();
-                if state.host.lock().is_ok_and(|mut host| host.disconnected()) {
-                    let _ = window.eval("window.dispatchEvent(new Event('consors-disconnected'))");
-                }
-            });
+            #[cfg(target_os = "macos")]
+            mac::install(app)?;
+            system::monitor(app.handle().clone(), window);
             Ok(())
         })
-        .on_window_event(|window, event| {
+        .on_window_event(|_window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 #[cfg(target_os = "macos")]
                 {
                     api.prevent_close();
-                    let _ = window.hide();
+                    mac::confirm(false);
                 }
             }
         })
@@ -170,14 +197,18 @@ fn main() {
         .expect("无法打开 Consors 桌面工作台。");
     app.run(|handle, event| match event {
         #[cfg(target_os = "macos")]
-        RunEvent::Reopen { .. } => {
-            if let Some(window) = handle.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
+        RunEvent::Reopen { .. } => route(handle, "show"),
+        #[cfg(target_os = "macos")]
+        RunEvent::ExitRequested { api, .. } => {
+            let state = handle.state::<Desktop>();
+            if !state.probe && !state.quitting.load(Ordering::Acquire) {
+                api.prevent_exit();
+                mac::confirm(true);
             }
         }
         RunEvent::Exit => {
             let state = handle.state::<Desktop>();
+            state.quitting.store(true, Ordering::Release);
             if let Ok(mut host) = state.host.lock() {
                 host.stop();
                 if state.probe {

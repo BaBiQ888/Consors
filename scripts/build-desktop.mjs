@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, link, symlink, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { icon62 } from './build-mac.mjs'
@@ -24,12 +25,16 @@ if (sha(await readFile(process.execPath)) !== '9e759d34d97af8a71b75854d20af29779
     sha(nodeLicense) !== '537308465103a306d0e3eecf42632b4ff1b48aaaec044e9fc10a78c81fd00b34')
   throw Error('内置运行时或许可与核对版本不一致。')
 const args = process.argv.slice(2)
+const withImage = args.at(-1) === '--dmg'
+if (withImage) args.pop()
 if (args.length && (args.length !== 2 || args[0] !== '--out' || !args[1]?.endsWith('.app')))
   throw Error('请使用 --out 指定新的 .app 路径。')
 const dest = resolve(args[1] || 'dist/Consors Desktop.app')
+const image = dest.slice(0, -4) + '.dmg'
 async function absent() {
-  if (await lstat(dest).catch(error => { if (error.code !== 'ENOENT') throw error }))
-    throw Error('已有应用，请使用 --out 指定新路径。')
+  for (const file of withImage ? [dest, image] : [dest])
+    if (await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error }))
+      throw Error('应用或安装镜像已存在，请使用 --out 指定新路径。')
 }
 
 async function notices() {
@@ -98,7 +103,17 @@ try {
   }
   await writeFile(join(desktop, 'icons/icon.png'), icon62(true))
   run(process.execPath, ['scripts/build-frontend.mjs', '--desktop'])
-  run('cargo', ['build', '--locked', '--jobs', '2'], desktop)
+  // Debug assertions in dependencies can embed the builder's home and
+  // registry paths even after the executable's debug symbols are stripped.
+  const flags = process.env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f') ??
+    (process.env.RUSTFLAGS || '').split(/\s+/).filter(Boolean)
+  const sysroot = execFileSync('rustc', ['--print', 'sysroot'], { cwd: desktop, encoding: 'utf8' }).trim()
+  for (const [path, label] of [[homedir(), 'home'], [root, 'source'], [sysroot, 'rust'],
+    [process.env.CARGO_HOME || join(homedir(), '.cargo'), 'cargo']])
+    flags.push('--remap-path-prefix=' + resolve(path) + '=/' + label)
+  execFileSync('cargo', ['build', '--locked', '--jobs', '2'], {
+    cwd: desktop, stdio: 'inherit', env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') },
+  })
   await runtimeFiles(join(assets, 'runtime'), outputs)
   await cp(join(desktop, 'target/debug/consors-desktop'), join(bin, 'Consors'))
   await cp(process.execPath, join(bin, 'node'))
@@ -110,17 +125,46 @@ try {
     CFBundleName: 'Consors Desktop', CFBundleDisplayName: 'Consors Desktop',
     CFBundleExecutable: 'Consors', CFBundleIdentifier: 'com.consors.office.desktop',
     CFBundlePackageType: 'APPL', CFBundleIconFile: 'Office.icns',
-    CFBundleShortVersionString: metadata.version, CFBundleVersion: metadata.version,
+    CFBundleShortVersionString: metadata.version, CFBundleVersion: '113',
     LSMinimumSystemVersion: '13.0', CFBundleDevelopmentRegion: 'zh_CN',
   }
   await writeFile(join(app, 'Contents/Info.plist'), '<plist version="1.0"><dict>' +
     Object.entries(plist).map(([k, v]) => '<key>' + k + '</key><string>' + v + '</string>').join('') +
     '<key>NSHighResolutionCapable</key><true/></dict></plist>')
-  for (const item of [join(bin, 'node'), app])
-    run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', item])
+  run('/usr/bin/plutil', ['-lint', join(app, 'Contents/Info.plist')])
+  // V8 requires MAP_JIT. Keep that entitlement off the shell, and drop
+  // debugger access and library overrides from the development runtime.
+  const jit = join(stage, 'node.plist')
+  await writeFile(jit, '<plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>')
+  const sign = ['--force', '--sign', '-', '--timestamp=none', '--options', 'runtime']
+  run('/usr/bin/codesign', [...sign, '--entitlements', jit, join(bin, 'node')])
+  run('/usr/bin/codesign', [...sign, app])
+  run('/usr/bin/codesign', ['--verify', '--strict', join(bin, 'node')])
+  run(join(bin, 'node'), ['-e', 'if (process.version !== "v24.10.0") process.exit(1)'])
   run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app])
+  const dmg = join(stage, 'Consors.dmg')
+  if (withImage) {
+    const folder = join(stage, 'Install')
+    await mkdir(folder)
+    await cp(app, join(folder, 'Consors Desktop M113.app'), { recursive: true })
+    await symlink('/Applications', join(folder, 'Applications'))
+    await writeFile(join(folder, '安装与升级.txt'), [
+      'Consors Desktop · M113 · Apple Silicon 本机试用版',
+      '如已使用旧版，请先备份工作区并完全退出。保留旧应用与备份。',
+      '将 Consors Desktop M113 拖入 Applications，推出磁盘镜像，再从应用程序打开。',
+      '关闭窗口后，已接单的工作可能继续计费。从楼宇图标返回或按 ⌘Q 完全退出。',
+      '此包仅作本机验证，使用临时签名，未经 Apple 公证。请保留系统安全设置。',
+    ].join('\n') + '\n')
+    run('/usr/bin/hdiutil', ['create', '-volname', 'Consors Desktop', '-srcfolder', folder,
+      '-fs', 'HFS+', '-format', 'UDZO', dmg])
+    run('/usr/bin/hdiutil', ['verify', dmg])
+  }
   await absent()
   await rename(app, dest)
+  if (withImage) {
+    await link(dmg, image)
+    console.log('SHA-256', sha(await readFile(image)))
+  }
   console.log('Consors Desktop · 本机临时签名 · ' + dest)
 } finally {
   await rm(stage, { recursive: true, force: true })

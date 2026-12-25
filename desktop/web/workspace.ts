@@ -164,6 +164,12 @@ export async function connect(current: Status, fail: (message: string) => void):
     workspace: archive,
     identity: () => archive.identity(),
     hide: client.hide,
+    alerts: client.alerts,
+    saveMarkdown: client.saveMarkdown,
+    async resolve(company, token) {
+      await archive.flush()
+      return client.resolve(company, token)
+    },
     async request(path, body, revision, signal) {
       await archive.flush()
       return client.request(path, body, revision, signal)

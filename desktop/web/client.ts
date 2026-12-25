@@ -23,7 +23,7 @@ export async function workspace<T>(input: object): Promise<T> {
   return result
 }
 
-export const action = (action: 'ready' | 'hide' | 'show' | 'passed' | 'failed') =>
+export const action = (action: 'ready' | 'hide' | 'show' | 'settings' | 'wake' | 'inbox' | 'passed' | 'failed') =>
   call<boolean>('desktop_window', { action })
 
 export const session = () => call<PublicSession>('office', {
@@ -32,6 +32,30 @@ export const session = () => call<PublicSession>('office', {
 
 export const client: DesktopTransport = {
   async hide() { await action('hide') },
+  alerts: (change = false) => call('desktop_alerts', { change }),
+  resolve: (company, token) => call('office', {
+    request: { kind: 'activity', id: id(), input: { op: 'resolve', company, token } },
+  }),
+  async saveMarkdown(name, body) {
+    const report = (text: string) => {
+      document.querySelector('.desktop-receipt')?.remove()
+      const note = document.createElement('div')
+      note.className = 'desktop-receipt'
+      note.setAttribute('role', 'status')
+      note.textContent = text
+      const parent = document.querySelector('dialog[open]') ?? document.body
+      parent.append(note)
+      window.setTimeout(() => note.remove(), 4000)
+    }
+    try {
+      const saved = await call<boolean>('save_markdown', { name: name.replace(/^\.+/, ''), body })
+      report(saved ? '已保存 Markdown 副本。' : '已取消保存，原稿未变。')
+      return saved
+    } catch {
+      report('未能保存副本。请检查文件名、权限及剩余空间。')
+      throw Error('保存失败。')
+    }
+  },
   async request(path, body, revision, signal) {
     signal?.throwIfAborted()
     const key = id()

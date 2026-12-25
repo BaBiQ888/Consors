@@ -1,4 +1,4 @@
-import { desktopClient } from '../../../infrastructure/transport/desktop'
+import { desktopClient, type AlertState, type DesktopClient } from '../../../infrastructure/transport/desktop'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ChevronRight, Monitor, Server, ShieldCheck } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
@@ -12,6 +12,75 @@ function localBridge(): Bridge | undefined {
   const host = window as Window & { webkit?: { messageHandlers?: { consors?: Bridge } } }
   const bridge = host.webkit?.messageHandlers?.consors
   return typeof bridge?.postMessage === 'function' ? bridge : undefined
+}
+
+function DesktopPanel({ client, version }: { client: DesktopClient; version?: string }) {
+  const [alerts, setAlerts] = useState<AlertState>()
+  const [error, warn] = useState('')
+  const sequence = useRef(0)
+  async function refresh(change = false) {
+    const turn = ++sequence.current
+    try {
+      const value = await client.alerts(change)
+      if (turn === sequence.current) {
+        setAlerts(value)
+        warn('')
+      }
+    } catch {
+      if (turn === sequence.current) warn('无法读取通知权限。菜单栏待办仍可使用。')
+    }
+  }
+  useEffect(() => {
+    const onStatus = (event: Event) => {
+      if (event.type === 'focus' || (event as CustomEvent).detail === 'preferences') void refresh()
+    }
+    void refresh()
+    window.addEventListener('consors-desktop', onStatus)
+    window.addEventListener('focus', onStatus)
+    return () => {
+      sequence.current++
+      window.removeEventListener('consors-desktop', onStatus)
+      window.removeEventListener('focus', onStatus)
+    }
+  }, [client])
+  const on = alerts === 'on'
+  return (
+    <div className="m62 ws-stack">
+      <section className="ws-card ws-stack">
+        <div className="m62-title">
+          <Monitor size={22} aria-hidden="true" />
+          <h3>Consors 桌面版</h3>
+          <span className="ws-kicker">v{version}</span>
+        </div>
+        <p>关窗后，从菜单栏的楼宇图标查看当前公司的待办和运行数量，或从程序坞返回办公室。</p>
+        <p className="ws-muted">Mac 保持唤醒时，已接单的工作可能继续计费。草稿和审批需要你亲自处理。完全退出会停止本应用的服务。</p>
+        <div className="ws-row">
+          <button className="ws-btn" onClick={() => void client.hide().catch(() => warn('无法收起窗口。'))}>
+            收起到菜单栏
+          </button>
+        </div>
+      </section>
+      <div className="m62-grid">
+        <section className="ws-card ws-stack">
+          <h4><Bell size={17} aria-hidden="true" />系统通知</h4>
+          <p role="status">{!alerts ? '正在核对权限…' : alerts === 'asking' ? '等待系统确认…'
+            : alerts === 'denied' || alerts === 'error' ? '系统通知不可用。请在系统设置的通知中核对 Consors 权限。'
+            : on ? '已开启。点击通知回到原单。' : alerts === 'unsupported' ? '当前系统暂不支持通知。' : '已关闭。菜单栏和应用内仍保留待办。'}</p>
+          <p className="ws-muted">求助、审批和交稿等变化只发送通用提醒，隐藏公司、员工、文件名和正文。</p>
+          <div className="ws-row">
+            <button className="ws-btn" disabled={!alerts || alerts === 'asking' || alerts === 'unsupported'}
+              onClick={() => void refresh(true)}>{on ? '关闭系统通知' : '开启系统通知…'}</button>
+          </div>
+        </section>
+        <section className="ws-card ws-stack">
+          <h4><ShieldCheck size={17} aria-hidden="true" />手动升级</h4>
+          <p>在「我的公司」中创建并核对工作区备份，完全退出后再安装新版本。</p>
+          <p className="ws-muted">请保留原应用与备份。本机试用版不会自动下载或替换应用。</p>
+        </section>
+      </div>
+      {error && <p className="ws-alert" role="alert">{error}</p>}
+    </div>
+  )
 }
 
 export default function M62Panel({ navigate }: ModuleProps) {
@@ -70,16 +139,7 @@ export default function M62Panel({ navigate }: ModuleProps) {
     }
   }, [])
 
-  if (desktopClient) return (
-    <section className="m62 ws-card ws-stack">
-      <h3>Consors 桌面版 · v{version}</h3>
-      <p>本机服务已随应用启动。关闭窗口后，已接单的后台工作仍可继续。点程序坞图标可返回，完全退出会停止服务。</p>
-      <button className="ws-btn" onClick={() => void desktopClient?.hide().catch(() => warn('无法收起窗口。'))}>
-        收起窗口
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </section>
-  )
+  if (desktopClient) return <DesktopPanel client={desktopClient} version={version} />
   return (
     <div className="m62 ws-stack">
       <section className="ws-card ws-stack">

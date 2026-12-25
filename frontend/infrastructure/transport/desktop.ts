@@ -15,7 +15,14 @@ export interface DesktopWorkspace {
   list(): Promise<RecoverySet[]>
   maintain(op: 'backup' | 'restore' | 'remove', slot?: string): Promise<void>
 }
+export type AlertState = 'off' | 'on' | 'asking' | 'denied' | 'error' | 'unsupported'
+export type Destination = { source: 'expired' } | {
+  source: 'harness' | 'duty'; root: string; state: string; target?: string
+}
 export interface DesktopTransport {
+  alerts(change?: boolean): Promise<AlertState>
+  resolve(company: string, token: string): Promise<Destination>
+  saveMarkdown(name: string, body: string): Promise<boolean>
   request(path: string, body: string, revision: string, signal?: AbortSignal): Promise<Response>
   hide(): Promise<void>
 }

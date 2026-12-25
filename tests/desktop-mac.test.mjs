@@ -63,6 +63,8 @@ test('M111 Mac 图形自检与独立网页同时运行，关闭桌面不影响�
   assert.match(result, /WebGL, service, hidden job and restore OK/)
   assert.match(result, /import preview and copy OK/)
   assert.match(result, /backup, restore and identity repair OK/)
+  assert.match(result, /menu, pending order and Markdown OK/)
+  assert.match(result, /attachment consent OK/)
   assert.equal(await page(), token)
   t.diagnostic('Web ' + web + ' / API ' + backend + ' · ' + result.trim())
 })

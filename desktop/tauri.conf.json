@@ -6,7 +6,7 @@
     "windows": [],
     "withGlobalTauri": true,
     "security": {
-      "capabilities": [{ "identifier": "office", "windows": ["main"], "permissions": ["allow-office", "allow-desktop-window"] }],
+      "capabilities": [{ "identifier": "office", "windows": ["main"], "permissions": ["allow-office", "allow-desktop-window", "allow-desktop-alerts", "allow-save-markdown"] }],
       "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; worker-src blob:"
     }
   },

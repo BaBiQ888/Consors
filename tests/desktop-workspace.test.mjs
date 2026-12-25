@@ -29,9 +29,9 @@ async function fixture(t) {
   return { root, save, raw }
 }
 
-async function launch(t, cwd, executable = resolve('backend/dist/bootstrap/desktop.js')) {
+async function launch(t, cwd, executable = resolve('backend/dist/bootstrap/desktop.js'), node = process.execPath) {
   const instance = key()
-  const child = spawn(process.execPath, [executable], { cwd, env: { CONSORS_DESKTOP_INSTANCE: instance } })
+  const child = spawn(node, [executable], { cwd, env: { CONSORS_DESKTOP_INSTANCE: instance } })
   const exit = once(child, 'exit')
   t.after(() => { if (child.exitCode === null) child.kill() })
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
@@ -269,4 +269,58 @@ test('M112 当前数据库已损坏时能恢复完整副本，并保留故障现
   const restarted = await launch(t, root)
   await restarted.link(raw, bound)
   await restarted.stop()
+})
+
+test('M113 从 M112 内置服务接回交稿，切换公司使旧提醒失效，回退后按原编号读取', {
+  skip: !process.env.CONSORS_PREVIOUS_APP || !process.env.CONSORS_TEST_APP, timeout: 30000,
+}, async t => {
+  const { root, save, raw } = await fixture(t)
+  const [a, b] = save.companies
+  const open = path => launch(t, root, join(resolve(path), 'Contents/Resources/runtime/backend/dist/bootstrap/desktop.js'),
+    join(resolve(path), 'Contents/MacOS/node'))
+  const older = await open(process.env.CONSORS_PREVIOUS_APP)
+  const binding = await older.link(raw)
+  const order = { op: 'submit', approved: true, owner: 'lin', engine: 'local', id: 'original',
+    employees: [{ id: 'lin', name: '林夏', role: '主编', profile: { model: '', system: '', tools: ['draft_markdown', 'build_brief'] } }],
+    goal: '核对名额', source: '开放日确认名额为 28 人。', grants: [], limit: 6 }
+  const wait = async (service, id) => {
+    for (let i = 0; i < 100; i++) {
+      const { tasks } = await service.post(a.id, { op: 'read' }, api.harness)
+      const task = tasks.find(row => row.id === id)
+      if (task?.phase === 'done') return task
+      await pause(20)
+    }
+    assert.fail('未收到本地交付')
+  }
+  await older.post(a.id, order, api.harness)
+  const draft = await wait(older, 'original')
+  assert.deepEqual(await older.ws('backup', binding), { ok: true })
+  await older.stop()
+
+  const next = await open(process.env.CONSORS_TEST_APP)
+  const linked = await next.link(raw, binding)
+  const versions = await next.ws('status')
+  assert.equal(versions.sets.length, 1)
+  assert.deepEqual(await next.send('activity', { op: 'poll' }), { count: 1, running: 0, notice: null })
+  assert.equal((await wait(next, 'original')).deliveryVersion, draft.deliveryVersion)
+  await next.post(a.id, { ...order, id: 'another' }, api.harness)
+  await wait(next, 'another')
+  const { count, notice } = await next.send('activity', { op: 'poll' })
+  assert.equal(count, 2)
+  const click = () => next.send('activity', { op: 'resolve', token: notice, company: a.id })
+  assert.equal((await click()).root, 'another')
+  const switched = await next.ws('commit', { ...linked, raw: JSON.stringify({ ...save, active: b.id }) })
+  assert.ok(switched.revision)
+  const back = await next.ws('commit', { ...linked, revision: switched.revision, raw })
+  assert.ok(back.revision)
+  assert.deepEqual(await click(), { source: 'expired' })
+  assert.deepEqual(await next.ws('restore', { id: linked.id, slot: versions.sets[0].slot }), { ok: true })
+  await next.stop()
+
+  const rollback = await open(process.env.CONSORS_PREVIOUS_APP)
+  await rollback.link(raw, binding)
+  const board = await rollback.post(a.id, { op: 'read' }, api.harness)
+  assert.deepEqual(board.tasks.map(row => row.id), ['original'])
+  assert.equal(board.tasks[0].deliveryVersion, draft.deliveryVersion)
+  await rollback.stop()
 })

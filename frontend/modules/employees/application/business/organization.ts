@@ -79,7 +79,7 @@ function command(op: Exclude<Command, 'status'>, description: string) {
       return approval(['收起桌面窗口', '已接单的后台工作仍可继续。'], async active => {
         active.throwIfAborted()
         await client.hide()
-        return '已收起桌面窗口。'
+        return '已请求收起窗口，请核对系统提示。'
       })
     }
     const channel = bridge()
@@ -101,7 +101,7 @@ function command(op: Exclude<Command, 'status'>, description: string) {
 const mac: BusinessModule = {
   id: 62, name: 'Mac 客户端', actions: {
     status: action('核对运行环境和 Mac 逐次核准支持。仅离线主窗口可读取通知和更新源状态', '', async ({ signal }) => {
-      if (desktopClient) return { observation: { native: true, service: true, hide: true, notifications: false, updates: false } }
+      if (desktopClient) return { observation: { native: true, service: true, hide: true, notifications: await desktopClient.alerts() === 'on', updates: false } }
       const channel = bridge()
       return { observation: channel ? { native: true, ...await invoke(channel, 'status', signal) }
         : { native: false, macReview: !!station(), service: typeof document !== 'undefined' && !!document.querySelector('meta[name=consors-duty]') } }

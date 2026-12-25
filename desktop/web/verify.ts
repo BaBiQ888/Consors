@@ -1,4 +1,5 @@
 // Only the native --self-test process enables this isolated local extraction.
+import { callHarness } from '../../frontend/infrastructure/transport/employees'
 import { post } from '../../frontend/infrastructure/transport/http'
 import { action } from './client'
 import { repair, status } from './workspace'
@@ -7,6 +8,33 @@ import { prepareSnapshot } from '../../frontend/modules/platform/application/clo
 import { identity } from '../../frontend/infrastructure/transport/client'
 import { storeKey } from '../../shared/domain/office/model'
 import { readWorkspace } from '../../frontend/modules/platform/application/storage'
+
+async function verifyAttachment() {
+  await action('settings')
+  const select = () => document.querySelector<HTMLSelectElement>('select[aria-label="切换经营模块"]')
+  for (let i = 0; i < 50 && !select(); i++) await pause()
+  const menu = select()
+  if (!menu || menu.value !== '62') throw Error('无法从桌面设置返回工作台。')
+  menu.value = '71'
+  menu.dispatchEvent(new Event('change', { bubbles: true }))
+  await pause()
+  const picker = document.querySelector<HTMLInputElement>('input[aria-label="选择本单资料"]')
+  const target = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="授权资料"]')
+  if (!picker || !target) throw Error('无法选择资料。')
+  const material = '最终确认名额为 28 人。'
+  const files = new DataTransfer()
+  files.items.add(new File([material], '最终确认.md', { type: 'text/markdown' }))
+  picker.files = files.files
+  picker.dispatchEvent(new Event('change', { bubbles: true }))
+  const button = () => Array.from(document.querySelectorAll('button')).find(b => b.textContent === '放入本单草稿')
+  for (let i = 0; i < 50 && !button(); i++) await pause()
+  if (!button() || target.value || !picker.closest('.hr-capability')?.textContent?.includes('最终确认.md'))
+    throw Error('选中文件时不应自动授权。')
+  button()!.click()
+  await pause()
+  if (target.value !== material || document.querySelector<HTMLInputElement>('input[aria-label="授权本工作单"]')?.checked !== false)
+    throw Error('资料草稿与授权应分开。')
+}
 
 async function pauseReload(): Promise<never> {
   await new Promise(resolve => setTimeout(resolve, 10000))
@@ -41,6 +69,7 @@ export async function verifyOffice() {
       if (!refused) throw Error('身份缺失时不应继续写入。')
       await repair(await status())
     } else if (stage === 'repair' && sets.length === 2) {
+      await verifyAttachment()
       await action('hide')
       return
     } else throw Error('工作区备份未就绪。')
@@ -71,6 +100,14 @@ export async function verifyOffice() {
     if (!response.ok) throw Error('服务自检失败。')
     return response.json()
   }
+  if (await desktopClient!.alerts() !== 'off') throw Error('自检不允许系统通知。')
+  await desktopClient!.resolve(company, 'latest')
+  await callHarness(company, {
+    op: 'submit', id: 'review', approved: true, owner: 'lin', engine: 'local',
+    goal: '请核对人数。', source: '书店开放日最终确认名额为 28 人。', grants: [], limit: 6,
+    employees: [{ id: 'lin', name: '林夏', role: '主编',
+      profile: { model: '', system: '', tools: ['draft_markdown', 'build_brief'] } }],
+  })
   const queued = await request({ action: 'submit', ticket: {
     id: 'one', kind: 'private', engine: 'extract', name: '本地摘录',
     target, role: '秘书', prompt: '整理主要信息',
@@ -84,7 +121,23 @@ export async function verifyOffice() {
     const { jobs } = await request({ action: 'sync', pending: ['one'] })
     if (jobs.length === 1 && jobs[0].status === 'done' && jobs[0].result.output.body.includes('二十八人')) {
       sessionStorage.setItem(stageKey, 'backup|' + company + '|' + identity())
-      await action('show')
+      await action('wake')
+      let opened = false
+      for (let i = 0; i < 50 && !opened; i++) {
+        await pause()
+        opened = await action('inbox')
+      }
+      if (!opened) throw Error('后台待办未到达菜单。')
+      const selected = () => document.querySelector<HTMLSelectElement>('select[aria-label="选择后台工作单"]')
+      for (let i = 0; i < 50 && selected()?.value !== 'review'; i++) await pause()
+      if (selected()?.value !== 'review') throw Error('未返回原单。')
+      const save = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes('另存 Markdown'))
+      if (!save) throw Error('未找到另存入口。')
+      save.click()
+      for (let i = 0; i < 50 && !find('.desktop-receipt'); i++) await pause()
+      if (!find('.desktop-receipt')?.textContent?.includes('已保存')) throw Error('写入失败。')
+      const after = await desktopClient!.resolve(company, 'latest')
+      if (after.source !== 'harness' || after.root !== 'review') throw Error('保存不应签收。')
       await archive.maintain('backup')
       return pauseReload()
     }

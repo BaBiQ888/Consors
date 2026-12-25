@@ -1,3 +1,4 @@
+import { desktopClient } from '../../../infrastructure/transport/desktop'
 import { compareLines } from '../../../../shared/domain/projects/diff'
 import { versionsOf, type FileEdit } from '../../../../shared/domain/projects/fileVersions'
 import { useState } from 'react'
@@ -7,6 +8,10 @@ import { fileName } from '../../../../shared/domain/platform/work'
 
 export function download(t: Pick<Task, 'title' | 'work'>, body = t.work?.body) {
   if (!body) return
+  if (desktopClient) {
+    void desktopClient.saveMarkdown(fileName(t.title), body).catch(() => {})
+    return
+  }
   const a = document.createElement('a')
   const url = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }))
   a.href = url
@@ -111,7 +116,7 @@ export function Reader({ task, save, owner, project }: {
       <div className="pair">
         <button className="secondary" disabled={!body.trim()} onClick={() => download(task, body)}>
           <Download />
-          下载 Markdown
+          {desktopClient ? '另存 Markdown…' : '下载 Markdown'}
         </button>
         {editable && (
           <button className="primary" disabled={!body.trim() || (body === row.body && (task.state === 'done' || !!note))} onClick={() => submit('save')}>

@@ -1,3 +1,5 @@
+import { desktopClient } from '../../../infrastructure/transport/desktop'
+import { WorkAttachment } from './WorkAttachment'
 import { Intervention } from './Intervention'
 import { invalidateWork } from '../hooks/useWorkStatus'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -289,6 +291,7 @@ function ReviewProgress({
 }
 
 function History({
+  company,
   root,
   state,
   group,
@@ -299,6 +302,7 @@ function History({
   share,
   children,
 }: {
+  company: string
   root: Job68
   state: Job68
   group: Job68[]
@@ -310,6 +314,32 @@ function History({
   children: ReactNode
 }) {
   const [ask, confirm] = useState('')
+  const [saving, changeSaving] = useState(false)
+  const [fileError, warnFile] = useState('')
+  const check = useRef<AbortController | null>(null)
+  useEffect(() => () => check.current?.abort(), [])
+  async function saveDelivery() {
+    if (!desktopClient) return saveText(root)
+    if (check.current) return
+    const controller = new AbortController()
+    check.current = controller
+    changeSaving(true)
+    warnFile('')
+    try {
+      const fresh: Board68 = await callHarness(company, { op: 'read' }, controller.signal)
+      controller.signal.throwIfAborted()
+      const job = fresh.tasks.find(row => row.id === root.id && row.root === root.id)
+      if (!job || job.phase !== 'done' || job.updated !== root.updated ||
+          job.deliveryVersion !== root.deliveryVersion || job.result !== root.result)
+        throw Error()
+      await desktopClient.saveMarkdown('Consors-' + job.id + '.md', job.result)
+    } catch {
+      if (!controller.signal.aborted) warnFile('无法核对或保存此版交稿，请刷新后再试。')
+    } finally {
+      check.current = null
+      changeSaving(false)
+    }
+  }
   const rows = useMemo(() => timeline70(group), [group])
   const toolName = (name: string) =>
     toolLabels[name] || root.tools?.find((g) => g.tool === name)?.name || name
@@ -397,9 +427,10 @@ function History({
         <div className="ws-row">
           {root.phase === 'done' && (
             <>
-              <button className="ws-primary" onClick={() => saveText(root)}>
+              {fileError && <span role="alert">{fileError}</span>}
+              <button className="ws-primary" disabled={saving} onClick={saveDelivery}>
                 <Download size={15} />
-                下载 Markdown
+                {desktopClient ? '另存 Markdown…' : '下载 Markdown'}
               </button>
               <button
                 className="ws-btn"
@@ -1184,6 +1215,8 @@ export function HarnessDesk({
             placeholder="描述需要交付的结果"
           />
         </label>
+        {desktopClient && <WorkAttachment key={id} people={team.map(names)} disabled={busy}
+          replace={!!source} insert={text => { setSource(text); edit() }} />}
         <label className="ws-field">
           授权资料
           <textarea
@@ -1489,6 +1522,7 @@ export function HarnessDesk({
               </div>
               <History
                 key={selected.id}
+                company={c.id}
                 root={selected}
                 state={waiting.byRoot.get(selected.id) ?? selected}
                 group={selectedGroup}
