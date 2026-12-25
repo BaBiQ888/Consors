@@ -1,3 +1,6 @@
+import { pivot, position } from './amenities'
+import { amenities, bounds, type Fixture } from '../../../../shared/domain/office/floor'
+import type { Layout } from '../../../../shared/domain/office/layout'
 import { loungeSeat, bookcase } from './layoutArt'
 import type { Visit } from '../../../../shared/domain/office/rooms'
 import type { Period } from './studio'
@@ -172,14 +175,30 @@ function kitchenette(a: T.Group) {
       0.014,
     ).rotation.z = 0.2 * (i - 1)
 }
-export function architecture(period: Period = 'day', theme?: { floor: string; wall: string }) {
+export function architecture(
+  period: Period = 'day',
+  theme?: { floor: string; wall: string },
+  layout?: Layout,
+) {
   const planks = theme
     ? [-0.035, 0, 0.018, -0.02, 0.01].map(
         (l) => '#' + new T.Color(theme.floor).offsetHSL(0, 0, l).getHexString(),
       )
     : ['#efc591', '#f5d1a0', '#f7d5a8', '#f1c996', '#f5ce9d']
-  const g = new T.Group()
-  const glow = new T.Group()
+  const shell = new T.Group(),
+    windows = new T.Group()
+  const b = bounds(layout)
+  const units = new Map<Fixture, { body: T.Group; light: T.Group }>()
+  function section(f: Fixture) {
+    let unit = units.get(f)
+    if (!unit) {
+      unit = { body: new T.Group(), light: new T.Group() }
+      units.set(f, unit)
+    }
+    return unit
+  }
+  let g = shell,
+    glow = windows
   const night = period === 'night',
     sunset = period === 'sunset'
   const sky = night ? '#354c84' : sunset ? '#fba374' : '#9fd6ee'
@@ -188,32 +207,35 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
     : sunset
       ? ['#866b88', '#a78292', '#be8891']
       : ['#77b0c4', '#83becd', '#94cad1']
-  box(g, '#bb8056', 3, -0.33, 0, 20.22, 0.61, 11.22, 0.24)
-  box(g, '#f2c991', 3, -0.155, 0, 20.19, 0.29, 11.19, 0.11)
-  for (let i = 0; i < 22; i++) {
-    let start = -7
-    for (let j = 0; start < 12.99; j++) {
-      const w = Math.min(13 - start, j === 0 ? 1.38 + ((i * 1.71) % 2.44) : 3.45)
-      box(
-        g,
-        planks[(i * 7 + 3 * j) % 5],
-        start + w / 2,
-        -0.018,
-        -5.25 + i * 0.5,
-        w - 0.012,
-        0.042,
-        0.489,
-      )
-      start += w
+  function floor(x: number, z: number, w: number, d: number) {
+    box(g, '#bb8056', x + w / 2, -0.33, z + d / 2, w + 0.22, 0.61, d + 0.22, 0.24)
+    box(g, '#f2c991', x + w / 2, -0.155, z + d / 2, w + 0.19, 0.29, d + 0.19, 0.11)
+    for (let i = 0; i < d * 2; i++) {
+      let start = x
+      for (let j = 0; start < x + w - 0.01; j++) {
+        const len = Math.min(x + w - start, j === 0 ? 1.38 + ((i * 1.71) % 2.44) : 3.45)
+        box(
+          g,
+          planks[(i * 7 + 3 * j) % 5],
+          start + len / 2,
+          -0.018,
+          z + 0.25 + i * 0.5,
+          len - 0.012,
+          0.042,
+          0.489,
+        )
+        start += len
+      }
     }
   }
-  // Two cutaway walls. Sky, nearby buildings and clouds are miniature window inlays.
-  box(g, theme?.wall ?? '#b7cbb8', 0, 1.86, -5.54, 14.25, 3.76, 0.21, 0.064)
-  box(g, theme?.wall ?? '#ede1c8', -7.04, 1.86, 0, 0.21, 3.76, 11.12, 0.064)
-  box(g, '#fdf2db', -7.04, 3.773, 0, 0.26, 0.098, 11.18, 0.04)
-  box(g, '#dfebd6', 0, 3.773, -5.54, 14.31, 0.098, 0.28, 0.04)
-  box(g, wood, 0, 0.12, -5.39, 14, 0.18, 0.13)
-  box(g, wood, -6.89, 0.12, 0, 0.15, 0.18, 11)
+  floor(b.left, b.top, b.width, b.depth)
+  floor(b.right, -5.5, 6, 11)
+  box(g, theme?.wall ?? '#b7cbb8', b.x, 1.86, b.top - 0.04, b.width + 0.25, 3.76, 0.21, 0.064)
+  box(g, theme?.wall ?? '#ede1c8', b.left - 0.04, 1.86, b.z, 0.21, 3.76, b.depth + 0.12, 0.064)
+  box(g, '#fdf2db', b.left - 0.04, 3.773, b.z, 0.26, 0.098, b.depth + 0.18, 0.04)
+  box(g, '#dfebd6', b.x, 3.773, b.top - 0.04, b.width + 0.31, 0.098, 0.28, 0.04)
+  box(g, wood, b.x, 0.12, b.top + 0.11, b.width, 0.18, 0.13)
+  box(g, wood, b.left + 0.11, 0.12, b.z, 0.15, 0.18, b.depth)
   function glass(x: number, z: number, n: number, ry: number) {
     const a = group(g, x, 0, z, ry)
     const w = 1.54 * n
@@ -272,11 +294,15 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
     for (const v of [0.64, 2.91, 3.52]) box(a, dark, 0, v, 0.104, w + 0.117, 0.08, 0.126)
     box(a, oak, 0, 0.615, 0.131, w + 0.26, 0.13, 0.31)
   }
-  glass(-3.73, -5.388, 4, 0)
-  glass(-6.897, -1.06, 5, Math.PI / 2)
-  poster(group(g, -6.89, 0, 3.88, Math.PI / 2), 0, 2.17, 0, 1.18)
+  glass(b.left + 3.27, b.top + 0.112, 4, 0)
+  glass(b.left + 0.103, b.z - 1.06, 5, Math.PI / 2)
+  poster(group(g, b.left + 0.11, 0, 3.88, Math.PI / 2), 0, 2.17, 0, 1.18)
+  g = section('tea').body
+  glow = section('tea').light
   poster(g, 3.98, 2.56, -5.399, 0.81)
-  kitchenette(g)
+  const counter = group(g, 0.16)
+  counter.scale.x = 0.66
+  kitchenette(counter)
   // Pinboard and an illuminated rail above the tea counter.
   const board = group(g, 2.7, 2.008, -5.368)
   box(board, '#925f42', 0, 0, 0, 1.29, 0.731, 0.053, 0.025)
@@ -291,9 +317,11 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
   }
   if (period !== 'day') {
     box(glow, '#ffdb88', 1.21, 2.485, -5.057, 3.39, 0.051, 0.051)
-    ball(glow, '#ffe49e', -6.12, 1.796, -1.172, 0.44, 0.071, 0.44)
+    ball(section('lounge').light, '#ffe49e', -6.12, 1.796, -1.172, 0.44, 0.071, 0.44)
   }
   // Meeting table with stationery, chairs and pendant.
+  g = section('meeting').body
+  glow = section('meeting').light
   const m = group(g, -4.13, 0, -3.8)
   box(m, '#78a796', 0, 0.029, 0, 4.99, 0.048, 2.99, 0.024)
   for (const x of [-1, 1]) {
@@ -315,6 +343,8 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
     ball(glow, night ? '#ffd978' : '#fff1bf', x - 4.13, 2.572, -3.8, 0.411, 0.076, 0.412)
   }
   // Wall clock hands move independently from the static furniture.
+  g = section('tea').body
+  g = section('books').body
   const dial = group(g, 5.234, 3.045, -5.318)
   cyl(dial, dark, 0, 0, 0, 0.464, 0.094).rotation.x = Math.PI / 2
   cyl(dial, white, 0, 0, 0.062, 0.412, 0.042).rotation.x = Math.PI / 2
@@ -324,7 +354,9 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
       -t
   }
   ball(dial, clay, 0, 0, 0.12, 0.044)
+  bookcase(group(g, 5.79, 0, -4.89))
   // Side shelving and a stack of archive boxes.
+  g = section('archive').body
   const shelf = group(g, 6.29, 0, -2.12, -Math.PI / 2)
   for (const y of [0.15, 0.88, 1.61]) box(shelf, wood, 0, y, 0, 3.18, 0.107, 0.92)
   for (const x of [-1.53, 0, 1.53]) box(shelf, wood, x, 0.84, 0, 0.097, 1.57, 0.92)
@@ -337,7 +369,8 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
   box(shelf, off, 0.67, 1.932, 0, 1.03, 0.56, 0.61, 0.06)
   box(shelf, dark, 0.67, 1.986, 0.31, 0.82, 0.061, 0.02)
   // Reading nook and striped rug.
-  const nook = group(g, -5.99, 0, 1.89, Math.PI / 2)
+  g = section('lounge').body
+  let nook = group(g, -5.99, 0, 1.89, Math.PI / 2)
   for (const x of [-1.33, 1.33])
     for (const z of [-0.44, 0.48]) cyl(nook, wood, x, 0.13, z, 0.08, 0.26)
   box(nook, '#c95b35', 0, 0.47, 0, 3.53, 0.62, 1.52, 0.19)
@@ -351,23 +384,32 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
     box(nook, i > 0 ? mint : white, i * 1.13, 1.159, 0.119, 0.622, 0.62, 0.246, 0.12).rotation.z =
       i * -0.23
   }
+  nook = group(section('table').body, -5.99, 0, 1.89, Math.PI / 2)
   cyl(nook, wood, 0, 0.437, 1.649, 0.108, 0.81)
   cyl(nook, white, 0, 0.87, 1.649, 0.674, 0.093)
   mug(nook, 0.22, 0.927, 1.633, mint)
   leaves(nook, -0.26, 0.925, 1.694, 0.323, clay)
   lamp(g, -6.12, -1.172)
   leaves(g, -6.12, 0, 4.4, 1.57, white)
-  leaves(g, 6.39, 0, 3.56, 1.14, mint)
-  leaves(g, -1.094, 0, -4.72, 1.182, clay)
+  leaves(section('lamp').body, 6.39, 0, 3.56, 1.14, mint)
+  leaves(section('tea').body, -1.094, 0, -4.72, 1.182, clay)
+  g = section('dog').body
   cyl(g, '#cb8550', 4.566, 0.025, 3.12, 1.58, 0.04)
   cyl(g, '#fce3ac', 4.566, 0.05, 3.12, 1.52, 0.02)
   cyl(g, '#dda166', 4.566, 0.063, 3.12, 1.293, 0.009)
   cyl(g, '#ffdf9d', 4.566, 0.07, 3.12, 1.23, 0.01)
   ball(g, clay, 5.268, 0.241, 3.568, 0.167)
-  addRooms(g, glow)
-  flatten(g)
-  g.add(luminous(glow))
-  const hands = group(g, 5.234, 3.045, -5.22)
+  const wing = group(shell, b.right - 7)
+  addRooms(wing, section)
+  flatten(shell)
+  shell.add(luminous(windows))
+  for (const a of amenities(layout)) {
+    const { body, light } = section(a.facility)
+    flatten(body)
+    if (light.children.length) body.add(luminous(light))
+    position(pivot(shell, a.facility, body), a)
+  }
+  const hands = group(section('books').body, 5.234, 3.045, -5.22)
   for (const [key, length] of [
     ['hour', 0.207],
     ['minute', 0.316],
@@ -377,21 +419,21 @@ export function architecture(period: Period = 'day', theme?: { floor: string; wa
     box(hand, dark, 0, length * 0.5, 0, 0.032, length, 0.016)
     bake(hand)
   }
-  shade(g, 10.35, -3, 4.2, 2.36, 0.075)
-  shade(g, 7.87, -3.94, 1.73, 1.62)
-  shade(g, 10, 0.5, 2.48, 1.57, 0.063)
-  shade(g, 12.1, 1, 1.54, 2.4, 0.063)
-  shade(g, 12.33, 4.76, 1.68, 1.42, 0.063)
-  shade(g, -4.08, -3.75, 5.2, 2.81, 0.058)
-  shade(g, -5.78, 1.92, 2.41, 5.2)
-  shade(g, -4.34, 1.92, 1.65, 1.53)
-  shade(g, -6.04, 4.36, 1.85, 2.1)
-  shade(g, 6.3, 3.57, 1.38, 1.8, 0.086)
-  shade(g, 6.04, -2.11, 1.9, 4.52)
-  shade(g, -6.1, -1.17, 1.51, 1.57)
-  shade(g, 2.89, -4.5, 8.11, 2.03)
-  shade(g, 5.27, 3.56, 0.65, 0.61, 0.085)
-  return g
+  shade(section('ceo').body, 10.35, -3, 4.2, 2.36, 0.075)
+  shade(section('ceo').body, 7.87, -3.94, 1.73, 1.62)
+  shade(section('wash').body, 10, 0.5, 2.48, 1.57, 0.063)
+  shade(section('wash').body, 12.1, 1, 1.54, 2.4, 0.063)
+  shade(section('wash').body, 12.33, 4.76, 1.68, 1.42, 0.063)
+  shade(section('meeting').body, -4.08, -3.75, 5.2, 2.81, 0.058)
+  shade(section('lounge').body, -5.78, 1.92, 2.41, 5.2)
+  shade(section('table').body, -4.34, 1.92, 1.65, 1.53)
+  shade(section('lounge').body, -6.04, 4.36, 1.85, 2.1)
+  shade(section('lamp').body, 6.3, 3.57, 1.38, 1.8, 0.086)
+  shade(section('archive').body, 6.04, -2.11, 1.9, 4.52)
+  shade(section('lounge').body, -6.1, -1.17, 1.51, 1.57)
+  shade(section('tea').body, 2.89, -4.5, 8.11, 2.03)
+  shade(section('dog').body, 5.27, 3.56, 0.65, 0.61, 0.085)
+  return shell
 }
 export function person(look: number) {
   const root = new T.Group(),

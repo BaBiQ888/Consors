@@ -13,8 +13,8 @@ export const rooms = {
 }
 export type Room = keyof typeof rooms
 
-// Only the navigation grid extends into the east wing. Keep these barriers
-// separate from the legacy furniture validator so old saves load unchanged.
+// Authored east-wing geometry. floor.ts relocates the passage with the outer
+// edge and transforms the fixtures independently of the original wing.
 export const barriers = {
   archiveWall: { x: 7, z: -2.7, w: 0.18, d: 5.6 },
   screen: { x: 7, z: 4, w: 0.18, d: 3 },
@@ -50,11 +50,31 @@ export const visits = {
     action: '请员工汇报',
     spots: [{ x: 8, z: -2.4, face: 1.65 }],
   },
-  wash: { room: 'wash', text: '洗手中', action: '去洗手', spots: [{ x: 10, z: 1.6, face: Math.PI }] },
-  read: { room: 'lounge', text: '休息中', action: '去休息', spots: [{ x: -4.4, z: 0.4, face: -1.45 }] },
+  wash: {
+    room: 'wash',
+    text: '洗手中',
+    action: '去洗手',
+    spots: [{ x: 10, z: 1.6, face: Math.PI }],
+  },
+  read: {
+    room: 'lounge',
+    text: '休息中',
+    action: '去休息',
+    spots: [{ x: -4.4, z: 0.4, face: -1.45 }],
+  },
   dog: { room: 'pets', text: '陪狗狗', action: '陪豆包玩', spots: [{ x: 4.4, z: 2, face: 0 }] },
-  cat: { room: 'lounge', text: '看小猫', action: '陪橘子玩', spots: [{ x: -3.2, z: 4, face: -1.4 }] },
-  files: { room: 'desks', text: '查资料', action: '去查资料', spots: [{ x: 4.8, z: -1.6, face: 1.55 }] },
+  cat: {
+    room: 'lounge',
+    text: '看小猫',
+    action: '陪橘子玩',
+    spots: [{ x: -3.2, z: 4, face: -1.4 }],
+  },
+  files: {
+    room: 'desks',
+    text: '查资料',
+    action: '去查资料',
+    spots: [{ x: 4.8, z: -1.6, face: 1.55 }],
+  },
 } satisfies Record<
   string,
   { room: Room; text: string; action: string; spots: (Point & { face: number })[] }

@@ -1,6 +1,23 @@
 import type { Company, Item, Point } from './model'
 import { uid } from './journal'
-import { barriers } from './rooms'
+import {
+  amenities,
+  angle,
+  bounds,
+  entrance,
+  fixtures,
+  footprintOf,
+  home,
+  place,
+  validFloor,
+  wingObstacles,
+  destinations,
+  spots,
+  type Amenity,
+  type FloorData,
+} from './floor'
+import { activities } from './rooms'
+export { doorway } from './floor'
 
 export const tones = {
   mint: '#89bba4',
@@ -28,31 +45,43 @@ export type Wall = Point & {
   style: keyof typeof styles
   door: boolean
 }
-export type Layout = { expanded: boolean; areas: Area[]; walls: Wall[] }
+export type Layout = FloorData & { expanded: boolean; areas: Area[]; walls: Wall[] }
 export type Snapshot = Pick<Company, 'items' | 'layout'>
 export const emptyLayout: Layout = { expanded: false, areas: [], walls: [] }
 export const snap = (n: number) => Math.round(n * 4) / 4
-export const south = (plan?: Layout) => (plan?.expanded ? 11.5 : 5.5)
-export const doorway = { x: -1.2, z: -3.2 }
-
+export const south = (plan?: Layout) => bounds(plan).bottom
 export const width = 14,
   depth = 11
 export type Rect = Point & { w: number; d: number }
-// Permanent furniture and the circulation space around it.
-export const petPads = [
-  { x: -4.23, z: 4.02, w: 1.02, d: 1.09 },
-  { x: 4.42, z: 3.15, w: 1.24, d: 1.45 },
-]
+export type Movable = Item | Amenity
+// A Blender pivot need not be a grid multiple. Snap its displacement so a
+// straight drag does not slide a long counter sideways into the next fixture.
+export function translated(i: Movable, x: number, z: number): Movable {
+  if ('facility' in i) return { ...i, x: i.x + snap(x), z: i.z + snap(z) }
+  return { ...i, x: snap(i.x + x), z: snap(i.z + z) }
+}
+
+// Legacy exports describe a new office. Edits and routes always resolve its current positions.
+export const petPads = [fixtures.cat, fixtures.dog]
 export const fixed: Rect[] = [
   ...petPads,
-  { x: -4.1, z: -3.75, w: 5.4, d: 3.15 },
-  { x: 2.35, z: -4.82, w: 8.9, d: 1.28 },
-  { x: -6.12, z: 1.6, w: 1.68, d: 6.8 },
-  { x: 6.22, z: -2.05, w: 1.38, d: 3.55 },
-  { x: -4.48, z: 2.2, w: 1.46, d: 2.5 },
-  { x: 6.39, z: 3.56, w: 1.24, d: 1.32 },
+  fixtures.meeting,
+  fixtures.tea,
+  fixtures.books,
+  fixtures.lounge,
+  fixtures.archive,
+  fixtures.table,
+  fixtures.lamp,
 ]
-export function footprint(i: Item): Rect {
+function obstacles(p?: Layout, pet = false) {
+  return amenities(p)
+    .filter(
+      ({ facility: f }) => f !== 'ceo' && f !== 'wash' && (!pet || (f !== 'cat' && f !== 'dog')),
+    )
+    .map(footprintOf)
+}
+export function footprint(i: Movable): Rect {
+  if ('facility' in i) return footprintOf(i)
   let [w, d] =
     i.kind === 'desk'
       ? [2.8, 2.2]
@@ -66,7 +95,7 @@ export function footprint(i: Item): Rect {
   if ((i.rotation ?? 0) % 2) [w, d] = [d, w]
   return { x: i.x, z: i.z, w, d }
 }
-export const yaw = (i: Item) => (-(i.rotation ?? 0) * Math.PI) / 2
+export const yaw = angle
 export function offset(i: Item, x: number, z: number) {
   const c = Math.cos(yaw(i)),
     s = Math.sin(yaw(i))
@@ -113,17 +142,23 @@ function overlaps(a: Rect, b: Rect, pad = 0) {
   )
 }
 function inside(a: Rect, plan?: Layout, margin = 0.22) {
+  const b = bounds(plan)
   return (
-    Math.abs(a.x) + a.w / 2 <= width / 2 - margin &&
-    a.z - a.d / 2 >= -depth / 2 + margin &&
-    a.z + a.d / 2 <= south(plan) - margin
+    a.x - a.w / 2 >= b.left + margin &&
+    a.x + a.w / 2 <= b.right - margin &&
+    a.z - a.d / 2 >= b.top + margin &&
+    a.z + a.d / 2 <= b.bottom - margin
   )
+}
+function blocks(p?: Layout) {
+  return amenities(p).map(footprintOf)
 }
 export function allowed(items: Item[], i: Item, plan?: Layout) {
   const a = footprint(i)
-  if (![0, 1, 2, 3].includes(i.rotation === undefined ? 0 : i.rotation) || !inside(a, plan)) return false
+  if (![0, 1, 2, 3].includes(i.rotation === undefined ? 0 : i.rotation) || !inside(a, plan))
+    return false
   return (
-    !fixed.some((r) => overlaps(a, r, 0.13)) &&
+    !blocks(plan).some((r) => overlaps(a, r, 0.13)) &&
     !items.some((b) => b.id !== i.id && overlaps(a, footprint(b), 0.13)) &&
     !allWalls(plan).some((w) => segments(w).some((r) => overlaps(a, r, 0.015)))
   )
@@ -144,8 +179,9 @@ export function newItem(items: Item[], kind: Item['kind'], layout?: Layout, dept
     [1.5, -0.65],
   ]
   if (layout?.expanded) coords.unshift([-4.5, 8.5], [4.5, 8.5], [0, 8.5])
-  for (let z = -4; z <= south(layout) - 0.75; z += 0.25)
-    for (let x = -6; x <= 6; x += 0.25) coords.push([x, z])
+  const b = bounds(layout)
+  for (let z = b.top + 0.75; z <= b.bottom - 0.75; z += 0.25)
+    for (let x = b.left + 0.75; x <= b.right - 0.75; x += 0.25) coords.push([x, z])
   if (dept && layout?.areas.some((a) => a.dept === dept)) {
     const matching = ([x, z]: number[]) => Number(areaAt(layout, { x, z })?.dept === dept)
     coords.sort((a, b) => matching(b) - matching(a))
@@ -179,18 +215,34 @@ function badJoin(a: Wall, b: Wall) {
       (b.door && Math.abs(v - b.length / 2) < 0.75))
   )
 }
-export function layoutError({ items, layout: p }: Snapshot, depts: string[], editing = false): string {
+export function layoutError(
+  { items, layout: p }: Snapshot,
+  depts: string[],
+  editing = false,
+): string {
   if (p === undefined) return editing ? accessError(items) : ''
   const bad = '房间或隔断数据不正确'
   if (
     !p ||
     typeof p.expanded !== 'boolean' ||
+    !validFloor(p) ||
     !Array.isArray(p.areas) ||
     !Array.isArray(p.walls) ||
     p.areas.length > 32 ||
     p.walls.length > 80
   )
     return bad
+  const services = amenities(p)
+  const solids = services.map(footprintOf)
+  for (const [i, a] of services.entries()) {
+    const r = solids[i],
+      origin = home(a.facility, p)
+    if ((a.x !== origin.x || a.z !== origin.z || a.rotation) && !inside(r, p, -0.0001))
+      return fixtures[a.facility].name + '超出边界，请先移动设施或扩建'
+    const other = solids.findIndex((b, j) => j < i && overlaps(r, b))
+    if (other >= 0)
+      return fixtures[a.facility].name + '与' + fixtures[services[other].facility].name + '重叠'
+  }
   const ids = new Set(items.map((i) => i?.id))
   const zones: Rect[] = []
   const names = new Set<string>()
@@ -217,8 +269,8 @@ export function layoutError({ items, layout: p }: Snapshot, depts: string[], edi
     names.add(a.name.trim())
     const r = { ...a, x: a.x + a.w / 2, z: a.z + a.d / 2 }
     if (Math.min(a.w, a.d) < 1.5) return '房间的每条边至少 1.5 米'
-    if (!inside(r, p, 0.15) || fixed.some((f) => overlaps(f, r)))
-      return '房间超出可建区域或覆盖了固定设施'
+    if (!inside(r, p, 0.15) || solids.some((f) => overlaps(f, r)))
+      return '房间超出可建区域或覆盖了公共设施'
     if (zones.some((z) => overlaps(z, r))) return '房间范围重叠了'
     zones.push(r)
   }
@@ -236,18 +288,21 @@ export function layoutError({ items, layout: p }: Snapshot, depts: string[], edi
       typeof w.door !== 'boolean'
     )
       return bad
-    if (w.length < (w.door ? 2.5 : 1)) return w.door ? '带门的墙至少需要 2.5 米' : '隔断至少需要 1 米'
+    if (w.length < (w.door ? 2.5 : 1))
+      return w.door ? '带门的墙至少需要 2.5 米' : '隔断至少需要 1 米'
     if (walls.slice(0, n).some((other) => badJoin(other, w))) return '隔断重叠、交叉或挡住了门口'
     for (const r of segments(w)) {
-      if (!inside(r, p, 0.05) || fixed.some((f) => overlaps(f, r, 0.015)))
-        return '隔断超出边界或碰到了固定设施'
+      if (!inside(r, p, 0.05) || solids.some((f) => overlaps(f, r, 0.015)))
+        return '隔断超出边界或碰到了公共设施'
       if (items.some((i) => overlaps(footprint(i), r, 0.015))) return '隔断碰到了家具，请先移开家具'
     }
   }
   if (items.some((i) => !inside(footprint(i), p))) return '请先移走扩建区的家具'
   // Older unpartitioned saves allowed furniture in the doorway. Keep them
   // readable, but check the same routes as expanded floors on every new edit.
-  return editing || p.expanded || walls.length ? accessError(items, p) : ''
+  return editing || p.expanded || p.strips || p.placements || walls.length
+    ? accessError(items, p)
+    : ''
 }
 export function sampleLayout(c: Company): Snapshot {
   const layout = structuredClone(c.layout ?? emptyLayout)
@@ -305,19 +360,21 @@ function crosses(a: Point, b: Point, r: Rect) {
 }
 function aisles(items: Item[], plan?: Layout, pet = false) {
   const walls = allWalls(plan).flatMap(segments)
-  const obs = [
-    ...(pet ? fixed.filter((r) => !petPads.includes(r)) : fixed),
-    ...Object.values(barriers),
-    ...items.map(footprint),
-    ...walls,
-  ]
+  const obs = [...obstacles(plan, pet), ...wingObstacles(plan), ...items.map(footprint), ...walls]
   const cells = new Map<number, Point>()
-  for (let i = 0; i <= (pet ? 32 : 47); i++) {
-    for (let j = 0; j <= (plan?.expanded && i <= 32 ? 39 : 24); j++) {
-      const x = i * 0.4 - 6.4,
-        z = j * 0.4 - 4.8
-      if (!obs.some((r) => Math.abs(x - r.x) < r.w / 2 + 0.16 && Math.abs(z - r.z) < r.d / 2 + 0.16))
-        cells.set(j * 100 + i, { x, z })
+  const b = bounds(plan)
+  // Stable 40 cm lattice. Even at full extension the floor is less than 128 cells wide.
+  const cols = Math.round((b.width - 1.2) / 0.4),
+    rows = Math.round((b.depth - 1.4) / 0.4)
+  for (let i = 0; i <= cols + (pet ? 0 : 15); i++) {
+    for (let j = 0; j <= rows; j++) {
+      const x = i * 0.4 + b.left + 0.6,
+        z = j * 0.4 + b.top + 0.7
+      if (i > cols && Math.abs(z) > 4.801) continue
+      if (
+        !obs.some((r) => Math.abs(x - r.x) < r.w / 2 + 0.16 && Math.abs(z - r.z) < r.d / 2 + 0.16)
+      )
+        cells.set(j * 128 + i, { x, z })
     }
   }
   function closest(p: Point, limit = Infinity) {
@@ -340,7 +397,7 @@ function aisles(items: Item[], plan?: Layout, pet = false) {
     for (let h = 0; h < q.length; h++) {
       const k = q[h]
       if (k === end) break
-      for (const j of [k + 1, k - 1, k + 100, k - 100])
+      for (const j of [k + 1, k - 1, k + 128, k - 128])
         if (cells.has(j) && !prev.has(j)) {
           q.push(j)
           prev.set(j, k)
@@ -361,7 +418,7 @@ export function route(items: Item[], a: Point, b: Point, pet = false, layout?: L
 }
 export function accessError(items: Item[], plan?: Layout) {
   const grid = aisles(items, plan),
-    prev = grid.flood(grid.closest(doorway, 0.32))
+    prev = grid.flood(grid.closest(entrance(plan), plan?.placements?.meeting ? 0.43 : 0.32))
   if (!prev.size) return '请留出会议室门口'
   for (const i of items) {
     if (i.kind === 'desk' && !prev.has(grid.closest(seatPoint(i), 1.72)))
@@ -371,7 +428,15 @@ export function accessError(items: Item[], plan?: Layout) {
     if (wall.door && !prev.has(grid.closest(along(wall, wall.length / 2), 0.32)))
       return '门口无法通行，请挪开家具或换个开门方向'
   }
-  if (!prev.has(grid.closest({ x: 7.6, z: 1.2 }, 0.35))) return '请保留通往 CEO 办公室的过道'
+  for (const kind of activities) {
+    if (!plan?.placements?.[destinations[kind]]) continue
+    for (const spot of spots(kind, plan)) {
+      if (!prev.has(grid.closest(spot, 0.32)))
+        return fixtures[destinations[kind]].name + '的活动位置无法到达，请留出通道'
+    }
+  }
+  if (!prev.has(grid.closest({ x: bounds(plan).right + 0.6, z: 1.2 }, 0.35)))
+    return '请保留通往 CEO 办公室的过道'
   return ''
 }
 
@@ -383,9 +448,11 @@ export function designError(next: Snapshot, c: Company) {
     return '位置重叠或超出可建区域，请调整家具或隔断'
   return layoutError(next, c.depts, true)
 }
-export type Part = Area | Wall | Item
+export type Part = Area | Wall | Movable
 export function updatePart(c: Company, part: Part, remove = false): Snapshot {
   const layout = c.layout ?? emptyLayout
+  if ('facility' in part)
+    return { items: c.items, layout: place(layout, remove ? home(part.facility, layout) : part) }
   function revise<T extends Part>(list: T[], value: T) {
     if (remove) return list.filter((i) => i.id !== value.id)
     return list.some((i) => i.id === value.id)
@@ -393,7 +460,8 @@ export function updatePart(c: Company, part: Part, remove = false): Snapshot {
       : [...list, value]
   }
   if ('kind' in part) return { items: revise(c.items, part), layout: c.layout }
-  if ('axis' in part) return { items: c.items, layout: { ...layout, walls: revise(layout.walls, part) } }
+  if ('axis' in part)
+    return { items: c.items, layout: { ...layout, walls: revise(layout.walls, part) } }
   return { items: c.items, layout: { ...layout, areas: revise(layout.areas, part) } }
 }
 export function drawPart(part: Area | Wall, start: Point, end: Point): Area | Wall {

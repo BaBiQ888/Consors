@@ -1,8 +1,15 @@
+import { amenities, bounds, footprintOf } from '../../../../shared/domain/office/floor'
 import type { ReactNode } from 'react'
 import type { Company, Staff } from '../../../../shared/domain/office/model'
 import { hues } from '../../../../shared/domain/office/model'
-import { footprint, south, tones } from '../../../../shared/domain/office/layout'
-import { facilities, themes, type Facility, type Floor, type Theme } from '../../../../shared/domain/office/expansion'
+import { footprint, tones } from '../../../../shared/domain/office/layout'
+import {
+  facilities,
+  themes,
+  type Facility,
+  type Floor,
+  type Theme,
+} from '../../../../shared/domain/office/expansion'
 
 // Orthographic projection. All floor pads and furnishings share the same axes.
 const at = (x: number, z: number, h = 0) => [35 * (x - z), 17.5 * (x + z) - 35 * h]
@@ -175,52 +182,71 @@ function furnishing(kind: Facility, accent: string) {
 
 function ground(c: Company, theme: Theme) {
   const { floor, wall, trim, accent } = themes[theme]
-  const depth = south(c.layout) + 5.5
-  const scale = 21 / (depth + 14)
+  const { depth, width, left, top, right } = bounds(c.layout)
+  const scale = 21 / (depth + width)
   const staff = new Map(c.staff.map((s) => [s.seat, s]))
   const furniture = c.items.slice().sort((a, b) => a.x + a.z - (b.x + b.z))
   const tiles: ReactNode[] = []
   for (let z = 0; z < depth; z++)
-    tiles.push(<g key={z}>{block(0, z, 14, 1, 0, z % 2 ? floor : wall)}</g>)
+    tiles.push(<g key={z}>{block(0, z, width, 1, 0, z % 2 ? floor : wall)}</g>)
   return (
-    <g transform={'translate(' + (425 - (14 - depth) * 17.5 * scale) + ' 88) scale(' + scale + ')'}>
-      {block(0, 0, 14, depth, 0.43, trim, -0.44)}
+    <g
+      transform={
+        'translate(' + (425 - (width - depth) * 17.5 * scale) + ' 88) scale(' + scale + ')'
+      }
+    >
+      {block(0, 0, width, depth, 0.43, trim, -0.44)}
       {tiles}
-      {block(0, 0, 14, 0.17, 1.8, wall)}
+      {block(0, 0, width, 0.17, 1.8, wall)}
       {block(0, 0, 0.17, depth, 1.8, wall)}
-      {block(0.45, 0.45, 5.1, 2.92, 0.05, accent)}
-      {[0.71, 2.74].map((z) => (
-        <g key={z}>
-          {[1.56, 2.75, 3.94].map((x) => (
-            <g key={x}>{block(x, z, 0.54, 0.49, 0.49, '#d99b66')}</g>
-          ))}
-        </g>
-      ))}
-      {block(1.41, 1.25, 3.25, 1.49, 0.63, oak)}
-      {block(2, 1.58, 0.69, 0.59, 0.04, '#fffaef', 0.65)}
-      {block(2.8, 1.7, 0.39, 0.5, 0.05, accent, 0.65)}
-      {block(5.92, 0.22, 8, 1.05, 0.81, wood)}
-      {block(6.12, 0.34, 1.44, 0.51, 0.66, accent, 0.84)}
-      {block(8.1, 0.34, 1.4, 0.81, 0.37, '#f6edda', 0.84)}
-      {block(9.74, 0.34, 1.4, 0.81, 0.37, '#f6edda', 0.84)}
-      {plant(12.2, 0.88, 0.84)}
-      {plant(13.35, 0.88, 0.84)}
-      {plant(0.9, 3.48)}
-      {block(0.35, 4.03, 1.1, 2.85, 0.51, accent)}
-      {block(0.35, 4.03, 0.34, 2.85, 0.44, accent, 0.51)}
-      {plant(0.88, 7.64)}
-      {block(12.8, 2.63, 1, 1.94, 0.65, wood)}
-      {plant(13.4, 2.95, 0.65)}
+      {amenities(c.layout)
+        .filter((a) => a.x < right)
+        .map((a) => {
+          const r = footprintOf(a),
+            k = a.facility
+          const odd = !!((a.rotation ?? 0) % 2)
+          return (
+            <g key={k} transform={pos(r.x - left, r.z - top)}>
+              {block(-r.w / 2, -r.d / 2, r.w, r.d, 0.05, accent)}
+              {k === 'meeting' ? (
+                <>
+                  {block(-r.w * 0.32, -r.d * 0.23, r.w * 0.64, r.d * 0.46, 0.63, oak)}
+                  {[-1, 1].flatMap((x) =>
+                    [-1, 1].map((z) => (
+                      <g key={x + ':' + z}>
+                        {block(x - 0.26, z - 0.26, 0.52, 0.52, 0.49, '#d99b66')}
+                      </g>
+                    )),
+                  )}
+                </>
+              ) : k === 'lamp' ? (
+                plant(0, 0)
+              ) : (
+                <>
+                  {block(
+                    -r.w * 0.45,
+                    -r.d * 0.45,
+                    r.w * 0.9,
+                    r.d * 0.9,
+                    k === 'archive' ? 1.4 : 0.73,
+                    k === 'tea' ? wood : trim,
+                  )}
+                  {k === 'tea' && plant(odd ? 0 : r.w * 0.32, odd ? r.d * 0.32 : 0, 0.75)}
+                </>
+              )}
+            </g>
+          )
+        })}
       {(c.layout?.areas ?? []).map((a) => (
         <g key={a.id} opacity=".72">
-          {block(a.x + 7, a.z + 5.5, a.w, a.d, 0, tones[a.tone])}
+          {block(a.x - left, a.z - top, a.w, a.d, 0, tones[a.tone])}
         </g>
       ))}
       {furniture.map((item) => {
         const r = footprint(item),
           s = staff.get(item.id)
         return (
-          <g transform={pos(item.x + 7, item.z + 5.5)} key={item.id}>
+          <g transform={pos(item.x - left, item.z - top)} key={item.id}>
             {item.kind === 'desk' ? (
               <>
                 {block(-r.w * 0.41, -r.d * 0.3, r.w * 0.82, r.d * 0.41, 0.67, oak)}

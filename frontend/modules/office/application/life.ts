@@ -1,8 +1,9 @@
+import { amenity, angle, project, spots } from '../../../../shared/domain/office/floor'
 import type { Layout } from '../../../../shared/domain/office/layout'
 import type { Group } from 'three'
 import { occupiedBy, skills } from '../../../../shared/domain/office/people'
 import { reserved } from '../../../../shared/domain/collaboration/project'
-import { petPads, route, type Company, type Item, type Point } from '../../../../shared/domain/office/model'
+import { route, type Company, type Item, type Point } from '../../../../shared/domain/office/model'
 import { rooms, visits, type Visit } from '../../../../shared/domain/office/rooms'
 
 export type Trip = { kind: Visit; ids: string[]; until: number; report?: string }
@@ -24,8 +25,11 @@ export function startVisit(
 ) {
   const task = report && reportTask(c, report)
   if (report && (!task || kind !== 'brief')) return { error: '这份汇报已处理' }
-  const v = visits[kind]
-  const existing = [...actors.values()].find((a) => a.trip && visits[a.trip.kind].room === v.room)?.trip
+  const v = visits[kind],
+    targets = spots(kind, c.layout)
+  const existing = [...actors.values()].find(
+    (a) => a.trip && visits[a.trip.kind].room === v.room,
+  )?.trip
   if (task && existing?.report === report) return { names: task.work!.delegation!.lead.name }
   // A lone coffee drinker may host a tea break. Keep their original trip if
   // no colleague can join or the second spot is blocked.
@@ -37,16 +41,20 @@ export function startVisit(
   const people = c.staff.filter((e) => {
     const actor = actors.get(e.id)
     return (
-      (!task || e.id === task.owner) && e.id !== skip && actor && !actor.target && available(c, e.id)
+      (!task || e.id === task.owner) &&
+      e.id !== skip &&
+      actor &&
+      !actor.target &&
+      available(c, e.id)
     )
   })
   if (!c.staff.length) return { error: '没有空闲员工，请先招聘员工' }
-  if (people.length + Number(!!host) < v.spots.length)
-    return { error: v.spots.length === 2 ? '茶歇需要两位空闲员工' : '暂时没有空闲员工' }
+  if (people.length + Number(!!host) < targets.length)
+    return { error: targets.length === 2 ? '茶歇需要两位空闲员工' : '暂时没有空闲员工' }
   const queue = people.slice(turn % people.length).concat(people.slice(0, turn % people.length))
   if (host) queue.unshift(host)
   const plans = []
-  for (const spot of v.spots) {
+  for (const spot of targets) {
     let path: Point[] = []
     const index = queue.findIndex((e) => {
       const from = actors.get(e.id)!.root.position
@@ -155,16 +163,17 @@ const rambles = [
   ],
 ]
 export function companion(index: number, root: Group) {
-  const pad = petPads[index],
-    type = index ? 'dog' : 'cat'
+  const type = index ? 'dog' : 'cat'
+  let pad = amenity(type)
   let path: Point[] = [],
     next = 0,
     home = true,
     happy = 0,
     visiting = false
-  function reset(time: number) {
+  function reset(time: number, layout?: Layout) {
+    pad = amenity(type, layout)
     root.position.set(pad.x, 0.09, pad.z)
-    root.rotation.y = index ? -0.22 : 0.92
+    root.rotation.y = angle(pad) + (index ? -0.22 : 0.92)
     path = []
     home = true
     happy = 0
@@ -184,7 +193,14 @@ export function companion(index: number, root: Group) {
     play(time: number) {
       happy = time + 2.8
     },
-    step(items: Item[], time: number, dt: number, roam: boolean, visitor?: Traveler, layout?: Layout) {
+    step(
+      items: Item[],
+      time: number,
+      dt: number,
+      roam: boolean,
+      visitor?: Traveler,
+      layout?: Layout,
+    ) {
       const playing = happy > time
       if (visitor && !visiting) {
         if (!home) go(items, pad, layout)
@@ -193,14 +209,20 @@ export function companion(index: number, root: Group) {
         visiting = false
         if (roam && !path.length && !playing && time >= next) {
           const choices = rambles[index]
-          go(items, home ? choices[Math.floor(Math.random() * choices.length)] : pad, layout)
+          go(
+            items,
+            home ? project(type, choices[Math.floor(Math.random() * choices.length)], layout) : pad,
+            layout,
+          )
           next = time + 10 + Math.random() * 9
         }
       }
       if (!playing && path.length) {
         walk(root, path, dt * (index ? 1.6 : 1.13))
         if (!path.length) {
-          root.rotation.y = home ? (index ? -0.22 : 0.92) : Math.random() * Math.PI - 1.57
+          root.rotation.y = home
+            ? angle(pad) + (index ? -0.22 : 0.92)
+            : Math.random() * Math.PI - 1.57
           next = time + (home ? 12 : 4) + Math.random() * 5
         }
       }

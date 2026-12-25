@@ -1,3 +1,5 @@
+import { bounds, project } from '../../../../../shared/domain/office/floor'
+import type { Layout } from '../../../../../shared/domain/office/layout'
 import * as T from 'three'
 import { unzlibSync, strFromU8 } from 'fflate'
 import { asset } from './asset'
@@ -193,10 +195,30 @@ export function loadStudio() {
   // A bounded number of pooled point lights keeps the shader cost independent
   // of the number of desks. Use the actual position of each edited task lamp.
   const warm = Array.from({ length: 6 }, () => new T.PointLight(0xffbc63, 0, 4.25, 1.6))
-  warm[0].position.set(0.91, 2.21, -4.19)
-  warm[1].position.set(-5.8, 1.64, 4.26)
   scene.add(hemi, key, key.target, fill, ...warm)
-  function taskLights(desks: Map<string, T.Group>, period: Period) {
+  function taskLights(desks: Map<string, T.Group>, period: Period, layout?: Layout) {
+    const b = bounds(layout)
+    const extent = Math.max(15, Math.ceil(Math.hypot(b.width + 6, b.depth) / 2 + 2))
+    if (
+      key.target.position.x !== b.x + 1 ||
+      key.target.position.z !== b.z + 1 ||
+      key.shadow.camera.right !== extent
+    ) {
+      key.target.position.set(b.x + 1, 0, b.z + 1)
+      key.position.set(b.x - 14, 11, b.z - 5)
+      Object.assign(key.shadow.camera, {
+        left: -extent,
+        right: extent,
+        top: extent,
+        bottom: -extent,
+        far: extent + 34,
+      })
+      key.shadow.camera.updateProjectionMatrix()
+    }
+    const tea = project('tea', { x: 0.91, z: -4.19 }, layout),
+      lamp = project('lounge', { x: -5.8, z: 4.26 }, layout)
+    warm[0].position.set(tea.x, 2.21, tea.z)
+    warm[1].position.set(lamp.x, 1.64, lamp.z)
     const strength = period === 'night' ? 4.85 : period === 'sunset' ? 1.5 : 0
     warm.forEach((light, i) => (light.intensity = i < 2 ? strength : 0))
     if (!strength) return

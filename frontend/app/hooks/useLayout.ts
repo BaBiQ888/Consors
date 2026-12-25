@@ -1,5 +1,11 @@
+import { selectedAmenity } from '../../../shared/domain/office/floor'
 import { type Item, decor, newItem } from '../../../shared/domain/office/model'
-import { type Snapshot, designError } from '../../../shared/domain/office/layout'
+import {
+  type Snapshot,
+  designError,
+  type Movable,
+  updatePart,
+} from '../../../shared/domain/office/layout'
 import { useState } from 'react'
 import { type Session } from './useSession'
 import { type Navigation } from './useNavigation'
@@ -32,7 +38,8 @@ export function useLayout({
     )
       return false
     remember()
-    if (!next.items.some((i) => i.id === selected)) setSelected(next.items[0]?.id ?? '')
+    if (!selectedAmenity(selected) && !next.items.some((i) => i.id === selected))
+      setSelected(next.items[0]?.id ?? '')
     return true
   }
   function rewind(redo = false) {
@@ -55,13 +62,13 @@ export function useLayout({
       setFuture((f) => [...f, snapshot()])
       setHistory((h) => h.slice(0, -1))
     }
-    if (!next.items.some((i) => i.id === selected)) setSelected(next.items[0]?.id ?? '')
+    if (!selectedAmenity(selected) && !next.items.some((i) => i.id === selected))
+      setSelected(next.items[0]?.id ?? '')
   }
-  function move(i: Item) {
-    const old = c.items.find((y) => y.id === i.id)
+  function move(i: Movable) {
+    const old = selectedAmenity(i.id, c.layout) ?? c.items.find((y) => y.id === i.id)
     if (!old || (old.x === i.x && old.z === i.z && old.rotation === i.rotation)) return
-    if (arrange({ items: c.items.map((y) => (y.id === i.id ? i : y)), layout: c.layout }))
-      setSelected(i.id)
+    if (arrange(updatePart(c, i))) setSelected(i.id)
   }
   function add(kind: Item['kind']) {
     try {

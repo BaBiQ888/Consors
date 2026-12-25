@@ -1,3 +1,13 @@
+import { FloorResize } from './FloorResize'
+import {
+  amenities,
+  bounds,
+  count,
+  directions,
+  sides,
+  fixtures,
+  home,
+} from '../../../../shared/domain/office/floor'
 import { useState, useRef, useEffect, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -14,7 +24,13 @@ import {
   LayoutGrid,
   MapPin,
 } from 'lucide-react'
-import { uid, decor, type Company, type Item, type Point } from '../../../../shared/domain/office/model'
+import {
+  uid,
+  decor,
+  type Company,
+  type Item,
+  type Point,
+} from '../../../../shared/domain/office/model'
 import {
   areaAt,
   designError,
@@ -27,6 +43,7 @@ import {
   styles,
   tones,
   updatePart,
+  translated,
   type Area,
   type Part,
   type Snapshot,
@@ -41,7 +58,13 @@ const tools = [
   ['place', '家具', Armchair],
 ] as const
 type Tool = (typeof tools)[number][0]
-const toneNames = { mint: '薄荷绿', ocean: '海蓝', honey: '蜜糖黄', rose: '陶土红', lilac: '丁香紫' }
+const toneNames = {
+  mint: '薄荷绿',
+  ocean: '海蓝',
+  honey: '蜜糖黄',
+  rose: '陶土红',
+  lilac: '丁香紫',
+}
 const hints = {
   select: '点选对象，拖动移位或拉动方块调整大小',
   area: '拖出矩形，或依次点击两个对角',
@@ -50,6 +73,7 @@ const hints = {
 }
 type Gesture = { base: Part; mode: 'new' | 'move' | 'resize'; origin: Point; pointer: number }
 function label(p: Part) {
+  if ('facility' in p) return fixtures[p.facility].name
   if ('kind' in p) return p.kind === 'desk' ? p.id + ' 工位' : decor[p.kind]
   if ('axis' in p) return styles[p.style] + ' · ' + p.length + ' m' + (p.door ? ' · 有门' : '')
   return p.name + ' · ' + Number((p.w * p.d).toFixed(2)) + ' m²'
@@ -71,6 +95,7 @@ function newArea(c: Company, start: Point): Area {
   }
 }
 function describe(p: Part) {
+  if ('facility' in p) return fixtures[p.facility].name + ' · ' + (p.rotation ?? 0) * 90 + '°'
   if ('kind' in p) return decor[p.kind] + ' · ' + (p.rotation ?? 0) * 90 + '°'
   if ('axis' in p) return styles[p.style] + ' · ' + p.length + ' m'
   return p.w + ' × ' + p.d + ' m · ' + Number((p.w * p.d).toFixed(2)) + ' m²'
@@ -91,10 +116,12 @@ export function Builder({
 }) {
   const plan = c.layout ?? emptyLayout
   const [scope, setScope] = useState<Scope>('all')
+  const size = bounds(plan)
+  const expanded = directions.filter((side) => count(side, plan) > 0)
   useEffect(() => {
-    if (!plan.expanded) setScope('all')
-  }, [plan.expanded])
-  const parts: Part[] = [...plan.areas, ...plan.walls, ...c.items]
+    if (scope !== 'all' && scope !== 'wing' && !count(scope, plan)) setScope('all')
+  }, [plan, scope])
+  const parts: Part[] = [...plan.areas, ...plan.walls, ...c.items, ...amenities(plan)]
   const [id, select] = useState(''),
     [tool, setTool] = useState<Tool>('select'),
     [kind, setKind] = useState<Item['kind']>('desk')
@@ -127,7 +154,9 @@ export function Builder({
     if (e.button !== 0 || drag.current) return
     const p = planPoint(e, plan, scope)
     const target = e.target as Element
-    const hit = parts.find((o) => o.id === target.closest('[data-object]')?.getAttribute('data-object'))
+    const hit = parts.find(
+      (o) => o.id === target.closest('[data-object]')?.getAttribute('data-object'),
+    )
     if (tool === 'select') {
       select(hit?.id ?? '')
       if (!hit) return
@@ -151,9 +180,11 @@ export function Builder({
   }
   function at(g: Gesture, p: Point) {
     const a = g.base
+    if (g.mode === 'move' && ('facility' in a || 'kind' in a))
+      return translated(a, p.x - g.origin.x, p.z - g.origin.z)
     if (g.mode === 'move')
       return { ...a, x: snap(a.x + p.x - g.origin.x), z: snap(a.z + p.z - g.origin.z) }
-    if ('kind' in a) return { ...a, ...p }
+    if ('kind' in a || 'facility' in a) return { ...a, ...p }
     return drawPart(a, g.mode === 'resize' ? a : g.origin, p)
   }
   function move(e: PointerEvent<SVGSVGElement>) {
@@ -174,6 +205,7 @@ export function Builder({
     save(at(g, point))
   }
   function remove(p: Part) {
+    if ('facility' in p) return message('公共设施可移动、旋转或恢复原位')
     if (arrange(updatePart(c, p, true), '已移除，可撤销')) choose('select')
   }
   useEffect(() => {
@@ -238,29 +270,23 @@ export function Builder({
               <LayoutGrid size={16} />
               办公区平面图
             </b>
-            <span>14 × {plan.expanded ? 17 : 11} m</span>
-            {plan.expanded && (
-              <div className="focus-tabs" aria-label="平面图范围">
-                {(
-                  [
-                    ['all', '全图'],
-                    ['main', '主区'],
-                    ['south', '南区'],
-                  ] as const
-                ).map(([key, text]) => (
-                  <button
-                    key={key}
-                    aria-pressed={scope === key}
-                    onClick={() => {
-                      cancel()
-                      setScope(key)
-                    }}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-            )}
+            <span>
+              {size.width} × {size.depth} m
+            </span>
+            <div className="focus-tabs" aria-label="平面图范围">
+              {(['all', 'wing', ...expanded] as const).map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={scope === k}
+                  onClick={() => {
+                    cancel()
+                    setScope(k)
+                  }}
+                >
+                  {k === 'all' ? '全图' : k === 'wing' ? '含东翼' : sides[k] + '区'}
+                </button>
+              ))}
+            </div>
             <button onClick={preview}>
               <Box size={15} />
               3D 预览
@@ -282,7 +308,7 @@ export function Builder({
             <span>
               {error || (draft ? describe(draft) : anchor ? '已选起点，请点终点' : hints[tool])}
             </span>
-            <small>每格 0.5 m · 斜线区固定</small>
+            <small>每格 0.5 m · 可拖动公共设施</small>
           </div>
         </div>,
         host,
@@ -308,9 +334,14 @@ export function Builder({
         <select
           aria-label="选择布置对象"
           value={picked?.id ?? ''}
-          onChange={(e) => choose('select', e.target.value)}
+          onChange={(e) => {
+            const id = e.target.value
+            if (id === '@ceo' || id === '@wash') setScope('wing')
+            else if (id.startsWith('@')) setScope('all')
+            choose('select', id)
+          }}
         >
-          <option value="">选择房间、隔断或家具</option>
+          <option value="">选择房间、隔断、家具或公共设施</option>
           {parts.map((p, index) => (
             <option key={p.id} value={p.id}>
               {index + 1}. {label(p)}
@@ -362,7 +393,9 @@ export function Builder({
               <small className="seat-roll">
                 {seats.length
                   ? seats
-                      .map((i) => i.id + ' ' + (c.staff.find((e) => e.seat === i.id)?.name ?? '空闲'))
+                      .map(
+                        (i) => i.id + ' ' + (c.staff.find((e) => e.seat === i.id)?.name ?? '空闲'),
+                      )
                       .join(' · ')
                   : '暂无工位，可用家具工具放置'}
               </small>
@@ -407,7 +440,7 @@ export function Builder({
               <span>1.5 m</span>
             </button>
           )}
-          {!('kind' in picked) && (
+          {!('kind' in picked) && !('facility' in picked) && (
             <>
               {picked.door !== 'open' && (
                 <div className="style-list">
@@ -432,6 +465,24 @@ export function Builder({
               )}
             </>
           )}
+          {'facility' in picked && (
+            <>
+              <div className="facility-caption">
+                <span>{describe(picked)}</span>
+                <button className="link" onClick={() => save(home(picked.facility, plan))}>
+                  恢复原位
+                </button>
+              </div>
+              <button
+                className="secondary wide"
+                onClick={() => save({ ...picked, rotation: ((picked.rotation ?? 0) + 1) % 4 })}
+              >
+                <RotateCw />
+                旋转 90°
+              </button>
+              <small>拖动整组设施，方向键微调。请给标出的入口和活动位置留出空间。</small>
+            </>
+          )}
           {'kind' in picked && (
             <>
               <p className="seat-roll">
@@ -447,7 +498,7 @@ export function Builder({
               </button>
             </>
           )}
-          {!occupant && (
+          {!occupant && !('facility' in picked) && (
             <button className="link danger" onClick={() => remove(picked)}>
               <Trash2 />
               {'w' in picked ? '删除房间，保留家具' : 'axis' in picked ? '移除隔断' : '移除家具'}
@@ -464,34 +515,26 @@ export function Builder({
                 ? '拖动画出横向或纵向隔断。长度达到 2.5 米后可以开门。'
                 : tool === 'place'
                   ? '在图中点击放置，或按住拖动预览位置。'
-                  : '从空地开始画房间，选中分区后可调整布局。'}
+                  : '拖动会议室、茶水间等公共设施，点「含东翼」可选取东侧设施。'}
           </p>
           <div className="expansion">
-            <div className="line">
-              <h3>南侧扩建区</h3>
-              <b>84 m²</b>
-            </div>
-            <button
-              className="secondary wide"
-              onClick={() => {
-                if (
-                  arrange(
-                    { items: c.items, layout: { ...plan, expanded: !plan.expanded } },
-                    plan.expanded ? '已收起扩建区' : '已扩建 84 平方米',
-                  )
-                )
-                  choose('select')
+            <FloorResize
+              c={c}
+              arrange={arrange}
+              plan
+              onChange={() => {
+                choose('select')
+                setScope('all')
               }}
-            >
-              {plan.expanded ? <Minus /> : <Plus />}
-              {plan.expanded ? '收起扩建区' : '扩建空地'}
-            </button>
+            />
             {!plan.expanded && (
               <button
                 className="secondary wide"
                 onClick={() => {
-                  if (arrange(sampleLayout(c), '南区已增设两间工作室和两个空工位'))
+                  if (arrange(sampleLayout(c), '南区已增设两间工作室和两个空工位')) {
                     choose('select')
+                    setScope('all')
+                  }
                 }}
               >
                 <LayoutGrid size={16} />

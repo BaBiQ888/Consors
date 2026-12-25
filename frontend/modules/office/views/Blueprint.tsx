@@ -1,13 +1,23 @@
+import {
+  amenities,
+  bounds,
+  count,
+  destinations,
+  entrance,
+  fixtures,
+  spots,
+  stripView,
+  type Side,
+} from '../../../../shared/domain/office/floor'
+import { activities } from '../../../../shared/domain/office/rooms'
 import type { PointerEvent } from 'react'
 import { decor, type Company, type Item, type Point } from '../../../../shared/domain/office/model'
 import {
   along,
   areaWalls,
-  fixed,
   footprint,
   segments,
   snap,
-  south,
   tones,
   type Layout,
   type Part,
@@ -15,19 +25,28 @@ import {
   type Wall,
 } from '../../../../shared/domain/office/layout'
 
-const labels = ['橘子', '豆包', '会议室', '茶水间', '阅读角', '档案柜', '茶几', '绿植']
 const stroke = { oak: '#975c36', sage: '#397461', books: '#4d6380' }
-export type Scope = 'all' | 'main' | 'south'
-function bounds(plan: Layout | undefined, scope: Scope) {
-  if (scope === 'south' && plan?.expanded) return { top: 4.75, height: 7.25 }
-  return { top: -6, height: scope === 'main' ? 12 : south(plan) + 6.5 }
+export type Scope = 'all' | 'wing' | Side
+function frame(plan: Layout | undefined, scope: Scope) {
+  const b = bounds(plan)
+  if (scope === 'wing')
+    return { left: b.left - 0.5, top: b.top - 0.5, width: b.width + 7, height: b.depth + 1 }
+  if (scope === 'all' || !count(scope, plan))
+    return { left: b.left - 0.5, top: b.top - 0.5, width: b.width + 1, height: b.depth + 1 }
+  const view = stripView(scope, plan)
+  return {
+    left: view.x - view.width / 2 - 0.5,
+    top: view.z - view.depth / 2 - 0.75,
+    width: view.width + 1,
+    height: view.depth + 1.25,
+  }
 }
 export function planPoint(e: PointerEvent<SVGSVGElement>, plan: Layout, scope: Scope): Point {
   const r = e.currentTarget.getBoundingClientRect()
-  const { top, height } = bounds(plan, scope)
-  const scale = Math.min(r.width / 15, r.height / height)
+  const { left, top, width, height } = frame(plan, scope)
+  const scale = Math.min(r.width / width, r.height / height)
   return {
-    x: snap((e.clientX - r.left - r.width / 2) / scale),
+    x: snap((e.clientX - r.left - r.width / 2) / scale + width / 2 + left),
     z: snap((e.clientY - r.top - r.height / 2) / scale + height / 2 + top),
   }
 }
@@ -169,13 +188,13 @@ export function Blueprint({
   cancel: () => void
 }) {
   const plan = draft.layout
-  const depth = south(plan) + 5.5
-  const { top, height } = bounds(plan, scope)
+  const b = bounds(plan)
+  const { left, top, width, height } = frame(plan, scope)
   const accent = invalid ? '#cc493a' : '#12664c'
   return (
     <svg
       className="floorplan"
-      viewBox={'-7.5 ' + top + ' 15 ' + height}
+      viewBox={[left, top, width, height].join(' ')}
       aria-label="办公室平面图"
       role="group"
       onPointerDown={down}
@@ -188,57 +207,162 @@ export function Blueprint({
           <path d="M.5 0H0V.5" fill="none" stroke="#8fa99a" strokeWidth=".014" />
           <circle r=".024" fill="#7b9887" />
         </pattern>
-        <pattern
-          id="locked-space"
-          width=".16"
-          height=".16"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(40)"
-        >
-          <rect width=".16" height=".16" fill="#e5e8de" />
-          <path d="M0 0V.16" stroke="#bcc9bc" strokeWidth=".022" />
-        </pattern>
       </defs>
       <rect
-        x="-7"
-        y="-5.5"
-        width="14"
-        height={depth}
-        fill="#fffdf5"
+        x={b.left}
+        y={b.top}
+        width={b.width}
+        height={b.depth}
+        fill="#e7f3e8"
         stroke="#476e61"
         strokeWidth=".068"
         rx=".08"
       />
-      {plan?.expanded && (
-        <>
-          <rect x="-6.96" y="5.5" width="13.92" height="5.96" fill="#e8f3ea" />
-          <path d="M-7 5.5H7" stroke="#689d84" strokeDasharray=".12 .09" strokeWidth=".05" />
-        </>
+      <rect
+        x="-7"
+        y="-5.5"
+        width="14"
+        height="11"
+        fill="#fffdf5"
+        stroke="#689d84"
+        strokeWidth=".043"
+        strokeDasharray=".13 .08"
+      />
+      <rect x={b.left} y={b.top} width={b.width} height={b.depth} fill="url(#plan-grid)" />
+      {scope === 'wing' && (
+        <rect
+          x={b.right}
+          y="-5.5"
+          width="6"
+          height="11"
+          stroke="#738d79"
+          strokeWidth=".055"
+          fill="#e4e9dd"
+        />
       )}
-      <rect x="-7" y="-5.5" width="14" height={depth} fill="url(#plan-grid)" />
-      {fixed.map(({ x, z, w, d }, i) => (
-        <g key={i} transform={'translate(' + x + ' ' + z + ')'}>
-          <rect
-            x={-w / 2}
-            y={-d / 2}
-            width={w}
-            height={d}
-            rx=".14"
-            fill="url(#locked-space)"
-            stroke="#92a49a"
-            strokeWidth=".026"
-          />
-          <text
-            transform={d > w * 1.6 ? 'rotate(-90)' : undefined}
-            fontSize={w < 1.5 && d < 1.6 ? 0.26 : 0.33}
-            fill="#62796e"
-          >
-            {labels[i]}
-          </text>
-        </g>
-      ))}
-      <path d="M6.91 .32V2.34" stroke="#fffbec" strokeWidth=".22" />
-      <path d="M6.36 1.33h.82m-.22 -.22.22 .22-.22 .22" fill="none" stroke="#518574" strokeWidth=".06" />
+      <path d={'M' + b.right + ' .32v2.02'} stroke="#fffbec" strokeWidth=".22" />
+      {amenities(plan).map((a) => {
+        const f = a.facility
+        if (
+          (f === 'ceo' || f === 'wash') &&
+          scope !== 'wing' &&
+          a.x > b.right &&
+          !plan?.placements?.[f]
+        )
+          return null
+        const { w, d, name } = fixtures[f],
+          r = footprint(a),
+          selected = active?.id === a.id
+        const dark = selected ? accent : '#387466',
+          light = selected && invalid ? '#fbe1d8' : selected ? '#bde0cd' : '#d2e6d9'
+        const points =
+          f === 'meeting'
+            ? [entrance(plan)]
+            : activities.filter((k) => destinations[k] === f).flatMap((k) => spots(k, plan))
+        const long = r.d > r.w * 1.4
+        return (
+          <g key={a.id} data-object={a.id}>
+            <title>{name} · 可移动和旋转</title>
+            <g
+              transform={
+                'translate(' + a.x + ' ' + a.z + ') rotate(' + (a.rotation ?? 0) * 90 + ')'
+              }
+            >
+              <rect
+                x={-w / 2}
+                y={-d / 2}
+                width={w}
+                height={d}
+                rx=".135"
+                fill={light}
+                stroke={dark}
+                strokeWidth={selected ? 0.082 : 0.035}
+              />
+              <path
+                d={'M' + -w * 0.39 + ' ' + (-d / 2 + 0.1) + 'h' + w * 0.78}
+                stroke={dark}
+                opacity=".6"
+                strokeLinecap="round"
+                strokeWidth=".074"
+              />
+              {f === 'meeting' && (
+                <>
+                  <rect
+                    x="-1.77"
+                    y="-.64"
+                    width="3.54"
+                    height="1.28"
+                    rx=".28"
+                    fill="#ffefd3"
+                    stroke="#ae906b"
+                    strokeWidth=".04"
+                  />
+                  {[-1, 1].flatMap((x) =>
+                    [-1, 1].map((z) => (
+                      <rect
+                        key={x + ',' + z}
+                        x={x - 0.34}
+                        y={z - 0.27}
+                        width=".68"
+                        height=".54"
+                        rx=".17"
+                        fill="#6f9f8f"
+                      />
+                    )),
+                  )}
+                  <path d="M2.7 -.18V1.11" stroke="#fffdf5" strokeWidth=".14" />
+                </>
+              )}
+              {f === 'tea' && (
+                <>
+                  <rect
+                    x="-2.72"
+                    y="-.34"
+                    width="1.2"
+                    height=".75"
+                    rx=".1"
+                    fill="#fff7df"
+                    stroke="#6c9887"
+                    strokeWidth=".04"
+                  />
+                  <circle cx="-1.27" r=".23" fill="#bb9166" />
+                  <circle cx="1.26" r=".23" fill="#bb9166" />
+                  <rect x="1.76" y="-.37" width="1.04" height=".82" rx=".085" fill="#fdedcb" />
+                </>
+              )}
+              {selected && (
+                <path
+                  d={'M-.17 ' + (d / 2 - 0.26) + 'l.17 .16.17 -.16'}
+                  stroke={dark}
+                  strokeWidth=".055"
+                  fill="none"
+                />
+              )}
+            </g>
+            <text
+              fontWeight="600"
+              transform={'translate(' + a.x + ' ' + a.z + ')' + (long ? ' rotate(-90)' : '')}
+              fontSize={Math.min(0.34, Math.max(r.w, r.d) / (name.length + 1.2))}
+              fill="#234b41"
+            >
+              {name}
+            </text>
+            {selected &&
+              points.map((q, i) => (
+                <circle
+                  key={i}
+                  cx={q.x}
+                  cy={q.z}
+                  r=".157"
+                  fill={dark}
+                  stroke="white"
+                  strokeWidth=".047"
+                  pointerEvents="none"
+                />
+              ))}
+          </g>
+        )
+      })}
       {plan?.areas.map((a) => {
         const selected = active?.id === a.id
         return (
@@ -279,7 +403,9 @@ export function Blueprint({
           owner = c.staff.find((e) => e.seat === i.id)
         return (
           <g key={i.id} data-object={i.id} transform={'translate(' + i.x + ' ' + i.z + ')'}>
-            <title>{i.kind === 'desk' ? i.id + ' · ' + (owner?.name ?? '空闲') : decor[i.kind]}</title>
+            <title>
+              {i.kind === 'desk' ? i.id + ' · ' + (owner?.name ?? '空闲') : decor[i.kind]}
+            </title>
             <rect
               x={-w / 2}
               y={-d / 2}
@@ -317,7 +443,14 @@ export function Blueprint({
         </g>
       )}
       {anchor && (
-        <circle r=".13" cx={anchor.x} cy={anchor.z} fill="#d88138" stroke="white" strokeWidth=".049" />
+        <circle
+          r=".13"
+          cx={anchor.x}
+          cy={anchor.z}
+          fill="#d88138"
+          stroke="white"
+          strokeWidth=".049"
+        />
       )}
     </svg>
   )

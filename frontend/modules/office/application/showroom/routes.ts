@@ -1,5 +1,13 @@
 import type { Company, Item, Point } from '../../../../../shared/domain/office/model'
-import { route, seatPoint, doorway } from '../../../../../shared/domain/office/layout'
+import { route, seatPoint, type Layout } from '../../../../../shared/domain/office/layout'
+import {
+  amenity,
+  angle,
+  entrance,
+  fixtures,
+  project,
+  relative,
+} from '../../../../../shared/domain/office/floor'
 
 export const meetingSeats = [
   { x: -5.13, z: -4.81, face: 0 },
@@ -7,21 +15,52 @@ export const meetingSeats = [
   { x: -5.13, z: -2.77, face: Math.PI },
   { x: -3.13, z: -2.77, face: Math.PI },
 ]
+export function meetingChair(index: number, layout?: Layout) {
+  const seat = meetingSeats[index]
+  return {
+    ...project('meeting', seat, layout),
+    face: seat.face + angle(amenity('meeting', layout)),
+  }
+}
 
-// The circulation grid stops at the private meeting room. Use the east
-// entrance and the row of chairs inside it, never a shortcut across the table.
+// Resolve the doorway and the two rows of seats in the same local frame,
+// including when a meeting is cancelled halfway along the table.
 const inside = { x: -1.83, z: -3.77 }
-const inRoom = (p: Point) => p.x < -1.53 && p.z < -2.28
+export function platformHeight(from: Point, layout?: Layout) {
+  const { x, z } = relative('meeting', from, layout)
+  const r = fixtures.meeting
+  return Math.max(
+    0,
+    Math.min(0.145, (r.w / 2 - Math.abs(x)) * 0.54, (r.d / 2 - Math.abs(z)) * 0.54),
+  )
+}
+function aisle(from: Point, layout?: Layout) {
+  const q = relative('meeting', from, layout)
+  if (Math.abs(q.x) > fixtures.meeting.w / 2 || Math.abs(q.z) > fixtures.meeting.d / 2) return []
+  return [
+    project('meeting', { x: inside.x, z: q.z + fixtures.meeting.z }, layout),
+    project('meeting', inside, layout),
+  ]
+}
 export function toMeeting(c: Company, from: Point, index: number) {
-  const end = meetingSeats[index]
-  const path = inRoom(from)
-    ? [{ x: inside.x, z: from.z }]
-    : route(c.items, from, doorway, false, c.layout)
-  return [...path, inside, { x: inside.x, z: end.z }, end]
+  const p = c.layout
+  const path = aisle(from, p)
+  if (!path.length)
+    path.push(
+      ...route(c.items, from, entrance(p), false, p),
+      entrance(p),
+      project('meeting', inside, p),
+    )
+  return [
+    ...path,
+    project('meeting', { x: inside.x, z: meetingSeats[index].z }, p),
+    meetingChair(index, p),
+  ]
 }
 export function toDesk(c: Company, from: Point, desk: Item) {
-  const end = seatPoint(desk)
-  const exit = inRoom(from) ? [{ x: inside.x, z: from.z }, inside, doorway] : []
+  const end = seatPoint(desk),
+    exit = aisle(from, c.layout)
+  if (exit.length) exit.push(entrance(c.layout))
   const path = route(c.items, exit.at(-1) ?? from, end, false, c.layout)
   return [...exit, ...path, end]
 }

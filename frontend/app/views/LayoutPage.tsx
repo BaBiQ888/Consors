@@ -14,7 +14,8 @@ import {
   Trash2,
   UserRoundPlus,
 } from 'lucide-react'
-import { emptyLayout } from '../../../shared/domain/office/layout'
+import { FloorResize } from '../../modules/office/views/FloorResize'
+import { amenities, fixtures, home, selectedAmenity } from '../../../shared/domain/office/floor'
 import { Builder } from '../../modules/office/views/Builder'
 import { type Item, decor } from '../../../shared/domain/office/model'
 import { empty } from './display'
@@ -34,7 +35,8 @@ export function LayoutPage({
   arrange,
   board,
   c,
-  cardItem,
+  cardItem: furniture,
+  selected,
   hire,
   inPlan,
   isBuild,
@@ -52,6 +54,7 @@ export function LayoutPage({
   | 'board'
   | 'c'
   | 'cardItem'
+  | 'selected'
   | 'hire'
   | 'inPlan'
   | 'isBuild'
@@ -63,6 +66,7 @@ export function LayoutPage({
   | 'staffPage'
   | 'toast'
 >) {
+  const cardItem = selectedAmenity(selected, c.layout) || furniture
   return (
     <>
       {inPlan && board.current && (
@@ -76,25 +80,9 @@ export function LayoutPage({
       )}
       {isBuild && !inPlan && (
         <>
-          <div className="sub">
-            <div className="line">
-              <h3>添加家具</h3>
-              {c.layout?.expanded ? (
-                <small>南区已扩建 · 84 m²</small>
-              ) : (
-                <button
-                  className="link"
-                  onClick={() =>
-                    arrange(
-                      { items: c.items, layout: { ...(c.layout ?? emptyLayout), expanded: true } },
-                      '南区已扩建 84 平方米，可添加工位或划分房间',
-                    )
-                  }
-                >
-                  扩建南区 +84 m²
-                </button>
-              )}
-            </div>
+          <FloorResize c={c} arrange={arrange} />
+          <div className="sub divider">
+            <h3>添加家具</h3>
           </div>
           <div className="furniture">
             {(Object.keys(decor) as Item['kind'][]).map((kind) => {
@@ -108,23 +96,39 @@ export function LayoutPage({
             })}
           </div>
           <div className="sub divider">
-            <h3>调整位置</h3>
+            <h3>调整家具与公共设施</h3>
           </div>
+          <select
+            aria-label="选择家具"
+            value={cardItem ? cardItem.id : ''}
+            onChange={(evt) => setSelected(evt.target.value)}
+          >
+            {!cardItem && <option value="">选择家具或公共设施</option>}
+            <optgroup label="公共设施">
+              {amenities(c.layout).map((a) => (
+                <option value={a.id} key={a.id}>
+                  {fixtures[a.facility].name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="家具">
+              {c.items.map((v, n) => (
+                <option value={v.id} key={v.id}>
+                  {v.kind === 'desk'
+                    ? v.id + ' 工位 · ' + (occupied(v.id)?.name || '空闲')
+                    : decor[v.kind] + ' ' + (n + 1)}
+                </option>
+              ))}
+            </optgroup>
+          </select>
           {cardItem ? (
             <>
-              <select
-                aria-label="选择家具"
-                value={cardItem.id}
-                onChange={(evt) => setSelected(evt.target.value)}
-              >
-                {c.items.map((v, n) => (
-                  <option value={v.id} key={v.id}>
-                    {v.kind === 'desk'
-                      ? v.id + ' 工位 · ' + (occupied(v.id)?.name || '空闲')
-                      : decor[v.kind] + ' ' + (n + 1)}
-                  </option>
-                ))}
-              </select>
+              {'facility' in cardItem && (
+                <div className="facility-caption">
+                  <span>公共设施 · {(cardItem.rotation ?? 0) * 90}°</span>
+                  <button onClick={() => move(home(cardItem.facility, c.layout))}>恢复原位</button>
+                </div>
+              )}
               <button
                 className="secondary wide rotate-piece"
                 onClick={() => move({ ...cardItem, rotation: ((cardItem.rotation ?? 0) + 1) % 4 })}
@@ -159,11 +163,12 @@ export function LayoutPage({
                 ))}
               </div>
               <p className="description center">
-                选中后拖动家具，或按方向键微调。
+                拖动家具或公共设施，方向键可微调。
                 <br />
                 绿色可放置，红色表示位置冲突。
               </p>
-              {cardItem.kind === 'desk' &&
+              {'kind' in cardItem &&
+                cardItem.kind === 'desk' &&
                 (occupied(cardItem.id) ? (
                   <button
                     className="secondary wide"
@@ -178,7 +183,7 @@ export function LayoutPage({
                     招聘到此工位
                   </button>
                 ))}
-              {!occupied(cardItem.id) && (
+              {'kind' in cardItem && !occupied(cardItem.id) && (
                 <button className="link danger" onClick={() => open('remove')}>
                   <Trash2 />
                   移除{decor[cardItem.kind]}
@@ -186,7 +191,7 @@ export function LayoutPage({
               )}
             </>
           ) : (
-            empty('先添加一件家具')
+            empty('可以拖动公共设施或添加家具')
           )}
         </>
       )}

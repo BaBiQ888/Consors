@@ -1,3 +1,4 @@
+import type { Fixture } from '../../../../shared/domain/office/floor'
 import type * as T from 'three'
 import {
   white,
@@ -25,7 +26,11 @@ const walnut = '#925939',
 
 // Use the same cutaway convention as the main floor. Leave the near walls
 // below eye level so actors and desk surfaces remain visible from the south.
-export function addRooms(g: T.Group, glow: T.Group) {
+export function addRooms(
+  wing: T.Group,
+  section: (f: Fixture) => { body: T.Group; light: T.Group },
+) {
+  let g = section('meeting').body
   const rail = (x: number, z: number, w: number, d: number, height: number) => {
     box(g, pine, x, height / 2, z, w, height, d)
     box(g, oak, x, height + 0.04, z, w + 0.048, 0.08, d + 0.048, 0.034)
@@ -34,13 +39,15 @@ export function addRooms(g: T.Group, glow: T.Group) {
   rail(-1.59, -4.6, 0.14, 1.53, 1.94)
   for (let i = 0; i < 6; i++) box(g, wood, -6.7 + i * 0.229, 1.19, -2.21, 0.114, 2.34, 0.17)
   for (let i = 0; i < 4; i++) box(g, oak, -5.38 + i * 1.19, 0.39, -2.13, 0.068, 0.65, 0.05)
+  g = section('tea').body
+  const glow = section('tea').light
   // Tiled tea area and a row of shaded pendants.
-  for (let i = 0; i < 11; i++)
-    for (let j = 0; j < 5; j++) {
+  for (let i = 0; i < 10; i++)
+    for (let j = 0; j < 2; j++) {
       box(
         g,
         (i + j) % 2 ? '#e6c491' : '#f8dfb7',
-        -1.04 + i * 0.61,
+        -1.04 + i * 0.59,
         0.008,
         -5.08 + j * 0.61,
         0.6,
@@ -48,13 +55,14 @@ export function addRooms(g: T.Group, glow: T.Group) {
         0.6,
       )
     }
-  box(g, wood, 2.01, 0.022, -2.31, 6.68, 0.028, 0.075)
+  box(g, wood, 1.65, 0.022, -4.22, 5.9, 0.028, 0.075)
   for (let i = 0; i < 3; i++) {
     const x = 3.38 + i * 0.46
     cyl(g, dark, x, 3.36, -4.14, 0.017, 0.89)
     cyl(g, mint, x, 2.92, -4.14, 0.135, 0.24, 0.21)
     ball(glow, '#ffe591', x, 2.79, -4.14, 0.156, 0.087, 0.156)
   }
+  g = wing
   const { archiveWall, screen } = barriers
   rail(archiveWall.x, archiveWall.z, archiveWall.w, archiveWall.d, 1.68)
   rail(screen.x, screen.z, screen.w, screen.d, 0.54)
@@ -63,8 +71,8 @@ export function addRooms(g: T.Group, glow: T.Group) {
   for (const z of [0.06, 2.54]) box(g, walnut, 7, 1.33, z, 0.21, 2.66, 0.18, 0.025)
   box(g, oak, 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
   for (let i = 0; i < 3; i++) box(g, white, 8.04, 0.023, 0.4 + i * 0.55, 0.66, 0.033, 0.24, 0.013)
-  executiveOffice(g, glow)
-  washroom(g, glow)
+  executiveOffice(section('ceo').body, section('ceo').light)
+  washroom(section('wash').body, section('wash').light)
 }
 
 function executiveOffice(g: T.Group, glow: T.Group) {
@@ -161,7 +169,8 @@ export function washroom(g: T.Group, glow: T.Group) {
   ] as const)
     cyl(g, c, 10, 1.902, z, r, 0.07).rotation.x = Math.PI / 2
   for (let i = 0; i < 2; i++)
-    box(g, porcelain, 9.84 + i * 0.153, 1.972, 0.03, 0.048, 0.481 - i * 0.12, 0.018).rotation.z = -0.57
+    box(g, porcelain, 9.84 + i * 0.153, 1.972, 0.03, 0.048, 0.481 - i * 0.12, 0.018).rotation.z =
+      -0.57
   box(glow, '#fffac7', 10, 2.51, 0.02, 1.15, 0.065, 0.08)
   const stallX = cubicle.x - cubicle.w / 2
   box(g, rim, stallX, 1.08, 1.35, 0.123, 2.15, 2.97, 0.046)

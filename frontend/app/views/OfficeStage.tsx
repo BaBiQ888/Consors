@@ -120,7 +120,7 @@ export function OfficeStage({
           room={cameraRoom}
           areas={c.layout?.areas ?? []}
           inStudio={inStudio}
-          expanded={!!c.layout?.expanded}
+          layout={c.layout}
           demoPhase={demoPhase}
           rehearse={() => world.current?.control('preview')}
           areaId={areaId}
@@ -224,7 +224,7 @@ export function OfficeStage({
         {isBuild && !inPlan && (
           <span className="build-tip">
             <Move size={15} />
-            拖动家具摆放，方向键微调
+            拖动家具或公共设施，方向键微调
           </span>
         )}
       </section>

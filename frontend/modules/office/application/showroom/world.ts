@@ -1,3 +1,6 @@
+import { pivot, position } from '../amenities'
+import { amenities, bounds, type Fixture } from '../../../../../shared/domain/office/floor'
+import type { Layout } from '../../../../../shared/domain/office/layout'
 import * as T from 'three'
 import type { Item } from '../../../../../shared/domain/office/model'
 import { box, flatten, group } from '../../../../demos/fixtures'
@@ -64,8 +67,7 @@ export function furniture(studio: Studio, item: Item) {
   return root
 }
 
-// Repeat the Blender plinth and boards only for actual floor area. The shell
-// and fixtures occupy the permanent rectangles used by the shared planner.
+// Tile the original oak in bays to retain the plank scale on large floors.
 function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, d: number) {
   const put = assemble(studio, parent)
   for (const name of ['base', 'floor']) {
@@ -76,19 +78,17 @@ function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, 
 
 export function interior(studio: Studio) {
   const root = new T.Group()
-  const put = assemble(studio, root)
-  slab(studio, root, -7, -5.5, 14, 11)
+  const shell = group(root)
   const wing = group(root)
-  slab(studio, wing, 7, -5.5, 6, 11)
-  wing.visible = false
   const south = group(root)
-  slab(studio, south, -7, 5.5, 14, 6)
-  south.visible = false
-  put('windows', -7, 5.5)
-  put('sky', -7, 5.5)
-  put('wall', -7, 5.5).scale.x = 14 / 11
-  assemble(studio, wing)('wall', 7, 5.5).scale.x = 6 / 11
-
+  const units = new Map<Fixture, T.Group>()
+  function section(f: Fixture) {
+    const content = new T.Group()
+    units.set(f, pivot(root, f, content))
+    return content
+  }
+  const meeting = section('meeting')
+  let put = assemble(studio, meeting)
   for (const name of ['meeting', 'glass']) put(name, -7.56, 1.74).scale.set(0.98, 0.864, 0.65)
   put('conference', -4.13, -3.78, 0.146).scale.set(1.121, 1, 0.756)
   put('board', -4.05, -5.25, 2.12)
@@ -96,22 +96,31 @@ export function interior(studio: Studio) {
   put('palm', -6.33, -2.98, 0.15, 0, 0.85)
   for (const [n, seat] of meetingSeats.entries()) {
     put('chair' + (n + 1), seat.x, seat.z, 0.145, seat.face)
-    shade(root, seat.x, seat.z, 1.33, 1.18, 0.16)
+    shade(meeting, seat.x, seat.z, 1.33, 1.18, 0.16)
   }
-  shade(root, -4.12, -3.8, 4.9, 2.37, 0.156)
+  shade(meeting, -4.12, -3.8, 4.9, 2.37, 0.156)
 
+  const tea = section('tea')
+  put = assemble(studio, tea)
   put('pantry', 1.27, -4.894)
   put('fridge', 3.964, -4.912)
   put('plant', -0.958, -4.89, 0, 0, 1.27)
+  put('print', 4.046, -5.345, 3.507, 0, 0.582)
+  shade(tea, 1.45, -4.907, 7.2, 1.95)
+  put = assemble(studio, section('books'))
   put('books', 5.534, -5.02)
   put('palm', 6.665, -4.88)
+  const archive = section('archive')
+  put = assemble(studio, archive)
   put('shelf', 6.078, -2.904, 0, Math.PI / 2, 0.96)
   put('plant', 6.381, -3.626, 0, 0, 0.82)
-  put('print', 4.046, -5.345, 3.507, 0, 0.582)
   put('plant', 6.231, -0.927, 0, 0, 1.36)
+  shade(archive, 6.34, -2.1, 1.72, 3.85)
+  put = assemble(studio, section('lamp'))
   put('palm', 6.413, 3.568, 0, 0, 1.44)
   put('lamp', 6.089, 3.957)
-  // Reading nook and pets occupy the left and front edges of the build grid.
+  const lounge = section('lounge')
+  put = assemble(studio, lounge)
   put('library', -6.46, -0.57, 0, Math.PI / 2)
   put('plant', -6.351, 0.568, 0, 0, 1.15)
   put('palm', -5.67, -1.114, 0, 0, 0.85)
@@ -119,15 +128,19 @@ export function interior(studio: Studio) {
   put('lamp', -6.389, 4.41)
   put('fern', -5.811, 4.79, 0, 0, 1.12)
   put('rug', -5.18, 2.362, 0, 0, 0.927)
+  const table = section('table')
+  put = assemble(studio, table)
   put('teaTable', -4.437, 2.218, 0.049, 0, 0.942)
+  const cat = section('cat')
+  shade(cat, -4.23, 4.02, 1.44, 1.41)
+  put = assemble(studio, section('dog'))
   put('rug', 4.46, 3.153, 0, 0, 0.88)
   put('ball', 4.895, 3.642, 0.21)
-  shade(root, -6.06, 2.339, 2.26, 4.487, 0.063)
-  shade(root, -4.44, 2.23, 1.8, 1.47, 0.068)
-  shade(root, 1.45, -4.907, 7.2, 1.95)
-  shade(root, 6.34, -2.1, 1.72, 3.85)
+  shade(lounge, -6.06, 2.339, 2.26, 4.487, 0.063)
+  shade(table, -4.44, 2.23, 1.8, 1.47, 0.068)
 
-  const east = assemble(studio, wing)
+  const executive = section('ceo')
+  const east = assemble(studio, executive)
   east('books', 7.982, -5.04)
   east('library', 12.194, -5.077)
   east('print', 10.03, -5.321, 2.554, 0, 1.342)
@@ -135,10 +148,11 @@ export function interior(studio: Studio) {
   east('executive', 10.333, -4.033, 0.045, 0, 1.14)
   east('chair0', 10.33, -4.053, 0.048)
   east('rug', 10.313, -3.195).scale.set(1.311, 0.78, 0.93)
-  shade(wing, 10.31, -3.334, 4, 2.43, 0.066)
+  shade(executive, 10.31, -3.334, 4, 2.43, 0.066)
+  const wash = section('wash')
+  washroom(wash, group(wash))
+  flatten(wash)
   const fittings = group(wing)
-  const glow = group(fittings)
-  washroom(fittings, glow)
   for (const [z, d] of [
     [-2.7, 5.6],
     [4, 3],
@@ -149,8 +163,54 @@ export function interior(studio: Studio) {
   for (const z of [0.06, 2.54]) box(fittings, '#805735', 7, 1.33, z, 0.19, 2.66, 0.18, 0.026)
   box(fittings, '#E1AC71', 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
   flatten(fittings)
+  slab(studio, wing, 7, -5.5, 6, 11)
+  assemble(studio, wing)('wall', 7, 5.5).scale.x = 6 / 11
+  wing.visible = false
+  // Pantries, boards and artwork need support when pulled away from the perimeter.
+  function backing(parent: T.Group, x: number, z: number, w: number, h: number) {
+    const back = group(parent)
+    box(back, '#E7C198', x, h / 2, z, w, h, 0.12, 0.048)
+    box(back, '#B67643', x, h, z, w + 0.03, 0.074, 0.16, 0.02)
+    box(back, '#B67643', x, 0.13, z + 0.075, w, 0.21, 0.062)
+    flatten(back)
+    return back
+  }
+  const backTea = backing(tea, 1.65, -5.453, 5.96, 4.19)
+  const backMeeting = backing(meeting, -4.1, -5.35, 5.33, 4.14)
+  const backCeo = backing(executive, 10.05, -5.459, 5.81, 3.96)
+  let previous = ''
+  function arrange(p?: Layout) {
+    const b = bounds(p)
+    for (const a of amenities(p)) position(units.get(a.facility)!, a)
+    backTea.visible = !!(p?.placements?.tea || b.top !== -5.5)
+    backMeeting.visible = !!(p?.placements?.meeting || b.top !== -5.5)
+    backCeo.visible = !!p?.placements?.ceo
+    const key = JSON.stringify(b)
+    if (key === previous) return
+    previous = key
+    shell.clear()
+    south.clear()
+    wing.position.x = b.right - 7
+    south.visible = !!p?.expanded
+    const cols = Math.ceil(b.width / 14),
+      w = b.width / cols
+    for (let col = 0; col < cols; col++) {
+      const x = b.left + col * w
+      slab(studio, shell, x, -5.5, w, 11)
+      if (b.top < -5.5) slab(studio, shell, x, b.top, w, -5.5 - b.top)
+      if (b.bottom > 5.5) slab(studio, south, x, 5.5, w, b.bottom - 5.5)
+      assemble(studio, shell)('wall', x, b.top + 11).scale.x = w / 11
+    }
+    const panes = Math.round(b.depth / 11)
+    for (let i = 0; i < panes; i++) {
+      const z = b.top + ((i + 1) * b.depth) / panes
+      for (const name of ['windows', 'sky'])
+        assemble(studio, shell)(name, b.left, z).scale.z = b.depth / (11 * panes)
+    }
+  }
+  arrange()
   studio.scene.add(root)
-  return { root, south, wing }
+  return { root, south, wing, units, arrange }
 }
 
 export function companionModel(studio: Studio, dog: boolean) {

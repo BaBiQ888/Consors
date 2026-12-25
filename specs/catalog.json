@@ -337,13 +337,16 @@
         "frontend/modules/office/application/showroom/asset.ts",
         "frontend/modules/office/application/showroom/geometry.ts",
         "frontend/modules/office/application/showroom/world.ts",
+        "frontend/modules/office/application/amenities.ts",
         "frontend/modules/office/application/layoutArt.ts",
         "frontend/modules/office/application/showroom/routes.ts",
         "frontend/modules/office/application/showroom/motion.ts",
-        "frontend/modules/office/application/showroom/actor.ts"
+        "frontend/modules/office/application/showroom/actor.ts",
+        "shared/domain/office/floor.ts"
       ],
       "tests": [
         "tests/showroom.test.mjs",
+        "tests/office-floor.test.mjs",
         "tests/rooms.test.mjs",
         "tests/interface.test.mjs",
         "tests/shell-layers.test.mjs"
@@ -365,17 +368,20 @@
       "boundary": "会截断既有通路的编辑不能破坏原布局。",
       "title": "自由建造",
       "folder": "specs/010-m10/",
-      "scope": "南区扩建、部门分区、墙体与门洞、家具旋转、撤销与重做",
+      "scope": "四向扩建、公共设施搬迁、部门分区、墙体与门洞、家具旋转、撤销与重做",
       "state": "本机通过",
       "files": [
         "frontend/modules/office/views/Builder.tsx",
         "frontend/modules/office/views/Blueprint.tsx",
         "frontend/app/views/LayoutPage.tsx",
+        "frontend/modules/office/views/FloorResize.tsx",
         "shared/domain/office/layout.ts",
+        "shared/domain/office/floor.ts",
         "frontend/app/hooks/useLayout.ts"
       ],
       "tests": [
         "tests/showroom.test.mjs",
+        "tests/office-floor.test.mjs",
         "tests/layout.test.mjs",
         "tests/interface.test.mjs",
         "tests/shell-layers.test.mjs"
@@ -688,6 +694,7 @@
       "scope": "多楼层、主题、培训室、图书馆和机房",
       "state": "本机通过",
       "files": [
+        "shared/domain/office/floor.ts",
         "frontend/modules/office/views/ExpansionPanel.tsx",
         "frontend/modules/office/application/office.ts",
         "shared/domain/office/expansion.ts"
@@ -3947,7 +3954,7 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。[四向扩建实测](../../docs/acceptance/office-floor.md)核对旧公司与区域取景。",
       "gap": "其他显卡与触屏真机",
       "scenario": "楼层导览与布局兼容",
       "condition": "一键查看全层及七个区域，保留已存工位与摆件。关闭近景可回到全层，进入布置时复位至可编辑区域"
@@ -3956,7 +3963,7 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。",
+      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。[office-floor.test.mjs](../../tests/office-floor.test.mjs)核对转向后的座位和茶歇。",
       "gap": "无",
       "scenario": "员工活动与中断",
       "condition": "两人茶歇在双方到达后开始，不生成对话。派工和会议优先。到 CEO 办公室汇报时只统计本人负责的任务，生活事件不触发模型请求"
@@ -3965,7 +3972,7 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 猫狗可散步、返回垫子、回应点击和员工。人数不足或第二座被挡时无人出发。",
+      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 猫狗可散步、返回垫子、回应点击和员工。人数不足或第二座被挡时无人出发。[office-floor.test.mjs](../../tests/office-floor.test.mjs)核对搬迁后的宠物垫。",
       "gap": "无",
       "scenario": "宠物与空间边界",
       "condition": "猫狗在工位区附近散步、返回垫子、回应员工和玩家。人员不足或路线被挡时不启动未凑齐的活动"
@@ -3974,28 +3981,28 @@
       "file": "M01-M11.md",
       "id": "M10",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 扩建、绘制、改名为“编辑一室”、调尺寸、套用示范和按工位招聘。[layout.test.mjs](../../tests/layout.test.mjs) 删除房间保留家具。[实机记录](../../docs/acceptance/showroom.md)覆盖南区 D5、D6 及自动补位 D7。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 扩建、绘制、改名为“编辑一室”、调尺寸、套用示范和按工位招聘。[layout.test.mjs](../../tests/layout.test.mjs) 删除房间保留家具。[实机记录](../../docs/acceptance/showroom.md)覆盖南区 D5、D6 及自动补位 D7。[四向扩建](../../docs/acceptance/office-floor.md)验证独立扩建、收回与四角工位。",
       "gap": "真机拖绘手感",
       "scenario": "扩建与部门规划",
-      "condition": "旧公司保留原貌。CEO 可扩建空地或套用示范分区，创建、命名、调整和删除房间，从房间内的空工位招聘"
+      "condition": "旧公司保留原貌。CEO 可沿四边独立扩建、收回空地或套用示范分区，创建、命名、调整和删除房间，从房间内的空工位招聘"
     },
     "A26": {
       "file": "M01-M11.md",
       "id": "M10",
       "state": "本机通过",
-      "proof": "[layout.test.mjs](../../tests/layout.test.mjs) 实墙挡人和宠物，门洞恢复通行。新增未扩建楼层挡门测试，候选布局被拒，旧档仍可载入修正。[showroom.test.mjs](../../tests/showroom.test.mjs)验证南区员工经门洞返岗。",
+      "proof": "[layout.test.mjs](../../tests/layout.test.mjs) 实墙挡人和宠物，门洞恢复通行。新增未扩建楼层挡门测试，候选布局被拒，旧档仍可载入修正。[showroom.test.mjs](../../tests/showroom.test.mjs)验证南区员工经门洞返岗。[office-floor.test.mjs](../../tests/office-floor.test.mjs)覆盖会议室门口与活动点阻塞。",
       "gap": "无",
       "scenario": "隔断与通行",
-      "condition": "墙体阻挡员工与宠物，门洞允许通行。阻断工位到会议室的路线时提示原因并保留原布局"
+      "condition": "墙体阻挡员工与宠物，门洞允许通行。设施搬迁后入口、座位和活动点随之变化。阻断工位到会议室的路线时提示原因并保留原布局"
     },
     "A27": {
       "file": "M01-M11.md",
       "id": "M10",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 两种视图混合撤销、重做。[layout.test.mjs](../../tests/layout.test.mjs) 在同一存档往返验证房间、独立隔断、旋转工位和 D5 员工。[showroom.test.mjs](../../tests/showroom.test.mjs)核对四个朝向、跨视图整组撤销重做与七人存档往返。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 两种视图混合撤销、重做。[layout.test.mjs](../../tests/layout.test.mjs) 在同一存档往返验证房间、独立隔断、旋转工位和 D5 员工。[showroom.test.mjs](../../tests/showroom.test.mjs)核对四个朝向、跨视图整组撤销重做与七人存档往返。[搬迁实测](../../docs/acceptance/office-floor.md)核对 11 组设施、九人存档和旧档恢复。",
       "gap": "无",
       "scenario": "家具、预览与存档",
-      "condition": "平面图和 3D 共用家具位置、朝向及撤销记录。导出再导入后保留房间、隔断、家具和座位关系"
+      "condition": "平面图和 3D 共用家具与公共设施的位置、朝向及撤销记录。导出再导入后保留扩建方向、设施、房间、隔断、家具和座位关系"
     },
     "A28": {
       "file": "M01-M11.md",

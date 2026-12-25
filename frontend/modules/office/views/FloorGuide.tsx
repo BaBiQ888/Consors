@@ -1,4 +1,5 @@
-import type { Area } from '../../../../shared/domain/office/layout'
+import { count, directions, sides } from '../../../../shared/domain/office/floor'
+import type { Area, Layout } from '../../../../shared/domain/office/layout'
 import { useState, useRef, useEffect } from 'react'
 import {
   Armchair,
@@ -44,12 +45,12 @@ export function FloorGuide({
   expand,
   floors,
   inStudio,
-  expanded,
+  layout,
   demoPhase,
   rehearse,
 }: {
   inStudio: boolean
-  expanded: boolean
+  layout?: Layout
   demoPhase: string
   rehearse: () => void
   room: Room
@@ -87,7 +88,8 @@ export function FloorGuide({
     }
   }, [open])
   const area = areas.find((a) => a.id === areaId)
-  const zone = areaId === '@main' ? '主办公区' : areaId === '@south' ? '南区' : ''
+  const side = directions.find((k) => areaId === '@' + k)
+  const zone = areaId === '@main' ? '主办公区' : side ? sides[side] + '区' : ''
   const Icon = room === 'all' ? FloorMap : icons[room]
   return (
     <div className="floor-guide" ref={ref}>
@@ -117,7 +119,7 @@ export function FloorGuide({
             {demoPhase ? '停止演示 · ' + demoPhase : '动作演示'}
           </button>
         )}
-        {(area || room !== 'all' || areaId === '@south') && (
+        {(area || room !== 'all' || side) && (
           <button
             aria-label="返回全层"
             title="返回全层"
@@ -159,19 +161,22 @@ export function FloorGuide({
                 主办公区
               </button>
             )}
-            {inStudio && expanded && (
-              <button
-                type="button"
-                aria-pressed={areaId === '@south'}
-                onClick={() => {
-                  view('all', '@south')
-                  close()
-                }}
-              >
-                <LayoutGrid size={16} />
-                南区
-              </button>
-            )}
+            {directions
+              .filter((k) => count(k, layout) > 0)
+              .map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={areaId === '@' + k}
+                  onClick={() => {
+                    view('all', '@' + k)
+                    close()
+                  }}
+                >
+                  <LayoutGrid size={16} />
+                  {sides[k]}区
+                </button>
+              ))}
             {(Object.keys(rooms) as Room[]).map((key) => {
               const Item = icons[key]
               return (

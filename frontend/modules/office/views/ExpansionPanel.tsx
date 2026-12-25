@@ -1,3 +1,4 @@
+import { bounds } from '../../../../shared/domain/office/floor'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -333,7 +334,7 @@ function OfficeGuide({ c, first, expand }: ModuleProps & { first: boolean; expan
         <dt>部门</dt>
         <dd>{c.depts.length} 个</dd>
         <dt>办公面积</dt>
-        <dd>{c.layout?.expanded ? 238 : 154} m²</dd>
+        <dd>{bounds(c.layout).width * bounds(c.layout).depth} m²</dd>
       </dl>
       <div className="m21-section">
         <h3>{first ? '开设研习中心' : '楼上设有专用房间'}</h3>

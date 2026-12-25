@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[办公室](../../frontend/modules/office/application/office.ts)进入时按 WebGL 2 能力选择画面。切换布置、扩建或招聘时沿用当前画布和公司数据。三维视角默认聚焦主办公区，东侧设施可从全层总览查看。无 WebGL 2 的布局编辑与存档兼容见[回归用例](../../tests/showroom.test.mjs)。
+[办公室](../../frontend/modules/office/application/office.ts)进入时按 WebGL 2 能力选择画面。切换布置、扩建或招聘时沿用当前画布和公司数据。三维视角默认聚焦主办公区，东侧设施可从全层总览查看。家具和公共设施共用拖动与键盘操作，公共设施用稳定标识区分于可招聘的工位。无 WebGL 2 的布局编辑与存档兼容见[回归用例](../../tests/showroom.test.mjs)。
 
 [model.ts](../../shared/domain/office/model.ts) 用 `Save.active` 选择公司。`makeCompany` 分配独立标识，`Staff.seat` 引用工位，`Task.owner` 引用员工。`canManage` 向上检查汇报链。浏览器通过 [storage.ts](../../frontend/modules/platform/application/storage.ts) 的 `WorkspaceStore.persist` 保存整个工作区。
 

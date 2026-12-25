@@ -1,3 +1,4 @@
+import { selectedAmenity } from '../../../shared/domain/office/floor'
 import { useOfficeInteraction } from './useOfficeInteraction'
 import { type EventHooks, office } from '../../modules/office/application/office'
 import { type Mode, lightKey, loadLight, periodAt } from '../../modules/office/application/studio'
@@ -209,10 +210,11 @@ export function useScene({
         ArrowRight: [1, 0],
       }
       if (inPlan) return
-      if (isBuild && item && dirs[evt.key]) {
+      const moving = selectedAmenity(selected, c.layout) ?? item
+      if (isBuild && moving && dirs[evt.key]) {
         evt.preventDefault()
         const [dx, dz] = dirs[evt.key]
-        move({ ...item, x: item.x + dx * 0.25, z: item.z + dz * 0.25 })
+        move({ ...moving, x: moving.x + dx * 0.25, z: moving.z + dz * 0.25 })
       }
       if (evt.key === 'Escape') go('home')
       if (evt.key === '0') world.current?.control('reset')

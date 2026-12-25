@@ -7,7 +7,8 @@ import { finished, startVisit, walk, type Trip } from '../life'
 import { person } from '../art'
 import { EmployeeFigure } from './actor'
 import type { Studio } from './geometry'
-import { toDesk, toMeeting, meetingSeats } from './routes'
+import { spots } from '../../../../../shared/domain/office/floor'
+import { toDesk, toMeeting, meetingChair, platformHeight } from './routes'
 import type { Group } from 'three'
 
 type Actor = {
@@ -135,7 +136,7 @@ export class StudioMotion {
         )
       )
         continue
-      const goal = visits[kind].spots[0]
+      const goal = spots(kind, c.layout)[0]
       const distance = (p: Point) => Math.hypot(goal.x - p.x, goal.z - p.z)
       people.sort(([, a], [, b]) => distance(a.root.position) - distance(b.root.position))
       for (const [id, a] of people) {
@@ -194,11 +195,11 @@ export class StudioMotion {
       }
       if (!a.path.length) {
         face = a.trip
-          ? visits[a.trip.kind].spots[a.trip.ids.indexOf(id)].face
+          ? spots(a.trip.kind, c.layout)[a.trip.ids.indexOf(id)].face
           : a.target === 'preview'
             ? face
             : attending
-              ? meetingSeats[seat].face
+              ? meetingChair(seat, c.layout).face
               : yaw(desk) + (a.figure ? 0 : 0.26)
       }
       const turn = Math.atan2(Math.sin(face - previous), Math.cos(face - previous))
@@ -206,7 +207,7 @@ export class StudioMotion {
       a.root.rotation.y = instant
         ? face
         : previous + Math.sign(turn) * Math.min(Math.abs(turn), dt * 9.5)
-      if (a.figure) p.y = Math.max(0, Math.min(0.145, (-1.51 - p.x) * 0.54, (-2.22 - p.z) * 0.54))
+      if (a.figure) p.y = platformHeight(p, c.layout)
       const sitting =
         (!a.target || attending) && !a.path.length && (instant || Math.abs(turn) < 0.21)
       const waiting = a.trip?.kind === 'chat' && !a.trip.until

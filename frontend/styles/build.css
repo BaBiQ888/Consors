@@ -398,3 +398,117 @@
     padding: 4px 9px;
   }
 }
+
+.floor-resize {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #eff4e9;
+  color: #274f43;
+}
+.floor-resize .line {
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+}
+.floor-resize h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.floor-resize small {
+  font-size: 11px;
+  color: #587165;
+}
+.floor-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.floor-sides > div,
+.floor-sides span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+}
+.floor-sides > div {
+  background: #fffef9;
+  padding: 3px;
+  border: 1px solid #d9e4d8;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.floor-sides .extended {
+  border-color: #8cad97;
+}
+.floor-sides button {
+  height: 29px;
+  width: 29px;
+  border-radius: 8px;
+  background: #edf3e8;
+  color: var(--green);
+}
+.floor-sides button:last-child:not(:disabled) {
+  background: var(--green);
+  color: white;
+}
+.floor-sides button:disabled {
+  opacity: 0.4;
+}
+.floor-sides svg.lucide {
+  height: 14px;
+  width: 14px;
+}
+.floor-sides span small {
+  margin-left: 2px;
+}
+.floor-sides button:hover:not(:disabled) {
+  background: #d6e6da;
+}
+.floor-sides button:last-child:hover:not(:disabled) {
+  background: #346d57;
+}
+.facility-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #406458;
+  font-size: 12px;
+  margin: 8px 0;
+}
+.facility-caption button {
+  color: var(--green);
+  font-weight: 600;
+}
+@media (max-width: 410px) {
+  .floor-sides span svg {
+    display: none;
+  }
+  .floor-resize {
+    padding: 9px;
+  }
+}
+@media (max-width: 720px) {
+  .drawing-bar:has(.focus-tabs) {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .drawing-bar:has(.focus-tabs) > b,
+  .drawing-bar:has(.focus-tabs) > span {
+    display: none;
+  }
+  .drawing-bar .focus-tabs {
+    overflow-x: auto;
+    margin: 0;
+  }
+  .drawing-bar .focus-tabs button {
+    padding: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .drawing-bar > button {
+    flex-shrink: 0;
+  }
+}

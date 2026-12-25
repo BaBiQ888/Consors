@@ -1,5 +1,12 @@
 import * as T from 'three'
-import { allWalls, segments, tones, along, type Layout, type Wall } from '../../../../shared/domain/office/layout'
+import {
+  allWalls,
+  segments,
+  tones,
+  along,
+  type Layout,
+  type Wall,
+} from '../../../../shared/domain/office/layout'
 import {
   box,
   group,
@@ -105,27 +112,8 @@ function divider(g: T.Group, wall: Wall) {
     }
   }
 }
-export function construction(plan: Layout, floor?: string, includeSlab = true) {
+export function construction(plan: Layout) {
   const g = new T.Group()
-  if (plan.expanded && includeSlab) {
-    box(g, '#bb8056', 0, -0.33, 8.5, 14.22, 0.61, 6.204, 0.14)
-    box(g, '#f2c991', 0, -0.155, 8.5, 14.19, 0.29, 6.165, 0.09)
-    for (let row = 0; row < 12; row++) {
-      for (let col = 0; col < 6; col++) {
-        box(
-          g,
-          floor ?? ['#edc68e', '#f7d5ad', '#f0c697', '#f4d6a7'][(row + col) % 4],
-          -7 + ((col + 0.5) * 14) / 6,
-          -0.018,
-          5.75 + row * 0.5,
-          14 / 6 - 0.014,
-          0.042,
-          0.488,
-        )
-      }
-    }
-    box(g, wood, 0, 0.009, 5.5, 14, 0.011, 0.066)
-  }
   for (const a of plan.areas) {
     const x = a.x + a.w / 2,
       z = a.z + a.d / 2

@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[rooms.ts](../../shared/domain/office/rooms.ts) 分别定义取景范围、固定障碍及活动站位。[life.ts](../../frontend/modules/office/application/life.ts) 用 `Trip` 记录本次参与者和结束时间。员工持有路径，宠物通过 `companion` 各自维护散步、返回垫子和互动状态。
+[rooms.ts](../../shared/domain/office/rooms.ts) 分别定义初始取景范围、东翼障碍及活动站位。[life.ts](../../frontend/modules/office/application/life.ts) 用 `Trip` 记录本次参与者和结束时间。员工持有路径，宠物通过 `companion` 各自维护散步、返回垫子和互动状态。
 
 ## 关键流程与设计取舍
 
@@ -22,9 +22,11 @@
 
 - [Blender 源场景](../../docs/assets/little-sun.blend)为项目原创，无外部贴图或第三方模型。仅改模型时需要 Blender 4.5 LTS。在仓库根目录执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/export-showroom.py`，再执行 `npm run build:frontend`。
 - [导出脚本](../../scripts/export-showroom.py)按父对象和支点拆分家具，在组件内部采样遮蔽，避免搬走桌子后地板残留旧阴影。压缩后的[内嵌数据](../../frontend/modules/office/application/showroom/asset.ts)由[解码器](../../frontend/modules/office/application/showroom/geometry.ts)离线读取。几何、材质由场景共享和释放，沿用 Three.js 与 fflate。
-- [室内组件](../../frontend/modules/office/application/showroom/world.ts)依布局拼装地板、公共设施、家具与宠物。静态设施和可移动工位分离，台灯位置随布局更新。复用[建造层](../../frontend/modules/office/application/layoutArt.ts)的房间、隔断与门洞。扩建时补铺南区地板。
+- [室内组件](../../frontend/modules/office/application/showroom/world.ts)依布局拼装地板、公共设施、家具与宠物。[设施支点](../../frontend/modules/office/application/amenities.ts)把原始模型转到当前中心和朝向，WebGL 与软件场景共用。茶水间灯光、桌面灯光和地面阴影跟随布置。复用[建造层](../../frontend/modules/office/application/layoutArt.ts)的房间、隔断与门洞。扩建时按新边界拼接木地板、外墙与窗景。
 - [路线](../../frontend/modules/office/application/showroom/routes.ts)沿用公司布局的寻路网格，以会议室门口衔接内部座位。[动作协调](../../frontend/modules/office/application/showroom/motion.ts)按员工编号绑定真实座位，依据任务占用、预留与会议成员决定返岗、参会和打字。换布局时作废旧路线。[姿态](../../frontend/modules/office/application/showroom/actor.ts)按路程驱动步态，平滑过渡到坐姿后交替按键。
 - 手动演示仅改变画面，不创建业务事件。系统减少动态效果时关闭随机外出和日常打字。详见[动作与布局测试](../../tests/showroom.test.mjs)和[实机记录](../../docs/acceptance/showroom.md)。
+
+[楼层坐标](../../shared/domain/office/floor.ts)将取景点、宠物垫、访客活动点、阻挡范围和会议座位从原始坐标映射到当前布局。参会者经新门口走进会议室，再沿椅子所在的一排入座。转向和台阶高度在会议室局部坐标中计算。布局变更后清理旧路线，重新读取任务和会议状态。[迁移测试](../../tests/office-floor.test.mjs)比对四个朝向的模型位置与员工座位。
 
 ## 异常与验证
 
