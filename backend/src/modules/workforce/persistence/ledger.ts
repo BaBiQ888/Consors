@@ -244,6 +244,14 @@ function prepareLedger(db: Database, postgres: boolean) {
   // Schedule and team stores participate in the same transaction.
   return {
     db,
+    // Consult the live connection before freezing a local office. Opening a
+    // second SQLite connection would conflict with the service's exclusive lock.
+    canSnapshot() {
+      return db.dialect !== 'postgres' &&
+        !db.prepare("SELECT 1 FROM runs WHERE ticket IS NOT NULL OR json_extract(receipt,'$.status')='calling' LIMIT 1").get() &&
+        !db.prepare("SELECT 1 FROM team_runs WHERE input IS NOT NULL AND json_extract(summary,'$.status')='running' LIMIT 1").get() &&
+        !db.prepare('SELECT 1 FROM schedules WHERE next IS NOT NULL LIMIT 1').get()
+    },
     active: (space: string, id: string) => active.get(space, id),
     grant: (space: string, id: string) => existingGrant.get(space, id),
     schedules: () => scheduleRepository(db),

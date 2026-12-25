@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { record } from '../../../shared/contracts/agent-runtime.ts'
-import { ModelConnections } from '../application/model-connections.ts'
-import { modelFile } from '../infrastructure/storage/model-connections.ts'
-import { options, services } from './services.ts'
-import { localHandler } from './handler.ts'
-import { DesktopChannel } from './desktop-channel.ts'
+import { DesktopRuntime } from './desktop-runtime.ts'
 
 // Four-byte length prefix on input. Never allocate on the basis of an unbounded line.
 async function* frames() {
@@ -35,12 +31,7 @@ async function* frames() {
 }
 
 async function serve(instance: string, build: string) {
-  const opts = options(['--api-only'], {})
-  const connections = new ModelConnections(opts.settings, modelFile('.consors-models.local.json'), false)
-  const resources = await services(opts, {}, '.consors')
-  const { duty, cloud, harness } = resources
-  const channel = new DesktopChannel(opts.settings,
-    localHandler(opts.settings, null, fetch, duty, cloud, harness, connections.request))
+  const runtime = new DesktopRuntime(build)
   let last = 0
   const active = new Set<Promise<void>>()
   try {
@@ -56,15 +47,14 @@ async function serve(instance: string, build: string) {
         const line = JSON.stringify({ v, instance, build, seq, kind, id, result }) + '\n'
         if (!process.stdout.write(line)) await once(process.stdout, 'drain')
       }
-      const task = channel.run(kind, id, input)
+      const task = runtime.run(kind, id, input)
         .then(send, () => send(null))
         .finally(() => active.delete(task))
       active.add(task)
       if (active.size >= 32) await Promise.race(active)
     }
   } finally {
-    channel.close()
-    await resources.close()
+    await runtime.close()
   }
 }
 

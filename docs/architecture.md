@@ -4,7 +4,7 @@
 
 ## M111–M114 桌面客户端规划
 
-[Mac 试用版](M111.md)由 Rust 和 Tauri 2 管理窗口和子进程。[桌面启动](../desktop/src/main.rs)经私有管道连接[内置服务](../backend/src/bootstrap/desktop.ts)，计划在 Windows 复用相同的宿主接口。业务界面和原 TypeScript 服务保持共用，桌面与浏览器只在入口、传输和本机数据目录上区分。现有 [Swift 客户端](M62.md)继续使用原构建与隔离方式。目前仅在 Apple Silicon Mac 完成[部分验证](acceptance/M111-M114.md)。
+[Mac 试用版](M111.md)由 Rust 和 Tauri 2 管理窗口和子进程。[桌面启动](../desktop/src/main.rs)经私有管道连接[内置服务](../backend/src/bootstrap/desktop.ts)，计划在 Windows 复用相同的宿主接口。[桌面工作区](../specs/112-m112/plan.md)将页面存档与员工、值班和文件仓储按同一时间点备份，Web 导入只创建独立副本。业务界面和原 TypeScript 服务保持共用，桌面与浏览器只在入口、传输和本机数据目录上区分。现有 [Swift 客户端](M62.md)继续使用原构建与隔离方式。目前仅在 Apple Silicon Mac 完成[部分验证](acceptance/M111-M114.md)。
 
 ## M101–M110 公司助手与业务工具
 

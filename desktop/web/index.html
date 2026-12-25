@@ -8,11 +8,11 @@
   <link rel="stylesheet" href="office.css">
   <style>
     #startup { position:fixed; inset:0; z-index:10000; background:#eef1e9; color:#1a5941;
-      display:grid; place-content:center; justify-items:center; text-align:center; gap:14px }
+      display:grid; overflow:auto; place-content:safe center; justify-items:center; text-align:center; gap:14px }
     #startup[hidden],#startup [hidden]{display:none}
     #startup h1 { font:600 32px Georgia,serif; margin:0 }
     #startup p { font-size:15px; margin:0; max-width:32em; line-height:1.7 }
-    #startup button { color:white; background:#1a5941; padding:10px 18px; border:0; border-radius:8px }
+    #startup button { color:white; background:#1a5941; padding:10px 18px; border:0; border-radius:8px; cursor:pointer }
     body:has(#root > *) #startup { inset: auto 16px 16px auto; box-shadow:0 6px 24px #0002;
       padding:16px; border-radius:12px; max-width:min(410px,80vw) }
     body:has(#root > *) #startup h1 {display:none}

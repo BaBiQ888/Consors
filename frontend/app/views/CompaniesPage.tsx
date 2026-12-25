@@ -10,6 +10,9 @@ import {
   Save as SaveIcon,
   Upload,
 } from 'lucide-react'
+import { desktopClient } from '../../infrastructure/transport/desktop'
+import { DesktopStorage } from './DesktopStorage'
+import { Modal } from './display'
 import { type ShellState } from '../hooks/useShell'
 
 export function CompaniesPage({
@@ -19,6 +22,7 @@ export function CompaniesPage({
   exportFile,
   importFile,
   importRef,
+  preview, confirmImport, cancelImport, canWrite,
   open,
   operate,
   page,
@@ -33,6 +37,7 @@ export function CompaniesPage({
   | 'exportFile'
   | 'importFile'
   | 'importRef'
+  | 'preview' | 'confirmImport' | 'cancelImport' | 'canWrite'
   | 'open'
   | 'operate'
   | 'page'
@@ -88,6 +93,20 @@ export function CompaniesPage({
             <SaveIcon />
             版本备份
           </button>
+          {desktopClient && <DesktopStorage workspace={desktopClient.workspace} count={data.companies.length} writable={canWrite} />}
+          {preview && <Modal title="核对公司存档" close={cancelImport}>
+            <div className="ws-stack">
+              <h3>{preview.preview.name}</h3>
+              <p>公司存档 v1 · {Math.ceil(preview.preview.bytes / 1024)} KiB</p>
+              <p>{preview.preview.staff} 位员工 · {preview.preview.projects} 个项目 · {preview.preview.tasks} 项任务 · {preview.documents} 份知识资料</p>
+              <p>将新建「{preview.copy.name}」，保留所有现有公司和原始文件。</p>
+              <p className="description">不带入密钥、登录、账本、长期记忆和工具授权。员工模型与资料权限需重新设置。未结工作请回原入口核对，不会在这里重新派工。</p>
+              <div className="pair">
+                <button className="secondary" onClick={cancelImport}>取消</button>
+                <button className="primary" onClick={confirmImport}>确认导入副本</button>
+              </div>
+            </div>
+          </Modal>}
           <input
             type="file"
             ref={importRef}
@@ -116,7 +135,7 @@ export function CompaniesPage({
             </button>
           </div>
           <p className="description">
-            公司存档保存在当前浏览器。请使用同一浏览器和同一路径打开。
+            {desktopClient ? '公司和工单保存在本机工作区。' : '公司存档保存在当前浏览器。请使用同一浏览器和同一路径打开。'}
             {duty && '后台任务与费用记录仅在本机服务中保留，导入副本不会继续执行。'}
           </p>
         </>

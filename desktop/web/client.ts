@@ -1,4 +1,4 @@
-import type { DesktopClient } from '../../frontend/infrastructure/transport/desktop'
+import type { DesktopTransport } from '../../frontend/infrastructure/transport/desktop'
 import type { PublicSession } from '../../shared/contracts/session'
 
 type Invoke = <T>(name: string, args: Record<string, unknown>) => Promise<T>
@@ -13,14 +13,24 @@ function call<T>(name: string, args: Record<string, unknown>): Promise<T> {
 const id = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n =>
   n.toString(16).padStart(2, '0')).join('')
 
-export const action = (action: 'ready' | 'hide' | 'passed' | 'failed') =>
+export class OfficeActive extends Error {}
+
+export async function workspace<T>(input: object): Promise<T> {
+  const result = await call<T & { error?: string; active?: boolean }>('office', {
+    request: { kind: 'workspace', id: id(), input },
+  })
+  if (result.error) throw result.active ? new OfficeActive(result.error) : Error(result.error)
+  return result
+}
+
+export const action = (action: 'ready' | 'hide' | 'show' | 'passed' | 'failed') =>
   call<boolean>('desktop_window', { action })
 
 export const session = () => call<PublicSession>('office', {
   request: { kind: 'session', id: id(), input: {} },
 })
 
-export const client: DesktopClient = {
+export const client: DesktopTransport = {
   async hide() { await action('hide') },
   async request(path, body, revision, signal) {
     signal?.throwIfAborted()

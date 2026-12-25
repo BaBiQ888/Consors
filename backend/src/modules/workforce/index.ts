@@ -35,5 +35,5 @@ export function openDuty({
     ledger, settings, prices, transport, sessions, kernel, worker, clock, routeFor, generate,
   })
   const { request } = new DutyController(commands)
-  return { request, ...service }
+  return { request, ...service, canSnapshot: ledger.canSnapshot }
 }

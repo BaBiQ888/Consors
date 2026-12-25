@@ -117,9 +117,13 @@ test('M111 错误构建版本直接关闭管道', { timeout: 10000 }, async t =>
 
 test('M111 独立子进程首配、刷新、受控模型派工与一次计量，关闭父管道退出', { timeout: 20000 }, async t => {
   let requests = 0
-  const model = createServer((req, res) => {
+  let resume
+  const hold = new Promise(resolve => { resume = resolve })
+  t.after(() => resume())
+  const model = createServer(async (req, res) => {
     requests++
     req.resume()
+    await hold
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ role: 'assistant', stop_reason: 'tool_use',
       content: [{ type: 'tool_use', name: 'finish', input: { text: '完成核验' } }],
@@ -128,6 +132,11 @@ test('M111 独立子进程首配、刷新、受控模型派工与一次计量，
   await once(model, 'listening')
   t.after(() => { model.closeAllConnections(); model.close() })
   const { child, send, stopped } = await sidecar(t)
+  assert.equal(await send('session'), null)
+  const client = 'a'.repeat(48)
+  const raw = JSON.stringify({ active: 'venue', companies: [{ id: 'venue', name: '活动', staff: [], tasks: [] }] })
+  const binding = await send('workspace', { op: 'link', source: 'new', id: null, client, raw })
+  assert.ok(binding.revision)
   let { token } = await send('session')
   const submit = (path, input) => send('open', { path, body: JSON.stringify(input), revision: token })
   const post = async (path, input) => {
@@ -152,6 +161,12 @@ test('M111 独立子进程首配、刷新、受控模型派工与一次计量，
   await command('harness', { op: 'submit', id: 'one', owner: 'lin', goal: '核对', source: '', limit: 4,
     employees: [people[0]], engine: 'model', approved: true, grants: [],
     routes: [{ owner: 'lin', alias: entry.alias, model: entry.model, destination }] })
+  for (let i = 0; !requests && i < 200; i++) await pause(10)
+  assert.equal(requests, 1)
+  const busy = await send('workspace', { op: 'backup', ...binding })
+  assert.equal(busy.active, true)
+  assert.match(busy.error, /运行中/)
+  resume()
   let task
   for (let i = 0; i < 200; i++) {
     task = (await command('harness', { op: 'read' })).tasks[0]
@@ -161,6 +176,17 @@ test('M111 独立子进程首配、刷新、受控模型派工与一次计量，
   assert.equal(task.result, '完成核验')
   assert.equal(requests, 1)
   assert.equal((await command('duty', { action: 'sync' })).totals.used, 1)
+  const snapshot = await send('workspace', { op: 'backup', ...binding })
+  assert.deepEqual(snapshot, { ok: true })
+  const [set] = (await send('workspace', { op: 'status' })).sets
+  assert.deepEqual(await send('workspace', { op: 'restore', id: binding.id, slot: set.slot }), { ok: true })
+  assert.ok((await send('workspace', { op: 'link', id: binding.id, client, raw })).revision)
+  token = (await send('session')).token
+  const restored = (await command('harness', { op: 'read' })).tasks[0]
+  assert.equal(restored.id, task.id)
+  assert.equal(restored.result, task.result)
+  assert.equal((await command('duty', { action: 'sync' })).totals.used, 1)
+  assert.equal(requests, 1)
   child.stdin.end()
   assert.equal((await stopped)[0], 0)
 })

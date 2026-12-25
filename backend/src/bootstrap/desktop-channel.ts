@@ -23,9 +23,12 @@ export class DesktopChannel {
   constructor(
     private readonly settings: GatewaySettings,
     private readonly handle: (request: Request) => Promise<Response>,
+    private readonly client?: string,
   ) {
     this.credential = settings.token
   }
+
+  get pending() { return this.jobs.size }
 
   private cancel(id: string) {
     const job = this.jobs.get(id)
@@ -71,6 +74,11 @@ export class DesktopChannel {
         revision !== this.revision || this.credential !== this.settings.token) throw invalid()
     const limit = pageLimit(path)
     if (!limit || Buffer.byteLength(body) > limit) throw invalid()
+    if (this.client) {
+      const data: unknown = JSON.parse(body)
+      if (!record(data) || ('client' in data && data.client !== this.client) ||
+          (record(data.command) && 'client' in data.command && data.command.client !== this.client)) throw invalid()
+    }
     if (this.jobs.size >= 16) throw Error('桌面服务正忙，请稍后再试。')
     const controller = new AbortController()
     const job: Job = {

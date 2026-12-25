@@ -38,7 +38,12 @@ export function openOffice({ own, env, settings, dir = '', databases = {} }: Wir
   )
   const harness = own(openHarness({ store, sessions, kernel, settings, duty, env, correlate: monitor?.correlate }))
   duty.connectSchedule(harness)
-  return { duty, harness }
+  function canSnapshot() {
+    return duty.canSnapshot() && store.keys().every(key =>
+      !store.read(key)?.tasks.some(task =>
+        ['queued', 'running', 'thinking', 'waiting', 'listening'].includes(task.phase)))
+  }
+  return { duty, harness, canSnapshot }
 }
 
 export function openStation({ own, env, domain, dir = '', databases = {} }: Wiring & { domain: 'hosted' | 'cloud' }) {

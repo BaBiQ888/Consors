@@ -117,6 +117,7 @@ const extra = [
   'desktop/web/start.ts',
   'desktop/web/client.ts',
   'desktop/web/verify.ts',
+  'desktop/web/workspace.ts',
   'scripts/check-market.d.mts',
   'shared/fixtures/browser-site.d.mts',
   'shared/plugins/m55-sdk.d.mts',

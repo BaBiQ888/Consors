@@ -1,3 +1,4 @@
+import { desktopClient } from '../../../infrastructure/transport/desktop'
 import { firstSave, interrupt, restore, storeKey, uid, type Company, type Save } from '../../../../shared/domain/office/model'
 import { inspectSnapshot, prepareSnapshot, type CloudPreview } from './cloud'
 
@@ -11,7 +12,7 @@ export const storageMessages = {
   quota: '本地空间不足，最新修改尚未写入。请下载副本，清理旧备份后重试。',
 }
 
-function readWorkspace(raw: string): Save {
+export function readWorkspace(raw: string): Save {
   const state = JSON.parse(raw) as Save
   if (
     !Array.isArray(state?.companies) ||
@@ -63,6 +64,7 @@ export class WorkspaceStore {
   inspect(): StorageState {
     if (this.state !== 'ready' && this.state !== 'quota') return this.state
     try {
+      desktopClient?.workspace.inspect()
       if (this.area().getItem(storeKey) !== this.basis) this.state = 'conflict'
     } catch {
       this.state = 'unavailable'
@@ -75,7 +77,11 @@ export class WorkspaceStore {
     this.inspect()
     if (this.state === 'ready' || this.state === 'quota') {
       try {
-        if (serialized !== this.basis) this.area().setItem(storeKey, serialized)
+        if (serialized !== this.basis) {
+          this.area().setItem(storeKey, serialized)
+          if (this.area().getItem(storeKey) !== serialized) throw Error('未能回读存档。')
+          desktopClient?.workspace.saved(serialized)
+        }
         this.basis = serialized
         this.state = 'ready'
         this.inspect()

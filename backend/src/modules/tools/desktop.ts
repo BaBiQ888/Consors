@@ -185,9 +185,9 @@ export function createDesktop({
   openApp = launch,
   prepare,
 }: DesktopOptions = {}) {
-  const root = resolve(directory)
   const previews = new DesktopPreviews(clock)
   function folder(scope: string, create = false) {
+    const root = resolve(directory)
     const path = join(root, 'desktop', scope)
     for (const node of [root, join(root, 'desktop'), path]) {
       if (!stat(node)) {

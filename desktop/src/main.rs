@@ -67,13 +67,14 @@ async fn desktop_window(
     match action.as_str() {
         "ready" => return Ok(state.probe),
         "hide" => window.hide().map_err(|_| "无法收起窗口。")?,
+        "show" if state.probe => window.show().map_err(|_| "无法显示窗口。")?,
         "passed" if state.probe => {
             if window.is_visible().unwrap_or(true) {
                 return Err("未隐藏窗口。");
             }
             window.show().map_err(|_| "恢复失败。")?;
             state.passed.store(true, Ordering::Release);
-            println!("Consors Desktop: WebGL, service, hidden job and restore OK");
+            println!("Consors Desktop: WebGL, service, hidden job and restore OK / import preview and copy OK / backup, restore and identity repair OK");
             window.app_handle().exit(0);
         }
         "failed" if state.probe => window.app_handle().exit(1),

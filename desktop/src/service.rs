@@ -20,6 +20,7 @@ type Reply = Result<Value, &'static str>;
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
+    Workspace,
     Session,
     Open,
     Read,
@@ -195,6 +196,7 @@ impl Host {
         if id.len() != 32 || !id.bytes().all(|c| c.is_ascii_hexdigit()) || !input.is_object() {
             return Err("无效的桌面请求。");
         }
+        let handshake = kind == Kind::Workspace && input["op"] == "status";
         if let Some(process) = self.process.as_mut() {
             if process
                 .child
@@ -204,14 +206,14 @@ impl Host {
             {
                 // Leave the exit for the window monitor unless this is a fresh handshake.
                 // A status poll can arrive before the monitor's next tick.
-                if kind != Kind::Session {
+                if !handshake {
                     return Err(DISCONNECTED);
                 }
                 self.process = None;
             }
         }
         // Only a fresh page handshake may start a process. Never replay a write.
-        if self.process.is_none() && kind == Kind::Session {
+        if self.process.is_none() && handshake {
             self.process = Some(
                 self.launch()
                     .map_err(|_| "无法启动内置服务，请检查应用包。")?,
@@ -239,7 +241,11 @@ impl Host {
             calls: worker.calls.clone(),
             seq,
             receiver,
-            timeout: Duration::from_secs(if kind == Kind::Open { 180 } else { 30 }),
+            timeout: Duration::from_secs(if matches!(kind, Kind::Open | Kind::Workspace) {
+                180
+            } else {
+                30
+            }),
         })
     }
 

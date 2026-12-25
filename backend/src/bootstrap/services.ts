@@ -29,7 +29,7 @@ export function options(argv: string[], env: Environment) {
   return { only, apiOnly, tools, settings }
 }
 
-export async function services({ only, tools, settings }: ReturnType<typeof options>, env: NodeJS.ProcessEnv, dir: string) {
+export async function services({ only, tools, settings }: ReturnType<typeof options>, env: NodeJS.ProcessEnv, dir: string, stationDir = dir) {
   // Embedders can supply their own environment. Do not mutate it or retain
   // the gateway grant in tools, billing or employee service closures.
   if (Object.hasOwn(env, 'CONSORS_OPEN_WORK') || Object.hasOwn(env, 'CONSORS_OPEN_WORK_APPS_FILE')) {
@@ -51,16 +51,16 @@ export async function services({ only, tools, settings }: ReturnType<typeof opti
       own(await (await import('../modules/tools/local-adapters.ts')).startAdapters({ env }))
     const resources = own(openResourcePorts())
     let cloud: CloudService
-    let office: { duty: CommandService; harness: Harness } | undefined
+    let office: { duty: CommandService; harness: Harness; canSnapshot?: () => boolean } | undefined
     if (postgres) {
       const { launchGroup } = await import('./postgres-services.ts')
       cloud = own(await launchGroup(env, [domain])).cloud
       if (!only) office = own(await launchGroup(env, ['employees', 'duty'], settings))
     } else {
-      cloud = openStation({ own, env, domain, dir })
+      cloud = openStation({ own, env, domain, dir: stationDir })
       if (!only) office = openOffice({ own, env, settings, dir })
     }
-    return { cloud, duty: office?.duty, harness: office?.harness, resources, close }
+    return { cloud, duty: office?.duty, harness: office?.harness, canSnapshot: office?.canSnapshot, resources, close }
   } catch (error) {
     await close()
     throw error

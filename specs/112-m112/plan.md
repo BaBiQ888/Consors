@@ -6,6 +6,10 @@
 
 ## 入口与依赖
 
+已在 Apple Silicon Mac 提供[工作区管理](../../docs/M112.md)。[公司页](../../frontend/app/views/CompaniesPage.tsx)从[导入处理](../../frontend/app/hooks/useCompanies.ts)展示[验证后的副本](../../frontend/modules/platform/application/desktopImport.ts)。[管理面板](../../frontend/app/views/DesktopStorage.tsx)通过[桌面接口](../../frontend/infrastructure/transport/desktop.ts)执行整套备份、切换和移除。浏览器不安装该接口。
+
+[桌面启动](../../desktop/web/start.ts)和[页面存储适配](../../desktop/web/workspace.ts)在公司开始轮询前经[管道调用](../../desktop/web/client.ts)核对安装身份。[宿主](../../desktop/src/main.rs)锁定用户目录，[子进程](../../desktop/src/service.rs)只在首次查询工作区状态时启动。[进程入口](../../backend/src/bootstrap/desktop.ts)将维护请求交给[本机工作区控制器](../../backend/src/bootstrap/desktop-runtime.ts)，业务仍通过[原网关适配](../../backend/src/bootstrap/desktop-channel.ts)。[服务装配](../../backend/src/bootstrap/wiring.ts)在关闭前向[值班服务](../../backend/src/modules/workforce/index.ts)和[账本](../../backend/src/modules/workforce/persistence/ledger.ts)核对活跃工作。[文件交付](../../backend/src/modules/tools/desktop.ts)按当前工作目录定位。
+
 对照[浏览器数据清单](../../docs/architecture/browser-storage.md)，从[工作区存储](../../frontend/modules/platform/application/storage.ts)、[安装身份](../../frontend/infrastructure/transport/client.ts)、[值班确认](../../frontend/modules/platform/application/duty.ts)和[公司快照](../../shared/domain/office/snapshot.ts)开始。沿用[服务装配](../../backend/src/bootstrap/services.ts)及员工、值班、文件各自的仓储。
 
 ## 数据与接口
@@ -17,7 +21,11 @@
 | 员工会话、长期记忆、工作单、预算、回执和工作文件 | TypeScript 服务写操作系统当前用户应用数据目录内的专用工作区。安装目录只读 | 按原客户端、公司、员工、来源及工单编号检索，复查权限与版本 |
 | 模型配置、密钥和临时会话 | 模型连接由服务管理，密钥拟接入系统凭据存储，页面凭据仅本次运行有效 | 备份排除密钥与临时凭据，缺失时提示重新连接，禁止明文降级 |
 
-先保持原数据归属，避免同时重写所有页面的同步存储与服务握手。若稳定来源、受控备份和恢复不能保证，暂停进入内测，按[迁移顺序](../../docs/architecture/browser-storage.md)改为服务持久化，成功回读后才改变写入方。Web 的存储键和协议不变。
+[工作区仓储](../../backend/src/infrastructure/storage/desktop-workspace.ts)以应用数据目录的 `workspace.json` 为唯一切换点。文件记录格式 1、构建版本、工作区与客户端编号、当前目录编号及初始化状态。每个 `office-<随机编号>` 中的 `page.json` 存放公司原文、编号、随机修订号和 SHA-256。页面写入后，`consors:desktop:pending:v1` 暂记基准修订，串行写入并回读原文，业务发出前等待确认。仅同一身份且修订仍一致时允许补写未提交页面。身份或目录不符时，不生成新身份，不启动业务服务。恢复时每次顺序回读 64 KiB，仅保留一份待传输页面。
+
+[本机文件仓储](../../backend/src/infrastructure/storage/desktop-files.ts)只复制页面、员工库、值班库、工作文件库、应用交付记录和受限的桌面交付目录。排除模型配置、独立同步站、临时会话和其他网页偏好。模型连接文件沿用 M111 限当前用户访问的方案，尚未接入系统钥匙串。云端账号与独立版本不随切换回退。Web 的存储键和协议不变。
+
+每套最多 4096 个文件、1 GiB，另需 16 MiB 空间余量。页面上限 12 MiB，实际受 WebView 配额限制，便携文件上限 8 MiB。单份清单记录文件相对位置、大小与摘要，拒绝链接、未知文件及未完成检查点的日志。副本验证 SQLite、配对关系及待执行工作。校验和用于发现错配或意外损坏。创建上限 12 份，切换时额外保留上一套。删除需确认并核对同版本的其他备份。切换前中断留下的无清单目录不会成为活动工作区，须保留作人工检查。
 
 ## 关键流程与设计取舍
 
@@ -28,5 +36,7 @@
 5. 恢复时先保留新版本改动，在隔离目录验证备份与身份，再整体切换。配置不匹配、超配额、校验失败均保留现场。禁止混合恢复不同时间点的网页和数据库。保留最近一次验证可用的恢复集，清理额外副本前提示大小和影响。
 
 ## 异常与验证
+
+[工作区测试](../../tests/desktop-workspace.test.mjs)覆盖迁移、复制、身份缺失、原单、分块、写入与备份故障。[受控模型](../../tests/desktop.test.mjs)核对调用和费用。[Mac 图形自检](../../tests/desktop-mac.test.mjs)用[隔离页面](../../desktop/web/verify.ts)验证导入预览、整套恢复和身份修复。证据与边界见[验收记录](../../docs/acceptance/M111-M114.md)。
 
 参考[存档保护](../../tests/m28.test.mjs)和[工作恢复](../../tests/storage-recovery.test.mjs)。新增测试覆盖多公司同名员工、服务写入后页面未确认、移动安装包、清除 WebView 数据、无写权限、磁盘满、升级中断及旧版本回退。两次打开须核对原单编号、授权范围和入账次数。导入前后在原 Web 入口比对公司内容及未结工单。

@@ -1,6 +1,8 @@
 import { type Company, type Save, restore } from '../../../shared/domain/office/model'
 import { exportSnapshot } from '../../modules/platform/application/cloud'
-import { useRef } from 'react'
+import { desktopClient } from '../../infrastructure/transport/desktop'
+import { desktopImport } from '../../modules/platform/application/desktopImport'
+import { useRef, useState } from 'react'
 import { type Session } from './useSession'
 import { type Navigation } from './useNavigation'
 import { type Layout } from './useLayout'
@@ -41,9 +43,10 @@ export function useCompanies({
 
     resetLayout()
     resetNavigation()
-    toast('已进入 ' + team.name)
+    if (!(desktopClient && create && base)) toast('已进入 ' + team.name)
     return true
   }
+  const [preview, setPreview] = useState<ReturnType<typeof desktopImport>>()
   const importRef = useRef<HTMLInputElement>(null)
   function exportFile() {
     try {
@@ -59,11 +62,32 @@ export function useCompanies({
       return
     }
     try {
-      switchTo(restore(await file.text(), dataRef.current.companies), true)
+      const raw = desktopClient
+        ? new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+        : await file.text()
+      if (dataRef.current.active !== c.id) return
+      if (desktopClient) setPreview(desktopImport(raw, dataRef.current.companies))
+      else switchTo(restore(raw, dataRef.current.companies), true)
     } catch (err) {
       toast((err as Error).message)
     }
   }
-  return { switchTo, importRef, exportFile, importFile }
+  async function confirmImport() {
+    if (!preview || !desktopClient) return
+    const current = dataRef.current
+    try {
+      if (current.active !== c.id || current.companies.some(company =>
+        company.id === preview.copy.id || company.name === preview.copy.name))
+        throw Error('公司列表已变化，请重新选择存档。')
+      setPreview(undefined)
+      if (!switchTo(preview.copy, true, current)) return
+      await desktopClient.workspace.flush()
+      toast('已保存副本 · ' + preview.copy.name)
+    } catch (error) {
+      setPreview(undefined)
+      toast(error instanceof Error ? error.message : '导入未确认，请检查存档。')
+    }
+  }
+  return { switchTo, importRef, exportFile, importFile, preview, confirmImport, cancelImport: () => setPreview(undefined) }
 }
 export type Companies = ReturnType<typeof useCompanies>

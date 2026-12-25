@@ -11,7 +11,7 @@
 - [构建脚本](../../scripts/build-desktop.mjs)核对 Node 原始可执行文件、许可和锁定版本。按白名单装入编译后的 ESM、工作线程、共享契约和浏览器子集，收集第三方声明，临时签名后校验。源码包只收录桌面源码和配置，网页沿用原 npm 命令。依赖清单见 [Cargo 版本](../../desktop/Cargo.toml)和[来源说明](../../THIRD_PARTY_NOTICES.md)。
 - [Rust 宿主](../../desktop/src/main.rs)加载[应用配置](../../desktop/tauri.conf.json)和[内置页](../../desktop/web/index.html)。[窗口启动](../../desktop/web/start.ts)先协商[公开会话](../../shared/contracts/session.ts)，再载入同一个[前端入口](../../frontend/app/main.tsx)。[网页构建](../../scripts/build-frontend.mjs)只在桌面模式打入原生适配。
 - [页面传输](../../frontend/infrastructure/transport/http.ts)按[安装的客户端接口](../../frontend/infrastructure/transport/desktop.ts)使用[桌面通道](../../desktop/web/client.ts)。[Mac 面板](../../frontend/modules/office/views/MacHostPanel.tsx)和[助手动作](../../frontend/modules/employees/application/business/organization.ts)沿用用户审批，旧版文件桥与临时窗口仍限原来源。
-- [子进程管理](../../desktop/src/service.rs)按包内相对路径运行 Node。[桌面服务](../../backend/src/bootstrap/desktop.ts)复用[服务装配](../../backend/src/bootstrap/services.ts)和[网关](../../backend/src/http/handler.ts)，仅启用默认 SQLite，独立于[普通服务启动](../../backend/src/start.ts)。模型配置沿用本机文件，工作区迁移与系统凭据存储留给 M112。
+- [子进程管理](../../desktop/src/service.rs)按包内相对路径运行 Node。[桌面服务](../../backend/src/bootstrap/desktop.ts)复用[服务装配](../../backend/src/bootstrap/services.ts)和[网关](../../backend/src/http/handler.ts)，仅启用默认 SQLite，独立于[普通服务启动](../../backend/src/start.ts)。模型配置沿用本机文件，[M112](../112-m112/plan.md)在开启服务前完成工作区配对。系统凭据存储仍待实现。
 
 ## 数据与接口
 
