@@ -89,8 +89,8 @@ export class EmployeeFigure {
   get faceAnchor() {
     return this.head
   }
-  sculpt(edits: Appearance['sculpt']) {
-    this.costume?.sculpt(edits)
+  sculpt(edits: Appearance['sculpt'], contour?: Appearance['contour']) {
+    this.costume?.sculpt(edits, contour)
   }
   dispose() {
     this.root.removeFromParent()

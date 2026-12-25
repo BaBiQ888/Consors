@@ -62,7 +62,7 @@ export function Portrait({ value: a, size }: { value: Appearance; size: number }
           x={a.face === 'oval' ? 16 : 14}
           y="15"
           width={a.face === 'oval' ? 32 : 36}
-          height="34"
+          height={34 + (a.contour?.length ?? 0) * 0.021}
           rx={a.face === 'square' ? 10 : 17}
           fill={skin}
         />
@@ -116,7 +116,14 @@ export function Portrait({ value: a, size }: { value: Appearance; size: number }
                   fill="none"
                 />
               </g>
-              <ellipse cx={s * 4.2} cy="3.4" rx="3" ry="1.7" fill="#e96f58" opacity=".55" />
+              <ellipse
+                cx={s * 4.2}
+                cy="3.4"
+                rx="3"
+                ry="1.7"
+                fill="#e96f58"
+                opacity={a.contour?.refined ? 0.24 : 0.55}
+              />
               <g transform={pose(eye, 0, 0)}>
                 {happy ? (
                   <path
@@ -128,6 +135,7 @@ export function Portrait({ value: a, size }: { value: Appearance; size: number }
                   />
                 ) : (
                   <>
+                    {a.contour?.refined && <ellipse rx="3.3" ry="2.55" fill="#fff3dd" />}
                     <path
                       d={`M0 ${-ry} C${rx * 1.33} ${-ry - eye.shape} ${rx * 1.33} ${ry - eye.shape} 0 ${ry} C${-rx * 1.33} ${ry - eye.shape} ${-rx * 1.33} ${-ry - eye.shape} 0 ${-ry}`}
                       fill={a.iris}

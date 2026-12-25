@@ -27,7 +27,8 @@ import {
 } from '../../../../shared/domain/office/appearance'
 import { AppearanceStage } from './AppearanceStage'
 import { FaceControls, useFaceControls } from './FaceControls'
-import { PhotoPanel, usePhotoFit } from './PhotoPanel'
+import { PhotoPanel } from './PhotoPanel'
+import { usePhotoFit } from './usePhotoFit'
 import { Portrait } from './Portrait'
 
 const tabs = [
@@ -145,6 +146,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       const { history, index } = current
       const currentValue = history[index]
       const next = { ...currentValue, ...patch }
+      if (!next.contour) delete next.contour
       if (!next.sculpt) delete next.sculpt
       if (JSON.stringify(currentValue) === JSON.stringify(next)) return current
       const merge =
@@ -265,7 +267,8 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
   }
   function tunePhoto() {
     if (!photo.draft) return
-    change({ ...photo.draft, sculpt: photo.draft.sculpt })
+    change({ ...photo.draft, sculpt: photo.draft.sculpt, contour: photo.draft.contour })
+    fine.contouring(photo.multiple)
     photo.reset(false)
     fine.enable(true)
   }
@@ -278,7 +281,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       >
         <Sparkles />
         <strong>AI 捏脸</strong>
-        <span>照片生成</span>
+        <span>多角度照片</span>
         <ChevronRight />
       </button>
       <button className="sculpt-enter" aria-label="精细捏脸" onClick={() => fine.enable(true)}>
@@ -339,7 +342,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
           value={!photo.compare && photo.draft ? photo.draft : fine.shown}
           look={look}
           fine={fine}
-          photo={photo.active}
+          photo={photo.active ? photo : undefined}
         />
         {photo.active ? (
           <PhotoPanel state={photo} />
@@ -413,17 +416,13 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
         {photo.active ? (
           <>
             <button onClick={() => photo.reset(false)}>取消生成</button>
-            <button
-              className="secondary"
-              disabled={!photo.draft || photo.compare}
-              onClick={tunePhoto}
-            >
+            <button className="secondary" disabled={photo.blocked} onClick={tunePhoto}>
               <SlidersHorizontal />
               采用并精调
             </button>
             <button
               className="primary"
-              disabled={!photo.draft || photo.compare}
+              disabled={photo.blocked}
               onClick={() => photo.draft && apply(photo.draft)}
             >
               <Check />
@@ -432,7 +431,12 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
           </>
         ) : (
           <>
-            <button disabled={!index} onClick={() => change(initial)}>
+            <button
+              disabled={!index}
+              onClick={() =>
+                change({ ...initial, sculpt: initial.sculpt, contour: initial.contour })
+              }
+            >
               还原初始形象
             </button>
             <small>{name ? '正在编辑 ' + name : '应用后，记得提交员工表单'}</small>

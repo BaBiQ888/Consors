@@ -1,11 +1,12 @@
 import * as T from 'three'
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import { part, type Feature, type Sculpt } from '../../../../../shared/domain/office/face'
+import { projectContour } from './contour'
 import { shapeOf } from '../faceShape'
 
 // Match the template ellipsoid and the two lower-face warps in wardrobe.ts.
 // Preserve each point's original relief as it slides along the skin.
-function surface(face: Appearance['face'], x: number, y: number) {
+export function surface(face: Appearance['face'], x: number, y: number) {
   if (face !== 'round' && y < -0.04) {
     const k = T.MathUtils.smoothstep(-y, 0.04, 0.43)
     x /= 1 + k * (face === 'oval' ? -0.18 : 0.27)
@@ -56,7 +57,7 @@ function deformation(f: Feature, side: number, face: Appearance['face'], sculpt:
     return out.set(fx, fy, surface(face, fx, fy) + (z - base) * depth)
   }
 }
-export type FaceRange = { feature: Feature; start: number; end: number }
+export type FaceRange = { feature: Feature | 'skin'; start: number; end: number }
 
 // Keep the immutable Blender coordinates only for deformable regions.
 // Re-evaluate from the originals on every change to avoid accumulating drift.
@@ -64,6 +65,7 @@ export function bindSculpt(
   geometry: T.BufferGeometry,
   ranges: FaceRange[],
   face: Appearance['face'],
+  initial?: Appearance['contour'],
 ) {
   const pos = geometry.getAttribute('position'),
     norm = geometry.getAttribute('normal')
@@ -80,17 +82,32 @@ export function bindSculpt(
   const jacobian = new T.Matrix3(),
     n = new T.Vector3()
   const eps = 0.00001
+  let lastContour: Appearance['contour']
   let previous: Sculpt | undefined
-  return (sculpt?: Sculpt) => {
-    if (!previous && !sculpt) return
+  return (sculpt?: Sculpt, contour = initial) => {
+    const reshape = lastContour !== contour
+    if (!previous && !sculpt && !reshape) return
     for (const { feature, start, positions, normals } of groups) {
-      if (
+      if (feature === 'skin') {
+        if (!reshape) continue
+      } else if (
+        !(reshape && feature !== 'ear') &&
         previous?.[part(feature, -1)] === sculpt?.[part(feature, -1)] &&
         previous?.[part(feature, 1)] === sculpt?.[part(feature, 1)]
       )
         continue
-      const warp = (side: number) =>
-        sculpt?.[part(feature, side)] ? deformation(feature, side, face, sculpt) : undefined
+      function warp(side: number) {
+        const move =
+          feature !== 'skin' && sculpt?.[part(feature, side)]
+            ? deformation(feature, side, face, sculpt)
+            : undefined
+        if (!contour || feature === 'ear') return move
+        return (x: number, y: number, z: number, out: T.Vector3) => {
+          if (move) move(x, y, z, out)
+          else out.set(x, y, z)
+          return projectContour(out, contour)
+        }
+      }
       const left = warp(-1),
         right = warp(1)
       for (let j = 0; j < positions.length; j += 3) {
@@ -114,6 +131,7 @@ export function bindSculpt(
         norm.setXYZ(i, n.x, n.y, n.z)
       }
     }
+    lastContour = contour
     previous = sculpt
     pos.needsUpdate = norm.needsUpdate = true
     geometry.boundingBox = null

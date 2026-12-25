@@ -42,6 +42,10 @@
 
 [图像入口](../../frontend/modules/office/application/photo/image.ts)在创建位图前检查格式和大小，按照片方向解码，最长边收至 1024 像素。单次 Worker 使用[固定模型](../../vendor/mediapipe/README.md)完成 128 像素人脸检测和 192 像素局部网格推理。按眼线矫正旋转，过滤多人和低置信结果。[参数映射](../../frontend/modules/office/application/photo/fit.ts)以面宽和面高归一化，减弱左右偏差并限制调整幅度。肤色、瞳色和发色取自局部采样，头发长度和刘海为近似。仅返回外观参数。渲染、动画、头像及预览与手动捏脸共用路径。资源变更须重跑[照片验收](../../docs/acceptance/office-photo.md)。
 
+[朝向与融合](../../frontend/modules/office/application/photo/views.ts)使用眼线和两颊的三维方向估计偏航。正面使用原来的五官比例。侧向网格按面高归一化，投影到头部前向轴，参考局部基线估计起伏。接近侧面时仅用相邻多行一致的边缘小幅修正轮廓。斜侧更适合宽度，侧面更适合前后距离，先在单侧加权再平衡两侧。不同表情和视角会造成误差。
+
+[三维形变](../../frontend/modules/office/application/showroom/contour.ts)在原有五官变形后对脸和五官统一施加平滑位移。细分后再登记顶点范围，保持发型和耳部隔离。保留原始顶点，滑杆重算局部法线，拾取按同一投影更新。细致五官用带顶点色的曲面并入头部，继续共用角色骨架、动作与光照。见[多角度实测](../../docs/acceptance/office-angles.md)。
+
 ## 异常与验证
 
 人数不足或第二个站位被挡时保留原活动。[rooms.test.mjs](../../tests/rooms.test.mjs) 检查往返路线、等待、中断和宠物回应。[interface.test.mjs](../../tests/interface.test.mjs) 验证相机投影和布置复位，显卡渲染效果仍需实机核对。

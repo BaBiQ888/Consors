@@ -11,6 +11,7 @@ import {
   type Sculpt,
   type Side,
 } from '../../../../shared/domain/office/face'
+import { dimensions, reviseContour, type Dimension } from '../../../../shared/domain/office/contour'
 import type { Appearance } from '../../../../shared/domain/office/appearance'
 import type { Handle } from '../application/showroom/facePicking'
 
@@ -37,6 +38,15 @@ const labels: Record<Axis, string> = {
   tilt: '倾斜角度',
   shape: '弧度',
 }
+const contourTitles: Record<Dimension, string> = {
+  bridge: '鼻梁高度',
+  tip: '鼻尖突出',
+  cheek: '颧骨饱满',
+  lip: '唇部突出',
+  chin: '下巴前后',
+  jaw: '下颌宽度',
+  length: '下脸长度',
+}
 const sides = [
   ['both', '左右联动'],
   ['left', '画面左侧'],
@@ -55,12 +65,18 @@ const outlines: Record<Feature, React.ReactNode> = {
 type Change = (patch: Partial<Appearance>, key?: string) => void
 export function useFaceControls(value: Appearance, initial: Appearance, change: Change) {
   const [active, enable] = useState(false)
-  const [feature, select] = useState<Feature>('eye')
+  const [feature, pick] = useState<Feature>('eye')
+  const [contourMode, contouring] = useState(false)
+  function select(f: Feature) {
+    contouring(false)
+    pick(f)
+  }
   const [side, choose] = useState<Side>('both')
   const [clear, uncover] = useState(false)
   const [compare, showOriginal] = useState(false)
   function exit() {
     enable(false)
+    contouring(false)
     uncover(false)
     showOriginal(false)
   }
@@ -93,6 +109,10 @@ export function useFaceControls(value: Appearance, initial: Appearance, change: 
   }
   return {
     active,
+    contourMode,
+    contouring,
+    contour: value.contour,
+    change,
     enable,
     feature,
     select,
@@ -165,14 +185,22 @@ export function FaceControls({ state: s }: { state: FaceControlsState }) {
           返回
         </button>
         <h3>精细捏脸</h3>
-        <button disabled={!sculpt} onClick={() => s.set()} title="清除五官精调，保留预设和穿搭">
+        <button
+          disabled={!sculpt && !s.contour}
+          onClick={() => s.change({ sculpt: undefined, contour: undefined })}
+          title="清除五官精调，保留预设和穿搭"
+        >
           <RotateCcw />
           全部归零
         </button>
       </div>
       <div className="sculpt-parts" role="group" aria-label="选择五官">
         {features.map((f) => (
-          <button key={f} aria-pressed={feature === f} onClick={() => s.select(f)}>
+          <button
+            key={f}
+            aria-pressed={!s.contourMode && feature === f}
+            onClick={() => s.select(f)}
+          >
             <svg
               width="26"
               height="26"
@@ -189,47 +217,100 @@ export function FaceControls({ state: s }: { state: FaceControlsState }) {
             {titles[f]}
           </button>
         ))}
-      </div>
-      <div className="sculpt-scroll" key={feature}>
-        <div className="sculpt-scope">
-          {paired(feature) ? (
-            <div role="group" aria-label="调整范围">
-              {sides.map(([k, t]) => (
-                <button aria-pressed={side === k} key={k} onClick={() => s.choose(k)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <strong>{titles[feature]}精调</strong>
-          )}
-          <button
-            disabled={!values && !(both && other)}
-            onClick={() => s.set(revise(sculpt, feature, side))}
+        <button aria-pressed={s.contourMode} onClick={() => s.contouring(true)}>
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
           >
-            <Undo2 />
-            局部归零
-          </button>
-        </div>
-        {multiple && <small>两侧数值不同。联动时显示左侧数值，只同步你调整的项目。</small>}
-        {axes.map((axis) => {
-          const n = values?.[axis] ?? 0
-          const title =
-            axis === 'shape'
-              ? shapes[feature]
-              : axis === 'x' && paired(feature)
-                ? '内外位置'
-                : labels[axis]
-          function apply(v: number, group?: string) {
-            s.set(revise(sculpt, feature, side, { [axis]: v }), group)
-          }
-          const group = feature + side + axis
+            <path d="M8 21v-3C-2 9 9-1 16 4c2 1 2 4 2 5l3 4-3 1v3q0 2-4 2v2M13 9h2" />
+          </svg>
+          轮廓
+        </button>
+      </div>
+      <div className="sculpt-scroll" key={s.contourMode ? 'contour' : feature}>
+        {s.contourMode ? (
+          <div className="sculpt-scope">
+            <label className="contour-toggle">
+              <input
+                type="checkbox"
+                checked={!!s.contour?.refined}
+                onChange={(e) =>
+                  s.change({ contour: reviseContour(s.contour, { refined: e.target.checked }) })
+                }
+              />
+              细致五官
+            </label>
+            <button disabled={!s.contour} onClick={() => s.change({ contour: undefined })}>
+              <Undo2 />
+              轮廓归零
+            </button>
+          </div>
+        ) : (
+          <div className="sculpt-scope">
+            {paired(feature) ? (
+              <div role="group" aria-label="调整范围">
+                {sides.map(([k, t]) => (
+                  <button aria-pressed={side === k} key={k} onClick={() => s.choose(k)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <strong>{titles[feature]}精调</strong>
+            )}
+            <button
+              disabled={!values && !(both && other)}
+              onClick={() => s.set(revise(sculpt, feature, side))}
+            >
+              <Undo2 />
+              局部归零
+            </button>
+          </div>
+        )}
+        {!s.contourMode && multiple && (
+          <small>两侧数值不同。联动时显示左侧数值，只同步你调整的项目。</small>
+        )}
+        {(s.contourMode
+          ? dimensions.map((key) => ({
+              title: contourTitles[key],
+              label: '轮廓' + contourTitles[key],
+              group: 'contour' + key,
+              n: s.contour?.[key] ?? 0,
+              canReset: !!s.contour?.[key],
+              apply: (v: number, group: string) =>
+                s.change({ contour: reviseContour(s.contour, { [key]: v }) }, group),
+            }))
+          : axes.map((axis) => {
+              const title =
+                axis === 'shape'
+                  ? shapes[feature]
+                  : axis === 'x' && paired(feature)
+                    ? '内外位置'
+                    : labels[axis]
+              return {
+                title,
+                label: titles[feature] + title,
+                group: feature + side + axis,
+                n: values?.[axis] ?? 0,
+                canReset: !!values?.[axis] || !!(both && other?.[axis]),
+                apply: (v: number, group: string) =>
+                  s.set(revise(sculpt, feature, side, { [axis]: v }), group),
+              }
+            })
+        ).map(({ title, label, n, group, apply, canReset }) => {
           return (
             <div className="sculpt-slider" key={group}>
               <span>{title}</span>
               <input
                 type="range"
-                aria-label={titles[feature] + title}
+                aria-label={label}
                 min={-100}
                 max={100}
                 step={1}
@@ -251,12 +332,12 @@ export function FaceControls({ state: s }: { state: FaceControlsState }) {
                 }}
                 onChange={(e) => apply(e.target.valueAsNumber, drag.current || group)}
               />
-              <NumberField label={titles[feature] + title} n={n} apply={(v) => apply(v, group)} />
+              <NumberField label={label} n={n} apply={(v) => apply(v, group)} />
               <button
                 aria-label={'重置' + title}
                 title={'重置' + title}
-                disabled={!n && !(both && other?.[axis])}
-                onClick={() => apply(0)}
+                disabled={!canReset}
+                onClick={() => apply(0, group)}
               >
                 <RotateCcw />
               </button>

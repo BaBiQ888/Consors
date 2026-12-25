@@ -1,3 +1,4 @@
+import type { PhotoState } from './usePhotoFit'
 import type { FaceControlsState } from './FaceControls'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -27,7 +28,7 @@ export function AppearanceStage({
 }: {
   look: number
   value: Appearance
-  photo?: boolean
+  photo?: PhotoState
   fine: FaceControlsState
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -50,6 +51,18 @@ export function AppearanceStage({
     rotate(detail ? 0 : startAngle)
   }
   useEffect(reset, [detail])
+  useEffect(() => {
+    if (photo) {
+      rotate(photo.camera.angle)
+      scale(focusZoom)
+    }
+  }, [photo?.camera])
+  useEffect(() => {
+    if (fine.active && fine.contourMode) {
+      rotate(-0.91)
+      scale(focusZoom)
+    } else if (fine.active && !drag.current) rotate(0)
+  }, [fine.active, fine.contourMode])
   function endDrag() {
     drag.current = null
     setDragging(false)
@@ -142,6 +155,30 @@ export function AppearanceStage({
           p.set(e.pointerId, next)
         }}
       />
+      {photo?.draft && (
+        <div className="sculpt-view">
+          {photo.multiple && (
+            <button
+              aria-pressed={photo.frontOnly}
+              onClick={() => {
+                photo.show(false)
+                photo.solo(!photo.frontOnly)
+              }}
+            >
+              {photo.frontOnly ? '查看融合结果' : '仅看正脸生成'}
+            </button>
+          )}
+          <button
+            aria-pressed={photo.compare}
+            onClick={() => {
+              photo.solo(false)
+              photo.show(!photo.compare)
+            }}
+          >
+            {photo.compare ? '查看生成结果' : '对比原形象'}
+          </button>
+        </div>
+      )}
       {fine.active && (
         <div className="sculpt-view">
           <button aria-pressed={fine.compare} onClick={() => fine.showOriginal(!fine.compare)}>

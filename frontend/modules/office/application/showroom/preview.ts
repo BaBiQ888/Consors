@@ -164,14 +164,23 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
   frame = requestAnimationFrame(draw)
   return {
     pick(x: number, y: number) {
-      return faceHandle(figure.faceAnchor, camera, state.value.sculpt, width, height, x, y)
+      return faceHandle(
+        figure.faceAnchor,
+        camera,
+        state.value.sculpt,
+        width,
+        height,
+        x,
+        y,
+        state.value.contour,
+      )
     },
     update(next: PreviewState) {
       if (state.value !== next.value) {
-        const { sculpt: _previous, ...from } = state.value
-        const { sculpt, ...to } = next.value
-        if (JSON.stringify(from) === JSON.stringify(to)) {
-          figure.sculpt(sculpt)
+        const { sculpt: _previous, contour: before, ...from } = state.value
+        const { sculpt, contour, ...to } = next.value
+        if (before?.refined === contour?.refined && JSON.stringify(from) === JSON.stringify(to)) {
+          figure.sculpt(sculpt, contour)
         } else {
           const replacement = new EmployeeFigure(studio, next.look, next.value, figure)
           figure.dispose()

@@ -1,3 +1,5 @@
+import { complexion } from './contour'
+import { detailedEyes, laughingMouth, detailedNose } from './details'
 import { smoothFace } from './smoothFace'
 import { bindSculpt, type FaceRange } from './sculpt'
 import * as T from 'three'
@@ -169,7 +171,11 @@ export function tailor(
       highlights.translate(0, -0.35, -0.235)
     }
   }
-  const face = use('face', a.skin)
+  if (a.contour) feature = 'skin'
+  // Subdivide before add() records the ranges for each facial feature.
+  const face = patterns.get('face')!.clone()
+  if (a.contour) smoothFace(face)
+  add(face, a.skin)
   if (a.face !== 'round') {
     const pos = face.getAttribute('position')
     for (let i = 0; i < pos.count; i++) {
@@ -180,7 +186,8 @@ export function tailor(
     face.computeVertexNormals()
   }
   const blush = mix(a.skin, '#d34c40', 0.54)
-  use('blush', blush)
+  if (a.contour?.refined) complexion(face, a.skin)
+  else use('blush', blush)
   feature = 'ear'
   use('ears', a.skin)
   use('earInside', blush)
@@ -191,14 +198,20 @@ export function tailor(
       ball('#fff3db', s * 0.518, -0.197, 0.086, 0.043, 0.049, 0.043)
     }
   feature = 'nose'
-  const nose = use('nose', mix(a.skin, '#b3503b', 0.35))
-  if (a.nose === 'button') nose.scale(1.55, 1.6, 1.05).translate(0, 0.06, -0.014)
-  if (a.nose === 'soft') nose.scale(0.72, 0.75, 1).translate(0, -0.026, 0)
+  if (a.contour?.refined) add(detailedNose(a))
+  else {
+    const nose = use('nose', mix(a.skin, '#b3503b', 0.35))
+    if (a.nose === 'button') nose.scale(1.55, 1.6, 1.05).translate(0, 0.06, -0.014)
+    if (a.nose === 'soft') nose.scale(0.72, 0.75, 1).translate(0, -0.026, 0)
+  }
   feature = 'mouth'
   if (a.mouth === 'calm') ball('#843c37', 0, -0.185, 0.43, 0.058, 0.012, 0.011)
+  else if (a.contour?.refined && a.mouth === 'laugh') add(laughingMouth(a.face))
   else use(a.mouth)
   feature = 'eye'
-  if (a.eyes !== 'happy') {
+  if (a.eyes !== 'happy' && a.contour?.refined) {
+    for (const g of detailedEyes(a)) add(g)
+  } else if (a.eyes !== 'happy') {
     use('eyes', a.iris)
     use('lights')
     if (a.eyes === 'oval') use('lashes', shade)
@@ -321,7 +334,7 @@ export function tailor(
     use('shell', a.accent)
   }
   const head = finish('custom-head')
-  const sculpt = bindSculpt(head.geometry, regions, a.face)
+  const sculpt = bindSculpt(head.geometry, regions, a.face, a.contour)
   sculpt(a.sculpt)
   use('neck', a.skin)
   const seam = mix(a.topColor, '#372932', 0.28)

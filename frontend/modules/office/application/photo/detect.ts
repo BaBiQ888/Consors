@@ -4,7 +4,7 @@ export type Pixels = { width: number; height: number; data: Uint8ClampedArray }
 export type Models = readonly [string, string]
 type Box = { x: number; y: number; side: number; angle: number }
 export class PhotoError extends Error {}
-const unclear = '没能看清五官，请换一张光线均匀、无遮挡的正面照。'
+const unclear = '没能看清五官，请换一张光线均匀、无遮挡的照片。'
 
 function crop(src: Pixels, box: Box, size: number, detection = false) {
   const { width, height, data } = src
@@ -64,7 +64,7 @@ function subject(src: Pixels, model: string) {
     if (size > 0) matches.push({ x, y, size, angle, score })
   }
   const best = matches.sort((a, b) => b.score - a.score)[0]
-  if (!best) throw new PhotoError('没有检测到清晰的人脸，请换一张单人正面照。')
+  if (!best) throw new PhotoError('没有检测到清晰的人脸，请换一张单人照。')
   let sum = 0,
     x = 0,
     y = 0,
@@ -96,8 +96,15 @@ export function detect(src: Pixels, models: Models) {
   const [mesh, flag] = predict(models[1], image)
   const x = (i: number) => mesh[i * 3],
     y = (i: number) => mesh[i * 3 + 1]
-  const w = x(454) - x(234),
+  const z = (i: number) => mesh[i * 3 + 2]
+  const w = Math.hypot(x(454) - x(234), z(454) - z(234)),
     h = y(152) - y(10)
+  // The visible face width collapses in profile. Use the mesh's depth
+  // component too, with two independent axes to reject inconsistent poses.
+  const angle = (i: number, j: number) => Math.atan2(z(j) - z(i), x(j) - x(i))
+  const eyes = angle(33, 263),
+    cheeks = angle(234, 454)
+  const yaw = (eyes + cheeks) / 2
   if (
     flag[0] < 1.4 ||
     !mesh.every(Number.isFinite) ||
@@ -105,15 +112,15 @@ export function detect(src: Pixels, models: Models) {
     h < 68 ||
     h > 188 ||
     h / w < 0.85 ||
-    h / w > 1.85
+    h / w > 1.85 ||
+    Math.abs(eyes - cheeks) > 0.35 ||
+    Math.abs(yaw) > 1.52
   )
     throw new PhotoError(unclear)
-  if (
-    Math.abs(box.angle) > 0.68 ||
-    Math.abs((x(1) - x(234)) / w - 0.5) > 0.135 ||
-    Math.abs(y(33) - y(263)) > h * 0.085
-  )
-    throw new PhotoError('请面向镜头，选择头部端正的照片。')
+  if (Math.abs(box.angle) > 0.68 || Math.abs(y(33) - y(263)) > h * 0.105)
+    throw new PhotoError('请保持头部端正，避免歪头或明显仰俯。')
+  const offset = (x(1) - (x(234) + x(454)) / 2) / w
+  if (Math.abs(offset - Math.sin(yaw) * 0.83) > 0.18) throw new PhotoError(unclear)
   const u = (box.side / 192) * Math.cos(box.angle),
     v = (box.side / 192) * Math.sin(box.angle)
   // Hair can extend beyond the crop. Sample in the original reduced image.
@@ -124,8 +131,8 @@ export function detect(src: Pixels, models: Models) {
     const p = (j * src.width + i) * 4
     return [src.data[p], src.data[p + 1], src.data[p + 2]]
   }
-  if (![10, 152, 33, 263].every((i) => pixel(x(i), y(i))))
+  if (![10, 1, 152, 33, 263].every((i) => pixel(x(i), y(i))))
     throw new PhotoError('脸部超出画面，请选择包含完整脸部的照片。')
-  return { mesh, pixel }
+  return { mesh, pixel, yaw, confidence: Math.min(1, flag[0] / 8) }
 }
 export type FaceScan = ReturnType<typeof detect>

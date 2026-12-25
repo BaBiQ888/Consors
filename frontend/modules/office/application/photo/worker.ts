@@ -1,11 +1,11 @@
 import { detect, PhotoError, type Models, type Pixels } from './detect'
-import { fit } from './fit'
+import { measure } from './views'
 
 declare const __FACE_MODELS__: Models
 
 self.onmessage = ({ data }: MessageEvent<Pixels>) => {
   try {
-    const result = fit(detect(data, __FACE_MODELS__))
+    const result = measure(detect(data, __FACE_MODELS__))
     self.postMessage({ result })
   } catch (error) {
     self.postMessage({

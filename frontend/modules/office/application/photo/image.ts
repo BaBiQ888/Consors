@@ -1,4 +1,4 @@
-import type { PortraitFit } from './fit'
+import type { View } from './views'
 import type { Pixels } from './detect'
 
 declare const __CONSORS_PHOTO__: string
@@ -81,7 +81,7 @@ export async function prepare(file: File, signal: AbortSignal) {
   }
 }
 
-export async function generate(pixels: Pixels, signal: AbortSignal): Promise<PortraitFit> {
+export async function generate(pixels: Pixels, signal: AbortSignal): Promise<View> {
   signal.throwIfAborted()
   const url = URL.createObjectURL(new Blob([__CONSORS_PHOTO__], { type: 'text/javascript' }))
   let worker: Worker | undefined
@@ -90,7 +90,7 @@ export async function generate(pixels: Pixels, signal: AbortSignal): Promise<Por
   try {
     worker = new Worker(url)
     const job = worker
-    return await new Promise<PortraitFit>((resolve, reject) => {
+    return await new Promise<View>((resolve, reject) => {
       abort = () => reject(signal.reason)
       signal.addEventListener('abort', abort, { once: true })
       job.onerror = () => reject(Error(failure))

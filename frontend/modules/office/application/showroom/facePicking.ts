@@ -5,6 +5,8 @@ import {
   type Sculpt,
   type Feature,
 } from '../../../../../shared/domain/office/face'
+import { projectContour } from './contour'
+import type { Contour } from '../../../../../shared/domain/office/contour'
 import { shapeOf } from '../faceShape'
 
 export type Handle = {
@@ -25,11 +27,14 @@ export function faceHandle(
   height: number,
   x: number,
   y: number,
+  contour?: Contour,
 ) {
   const front = new T.Vector3(0, 0, 1).transformDirection(head.matrixWorld)
   if (front.dot(camera.getWorldDirection(new T.Vector3())) > -0.32) return
   const point = (x: number, y: number, z: number) => {
-    const p = new T.Vector3(x, y, z).applyMatrix4(head.matrixWorld).project(camera)
+    const p = new T.Vector3(x, y, z)
+    if (contour) projectContour(p, contour)
+    p.applyMatrix4(head.matrixWorld).project(camera)
     return new T.Vector2(((p.x + 1) * width) / 2, ((1 - p.y) * height) / 2)
   }
   let best = 1,
