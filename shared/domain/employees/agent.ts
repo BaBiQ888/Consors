@@ -14,6 +14,8 @@ export const actions = { ...access, draft_markdown: '模型写稿', request_mate
 export type Tool = Exclude<keyof typeof actions, 'meeting'>
 export type Profile = {
   // Empty string follows the gateway default. Null explicitly forbids model use.
+  chat?: boolean
+  autonomous?: boolean
   model: string | null
   system: string
   tools: Ability[]
@@ -26,7 +28,10 @@ export function validAgent(p: Profile) {
   return (
     !!p &&
     typeof p === 'object' &&
-    Object.keys(p).length === 3 &&
+    ['model', 'system', 'tools'].every(k => Object.hasOwn(p, k)) &&
+    Object.keys(p).every(k => ['model', 'system', 'tools', 'chat', 'autonomous'].includes(k)) &&
+    (p.chat === undefined || typeof p.chat === 'boolean') &&
+    (p.autonomous === undefined || typeof p.autonomous === 'boolean') &&
     (p.model === null ||
       (typeof p.model === 'string' &&
         p.model === p.model.trim() &&
@@ -62,6 +67,10 @@ export function toolNames(p: Profile, engine: Engine): Tool[] {
 export function validateAccess(p: Profile, kind: string, engine: Engine) {
   if (!validAgent(p)) throw Error('无效的 AI 设置')
   if (engine === 'model' && p.model === null) throw Error('此员工仅允许本地处理')
+  if (kind === 'chat') {
+    if (!(p.chat ?? p.tools.includes('draft_markdown'))) throw Error('未开启模型聊天权限')
+    return
+  }
   if (kind === 'delegate') {
     if (!p.tools.includes('plan_team')) throw Error('该主管未开启「建议分工」，请检查 AI 设置')
     return

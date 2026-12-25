@@ -7,6 +7,7 @@ import type { Opening, Feedback } from '../../domain/projects/review'
 export type Ticket = {
   profile?: Profile
   omitPreference?: true
+  chatOnly?: true
   id: string
   target: string
   scope: Scope

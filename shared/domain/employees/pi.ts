@@ -1,3 +1,4 @@
+import { assistantOwner } from '../../contracts/company-assistant'
 import { toolNames, type Profile } from './agent'
 import { checkedCall, permittedTools, runDecision, localCall } from './decide'
 import type { ModelRoute } from './models'
@@ -25,6 +26,8 @@ export type ModelInfo = {
   system: string
 }
 export type ModelRequest = {
+  management?: true
+  chatOnly?: true
   planning?: boolean
   prompt: string
   source: string
@@ -39,6 +42,7 @@ const noModel: Generator = async () => {
   throw Error('没有配置模型调用服务。')
 }
 export type Job = {
+  chatOnly?: true
   scope: Scope
   grant: Grant
   engine: Engine
@@ -186,6 +190,8 @@ export async function runPi(job: Job, driver: StepDriver = piDriver): Promise<Ou
             source: source.text,
             ...(job.profile ? { profile: job.profile } : {}),
             ...(job.reply ? { reply: true } : {}),
+            ...(job.chatOnly ? { chatOnly: true as const } : {}),
+            ...(job.scope.owner === assistantOwner ? { management: true as const } : {}),
           },
           signal,
         )

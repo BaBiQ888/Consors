@@ -1,3 +1,4 @@
+import { assistantOwner, assistantInstruction, companyTools } from '../../../../../shared/contracts/company-assistant.ts'
 import { record } from '../../../../../shared/contracts/agent-runtime.ts'
 import type { Ticket } from '../../../generated/worker.js'
 import type { Prices } from '../domain/budget.ts'
@@ -37,12 +38,16 @@ function validate(j: unknown, company: string, settings: Settings): asserts j is
       ].includes(j.kind),
   )
   const { scope, source } = j
+  check(j.chatOnly === undefined || (j.chatOnly === true && j.kind === 'private' && j.engine === 'model'))
+  const access = j.chatOnly ? 'chat' : j.kind
   check(
     record(scope) && scope.company === company &&
       validId(scope.owner) &&
       validId(scope.task) &&
       validId(scope.source),
   )
+  if (scope.owner === assistantOwner)
+    check(j.kind === 'private' && j.engine === 'model' && !j.chatOnly && j.omitPreference === true)
   check(record(source) && source.id === scope.source && field(source.name, 150) && field(source.text, 30000))
   check(
     field(j.role, 20) && field(j.name, 128) && field(j.prompt, j.engine === 'model' ? 1200 : 3000),
@@ -51,11 +56,11 @@ function validate(j: unknown, company: string, settings: Settings): asserts j is
   try {
     if (j.profile !== undefined || j.kind === 'agent' || j.kind === 'delegate') {
       check(validAgent(j.profile), '无效的 AI 设置')
-      validateAccess(j.profile, j.kind, j.engine)
+      validateAccess(j.profile, access, j.engine)
     }
     if (j.engine === 'model')
       check(
-        j.name === chosenModel(settings, j.profile, j.kind) && j.kind !== 'cover',
+        j.name === chosenModel(settings, j.profile, access) && j.kind !== 'cover',
         '模型配置已变更，请重新授权',
       )
   } catch (e) {
@@ -105,6 +110,7 @@ function validate(j: unknown, company: string, settings: Settings): asserts j is
   }
 }
 type TeamStep = Pick<Ticket, 'role' | 'profile' | 'prompt'> & { kind: 'private'; source: { text: string } }
+const managementBytes = Buffer.byteLength(assistantInstruction + JSON.stringify(companyTools))
 function allocation(prices: Prices, j: Ticket | TeamStep, preference = '') {
   const bytes = Buffer.byteLength(
     providerInput({
@@ -118,6 +124,7 @@ function allocation(prices: Prices, j: Ticket | TeamStep, preference = '') {
   return cost(prices, {
     input:
       bytes +
+      ('scope' in j && j.scope.owner === assistantOwner ? managementBytes : 0) +
       Buffer.byteLength(j.profile?.system || '') +
       (preference ? Buffer.byteLength(JSON.stringify(preference)) + 256 : 0) +
       (j.kind === 'agent' ? 4096 : j.kind === 'audit' ? 3072 : 1024),

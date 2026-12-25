@@ -1,3 +1,6 @@
+import { managementPorts } from '../../modules/employees/application/companyAssistant'
+import { modelFor } from '../../modules/platform/application/workspace'
+import { commitCompany } from '../application/transactions'
 import { useStaffChat } from '../../modules/employees/hooks/useStaffChat'
 import { type WorkspaceStore } from '../../modules/platform/application/storage'
 import { backupActions } from '../application/backupActions'
@@ -51,7 +54,18 @@ export function useShell(storage: WorkspaceStore) {
       return companies.find((company) => company.id === active)!
     },
   })
+  function companyPorts(signal: AbortSignal) {
+    const read = () => {
+      const { active, companies } = dataRef.current
+      return companies.find(c => c.id === active)!
+    }
+    const id = controls.c.id
+    return managementPorts(read,
+      edit => !!commitCompany(dataRef.current, id, edit, next => save(next, true), Date.now(), true),
+      controls.canWrite, modelFor(id, read, () => duty?.check(true), signal, controls.canWrite))
+  }
   const actions = {
+    companyPorts,
     ...projectActions(controls),
     ...employeeActions(controls),
     ...backupActions(controls),

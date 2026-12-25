@@ -3758,6 +3758,268 @@
         "A175",
         "A176"
       ]
+    },
+    "M101": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M5",
+        "M80",
+        "M83",
+        "M88"
+      ],
+      "story": "我希望一句话组建公司，并根据上一轮的结果继续调整。",
+      "boundary": "仅当前公司可写页面可发起。管理身份独立于员工，普通聊天、插件和同事消息没有管理权。",
+      "title": "公司助手与自然语言管理",
+      "folder": "specs/101-m101/",
+      "scope": "空公司也能描述目标，由模型逐轮选工具",
+      "state": "本机通过",
+      "files": [
+        "frontend/modules/employees/application/companyAssistant.ts",
+        "shared/contracts/company-assistant.ts",
+        "frontend/modules/platform/application/workspace.ts",
+        "frontend/modules/employees/views/CompanyAssistant.tsx"
+      ],
+      "tests": [
+        "tests/company-assistant.test.mjs"
+      ],
+      "criteria": [
+        "A177",
+        "A178"
+      ]
+    },
+    "M102": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M1",
+        "M17",
+        "M24",
+        "M101"
+      ],
+      "story": "我想成立售后部，招一位质检主管和一名分析师，并指定上级。",
+      "boundary": "复用在职、岗位和工位校验。离职保留历史，复职沿用身份，复制配置不复制私人资料。",
+      "title": "员工与部门管理工具",
+      "folder": "specs/102-m102/",
+      "scope": "创建自定义岗位、建立汇报关系并办理调岗和交接",
+      "state": "本机通过",
+      "files": [
+        "shared/domain/office/talent.ts",
+        "frontend/modules/employees/application/companyTools.ts"
+      ],
+      "tests": [
+        "tests/company-staff.test.mjs"
+      ],
+      "criteria": [
+        "A179",
+        "A180"
+      ]
+    },
+    "M103": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M8",
+        "M14",
+        "M33",
+        "M55",
+        "M69",
+        "M83",
+        "M102"
+      ],
+      "story": "我想给任何在岗员工安排职责，配置工作模型和适合岗位的工具。",
+      "boundary": "基础能力、可信内置文字工具、已装技能、插件及 MCP 共用标识。模型只能选已有连接，不接触密钥。",
+      "title": "统一能力目录与配置",
+      "folder": "specs/103-m103/",
+      "scope": "检索实际工具、查看依赖、选择模型并配置个人能力",
+      "state": "本机通过",
+      "files": [
+        "frontend/modules/employees/application/companyTools.ts",
+        "shared/domain/tools/skills.ts",
+        "frontend/modules/tools/application/plugins.ts"
+      ],
+      "tests": [
+        "tests/company-capabilities.test.mjs"
+      ],
+      "criteria": [
+        "A181",
+        "A182"
+      ]
+    },
+    "M104": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M69",
+        "M81",
+        "M83",
+        "M103"
+      ],
+      "story": "我想给售后部批量开通脱敏，随后单独收回一人的权限。",
+      "boundary": "本期批量目标按当前名单解析。持续选用仅针对获准即时工作，外部动作逐次审批，周期授权独立。",
+      "title": "持续授权、批量开关与撤权",
+      "folder": "specs/104-m104/",
+      "scope": "按员工、部门或岗位启停能力并核对新旧单",
+      "state": "本机通过",
+      "files": [
+        "frontend/modules/employees/hooks/entryConsent.ts",
+        "frontend/modules/employees/hooks/harnessClient.ts"
+      ],
+      "tests": [
+        "tests/company-grants.test.mjs"
+      ],
+      "criteria": [
+        "A183",
+        "A184"
+      ]
+    },
+    "M105": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M79",
+        "M90",
+        "M98",
+        "M104"
+      ],
+      "story": "我想让售后员工只使用当前版手册，撤回后旧引用失效。",
+      "boundary": "共享知识与个人记忆分离，导入与复用分别授权。",
+      "title": "知识、记忆与资料访问",
+      "folder": "specs/105-m105/",
+      "scope": "按资料版本和读者范围维护知识授权",
+      "state": "待开发",
+      "files": [
+        "backend/src/modules/employees/application/knowledge-tools.ts"
+      ],
+      "tests": [
+        "tests/tool-runtime.test.mjs"
+      ],
+      "criteria": [
+        "A185",
+        "A186"
+      ]
+    },
+    "M106": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M89",
+        "M102",
+        "M104"
+      ],
+      "story": "我想让获授权的主管评估谁能接单并在预算内组队。",
+      "boundary": "委托有编制、岗位和成本上限，员工不能扩大自己的管理权。",
+      "title": "自主招聘与组建团队",
+      "folder": "specs/106-m106/",
+      "scope": "按任务缺口评估复用员工或获准增员",
+      "state": "待开发",
+      "files": [
+        "backend/src/modules/employees/application/team-discovery.ts"
+      ],
+      "tests": [
+        "tests/entry-team.test.mjs"
+      ],
+      "criteria": [
+        "A187",
+        "A188"
+      ]
+    },
+    "M107": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M16",
+        "M81",
+        "M84",
+        "M106"
+      ],
+      "story": "我想每周让主管组织例会，追踪上次承诺并交付周报。",
+      "boundary": "按原单与来源版本归档，未来周期授权独立，不继承临时权限。",
+      "title": "项目、会议与经营调度",
+      "folder": "specs/107-m107/",
+      "scope": "通过工具管理项目、议题、周期和交付状态",
+      "state": "待开发",
+      "files": [
+        "backend/src/modules/workforce/application/recurring.ts"
+      ],
+      "tests": [
+        "tests/entry-schedule.test.mjs"
+      ],
+      "criteria": [
+        "A189",
+        "A190"
+      ]
+    },
+    "M108": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M96",
+        "M97",
+        "M107"
+      ],
+      "story": "我希望员工按目标选择办公工具，核对收件人后再外发。",
+      "boundary": "授权在实际发送前绑定目标和正文，结果未知不重试。",
+      "title": "办公应用与外部交付",
+      "folder": "specs/108-m108/",
+      "scope": "统一文件加工、受限操作、预览和外发",
+      "state": "待开发",
+      "files": [
+        "frontend/modules/tools/views/IntegrationsPanel.tsx"
+      ],
+      "tests": [
+        "tests/m97.test.mjs"
+      ],
+      "criteria": [
+        "A191",
+        "A192"
+      ]
+    },
+    "M109": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M19",
+        "M76",
+        "M93",
+        "M94",
+        "M107"
+      ],
+      "story": "我希望只在预算或质量目标有风险时收到说明与建议。",
+      "boundary": "用量未知独立标注，建议不直接提高预算或替人验收。",
+      "title": "经营分析、质量与异常",
+      "folder": "specs/109-m109/",
+      "scope": "主动汇报成本、质量偏差与可选处置",
+      "state": "待开发",
+      "files": [
+        "frontend/modules/organization/views/FinancePanel.tsx"
+      ],
+      "tests": [
+        "tests/m19.test.mjs"
+      ],
+      "criteria": [
+        "A193",
+        "A194"
+      ]
+    },
+    "M110": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M76",
+        "M101",
+        "M105",
+        "M106",
+        "M107",
+        "M108",
+        "M109"
+      ],
+      "story": "我希望从描述需求到验收成果不必寻找业务面板。",
+      "boundary": "保留高级诊断、首次连接和敏感操作授权，旧入口可回退。",
+      "title": "界面精简与全业务验收",
+      "folder": "specs/110-m110/",
+      "scope": "办公室、对话、工作、成果四个日常入口",
+      "state": "待开发",
+      "files": [
+        "frontend/app/workbench/registry.ts"
+      ],
+      "tests": [
+        "tests/work-status-desk.test.mjs"
+      ],
+      "criteria": [
+        "A195",
+        "A196"
+      ]
     }
   },
   "evidence": {
@@ -5344,6 +5606,186 @@
       "gap": "仅限回环 API，无第三方发布或公网部署",
       "scenario": "v1 兼容与迁移",
       "condition": "v1 与 v2 并行运行，禁止凭据混用、页面代理或协议降级，提供可执行示例、迁移和回退说明"
+    },
+    "A177": {
+      "file": "M101-M110.md",
+      "id": "M101",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-assistant.test.mjs)验证在构建页面从空公司发起一条需求，建组、招聘、授权后确认派工，跟进关闭，核对七笔助手调用及员工工具隔离。",
+      "gap": "模拟浏览器、受控模型与内存 SQLite，未连接真实供应商",
+      "scenario": "空公司入口",
+      "condition": "在没有员工但模型和预算已配置时可直接发送，得到有据可查的操作结果"
+    },
+    "A178": {
+      "file": "M101-M110.md",
+      "id": "M101",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-assistant.test.mjs)验证同一目标按名单变化选择招聘或结束，覆盖补齐依赖后重试、撤销、过期、无效参数与重复提交。",
+      "gap": "使用取消与超时信号，未等待真实长超时",
+      "scenario": "自主决策",
+      "condition": "同一目标下根据已有员工与失败观察改变下一步，超时、停止、过期和重复不重复提交"
+    },
+    "A179": {
+      "file": "M101-M110.md",
+      "id": "M102",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-staff.test.mjs)验证自定义岗位、空位复用、重名、上级关系和异常时保留原公司。",
+      "gap": "未实机验证极限空间布局",
+      "scenario": "组织创建",
+      "condition": "支持任意合法岗位、部门、直属上级和空闲工位，拒绝重名和汇报环"
+    },
+    "A180": {
+      "file": "M101-M110.md",
+      "id": "M102",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-staff.test.mjs)验证复制隔离、调岗、待办阻断、交接、复职与正式离职后恢复存档。",
+      "gap": "仅本机合成数据",
+      "scenario": "人事变更",
+      "condition": "支持查询、修改、复制、停用、复职和离职交接，待办阻断时不丢数据"
+    },
+    "A181": {
+      "file": "M101-M110.md",
+      "id": "M103",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-capabilities.test.mjs)验证核对技能、内置项和 MCP 目录，无技能正文或密钥泄漏，拒绝不存在的能力。",
+      "gap": "已安装记录测试，未访问外部服务",
+      "scenario": "能力发现",
+      "condition": "可检查员工实际授权、配置与依赖，未安装或不存在的能力不得虚报可用"
+    },
+    "A182": {
+      "file": "M101-M110.md",
+      "id": "M103",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-capabilities.test.mjs)验证核对模型、工作说明、独立聊天、接单和写稿，安装受限，拒绝未知模型及缺少的依赖。",
+      "gap": "未测试真实供应商模型切换",
+      "scenario": "配置核对",
+      "condition": "能安装白名单内置项，分配现有扩展及模型，拒绝未知参数、无效依赖和不可用连接"
+    },
+    "A183": {
+      "file": "M101-M110.md",
+      "id": "M104",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-grants.test.mjs)验证按部门和岗位操作，验证重复、跨人隔离、导入、周期、停用复职及插件依赖与关闭时撤权。",
+      "gap": "批量按执行时名单，不追踪未来入职",
+      "scenario": "批量开关",
+      "condition": "验证持续选用、收回、重复指令、无关人员隔离、停用复职及旧存档兼容"
+    },
+    "A184": {
+      "file": "M101-M110.md",
+      "id": "M104",
+      "state": "本机通过",
+      "proof": "[用例](../../tests/company-grants.test.mjs)验证后台指纹核对旧单，新增授权不追溯，撤权中止旧单，模拟失联、写盘失败和插件补偿。",
+      "gap": "同步失败保留已保存事项，不能保证离线立即撤权",
+      "scenario": "在线撤权",
+      "condition": "新权限不扩展旧单，收窄同步至后台，失败明确告知未确认状态，不重发外部动作"
+    },
+    "A185": {
+      "file": "M101-M110.md",
+      "id": "M105",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证资料授权",
+      "scenario": "资料授权",
+      "condition": "自然语言指定读者、范围与期限，撤权在下一轮生效"
+    },
+    "A186": {
+      "file": "M101-M110.md",
+      "id": "M105",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证隐私隔离",
+      "scenario": "隐私隔离",
+      "condition": "换项目、换版本或复制员工时不泄露私人记忆和旧材料"
+    },
+    "A187": {
+      "file": "M101-M110.md",
+      "id": "M106",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证动态组队",
+      "scenario": "动态组队",
+      "condition": "现有员工足够时可直接派工，能力不足时按授权创建或求助"
+    },
+    "A188": {
+      "file": "M101-M110.md",
+      "id": "M106",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证委托撤回",
+      "scenario": "委托撤回",
+      "condition": "人数、成本或期限越界均阻断，撤销后不可继续招聘"
+    },
+    "A189": {
+      "file": "M101-M110.md",
+      "id": "M107",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证业务衔接",
+      "scenario": "业务衔接",
+      "condition": "可按目标开项目、开会、安排负责人、返工和跟进"
+    },
+    "A190": {
+      "file": "M101-M110.md",
+      "id": "M107",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证计划约束",
+      "scenario": "计划约束",
+      "condition": "团队与限时工具按执行时状态复查，取消或过期不再触发"
+    },
+    "A191": {
+      "file": "M101-M110.md",
+      "id": "M108",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证工具交付",
+      "scenario": "工具交付",
+      "condition": "文件、浏览器、应用与桌面工具根据授权及实际环境选择"
+    },
+    "A192": {
+      "file": "M101-M110.md",
+      "id": "M108",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证回执核账",
+      "scenario": "回执核账",
+      "condition": "参数变化使确认失效，已发未明保留核对记录"
+    },
+    "A193": {
+      "file": "M101-M110.md",
+      "id": "M109",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证成本与质量",
+      "scenario": "成本与质量",
+      "condition": "按项目和员工归因，估算与真实回执分列"
+    },
+    "A194": {
+      "file": "M101-M110.md",
+      "id": "M109",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证异常处置",
+      "scenario": "异常处置",
+      "condition": "超额暂停并说明影响，用户调整后只恢复获准工作"
+    },
+    "A195": {
+      "file": "M101-M110.md",
+      "id": "M110",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证入口收敛",
+      "scenario": "入口收敛",
+      "condition": "按功能注册表逐项核对工具、服务或高级管理的去向"
+    },
+    "A196": {
+      "file": "M101-M110.md",
+      "id": "M110",
+      "state": "待开发",
+      "proof": "已定义场景与验收条件",
+      "gap": "待实现并验证整体验收",
+      "scenario": "整体验收",
+      "condition": "在空公司和已有公司验证创建、派工、异常、撤权、交付和追溯，无需逐页配置"
     }
   }
 }

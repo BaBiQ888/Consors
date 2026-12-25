@@ -1,3 +1,4 @@
+import { companyTools, assistantInstruction } from '../../../shared/contracts/company-assistant.ts'
 import { record } from '../../../shared/contracts/agent-runtime.ts'
 import {
   validAgent,
@@ -41,6 +42,14 @@ function taskPolicy(data: GenerationRequest): {
   tools(profile?: Profile): ModelInput['tools']
   invalidTool?: string
 } {
+  if (data.management)
+    return {
+      kind: 'private',
+      instructions: assistantInstruction,
+      tools: () => companyTools,
+      invalidTool: '公司助手需要支持单次工具调用的模型。',
+    }
+  if (data.chatOnly) return { kind: 'chat', instructions, tools: () => [] }
   if (data.planning)
     return {
       kind: 'delegate',

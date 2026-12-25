@@ -20,7 +20,7 @@ export function EntryFeedback(props: Props) {
   let model: ModelInfo | null | undefined
   try {
     actor = employeeVersion(c, item.owner, item.origin.kind)
-    model = staff && gateway(staff, 'draft_markdown')
+    model = staff && gateway(staff, 'autonomous')
   } catch {
     return <small>请先核对员工配置。</small>
   }

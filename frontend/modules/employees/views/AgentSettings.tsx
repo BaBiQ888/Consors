@@ -32,6 +32,11 @@ const icons = {
   meeting: MessagesSquare,
 }
 
+function permissionCount(p: Profile) {
+  const legacy = p.tools.includes('draft_markdown')
+  return p.tools.length + Number(p.chat ?? legacy) + Number(p.autonomous ?? legacy)
+}
+
 export function AgentEntry({ staff, open }: { staff: Staff; open: () => void }) {
   const p = profileOf(staff)
   return (
@@ -43,7 +48,7 @@ export function AgentEntry({ staff, open }: { staff: Staff; open: () => void }) 
           {p.model === null
             ? '仅限本地'
             : gateway(staff)?.model || (p.model ? '模型不可用' : '本地 Pi')}{' '}
-          · {p.tools.length} 项权限
+          · {permissionCount(p)} 项权限
         </small>
       </span>
       <ChevronRight size={16} />
@@ -160,9 +165,17 @@ export function AgentSettings({
           <div className="line">
             <b>基础工具权限</b>
             <small>
-              已开启 {p.tools.length} / {abilities.length}
+              已开启 {permissionCount(p)} / {abilities.length + 2}
             </small>
           </div>
+          {(['chat', 'autonomous'] as const).map((key) => (
+            <label key={key} className={(p[key] ?? p.tools.includes('draft_markdown')) ? 'enabled' : ''}>
+              {key === 'chat' ? <MessagesSquare size={17} /> : <ShieldCheck size={17} />}
+              <span>{key === 'chat' ? '模型聊天' : '自主接单'}<small>未单独设置时沿用写稿权限</small></span>
+              <input type="checkbox" checked={p[key] ?? p.tools.includes('draft_markdown')}
+                onChange={(ev) => update({ ...p, [key]: ev.target.checked })} />
+            </label>
+          ))}
           {abilities.map((key) => {
             const Icon = icons[key]
             const on = p.tools.includes(key)
@@ -180,6 +193,7 @@ export function AgentSettings({
                   onChange={() =>
                     update({
                       ...p,
+                      ...(key === 'draft_markdown' ? { chat: p.chat ?? on, autonomous: p.autonomous ?? on } : {}),
                       tools: on ? p.tools.filter((v) => v !== key) : [...p.tools, key],
                     })
                   }
@@ -191,7 +205,7 @@ export function AgentSettings({
             <summary>可选扩展工具 · {extensions?.length ?? '读取失败'}</summary>
             {extensions?.map((g) => <p key={g.id}>{g.item.name}</p>)}
             <small>
-              按已保存的权限显示。在技能市场或插件中心分配后，派工时勾选本单可用的工具。
+              可以告诉公司助手持续选用哪些工具，也可以在派工时按单选择。
               修改权限可能停止进行中的工作。
             </small>
           </details>

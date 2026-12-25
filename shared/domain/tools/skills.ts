@@ -54,7 +54,7 @@ export type Definition =
       schema: string
     })
 export type Spec = { name: string; description: string; inputSchema: object }
-type Grant = { item: Definition; issuer: string; owners: string[]; previous?: Definition }
+type Grant = { automatic?: string[]; item: Definition; issuer: string; owners: string[]; previous?: Definition }
 type Receipt = {
   at: number
   employee: string
@@ -151,8 +151,8 @@ export function validM14(data: unknown, _c: Company): boolean {
     d.installed.length <= 32 &&
     d.installed.every(
       (g) =>
-        (exact(g, ['item', 'issuer', 'owners']) ||
-          (exact(g, ['item', 'issuer', 'owners', 'previous']) &&
+        (exact(g, ['item', 'issuer', 'owners', ...(g?.automatic ? ['automatic'] : [])]) ||
+          (exact(g, ['item', 'issuer', 'owners', 'previous', ...(g?.automatic ? ['automatic'] : [])]) &&
             !!g.previous &&
             validPair(g.item, g.previous))) &&
         validItem(g.item) &&
@@ -160,6 +160,8 @@ export function validM14(data: unknown, _c: Company): boolean {
         Array.isArray(g.owners) &&
         g.owners.length <= 64 &&
         g.owners.every(key) &&
+        (g.automatic === undefined || (Array.isArray(g.automatic) && g.automatic.length <= 64 &&
+          g.automatic.every(id => g.owners.includes(id)) && new Set(g.automatic).size === g.automatic.length)) &&
         new Set(g.owners).size === g.owners.length,
     ) &&
     new Set(d.installed.map((g) => g.item.id)).size === d.installed.length &&
@@ -276,6 +278,7 @@ export function inspectRevision(c: Company, id: string, incoming?: Definition) {
       grant.item = { ...after }
       grant.issuer = company
       grant.owners = []
+      delete grant.automatic
       log(live, action + '了「' + after.name + '」并清空原授权名单')
     },
   })
@@ -295,7 +298,9 @@ export function setGrant(c: Company, id: string, owner: string, allowed: boolean
   if (g.issuer !== c.id) {
     g.issuer = c.id
     g.owners = []
+    delete g.automatic
   }
+  if (!allowed && g.automatic) g.automatic = g.automatic.filter(id => id !== owner)
   g.owners = g.owners.filter((x) => x !== owner)
   if (allowed) g.owners.push(owner)
   log(c, (allowed ? '授权' : '收回') + s.name + '使用「' + g.item.name + '」的权限')

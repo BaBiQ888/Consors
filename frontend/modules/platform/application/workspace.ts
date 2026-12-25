@@ -1,3 +1,4 @@
+import { assistantOwner } from '../../../../shared/contracts/company-assistant'
 import { interactiveDuty } from '../../../infrastructure/transport/employees'
 import type { Company } from '../../../../shared/domain/office/model'
 import { uid } from '../../../../shared/domain/office/journal'
@@ -15,7 +16,7 @@ export type ModelCall = (
   prompt: string,
   source: string,
   signal: AbortSignal,
-  kind?: 'private' | 'reply' | 'agent',
+  kind?: 'private' | 'reply' | 'agent' | 'chat',
   target?: string,
 ) => Promise<string>
 
@@ -72,7 +73,10 @@ export function modelFor(
     if (canWrite && !canWrite()) throw Error('本页存档已过期，请先核对本地版本。')
     const current = read()
     if (current.id !== company) throw Error('公司已经切换，请重新授权')
-    const person = current.staff.find((e) => e.id === personId)
+    const managing = personId === assistantOwner
+    const person = managing
+      ? { id: assistantOwner, name: '公司助手', role: '公司管理助手', dept: '', boss: '', seat: '', look: 0 }
+      : current.staff.find((e) => e.id === personId)
     if (!person) throw Error('该员工已离开公司')
     const profile = profileOf(person)
     validateAccess(profile, kind, 'model')
@@ -84,7 +88,9 @@ export function modelFor(
     const source = { id: uid(), name: '本次授权材料', text }
     const ticket: Ticket = {
       id,
-      kind,
+      kind: kind === 'chat' ? 'private' : kind,
+      ...(kind === 'chat' ? { chatOnly: true } : {}),
+      ...(managing ? { omitPreference: true } : {}),
       profile,
       target,
       name: info.model,
@@ -108,7 +114,7 @@ export function modelFor(
         const r = res.jobs.find((x: Receipt) => x.id === id) as
           | (Receipt & { result?: Delivery })
           | undefined
-        if (!r || r.owner !== personId || r.target !== target || r.kind !== kind)
+        if (!r || r.owner !== personId || r.target !== target || r.kind !== ticket.kind)
           throw Error('回执与本次授权不一致，已停止执行')
         if (r.status === 'budget')
           throw Error((r.message || '额度不足') + '请在秘书简报调整后重新发起。')

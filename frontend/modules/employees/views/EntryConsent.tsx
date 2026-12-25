@@ -8,7 +8,7 @@ import { autonomousTurnLimit } from '../application/executionPolicy'
 import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
-import { marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
+import { automaticPairs, marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
 import { useMemoryIndex } from '../hooks/useMemoryIndex'
 import type { ExperienceGrant } from '../hooks/useExperience'
 import { ExperienceChoice } from './ExperienceDesk'
@@ -114,9 +114,9 @@ function Consent(props: Props & { scope: string }) {
   // if an administrator later selects the very same person again.
   useLayoutEffect(() => {
     if (schedule) return
-    permit((prior) => (prior.length ? [] : prior))
+    permit(automaticPairs(tools))
     sign(undefined)
-  }, [revision, definitions, !!schedule])
+  }, [revision, definitions, !!schedule, origin.version, props.goal, material, JSON.stringify(selected)])
   const eligible = employees.length === selected.length && routes.every((route) => !!route.alias)
   const { sessions, error, refresh } = useEntrySessions(c.id, selected, !pending && eligible)
   const preferences = employees.map(({ id }) => ({
@@ -171,7 +171,7 @@ function Consent(props: Props & { scope: string }) {
     if (!schedule && !origin.version) return '工作来源尚未核对。'
     if (employees.length !== selected.length) return '员工已离岗、停用或不在本单范围内。'
     if (!gateway()) return '请在本机服务配置模型并重启。'
-    if (routes.some((r) => !r.alias)) return '请核对参与人的模型和模型写稿权限。'
+    if (routes.some((r) => !r.alias)) return '请核对参与人的模型和自主接单权限。'
     if (!sessions) return error || '正在核对员工偏好…'
     if (!goal.trim() || goal.length > 1200 || invalid.test(goal))
       return '请填写 1 至 1,200 字的目标。'
@@ -195,7 +195,7 @@ function Consent(props: Props & { scope: string }) {
     if (!schedule) {
       renew(uid())
       select([owner])
-      permit([])
+      permit(automaticPairs(tools))
       include(false)
     }
     onSubmitted(accepted, reconciled)
@@ -409,7 +409,7 @@ function Consent(props: Props & { scope: string }) {
           {!!tools.length && (
             <details open={tools.some((g) => g.kind === 'local')}>
               <summary>选用扩展工具 · 已选 {grants.length} 项</summary>
-              <small>勾选后仅供指定员工在本单按需使用。内置工具处理本单文字，导入的技能提供指引，MCP 每次调用都需要你确认。</small>
+              <small>持续授权已自动勾选，可按单取消。勾选后仅供指定员工在本单按需使用。内置工具处理本单文字，导入的技能提供指引，MCP 每次调用都需要你确认。</small>
               {tools.map((g) => (
                 <div key={g.id} className="ws-stack">
                   <strong>

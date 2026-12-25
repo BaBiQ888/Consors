@@ -100,8 +100,10 @@ export function restore(raw: string, existing: Company[]): Company {
     if (a.kind === 'desk' && !/^D[1-9]\d{0,3}$/.test(a.id)) return fail()
   }
   if (new Set(c.staff.map((y) => y.seat)).size !== c.staff.length) return fail()
+  if (new Set(c.staff.map(s => s.pluginIdentity ?? s.id)).size !== c.staff.length) return fail()
   for (const e of c.staff) {
     if (
+      (e.pluginIdentity !== undefined && !id(e.pluginIdentity)) ||
       (e.agent !== undefined && !validAgent(e.agent)) ||
       !str(e.name, 10) ||
       !str(e.role, 20) ||
@@ -200,6 +202,8 @@ export function restore(raw: string, existing: Company[]): Company {
         .join('') + suffix
   }
   // A restored company has a new identity and cannot act on another firm’s contracts.
+  for (const person of c.staff) delete person.pluginIdentity
+  for (const grant of c.m14?.installed ?? []) delete grant.automatic
   delete c.m23
   delete c.m34
   delete c.m35

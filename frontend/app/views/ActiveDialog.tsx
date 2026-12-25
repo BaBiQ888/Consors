@@ -1,3 +1,4 @@
+import { CompanyAssistant } from '../../modules/employees/views/CompanyAssistant'
 import { EmployeeDialog } from './EmployeeDialog'
 import { Modal } from './display'
 import { OfficeForm } from './OfficeForm'
@@ -9,6 +10,7 @@ export function ActiveDialog(state: ShellState) {
   const { modal, project, close } = state
   if (!modal) return null
   const dialogName = {
+    assistant: '公司助手',
     agentSettings: '员工 AI 设置',
     delegate: '主管托管',
     mission: '目标派工',
@@ -30,7 +32,14 @@ export function ActiveDialog(state: ShellState) {
 
   return (
     <Modal title={dialogName[modal]} close={close}>
-      {['proposal', 'choice', 'files', 'stopProject'].includes(modal) ? (
+      {modal === 'assistant' ? (
+        <CompanyAssistant key={state.c.id} c={state.c}
+          ready={!!state.duty && !state.dutyError && !!state.c.duty?.ledger && !state.storageWarning}
+          ports={state.companyPorts}
+          connect={() => { close(); state.operate(33) }}
+          budget={state.showBudget}
+          showWork={id => { close(); state.operate(72, { name: '工作单编号', text: '', workRoot: id }) }} />
+      ) : ['proposal', 'choice', 'files', 'stopProject'].includes(modal) ? (
         <ProjectDialog {...state} />
       ) : ['agentSettings', 'brief', 'mission', 'delegate', 'compose', 'reader'].includes(modal) ? (
         <EmployeeDialog {...state} />

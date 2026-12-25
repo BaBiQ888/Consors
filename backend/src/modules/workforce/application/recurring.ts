@@ -91,7 +91,7 @@ function authorization(input: Record<string, unknown>, settings: Settings, route
       field(person.role, 60) &&
       validAgent(person.profile) &&
       person.profile.model !== null &&
-      person.profile.tools.includes('draft_markdown') &&
+      (person.profile.autonomous ?? person.profile.tools.includes('draft_markdown')) &&
       field(goal, 1200) &&
       field(source, 12000, true) &&
       typeof limit === 'number' && Number.isInteger(limit) &&

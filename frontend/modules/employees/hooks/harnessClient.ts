@@ -364,6 +364,7 @@ export function imported69(c: Company, sandbox = false) {
           const person = eligible.get(id)
           return person && (kind !== 'local' || allowsTextTool(g.item.id, profileOf(person).tools))
         }),
+        automatic: g.automatic ?? [],
         item: g.item,
         about: g.item.about,
       },
@@ -373,6 +374,7 @@ export function imported69(c: Company, sandbox = false) {
     kind: item.type,
     id: 'mcp:' + item.id,
     owners: staff,
+    automatic: [] as string[],
     item,
     about: item.about,
   })) : []
@@ -383,10 +385,13 @@ export function imported69(c: Company, sandbox = false) {
     // An unreadable local plugin shelf must not suppress unrelated grants.
     return [...m14, ...local]
   }
-  const available = new Map(staff.map((id) => [id, center.availableFor(id)]))
+  const principal = (id: string) => eligible.get(id)?.pluginIdentity ?? id
+  const available = new Map(staff.map((id) => [id, center.availableFor(principal(id), !eligible.get(id)?.pluginIdentity)]))
+  const standing = new Map(staff.map(id => [id, center.automaticFor(principal(id))]))
   const plugins = center.entries
     .filter((e) => e.status === 'enabled' && !e.blocked && e.plugin.permissions.includes('result.transfer'))
     .map(({ plugin }) => ({
+      automatic: staff.filter(id => standing.get(id)?.has(plugin.id)),
       kind: 'plugin' as const,
       id: 'plugin:' + plugin.id,
       item: plugin,
@@ -400,7 +405,7 @@ export function imported69(c: Company, sandbox = false) {
 }
 // Only for in-memory comparison. Definition text never enters a DOM key.
 export function toolSelectionKey(tools: ReturnType<typeof imported69>) {
-  return JSON.stringify(tools.map(({ id, owners, item }) => [id, owners, item]))
+  return JSON.stringify(tools.map(({ id, owners, item, automatic }) => [id, owners, item, automatic]))
 }
 
 export function useToolRevision(company: string) {
@@ -427,6 +432,26 @@ async function hash(value: unknown) {
   )
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
 }
+// Only a current installation AND a current owner can supply a standing grant.
+export function automaticPairs(tools: ReturnType<typeof imported69>) {
+  return tools.flatMap(g => g.owners.filter(owner => g.automatic?.includes(owner))
+    .map(owner => JSON.stringify([g.id, owner])))
+}
+
+export async function restrictWork(c: Company, permits = imported69(c), current = () => true) {
+  const people = active68(c).map(person68)
+  const command = {
+    op: 'restrict', receiptOnly: true,
+    people: await Promise.all(people.map(async p => ({ id: p.id, hash: await hash(p) }))),
+    permits: await Promise.all(permits.map(async g => ({
+      id: g.id, hash: await hash(g.item), owners: g.owners,
+    }))),
+  }
+  if (!current()) return
+  const ack = await callHarness(c.id, command, AbortSignal.timeout(10000))
+  if (ack?.restricted !== true) throw Error('后台未确认权限同步。')
+}
+
 // Changes in staff permissions, tool ownership or plugin versions may only
 // narrow already-approved work. Never copy unselected documents to the service.
 export function useHarnessRestrictions(c: Company, notify: (s: string) => void) {
@@ -445,14 +470,7 @@ export function useHarnessRestrictions(c: Company, notify: (s: string) => void) 
       const current = JSON.stringify([c.id, people, permits])
       if (prev.current === current) return
       prev.current = current
-      const command = {
-        op: 'restrict',
-        people: await Promise.all(people.map(async (p) => ({ id: p.id, hash: await hash(p) }))),
-        permits: await Promise.all(
-          permits.map(async (g) => ({ id: g.id, hash: await hash(g.item), owners: g.owners })),
-        ),
-      }
-      if (prev.current === current) await callHarness(c.id, command)
+      await restrictWork(c, permits, () => prev.current === current)
     }
     const run = () =>
       void sync().catch(() => {

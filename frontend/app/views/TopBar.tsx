@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, Plus, Save as SaveIcon } from 'lucide-react'
+import { Bot, ChevronDown, CircleHelp, Plus, Save as SaveIcon } from 'lucide-react'
 import { LightPicker } from '../../modules/office/views/LightPicker'
 import M42Bell from '../../modules/collaboration/views/InboxBell'
 import { clock } from './display'
@@ -85,6 +85,9 @@ export function TopBar({
                 ? '服务已断开'
                 : '本机服务版'
               : '已在本地保存'}
+        </button>
+        <button className="primary assistant-launch" aria-label="公司助手" title="公司助手" onClick={() => open('assistant')}>
+          <Bot size={20} /><span>公司助手</span>
         </button>
         <M42Bell c={c} open={() => operate(42)} />
         <button

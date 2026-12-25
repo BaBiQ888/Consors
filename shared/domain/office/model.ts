@@ -35,6 +35,8 @@ export { storeKey, backup, restore, interrupt } from './snapshot'
 
 export type Point = { x: number; z: number }
 export type Staff = {
+  // Rotated on rehire, so a stale plugin shelf cannot re-enrol this identity.
+  pluginIdentity?: string
   agent?: Profile
   persona?: Persona
   memory?: Memory

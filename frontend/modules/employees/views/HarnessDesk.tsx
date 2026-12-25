@@ -50,6 +50,7 @@ import {
   workAttention,
   workLabel,
   timeline70,
+  automaticPairs,
   toolSelectionKey,
   useToolRevision,
   reviewGroups73,
@@ -603,12 +604,12 @@ export function HarnessDesk({
   // The same public id can be reused after an upgrade or a rollback. Forget
   // previous selections before displaying a different directory.
   useLayoutEffect(() => {
-    allow((prior) => (prior.length ? [] : prior))
+    allow(automaticPairs(registry))
     grant('')
-  }, [definitions, toolRevision])
+  }, [definitions, toolRevision, owner, JSON.stringify(team), id])
   const aliases = employees.map((e) => {
     const staff = c.staff.find((s) => s.id === e.id)
-    const info = gateway(staff, 'draft_markdown')
+    const info = gateway(staff, 'autonomous')
     const r = info?.routes.find((route) => route.alias === info.model)
     return {
       owner: e.id,

@@ -1,6 +1,12 @@
 # Consors 0.100 · 从入口到数据落点
 
-[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M100 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+[迭代约定](architecture/iteration.md) · [模块依赖表](architecture/modules.md) · [M1–M110 设计](../specs/README.md) · [复验清单](acceptance/README.md)
+
+## M101–M104 公司助手
+
+[公司助手](../frontend/modules/employees/views/CompanyAssistant.tsx)在当前可写公司内发起管理会话。[原生工具契约](../shared/contracts/company-assistant.ts)由前后端共用，管理身份通过公司预算队列按轮调用模型。普通员工和插件没有管理工具。人员、组织与能力变更由[领域操作](../frontend/modules/employees/application/companyTools.ts)应用于草稿。确认后，浏览器写入原公司存档和插件目录。
+
+[提交与回执](../frontend/modules/employees/application/companyAssistant.ts)先核对组织版本并收紧旧单，再按已有即时派工契约提交新单，员工使用各自会话。组织保存、权限同步、接单分别核对。已接单的任务由后台继续执行。待开发部分见 [M105–M110 计划](roadmap/M101-M110.md)。
 
 ## 办公室与员工入口
 

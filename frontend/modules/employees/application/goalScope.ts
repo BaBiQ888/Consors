@@ -11,7 +11,7 @@ export function goalScope(c: Company, kind: GoalKind) {
   const people = c.staff.filter((s) => {
     if (c.m17?.suspended.includes(s.id)) return false
     const p = profileOf(s)
-    return p.model !== null && p.tools.includes('draft_markdown')
+    return p.model !== null && (p.autonomous ?? p.tools.includes('draft_markdown'))
   })
   const leads = kind === 'delegate'
     ? supervisors(c).filter((lead) => people.includes(lead))

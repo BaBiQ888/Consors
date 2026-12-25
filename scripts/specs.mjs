@@ -11,7 +11,7 @@ const marker =
 const write = process.argv.includes('--write')
 const directory = (id) =>
   id.slice(1).split('.')[0].padStart(3, '0') + '-m' + id.slice(1).padStart(2, '0')
-const statuses = ['本机通过', '部分验证', '未通过']
+const statuses = ['本机通过', '部分验证', '未通过', '待开发']
 const mdRows = (s) =>
   s
     .split(/\r?\n/)
@@ -209,7 +209,7 @@ for (const [i, id] of ids.entries()) {
     const { file, state, proof, gap } = evidence.get(a)
     const items = [
       '### ' + a + ' ' + scenario + ' · ' + state,
-      '- [' + (state === '未通过' ? ' ' : 'x') + '] 核对本机行为。' + proof,
+      '- [' + (['未通过', '待开发'].includes(state) ? ' ' : 'x') + '] 核对本机行为。' + proof,
     ]
     if (state !== '本机通过') items.push('- [ ] 继续复验。' + gap)
     else if (!['无', '无。', '—'].includes(gap)) items.push('- 验证边界。' + gap)
@@ -286,11 +286,11 @@ const acceptance = [
     '。需继续复验的条件分布在 ' +
     new Set(open.map(([, e]) => e.id)).size +
     ' 个模块。',
-  '本机通过表示在记录所列版本、材料与运行方式下观察到预期结果。部分验证表示还有实际环境、实物文件或外部服务的证据待补。未通过表示已复现且尚未修复的差异。测试用例数与产品验收条件分别统计。',
+  '本机通过表示在记录所列版本、材料与运行方式下观察到预期结果。部分验证表示还有实际环境、实物文件或外部服务的证据待补。未通过表示已复现且尚未修复的差异。待开发表示尚未实现，不计为失败或通过。测试用例数与产品验收条件分别统计。',
   '## 分组记录',
   [
-    '| 范围 | 条件数 | 本机通过 | 部分验证 | 未通过 |',
-    '| --- | ---: | ---: | ---: | ---: |',
+    '| 范围 | 条件数 | 本机通过 | 部分验证 | 未通过 | 待开发 |',
+    '| --- | ---: | ---: | ---: | ---: | ---: |',
     ...entries.map((file) => {
       const group = records.filter(([, e]) => e.file === file)
       return (

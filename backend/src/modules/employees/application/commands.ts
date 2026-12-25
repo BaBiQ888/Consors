@@ -157,6 +157,7 @@ export class EmployeeCommandService implements EmployeeHarnessPort {
           record(p) && typeof p.id === 'string' && typeof p.hash === 'string')
         restrictSchedules(space, people)
       }
+      if (d.receiptOnly === true) return { restricted: true }
     } else {
       const task = find(s, typeof d.id === 'string' ? d.id : undefined)
       check(task, '此工作单已不存在。')

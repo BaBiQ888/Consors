@@ -26,6 +26,7 @@ type Entry = {
   plugin: Plugin
   status: 'enabled' | 'disabled' | 'revoked'
   owners: string[] | 'legacy'
+  automatic?: string[]
   previous?: Plugin
 }
 type Review = '安装' | '升级' | '已安装' | '重新授权' | '回退'
@@ -90,7 +91,7 @@ function restore(raw: string | null) {
           throw Error()
         const previous = Object.hasOwn(item, 'previous') ? definePlugin(item.previous) : undefined
         if (
-          Object.keys(item).length !== (legacy ? 2 : previous ? 4 : 3) ||
+          Object.keys(item).length !== (legacy ? 2 : previous ? 4 : 3) + (item.automatic ? 1 : 0) ||
           (previous &&
             (previous.id !== plugin.id || compareVersion(previous.version, plugin.version) >= 0))
         )
@@ -99,11 +100,13 @@ function restore(raw: string | null) {
         const owners = legacy ? (eligible ? 'legacy' : []) : item.owners
         if (
           !(owners === 'legacy' || validOwners(owners)) ||
+          (item.automatic !== undefined && (owners === 'legacy' || !validOwners(item.automatic) ||
+            !item.automatic.every((id: string) => owners.includes(id)))) ||
           (!eligible && owners.length) ||
           ((previous || plugin.api === 2) && owners === 'legacy')
         )
           throw Error()
-        entries.push({ plugin, status: item.status, owners, previous })
+        entries.push({ plugin, status: item.status, owners, previous, automatic: item.automatic })
       } catch {
         // Keep corrupt entries inert even if a legacy record is rewritten.
         isolated.push(isQuarantined(item) ? item : { quarantined: item })
@@ -116,12 +119,12 @@ function restore(raw: string | null) {
   }
 }
 
-function enabledPlugins(entries: Entry[], owner?: string) {
+function enabledPlugins(entries: Entry[], owner?: string, allowLegacy = true) {
   return entries.flatMap(({ plugin, status, owners }) => {
     if (status !== 'enabled') return []
     if (owner === undefined) return [plugin]
     if (!plugin.permissions.includes('result.transfer')) return []
-    return owners === 'legacy' || owners.includes(owner) ? [plugin] : []
+    return (owners === 'legacy' ? allowLegacy : owners.includes(owner)) ? [plugin] : []
   })
 }
 
@@ -218,13 +221,19 @@ export function open55(
     if (!current.previous) throw Error('没有可回退的版本。')
     return review('回退', current.previous, current)
   }
-  function setOwners(id: string, owners: string[], roster: string[]) {
+  function setOwners(id: string, owners: string[], roster: string[], automatic?: string[]) {
     const current = get(id)
-    if (current.status !== 'enabled' || !current.plugin.permissions.includes('result.transfer'))
+    const narrowing = current.status === 'disabled' && !automatic?.length &&
+      (current.owners === 'legacy' || owners.every(owner => current.owners.includes(owner)))
+    if ((!narrowing && current.status !== 'enabled') || !current.plugin.permissions.includes('result.transfer'))
       throw Error('仅已启用且允许转交结果的插件可分配给员工。')
     if (!validOwners(roster) || !validOwners(owners) || owners.some((id) => !roster.includes(id)))
       throw Error('员工名单无效，请核对当前公司的在职员工。')
-    const next = entries.map((item) => (item === current ? { ...item, owners: [...owners] } : item))
+    const selected = automatic ?? current.automatic?.filter(id => owners.includes(id))
+    if (selected && (!validOwners(selected) || selected.some(id => !owners.includes(id))))
+      throw Error('持续授权范围无效。')
+    const next = entries.map((item) =>
+      item === current ? { ...item, owners: [...owners], automatic: selected } : item)
     for (const owner of owners) {
       const issue = unavailable(next, owner).get(id)
       if (issue) throw Error('请先为相同员工授权依赖。' + issue)
@@ -245,14 +254,15 @@ export function open55(
     if (action !== 'remove') {
       if (!status) throw Error('无法切换当前状态。撤销授权后需重新检查并授权。')
       const owners = status === 'revoked' ? [] : current.owners
-      const changed: Entry = { ...current, status, owners }
+      const changed: Entry = { ...current, status, owners,
+        automatic: status === 'enabled' ? current.automatic : undefined }
       next = entries.map((item) => item === current ? changed : item)
     }
     if (action === 'enable') checkEnabled(next, id)
     const failed = unavailable(next)
     save(next.map((item) => {
       if (!failed.has(item.plugin.id) || blocked.has(item.plugin.id)) return item
-      return { ...item, status: 'disabled', owners: [] }
+      return { ...item, status: 'disabled', owners: [], automatic: undefined }
     }))
   }
   function authorize(id: string, text: string, approved: boolean) {
@@ -283,7 +293,8 @@ export function open55(
   }
 
   return {
-    entries: entries.map(({ plugin, status, owners, previous }) => ({
+    entries: entries.map(({ plugin, status, owners, previous, automatic }) => ({
+      automatic: automatic?.slice(),
       plugin: definePlugin(plugin),
       status,
       owners: owners === 'legacy' ? undefined : [...owners],
@@ -295,8 +306,14 @@ export function open55(
       if (approved !== true) throw Error('请先确认清除隔离记录。')
       save(entries, [])
     },
-    availableFor(owner: string) {
-      const eligible = enabledPlugins(entries, owner)
+    automaticFor(owner: string) {
+      const selected = entries.filter(e => e.automatic?.includes(owner))
+      const eligible = enabledPlugins(selected, owner, false)
+      const failed = blockedPlugins(eligible)
+      return new Set(eligible.filter(p => !failed.has(p.id)).map(p => p.id))
+    },
+    availableFor(owner: string, allowLegacy = true) {
+      const eligible = enabledPlugins(entries, owner, allowLegacy)
       const failed = blockedPlugins(eligible)
       return new Set(eligible.filter((plugin) => !failed.has(plugin.id)).map((plugin) => plugin.id))
     },

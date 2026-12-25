@@ -10,6 +10,7 @@ export type Page =
   | 'task'
   | 'company'
 export type Dialog =
+  | 'assistant'
   | 'agentSettings'
   | 'delegate'
   | 'mission'

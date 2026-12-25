@@ -90,15 +90,15 @@ function WorkAccess({
   owners?: string[]
   save: (selected: string[]) => void
 }) {
-  const permitted = roster.filter((p) => !owners || owners.includes(p.id))
+  const permitted = roster.filter((p) => owners ? owners.includes(p.id) : !p.pluginIdentity)
   const [selected, select] = useState(() => permitted.map((p) => p.id))
   return (
     <details className="m55-access">
       <summary>工作单可用员工 · {permitted.length} / {roster.length}</summary>
       <div className="ws-stack">
         <p className="ws-muted">
-          {!owners && '旧版插件允许所有在职员工候选，保存后仅限勾选的员工。'}
-          加入名单后仍须逐单选用。移除员工会收紧在途工作单的权限。
+          {!owners && '旧版候选不含复职员工，保存后仅限勾选的员工。'}
+          加入名单后，可逐单选用或委托公司助手持续选用。移除员工会收紧在途工作单的权限。
         </p>
         <fieldset>
           <legend>允许选用此版本的员工</legend>
@@ -138,6 +138,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   const active = center?.entries.find((x) => x.plugin.id === id) ?? center?.entries[0]
   const plugin = active?.plugin
   const roster = (c.staff ?? []).filter((p) => !c.m17?.suspended.includes(p.id))
+    .map(p => p.pluginIdentity ? { ...p, id: p.pluginIdentity } : p)
   const [source, write] = useState('')
   const [query, search] = useState('')
   const [discard, confirmDiscard] = useState(false)

@@ -14,7 +14,7 @@ export function enabled(employee: Employee | undefined, engine: Engine) {
   if (!Array.isArray(profile?.tools)) return false
   return engine === 'local'
     ? profile.tools.includes('build_brief')
-    : engine === 'model' && profile.model !== null && profile.tools.includes('draft_markdown')
+    : engine === 'model' && profile.model !== null && (profile.autonomous ?? profile.tools.includes('draft_markdown'))
 }
 export const granted = (state: WorkState, task: Pick<WorkTask, 'team' | 'owner' | 'engine'>) =>
   task.team.includes(task.owner) && enabled(current(state, task), task.engine)

@@ -22,6 +22,7 @@
     "../shared/contracts/agent-runtime.ts",
     "../shared/contracts/bytes.ts",
     "../shared/contracts/api.ts",
+    "../shared/contracts/company-assistant.ts",
     "../shared/contracts/work-status.ts",
     "../shared/contracts/experience.ts",
     "../shared/contracts/session.ts",

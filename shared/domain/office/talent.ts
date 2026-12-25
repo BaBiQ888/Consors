@@ -3,7 +3,7 @@ import type { Company, Staff } from './model'
 import { canManage } from './identity'
 import { newItem } from './layout'
 import { log, uid } from './journal'
-import { employee, validAgent } from '../employees/agent'
+import { employee, validAgent, type Profile } from '../employees/agent'
 import { arranged, collect, priorityOf } from '../platform/brief'
 import {
   grade,
@@ -174,6 +174,27 @@ function place(c: Company, s: Staff, seat: string) {
   c.staff.push(s)
 }
 export type Position = Pick<Staff, 'dept' | 'role' | 'boss'>
+// Candidate recruitment and custom staffing use the same identity and placement checks.
+export function onboard(c: Company, person: Staff, note: string) {
+  if (!field(person.name, 10) || !field(person.role, 20) ||
+      !(c.depts.length ? c.depts.includes(person.dept) : person.dept === '总经办') ||
+      !person.agent || !validAgent(person.agent) || !validProfile(c, person) ||
+      !Number.isInteger(person.look) || person.look < 0 || person.look >= 6 ||
+      c.staff.some(s => s.id === person.id) || c.m17?.departed.some(s => s.id === person.id))
+    throw Error('请核对姓名、岗位、部门与员工配置')
+  place(c, person, person.seat)
+  if (!c.depts.length) c.depts.push(person.dept)
+  record(c, person, '入职' + person.dept + ' · ' + person.role + note)
+  return person.id
+}
+
+export function recruit(c: Company, name: string, job: Position, agent: Profile) {
+  return onboard(c, {
+    ...job, id: uid(), name, agent, look: c.staff.length % 6,
+    seat: freeSeats(c)[0]?.id ?? '',
+  }, '')
+}
+
 export function hire(
   c: Company,
   index: number,
@@ -199,16 +220,13 @@ export function hire(
     role,
     dept: p.dept,
     boss: p.boss,
-    seat: '',
+    seat: p.seat,
     persona: candidate.persona,
     grade: '专员',
     look: candidate.look,
     agent: { model: null, system: '', tools: ['build_brief', 'cite_lines'] },
   }
-  place(c, s, p.seat)
-  if (!c.depts.length) c.depts.push(p.dept)
-  record(c, s, '入职' + s.dept + ' · ' + s.role + ' · 面试评价 ' + p.rating + '/5')
-  return s.id
+  return onboard(c, s, ' · 面试评价 ' + p.rating + '/5')
 }
 
 function affected(t: Company['tasks'][number], key: string) {
@@ -275,7 +293,10 @@ export function openNotes(c: Company, name: string) {
   )
 }
 function revoke(c: Company, key: string) {
-  for (const g of c.m14?.installed || []) g.owners = g.owners.filter((v) => v !== key)
+  for (const g of c.m14?.installed || []) {
+    g.owners = g.owners.filter((v) => v !== key)
+    if (g.automatic) g.automatic = g.automatic.filter(v => v !== key)
+  }
   for (const d of c.m15?.docs || [])
     if (d.audience.kind === 'employee' && d.audience.id === key) d.disabled = true
   for (const track of c.m46?.tracks || []) {
@@ -324,6 +345,7 @@ export function reactivate(c: Company, key: string, seat: string) {
   const boss = c.staff.some((s) => s.id === old.boss) ? old.boss : ''
   const s: Staff = {
     ...old,
+    pluginIdentity: uid(),
     boss,
     agent: { model: null, system: '', tools: ['build_brief', 'cite_lines'] },
   }

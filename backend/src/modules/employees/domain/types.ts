@@ -9,7 +9,7 @@ export interface Employee {
   id: string
   name: string
   role: string
-  profile: { tools: Ability[]; model: string | null; system: string }
+  profile: { chat?: boolean; autonomous?: boolean; tools: Ability[]; model: string | null; system: string }
 }
 
 interface Capability {

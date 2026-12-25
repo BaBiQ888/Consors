@@ -47,7 +47,11 @@ test('架构 · 静态、动态、类型和转出路径都不能越层引用', (
 test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位设计与测试', () => {
   const catalog = JSON.parse(readFileSync('specs/catalog.json', 'utf8'))
   const entries = Object.entries(catalog.modules)
-  assert.ok(entries.length >= 101)
+  assert.ok(entries.length >= 111)
+  for (let n = 101; n <= 110; n++) {
+    const start = 177 + 2 * (n - 101)
+    assert.deepEqual(catalog.modules['M' + n].criteria, ['A' + start, 'A' + (start + 1)])
+  }
   assert.deepEqual(catalog.modules['M79.5'].criteria, ['A113', 'A114', 'A115'])
   assert.deepEqual(catalog.modules.M75.criteria, ['A98', 'A99', 'A100'])
   assert.deepEqual(catalog.modules.M76.criteria, ['A101', 'A102', 'A103'])
@@ -71,6 +75,9 @@ test('架构 · 模块索引涵盖全部验收项，更改共享代码可定位�
     for (const a of m.criteria) assert.equal(catalog.evidence[a].id, id)
   }
   const scan = graph()
+  const assistant = impact('shared/contracts/company-assistant.ts', scan, catalog)
+  assert.ok(assistant.direct.includes('M101'))
+  assert.ok(assistant.tests.includes('tests/company-assistant.test.mjs'))
   assert.deepEqual(catalog.modules.M100.criteria, ['A174', 'A175', 'A176'])
   assert.deepEqual(catalog.modules.M99.criteria, ['A171', 'A172', 'A173'])
   assert.deepEqual(catalog.modules.M98.criteria, ['A168', 'A169', 'A170'])

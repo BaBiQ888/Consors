@@ -8,6 +8,8 @@ import {
 } from '../../../shared/domain/office/model'
 import { type Dialog } from './routes'
 import { type Persona, type grades, occupiedBy, personality } from '../../../shared/domain/office/people'
+import { onboard } from '../../../shared/domain/office/talent'
+import { defaults } from '../../../shared/domain/employees/agent'
 import { reserved } from '../../../shared/domain/collaboration/project'
 
 type OfficeCommand = {
@@ -72,14 +74,16 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
       look,
       grade: val('grade') as (typeof grades)[number],
       persona: (val('persona') || undefined) as Persona | undefined,
-      agent: x.staff.find((y) => y.id === id)?.agent,
+      agent: previous < 0 ? defaults() : x.staff[previous].agent,
+      pluginIdentity: x.staff[previous]?.pluginIdentity,
       memory: x.staff.find((y) => y.id === id)?.memory,
     }
     person.persona = personality(person)
 
-    if (modal === 'edit') x.staff[previous] = person
-    else x.staff.push(person)
-    log(x, modal === 'edit' ? '更新了' + name + '的档案' : name + ' 加入了' + dept)
+    if (modal === 'edit') {
+      x.staff[previous] = person
+      log(x, '更新了' + name + '的档案')
+    } else onboard(x, person, '')
 
     return {
       kind: 'staff',

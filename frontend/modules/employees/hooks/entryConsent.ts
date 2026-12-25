@@ -19,7 +19,7 @@ export function entryRoster(
   const people = candidates.filter((s) => selected.includes(s.id))
   const employees = people.map(person68)
   const routes = people.map((s) => {
-    const model = gateway(s, 'draft_markdown')
+    const model = gateway(s, 'autonomous')
     const route = model?.routes.find((r) => r.alias === model.model)
     return {
       owner: s.id,
