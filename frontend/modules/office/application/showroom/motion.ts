@@ -17,6 +17,7 @@ type Actor = {
   simple?: ReturnType<typeof person>
   seat: string
   look: number
+  appearance?: string
   path: Point[]
   target: string
   trip?: Trip
@@ -90,6 +91,7 @@ export class StudioMotion {
           this.announce('')
         }
         this.remove(a.root)
+        a.figure?.dispose()
         a.root.removeFromParent()
         this.actors.delete(id)
       }
@@ -98,25 +100,38 @@ export class StudioMotion {
       const desk = c.items.find((i) => i.id === e.seat)
       if (!desk) continue
       let a = this.actors.get(e.id)
-      if (a && !edited) continue
-      if (!a) {
+      const continuing = !!a && !edited
+      const appearance = JSON.stringify(e.appearance)
+      if (!a || a.appearance !== appearance) {
         const model = this.studio
-          ? { figure: new EmployeeFigure(this.studio, e.look) }
-          : { simple: person(e.look) }
+          ? { figure: new EmployeeFigure(this.studio, e.look, e.appearance, a?.figure) }
+          : { simple: person(e.look, e.appearance) }
         const root = model.figure?.root ?? model.simple!.root
-        a = {
-          ...model,
-          root,
-          seat: e.seat,
-          look: e.look,
-          target: '',
-          path: [],
-          activity: '',
-          meetingSeat: -1,
-          wait: 0,
+        if (a) {
+          // Keep the route, meeting seat and gait when changing clothes mid-stride.
+          root.position.copy(a.root.position)
+          root.rotation.copy(a.root.rotation)
+          this.remove(a.root)
+          a.figure?.dispose()
+          a.root.removeFromParent()
+          Object.assign(a, model, { root, appearance })
+        } else {
+          a = {
+            ...model,
+            appearance,
+            root,
+            seat: e.seat,
+            look: e.look,
+            target: '',
+            path: [],
+            activity: '',
+            meetingSeat: -1,
+            wait: 0,
+          }
+          this.actors.set(e.id, a)
         }
-        this.actors.set(e.id, a)
       }
+      if (continuing) continue
       const p = seatPoint(desk)
       a.root.position.set(p.x, 0, p.z)
       a.root.rotation.y = yaw(desk) + (this.studio ? 0 : 0.26)

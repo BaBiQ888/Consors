@@ -46,7 +46,7 @@ export function ActiveDialog(state: ShellState) {
       ) : modal === 'help' ? (
         <OfficeHelp {...state} />
       ) : (
-        <OfficeForm {...state} />
+        <OfficeForm key={modal + state.editing?.id} {...state} />
       )}
     </Modal>
   )

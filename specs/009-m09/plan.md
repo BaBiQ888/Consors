@@ -30,6 +30,12 @@
 
 [会议动画](../../frontend/modules/office/application/showroom/motion.ts)按选题项目的角色顺序分配座位，沿用会议及等待决策阶段。会议室空闲时，新议程和新增发言可触发短时入场。手动预览只用空闲员工。外部路线在门口连接 10 厘米室内网格，错开过门时间，坐下前先转向。退场从当前位置逆向衔接门口。额外站位面向桌子，保留站姿。室内图只随家具列表变化而重算，整间旋转时只转换坐标。茶歇及洗手点由[楼层规则](../../shared/domain/office/floor.ts)计算。[动作验证](../../docs/acceptance/office-interior.md)
 
+## 外观和动作 · A22、A23
+
+[部件装配](../../frontend/modules/office/application/showroom/wardrobe.ts)在合并之前从现有 Blender 导出数据提取发束、脸、配饰、领口与衣身。模板沿用原法线和烘焙遮蔽。定制时复制并上色，合并头和上身，裙摆随髋部转动。更换源资产后应复核实例顺序与颜色，按[外观实测](../../docs/acceptance/office-appearance.md)查看每组预设。未定制员工仍走原合并模型路径。
+
+[试装场景](../../frontend/modules/office/application/showroom/preview.ts)只组装人物和预览所需的家具。与现场共用 EmployeeFigure，调整身高时固定臀部坐标、脚底与键盘目标。外观变化按员工替换模型，保留行走进度、路线、会议座位与工位。预览覆盖期间暂停背景绘制，关闭时释放动画帧、监听器和预览上下文。换装释放私有几何和材质，共享模板随场景释放。无 WebGL 2 时显示头像并在办公室使用简化人物。
+
 ## 异常与验证
 
 人数不足或第二个站位被挡时保留原活动。[rooms.test.mjs](../../tests/rooms.test.mjs) 检查往返路线、等待、中断和宠物回应。[interface.test.mjs](../../tests/interface.test.mjs) 验证相机投影和布置复位，显卡渲染效果仍需实机核对。

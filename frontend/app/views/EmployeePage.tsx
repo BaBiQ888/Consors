@@ -1,3 +1,5 @@
+import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
+import { changeAppearance } from '../application/formCommands'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { EmployeeWorkStatus } from '../../modules/employees/views/WorkStatusPanel'
 import { StaffChat } from '../../modules/employees/views/StaffChat'
@@ -5,7 +7,7 @@ import { EmployeeAssignment } from './OfficeNote'
 import { AgentEntry } from '../../modules/employees/views/AgentSettings'
 import Avatar from '../../modules/office/views/Avatar'
 import { Career } from '../../modules/employees/views/Career'
-import { ChevronRight, Heart, MessageCircle, Move, Pencil } from 'lucide-react'
+import { ChevronRight, Heart, MessageCircle, Move, Palette, Pencil } from 'lucide-react'
 import { ProjectCard } from '../../modules/collaboration/views/Meeting'
 import { Status } from './display'
 import { TaskRow } from './Rows'
@@ -60,6 +62,9 @@ export function EmployeePage({
   | 'taskPage'
 >) {
   const panel = useRef<HTMLDivElement>(null)
+  const [designing, design] = useState('')
+  const locked =
+    e && (!!sessionFor(e.id) || !!current(e.id)?.work?.plan || !!current(e.id)?.work?.delegation)
   const tracking = employeeView === 'status'
   const profile = employeeView === 'profile'
   const history = employeeView === 'history'
@@ -84,7 +89,7 @@ export function EmployeePage({
       {page === 'employee' && e && (
         <div ref={panel}>
           <div className="office-person">
-            <Avatar look={e.look} size={46} />
+            <Avatar look={e.look} appearance={e.appearance} size={46} />
             <div>
               <h2>{e.name}</h2>
               <small>{e.role}</small>
@@ -159,6 +164,21 @@ export function EmployeePage({
           )}
           {profile && (
             <div className="office-more">
+              <button className="custom-look" disabled={locked} onClick={() => design(e.id)}>
+                <Palette /> 自定义形象 <ChevronRight />
+              </button>
+              {designing === e.id && (
+                <AppearanceEditor
+                  name={e.name}
+                  look={e.look}
+                  appearance={e.appearance}
+                  cancel={() => design('')}
+                  apply={(value) => {
+                    if (mutate((team) => changeAppearance(team, e.id, value), '员工形象已保存'))
+                      design('')
+                  }}
+                />
+              )}
               <AgentEntry staff={e} open={() => open('agentSettings')} />
               {!c.m17?.suspended.includes(e.id) && (
                 <button
@@ -194,11 +214,7 @@ export function EmployeePage({
               <div className="pair">
                 <button
                   className="secondary"
-                  disabled={
-                    !!sessionFor(e.id) ||
-                    !!current(e.id)?.work?.plan ||
-                    !!current(e.id)?.work?.delegation
-                  }
+                  disabled={locked}
                   onClick={() => {
                     setLook(e.look)
                     open('edit')
@@ -228,7 +244,7 @@ export function EmployeePage({
               {projects
                 .filter((p) => participant(p, e.id))
                 .map((p) => (
-                  <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
+                  <ProjectCard c={c} key={p.id} p={p} open={() => enterProject(p.id)} />
                 ))}
               {related.slice(0, count).map((v) => (
                 <TaskRow key={v.id} v={v} c={c} taskPage={taskPage} />

@@ -99,7 +99,7 @@ export function ProjectsPage({
             ))}
           </div>
           {projects.filter(match).map((p) => (
-            <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
+            <ProjectCard c={c} key={p.id} p={p} open={() => enterProject(p.id)} />
           ))}
           {c.tasks
             .filter((v) => filter === '全部' || taskLabel(v) === filter)

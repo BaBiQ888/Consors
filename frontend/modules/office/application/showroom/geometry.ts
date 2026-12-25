@@ -1,3 +1,5 @@
+import { patterns, tailor } from './wardrobe'
+import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import { fittings } from '../../../../../shared/domain/office/fittings'
 import { bounds, localToWorld } from '../../../../../shared/domain/office/floor'
 import type { Layout } from '../../../../../shared/domain/office/layout'
@@ -9,7 +11,7 @@ import type { Period } from '../studio'
 // Local, build-time asset. Geometry is shared across materials in the source;
 // merge each rigid part once, without retaining the intermediate JSON graph.
 type Shape = [vertices: number[], indices: number[]]
-type Instance = [shape: number, rgb: number[], transform: number[], occlusion?: string]
+export type Instance = [shape: number, rgb: number[], transform: number[], occlusion?: string]
 type SceneData = [Shape[], Record<string, Instance[]>]
 
 function merge(shapes: Shape[], batch: Instance[]) {
@@ -128,17 +130,20 @@ function pantry(shapes: Shape[], batch: Instance[]) {
   return parts
 }
 
-export function loadStudio() {
+export function loadStudio(only?: ReadonlySet<string>) {
   const bytes = Uint8Array.from(atob(asset), (c) => c.charCodeAt(0))
   const [shapes, groups]: SceneData = JSON.parse(strFromU8(unzlibSync(bytes)))
+  const templates = patterns(groups, (batch) => merge(shapes, batch))
   const models = new Map<string, T.BufferGeometry>()
   // Keep the camera-side rail separate for a cutaway close-up. The glass,
   // sill, platform, door and side posts remain in the room.
   const front = ([, , m]: Instance) => m[7] > 28000 && m[11] > -780000
   groups.meetingFront = groups.meeting.filter(front)
   groups.meeting = groups.meeting.filter((v) => !front(v))
-  Object.assign(groups, pantry(shapes, groups.pantry))
-  for (const [key, batch] of Object.entries(groups)) models.set(key, merge(shapes, batch))
+  if (!only) Object.assign(groups, pantry(shapes, groups.pantry))
+  for (const [key, batch] of Object.entries(groups)) {
+    if (!only || only.has(key)) models.set(key, merge(shapes, batch))
+  }
   const surfaces = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.73,
@@ -215,12 +220,12 @@ export function loadStudio() {
   const palette = new Map<string, T.MeshStandardMaterial>()
   const sphere = new T.SphereGeometry(1, 14, 10)
   const rod = new T.CapsuleGeometry(1, 1, 4, 12)
-  function limb(hex: string, round = false) {
-    let paint = palette.get(hex)
+  function limb(hex: string, round = false, paints = palette) {
+    let paint = paints.get(hex)
     if (!paint) {
       paint = solid.clone()
       paint.color.set(hex)
-      palette.set(hex, paint)
+      paints.set(hex, paint)
     }
     const mesh = new T.Mesh(round ? sphere : rod, paint)
     mesh.castShadow = mesh.receiveShadow = true
@@ -327,6 +332,7 @@ export function loadStudio() {
   function dispose() {
     key.shadow.dispose()
     for (const g of models.values()) g.dispose()
+    for (const g of templates.values()) g.dispose()
     for (const m of [surfaces, glass, sky, floor, backdrop, solid, ...palette.values()]) m.dispose()
     sphere.dispose()
     rod.dispose()
@@ -341,6 +347,9 @@ export function loadStudio() {
       backdrop.color.multiplyScalar(1.17)
     }
   }
-  return { scene, taskLights, decorate, illuminate, part, limb, dispose }
+  function costume(a: Appearance) {
+    return tailor(templates, surfaces, a)
+  }
+  return { scene, costume, taskLights, decorate, illuminate, part, limb, dispose }
 }
 export type Studio = ReturnType<typeof loadStudio>

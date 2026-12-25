@@ -99,7 +99,7 @@ export function AgentSettings({
       <div className="agent-columns">
         <section>
           <div className="agent-id">
-            <Avatar look={staff.look} size={47} />
+            <Avatar look={staff.look} appearance={staff.appearance} size={47} />
             <div>
               <strong>{staff.name}</strong>
               <small>

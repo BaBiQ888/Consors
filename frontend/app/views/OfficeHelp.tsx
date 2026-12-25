@@ -8,6 +8,7 @@ import {
   Monitor,
   MousePointer2,
   Move,
+  Palette,
   PawPrint,
   UsersRound,
 } from 'lucide-react'
@@ -27,6 +28,10 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
           悬停在员工或姓名牌上选择聊天、交代工作、协作或查看进度。触屏轻点打开，键盘聚焦姓名牌后按向下键。也可以写好任务便签，拖给小人或选择员工。
           把一位员工拖到同事身上，前者负责，后者可参与。松开只准备草稿，核对权限并确认后才会执行。
           左上角「楼层导览」可切换房间、邀请两位空闲员工茶歇，或请员工到办公室汇报任务验收情况。日常活动随派工和开会中断，不消耗模型额度。
+        </p>
+        <p>
+          <Palette />
+          选择团队成员，进入「档案」里的「自定义形象」。拖动旋转，选「打字」或「开会」预览动作。招聘时先应用形象，再确认入职。
         </p>
         <p>
           <Monitor />

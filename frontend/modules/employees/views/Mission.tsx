@@ -174,7 +174,7 @@ export function MissionForm({
             · {personalities[m.persona].name}
           </small>
         </div>
-        {s && <Avatar look={s.look} size={29} />}
+        {s && <Avatar look={s.look} appearance={s.appearance} size={29} />}
         <select
           value={m.id}
           aria-label={kind === 'lead' ? labels.lead : labels[kind] + '人选'}

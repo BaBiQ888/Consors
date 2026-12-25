@@ -1,0 +1,361 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  Check,
+  Dices,
+  Glasses,
+  Palette,
+  Redo2,
+  ScanFace,
+  Scissors,
+  Shirt,
+  Smile,
+  Undo2,
+  X,
+  PersonStanding,
+  Pipette,
+} from 'lucide-react'
+import {
+  appearanceFor,
+  variants,
+  proportions,
+  type Appearance,
+  type pigments,
+} from '../../../../shared/domain/office/appearance'
+import { AppearanceStage } from './AppearanceStage'
+import { Portrait } from './Portrait'
+
+const tabs = [
+  ['脸型', ScanFace],
+  ['五官', Smile],
+  ['发型', Scissors],
+  ['配饰', Glasses],
+  ['穿搭', Shirt],
+  ['体型', PersonStanding],
+] as const
+type Selection = keyof typeof variants
+type Color = (typeof pigments)[number]
+const labels: Record<Selection, string[]> = {
+  face: ['圆脸', '鹅蛋脸', '方脸'],
+  hair: ['清爽短发', '波波头', '长发', '卷发', '马尾', '丸子头'],
+  fringe: ['斜刘海', '齐刘海', '中分', '露额'],
+  eyes: ['杏眼', '圆眼', '笑眼'],
+  brows: ['弯眉', '平眉', '挑眉'],
+  nose: ['小巧', '圆润', '柔和'],
+  mouth: ['微笑', '开怀', '平静'],
+  glasses: ['无眼镜', '圆框', '方框'],
+  headwear: ['无头饰', '棒球帽', '耳机', '蝴蝶结'],
+  earrings: ['无耳饰', '金耳钉', '珍珠'],
+  top: ['针织衫', '衬衫', '西装', '卫衣'],
+  bottom: ['长裤', '半裙'],
+  shoes: ['运动鞋', '乐福鞋'],
+}
+const skin = [
+  '#ffe0bf',
+  '#ffd0a8',
+  '#ffc198',
+  '#edac80',
+  '#d08d62',
+  '#ad6a49',
+  '#874b35',
+  '#5d3529',
+]
+const hair = [
+  '#29232a',
+  '#392424',
+  '#61392b',
+  '#9d5433',
+  '#d39054',
+  '#ebcc98',
+  '#bfb8b5',
+  '#725675',
+]
+const eyes = [
+  '#2b1a1a',
+  '#6c412a',
+  '#966535',
+  '#324838',
+  '#255b6d',
+  '#304669',
+  '#604c77',
+  '#715359',
+]
+const cloth = [
+  '#fff1d6',
+  '#f1d5ab',
+  '#dda143',
+  '#cd5c35',
+  '#c37c81',
+  '#8d6c92',
+  '#6a94ad',
+  '#405578',
+  '#91b7a2',
+  '#3d604f',
+  '#665049',
+  '#37323a',
+]
+const choose = <T,>(options: readonly T[]) => options[Math.floor(Math.random() * options.length)]
+function shuffle(a: Appearance): Appearance {
+  return {
+    ...a,
+    hair: choose(variants.hair),
+    fringe: choose(variants.fringe),
+    hairColor: choose(hair),
+    top: choose(variants.top),
+    bottom: choose(variants.bottom),
+    shoes: choose(variants.shoes),
+    topColor: choose(cloth),
+    bottomColor: choose(cloth),
+    shoeColor: choose(cloth),
+    accent: choose(cloth),
+    headwear: choose(variants.headwear),
+    glasses: choose(variants.glasses),
+    earrings: choose(variants.earrings),
+  }
+}
+type Props = {
+  look: number
+  appearance?: Appearance
+  cancel: () => void
+  apply: (value: Appearance) => void
+  name?: string
+}
+export function AppearanceEditor({ look, appearance, apply, cancel, name }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [tab, select] = useState(0)
+  const [initial] = useState(() => appearance ?? appearanceFor(look))
+  const [history, setHistory] = useState([initial])
+  const [index, seek] = useState(0)
+  const value = history[index]
+  const stamp = useRef({ key: '', time: 0 })
+  function change(patch: Partial<Appearance>, key = '') {
+    const next = { ...value, ...patch }
+    if (JSON.stringify(value) === JSON.stringify(next)) return
+    const now = performance.now()
+    const merge = key && index > 0 && stamp.current.key === key && now - stamp.current.time < 400
+    const list = [...history.slice(0, merge ? index : index + 1), next].slice(-64)
+    setHistory(list)
+    seek(list.length - 1)
+    stamp.current = { key, time: now }
+  }
+  function step(delta: number) {
+    stamp.current.key = ''
+    seek(index + delta)
+  }
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  function options(key: Selection, title: string, icons = false) {
+    return (
+      <section>
+        <h3>{title}</h3>
+        <div
+          className={'fitting-options' + (icons ? ' with-icons' : '')}
+          role="group"
+          aria-label={title}
+          style={{
+            gridTemplateColumns:
+              'repeat(' +
+              Math.min(4, variants[key].length === 6 ? 3 : variants[key].length) +
+              ',1fr)',
+          }}
+        >
+          {variants[key].map((option, i) => (
+            <button
+              key={option}
+              aria-pressed={value[key] === option}
+              onClick={() => change({ [key]: option })}
+            >
+              {icons && (
+                <Portrait
+                  size={60}
+                  value={{
+                    ...value,
+                    ...(key === 'hair'
+                      ? { headwear: 'none' as const, glasses: 'none' as const }
+                      : {}),
+                    [key]: option,
+                  }}
+                />
+              )}
+              {labels[key][i]}
+            </button>
+          ))}
+        </div>
+      </section>
+    )
+  }
+  function colors(key: Color, title: string, palette = cloth) {
+    return (
+      <section>
+        <h3>{title}</h3>
+        <div className="fitting-colors" role="group" aria-label={title}>
+          {palette.map((hex, i) => (
+            <button
+              key={hex}
+              style={{ background: hex }}
+              aria-label={title + ' ' + (i + 1)}
+              title={hex}
+              aria-pressed={value[key] === hex}
+              onClick={() => change({ [key]: hex })}
+            >
+              {value[key] === hex && <Check />}
+            </button>
+          ))}
+          <label
+            title={'自选' + title}
+            style={{ background: palette.includes(value[key]) ? undefined : value[key] }}
+          >
+            <Pipette size={16} />
+            <input
+              type="color"
+              value={value[key]}
+              aria-label={'自选' + title}
+              onChange={(e) => change({ [key]: e.target.value }, key)}
+            />
+          </label>
+        </div>
+      </section>
+    )
+  }
+  function slider(key: keyof typeof proportions, title: string) {
+    const bound = proportions[key]
+    return (
+      <section>
+        <h3>
+          {title}
+          <output>{value[key]}%</output>
+        </h3>
+        <input
+          type="range"
+          min={100 - bound}
+          max={100 + bound}
+          value={value[key]}
+          aria-label={title}
+          onChange={(e) => change({ [key]: Number(e.target.value) }, key)}
+        />
+      </section>
+    )
+  }
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className="fitting"
+      aria-label="自定义形象"
+      onKeyDown={(e) => e.stopPropagation()}
+      onCancel={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        cancel()
+      }}
+    >
+      <div className="fitting-header">
+        <h2>
+          <Palette size={21} />
+          自定义形象
+        </h2>
+        <button
+          aria-label="换一套"
+          onClick={() => change(shuffle(value))}
+          title="随机搭配发型、配饰和穿搭"
+        >
+          <Dices />
+          换一套
+        </button>
+        <button aria-label="撤销" title="撤销" disabled={index === 0} onClick={() => step(-1)}>
+          <Undo2 />
+        </button>
+        <button
+          aria-label="重做"
+          title="重做"
+          disabled={index === history.length - 1}
+          onClick={() => step(1)}
+        >
+          <Redo2 />
+        </button>
+        <button aria-label="关闭外观编辑器" onClick={cancel}>
+          <X />
+        </button>
+      </div>
+      <div className="fitting-body">
+        <AppearanceStage value={value} look={look} />
+        <div className="fitting-settings">
+          <div className="fitting-tabs" role="group" aria-label="外观分类">
+            {tabs.map(([title, Icon], i) => (
+              <button key={title} aria-pressed={tab === i} onClick={() => select(i)}>
+                <Icon />
+                {title}
+              </button>
+            ))}
+          </div>
+          <div className="fitting-scroll" key={tab}>
+            {tab === 0 && (
+              <>
+                {options('face', '脸型轮廓', true)}
+                {slider('width', '脸宽')}
+                {colors('skin', '肤色', skin)}
+              </>
+            )}
+            {tab === 1 && (
+              <>
+                {options('eyes', '眼睛')}
+                {colors('iris', '瞳色', eyes)}
+                {options('brows', '眉毛')}
+                {options('nose', '鼻子')}
+                {options('mouth', '嘴型')}
+              </>
+            )}
+            {tab === 2 && (
+              <>
+                {options('hair', '发型', true)}
+                {options('fringe', '刘海')}
+                {colors('hairColor', '发色', hair)}
+              </>
+            )}
+            {tab === 3 && (
+              <>
+                {options('glasses', '眼镜')}
+                {options('headwear', '头饰')}
+                {colors('accent', '头饰颜色')}
+                {options('earrings', '耳饰')}
+              </>
+            )}
+            {tab === 4 && (
+              <>
+                {options('top', '上装')}
+                {colors('topColor', '上装颜色')}
+                {options('bottom', '下装')}
+                {colors('bottomColor', '下装颜色')}
+                {options('shoes', '鞋款')}
+                {colors('shoeColor', '鞋子颜色')}
+              </>
+            )}
+            {tab === 5 && (
+              <>
+                {slider('height', '身高')}
+                {slider('build', '胖瘦')}
+                {slider('head', '头部大小')}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="fitting-footer">
+        <button disabled={!index} onClick={() => change(initial)}>
+          还原初始形象
+        </button>
+        <small>{name ? '正在编辑 ' + name : '应用后，记得提交员工表单'}</small>
+        <button className="secondary" onClick={cancel}>
+          取消
+        </button>
+        <button className="primary" onClick={() => apply(value)}>
+          <Check />
+          {name ? '保存形象' : '应用形象'}
+        </button>
+      </div>
+    </dialog>,
+    document.body,
+  )
+}

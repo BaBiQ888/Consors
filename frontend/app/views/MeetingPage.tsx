@@ -89,7 +89,7 @@ export function MeetingPage({
             </button>
           ))}
           {projects.map((p) => (
-            <ProjectCard key={p.id} p={p} open={() => enterProject(p.id)} />
+            <ProjectCard c={c} key={p.id} p={p} open={() => enterProject(p.id)} />
           ))}
           {!projects.length && !meetings.length && empty('暂无会议记录，可邀请同事开会讨论。')}
         </>

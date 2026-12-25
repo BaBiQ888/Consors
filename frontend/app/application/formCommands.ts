@@ -1,3 +1,4 @@
+import { type Appearance, validAppearance } from '../../../shared/domain/office/appearance'
 import {
   type Company,
   type Staff,
@@ -7,10 +8,32 @@ import {
   uid,
 } from '../../../shared/domain/office/model'
 import { type Dialog } from './routes'
-import { type Persona, type grades, occupiedBy, personality } from '../../../shared/domain/office/people'
+import {
+  type Persona,
+  type grades,
+  occupiedBy,
+  personality,
+} from '../../../shared/domain/office/people'
 import { onboard } from '../../../shared/domain/office/talent'
 import { defaults } from '../../../shared/domain/employees/agent'
 import { reserved } from '../../../shared/domain/collaboration/project'
+
+function assertEditable(x: Company, id: string) {
+  if (
+    reserved(x, id) ||
+    x.tasks.some((t) => (t.work?.plan || t.work?.delegation) && occupiedBy(t, id))
+  )
+    throw Error('请先结束该员工的协作项目')
+}
+
+export function changeAppearance(x: Company, id: string, value: Appearance) {
+  const person = x.staff.find((e) => e.id === id)
+  if (!person) throw Error('员工已变化，请重新打开档案。')
+  assertEditable(x, id)
+  if (!validAppearance(value)) throw Error('员工外观无效，请重新选择。')
+  person.appearance = { ...value }
+  log(x, '更新了' + person.name + '的形象')
+}
 
 type OfficeCommand = {
   modal: Dialog | null
@@ -18,6 +41,7 @@ type OfficeCommand = {
   employee: string
   selected: string
   look: number
+  appearance?: Appearance | null
 }
 export type OfficeResult =
   | { kind: 'staff'; id: string; message: string }
@@ -40,11 +64,13 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
 
     const previous = x.staff.findIndex((s) => s.id === id)
     if (modal === 'edit' && previous < 0) throw Error('员工已变化，请重新打开档案。')
-    if (
-      reserved(x, id) ||
-      x.tasks.some((t) => (t.work?.plan || t.work?.delegation) && occupiedBy(t, id))
-    )
-      throw Error('请先结束该员工的协作项目')
+    assertEditable(x, id)
+    const appearance =
+      command.appearance === undefined && x.staff[previous]?.look === look
+        ? x.staff[previous]?.appearance
+        : command.appearance
+    if (appearance != null && !validAppearance(appearance))
+      throw Error('员工外观无效，请重新选择。')
     if (!val('role')) throw Error('请填写职位')
     if (x.staff.some((y) => y.name === name && y.id !== id)) throw Error('已有同名员工，请换个名字')
     let dept = val('dept')
@@ -78,11 +104,12 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
       pluginIdentity: x.staff[previous]?.pluginIdentity,
       memory: x.staff.find((y) => y.id === id)?.memory,
     }
+    if (appearance) person.appearance = { ...appearance }
     person.persona = personality(person)
 
     if (modal === 'edit') {
       if (x.staff[previous].dept !== person.dept || x.staff[previous].role !== person.role)
-        x.hiring = x.hiring?.filter(rule => rule.supervisor !== person.id)
+        x.hiring = x.hiring?.filter((rule) => rule.supervisor !== person.id)
       x.staff[previous] = person
       log(x, '更新了' + name + '的档案')
     } else onboard(x, person, '')

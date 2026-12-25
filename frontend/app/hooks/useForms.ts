@@ -1,3 +1,4 @@
+import type { Appearance } from '../../../shared/domain/office/appearance'
 import { type FormEvent } from 'react'
 import { applyOfficeCommand, commitOfficeCommand } from '../application/formCommands'
 import { createFromTemplate } from '../../../shared/domain/office/industries'
@@ -48,7 +49,7 @@ export function useForms({
   | 'template'
   | 'toast'
 >) {
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>, appearance?: Appearance | null) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const val = (name: string) => String(form.get(name) || '').trim(),
@@ -82,7 +83,7 @@ export function useForms({
 
     commitOfficeCommand(
       mutate,
-      (team) => applyOfficeCommand(team, { modal, val, employee, selected, look }),
+      (team) => applyOfficeCommand(team, { modal, val, employee, selected, look, appearance }),
       (result) => {
         switch (result.kind) {
           case 'team':

@@ -186,7 +186,7 @@ function ArticleForm({ c, create, error }: ArticleProps) {
           const employee = c.staff.find((s) => s.id === ids[k])
           return (
             <label key={k}>
-              {employee && <Avatar look={employee.look} size={32} />}
+              {employee && <Avatar look={employee.look} appearance={employee.appearance} size={32} />}
               <span>{duties[k]}</span>
               <select
                 value={ids[k]}

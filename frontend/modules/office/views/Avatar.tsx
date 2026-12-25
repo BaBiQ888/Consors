@@ -1,5 +1,16 @@
+import type { Appearance } from '../../../../shared/domain/office/appearance'
+import { Portrait } from './Portrait'
 import { hues } from '../../../../shared/domain/office/model'
-export default function Avatar({ look, size = 42 }: { look: number; size?: number }) {
+export default function Avatar({
+  look,
+  appearance,
+  size = 42,
+}: {
+  look: number
+  appearance?: Appearance
+  size?: number
+}) {
+  if (appearance) return <Portrait value={appearance} size={size} />
   const curly = look === 0 || look === 3,
     cap = look === 1 || look === 5,
     glasses = look === 1 || look === 4
@@ -34,11 +45,19 @@ export default function Avatar({ look, size = 42 }: { look: number; size?: numbe
             fill="#ec8866"
             opacity=".67"
           />
-          {glasses && <circle cx={cx} cy="31" r="6" fill="none" stroke="#35342c" strokeWidth="1.7" />}
+          {glasses && (
+            <circle cx={cx} cy="31" r="6" fill="none" stroke="#35342c" strokeWidth="1.7" />
+          )}
         </g>
       ))}
       {glasses && <path d="M27 30h2" stroke="#333" strokeWidth="2" />}
-      <path d="M25 37q3 3.7 6 0" fill="none" stroke="#a55040" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M25 37q3 3.7 6 0"
+        fill="none"
+        stroke="#a55040"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
       {(look === 2 || look === 3) && (
         <g fill={shade} stroke="#293c41" strokeWidth="2">
           <path d="M8 32V25C8 1 48 1 48 25V32" fill="none" />

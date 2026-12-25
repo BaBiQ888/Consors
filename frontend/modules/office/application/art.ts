@@ -1,3 +1,4 @@
+import type { Appearance } from '../../../../shared/domain/office/appearance'
 import { editable, fittings } from '../../../../shared/domain/office/fittings'
 import { simpleFitting } from './simpleFitting'
 import { pivot, position } from './amenities'
@@ -457,15 +458,22 @@ export function architecture(
   shade(section('dog').body, 5.27, 3.56, 0.65, 0.61, 0.085)
   return shell
 }
-export function person(look: number) {
+export function person(look: number, a?: Appearance) {
   const root = new T.Group(),
     body = group(root),
     head = group(body, 0, 1.611, 0)
-  const skin = ['#ffcca0', '#ffd1a3', '#efb488', '#f7c69d', '#eab38a', '#ffce9f'][look]
-  const hair = ['#512f25', '#342725', '#302421', '#703d2c', '#44322e', '#523726'][look]
-  const shirt = hues[look],
-    pants = ['#324750', '#445d4a', '#37404f', '#85472f', '#3a4057', '#684e41'][look]
-  ball(body, shirt, 0, 1.035, 0, 0.382, 0.475, 0.308)
+  const skin = a?.skin ?? ['#ffcca0', '#ffd1a3', '#efb488', '#f7c69d', '#eab38a', '#ffce9f'][look]
+  const hair = a?.hairColor ?? ['#512f25', '#342725', '#302421', '#703d2c', '#44322e', '#523726'][look]
+  const shirt = a?.topColor ?? hues[look],
+    pants = a?.bottomColor ?? ['#324750', '#445d4a', '#37404f', '#85472f', '#3a4057', '#684e41'][look]
+  const glasses = a ? a.glasses !== 'none' : look === 1 || look === 4
+  if (a) {
+    const h=a.head/100
+    head.scale.set(h*a.width/100,h,h)
+    head.position.y+=(a.height-100)*.009
+    if(a.bottom==='skirt')cyl(body,pants,0,.701,0,.316,.31,.408)
+  }
+  ball(body, shirt, 0, 1.035, 0, 0.382 * ((a?.build ?? 100) / 100), 0.475, 0.308)
   cyl(body, white, 0, 1.266, 0, 0.211, 0.067)
   const limbs = [-1, 1].map((i) => {
     const arm = group(body, 0.323 * i, 1.193, 0.015)
@@ -473,7 +481,7 @@ export function person(look: number) {
     ball(arm, skin, 0.038 * i, -0.417, 0.034, 0.113, 0.14, 0.119)
     const leg = group(root, 0.145 * i, 0.714, 0)
     ball(leg, pants, 0, -0.265, 0, 0.145, 0.369, 0.139)
-    box(leg, white, 0, -0.596, 0.049, 0.274, 0.201, 0.385, 0.09)
+    box(leg, a?.shoeColor ?? white, 0, -0.596, 0.049, 0.274, 0.201, 0.385, 0.09)
     bake(arm)
     bake(leg)
     return { arm, leg }
@@ -482,11 +490,11 @@ export function person(look: number) {
   ball(head, hair, 0, 0.238, -0.071, 0.567, 0.473, 0.531)
   for (const i of [-1, 1]) {
     ball(head, skin, 0.493 * i, 0, 0, 0.084, 0.113, 0.079)
-    ball(head, '#34281e', 0.18 * i, 0.019, 0.454, 0.044, 0.069, 0.029)
+    ball(head, a?.iris ?? '#34281e', 0.18 * i, 0.019, 0.454, 0.044, 0.069, 0.029)
     ball(head, white, 0.18 * i - 0.008, 0.043, 0.479, 0.014)
     ball(head, '#f29673', 0.294 * i, -0.077, 0.384, 0.073, 0.036, 0.026)
     ball(head, hair, 0.427 * i, 0.228, 0.223, 0.094, 0.238, 0.129).rotation.z = i * 0.27
-    if (look === 1 || look === 4) {
+    if (glasses) {
       const lens = mesh(
         head,
         shape('lens', () => new T.TorusGeometry(0.143, 0.019, 6, 20)),
@@ -498,7 +506,7 @@ export function person(look: number) {
       lens.rotation.y = i * 0.2
     }
   }
-  if (look === 1 || look === 4) box(head, dark, 0, 0.036, 0.502, 0.106, 0.026, 0.023)
+  if (glasses) box(head, dark, 0, 0.036, 0.502, 0.106, 0.026, 0.023)
   for (const i of [-1, 1])
     rod(head, '#9d4a38', [0, -0.135, 0.461], [i * 0.069, -0.107, 0.466], 0.012)
   for (let j = 0; j < 5; j++) {
@@ -514,16 +522,16 @@ export function person(look: number) {
       0.126,
     ).rotation.z = 0.4
   }
-  if (look === 0 || look === 3) {
+  if (a ? a.hair==='bun' || a.hair==='pony' : look === 0 || look === 3) {
     ball(head, hair, 0, 0.566, -0.328, 0.309, 0.288, 0.26)
-    ball(head, shirt, 0, 0.521, -0.178, 0.336, 0.093, 0.256)
+    ball(head, a?.accent ?? shirt, 0, 0.521, -0.178, 0.336, 0.093, 0.256)
     ball(head, hair, 0, 0.049, -0.277, 0.581, 0.573, 0.381)
     for (const i of [-1, 1]) ball(head, hair, i * 0.484, -0.051, -0.111, 0.152, 0.421, 0.235)
   }
-  if (look === 2 || look === 3) {
+  if (a ? a.headwear==='headset' : look === 2 || look === 3) {
     for (const i of [-1, 1]) {
       ball(head, dark, 0.55 * i, 0.079, 0, 0.097, 0.214, 0.211)
-      ball(head, shirt, 0.612 * i, 0.076, 0.011, 0.068, 0.161, 0.17)
+      ball(head, a?.accent ?? shirt, 0.612 * i, 0.076, 0.011, 0.068, 0.161, 0.17)
     }
     const hoop = mesh(
       head,
@@ -535,10 +543,16 @@ export function person(look: number) {
     )
     hoop.scale.y = 1.107
   }
-  if (look === 5 || look === 1) {
-    ball(head, shirt, 0, 0.516, -0.011, 0.553, 0.265, 0.51)
-    ball(head, shirt, 0, 0.431, 0.339, 0.527, 0.049, 0.364)
+  if (a ? a.headwear==='cap' : look === 5 || look === 1) {
+    ball(head, a?.accent ?? shirt, 0, 0.516, -0.011, 0.553, 0.265, 0.51)
+    ball(head, a?.accent ?? shirt, 0, 0.431, 0.339, 0.527, 0.049, 0.364)
     ball(head, white, 0, 0.768, -0.026, 0.05)
+  }
+  if (a?.hair==='long'||a?.hair==='bob'||a?.hair==='curly') {
+    for(const s of [-1,1])ball(head,hair,s*.46,-.05,-.142,.16,a.hair==='long'?.58:.39,.244)
+  }
+  if (a?.headwear==='bow') {
+    for(const s of [-1,1])ball(head,a.accent,s*.118,.698,.11,.153,.105,.08)
   }
   bake(head)
   bake(body)

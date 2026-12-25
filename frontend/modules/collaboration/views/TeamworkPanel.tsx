@@ -599,7 +599,7 @@ export default function M13({
                               select(on ? selected.filter((v) => v !== s.id) : [...selected, s.id])
                             }}
                           />
-                          <Avatar look={s.look} size={31} />
+                          <Avatar look={s.look} appearance={s.appearance} size={31} />
                           <span>
                             <b>{s.name}</b> · {s.role}
                             <small>

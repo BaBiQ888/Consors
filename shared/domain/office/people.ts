@@ -1,3 +1,4 @@
+import { validAppearance } from './appearance'
 import type { Company, Staff, Task } from './model'
 import { log } from './journal'
 
@@ -169,6 +170,7 @@ export function validStyle(v: Style) {
   )
 }
 export function validProfile(c: Company, s: Staff) {
+  if (s.appearance !== undefined && !validAppearance(s.appearance)) return false
   if (
     (s.grade !== undefined && !grades.includes(s.grade)) ||
     (s.persona !== undefined &&

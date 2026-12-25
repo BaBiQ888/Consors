@@ -195,7 +195,7 @@ function Occupancy(props: AreaProps & { floor: Floor; slot: number }) {
                 aria-pressed={person?.id === s.id}
                 onClick={() => focus(s.id)}
               >
-                <Avatar look={s.look} size={24} />
+                <Avatar look={s.look} appearance={s.appearance} size={24} />
                 {s.name}
               </button>
             ))}

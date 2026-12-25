@@ -60,7 +60,7 @@ export function WorkbenchHome({
         <div className="ws-people">
           {c.staff.slice(0, 6).map((person) => (
             <button key={person.id} onClick={() => props.openStaff(person.id)}>
-              <Avatar look={person.look} size={40} />
+              <Avatar look={person.look} appearance={person.appearance} size={40} />
               <span>
                 <strong>{person.name}</strong>
                 <small>{person.role}</small>

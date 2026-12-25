@@ -12,7 +12,7 @@ export const StaffRow = ({
   staffPage,
 }: Pick<ShellState, 'status' | 'staffPage'> & { p: Staff }) => (
   <button key={p.id} data-office-owner={p.id} className="row" onClick={() => staffPage(p.id)}>
-    <Avatar look={p.look} />
+    <Avatar look={p.look} appearance={p.appearance} />
     <div className="row-text">
       <strong>{p.name}</strong>
       <small>

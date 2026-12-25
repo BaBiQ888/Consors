@@ -1,3 +1,4 @@
+import type { Appearance } from './appearance'
 import type { EmployeeSession, PendingSpeech } from './sessions'
 import type { Portfolio } from '../projects/deliveryProject'
 import type { M25Data } from './industries'
@@ -47,6 +48,7 @@ export type Staff = {
   dept: string
   boss: string
   look: number
+  appearance?: Appearance
   seat: string
 }
 export type Item = Point & {

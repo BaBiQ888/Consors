@@ -103,7 +103,7 @@ export function SupervisorCard({
         <small>{model ? '模型分工一次 · 本地摘录' : '本地规则 · 无模型调用'}</small>
       </div>
       <div className="supervisor-select">
-        {lead && <Avatar look={lead.look} size={34} />}
+        {lead && <Avatar look={lead.look} appearance={lead.appearance} size={34} />}
         <select
           aria-label="托管主管"
           value={lead?.id ?? ''}
@@ -147,7 +147,7 @@ export function SupervisorCard({
               aria-label={'允许调度' + m.name}
               onClick={() => scope.toggle(m.id)}
             >
-              <Avatar look={s.look} size={29} />
+              <Avatar look={s.look} appearance={s.appearance} size={29} />
               <span>
                 <b>{m.name}</b>
                 <small>
@@ -225,7 +225,7 @@ export function SupervisorInbox({ c, open }: { c: Company; open: (id: string) =>
         onClick={() => open(task.id)}
         aria-label={'查看' + lead.name + '的汇报'}
       >
-        <Avatar look={staffRecord(c, lead.id)?.look ?? 0} size={34} />
+        <Avatar look={staffRecord(c, lead.id)?.look ?? 0} appearance={staffRecord(c, lead.id)?.appearance} size={34} />
         <span>
           <b>
             {lead.name} · {r.title}

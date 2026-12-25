@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { Palette, ChevronRight } from 'lucide-react'
+import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
 import Avatar from '../../modules/office/views/Avatar'
 import { type Dialog } from '../application/routes'
 import M25Templates from '../../modules/office/views/IndustriesTemplates'
@@ -32,9 +35,11 @@ export function OfficeForm({
   | 'submit'
   | 'template'
 >) {
+  const [appearance, setAppearance] = useState(editing?.appearance)
+  const [designing, design] = useState(false)
   if (!modal || !isFormDialog(modal)) return null
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={(event) => submit(event, appearance ?? null)}>
       {['create', 'rename', 'department', 'hire', 'edit'].includes(modal) && (
         <label>
           {editing || modal === 'hire'
@@ -67,14 +72,37 @@ export function OfficeForm({
               <button
                 key={name}
                 aria-label={name}
-                aria-pressed={look === i}
+                aria-pressed={!appearance && look === i}
                 type="button"
-                onClick={() => setLook(i)}
+                onClick={() => {
+                  setLook(i)
+                  setAppearance(undefined)
+                }}
               >
                 <Avatar look={i} size={43} />
               </button>
             ))}
           </div>
+          <button type="button" className="custom-look" onClick={() => design(true)}>
+            {appearance ? (
+              <Avatar look={look} appearance={appearance} size={34} />
+            ) : (
+              <Palette size={17} />
+            )}
+            自定义形象
+            <ChevronRight size={16} />
+          </button>
+          {designing && (
+            <AppearanceEditor
+              look={look}
+              appearance={appearance}
+              cancel={() => design(false)}
+              apply={(draft) => {
+                setAppearance(draft)
+                design(false)
+              }}
+            />
+          )}
           <label>
             职位
             <input

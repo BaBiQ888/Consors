@@ -603,6 +603,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     raf = requestAnimationFrame(tick)
     if (!state || state.planning || document.hidden || time - prev < (gl ? 30 : drag ? 100 : 170))
       return
+    // The foreground fitting stage has its own WebGL context and clock.
+    if (document.querySelector('dialog.fitting[open]')) return
     const dt = Math.min(studio ? 0.1 : 0.25, (time - prev) / 1000)
     prev = time
     elapsed += dt
@@ -746,6 +748,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         if (!studio && o instanceof T.DirectionalLight) o.shadow.dispose()
       })
       free(scene)
+      for (const actor of actors.values()) actor.figure?.dispose()
       studio?.dispose()
       disposeArt()
       renderer.dispose()

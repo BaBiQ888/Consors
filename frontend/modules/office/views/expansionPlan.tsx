@@ -47,23 +47,23 @@ function plant(x: number, z: number, y = 0) {
   )
 }
 function bust(s: Staff) {
-  const hair = ['#603c30', '#412f29', '#302c2b', '#824432', '#493a38', '#50352c'][s.look]
+  const hair = s.appearance?.hairColor ?? ['#603c30', '#412f29', '#302c2b', '#824432', '#493a38', '#50352c'][s.look]
   return (
     <g>
       <title>{s.name}</title>
       <ellipse rx="17" ry="7" fill="#4e322a" opacity=".2" />
-      <path d="M-8 0v-8m16 8v-8" stroke="#324f56" strokeLinecap="round" strokeWidth="7" />
+      <path d="M-8 0v-8m16 8v-8" stroke={s.appearance?.bottomColor ?? '#324f56'} strokeLinecap="round" strokeWidth="7" />
       <path
         d="M-13-6Q-12-35 0-32Q12-35 13-6Q0 0-13-6"
-        fill={hues[s.look]}
+        fill={s.appearance?.topColor ?? hues[s.look]}
         stroke="#fff9ef"
         strokeWidth="2"
       />
       <circle cy="-32" r="15" fill={hair} />
-      <ellipse cx="2" cy="-29" rx="12" ry="11" fill="#ffd0a2" />
+      <ellipse cx="2" cy="-29" rx="12" ry="11" fill={s.appearance?.skin ?? '#ffd0a2'} />
       <path d="M-12-26Q-17-47 1-46Q15-46 15-31L5-37Q-1-31-12-26" fill={hair} />
-      <circle cx="-2" cy="-29" r="1.5" fill="#3e3226" />
-      <circle cx="8" cy="-29" r="1.5" fill="#3e3226" />
+      <circle cx="-2" cy="-29" r="1.5" fill={s.appearance?.iris ?? '#3e3226'} />
+      <circle cx="8" cy="-29" r="1.5" fill={s.appearance?.iris ?? '#3e3226'} />
       <path d="M1-24q2 2 4 0" stroke="#975342" fill="none" strokeLinecap="round" />
     </g>
   )

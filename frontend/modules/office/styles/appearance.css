@@ -1,0 +1,439 @@
+button.custom-look {
+  width: 100%;
+  background: #e8f2e8;
+  color: var(--green);
+  border: 1px solid #c9decf;
+  border-radius: 13px;
+  font-weight: 620;
+  padding: 10px 15px;
+  min-height: 42px;
+}
+button.custom-look:hover {
+  background: #deecdf;
+}
+button.custom-look .lucide:last-child {
+  margin-left: auto;
+}
+dialog.fitting {
+  width: min(988px, 96vw);
+  height: min(700px, 92dvh);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: hidden;
+  background: #fffefa;
+  color: #233e35;
+  border: 1px solid #fffcf5;
+}
+.fitting[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.fitting::backdrop {
+  background: #162d23a1;
+  backdrop-filter: blur(7px);
+}
+.fitting-header,
+.fitting-footer,
+.fitting-header h2,
+.fitting-guide,
+.fitting-actions,
+.fitting-tabs,
+.fitting-colors,
+.fitting h3 {
+  display: flex;
+  align-items: center;
+}
+.fitting-header,
+.fitting-footer {
+  gap: 8px;
+  padding: 14px 22px;
+}
+.fitting-header {
+  border-bottom: 1px solid var(--line);
+}
+.fitting-header h2 {
+  margin: 0 auto 0 0;
+  font-size: 18px;
+  gap: 10px;
+}
+.fitting-header button,
+.fitting-camera button {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.fitting-header button:first-of-type {
+  background: #f2f5ee;
+  color: #2a604c;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fitting-header button:not(:disabled):hover,
+.fitting-camera button:hover,
+.fitting-actions button:hover {
+  background: #dae9dc;
+}
+.fitting-body {
+  display: grid;
+  grid-template-columns: 51% 49%;
+  min-height: 0;
+}
+.fitting-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 30% 22%, #fff9de, transparent 57%),
+    linear-gradient(168deg, #dae5cd, #bed6c6 69%, #a4bfae);
+}
+.fitting-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    118deg,
+    #fff9dc36 0%,
+    #fff9dc36 12%,
+    transparent 12%,
+    transparent 16%
+  );
+  mask-image: linear-gradient(170deg, #000, transparent 64%);
+  filter: blur(4px);
+}
+.fitting-stage::after {
+  content: '';
+  position: absolute;
+  inset: 72% 12% 5%;
+  background: radial-gradient(ellipse closest-side, #49503158, transparent);
+  z-index: -1;
+}
+.fitting-stage canvas {
+  position: absolute;
+  inset: 6% 0 9%;
+  width: 100%;
+  height: 85%;
+  cursor: grab;
+  filter: none;
+  touch-action: none;
+  outline-offset: -4px;
+}
+.fitting-stage canvas:active {
+  cursor: grabbing;
+}
+.fitting-stage canvas[hidden] {
+  display: none;
+}
+.fitting-guide {
+  gap: 6px;
+  position: absolute;
+  top: 21px;
+  left: 22px;
+  color: #4d6656;
+  font-size: 12px;
+  pointer-events: none;
+}
+.fitting-camera,
+.fitting-actions {
+  position: absolute;
+  box-shadow: 0 5px 20px #35533e15;
+  background: #fffefaed;
+  border-radius: 16px;
+  padding: 5px;
+  gap: 3px;
+}
+.fitting-camera {
+  right: 17px;
+  top: 42%;
+  transform: translateY(-50%);
+  display: grid;
+}
+.fitting-actions {
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 365px);
+  white-space: nowrap;
+}
+.fitting-actions button {
+  height: 34px;
+  border-radius: 12px;
+  flex: 1;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.fitting-actions button:last-child {
+  flex: none;
+  padding: 0 6px;
+}
+.fitting-actions button[aria-pressed='true'] {
+  background: #235a47;
+  color: white;
+}
+.fitting-flat {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 15px;
+  font-size: 13px;
+}
+.fitting-settings {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.fitting-tabs {
+  justify-content: space-between;
+  padding: 8px 20px 0;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.fitting-tabs button {
+  flex: 1;
+  gap: 6px;
+  padding: 9px 0 12px;
+  flex-direction: column;
+  color: #68786e;
+  border-bottom: 3px solid transparent;
+  font-size: 13px;
+}
+.fitting-tabs button .lucide {
+  width: 20px;
+  height: 20px;
+}
+.fitting-tabs button[aria-pressed='true'] {
+  border-color: #245944;
+  color: #245944;
+  font-weight: 650;
+}
+.fitting-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 26px 28px;
+}
+.fitting-scroll section + section {
+  margin-top: 23px;
+}
+.fitting h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 640;
+  justify-content: space-between;
+}
+.fitting output {
+  font-size: 13px;
+  color: #487565;
+  font-weight: 520;
+}
+.fitting-options {
+  display: grid;
+  gap: 9px;
+}
+.fitting-options button {
+  border: 1px solid #e2e6de;
+  border-radius: 12px;
+  min-height: 38px;
+  font-size: 13px;
+  background: #fafaf6;
+  padding: 7px 0;
+}
+.fitting-options.with-icons button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 0;
+}
+.fitting-options button:hover,
+.fitting-tabs button:hover {
+  color: #18533f;
+  background: #f0f5ed;
+}
+.fitting-options button[aria-pressed='true'] {
+  background: #e7f1e7;
+  color: #184e3b;
+  font-weight: 620;
+  border-color: #357b5e;
+  box-shadow: inset 0 0 0 0.5px #357b5e;
+}
+.fitting-scroll input[type='range'] {
+  appearance: auto;
+  display: block;
+  padding: 0;
+  accent-color: #24624b;
+  height: 22px;
+  cursor: pointer;
+}
+.fitting-colors {
+  gap: 11px;
+  flex-wrap: wrap;
+  padding: 2px;
+}
+.fitting-colors button,
+.fitting-colors label {
+  position: relative;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #33241016;
+  width: 31px;
+  height: 31px;
+}
+.fitting-colors button[aria-pressed='true'] {
+  outline: 2px solid #275e49;
+  outline-offset: 2px;
+  color: #fff;
+  filter: drop-shadow(0 2px 3px #2e553527);
+}
+.fitting-colors .lucide {
+  stroke-width: 3;
+  filter: drop-shadow(0 1px 2px #2710028c);
+}
+.fitting-colors label {
+  display: grid;
+  place-items: center;
+  background: #e7ede6;
+  color: white;
+}
+.fitting-colors label:focus-within {
+  outline: 2px solid #e7a647;
+}
+.fitting-colors input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+  padding: 0;
+}
+.fitting-footer {
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.fitting-footer > button:first-child {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--green);
+}
+.fitting-footer small {
+  font-size: 12px;
+  color: #67786d;
+}
+.fitting-footer button:not(:first-child) {
+  padding: 0 18px;
+  height: 40px;
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  dialog.fitting {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+  .fitting-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 46% minmax(0, 1fr);
+  }
+  .fitting-header,
+  .fitting-footer {
+    padding: 9px 14px;
+    gap: 5px;
+  }
+  .fitting-header h2 {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .fitting-header button:first-of-type {
+    padding: 0 7px;
+  }
+  .fitting-guide {
+    left: 12px;
+    top: 12px;
+    font-size: 10px;
+    max-width: 76px;
+    line-height: 1.6;
+  }
+  .fitting-guide .lucide,
+  .fitting-footer small {
+    display: none;
+  }
+  .fitting-actions {
+    bottom: 7px;
+    padding: 3px;
+    width: min(94%, 354px);
+  }
+  .fitting-actions button {
+    padding: 0 5px;
+    height: 30px;
+  }
+  .fitting-camera {
+    right: 10px;
+    gap: 0;
+    padding: 3px;
+  }
+  .fitting-stage canvas {
+    top: 0;
+    height: 89%;
+  }
+  .fitting-tabs {
+    padding: 2px 9px 0;
+  }
+  .fitting-tabs button {
+    font-size: 12px;
+    padding: 6px 0;
+    gap: 3px;
+  }
+  .fitting-scroll {
+    padding: 14px 16px 22px;
+  }
+  .fitting-scroll section + section {
+    margin-top: 14px;
+  }
+  .fitting h3 {
+    margin-bottom: 7px;
+    font-size: 13px;
+  }
+  .fitting-options.with-icons button {
+    padding: 4px 0;
+  }
+  .fitting-options .portrait {
+    width: 44px;
+    height: 44px;
+  }
+  .fitting-footer button:not(:first-child) {
+    padding: 0 12px;
+    height: 37px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  dialog.fitting {
+    height: 100dvh;
+    width: 100vw;
+    border-radius: 0;
+  }
+  .fitting-body {
+    grid-template-columns: 48% 52%;
+    grid-template-rows: 1fr;
+  }
+  .fitting-header,
+  .fitting-footer {
+    padding: 4px 12px;
+  }
+  .fitting-actions {
+    bottom: 4px;
+    width: 96%;
+    gap: 1px;
+  }
+  .fitting-actions button {
+    height: 28px;
+    font-size: 12px;
+    padding: 0;
+  }
+  .fitting-guide {
+    display: none;
+  }
+  .fitting-stage canvas {
+    top: 0;
+    height: 86%;
+  }
+}

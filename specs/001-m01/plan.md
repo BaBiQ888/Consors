@@ -16,6 +16,12 @@
 
 实现分层见[OfficeShell.tsx](../../frontend/app/OfficeShell.tsx)、[identity.ts](../../shared/domain/office/identity.ts)、[tasks.ts](../../shared/domain/office/tasks.ts)。
 
+## 员工形象 · A01、A02
+
+[外观参数](../../shared/domain/office/appearance.ts)作为 Staff.appearance 可选字段保留在员工档案。look 继续保存六个预设编号，旧档无需迁移。validProfile 在招聘、读取工作区和恢复公司时检查在职及离职员工的选项、整数范围和六位颜色值。外观不保存图像、模型路径或动作状态。
+
+[表单命令](../../frontend/app/application/formCommands.ts)在原公司的事务内校验员工与项目占用。档案快捷入口只更新外观和事件，招聘与编辑表单使用本地草稿，应用后随表单写入。选择预设显式清除自定义值。未传外观的同预设编辑保留原值。预览与撤销栈随弹窗释放。员工列表、项目成员和档案头像按员工编号读取同一份参数。[操作与回退验证](../../docs/acceptance/office-appearance.md)
+
 ## 关键流程与设计取舍
 
 `addTask` 检查员工占用。实际工作由交付队列写入 `work`，项目面板与工位共享状态。旧存档中缺少 `work` 的任务只读，不占用员工，不参与计时、暂停、返工、验收或发言。保留旧存档字段和兼容入口，`advance` 不再生成进度或回执。

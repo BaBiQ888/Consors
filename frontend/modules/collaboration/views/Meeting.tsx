@@ -1,3 +1,4 @@
+import { staffRecord } from '../../../../shared/domain/office/journal'
 import { supportsEntryFeedback } from '../../platform/application/workspace'
 import { useEntryMode } from '../../employees/views/EntryMode'
 import { SessionNotice } from '../../employees/views/SessionNotice'
@@ -40,7 +41,7 @@ type Change = (act: (c: Company, p: Project) => void, message?: string) => boole
 const clock = (n: number) =>
   new Date(n).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })
 
-export function ProjectCard({ p, open }: { p: Project; open: () => void }) {
+export function ProjectCard({ c, p, open }: { c: Company; p: Project; open: () => void }) {
   return (
     <button className="project-card" onClick={open} aria-label={'打开项目' + p.title}>
       <div className="line">
@@ -52,7 +53,7 @@ export function ProjectCard({ p, open }: { p: Project; open: () => void }) {
       <div className="line">
         <div className="faces">
           {roles.map((k) => (
-            <Avatar key={k} size={25} look={p.members[k].look} />
+            <Avatar key={k} size={25} look={p.members[k].look} appearance={staffRecord(c, p.members[k].id)?.appearance} />
           ))}
         </div>
         <small>
@@ -105,7 +106,7 @@ export function ProjectEntry({
   )
 }
 
-function Handoffs({ p }: { p: Project }) {
+function Handoffs({ c, p }: { c: Company; p: Project }) {
   const v = currentVersion(p)
   const { editor, designer } = p.tasks || {}
   const tasks = [
@@ -153,7 +154,7 @@ function Handoffs({ p }: { p: Project }) {
           job = key === 'editor' || key === 'designer' ? p.tasks?.[key] : null
         return (
           <div key={key} className="handoff">
-            <Avatar look={s.look} size={32} />
+            <Avatar look={s.look} appearance={staffRecord(c, s.id)?.appearance} size={32} />
             <div>
               <strong>
                 {s.name} · {duties[key]}
@@ -304,7 +305,7 @@ export function ProjectRoom({
               const who = m.by === 'CEO' ? null : p.members[m.by]
               return (
                 <div key={i} className={'post ' + (who ? '' : 'mine')}>
-                  {who && m.model && <Avatar look={who.look} size={30} />}
+                  {who && m.model && <Avatar look={who.look} appearance={staffRecord(c, who.id)?.appearance} size={30} />}
                   <div>
                     <small>
                       {who && !m.model && '项目记录 · '}{who?.name || '我 · CEO'}　{clock(m.time)}
@@ -323,7 +324,7 @@ export function ProjectRoom({
             })}
           </div>
         ) : (
-          <Handoffs p={p} />
+          <Handoffs c={c} p={p} />
         )}
         {p.error && (p.stage === 'failed' || isMeeting) && (
           <p className="error" role="alert">

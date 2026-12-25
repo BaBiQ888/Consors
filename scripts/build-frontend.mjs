@@ -107,6 +107,7 @@ const styles = [
   'frontend/styles/relay.css',
   'frontend/styles/research.css',
   'frontend/styles/company-surface.css',
+  'frontend/modules/office/styles/appearance.css',
 ]
 const css = (await Promise.all(styles.map((file) => readFile(file, 'utf8')))).join('\n')
 const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')

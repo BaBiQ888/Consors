@@ -1,3 +1,4 @@
+import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import * as T from 'three'
 import type { Studio } from './geometry'
 import type { Visit } from '../../../../../shared/domain/office/rooms'
@@ -24,38 +25,75 @@ export class EmployeeFigure {
   private readonly head: T.Mesh
   private readonly limbs
   private readonly gaze: number
+  private readonly paints = new Map<string, T.MeshStandardMaterial>()
+  private readonly costume?: ReturnType<Studio['costume']>
+  private readonly build: number
+  private readonly height: number
   private phase = 0
   private typing = 0
   private bend = 1
   constructor(
     studio: Studio,
     readonly look: number,
+    a?: Appearance,
+    previous?: EmployeeFigure,
   ) {
     const model = [2, 1, 4, 5, 0, 3][look % 6] ?? 4
-    const fabric = fabrics[model]
+    if (previous) {
+      this.phase = previous.phase
+      this.bend = previous.bend
+      this.typing = previous.typing
+    }
+    const fabric = a?.topColor ?? fabrics[model]
+    this.build = (a?.build ?? 100) / 100
+    this.height = (a?.height ?? 100) / 100
+    const head = (a?.head ?? 100) / 100
+    const size = (a?.width ?? 100) / 100
+    const skin = a?.skin ?? '#FFC198'
+    const cloth = a?.bottomColor
+    const limb = (hex: string, round = false) =>
+      studio.limb(hex, round, a ? this.paints : undefined)
+    this.costume = a && studio.costume(a)
     this.gaze = gaze[look % 6] ?? 0
-    this.head = studio.part('head' + model)
-    this.head.position.set(0, 1.813, 0.065)
-    this.torso.add(studio.part('body' + model), this.head)
+    this.head = this.costume?.head ?? studio.part('head' + model)
+    this.head.position.set(0, 1.813 + (head - 1) * 0.46, 0.065)
+    this.head.scale.set(head * size, head / this.height, head)
+    const body = this.costume?.body ?? studio.part('body' + model)
+    body.scale.set(this.build, 1, Math.sqrt(this.build))
+    this.torso.scale.y = this.height
+    this.torso.add(body, this.head)
+    if (this.costume?.skirt) this.root.add(this.costume.skirt)
     this.root.add(this.torso)
     this.limbs = [-1, 1].map((side) => {
-      const upper = studio.limb(fabric),
-        lower = studio.limb(fabric),
-        hand = studio.limb('#FFC198', true)
-      const thumb = studio.limb('#FFC198', true)
-      const thigh = studio.limb('#665049'),
-        shin = studio.limb('#544643')
-      const shoe = studio.limb('#FFF1D6', true),
-        sole = studio.limb('#D3A076', true)
+      const upper = limb(fabric),
+        lower = limb(fabric),
+        hand = limb(skin, true)
+      const thumb = limb(skin, true)
+      const thigh = limb(a?.bottom === 'skirt' ? '#fff1dc' : (cloth ?? '#665049')),
+        shin = limb(a?.bottom === 'skirt' ? '#fff1dc' : (cloth ?? '#544643'))
+      const shoe = limb(a?.shoeColor ?? '#FFF1D6', true),
+        sole = limb(a?.shoes === 'loafers' ? '#493530' : '#D3A076', true)
       hand.scale.set(0.103, 0.093, 0.112)
       thumb.scale.set(0.049, 0.054, 0.058)
       shoe.scale.set(0.138, 0.118, 0.201)
       sole.scale.set(0.139, 0.055, 0.205)
+      if (a?.shoes === 'loafers') {
+        shoe.scale.set(0.134, 0.093, 0.219)
+        sole.scale.set(0.135, 0.044, 0.224)
+      }
       this.root.add(upper, lower, hand, thumb, thigh, shin, shoe, sole)
       return { side, upper, lower, hand, thumb, thigh, shin, shoe, sole }
     })
   }
 
+  dispose() {
+    this.root.removeFromParent()
+    this.costume?.head.geometry.dispose()
+    this.costume?.body.geometry.dispose()
+    this.costume?.skirt?.geometry.dispose()
+    this.paints.forEach((p) => p.dispose())
+    this.paints.clear()
+  }
   get seated() {
     return this.bend === 1
   }
@@ -91,8 +129,18 @@ export class EmployeeFigure {
     const target = Number(working && this.seated && !still)
     this.typing = working ? mix(this.typing, target, Math.min(1, dt * 9)) : 0
     const breathing = still ? 0 : 0.009 * Math.sin(t * 2.28)
-    const rise = 0.351 * (1 - f) + 0.041 * Math.abs(stride) + breathing
-    this.torso.position.set(0.028 * stride, rise, 0.157 * midway)
+    // Scale around the pelvis. The chair, soles and typing targets stay in world units.
+    const h = this.height - 1,
+      width = this.build,
+      radius = Math.sqrt(width)
+    const rise = (0.351 + h * 0.72) * (1 - f) + 0.041 * Math.abs(stride) + breathing
+    this.torso.position.set(0.028 * stride, rise - 0.69 * h, 0.157 * midway)
+    const skirt = this.costume?.skirt
+    if (skirt) {
+      skirt.position.set(0.028 * stride, 0.746 + rise, 0.032 + 0.045 * midway)
+      skirt.rotation.x = -f * 1.32
+      skirt.scale.set(width, 1 + 0.17 * f, 0.79 - 0.26 * f)
+    }
     this.torso.rotation.x = -0.03 * midway + 0.018 * this.typing
     this.head.rotation.set(
       0.04 + f * 0.077 + this.typing * (0.047 + 0.022 * Math.sin(8 * t)),
@@ -109,42 +157,53 @@ export class EmployeeFigure {
       const s = l.side
       const swing = stride * s,
         lift = gait * Math.max(0, s * Math.cos(this.phase))
-      const hip = v(0.154 * s, 0.66 + rise, 0)
+      const hip = v(0.154 * s * width, 0.66 + rise, 0)
       const ankle = v(0.174 * s, 0.125 + 0.126 * lift, mix(0.316 * swing, 0.516, f))
       // Solve the two-segment knee in the sagittal plane, keeping the shoes
       // on the floor through the weight transfer into the chair.
       const dz = ankle.z,
         dy = hip.y - ankle.y
       const len = Math.hypot(dy, dz),
-        arc = Math.sqrt(Math.max(0, 0.47 ** 2 - len ** 2 / 4))
+        arc = Math.sqrt(
+          Math.max(0, (this.costume ? 0.446 + 0.024 * f + h * 0.36 : 0.47) ** 2 - len ** 2 / 4),
+        )
       const knee = v(0.172 * s, hip.y - dy / 2 + (arc * dz) / len, dz / 2 + (arc * dy) / len)
-      connect(l.thigh, hip, knee, 0.139)
-      connect(l.shin, knee, ankle, 0.111)
+      connect(l.thigh, hip, knee, 0.139 * radius)
+      connect(l.shin, knee, ankle, 0.111 * radius)
       l.shoe.position.copy(ankle)
       l.shoe.position.z += 0.071
       l.sole.position.copy(l.shoe.position)
-      l.sole.position.y -= 0.07
-      const shoulder = v(0.263 * s + 0.028 * stride, 1.165 + rise, 0.046 + 0.138 * midway)
+      l.sole.position.y -= 0.125 - l.sole.scale.y
+      const shoulder = v(
+        0.263 * s * width + 0.028 * stride,
+        1.165 + rise + 0.475 * h,
+        0.046 + 0.138 * midway,
+      )
       const press = Math.sin(16 * t + s * 1.55)
       const elbow = v(
-        0.387 * s,
-        1.013 + rise - 0.198 * (1 - f),
+        0.387 * s * width,
+        1.013 + rise + 0.27 * h - 0.198 * (1 - f),
         mix(0.074 - 0.158 * swing, 0.339, f),
       )
       const hand = v(
-        s * mix(0.385, 0.205, f) + 0.041 * this.typing * Math.sin(4 * t + s),
-        mix(0.876 + Math.abs(swing) * 0.112, 1.073, f) +
+        s * mix(0.385 * width, 0.205, f) + 0.041 * this.typing * Math.sin(4 * t + s),
+        mix(0.876 + 1.19 * h + Math.abs(swing) * 0.112, 1.073, f) +
           0.081 * midway +
           0.065 * this.typing * press,
         mix(0.147 - 0.314 * swing, 0.69, f) + this.typing * (0.093 + 0.038 * Math.cos(8 * t + s)),
       )
+      if (this.costume && sit && !working && !discussing && !visit) {
+        hand.y -= 0.163 * f
+        hand.z -= 0.343 * f
+        hand.x += s * 0.062 * f
+      }
       if (speaking && s === 1)
         hand.set(0.39 + 0.065 * Math.sin(t * 4), 1.36 + 0.1 * Math.sin(t * 5), 0.53)
       if (visit === 'brief' || visit === 'chat' || visit === 'coffee') {
         if (s === 1) hand.set(0.33, 1.343 + 0.136 * Math.sin(3 * t), 0.513)
       }
-      connect(l.upper, shoulder, elbow, 0.139)
-      connect(l.lower, elbow, elbow.clone().lerp(hand, 0.654), 0.111)
+      connect(l.upper, shoulder, elbow, 0.139 * radius)
+      connect(l.lower, elbow, elbow.clone().lerp(hand, 0.654), 0.111 * radius)
       l.hand.position.copy(hand)
       l.thumb.position.copy(hand).add(v(-s * 0.069, 0.043, 0.019))
     }

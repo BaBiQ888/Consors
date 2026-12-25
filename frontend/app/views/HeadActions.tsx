@@ -248,7 +248,7 @@ export function HeadActions(props: Props) {
       onPointerLeave={anchor.leave}
     >
       <div className="head-actions-label">
-        <Avatar look={person.look} size={28} />
+        <Avatar look={person.look} appearance={person.appearance} size={28} />
         <strong>{person.name}</strong>
         {cue ? (
           <button

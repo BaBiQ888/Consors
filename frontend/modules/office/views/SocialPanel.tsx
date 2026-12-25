@@ -63,7 +63,7 @@ function Profile({ c, s, today, mutate, openStaff }: Active) {
         </button>
       </div>
       <div className="m20-person">
-        <Avatar look={s.look} size={48} />
+        <Avatar look={s.look} appearance={s.appearance} size={48} />
         <div>
           <strong>{s.name}</strong>
           <p>
@@ -233,7 +233,7 @@ function Afternoon({ c, s, today, mutate, peers }: Active & { peers: ReturnType<
         )}
       </div>
       <div className="m20-post">
-        <Avatar look={s.look} size={72} />
+        <Avatar look={s.look} appearance={s.appearance} size={72} />
         <div>
           <h2>
             {card.scene === 'birthday' ? s.name + '的' : ''}
@@ -307,7 +307,7 @@ function Today(props: Active & { select: (id: string) => void }) {
           <div className="m20-friends">
             {peers.map(({ s: peer, work, visits, points }) => (
               <button key={peer.id} onClick={() => select(peer.id)}>
-                <Avatar look={peer.look} size={38} />
+                <Avatar look={peer.look} appearance={peer.appearance} size={38} />
                 <span>
                   <strong>
                     {peer.name} · {bondTitle(points)}

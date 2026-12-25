@@ -146,7 +146,7 @@ export function Compose({ initialGoal, company, mutate, owner, retry, pending, s
   const legacy = (
     <form onSubmit={submit} className={audit || auto ? 'work-form is-audit' : 'work-form'}>
       <div className="recipient">
-        <Avatar look={e.look} size={46} />
+        <Avatar look={e.look} appearance={e.appearance} size={46} />
         <div>
           <small>
             {e.dept} · {e.role}
@@ -502,7 +502,7 @@ export function Receipt({
   return (
     <>
       <div className="chat-title">
-        <Avatar look={employee.look} size={38} />
+        <Avatar look={employee.look} appearance={employee.appearance} size={38} />
         <div>
           <strong>{employee.name}</strong>
           <small>

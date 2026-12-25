@@ -263,7 +263,7 @@ function Development({ c, person, mutate, openStaff }: ModuleProps & { person: S
       <section className="ws-card ws-stack">
         <div className="m17-heading">
           <div className="ws-row">
-            <Avatar look={person.look} />
+            <Avatar look={person.look} appearance={person.appearance} />
             <div>
               <h3>
                 {person.name} · {grade(person)}
