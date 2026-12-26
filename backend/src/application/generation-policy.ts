@@ -36,6 +36,10 @@ export function chosenModel(settings: ModelSelection, profile: Profile | undefin
 }
 // Hide unavailable administrative tools and invalid continuations.
 // This only narrows the schema. The planner still verifies the actual state.
+const reviewTools = new Set([
+  'business_catalog', 'business_execute', 'organization_list', 'capability_list', 'capability_inspect',
+  'work_list', 'business_report', 'office_catalog', 'office_receipts', 'knowledge_list', 'finish', 'clarify',
+])
 function managementTools(source: string) {
   let state: unknown
   try { state = JSON.parse(source) } catch { /* Older clients may send plain text. */ }
@@ -43,8 +47,21 @@ function managementTools(source: string) {
   const tools = state.knowledgeCredential === false
     ? companyTools.filter(tool => tool.name !== 'knowledge_list' && tool.name !== 'knowledge_manage')
     : companyTools
-  if (state.canContinue !== false) return tools
-  return tools.map(tool => tool.name !== 'finish' ? tool : {
+  // A new work order cannot fix an invalid business request or replace
+  // its pending approval. Keep discovery and correction available, and
+  // let the model elect follow-up work once a receipt arrives.
+  const last: unknown = Array.isArray(state.observations) ? state.observations.at(-1) : undefined
+  const correction = record(last) && last.status === 'error' &&
+    typeof last.tool === 'string' && last.tool.startsWith('business_execute/')
+  if (state.canContinue === true && !correction && !state.unresolved)
+    return tools.filter(tool => tool.name === 'finish' || tool.name === 'clarify')
+  // A repeated identical lookup already has a result. Omit that native
+  // lookup for one decision only. Different business operations share a
+  // single function, so never suppress the catalog or business executor.
+  const available = tools.filter(tool => (!correction || reviewTools.has(tool.name)) &&
+    !(state.repeatedRead === tool.name && tool.name.endsWith('_list')))
+  if (state.canContinue !== false) return available
+  return available.map(tool => tool.name !== 'finish' ? tool : {
     ...tool, parameters: { ...tool.parameters, properties: { message: tool.parameters.properties.message } },
   })
 }

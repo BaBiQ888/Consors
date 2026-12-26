@@ -15,7 +15,7 @@ import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
 import { inventory } from './goals-packet.mjs'
-import { startingCompany, savedResult, selectRequests, userInput, dialogueEvidence, savedCount, key } from './online-requests.mjs'
+import { liveConnections, startingCompany, savedResult, selectRequests, userInput, dialogueEvidence, savedCount, key } from './online-requests.mjs'
 
 const {assistantOwner, companyTools} = await load('shared/contracts/company-assistant.ts')
 const id = () => randomBytes(24).toString('hex')
@@ -44,12 +44,8 @@ async function setup(t, goals) {
   const original = process.cwd()
   const calls = Number(process.env.CONSORS_LIVE_BUDGET)
   assert.ok(Number.isSafeInteger(calls) && calls>0 && calls<=1800)
-  let connections = modelFile(resolve(connectionFile)).read()
-  const alias = process.env.CONSORS_LIVE_ALIAS
-  if (alias) {
-    connections = connections.filter(entry => entry.alias === alias)
-    assert.equal(connections.length, 1, '所选连接不可用，未回退到默认模型。')
-  }
+  let connections = liveConnections(modelFile(resolve(connectionFile)).read(),
+    process.env.CONSORS_LIVE_ALIAS, process.env.CONSORS_LIVE_GEMINI_MODEL)
   const parent = await realpath(dirname(report))
   assert.ok(parent !== original && !parent.startsWith(original + sep), '报告必须留在仓库之外。')
   const output = await open(report, 'wx', 0o600)
@@ -165,7 +161,7 @@ async function setup(t, goals) {
           if (last.status==='error') {
             trace.rejected.push(name)
             const err=last.value?.error ?? ''
-            console.info('拒绝类别', name, ['请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
+            console.info('拒绝类别', name, ['请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','当前对话的原计划','首次派工','姓名不存在','空闲员工','规则','步骤','请用逗号','只能','请为','请核对','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
           }
           else if(last.value!==undefined) {
             trace.facts.push(name)
@@ -252,7 +248,7 @@ async function setup(t, goals) {
             break
           }
           const lines=[...ui.d.querySelectorAll(box+' section.ca-changes p')].map(p=>p.textContent)
-          if (!evidence.approve(op,lines,ui.company())) {
+          if (!evidence.approve(op,lines,ui.company(),goal)) {
             q('section.ca-changes .secondary').click()
             row.reason='preview-mismatch'
             break
@@ -280,7 +276,7 @@ async function setup(t, goals) {
           row.downloads=ui.downloads.slice(downloads).filter(x=>x.blob.size>0).length
           row.response=hash(latest.textContent)
           const record=latest.querySelector('.ca-changes p:last-child')?.textContent ?? ''
-          row.saved=evidence.receipt(op,goal,record) ?? savedResult(op,goal,ui.company())
+          row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
           if (op==='39/draft') {
             row.saved=!!record.trim() && !ui.company().m18?.files.length
             lastProgram=row.saved ? hash(record) : undefined

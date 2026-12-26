@@ -18,7 +18,7 @@ export const assistantInstruction = [
 type Field = { type: 'string'; maxLength: number; enum?: string[]; description?: string } |
   { type: 'array'; items: { type: 'string'; maxLength: number }; minItems: number; maxItems: number; uniqueItems: true }
 const str = (maxLength: number, description?: string): Field => ({ type: 'string', maxLength, description })
-const choice = (...values: string[]): Field => ({ type: 'string', maxLength: 24, enum: values })
+const choice = (...values: string[]): Extract<Field, { type: 'string' }> => ({ type: 'string', maxLength: 24, enum: values })
 const list = (length: number, max: number): Field => ({
   type: 'array', items: { type: 'string', maxLength: length }, minItems: 1, maxItems: max, uniqueItems: true,
 })
@@ -114,7 +114,7 @@ export const companyTools = [
   tool('business_execute', '调用目录中指定模块的实际业务操作，input 为 JSON 对象字符串，其中每个值都必须是字符串。无参数可以省略。按返回状态决定下一步。执行前由系统核查权限及确认。', {
     module: str(4), action: str(50), input: str(12000, '严格按目录字段提交，不得填入密码、密钥、确认状态或公司身份'),
   }, ['module','action']),
-  tool('finish', '结束并提交草稿，message 简要回答并说明限制，总长度不超过 900 个字符，包括示例。单一任务在 next 可用时填 done 或省略。只在用户还有未办理事项并且 canContinue 为真时使用 next。', { message: str(900), next: choice('done','continue') }, ['message']),
+  tool('finish', '结束并提交草稿，message 简要回答并说明限制，总长度不超过 900 个字符，包括示例。单一任务在 next 可用时填 done 或省略。只在用户还有未办理事项并且 canContinue 为真时使用 next。', { message: str(900), next: { ...choice('done','continue'), description: '指下一项独立业务。当前操作已覆盖本次请求（包括续办已有任务）就选 done。另有不同的操作必须等待本次回执才选 continue。' } }, ['message']),
   tool('clarify', '放弃草稿并询问缺少的信息，或说明当前无法处理的原因。', { message: str(900) }, ['message']),
 ]
 

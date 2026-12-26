@@ -35,11 +35,11 @@ function stepKey(raw: string) {
   if (!key) throw Error('规划步骤不存在。')
   return key
 }
-const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对话的本地原文计划，独立于项目和工单。run 新建时填 goal（交付项）、text（完整原文），单步 one=yes。status 无参数查进度、补料及续办 id', actions: {
+const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对话的本地原文计划，独立于项目和工单。run 新建时填 goal（最终交付内容，如要点或风险，不能只写执行一步）、text（完整原文），单步 one=yes。status 查进度和 id。继续计划使用 run，仅填 id', actions: {
   candidates: action('查询本地原文规划步骤、候选人以及可用复盘规则。执行和续办原文计划使用本模块 run。','lead?', ({ c },a) =>
     ({ observation: { candidates: Object.keys(labels).map(key => ({ key, people: candidates(c, stepKey(key)).map(s => s.name) })),
       rules: a.lead ? activeRules(c, byName(c,a.lead).id) : undefined } })),
-  run: action('在当前对话内执行本地原文规划，不创建项目。新计划同时必填 goal（原文中要提炼的要点、行动、风险、标题或关键数字）和 text（完整原文）。仅推进一步填 one=yes。可选主管、规则编号列表。首次可用 step、owner 调整分工。续办请用 status 返回的 id，不重复提交原文。可补充 extra。title 表示完成后另存文档。',
+  run: action('在当前对话内执行本地原文规划，不创建项目。新计划同时必填 goal（原文中要提炼的要点、行动、风险、标题或关键数字）和 text（完整原文）。仅推进一步填 one=yes，goal 仍须描述最终交付内容。可选主管、规则编号列表。首次可用 step、owner 调整分工。续办请用 status 返回的 id，不重复提交原文。可补充 extra。title 表示完成后另存文档。',
     'goal? text? lead? rules? id? extra? step? owner? one? title?', (ctx,a) => {
       const { c,ports } = ctx
       const state = session(ctx)
@@ -72,9 +72,14 @@ const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对�
           return next.id + ' · ' + next.message + (next.status === 'done' ? '\n' + result(ctx,'本地规划',delivery(fresh,next).text,a.title) : '')
         } }
     }),
-  status: action('无参数查看当前对话的本地原文规划进度、编号和补料需求。空结果表示本对话尚无本地计划。','', ctx => {
+  status: action('查看当前对话的本地原文规划进度、编号和补料需求。可省略 id，指定时只查询匹配的本轮计划。继续执行用 run。','id?', (ctx,a) => {
     const p = session(ctx).plan
-    return { observation: p ? { id:p.id, state:p.status, steps:p.steps.map(s => [s.key,s.status]), message:p.message } : null }
+    if (!p || (a.id && a.id!==p.id)) return { observation:null }
+    return { observation: { id:p.id, state:p.status, scope:'当前对话的本地原文规划，与工单无关',
+      completed:p.steps.filter(s=>s.status==='done').length, total:p.steps.length,
+      continuation:p.status==='paused' ? '本地计划可续办。使用本模块 run，字段只需 id。' : undefined,
+      steps:p.steps.map(s=>[s.key,s.status]), message:p.message,
+      needsMaterial:p.steps.filter(s=>s.status==='blocked').map(s=>({ step:s.key, reason:s.comment })) } }
   }),
 } }
 
@@ -129,12 +134,15 @@ const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地�
         return Object.entries(choices).map(([k,id]) => k + ' · ' + ctx.c.staff.find(s=>s.id===id)?.name).join('\n')
       } }
   }),
-  run: action('本地协商演练。首次需 lead、逗号分隔 names、goal、text。可选 reference 对照。按 run 续办，extra 补料。step 可选 accept、decline 或 auto 单步，不填就推进至等待或交稿。title 可另存。',
+  run: action('本地协商演练。首次用 status 核对授权，lead 为主管，names 填该主管候选池中的协作人姓名（逗号分隔，不含主管），goal 为交付目标，text 为原文。可选 reference 对照。按 run 续办，extra 补料。step 可选 accept、decline 或 auto 单步，不填就推进至等待或交稿。title 可另存。',
     'lead? names? goal? text? reference? run? extra? step? title?', (ctx,a) => {
       const state = session(ctx)
       if (a.run ? state.team?.run !== a.run || !!(a.text || a.goal || a.names || a.lead || a.reference) :
         !a.names || !a.text || !a.goal || !a.lead || !!a.extra) throw Error('请核对协商对象和材料。')
       const input = a.run ? undefined : teamInput(ctx,a)
+      // Validate the current lead, eligible collaborators and review rights
+      // before offering an approval. begin51 rechecks them on submission.
+      if (input) advice51(ctx.c,input)
       const step = a.step
       if (step && step !== 'accept' && step !== 'decline' && step !== 'auto') throw Error('未知协商动作。')
       return { observation:{ staged:true }, preview:['本地协商演练 · ' + (a.run || [a.lead,a.names].join('、')),a.goal,a.text,a.reference,a.extra,step,a.title].filter(Boolean),

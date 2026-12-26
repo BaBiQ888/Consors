@@ -48,7 +48,9 @@ function write(ctx: BusinessContext, owner: string, book: Memory54[], next: Memo
 }
 
 export const store: BusinessModule = {
-  id: 54, name: '企业记忆', actions: {
+  id: 54, name: '企业记忆',
+  scope: '按员工管理企业记忆。临时检索 temporary 需 owner、goal 和原材料 body，不建立索引。独立材料用 index 建索引，需 owner、title 和 body。查命中用 search，需 owner 和 query。核对依据用 extract，需 owner、原 query 和命中序号 ranks。查编号及撤回状态用 list，撤回用 retire，需 owner、id 和 mode=revoke',
+  actions: {
     list: action('按员工查看本机索引状态，不返回私有原文。','owner offset?', (ctx, a) =>
       page(entries(ctx, byName(ctx.c, a.owner).id).map(({ id, state, rows }) => ({ id, state, lines: rows.length })), a.offset)),
     index: action('添加员工专有资料或 M15 编号 doc 引用。可填 until 时区时间、space 和逐行 vectors 数组。非引用需 title。' + sourceHint,
@@ -125,7 +127,7 @@ function compact(ctx: BusinessContext, owner: string, goal: string, text: string
   return cacheFor(ctx).run(ctx.c, owner, { name: '本次材料', goal, text }, budget ? Number(budget) : undefined, reuse)
 }
 export const context: BusinessModule = {
-  id: 53, name: '上下文引擎', actions: {
+  id: 53, name: '上下文引擎', scope: '压缩上下文 compact 要求员工名 owner、提取目标 goal 和材料，另存文档填 title', actions: {
     compact: action('按员工和目标压缩，budget 为估算预算。提供 title 则转为独立文档，默认仅本人核对。' + sourceHint,
       'owner goal body? file? budget? title?', async (ctx, a) => {
         const owner = byName(ctx.c, a.owner).id

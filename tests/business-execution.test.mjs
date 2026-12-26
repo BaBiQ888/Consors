@@ -107,9 +107,12 @@ test('M43 规划验收核对本次单步、同一计划和续办交付，其他�
   const goal=userInput(first.goal).goal
   const plan=await run(43,'run',{goal:'提炼要点、行动和风险',text:goal.split('“')[1].split('”')[0],one:'yes'})
   evidence.observe(key(first),plan.observation)
+  assert.ok(evidence.approve(key(first),plan.preview,undefined,goal))
   const paused=await plan.execute(signal)
   assert.ok(evidence.receipt(key(first),goal,paused))
   const progress=(await run(43,'status')).observation
+  assert.equal((await run(43,'status',{id:'另一份'})).observation,null)
+  assert.equal((await run(43,'status',{id:progress.id})).observation.id,progress.id)
   assert.ok(evidence.observe(key(status),progress))
   assert.equal(dialogueEvidence().observe(key(status),progress),false)
   assert.equal(evidence.receipt(key(resume),resume.goal,paused),false)
@@ -147,6 +150,7 @@ test('M51 主管建议预览核对本轮匿名候选池，本地协商须有带�
   assert.ok(evidence.approve('51/suggest',advice.preview,c))
   await assert.rejects(run(51,'suggest',{...input,goal:lead+input.goal}),/匿名分工目标/)
   await assert.rejects(run(51,'suggest',{...input,goal:input.text}),/匿名分工目标/)
+  await assert.rejects(run(51,'run',{...input,names:lead}),/协作员工/)
   const team=await run(51,'run',input)
   assert.ok(evidence.receipt('51/run',goal,await team.execute(signal)))
 })

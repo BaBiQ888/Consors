@@ -51,6 +51,23 @@ test('M101 根据本次授权与待确认状态缩小实际传给模型的函数
   assert.ok(!tools(initial).some(t=>t.name.startsWith('knowledge_')))
   assert.ok(tools(initial).some(t=>t.name==='business_catalog'))
   assert.ok(hasNext({canContinue:true,knowledgeCredential:false}))
+  for (const name of ['work_assign','team_plan','project_manage']) {
+    assert.ok(tools(initial).some(t=>t.name===name))
+    assert.ok(!tools({canContinue:true}).some(t=>t.name===name))
+    const fix={...initial,observations:[{tool:'business_execute/39/run',status:'error'}]}
+    assert.ok(!tools(fix).some(t=>t.name===name))
+    assert.ok(tools(fix).some(t=>t.name==='business_execute'))
+    assert.ok(!hasNext(fix))
+    assert.ok(tools({...initial,observations:[{tool:name,status:'error'}]}).some(t=>t.name===name))
+    assert.ok(tools({...initial,completed:['business_execute/39/draft']}).some(t=>t.name===name))
+  }
+  const repeated=tools({...initial,repeatedRead:'work_list'})
+  assert.ok(!repeated.some(t=>t.name==='work_list'))
+  assert.ok(repeated.some(t=>t.name==='organization_list'))
+  assert.ok(tools({...initial,repeatedRead:'business_execute/43/status'}).some(t=>t.name==='business_execute'))
+  assert.ok(!tools({canContinue:true}).some(t=>t.name==='business_execute'))
+  assert.deepEqual(tools({canContinue:true}).map(t=>t.name).sort(),['clarify','finish'])
+  assert.ok(tools({canContinue:true,unresolved:1}).some(t=>t.name==='business_execute'))
   const finish = tools({canContinue:true}).find(t=>t.name==='finish')
   assert.deepEqual(finish.parameters.properties.next.enum,['done','continue'])
   assert.ok(!finish.parameters.required.includes('next'))
@@ -195,4 +212,22 @@ test('M33 Gemini 参数列表保持原文本，重复、非文本和多余字段
     [{...field,key:'__proto__'}],[{...field,key:''}],[{...field,value:' '}], [null]]) {
     assert.throws(()=>normalize(invalid))
   }
+})
+
+test('M110 仅在隔离环境选择同一官方 Gemini 连接的模型，不改动本机配置或回退',async()=>{
+  const {liveConnections}=await import('./online-requests.mjs')
+  const route=Object.freeze({alias:'测试连接',protocol:'gemini',model:'gemini-test',
+    baseURL:'https://generativelanguage.googleapis.com/v1beta',prices:[1,2]})
+  const other={...route,alias:'其他连接',baseURL:'https://example.invalid/v1beta'}
+  const entries=Object.freeze([other,route])
+  assert.equal(liveConnections(entries),entries)
+  assert.deepEqual(liveConnections(entries,route.alias),[route])
+  const [changed]=liveConnections(entries,route.alias,'gemini-alternative')
+  assert.deepEqual(changed,{...route,model:'gemini-alternative',prices:null})
+  assert.equal(route.model,'gemini-test')
+  for (const alias of [undefined,'','不存在',other.alias])
+    assert.throws(()=>liveConnections(entries,alias,'gemini-alternative'))
+  for (const model of ['','gemini-x?key=a','gemini-a/b','other','gemini-a:generateContent'])
+    assert.throws(()=>liveConnections(entries,route.alias,model))
+  assert.throws(()=>liveConnections([route,route],route.alias,'gemini-alternative'))
 })

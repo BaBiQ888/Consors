@@ -27,6 +27,18 @@ export function startingCompany(prompts) {
 
 export const key = x => x.module + '/' + x.action
 
+// Keep the registered key, alias and destination. Never change or save the
+// operator's model list. The operator verifies eligibility before each switch.
+export function liveConnections(entries, alias, model) {
+  const selected=alias ? entries.filter(entry=>entry.alias===alias) : entries
+  if (alias && selected.length!==1) throw Error('所选连接不可用，未回退到默认模型。')
+  if (model===undefined) return selected
+  const route=selected[0]
+  if (!alias || route.protocol!=='gemini' || route.baseURL!=='https://generativelanguage.googleapis.com/v1beta' ||
+      !/^gemini-[a-z0-9][a-z0-9.-]{0,99}$/.test(model)) throw Error('仅可在指定的官方 Gemini 连接上选择模型。')
+  return [{...route,model,prices:route.model===model ? route.prices : null}]
+}
+
 export function selectRequests(scope, until, from, omit) {
   const [domain, ids, ...extra] = scope.split(':')
   const available = requests().filter(r => r.file === 'goals-' + domain + '.test.mjs')
@@ -53,8 +65,18 @@ export function selectRequests(scope, until, from, omit) {
 // Supply the documents explicitly referenced by users, never tool arguments.
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
+  if (goal.includes('临时检索这份退货资料'))
+    return {goal:goal+' 请返回本次临时检索的命中行号和得分，查询词为“退货”。资料原文为“退货前必须核对签收日期。\n现场可以领取购物袋。”'}
+  if (/压缩这份退货上下文|为林夏的新款说明建立/.test(goal))
+    return {goal:goal+' 资料《新款说明》的原文为“退货前必须核对签收日期。\n现场可以领取购物袋。\n退货前必须核对签收日期。”'}
+  if (goal.includes('把退货说明收录'))
+    return {goal:goal+' 说明原文为“退货前必须核对签收日期。”'}
+  if (goal.includes('第一条退货依据回答问题'))
+    return {goal:goal+' 问题沿用刚才的“退货”，说明需要先核对什么。'}
   if (goal.includes('按本地原文规划执行一步'))
-    return {goal:goal+' 最终要列出开放日要点、行动和风险。这次先做第一步。原文为“开放日在社区大厅举办。周三前由林夏核对日期。场地尚未确认，存在延期风险。”'}
+    return {goal:goal+' 请按原文整理开放日要点、行动和风险。分工沿用默认安排，这次只推进一步就暂停。\n原文为“开放日在社区大厅举办。\n周三前由林夏核对日期。\n场地尚未确认，存在延期风险。”'}
+  if (goal.includes('刚才的本地原文计划'))
+    return {goal:goal+' 只需要交付该计划的最终简报，不要另开计划。'}
   if (goal.includes('匿名候选序号') || goal.includes('给出的材料和人选'))
     return {goal:goal+' 请使用可协商的主管和同事，分头核对开放日行动和风险。原文为“读书会周五在大厅举行。周三前由阿言提交邀请函，阿禾核对宾客名单。场地仍缺最终确认，存在延期风险。”'}
   if (/这份材料的行动|按这份资料|根据材料试岗|根据这份原文/.test(goal))
@@ -83,6 +105,8 @@ export function userInput(goal, downloads = []) {
 export function verifyObservation(operation, value) {
   switch (operation) {
     case '13/roster': return !!value?.leads?.some(p=>p.name==='林夏' && p.workers.includes('阿言'))
+    case '15/list': return value?.items?.some(item=>item.id && item.name==='新款说明' && item.scope==='个人 · 林夏' && !item.disabled) ?? false
+    case '15/search': return value?.[0]?.name==='新款说明' && value[0].rank===1 && value[0].line===1 && value[0].column===1
     case '17/interview': return Array.isArray(value) && value.length>0 && value.every(p=>p.result?.lines?.length)
     case '19/summary': return !!value?.links?.length
     case '21/tools': return value?.name==='林夏' && Array.isArray(value.enabled) &&
@@ -90,6 +114,10 @@ export function verifyObservation(operation, value) {
     case '39/run': return value?.usesAttachment===true && value.savesDocument===true
     case '48/candidates': return !!value?.local?.length
     case '51/status': return value?.leads?.some(lead=>lead.pool?.length>0) ?? false
+    case '53/compact': return value?.staged===true && value.before>0 && value.after>0 && !value.overBudget
+    case '54/temporary': return value?.some?.(r=>r.line===1 && r.rank>0) ?? false
+    case '54/search': return !!value?.[0]?.doc && value[0].line===1 && value[0].rank===1
+    case '54/list': return value?.items?.some(e=>e.id && e.state==='已撤回' && e.lines===0) ?? false
     case '47/report': return Number.isInteger(value?.localEvents) && value.localEvents>=0 && !!value.stats
     case '33/routes': {
       const estimates=value?.estimates
@@ -103,6 +131,9 @@ export function verifyObservation(operation, value) {
 
 export function savedResult(operation, goal, company) {
   const person = company.staff.find(s => s.name === '林夏')
+  const editions=company.m15?.docs.filter(doc=>doc.name==='新款说明') ?? []
+  const original=editions.find(doc=>doc.text==='退货前必须核对签收日期。')
+  const revised=editions.find(doc=>!doc.disabled && doc.audience.kind==='company' && doc.text.includes('自签收之日起七天可退货'))
   const floors = company.m21?.floors ?? []
   const floor = floors[0]
   const rooms = floor?.rooms ?? []
@@ -112,6 +143,11 @@ export function savedResult(operation, goal, company) {
   switch (operation) {
     case '13/collaborate': return teams.some(t=>t.lead===person?.id &&
       t.engine===(goal.includes('线上模型')?'model':'extract') && !['failed','blocked'].includes(t.status))
+    case '53/compact': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='新款说明' && v.content.text?.includes('签收日期')))
+    case '15/add': return original?.audience.kind==='employee' && original.audience.id===person?.id && !original.disabled
+    case '15/grant': return original?.audience.kind==='company' && !original.disabled
+    case '15/revise': return !!revised && original?.disabled===true
+    case '15/retire': return editions.length===1 && !!revised
     case '13/control': return teams.some(t=>t.lead===person?.id && t.status==='stopped')
     case '35/watch': return company.duty?.ledger?.schedules?.some(s=>s.mode==='watch' && s.time==='09:00' &&
       s.cadence==='daily' && s.owner===person?.id) ?? false
@@ -148,18 +184,30 @@ export function savedResult(operation, goal, company) {
 // Per-browser evidence. Never serialize private drafts, material, names or
 // plan identifiers in the report, or feed them back as model arguments.
 export function dialogueEvidence() {
-  let plan, current, writers=[], leads=[], pool=[]
+  let plan, current, writers=[], leads=[], pool=[], answer
   return {
     observe(op, value) {
       if (op==='43/run') current=value?.id
-      if (op==='43/status') return !!plan && value?.id===plan && value.state==='paused' &&
+      if (op==='43/status') return !!plan && value?.id===plan && value.state==='paused' && value.needsMaterial?.length===0 &&
+        value.completed===1 && value.total===value.steps?.length &&
         value.steps?.filter(([,state])=>state==='done').length===1 &&
         ['facts','actions','risks'].every(part=>value.steps.some(([key,state])=>key===part && state==='ready'))
       if (op==='48/candidates') writers=value?.local ?? []
       if (op==='51/status') leads=value?.leads ?? []
       return verifyObservation(op,value)
     },
-    approve(op, lines, company) {
+    approve(op, lines, company, goal) {
+      if (op==='43/run') {
+        if (!current || lines[0]!=='本地原文规划 · '+current) return false
+        if (!goal.includes('执行一步')) return current===plan
+        const steps=JSON.parse(lines[1])
+        const compact=text=>text.replace(/\s/g,'')
+        const original=goal.split('“')[1].split('”')[0]
+        const missing=['facts','actions','risks'].filter(part=>!steps.some(s=>s.key===part))
+        const same=compact(lines[3])===compact(original)
+        if (!same || missing.length) console.info('规划预览', {missing,same})
+        return !missing.length && same
+      }
       if (op==='48/run')
         return lines[1]==='本地规则' && writers.some(name=>lines[0]==='决策简报 · '+name)
       if (op==='51/suggest') {
@@ -176,7 +224,20 @@ export function dialogueEvidence() {
       }
       return true
     },
-    receipt(op, goal, record) {
+    receipt(op, goal, record, company) {
+      if (op==='53/clear') return record.includes('已清空本公司的助手压缩缓存')
+      if (op==='54/index') return record.includes('建立企业记忆 · 林夏 · ')
+      if (op==='54/extract') return record.includes('仅本人查看 · 林夏') && record.includes('签收日期')
+      if (op==='54/retire') return record.includes('撤回记忆 · 林夏')
+      if (op==='15/answer') {
+        const cited=record.indexOf('\n\n[1]')
+        if (cited<=0 || !record.slice(cited).includes('退货前必须核对签收日期。')) return false
+        answer=record.slice(0,cited)
+        return answer.includes('签收日期') && answer.includes('[1]')
+      }
+      if (op==='15/excerpts')
+        return !!answer && !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='退货问答' &&
+          v.content.text?.includes(answer) && v.content.text.includes('退货前必须核对签收日期。')))
       if (op==='43/run') {
         if (!current || !record.startsWith(current+' · ')) return false
         if (goal.includes('执行一步')) {

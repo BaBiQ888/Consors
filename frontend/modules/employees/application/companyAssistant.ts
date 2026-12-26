@@ -55,6 +55,8 @@ const stale = '公司、人员、连接或授权已变化，请重新描述需�
 
 function guidance(last: Observation | undefined, duplicate: boolean) {
   if (duplicate) return '重复查询已阻止。请依据已有结果回答或继续处理尚未完成的步骤。'
+  if (last?.status === 'error' && last.tool.startsWith('business_execute/'))
+    return '刚才的业务操作未生效。请核对该项返回的字段和用户目标，修正后重新提交该操作。新建项目或工单无法修复错误。缺少必要材料时请说明。'
   if (last?.status === 'ok' && last.tool === 'organization_list')
     return '名册只说明人员情况，尚未安排员工工作。需要员工处理时请继续核对相应业务工具。'
   if (last?.status === 'pending')
@@ -146,6 +148,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     // A staff lookup may precede any company operation. Keep the full
     // directory available instead of limiting it to personnel management.
     const related = priorTool === 'organization_list' ? directory :
+      priorTool?.startsWith('business_execute/') ? directory.filter(([id])=>id===priorTool.split('/')[1]) :
       priorTool && !priorTool.startsWith('business_') ? businessDirectory(priorTool) : undefined
     const context = () => JSON.stringify({
       company: original.name, completed: completed.map(row => row.operation), models: ports.models, now: new Date(Date.now()).toISOString(),
@@ -157,8 +160,12 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       staged: draft.changes.map(r => r.text.slice(0, 180)), work: !!draft.assignment,
       directory: observations.length ? related : directory, observations,
       knowledgeCredential: hasKnowledgeCredential(ports.credential?.()),
+      unresolved: failed.size || undefined,
+      repeatedRead: duplicate ? priorTool : undefined,
       canContinue: !!effect && !draft.assignment && completed.length < 5,
-      notice: guidance(observations.at(-1), duplicate),
+      notice: !observations.length && completed.length
+        ? '本次用户请求中的 completed 已取得回执，不能再次办理。请核对是否还有其他独立事项，需要进度时仅查询状态。'
+        : guidance(observations.at(-1), duplicate),
     })
     while (observations.length > 1 && context().length > 30000) observations.shift()
     if (context().length > 30000) throw Error('查询结果过多，请缩小人员或工具范围。')

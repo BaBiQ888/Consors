@@ -45,6 +45,7 @@ function answerBody(ctx: BusinessContext, selection: string) {
 
 export const library: BusinessModule = {
   id: 15, name: '企业知识库',
+  scope: '本机知识。查标题、编号、读者和停用版本用 list，可按 keyword 筛选。按员工查原文位置用 search，需 owner 和 query。授权用 grant，必填从 list 获取的 id 和授权范围 scope（company、department 或 employee）。修订先查编号。回答和摘引用同一员工、原查询词及命中序号',
   actions: {
     list: action('查浏览器本机知识目录与授权，keyword 按标题筛选。服务端知识使用 knowledge_list。', 'keyword? offset?', ({ c }, a) =>
       page((c.m15?.docs ?? []).filter(r => !a.keyword || r.name.includes(a.keyword))
@@ -85,9 +86,9 @@ export const library: BusinessModule = {
       reviseAccess(c, row.id, a.mode)
       return change(draft, (a.mode === 'disable' ? '停用' : '永久移除') + '本机知识 · ' + row.name, [row.id])
     }),
-    search: action('按员工查本机知识，返回原文位置。', 'owner query', ({ c }, a) =>
+    search: action('按员工名 owner 和原文关键词 query 查本机知识，返回命中位置和序号。标题及读者权限用 list。', 'owner query', ({ c }, a) =>
       ({ observation: positions(retrieve(c, byName(c, a.owner).id, a.query).hits) })),
-    excerpts: action('核对引用，ranks 从1起，逗号分隔。提供 title 可转交全公司摘录为独立文档，可带 answer=yes 收录同一问答。','owner query ranks title? answer?', (ctx, a) => {
+    excerpts: action('核对引用，ranks 从1起，逗号分隔。提供 title 可转交全公司摘录为独立文档。连同问答存档须填 answer=yes，复用作答时相同的员工、原查询词和引用序号。','owner query ranks title? answer?', (ctx, a) => {
       if (a.answer && (!a.title || a.answer !== 'yes')) throw Error('收录答复需提供文档标题和 answer=yes。')
       const owner = byName(ctx.c, a.owner).id
       const r = retrieve(ctx.c, owner, a.query)
