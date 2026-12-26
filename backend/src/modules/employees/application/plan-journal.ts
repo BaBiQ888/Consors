@@ -1,8 +1,7 @@
 import type { HistoryEntry, Plan, WorkTask } from '../domain/types.ts'
 import type { TaskTree } from '../domain/communication.ts'
 import { planWork, planState } from './plan-work.ts'
-import { planChildId, replyText } from './messages.ts'
-import { ended } from '../domain/turns.ts'
+import { validBatchLinks } from './batch-journal.ts'
 
 const planned = (t: WorkTask) =>
   t.history.some((e) => e.type === 'plan' || (e.name === planWork && e.type === 'sent'))
@@ -43,8 +42,7 @@ function sameAssignment(root: WorkTask, child: WorkTask, sent: HistoryEntry) {
   )
 }
 
-// Snapshots contain nested records, not relational rows. Check both directions
-// of the link, including superseded versions. A stopped tree may lack replies.
+// Check both directions of every link, including superseded versions.
 export function validPlans(state: TaskTree, superseded?: Set<string>) {
   const roots: WorkTask[] = []
   const branches = new Map<string, WorkTask>()
@@ -64,37 +62,12 @@ export function validPlans(state: TaskTree, superseded?: Set<string>) {
       root.history.findLast((e) => e.type === 'sent')?.name === planWork
     )
       return false
-    const pending = new Map<string, WorkTask>()
-    for (const e of root.history) {
-      if (e.name !== planWork || (e.type !== 'sent' && e.type !== 'reply')) continue
-      if (!e.part || !e.call || !e.peer) return false
-      if (e.type === 'sent') {
-        const id = planChildId(state, root, e.call, e.peer)
-        const child = branches.get(id)
-        if (!child || !sameAssignment(root, child, e)) return false
-        // Compare per part. An unchanged first-version assignment may
-        // still be current after another part has been reassigned.
-        if (plan.parts.get(e.part)?.sent !== e) superseded?.add(id)
-        branches.delete(id)
-        // planState already matched each reply to its version, peer and call.
-        pending.set(e.part, child)
-      } else {
-        const child = pending.get(e.part)
-        const active = e.outcome !== 'withheld'
-        if (
-          !child ||
-          !ended(child) ||
-          (active && e.outcome !== child.phase) ||
-          e.text !== replyText(child, active)
-        )
-          return false
-        pending.delete(e.part)
-      }
-    }
-    for (const child of pending.values()) {
-      if (root.phase === 'stopped' ? !['stopped', 'uncertain'].includes(child.phase) : ended(child))
-        return false
-    }
+    const linked = validBatchLinks(state, root, plan, branches, {
+      protocol: (e) => e.name === planWork && (e.type === 'sent' || e.type === 'reply'),
+      requirePeer: true,
+      matches: (sent, child) => sameAssignment(root, child, sent),
+    }, superseded)
+    if (!linked) return false
   }
   return branches.size === 0
 }

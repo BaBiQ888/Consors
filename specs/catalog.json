@@ -2977,7 +2977,8 @@
         "frontend/modules/employees/views/InvitationProgress.tsx",
         "backend/src/modules/employees/adapters/work-status.ts",
         "backend/src/modules/employees/domain/work-status.ts",
-        "backend/src/modules/employees/adapters/review-sources.ts"
+        "backend/src/modules/employees/adapters/review-sources.ts",
+        "backend/src/modules/employees/application/batch-journal.ts"
       ],
       "tests": [
         "tests/invitation-discovery.test.mjs",

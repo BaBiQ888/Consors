@@ -45,3 +45,7 @@
 ## 本机复验
 
 邀请已发、同事决策中断后，父单保持等待，已有子单标为未决。恢复不增派同事。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+## 分工与邀请共用链接核对
+
+分工 `plan_work`（M74）和邀请 `invite_work` 各有一套版本化批次日志，启动恢复和每次提交都会重建根单与子单之间的双向链接。两边原先各写一遍"逐条核对发出与回信、消费已匹配的子单、记录被替换的分项、检查停止后未回信的子单"，以及分项名、正文和回信结果的格式校验。现在这些由[批次日志公共规则](../../backend/src/modules/employees/application/batch-journal.ts)提供，两种协议只各自传入子单比对方式；邀请另外核对接受、拒绝、异议的决定和时间先后。各自的状态机（版本推进、改派、异议处理）没有合并，判定条件逐条保持原样，已存快照的恢复结果不变。复验：`invitation-journal`、`invitation-protocol`、`negotiation-protocol`、`negotiation-runtime`、`negotiation-planner`、`dissent-protocol`、`dissent-runtime`、`invitation-runtime`、`invitation-discovery`、`invitation-desk`、`invitation-planner`、`negotiation-desk`、`dissent-desk`、`dissent-planner`、`entry-team`、`employee-postgres`、`work-payloads`、`wake-replay`、`parallel-messages` 各自单独运行。

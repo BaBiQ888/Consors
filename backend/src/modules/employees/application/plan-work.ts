@@ -1,14 +1,15 @@
 import type { DecisionTask, Plan, PlanPart, ToolDefinition, ToolSchema } from '../domain/types.ts'
 import type { MessageRequest } from '../domain/communication.ts'
-import { check, exact, id, text } from '../domain/schema.ts'
+import { check, exact, id } from '../domain/schema.ts'
+import { journalText, journalTitle, replyOutcomes } from './batch-journal.ts'
 
 export const planWork = 'plan_work'
 const maxParts = 4
 const lastVersion = 3
 const minimum = (base: number) => (base === 0 ? 2 : 1)
-const field = (s: unknown, n: number): s is string => text(s, n) && !s.includes('\ufffd')
-const title = (s: unknown): s is string => field(s, 48) && s === s.trim() && !/[\r\n\u0085\u2028\u2029]/u.test(s)
-const outcomes = new Set(['done', 'help', 'stopped', 'withheld'])
+const field = journalText
+const title = journalTitle
+const outcomes = replyOutcomes
 
 const canPlan = (task: DecisionTask) =>
   !task.parent &&

@@ -1,8 +1,8 @@
 import type { DecisionTask, HistoryEntry, Plan, PlanPart, WorkTask } from '../domain/types.ts'
 import type { TaskTree } from '../domain/communication.ts'
-import { exact, id, text } from '../domain/schema.ts'
-import { ended } from '../domain/turns.ts'
-import { childId, invitationGoal, replyText } from './message-links.ts'
+import { exact, id } from '../domain/schema.ts'
+import { invitationGoal } from './message-links.ts'
+import { journalText, journalTitle, replyOutcomes, validBatchLinks } from './batch-journal.ts'
 
 export const inviteTTL = 120000
 const invite = 'invite_work'
@@ -14,10 +14,10 @@ const receivedFields = [...link, 'expires']
 const answerFields = [...link, 'decision']
 const replyFields = [...link, 'outcome']
 const decidedFields = [...replyFields, 'decision']
-const outcomes = new Set(['done', 'help', 'stopped', 'withheld'])
+const outcomes = replyOutcomes
 const decisions = new Set(['accept', 'decline', 'counter', 'expired'])
 const time = (at: unknown): at is number => typeof at === 'number' && Number.isSafeInteger(at) && at >= 0
-const valid = (value: unknown, length: number): value is string => text(value, length) && !value.includes('\ufffd')
+const valid = journalText
 export const validArgument = (s: unknown): s is string =>
   valid(s, 400) && !/[\r\n\u0085\u2028\u2029]/u.test(s)
 function validObjection(value: unknown) {
@@ -34,7 +34,7 @@ export function settledPart(p: PlanPart) {
     (p.resolution?.decision === 'adopt' || p.resolution?.decision === 'overrule'))
 }
 
-const title = (s: unknown): s is string => valid(s, 48) && s === s.trim() && !/[\r\n\u0085\u2028\u2029]/u.test(s)
+const title = journalTitle
 const sentOrReply = (e: HistoryEntry) => e.name === invite && (e.type === 'sent' || e.type === 'reply')
 
 // Each sender owns its own version sequence, including a colleague who has
@@ -276,40 +276,20 @@ function validSender(state: TaskTree, task: WorkTask, branches: Map<string, Work
   const last = task.history.findLast((e) => e.type === 'sent')
   if (!current.complete && !['waiting', 'stopped'].includes(task.phase)) return false
   if (current.complete && task.phase === 'waiting' && last?.name === invite) return false
-  const pending = new Map<string, WorkTask>()
-  for (const e of task.history) {
-    if (!sentOrReply(e)) continue
-    if (!e.part || !e.call) return false
-    if (e.type === 'sent') {
-      const key = childId(state, task, e.call, e.peer)
-      const child = branches.get(key)
-      if (!child || !matches(e, task, child)) return false
-      if (current.parts.get(e.part)?.sent !== e) superseded?.add(key)
-      pending.set(e.part, child)
-      branches.delete(key)
-    } else {
-      const child = pending.get(e.part)
-      const active = e.outcome !== 'withheld'
-      const answer = child?.history.find((event) => event.type === 'answer')
-      const objection = child?.history.find((event) => event.type === 'objection')
-      if (
-        !child ||
-        !ended(child) ||
-        (active && e.outcome !== child.phase) ||
-        e.decision !== (active ? objection ? 'object' : answer?.decision : undefined) ||
-        (objection && e.at < objection.at) ||
-        (answer && e.at < answer.at) ||
-        e.text !== replyText(child, active)
+  return validBatchLinks(state, task, current, branches, {
+    protocol: sentOrReply,
+    requirePeer: false,
+    matches: (sent, child) => matches(sent, task, child),
+    replyMatches(e, child, active) {
+      const answer = child.history.find((event) => event.type === 'answer')
+      const objection = child.history.find((event) => event.type === 'objection')
+      return (
+        e.decision === (active ? objection ? 'object' : answer?.decision : undefined) &&
+        !(objection && e.at < objection.at) &&
+        !(answer && e.at < answer.at)
       )
-        return false
-      pending.delete(e.part)
-    }
-  }
-  for (const child of pending.values()) {
-    if (task.phase === 'stopped' ? !['stopped', 'uncertain'].includes(child.phase) : ended(child))
-      return false
-  }
-  return true
+    },
+  }, superseded)
 }
 
 // Rebuild forward and reverse links on commit and restart. Only a stopped
