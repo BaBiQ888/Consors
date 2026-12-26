@@ -7,7 +7,8 @@ import { topicSource } from '../../collaboration/application/entryNotes'
 import { callHarness } from '../../platform/application/workspace'
 import { remaining } from '../../platform/application/duty'
 import { pluginSelectionIssue } from '../../tools/application/plugins'
-import { automaticPairs, imported69, marker68, phases68, type Job68, type Session68 } from '../hooks/harnessClient'
+import { acceptedOrder, automaticPairs, imported69, marker68, phases68, type Job68, type Session68 } from '../hooks/harnessClient'
+import { orderInputIssue } from '../../../../shared/contracts/work-order'
 import { clearPending, entryRoster, pendingId, rememberPending, type EntryOrder } from '../hooks/entryConsent'
 import { entryDigest, readEntry, updateEntry } from '../hooks/entryClient'
 import { readWait, sendEvidence, validEvidence } from '../hooks/entryFeedback'
@@ -221,7 +222,9 @@ export async function orderFor(c: Company, work: Assignment, signal: AbortSignal
   grants.push(...sandboxGrants(owner, sandbox))
   const issue = pluginSelectionIssue(grants)
   if (issue) throw Error(issue)
-  if (employees.length !== ids.length || routes.some(r => !r.alias) || grants.length > 16 ||
+  const inputIssue = orderInputIssue({ goal, source, grants: grants.length })
+  if (inputIssue) throw Error(inputIssue)
+  if (employees.length !== ids.length || routes.some(r => !r.alias) ||
     !remaining(c, scheduled ?? entryBudgetTarget(origin))) throw Error('请核对员工授权、模型或额度。')
   const id = scheduled ?? uid()
   const order: EntryOrder = {
@@ -246,10 +249,8 @@ export async function dispatchCompanyWork(c: Company, work: Assignment, signal: 
   if (!current() || (work.expires && work.expires <= Date.now())) throw Error('派工授权已变化或过期。')
   localStorage.setItem(marker68(c.id), '1')
   rememberPending(scope, order.id)
-  const ack = await callHarness(c.id, { ...order, ...action }, signal)
-  if (ack?.accepted !== true || ack.id !== order.id ||
-      (follow && (follow.feedback ? ack.reworkOf : ack.continuedFrom) !== follow.id))
-    throw Error('接单回执不匹配，请先核对。')
+  const command = { ...order, ...action }
+  acceptedOrder(command, await callHarness(c.id, command, signal))
   clearPending(scope, order.id)
   return order.id
 }

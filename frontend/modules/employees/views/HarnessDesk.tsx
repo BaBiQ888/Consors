@@ -61,6 +61,7 @@ import {
   type ReworkDraft,
   type Session68,
 } from '../hooks/harnessClient'
+import { orderInputIssue, orderLimits } from '../../../../shared/contracts/work-order'
 
 const tabs = ['员工会话', '工具授权', '同事协作', '自主派工', '员工后台']
 const teamLimit = 8
@@ -725,10 +726,9 @@ export function HarnessDesk({
     if (employees.length !== team.length) return '参与人已变化，请重新选择。'
     if (followUp && previous?.engine === 'local') return '历史本地任务不能转为模型工作单。'
     if (aliases.some((r) => !r.alias)) return '参与人中有员工未开启模型写稿，或模型不可用。'
-    if (!goal.trim() || goal.length > 1200) return '请填写 1 至 1,200 字的目标。'
-    if (source.length > 12000) return '每单资料上限为 12,000 字。'
+    const inputIssue = orderInputIssue({ goal, source, grants: grants.length })
+    if (inputIssue) return inputIssue
     if (!remaining(c)) return '公司模型额度不足，请先到秘书简报设置预算。'
-    if (grants.length > 16) return '每单最多选择 16 项工具。'
     return memoryIndex.issue || followUpError || pluginSelectionIssue(grants)
   }
   const issue = validateOrder()
@@ -1206,7 +1206,7 @@ export function HarnessDesk({
             aria-label="工作目标"
             readOnly={!!followUp}
             disabled={busy}
-            maxLength={1200}
+            maxLength={orderLimits.goal}
             value={goal}
             onChange={(e) => {
               setGoal(e.target.value)
@@ -1223,7 +1223,7 @@ export function HarnessDesk({
             rows={4}
             aria-label="授权资料"
             disabled={busy}
-            maxLength={12000}
+            maxLength={orderLimits.source}
             value={source}
             onChange={(e) => {
               setSource(e.target.value)

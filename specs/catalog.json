@@ -2906,7 +2906,9 @@
         "frontend/app/workbench/ModuleMenu.tsx",
         "frontend/modules/employees/application/deliveryTitle.ts",
         "frontend/modules/employees/views/DeliveryReader.tsx",
-        "frontend/modules/employees/views/EntryActions.tsx"
+        "frontend/modules/employees/views/EntryActions.tsx",
+        "shared/contracts/work-order.ts",
+        "frontend/modules/employees/hooks/harnessClient.ts"
       ],
       "tests": [
         "tests/entry-consent.test.mjs",

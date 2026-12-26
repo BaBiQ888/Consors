@@ -66,3 +66,7 @@ SQLite 与 PostgreSQL 复用 `schedules` 主键、到期索引和 `watch_checks`
 ## 本机复验
 
 周期计划已入库且模型回执未到时，切换后仍能根据原入口定位工单，不重复登记计划。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+## 组单预检与接单回执只保留一份
+
+员工后台、原入口授权页和公司助手各自校验工单的目标、资料和工具数量，非法字符只在原入口授权页检查，上限数字和提示语也各写一份；原入口与公司助手还各写了一遍接单回执核对。现目标 1,200 字、资料 12,000 字、工具 16 项和非法字符规则由[工单契约](../../shared/contracts/work-order.ts)的 `orderLimits`、`unsafeText`、`orderInputIssue` 提供，后端准入也读取同一组常量。三处页面提示一致，员工后台和公司助手也会在发出前拦下含控制字符或方向覆盖字符的文本，不必等服务端拒绝。接单回执由 [harnessClient](../../frontend/modules/employees/hooks/harnessClient.ts) 的 `acceptedOrder` 核对：续办和返工沿用员工后台的 `receiptFor`，新单核对接单编号。员工后台提交新单时服务端返回看板而非回执，因此仍按原方式处理。复验：`work-order-contract`（新增）、`entry-consent`、`company-assistant`、`company-operations`、`entry-goals`、`entry-schedule`、`entry-feedback-ui`、`continuation-desk`、`delivery-review` 各自单独运行。

@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/domain/employees/operations'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { active68 } from '../hooks/harnessClient'
+import { orderLimits } from '../../../../shared/contracts/work-order'
 import { supportsEntries } from '../hooks/entryClient'
 import { EntryConsent, type EntryOrder } from './EntryConsent'
 import { EntryArchive } from './EntryArchive'
@@ -121,7 +122,7 @@ function NewSchedule({
         <textarea
           aria-label="自主计划目标"
           rows={2}
-          maxLength={1200}
+          maxLength={orderLimits.goal}
           value={goal}
           disabled={busy || review}
           onChange={(e) => aim(e.target.value)}
@@ -132,7 +133,7 @@ function NewSchedule({
         <textarea
           aria-label="自主计划资料"
           rows={4}
-          maxLength={12000}
+          maxLength={orderLimits.source}
           value={material}
           disabled={busy || review}
           onChange={(e) => write(e.target.value)}

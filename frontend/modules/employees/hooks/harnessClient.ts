@@ -326,6 +326,14 @@ export function receiptFor(command: Record<string, unknown>) {
   }
 }
 
+// Entry pages and the company assistant receive an acceptance receipt for a
+// new order, not a board. Follow-ups use the same checks as the desk.
+export function acceptedOrder(command: Record<string, unknown>, receipt: Record<string, unknown> | null) {
+  const check = receiptFor(command)
+  if (check) return check(receipt)
+  if (receipt?.accepted !== true || receipt.id !== command.id) throw Error('无法核对接单回执。')
+}
+
 export const canContinue = (root: Job68, tasks: Job68[]) => !continuationBlocker(root, tasks)
 
 export function continuationIssue(previous: Job68 | undefined, tasks: Job68[], source: string) {

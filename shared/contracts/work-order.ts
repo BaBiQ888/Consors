@@ -1,3 +1,16 @@
+// Admission limits for one autonomous work order. The browser checks them
+// before asking for consent; the server checks them again on admission.
+export const orderLimits = Object.freeze({ goal: 1200, source: 12000, grants: 16 })
+// Control, bidirectional override and lone surrogate characters are rejected
+// in any text an order carries.
+export const unsafeText = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
+export function orderInputIssue({ goal, source, grants }: { goal: string; source: string; grants: number }) {
+  if (!goal.trim() || goal.length > orderLimits.goal || unsafeText.test(goal)) return '请填写 1 至 1,200 字的目标。'
+  if (source.length > orderLimits.source || unsafeText.test(source)) return '请核对资料，限 12,000 字。'
+  if (grants > orderLimits.grants) return '每单最多选择 16 项工具。'
+  return ''
+}
+
 interface AutonomyProfile {
   model?: string | null
   autonomous?: boolean

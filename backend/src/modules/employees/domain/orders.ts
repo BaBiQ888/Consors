@@ -3,6 +3,7 @@ import { check, code, text } from './validation.ts'
 import { hash as digest, sessionOf, ended, enabled, maxWorkTurns } from './turns.ts'
 import { entryBudgetTarget, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
 import { isMemoryToken } from '../../../../../shared/contracts/memory.ts'
+import { orderLimits } from '../../../../../shared/contracts/work-order.ts'
 import { exact, object } from './schema.ts'
 import { linkDelivery, priorDelivery, reworkFields } from './delivery-review.ts'
 import { sameSource, priorHelp, type WorkRequest } from './continuation.ts'
@@ -66,8 +67,8 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
   const { id, owner, engine, limit, goal, source, grants, employees, routes, preferences } = d
   check(d.approved === true && code(id) && code(owner) && (engine === 'local' || engine === 'model'))
   check(
-    text(goal, 1200) &&
-      text(source, 12000, engine === 'model') &&
+    text(goal, orderLimits.goal) &&
+      text(source, orderLimits.source, engine === 'model') &&
       typeof limit === 'number' && Number.isSafeInteger(limit) &&
       limit >= 1 &&
       limit <= maxWorkTurns,
@@ -164,7 +165,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
     )
   policy.validateGrants(grants, members)
   check(
-    grants.every((g) => g.owners.length > 0) && grants.length <= 16,
+    grants.every((g) => g.owners.length > 0) && grants.length <= orderLimits.grants,
     '每单最多选择 16 项能力，请为每项指定员工。',
   )
   check(engine === 'model' || !grants.length, '本地演练只使用内置工具。')

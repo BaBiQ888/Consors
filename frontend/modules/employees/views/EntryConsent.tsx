@@ -8,7 +8,8 @@ import { autonomousTurnLimit } from '../application/executionPolicy'
 import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
-import { automaticPairs, marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
+import { acceptedOrder, automaticPairs, marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
+import { orderInputIssue, unsafeText } from '../../../../shared/contracts/work-order'
 import { useMemoryIndex } from '../hooks/useMemoryIndex'
 import type { ExperienceGrant } from '../hooks/useExperience'
 import { ExperienceChoice } from './ExperienceDesk'
@@ -41,7 +42,6 @@ type Props = {
   onSubmitted: (id: string, reconciled?: boolean) => void
   schedule?: { summary: string; submit: (order: EntryOrder) => Promise<void> }
 }
-const invalid = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
 
 // An order is local to one source revision. Only its opaque pending id may
 // survive a change of view. Never carry roster, tools or text to a new origin.
@@ -168,7 +168,7 @@ function Consent(props: Props & { scope: string }) {
   const signature = JSON.stringify([order, schedule?.summary, action])
   function problem() {
     if (blocked) return blocked
-    if (follow?.deliveryVersion && (!feedback.trim() || invalid.test(feedback))) return '请填写返工反馈。'
+    if (follow?.deliveryVersion && (!feedback.trim() || unsafeText.test(feedback))) return '请填写返工反馈。'
     if (follow && !follow.deliveryVersion && !source.trim()) return '请填写补充后的完整资料。'
     if (memory.issue) return memory.issue
     if (!roster) return '请先核对员工配置和插件目录。'
@@ -177,10 +177,8 @@ function Consent(props: Props & { scope: string }) {
     if (!gateway()) return '请在本机服务配置模型并重启。'
     if (routes.some((r) => !r.alias)) return '请核对参与人的模型和自主接单权限。'
     if (!sessions) return error || '正在核对员工偏好…'
-    if (!goal.trim() || goal.length > 1200 || invalid.test(goal))
-      return '请填写 1 至 1,200 字的目标。'
-    if (source.length > 12000 || invalid.test(source)) return '请核对资料，限 12,000 字。'
-    if (grants.length > 16) return '每单最多选择 16 项工具。'
+    const inputIssue = orderInputIssue({ goal, source, grants: grants.length })
+    if (inputIssue) return inputIssue
     const dependencyIssue = pluginSelectionIssue(grants)
     if (dependencyIssue) return dependencyIssue
     // A new schedule already has a budget key before the server issues its version.
@@ -233,9 +231,8 @@ function Consent(props: Props & { scope: string }) {
       } else {
         rememberPending(scope, id)
         sent = true
-        const ack = await callHarness(c.id, { ...order, ...action }, AbortSignal.timeout(10000))
-        if (ack?.accepted !== true || ack.id !== id ||
-            (follow && (follow.deliveryVersion ? ack.reworkOf : ack.continuedFrom) !== follow.id)) throw Error('接单回执不匹配。')
+        const command = { ...order, ...action }
+        acceptedOrder(command, await callHarness(c.id, command, AbortSignal.timeout(10000)))
         clearPending(scope, id)
       }
       sent = false
