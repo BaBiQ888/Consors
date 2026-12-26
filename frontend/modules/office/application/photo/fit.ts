@@ -203,6 +203,7 @@ export function compose(
     ...face,
     width: 100 + clamp(((width - 100) * strength) / 100, 15),
   }
+  delete next.portrait
   if (matchHair) Object.assign(next, { hair, hairColor, fringe })
   if (!keepAccessories) Object.assign(next, { glasses: 'none', headwear: 'none', earrings: 'none' })
   const tuned: Sculpt = {}

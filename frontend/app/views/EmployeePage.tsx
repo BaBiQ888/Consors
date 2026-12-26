@@ -174,8 +174,12 @@ export function EmployeePage({
                   appearance={e.appearance}
                   cancel={() => design('')}
                   apply={(value) => {
-                    if (mutate((team) => changeAppearance(team, e.id, value), '员工形象已保存'))
-                      design('')
+                    const saved = mutate(
+                      (team) => changeAppearance(team, e.id, value),
+                      '员工形象已保存',
+                    )
+                    if (saved) design('')
+                    return saved
                   }}
                 />
               )}

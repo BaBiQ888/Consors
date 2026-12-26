@@ -26,7 +26,13 @@
 
 [照片生成](../../frontend/modules/office/views/PhotoPanel.tsx)在招聘、档案和换装入口复用编辑器，选图只生成局部草稿。对比对象是进入照片页时的形象。更换、取消和超时均使旧请求失效。采用并精调仅写一条撤销历史，直接保存沿用原员工命令和权限检查。表单仍由用户最后提交。确认前用 validAppearance 验证，存档格式沿用上一阶段，不包含照片、网格、文件名和推理状态。见[照片验收](../../docs/acceptance/office-photo.md)。
 
-[多角度草稿](../../frontend/modules/office/views/usePhotoFit.ts)按朝向留一张参考。单批顺序处理不超过五张，逐张捕获错误，批末一次发布有效项，超时、更换批次和退出时丢弃在途结果。无正脸、处理中和对比期间禁止采用或保存。只把可选 [contour](../../shared/domain/office/contour.ts) 随外观交给既有员工命令。七项整数限于 −100 至 100，细致五官为布尔值，拒绝额外字段。旧档省略 contour，所有值归零且不开细节时移除此项。见[兼容和回退](../../docs/acceptance/office-angles.md#兼容与回退)。
+[多角度草稿](../../frontend/modules/office/views/usePhotoFit.ts)按朝向留一张参考。单批顺序处理不超过五张，逐张捕获错误，批末一次发布有效项，超时、更换批次和退出时丢弃在途结果。无正脸、处理中和对比期间禁止采用或保存。将可选 [contour](../../shared/domain/office/contour.ts) 随外观交给既有员工命令。七项整数限于 −100 至 100，细致五官为布尔值，拒绝额外字段。旧档省略 contour，所有值归零且不开细节时移除此项。见[兼容和回退](../../docs/acceptance/office-angles.md#兼容与回退)。
+
+### 写实形象的本机存储
+
+[外观契约](../../shared/domain/office/appearance.ts)允许可选的 32 位小写十六进制随机引用。员工形象仅在本机工作区携带引用。[公司备份](../../shared/domain/office/snapshot.ts)在导出和恢复时去掉引用，包含离职员工。存档版本、参数和既有员工权限不变。旧浏览器或文件迁移后，找不到资源时仍能显示参数形象。
+
+[本机资源](../../frontend/modules/office/application/photo/surfaceStore.ts)以随机引用作 IndexedDB 库 consors-portraits 第 1 版中 surfaces 的唯一主键，无二级索引，按键单条读写。每份固定纹理和顶点约 748 KiB，配额由浏览器管理。编辑器以引用复用资源，撤销历史最多 64 步，删除历史时释放无引用的草稿。招聘与档案表单在最后提交前只保留内存草稿。先完成本机资源事务，再同步提交员工命令，若命令拒绝则回收新键，成功替换或切回参数形象后回收旧键。配额不足时保留草稿并提示。两种存储无法跨库原子提交，异常关页可能留下孤立记录。见[验收与清理](../../docs/acceptance/office-portrait.md)。
 
 ## 关键流程与设计取舍
 

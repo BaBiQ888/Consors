@@ -233,6 +233,7 @@ export function tailor(
         [s * 0.228, a.brows === 'tilt' ? 0.139 : 0.095, 0.402],
       ])
   feature = undefined
+  const framesStart = parts.length
   for (const s of [-1, 1]) {
     if (a.glasses === 'square') {
       const points: Point[] = [
@@ -254,6 +255,7 @@ export function tailor(
     }
   }
   if (a.glasses !== 'none') use(a.glasses === 'square' ? 'bridge' : 'round', '#303337')
+  const frames = parts.slice(framesStart)
   use('hair', a.hairColor)
   locks('back')
   if (a.hair === 'bun' || a.hair === 'pony') {
@@ -322,6 +324,7 @@ export function tailor(
       ball(a.hairColor, s * 0.25, 0.33, 0.322, 0.169, 0.336, 0.158, s * 0.84)
       ball(light, s * 0.29, 0.35, 0.36, 0.097, 0.275, 0.091, s * 0.85)
     }
+  const hatStart = parts.length
   if (a.headwear === 'bow') {
     use('bow', a.accent)
     use('knot', mix(a.accent, '#fff4bd', 0.29))
@@ -333,7 +336,23 @@ export function tailor(
     use('headset')
     use('shell', a.accent)
   }
+  const hat = parts.slice(hatStart)
   const head = finish('custom-head')
+  function accessories(eyeLevel: number) {
+    const pieces = [
+      ...frames.map((piece) =>
+        piece
+          .clone()
+          .scale(0.93, 0.86, 0.96)
+          .translate(0, eyeLevel + 0.034, 0),
+      ),
+      ...hat,
+    ]
+    if (!pieces.length) return
+    const extra = new T.Mesh(mergeGeometries(pieces), material)
+    extra.castShadow = extra.receiveShadow = true
+    return extra
+  }
   const sculpt = bindSculpt(head.geometry, regions, a.face, a.contour)
   sculpt(a.sculpt)
   use('neck', a.skin)
@@ -371,12 +390,12 @@ export function tailor(
   const body = finish('custom-body')
   const hem = body.geometry.getAttribute('position')
   for (let i = 0; i < hem.count; i++) if (hem.getY(i) < 0.704) hem.setY(i, 0.704)
-  if (a.bottom === 'pants') return { head, body, sculpt }
+  if (a.bottom === 'pants') return { head, accessories, body, sculpt }
   add(new T.CylinderGeometry(0.316, 0.424, 0.368, 36).translate(0, -0.184, 0), a.bottomColor)
   add(
     new T.CylinderGeometry(0.422, 0.426, 0.022, 36).translate(0, -0.351, 0),
     mix(a.bottomColor, '#ffdbbb', 0.19),
   )
   const skirt = finish('custom-skirt')
-  return { head, body, skirt, sculpt }
+  return { head, accessories, body, skirt, sculpt }
 }

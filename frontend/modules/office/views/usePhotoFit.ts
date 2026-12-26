@@ -25,6 +25,7 @@ export function usePhotoFit(base: Appearance) {
   const [selection, update] = useState<Selection>()
   const [strength, adjust] = useState(100)
   const [depth, scale] = useState(100)
+  const [realistic, realism] = useState(true)
   const [hair, match] = useState(true)
   const [accessories, keep] = useState(false)
   const [details, refine] = useState<boolean>()
@@ -42,6 +43,7 @@ export function usePhotoFit(base: Appearance) {
     update(open ? empty() : undefined)
     adjust(100)
     scale(100)
+    realism(true)
     match(true)
     keep(false)
     refine(undefined)
@@ -142,17 +144,34 @@ export function usePhotoFit(base: Appearance) {
   }
   const views = selection?.views
   const contour = useMemo(() => (views ? fuse(views) : undefined), [views])
+  const surface = views?.front?.angle === 'front' ? views.front.surface : undefined
   const refined = details ?? !!contour
   const draft = useMemo(() => {
     const front = views?.front
     if (front?.angle !== 'front') return
     const result = compose(base, front.result, strength, hair, accessories)
     const combined = withContour(result, frontOnly ? undefined : contour, depth, refined)
+    if (realistic && surface) combined.portrait = surface.id
     if (validAppearance(combined)) return combined
-  }, [views, base, strength, hair, accessories, refined, contour, depth, frontOnly])
+  }, [
+    realistic,
+    surface,
+    views,
+    base,
+    strength,
+    hair,
+    accessories,
+    refined,
+    contour,
+    depth,
+    frontOnly,
+  ])
   const blocked = !draft || !!selection?.progress || compare || frontOnly
   return {
     active: !!selection,
+    realistic,
+    realism,
+    surface,
     selection,
     reset,
     select,

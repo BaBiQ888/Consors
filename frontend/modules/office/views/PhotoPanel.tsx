@@ -151,6 +151,28 @@ export function PhotoPanel({ state: p }: { state: PhotoState }) {
       )}
       {ready ? (
         <div className="photo-match">
+          {p.surface && (
+            <div className="photo-style" role="group" aria-label="生成风格">
+              <button
+                aria-pressed={p.realistic}
+                onClick={() => {
+                  edit()
+                  p.realism(true)
+                }}
+              >
+                照片写实
+              </button>
+              <button
+                aria-pressed={!p.realistic}
+                onClick={() => {
+                  edit()
+                  p.realism(false)
+                }}
+              >
+                原有风格
+              </button>
+            </div>
+          )}
           {slider('五官调整幅度', p.strength, p.adjust)}
           {p.multiple && slider('轮廓立体感', p.depth, p.scale)}
           <div className="photo-checks">
@@ -205,7 +227,9 @@ export function PhotoPanel({ state: p }: { state: PhotoState }) {
       )}
       <div className="photo-privacy">
         <ShieldCheck />
-        仅在本机处理。照片不会上传，也不会写入存档。
+        {p.draft?.portrait
+          ? '原照不上传。可辨认的写实纹理仅存于此浏览器，不随存档导出。'
+          : '仅在本机处理。照片不会上传，也不会写入存档。'}
       </div>
     </div>
   )

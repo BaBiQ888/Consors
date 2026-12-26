@@ -40,11 +40,17 @@
 
 [拾取](../../frontend/modules/office/application/showroom/facePicking.ts)投影当前头部的部位中心与两个移动方向。指针按下时固定投影，拖动期间暂停动作，松开后恢复先前的播放状态。正面与斜前方支持直接拖动，背面、全身和双指手势保留镜头操作。[头像](../../frontend/modules/office/views/Portrait.tsx)与三维共享局部比例与偏移。详见[实测与边界](../../docs/acceptance/office-face.md)。
 
-[图像入口](../../frontend/modules/office/application/photo/image.ts)在创建位图前检查格式和大小，按照片方向解码，最长边收至 1024 像素。单次 Worker 使用[固定模型](../../vendor/mediapipe/README.md)完成 128 像素人脸检测和 192 像素局部网格推理。按眼线矫正旋转，过滤多人和低置信结果。[参数映射](../../frontend/modules/office/application/photo/fit.ts)以面宽和面高归一化，减弱左右偏差并限制调整幅度。肤色、瞳色和发色取自局部采样，头发长度和刘海为近似。仅返回外观参数。渲染、动画、头像及预览与手动捏脸共用路径。资源变更须重跑[照片验收](../../docs/acceptance/office-photo.md)。
+[图像入口](../../frontend/modules/office/application/photo/image.ts)在创建位图前检查格式和大小，按照片方向解码，最长边收至 1024 像素。单次 Worker 使用[固定模型](../../vendor/mediapipe/README.md)完成 128 像素人脸检测和 192 像素局部网格推理。按眼线矫正旋转，过滤多人和低置信结果。[参数映射](../../frontend/modules/office/application/photo/fit.ts)以面宽和面高归一化，减弱左右偏差并限制调整幅度。肤色、瞳色和发色取自局部采样，头发长度和刘海为近似。原风格使用外观参数，写实正脸额外返回本机曲面。渲染、动画、头像及预览与手动捏脸共用路径。资源变更须重跑[照片验收](../../docs/acceptance/office-photo.md)。
 
 [朝向与融合](../../frontend/modules/office/application/photo/views.ts)使用眼线和两颊的三维方向估计偏航。正面使用原来的五官比例。侧向网格按面高归一化，投影到头部前向轴，参考局部基线估计起伏。接近侧面时仅用相邻多行一致的边缘小幅修正轮廓。斜侧更适合宽度，侧面更适合前后距离，先在单侧加权再平衡两侧。不同表情和视角会造成误差。
 
 [三维形变](../../frontend/modules/office/application/showroom/contour.ts)在原有五官变形后对脸和五官统一施加平滑位移。细分后再登记顶点范围，保持发型和耳部隔离。保留原始顶点，滑杆重算局部法线，拾取按同一投影更新。细致五官用带顶点色的曲面并入头部，继续共用角色骨架、动作与光照。见[多角度实测](../../docs/acceptance/office-angles.md)。
+
+### 照片写实 · A22、A23
+
+[正脸重建](../../frontend/modules/office/application/photo/reconstruct.ts)在既有 Worker 内按 468 点网格的脸缘逐行采样，生成 384 × 448 的 sRGB 纹理，边界渐变到肤色。局部加权平面拟合深度，结合曲面先验补齐稀疏区域，得到 73 × 89 的静止顶点。发缝、侧边宽度、起伏和高光采样驱动[头发曲面](../../frontend/modules/office/application/showroom/strands.ts)。不保存原始坐标或照片。侧面用于融合七个轮廓量，不拼贴侧面像素。
+
+[写实头部](../../frontend/modules/office/application/showroom/portrait.ts)共用员工头部变换和原配饰，局部形变以照片初始参数为基准，每次从静止曲面重算，纹理随网格运动。拾取按五官锚点投影。侧后脑和耳朵由几何补齐，长发随头旋转，无独立动力学。[角色](../../frontend/modules/office/application/showroom/actor.ts)忽略卸载后到达的异步读取，离场释放专有几何、纹理和材质，不释放共享衣饰材质。降级、设备边界和复测见[写实验收](../../docs/acceptance/office-portrait.md)。
 
 ## 异常与验证
 

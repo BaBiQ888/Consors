@@ -1,5 +1,8 @@
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import * as T from 'three'
+import { portrait } from './portrait'
+import type { Surface } from '../photo/surface'
+import { readSurface } from '../photo/surfaceStore'
 import type { Studio } from './geometry'
 import type { Visit } from '../../../../../shared/domain/office/rooms'
 
@@ -29,6 +32,10 @@ export class EmployeeFigure {
   private readonly costume?: ReturnType<Studio['costume']>
   private readonly build: number
   private readonly height: number
+  private realistic?: ReturnType<typeof portrait>
+  private extra?: T.Mesh
+  private disposed = false
+  private latest?: Pick<Appearance, 'sculpt' | 'contour'>
   private phase = 0
   private typing = 0
   private bend = 1
@@ -37,6 +44,8 @@ export class EmployeeFigure {
     readonly look: number,
     a?: Appearance,
     previous?: EmployeeFigure,
+    draft?: Surface,
+    ready?: () => void,
   ) {
     const model = [2, 1, 4, 5, 0, 3][look % 6] ?? 4
     if (previous) {
@@ -58,6 +67,17 @@ export class EmployeeFigure {
     this.head = this.costume?.head ?? studio.part('head' + model)
     this.head.position.set(0, 1.813 + (head - 1) * 0.46, 0.065)
     this.head.scale.set(head * size, head / this.height, head)
+    if (a?.portrait) {
+      const mount = (surface?: Surface) => {
+        if (this.disposed || !surface || surface.id !== a.portrait) return
+        this.realistic = portrait(this.head, { ...a, ...this.latest }, surface)
+        this.extra = this.costume?.accessories(surface.targets[0].y)
+        if (this.extra) this.head.add(this.extra)
+        ready?.()
+      }
+      if (draft) mount(draft)
+      else void readSurface(a.portrait).then(mount)
+    }
     const body = this.costume?.body ?? studio.part('body' + model)
     body.scale.set(this.build, 1, Math.sqrt(this.build))
     this.torso.scale.y = this.height
@@ -90,9 +110,14 @@ export class EmployeeFigure {
     return this.head
   }
   sculpt(edits: Appearance['sculpt'], contour?: Appearance['contour']) {
-    this.costume?.sculpt(edits, contour)
+    this.latest = { sculpt: edits, contour }
+    if (this.realistic) this.realistic.sculpt(edits, contour)
+    else this.costume?.sculpt(edits, contour)
   }
   dispose() {
+    this.disposed = true
+    this.realistic?.dispose()
+    this.extra?.geometry.dispose()
     this.root.removeFromParent()
     this.costume?.head.geometry.dispose()
     this.costume?.body.geometry.dispose()

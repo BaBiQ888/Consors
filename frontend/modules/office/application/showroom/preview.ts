@@ -1,3 +1,4 @@
+import type { Surface } from '../photo/surface'
 import { faceHandle } from './facePicking'
 import * as T from 'three'
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
@@ -9,6 +10,7 @@ export type Action = (typeof actions)[number]
 export type PreviewState = {
   look: number
   value: Appearance
+  surface?: Surface
   action: Action
   paused: boolean
   detail: boolean
@@ -85,15 +87,18 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
   paper.scale.setScalar(0.74)
   desk.add(worktop, keyboard, cup, paper)
   stage.add(chair, desk)
+  let dirty = true
+  const refresh = () => {
+    dirty = true
+  }
   let state = initial,
-    figure = new EmployeeFigure(studio, state.look, state.value)
+    figure = new EmployeeFigure(studio, state.look, state.value, undefined, state.surface, refresh)
   stage.add(figure.root)
   const seated = () => state.action !== '走路' && state.action !== '站立'
   figure.pose(0, 0, 0, seated(), false, true)
   let time = 0,
     last = 0,
     frame = 0,
-    dirty = true,
     width = 0,
     height = 0
   const focus = new T.Vector3()
@@ -182,7 +187,14 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
         if (before?.refined === contour?.refined && JSON.stringify(from) === JSON.stringify(to)) {
           figure.sculpt(sculpt, contour)
         } else {
-          const replacement = new EmployeeFigure(studio, next.look, next.value, figure)
+          const replacement = new EmployeeFigure(
+            studio,
+            next.look,
+            next.value,
+            figure,
+            next.surface,
+            refresh,
+          )
           figure.dispose()
           figure = replacement
           stage.add(figure.root)

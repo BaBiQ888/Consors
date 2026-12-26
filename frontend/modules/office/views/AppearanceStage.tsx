@@ -1,3 +1,4 @@
+import type { Surface } from '../application/photo/surface'
 import type { PhotoState } from './usePhotoFit'
 import type { FaceControlsState } from './FaceControls'
 import { useEffect, useRef, useState } from 'react'
@@ -25,7 +26,9 @@ export function AppearanceStage({
   value,
   fine,
   photo,
+  surface,
 }: {
+  surface?: Surface
   look: number
   value: Appearance
   photo?: PhotoState
@@ -44,7 +47,7 @@ export function AppearanceStage({
   const detail = fine.active || !!photo
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ origin: Touch; move: (dx: number, dy: number) => void } | null>(null)
-  const state = { look, value, action, paused: paused || dragging, angle, zoom, detail }
+  const state = { surface, look, value, action, paused: paused || dragging, angle, zoom, detail }
   const focusZoom = 2.38
   function reset() {
     scale(detail ? focusZoom : 1)

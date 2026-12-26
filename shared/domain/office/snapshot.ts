@@ -1,5 +1,5 @@
 import { validEmployeeSessions, validPendingSpeeches } from './sessions'
-import type { Company } from './model'
+import type { Company, Staff } from './model'
 import { canManage, decor, hues } from './identity'
 import { duration } from './tasks'
 import { activeRef, taskRef } from '../../contracts/runtime/references'
@@ -31,6 +31,12 @@ import { validPreferences } from '../projects/review'
 import { validFileVersions } from '../projects/fileVersions'
 import { isReceipt } from '../platform/work'
 export const storeKey = 'consors:workspaces:v1'
+// A restored company must never resolve another employee's local texture.
+function portableStaff(person: Staff) {
+  if (!person.appearance?.portrait) return person
+  const { portrait: _local, ...appearance } = person.appearance
+  return { ...person, appearance }
+}
 export function backup(c: Company) {
   return JSON.stringify(
     {
@@ -38,6 +44,8 @@ export function backup(c: Company) {
       version: 1,
       company: {
         ...c,
+        staff: c.staff.map(portableStaff),
+        m17: c.m17 && { ...c.m17, departed: c.m17.departed.map(portableStaff) },
         duty: undefined,
         hiring: undefined,
         employeeSessions: undefined,
@@ -206,6 +214,7 @@ export function restore(raw: string, existing: Company[]): Company {
   // A restored company has a new identity and cannot act on another firm’s contracts.
   delete c.hiring
   for (const person of c.staff) delete person.pluginIdentity
+  for (const person of archive.staff) if (person.appearance) delete person.appearance.portrait
   for (const grant of c.m14?.installed ?? []) delete grant.automatic
   delete c.m23
   delete c.m34

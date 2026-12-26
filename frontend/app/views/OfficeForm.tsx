@@ -1,3 +1,5 @@
+import type { Surface } from '../../modules/office/application/photo/surface'
+import { commitSurface } from '../../modules/office/application/photo/surfaceStore'
 import { useState } from 'react'
 import { Palette, ChevronRight } from 'lucide-react'
 import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
@@ -36,10 +38,30 @@ export function OfficeForm({
   | 'template'
 >) {
   const [appearance, setAppearance] = useState(editing?.appearance)
+  const [pending, stage] = useState<Surface>()
+  const [saving, busy] = useState(false)
+  const [problem, warn] = useState('')
   const [designing, design] = useState(false)
   if (!modal || !isFormDialog(modal)) return null
   return (
-    <form onSubmit={(event) => submit(event, appearance ?? null)}>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (saving) return
+        const el = event.currentTarget,
+          form = new FormData(el)
+        const save = () => el.isConnected && !!submit(form, appearance ?? null)
+        if (!pending && !editing?.appearance?.portrait) {
+          save()
+          return
+        }
+        busy(true)
+        warn('')
+        void commitSurface(editing?.appearance?.portrait, appearance?.portrait, pending, save)
+          .catch(() => warn('无法保存本机写实纹理，请检查浏览器存储空间或使用原有风格。'))
+          .finally(() => busy(false))
+      }}
+    >
       {['create', 'rename', 'department', 'hire', 'edit'].includes(modal) && (
         <label>
           {editing || modal === 'hire'
@@ -76,6 +98,7 @@ export function OfficeForm({
                 type="button"
                 onClick={() => {
                   setLook(i)
+                  stage(undefined)
                   setAppearance(undefined)
                 }}
               >
@@ -97,9 +120,12 @@ export function OfficeForm({
               look={look}
               appearance={appearance}
               cancel={() => design(false)}
-              apply={(draft) => {
+              pending={pending}
+              apply={(draft, surface) => {
+                stage(surface)
                 setAppearance(draft)
                 design(false)
+                return true
               }}
             />
           )}
@@ -181,7 +207,12 @@ export function OfficeForm({
           {error}
         </p>
       )}
-      <button className="primary wide" type="submit">
+      {problem && (
+        <p className="photo-error" role="alert">
+          {problem}
+        </p>
+      )}
+      <button className="primary wide" type="submit" disabled={saving}>
         {
           {
             create: '创建并进入',

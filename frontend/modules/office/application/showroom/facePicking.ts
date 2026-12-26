@@ -33,7 +33,7 @@ export function faceHandle(
   if (front.dot(camera.getWorldDirection(new T.Vector3())) > -0.32) return
   const point = (x: number, y: number, z: number) => {
     const p = new T.Vector3(x, y, z)
-    if (contour) projectContour(p, contour)
+    if (contour && !head.userData.targets) projectContour(p, contour)
     p.applyMatrix4(head.matrixWorld).project(camera)
     return new T.Vector2(((p.x + 1) * width) / 2, ((1 - p.y) * height) / 2)
   }
@@ -42,6 +42,8 @@ export function faceHandle(
   for (const feature of features) {
     for (const sign of paired(feature) ? [-1, 1] : [1]) {
       const q = shapeOf(feature, sign, sculpt)
+      const target: T.Vector3 | undefined = head.userData.targets?.get(feature + sign)
+      if (target) Object.assign(q, { x: target.x, y: target.y, z: target.z })
       const p = point(q.x, q.y, q.z)
       const u = point(q.x + sign * q.travelX, q.y, q.z).sub(p)
       const v = point(q.x, q.y + q.travelY, q.z).sub(p)

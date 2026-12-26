@@ -348,3 +348,34 @@
     grid-template-columns: auto 1fr;
   }
 }
+.photo-style,
+.photo-local {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 4px;
+  background: #eff3ea;
+  border-radius: 12px;
+}
+.photo-panel .photo-style button {
+  flex: 1;
+  border-radius: 9px;
+  min-height: 32px;
+  font-weight: 600;
+}
+.photo-panel .photo-style button[aria-pressed='true'] {
+  background: #215f49;
+  color: #fff;
+}
+.photo-local {
+  font-size: 12px;
+  padding: 8px 12px;
+  align-items: center;
+  color: #365d4e;
+}
+.photo-local button {
+  color: #1b6046;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 12px;
+}

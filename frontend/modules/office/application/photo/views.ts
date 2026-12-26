@@ -6,13 +6,14 @@ import {
 } from '../../../../../shared/domain/office/contour'
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import type { FaceScan } from './detect'
+import type { Surface } from './surface'
 import { fit, type PortraitFit } from './fit'
 
 export const angles = ['front', 'left', 'right', 'profileLeft', 'profileRight'] as const
 export type Angle = (typeof angles)[number]
 export type Measurement = Omit<Contour, 'refined'>
 type SideView = { angle: Exclude<Angle, 'front'>; quality: number; measurements: Measurement }
-export type View = { angle: 'front'; result: PortraitFit } | SideView
+export type View = { angle: 'front'; result: PortraitFit; surface?: Surface } | SideView
 export type Views = Partial<Record<Angle, View>>
 const clamp = (n: number, limit = 85) => Math.min(limit, Math.max(-limit, Math.round(n)))
 const profile = (key: Angle) => key === 'profileLeft' || key === 'profileRight'

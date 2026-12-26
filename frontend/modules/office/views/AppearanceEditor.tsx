@@ -29,6 +29,8 @@ import { AppearanceStage } from './AppearanceStage'
 import { FaceControls, useFaceControls } from './FaceControls'
 import { PhotoPanel } from './PhotoPanel'
 import { usePhotoFit } from './usePhotoFit'
+import type { Surface } from '../application/photo/surface'
+import { commitSurface, readSurface } from '../application/photo/surfaceStore'
 import { Portrait } from './Portrait'
 
 const tabs = [
@@ -123,10 +125,11 @@ type Props = {
   look: number
   appearance?: Appearance
   cancel: () => void
-  apply: (value: Appearance) => void
+  apply: (value: Appearance, surface?: Surface) => boolean
+  pending?: Surface
   name?: string
 }
-export function AppearanceEditor({ look, appearance, apply, cancel, name }: Props) {
+export function AppearanceEditor({ look, appearance, apply, cancel, name, pending }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, select] = useState(0)
   const [initial] = useState(() => appearance ?? appearanceFor(look))
@@ -138,7 +141,55 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
   })
   const value = history[index]
   const photo = usePhotoFit(value)
+  const [drafts] = useState(() => new Map<string, Surface>(pending ? [[pending.id, pending]] : []))
+  const [saving, busy] = useState(false)
+  const [problem, warn] = useState('')
+  const [missing, unavailable] = useState(false)
+  useLayoutEffect(() => {
+    const id = initial.portrait
+    if (!id || drafts.has(id)) return
+    let active = true
+    void readSurface(id).then((s) => {
+      if (active) unavailable(!s)
+    })
+    return () => {
+      active = false
+    }
+  }, [initial, drafts])
+  useLayoutEffect(() => {
+    for (const id of drafts.keys()) if (!history.some((h) => h.portrait === id)) drafts.delete(id)
+  }, [history, drafts])
+  function resource(a: Appearance) {
+    return a.portrait
+      ? photo.surface?.id === a.portrait
+        ? photo.surface
+        : drafts.get(a.portrait)
+      : undefined
+  }
+  async function save(a: Appearance) {
+    if (saving) return
+    warn('')
+    const surface = resource(a)
+    if (!name) {
+      apply(a, surface)
+      return
+    }
+    busy(true)
+    try {
+      await commitSurface(
+        initial.portrait,
+        a.portrait,
+        surface,
+        () => !!dialog.current?.open && apply(a),
+      )
+    } catch {
+      warn('无法保存本机写实纹理，请检查浏览器存储空间或使用原有风格。')
+    } finally {
+      busy(false)
+    }
+  }
   const fine = useFaceControls(value, initial, change)
+  const shown = !photo.compare && photo.draft ? photo.draft : fine.shown
   function change(patch: Partial<Appearance>, key = '') {
     fine.showOriginal(false)
     const at = performance.now()
@@ -146,6 +197,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       const { history, index } = current
       const currentValue = history[index]
       const next = { ...currentValue, ...patch }
+      if (!next.portrait) delete next.portrait
       if (!next.contour) delete next.contour
       if (!next.sculpt) delete next.sculpt
       if (JSON.stringify(currentValue) === JSON.stringify(next)) return current
@@ -267,7 +319,13 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
   }
   function tunePhoto() {
     if (!photo.draft) return
-    change({ ...photo.draft, sculpt: photo.draft.sculpt, contour: photo.draft.contour })
+    if (photo.draft.portrait && photo.surface) drafts.set(photo.surface.id, photo.surface)
+    change({
+      ...photo.draft,
+      portrait: photo.draft.portrait,
+      sculpt: photo.draft.sculpt,
+      contour: photo.draft.contour,
+    })
     fine.contouring(photo.multiple)
     photo.reset(false)
     fine.enable(true)
@@ -296,6 +354,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
     <dialog
       ref={dialog}
       className="fitting"
+      aria-busy={saving}
       aria-label="自定义形象"
       onKeyDown={(e) => e.stopPropagation()}
       onCancel={(e) => {
@@ -339,7 +398,8 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
       </div>
       <div className="fitting-body">
         <AppearanceStage
-          value={!photo.compare && photo.draft ? photo.draft : fine.shown}
+          value={shown}
+          surface={resource(shown)}
           look={look}
           fine={fine}
           photo={photo.active ? photo : undefined}
@@ -360,6 +420,16 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
             </div>
             <div className="fitting-scroll" key={tab}>
               {(tab === 0 || tab === 1) && enter}
+              {tab === 0 && value.portrait && (
+                <div className="photo-local">
+                  <span>
+                    {missing && initial.portrait === value.portrait
+                      ? '此浏览器缺少纹理，已显示原有风格。'
+                      : '写实纹理仅保存在本机，切换后保存将删除纹理。'}
+                  </span>
+                  <button onClick={() => change({ portrait: undefined })}>切回原有风格</button>
+                </div>
+              )}
               {tab === 0 && (
                 <>
                   {options('face', '脸型轮廓', true)}
@@ -412,18 +482,23 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
           </div>
         )}
       </div>
+      {problem && (
+        <p className="photo-error" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="fitting-footer">
         {photo.active ? (
           <>
             <button onClick={() => photo.reset(false)}>取消生成</button>
-            <button className="secondary" disabled={photo.blocked} onClick={tunePhoto}>
+            <button className="secondary" disabled={photo.blocked || saving} onClick={tunePhoto}>
               <SlidersHorizontal />
               采用并精调
             </button>
             <button
               className="primary"
-              disabled={photo.blocked}
-              onClick={() => photo.draft && apply(photo.draft)}
+              disabled={photo.blocked || saving}
+              onClick={() => photo.draft && save(photo.draft)}
             >
               <Check />
               {name ? '保存形象' : '应用形象'}
@@ -434,7 +509,12 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
             <button
               disabled={!index}
               onClick={() =>
-                change({ ...initial, sculpt: initial.sculpt, contour: initial.contour })
+                change({
+                  ...initial,
+                  portrait: initial.portrait,
+                  sculpt: initial.sculpt,
+                  contour: initial.contour,
+                })
               }
             >
               还原初始形象
@@ -443,7 +523,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name }: Prop
             <button className="secondary" onClick={cancel}>
               取消
             </button>
-            <button className="primary" onClick={() => apply(value)}>
+            <button className="primary" disabled={saving} onClick={() => save(value)}>
               <Check />
               {name ? '保存形象' : '应用形象'}
             </button>

@@ -14,6 +14,10 @@
 
 [Consors Desktop](../M111.md)在 Apple Silicon Mac 上随包启动本机服务，关窗后可从程序坞恢复。原有网页、离线页和 Swift 版保留。[验证与限制](../acceptance/M111-M114.md)
 
+## 未发布 · 照片写实
+
+员工形象支持照片皮肤纹理、五官曲面和按发缝与发量生成的发型。精调与办公室共用头部和动作。写实资源留在本机，导出的公司保留参数形象。见[使用与删除](../guides/office.md#照片写实)和[验收](../acceptance/office-portrait.md)。
+
 ## 未发布 · 多角度捏脸
 
 [AI 捏脸](../guides/office.md#ai-捏脸)支持一张正脸和最多四张侧向参考，按朝向自动分组。可对照单张和融合效果，切换细致五官并手动调整七项面部轮廓。已有员工继续使用原形象。[实测和回退](../acceptance/office-angles.md)。

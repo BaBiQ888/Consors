@@ -29,7 +29,11 @@ export const pigments = [
 export type Appearance = {
   [K in keyof typeof variants]: (typeof variants)[K][number]
 } & Record<keyof typeof proportions, number> &
-  Record<(typeof pigments)[number], string> & { sculpt?: Sculpt; contour?: Contour }
+  Record<(typeof pigments)[number], string> & {
+    sculpt?: Sculpt
+    contour?: Contour
+    portrait?: string
+  }
 
 const count = Object.keys(variants).length + Object.keys(proportions).length + pigments.length
 export function validAppearance(value: unknown): value is Appearance {
@@ -38,11 +42,16 @@ export function validAppearance(value: unknown): value is Appearance {
     typeof value !== 'object' ||
     Array.isArray(value) ||
     Object.keys(value).length !==
-      count + Number(Object.hasOwn(value, 'sculpt')) + Number(Object.hasOwn(value, 'contour'))
+      count +
+        Number(Object.hasOwn(value, 'portrait')) +
+        Number(Object.hasOwn(value, 'sculpt')) +
+        Number(Object.hasOwn(value, 'contour'))
   )
     return false
   const a = value as Record<string, unknown>
   return (
+    (!Object.hasOwn(a, 'portrait') ||
+      (typeof a.portrait === 'string' && /^[a-f0-9]{32}$/.test(a.portrait))) &&
     (!Object.hasOwn(a, 'contour') || validContour(a.contour)) &&
     (!Object.hasOwn(a, 'sculpt') || validSculpt(a.sculpt)) &&
     Object.entries(variants).every(
