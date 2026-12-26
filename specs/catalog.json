@@ -3120,7 +3120,8 @@
         "frontend/modules/employees/hooks/entryClient.ts",
         "frontend/modules/employees/views/EntryWork.tsx",
         "backend/src/modules/employees/application/recovery.ts",
-        "backend/src/modules/employees/application/wake-journal.ts"
+        "backend/src/modules/employees/application/wake-journal.ts",
+        "backend/src/modules/employees/application/deadline-timers.ts"
       ],
       "tests": [
         "tests/wake-tools.test.mjs",

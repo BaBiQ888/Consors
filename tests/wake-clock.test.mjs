@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { wakeClock, wakeReadiness } from '../backend/dist/modules/employees/application/wake-clock.js'
+import { DeadlineTimers } from '../backend/dist/modules/employees/application/deadline-timers.js'
+import { invitationDeadlines } from '../backend/dist/modules/employees/application/invitation-deadlines.js'
 
 const start = 10_000
 const ticket = (owner, attrs = {}) => ({
@@ -104,4 +106,31 @@ test('M84 同空间重排风暴复用单个计时器，替换、清空与关闭�
   remaining.fn()
   clock.schedule('a', tasks, start)
   assert.equal(active.size, 0)
+})
+
+test('M82 / M84 · 邀请与唤醒共用截止计时器，关闭后不再登记，被替换的旧计时器不会触发', (t) => {
+  const active = new Set()
+  t.mock.method(globalThis, 'setTimeout', (fn, delay) => {
+    const timer = { fn, delay, unref: () => timer }
+    active.add(timer)
+    return timer
+  })
+  t.mock.method(globalThis, 'clearTimeout', (timer) => active.delete(timer))
+  const kicks = []
+  const timers = new DeadlineTimers((key) => kicks.push(key), (next, now) => next - now)
+  timers.arm('a', start + 500, start)
+  const [old] = active
+  timers.arm('a', start + 300, start)
+  old.fn()
+  assert.deepEqual(kicks, [])
+  const [current] = active
+  assert.equal(current.delay, 300)
+  current.fn()
+  assert.deepEqual(kicks, ['a'])
+  timers.close()
+  timers.arm('b', start + 100, start)
+  assert.equal(active.size, 1)
+  const invitations = invitationDeadlines(() => assert.fail('关闭后不应再唤醒'))
+  invitations.close()
+  invitations.schedule('a', [], start)
 })

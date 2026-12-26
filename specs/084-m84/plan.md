@@ -41,3 +41,7 @@
 ## 本机复验
 
 证据已唤醒、下一次决策在途时，接管保留唤醒记录。同号同文去重，异文拒绝。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+## 截止计时器共用实现
+
+等待唤醒和协作邀请原先各写一份"每个空间一个计时器、最早截止时间变化才重设"的逻辑，只有唤醒一侧会丢弃被替换后仍触发的旧回调，并在关闭后拒绝登记。现两者共用[截止计时器](../../backend/src/modules/employees/application/deadline-timers.ts)，邀请超时也获得这两项保护。各自的延迟上限不变：唤醒最长约 24.8 天，邀请不超过邀请有效期且至少 1 毫秒。复验：`wake-clock`、`invitation-deadlines`、`invitation-planner`、`invitation-desk`、`wake-tools`、`wake-automatic` 各自单独运行。

@@ -1,4 +1,5 @@
 import type { WorkTask } from '../domain/types.ts'
+import { DeadlineTimers } from './deadline-timers.ts'
 
 const cooldownMs = 200
 
@@ -32,35 +33,14 @@ export function wakeReadiness(tasks: WorkTask[], now = Date.now()) {
 }
 
 export class WakeClock {
-  readonly #timers = new Map<string, { next: number; timer: NodeJS.Timeout }>()
-  #closed = false
-
-  readonly #kick: (key: string) => void
+  readonly #timers: DeadlineTimers
 
   constructor(kick: (key: string) => void) {
-    this.#kick = kick
-  }
-
-  // Keep snapshots and evidence out of the timer closure. Only signal the
-  // scheduler, which re-reads the current version, permissions and deadline.
-  #arm(key: string, next: number, now: number) {
-    const previous = this.#timers.get(key)
-    if (previous?.next === next) return
-    if (previous) {
-      clearTimeout(previous.timer)
-      this.#timers.delete(key)
-    }
-    if (!Number.isFinite(next)) return
-    const timer = setTimeout(() => {
-      if (this.#timers.get(key)?.timer !== timer) return
-      this.#timers.delete(key)
-      this.#kick(key)
-    }, Math.min(next - now, 2 ** 31 - 1)).unref()
-    this.#timers.set(key, { next, timer })
+    this.#timers = new DeadlineTimers(kick, (next, now) => Math.min(next - now, 2 ** 31 - 1))
   }
 
   readonly schedule = (key: string, tasks: WorkTask[], now = Date.now()) => {
-    if (this.#closed) return () => false
+    if (this.#timers.closed) return () => false
     const until = cooldowns(tasks, now)
     let next = Infinity
     for (const task of tasks) {
@@ -73,15 +53,11 @@ export class WakeClock {
       const due = readyAt(task, until)
       if (due > now) next = Math.min(next, due)
     }
-    this.#arm(key, next, now)
+    this.#timers.arm(key, next, now)
     return eligibility(until, now)
   }
 
-  readonly close = () => {
-    this.#closed = true
-    for (const { timer } of this.#timers.values()) clearTimeout(timer)
-    this.#timers.clear()
-  }
+  readonly close = () => this.#timers.close()
 }
 
 export function wakeClock(kick: (key: string) => void) {
