@@ -68,4 +68,4 @@
 
 ## 大厅与会议室层
 
-[场景导航](../../frontend/app/hooks/useNavigation.ts)将会议室层绑定当前公司。大厅保留单聊、选座与普通协作拖放。长按后[场景](../../frontend/app/views/OfficeStage.tsx)同时呈现会议室与空座。松手时重新命中，会议室接收组员，座位接收本机偏好。两者互斥。[交互与回退验证](../../docs/acceptance/project-rooms.md)
+[场景导航](../../frontend/app/hooks/useNavigation.ts)将会议室层绑定当前公司。大厅保留单聊、选座与普通协作拖放。长按后[场景](../../frontend/app/views/OfficeStage.tsx)同时呈现会议室与空座。松手时重新命中，会议室接收组员，座位接收本机偏好。两者互斥。进入会议室层时保留大厅层号与镜头，暂停大厅动画和指针命中，将已有画布交给会议室场景。退出时释放会议室资源并恢复大厅。[交互与回退验证](../../docs/acceptance/project-rooms.md)

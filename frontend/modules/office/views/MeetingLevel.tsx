@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as DragEvent, type RefObject } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, House, MessagesSquare, Plus, UsersRound, X } from 'lucide-react'
-import type { Company } from '../../../../shared/domain/office/model'
+import { House, Maximize, MessagesSquare, Minus, Plus, UsersRound, X } from 'lucide-react'
+import { bayDepth, roomSeats } from '../application/meetingPlan'
+import { useMeetingFloor } from '../hooks/useMeetingFloor'
 import {
   clearDiscussion, deleteRoom, designRoom, joinRoom, leaveRoom, projectRooms, roomCapacity,
   roomColors, roomLayouts, roomLimit, type ProjectRoom, type RoomDesign,
@@ -22,19 +23,6 @@ type Props = Pick<ModuleProps, 'c' | 'mutate'> & {
 }
 type Tab = '群聊' | '项目' | '布置'
 const tabs: Tab[] = ['群聊', '项目', '布置']
-const pageSize = 4
-
-function Panorama({ room, world, c }: { room: ProjectRoom; c: Company; world: Props['world'] }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const people = room.members.map(id => c.staff.find(s => s.id === id))
-  const key = JSON.stringify([room.id, room.board, room.plants, room.layout, room.color,
-    people.map(p => [p?.id, p?.look, p?.appearance])])
-  useEffect(() => {
-    const canvas = ref.current
-    if (canvas) world.current?.paintRoom(canvas, c, room)
-  }, [key, world])
-  return <canvas aria-hidden="true" ref={ref} className="meeting-picture" />
-}
 
 function RoomDesignEditor({ room, creating, mutate, done, preview }: {
   room: ProjectRoom; creating: boolean; mutate: Props['mutate']
@@ -101,21 +89,22 @@ export function MeetingLevel({
   const [tab, show] = useState<Tab>('群聊')
   const [design, preview] = useState<RoomDesign>()
   const [creating, create] = useState(false)
-  const [page, turn] = useState(0)
-  const pages = Math.max(1, Math.ceil(rooms.length / pageSize))
-  const current = Math.min(page, pages - 1)
   const [employee, choose] = useState('')
   const [hover, highlight] = useState('')
   const [drafts, edit] = useState(new Map<string, string>())
   const ghost = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: string; pointer: number; x: number; y: number; moved: boolean } | null>(null)
+  const drag = useRef<{ id: string; pointer: number; x: number; y: number; moved: boolean; from?: string } | null>(null)
   const room = creating ? newRoom(rooms) : rooms.find(r => r.id === selected)
   const shown = room && design ? { ...room, name: design.name, layout: design.layout,
     color: design.color, board: design.board, plants: design.plants } : room
-  const visible = shown ? [shown] : rooms.slice(current * pageSize, (current + 1) * pageSize)
+  const visible = creating && shown ? [...rooms, shown] : rooms.map(r => shown && r.id === shown.id ? shown : r)
+  const index = shown ? visible.findIndex(r => r.id === shown.id) : -1
+  const floor = useMeetingFloor(world, c, visible, index, blocked)
+  const { view, plan } = floor
   const staff = c.staff.filter(s => !c.m17?.suspended.includes(s.id))
   const picked = staff.find(s => s.id === employee)
   function reset() {
+    floor.cancel()
     drag.current = null
     if (ghost.current) ghost.current.hidden = true
     highlight('')
@@ -127,12 +116,17 @@ export function MeetingLevel({
     preview(undefined)
     select(id)
     show('群聊')
-    const index = rooms.findIndex(r => r.id === id)
-    if (index >= 0) turn(Math.floor(index / pageSize))
-    else if (id) turn(Math.floor(rooms.length / pageSize))
+  }
+  function enter(id: string) {
+    if (blocked || creating) return
+    const target = rooms.find(r => r.id === id)
+    if (employee) {
+      if (target && !target.members.includes(employee) && target.members.length < roomCapacity) add(id, employee)
+      else reset()
+    } else if (id !== room?.id) open(id)
   }
   function add(id: string, who: string) {
-    mutate(team => joinRoom(team, id, who), '已加入项目组')
+    mutate(team => joinRoom(team, id, who))
     reset()
   }
   useEffect(() => { if (blocked) reset() }, [blocked])
@@ -154,9 +148,9 @@ export function MeetingLevel({
       document.removeEventListener('visibilitychange', hidden)
     }
   })
-  function start(e: DragEvent<HTMLButtonElement>, id: string) {
+  function start(e: DragEvent<HTMLButtonElement>, id: string, from?: string) {
     if (blocked || e.button !== 0 || e.isPrimary === false || drag.current) return
-    drag.current = { id, pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    drag.current = { id, from, pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   function move(e: DragEvent) {
@@ -179,62 +173,100 @@ export function MeetingLevel({
     const target = roomAt(e.clientX, e.clientY)
     reset()
     if (d.moved && target) add(target, d.id)
+    else if (!d.moved && d.from) enter(d.from)
     else if (!d.moved) choose(employee === d.id ? '' : d.id)
   }
-  return <section className="meeting-level" aria-label="会议室层">
+  const styleAt = (p: { x: number; y: number }) => ({ left: p.x, top: p.y })
+  function home() { open(''); floor.home() }
+  return <section className="meeting-level" aria-label="会议室层" data-inviting={!!employee || undefined}>
     <div className="meeting-tools">
       <div className="glass">
         <button onClick={() => switchLevel(false)}><House size={16} />大厅</button>
-        <button onClick={() => open('')} aria-label="会议室层总览" aria-pressed={!room}>
-          {room ? <ArrowLeft size={16} /> : <MessagesSquare size={16} />}会议室层
-          <small>{rooms.length}</small>
+        <button onClick={home} aria-label="会议室层总览" aria-pressed="true">
+          <MessagesSquare size={16} />会议室层<small>{rooms.length}</small>
         </button>
       </div>
-      {!room && pages > 1 && <div className="glass">
-        <button aria-label="上一组会议室" disabled={!current} onClick={() => turn(current - 1)}><ChevronLeft /></button>
-        {current + 1} / {pages}
-        <button aria-label="下一组会议室" disabled={current + 1 >= pages} onClick={() => turn(current + 1)}><ChevronRight /></button>
-      </div>}
-      {!room && rooms.length < roomLimit && <button className="primary" onClick={() => {
+      {!creating && rooms.length > 4 && <select className="glass" aria-label="定位会议室" value={selected}
+        onChange={e => open(e.target.value)}>
+        <option value="">定位会议室</option>
+        {rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select>}
+      {!creating && rooms.length < roomLimit && <button className="primary" onClick={() => {
         reset()
+        preview(undefined)
+        select('')
         create(true)
         show('布置')
       }}><Plus size={16} />添加会议室</button>}
     </div>
-    <div className={'meeting-spread' + (room ? ' opened' : '')} data-count={visible.length}>
-      {!visible.length && <p className="room-empty">添加一间会议室，就可以邀请员工组队。</p>}
-      {visible.map(r => {
+    <div ref={floor.stage} className="meeting-space" aria-label="三维会议室层"
+      onPointerDown={floor.begin} onPointerMove={floor.move} onPointerCancel={floor.cancel}
+      onLostPointerCapture={floor.cancel}
+      onPointerUp={e => {
+        if (floor.end(e)) enter(roomAt(e.clientX, e.clientY) ?? '')
+      }}>
+      <svg aria-hidden="true" className="meeting-footprints" width="100%" height="100%">
+        {visible.map((r, i) => <polygon key={r.id} points={view.polygon(plan.bays[i])}
+          data-project-room={r.id || undefined}
+          data-available={!!employee && !r.members.includes(employee) && r.members.length < roomCapacity || undefined}
+          data-receiving={hover === r.id && !!r.id || undefined} />)}
+      </svg>
+      {visible.map((r, i) => {
+        const bay = plan.bays[i]
         const project = c.goalProjects?.find(p => p.id === r.project)
         const has = r.members.includes(employee)
         const full = r.members.length >= roomCapacity
+        const title = project?.title || r.members.map(id => c.staff.find(s => s.id === id)?.name).join(' · ')
+        const position = view.point(bay.x, 1.34, bay.z + bayDepth / 2)
         return <button type="button" className="meeting-suite" key={r.id}
-          data-project-room={r.id || undefined} data-tone={r.color}
+          data-project-room={r.id || undefined} data-tone={r.color} data-compact={view.px < 11 || undefined}
+          style={{ ...styleAt(position), maxWidth: Math.max(25, view.px * 8.2) }}
           data-available={!!employee && !has && !full || undefined}
           data-receiving={hover === r.id && !!r.id || undefined}
-          aria-label={creating ? '布置预览' : employee ? '邀请' + picked?.name + '加入' + r.name : '进入' + r.name}
-          onClick={() => {
-            if (creating) return
-            if (employee && (has || full)) return
-            if (employee) add(r.id, employee)
-            else if (!room) open(r.id)
-          }}>
-          <Panorama {...{ world, c }} room={r} />
-          <span className="room-plate"><b>{r.name || '未命名'}</b>
-            <small><UsersRound size={13} />{r.members.length}/{roomCapacity}</small></span>
-          <span className="room-description">
-            {employee ? has ? '已加入' : full ? '座位已满' : '加入项目组' :
-              project?.title || r.members.map(id => c.staff.find(s => s.id === id)?.name).join(' · ') ||
-              (creating ? roomLayouts[r.layout] : '拖入员工组队')}
-          </span>
+          aria-expanded={index === i} title={title || r.name}
+          aria-label={!r.id ? '布置预览' : employee ? '邀请' + picked?.name + '加入' + r.name : '进入' + r.name}
+          onClick={() => enter(r.id)}>
+          <b>{view.px < 11 ? i + 1 : r.name || '未命名'}</b>
+          {view.px >= 14 && <small><UsersRound size={12} />{r.members.length}/{roomCapacity}</small>}
+          {employee && hover === r.id && <span>{has ? '已加入' : full ? '座位已满' : '加入项目组'}</span>}
         </button>
       })}
-      {room && shown && <section className="meeting-bubble glass" key={room.id} aria-label="会议室小窗">
+      {!creating && visible.map((r, i) => {
+        const bay = plan.bays[i]
+        const seats = roomSeats(r.layout)
+        return r.members.map((id, j) => {
+          const seat = seats[j]
+          const member = staff.find(s => s.id === id)
+          if (!member) return null
+          const size = Math.min(90, view.px * 1.28)
+          const head = view.point(bay.x + seat.x, 1.87, bay.z + seat.z)
+          return <button key={r.id + '/' + id} className="meeting-person" data-project-room={r.id}
+            aria-label={r.name + '的' + member.name} title={member.name}
+            style={{ ...styleAt(head), width: size, height: size }}
+            onPointerDown={e => start(e, id, r.id)} onPointerMove={move} onPointerUp={finish}
+            onPointerCancel={reset} onLostPointerCapture={() => { if (drag.current) reset() }}
+            onClick={e => { if (!e.detail) enter(r.id) }} />
+        })
+      })}
+    </div>
+    <div className="meeting-zoom glass">
+      <button aria-label="放大会议室层" disabled={floor.closest} onClick={() => floor.zoom(1.2)}><Plus size={16} /></button>
+      <small>{floor.percent}%</small>
+      <button aria-label="缩小会议室层" disabled={floor.farthest} onClick={() => floor.zoom(1 / 1.2)}><Minus size={16} /></button>
+      <button aria-label="复位会议室层" onClick={home}><Maximize size={15} /></button>
+    </div>
+    {!visible.length && <p className="room-empty glass">添加一间会议室，就可以邀请员工组队。</p>}
+    {room && shown && view.tip && <div className="room-anchor" key={room.id}
+      style={{ left: view.bubbleX, top: view.tip.y, width: view.bubbleWidth, height: view.bubbleHeight }}
+      data-room-anchor={room.id}>
+      <i aria-hidden="true" style={{ left: view.tip.x - view.bubbleX + view.bubbleWidth / 2 }} />
+      <section className="meeting-bubble glass" aria-label="会议室小窗">
         <div className="room-line">
           <h3>{creating ? '添加会议室' : room.name}</h3>
           <button className="icon" aria-label="返回会议室层" onClick={() => open('')}><X size={17} /></button>
         </div>
         {!creating && <>
-          <div className="room-people">
+          {tab !== '布置' && <div className="room-people">
             {room.members.map(id => {
               const p = staff.find(s => s.id === id)
               return p && <button key={id} title="移出项目组" aria-label={'移出' + p.name}
@@ -242,7 +274,7 @@ export function MeetingLevel({
                 <Avatar look={p.look} appearance={p.appearance} size={23} />{p.name}<X size={11} />
               </button>
             })}
-          </div>
+          </div>}
           <div className="room-tabs">
             {tabs.map(t => <button key={t} aria-pressed={tab === t} onClick={() => {
               preview(undefined)
@@ -255,8 +287,8 @@ export function MeetingLevel({
         {tab === '项目' && <RoomProject {...{ c, room, mutate, openFile }}
           openBudget={() => showProjectBudget(room.project)} />}
         {tab === '布置' && <RoomDesignEditor room={shown} {...{ creating, mutate, preview }} done={open} />}
-      </section>}
-    </div>
+      </section>
+    </div>}
     {!creating && <div className="meeting-roster glass" aria-label="邀请员工">
       <strong>{picked ? '选择会议室' : '拖入组队'}</strong>
       <div>{staff.map(p => <button key={p.id} aria-label={'选择员工' + p.name}

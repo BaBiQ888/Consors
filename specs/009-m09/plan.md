@@ -92,4 +92,6 @@
 
 ## 项目会议室布置
 
-[场景构建](../../frontend/modules/office/application/projectRoomScene.ts)按长桌、围坐或分组三种布局计算六个座椅支点与朝向。成员按入组顺序使用同一支点。大厅渲染暂停时复用当前渲染器，按可见房间绘制静态预览，释放临时场景。配色、家具开关、布局、成员形象变化触发重绘。每次最多四间。房间不分配额外动画循环或 WebGL 上下文。
+[场景构建](../../frontend/modules/office/application/projectRoomScene.ts)按长桌、围坐或分组三种布局计算六个座椅支点与朝向。成员按入组顺序使用同一支点。[楼层坐标](../../frontend/modules/office/application/meetingPlan.ts)按房间数确定行列和过道，整层共用地板、窗户、后墙与正交相机。玻璃面板独立于实心窗框，软件渲染时保留框架和标线。空余位置用作等候区。
+
+[场景生命周期](../../frontend/modules/office/application/office.ts)复用大厅画布和渲染器，进入时按需创建会议室场景，退出时释放几何体、玻璃材质与员工形象。平移和缩放时复用房间内容。超过八间时，远景采用简化的桌椅和人物，放大到每米至少 20 像素后，离画面中心最近的八间使用完整模型。房间不分配额外动画循环或 WebGL 上下文。

@@ -30,7 +30,11 @@ function emptyRoom(id: string, name: string): ProjectRoom {
 
 // An old company can explore the meeting floor without changing its snapshot.
 export function projectRooms(c: Company): readonly ProjectRoom[] {
-  return c.m21?.projectRooms ?? [emptyRoom('firstroom', '第一会议室')]
+  return c.m21?.projectRooms ?? [
+    emptyRoom('firstroom', '第一会议室'),
+    { ...emptyRoom('secondroom', '第二会议室'), layout: 'circle', color: 'mint' },
+    { ...emptyRoom('thirdroom', '第三会议室'), layout: 'pairs', color: 'sea' },
+  ]
 }
 function writable(c: Company) {
   const data = (c.m21 ??= { ground: 'oak', floors: [] })

@@ -181,7 +181,7 @@ export function OfficeStage({
         onDrop={interaction.drop}
         onDragOver={interaction.drop}
         inert={meetingLevel}
-        style={meetingLevel ? { visibility: 'hidden' } : undefined}
+        data-meetings={meetingLevel || undefined}
         className={inPlan ? 'world planning' : inStudio ? 'world showroom' : 'world'}
         data-level={level}
         data-stack={stacked || undefined}

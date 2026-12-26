@@ -18,8 +18,14 @@ const first = 'firstroom'
 test('M21 会议室与办公楼层并存，旧存档只读预览，跨组、离岗、恢复和非法成员检查', () => {
   const c = firstSave().companies[0]
   const original = structuredClone(c)
+  assert.deepEqual(projectRooms(c).map(r => r.layout), ['table', 'circle', 'pairs'])
   assert.equal(projectRooms(c)[0].id, first)
   assert.deepEqual(c, original)
+  const saved = structuredClone(c)
+  saved.m21 = { ground: 'oak', floors: [], projectRooms: [projectRooms(c)[0]] }
+  assert.equal(projectRooms(restore(backup(saved), [])).length, 1)
+  deleteRoom(saved, first, 0)
+  assert.deepEqual(projectRooms(restore(backup(saved), [])), [])
   addFloor(c)
   const [a, b] = c.staff
   const id = designRoom(c, '', design)
@@ -28,7 +34,7 @@ test('M21 会议室与办公楼层并存，旧存档只读预览，跨组、离�
   joinRoom(c, id, a.id)
   joinRoom(c, first, a.id)
   assert.throws(() => joinRoom(c, first, a.id), /已经/)
-  const room = projectRooms(c)[1]
+  const room = projectRooms(c).find(r => r.id === id)
   postRoom(c, id, room.revision, a.id, '初稿已讨论')
   joinRoom(c, id, b.id)
   assert.doesNotMatch(discussionSource(c, room), /初稿/)
@@ -37,11 +43,11 @@ test('M21 会议室与办公楼层并存，旧存档只读预览，跨组、离�
   for (const patch of [{ id: first }, { members: [a.id, a.id] }, { layout: 'constructor' },
     { sharedFrom: 4 }, { project: 'missing' }, { posts: [{ ...room.posts[0], by: 'unknown' }] }]) {
     const bad = structuredClone(c.m21)
-    Object.assign(bad.projectRooms[1], patch)
+    Object.assign(bad.projectRooms.at(-1), patch)
     assert.equal(validM21(bad, c), false)
   }
   depart(c, a.id, 'suspend', '')
-  assert.deepEqual(projectRooms(c).map(r => r.members), [[], [b.id]])
+  assert.deepEqual(projectRooms(c).map(r => r.members), [[], [], [], [b.id]])
   assert.deepEqual(restore(backup(c), []).m21, c.m21)
   assert.throws(() => clearDiscussion(c, id, room.revision - 1), /有新消息/)
   clearDiscussion(c, id, room.revision)
@@ -58,7 +64,7 @@ test('M21 项目只绑定一个房间，恢复、解绑和删除房间不删除�
   joinRoom(c, first, a.id)
   bindProject(c, id, p)
   assert.throws(() => bindProject(c, first, p), /已有会议室/)
-  assert.equal(restore(backup(c), []).m21.projectRooms[1].project, p)
+  assert.equal(restore(backup(c), []).m21.projectRooms.at(-1).project, p)
   bindProject(c, id, '')
   bindProject(c, first, p)
   const room = projectRooms(c)[0]
@@ -70,7 +76,7 @@ test('M21 项目只绑定一个房间，恢复、解绑和删除房间不删除�
   assert.throws(() => joinRoom(c, id, 'extra6'), /已满/)
   leaveRoom(c, id, a.id)
   joinRoom(c, id, 'extra6')
-  assert.equal(projectRooms(c)[0].members.length, 6)
+  assert.equal(projectRooms(c).at(-1).members.length, 6)
 })
 
 test('M16 全组与点名使用相同项目预算，只共享当期讨论，换人或取消后拒收迟到回复', async () => {
@@ -170,13 +176,13 @@ test('M21 实际页面添加、布置、拖人、点击邀请、留言、立项�
   d.querySelectorAll('.room-form input[type=checkbox]')[1].click()
   await wait()
   await click('创建会议室')
-  const second = () => projectRooms(company())[1]
-  assert.equal(second().color, 'sea')
-  assert.equal(second().board, false)
-  assert.equal(second().layout, 'circle')
+  const created = () => projectRooms(company()).at(-1)
+  assert.equal(created().color, 'sea')
+  assert.equal(created().board, false)
+  assert.equal(created().layout, 'circle')
   await click('返回会议室层')
   const target = btn('进入' + design.name)
-  d.elementFromPoint = () => target.querySelector('canvas')
+  d.elementFromPoint = () => d.querySelector('polygon[data-project-room="' + created().id + '"]')
   const pin = btn('选择员工' + a.name)
   pointer(ui, pin, 'pointerdown')
   pointer(ui, pin, 'pointermove', 100, 120)
@@ -187,15 +193,15 @@ test('M21 实际页面添加、布置、拖人、点击邀请、留言、立项�
   await click('选择员工' + b.name)
   target.click()
   await wait()
-  assert.deepEqual(second().members, [a.id, b.id])
+  assert.deepEqual(created().members, [a.id, b.id])
   await click('进入' + design.name)
   await fill('[aria-label="会议室消息"]', '本周画草图')
   await click('发送', '.room-chat button')
-  assert.equal(second().posts[0].text, '本周画草图')
+  assert.equal(created().posts[0].text, '本周画草图')
   await click('项目', '.room-tabs button')
   await fill('.room-form textarea', '设计面向新人入职的界面')
   await click('创建项目')
-  assert.equal(second().project, company().goalProjects[0].id)
+  assert.equal(created().project, company().goalProjects[0].id)
   assert.match(d.querySelector('.room-work').textContent, /设计面向新人入职的界面/)
   await click('布置', '.room-tabs button')
   await fill('[aria-label="会议室名称"]', '产品体验')
@@ -207,11 +213,11 @@ test('M21 实际页面添加、布置、拖人、点击邀请、留言、立项�
   await click('返回会议室层')
   await click('进入产品体验')
   await click('移出' + b.name)
-  assert.deepEqual(second().members, [a.id])
+  assert.deepEqual(created().members, [a.id])
   await click('布置', '.room-tabs button')
   await click('删除会议室')
   await click('确认删除')
-  assert.equal(projectRooms(company()).length, 1)
+  assert.equal(projectRooms(company()).length, 3)
   assert.equal(company().goalProjects.length, 1)
 })
 
@@ -307,16 +313,18 @@ test('M107 本机协议下按成员排队回复，项目仅预选组员，派工
   assert.deepEqual(restore(backup(ui.company()), []).goalProjects[0].files, [orders[0].id])
 })
 
-test('M21 第五间会议室翻页，取消拖动、公司存档重开与未固定楼层互相独立', async t => {
+test('M21 第五间会议室在同一楼层，取消拖动、公司存档重开与未固定楼层互相独立', async t => {
   const save = firstSave()
   const c = save.companies[0]
   addFloor(c)
-  for (let i = 2; i <= 5; i++) designRoom(c, '', { ...design, name: '设计 ' + i })
+  for (let i = 4; i <= 5; i++) designRoom(c, '', { ...design, name: '设计 ' + i })
   const ui = await run(t, save)
   await ui.click('切换到 2F 研习中心')
   await ui.click('进入会议室层')
-  assert.equal(ui.all('.meeting-suite').length, 4)
-  await ui.click('下一组会议室')
+  assert.equal(ui.all('.meeting-suite').length, 5)
+  assert.equal(ui.all('.meeting-space polygon').length, 5)
+  assert.equal(ui.all('.meeting-level canvas').length, 0)
+  assert.ok(ui.d.querySelector('.world[data-meetings] > canvas'))
   const target = ui.btn('进入设计 5')
   const pin = ui.btn('选择员工' + c.staff[0].name)
   ui.d.elementFromPoint = () => target
@@ -333,6 +341,89 @@ test('M21 第五间会议室翻页，取消拖动、公司存档重开与未固�
   assert.equal(ui.d.querySelector('.world').dataset.level, '2')
   const restored = await run(t, ui.state())
   await restored.click('进入会议室层')
-  await restored.click('下一组会议室')
+  await restored.fill('[aria-label="定位会议室"]', projectRooms(c)[4].id)
+  assert.equal(restored.d.querySelector('.room-anchor').dataset.roomAnchor, projectRooms(c)[4].id)
+  assert.equal(restored.all('.meeting-suite').length, 5)
   assert.match(restored.btn('进入设计 5').textContent, /1\/6/)
+})
+
+test('M21 已落座员工可直接拖进另一间会议室，群聊随目标房间移动，点击过道关闭', async t => {
+  const save = firstSave(), c = save.companies[0]
+  const [a] = c.staff
+  joinRoom(c, first, a.id)
+  const { id: other } = projectRooms(c)[1]
+  const ui = await run(t, save)
+  const { d, btn, click } = ui
+  await click('进入会议室层')
+  const target = d.querySelector('polygon[data-project-room="' + other + '"]')
+  d.elementFromPoint = () => target
+  const person = btn('第一会议室的' + a.name)
+  pointer(ui, person, 'pointerdown')
+  pointer(ui, person, 'pointermove', 80, 90)
+  await wait()
+  assert.equal(target.dataset.receiving, 'true')
+  pointer(ui, person, 'pointerup', 80, 90)
+  await wait()
+  assert.deepEqual(projectRooms(ui.company()).map(r => r.members), [[a.id], [a.id], []])
+  const stage = d.querySelector('.meeting-space')
+  pointer(ui, stage, 'pointerdown')
+  pointer(ui, stage, 'pointerup')
+  await wait()
+  const anchor = () => d.querySelector('.room-anchor')
+  assert.equal(anchor().dataset.roomAnchor, other)
+  assert.equal(ui.all('aside').length, 0)
+  assert.equal(ui.all('.meeting-suite').length, 3)
+  const left = anchor().style.left
+  await click('放大会议室层')
+  assert.notEqual(anchor().style.left, left)
+  const zoomed = anchor().style.left
+  pointer(ui, stage, 'pointerdown', 220, 260)
+  pointer(ui, stage, 'pointermove', 180, 260)
+  pointer(ui, stage, 'pointerup', 180, 260)
+  await wait()
+  assert.equal(parseFloat(anchor().style.left), parseFloat(zoomed) - 40)
+  assert.equal(anchor().dataset.roomAnchor, other)
+  await ui.fill('[aria-label="会议室消息"]', '第二间的草稿')
+  await click('进入第一会议室')
+  assert.equal(anchor().dataset.roomAnchor, first)
+  assert.equal(d.querySelector('[aria-label="会议室消息"]').value, '')
+  await click('进入第二会议室')
+  assert.equal(d.querySelector('[aria-label="会议室消息"]').value, '第二间的草稿')
+  d.elementFromPoint = () => stage
+  pointer(ui, stage, 'pointerdown')
+  pointer(ui, stage, 'pointerup')
+  await wait()
+  assert.equal(anchor(), null)
+  assert.equal(ui.all('.meeting-suite').length, 3)
+})
+
+test('M9 玻璃分隔与同层视图使用同一套坐标，缩放、窄屏与 64 室边界下仍锚定桌面', async () => {
+  const { meetingPlan, floorView, overview, roomSeats, bubblePivot } = await load('frontend/modules/office/application/meetingPlan.ts')
+  const { meetingScene } = await load('frontend/modules/office/application/projectRoomScene.ts')
+  const c = firstSave().companies[0]
+  const rooms = projectRooms(c)
+  const floor = meetingScene()
+  const plan = meetingPlan(rooms.length)
+  assert.equal(plan.bays.length, 4)
+  const scene = floor.update(c, rooms, plan, floorView(plan, { width: 1100, height: 800 }, overview))
+  let panes = 0
+  scene.traverse(o => { if (o.material?.transparent && o.geometry?.type === 'PlaneGeometry' && !o.userData.shade) panes++ })
+  assert.ok(panes >= rooms.length * 5)
+  floor.dispose()
+  for (const count of [1, 3, 5, 64]) {
+    const layout = meetingPlan(count)
+    for (const size of [{ width: 390, height: 844 }, { width: 1420, height: 885 }]) {
+      for (const pos of layout.bays.slice(0, count)) {
+        const view = floorView(layout, size, { dx: 180, dy: -90, zoom: 1.2 }, pos)
+        const pt = view.camera.position.clone().set(pos.x, bubblePivot, pos.z).project(view.camera)
+        assert.ok(Math.abs((pt.x + 1) * size.width / 2 - view.tip.x) < 0.01)
+        assert.ok(Math.abs((1 - pt.y) * size.height / 2 - view.tip.y) < 0.01)
+        assert.ok(view.bubbleX >= view.bubbleWidth / 2 && view.bubbleX <= size.width - view.bubbleWidth / 2)
+        assert.ok(Math.abs(view.tip.x - view.bubbleX) < view.bubbleWidth / 2)
+        assert.ok(view.tip.y > view.bubbleHeight + 80 && view.tip.y < size.height)
+        assert.equal(view.polygon(pos).split(' ').length, 4)
+      }
+    }
+  }
+  for (const r of rooms) assert.equal(new Set(roomSeats(r.layout).map(p => [p.x, p.z].join())).size, 6)
 })

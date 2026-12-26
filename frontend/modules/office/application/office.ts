@@ -25,7 +25,8 @@ import { shade } from './shade'
 import { annexFrame, annexInterior, floorScene, roomsAt } from './floorScene'
 import { drawNeighbor } from './floorPreviews'
 import { SeatChoices, type Seat, type Seating } from './seats'
-import { drawRoom } from './projectRoomScene'
+import { meetingScene } from './projectRoomScene'
+import type { FloorView, MeetingPlan } from './meetingPlan'
 import type { ProjectRoom } from '../../../../shared/domain/office/projectRooms'
 import { SeatPicker } from './seatPicker'
 import { groundTheme, themes, type Floor } from '../../../../shared/domain/office/expansion'
@@ -392,12 +393,20 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     projectHeads(true)
     picker.layout(seatScale())
   }
+  let meetings: ReturnType<typeof meetingScene> | undefined
+  let redrawMeetings: (() => void) | undefined
+  function releaseMeetings() {
+    redrawMeetings = undefined
+    meetings?.dispose()
+    meetings = undefined
+  }
   function size() {
     const bounds = canvas.getBoundingClientRect()
     w = Math.max(1, bounds.width)
     h = Math.max(1, bounds.height)
     renderer.setSize(w, h, false)
     frameCamera()
+    redrawMeetings?.()
   }
   const resize = new ResizeObserver(size)
   resize.observe(canvas)
@@ -969,10 +978,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
-    paintRoom(target: HTMLCanvasElement, c: Company, room: ProjectRoom) {
-      if (!state.planning || c.id !== source.id) return
-      drawRoom(canvas, target, (s, cam) => renderer.render(s, cam), c, room, studio)
+    paintMeetings(c: Company, rooms: readonly ProjectRoom[], plan: MeetingPlan, view: FloorView) {
+      if (c.id !== source.id) return
+      meetings ??= meetingScene(studio)
+      const floor = meetings.update(c, rooms, plan, view)
+      redrawMeetings = () => renderer.render(floor, view.camera)
+      redrawMeetings()
     },
+    releaseMeetings,
     beginSeating,
     picker,
     watchHeads(owner: string | undefined, notify: (manager: HeadPoint, employee?: HeadPoint) => void) {
@@ -1005,6 +1018,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up)
       canvas.removeEventListener('pointercancel', up)
+      releaseMeetings()
       grid.geometry.dispose()
       grid.material.dispose()
       marker.geometry.dispose()
