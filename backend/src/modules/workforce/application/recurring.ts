@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { validAgent, type Profile } from '../../../generated/worker.js'
 import { record } from '../../../../../shared/contracts/agent-runtime.ts'
-import { acceptsAutonomousWork } from '../../../../../shared/contracts/work-order.ts'
+import { acceptsAutonomousWork, validClockTime } from '../../../../../shared/contracts/work-order.ts'
 import { routePin, workspaceKey } from '../../runtime/bindings.ts'
 import { calendar, type AutonomousPlan, type Plan } from '../domain/schedule.ts'
 import type { ResolveRoute, Settings } from '../ports.ts'
@@ -65,7 +65,7 @@ function authorization(input: Record<string, unknown>, settings: Settings, route
       input.engine === 'model' &&
       field(title, 60) &&
       typeof time === 'string' &&
-      /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+      validClockTime(time) &&
       typeof count === 'number' && Number.isInteger(count) &&
       count >= 1 &&
       count <= 7 &&

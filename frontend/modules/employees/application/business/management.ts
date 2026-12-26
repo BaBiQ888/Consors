@@ -2,7 +2,8 @@ import { uid } from '../../../../../shared/domain/office/journal'
 import { grade, career, personalities, personality } from '../../../../../shared/domain/office/people'
 import { blockers, freeSeats, hire, interviews, promote, roster, train, trial } from '../../../../../shared/domain/office/talent'
 import { profileOf, validateAccess } from '../../../../../shared/domain/employees/agent'
-import { daily } from '../../../../../shared/domain/employees/operations'
+import { daily, extractScheduleInput, isCadence } from '../../../../../shared/domain/employees/operations'
+import { validClockTime } from '../../../../../shared/contracts/work-order'
 import { authorize, propose, scan, watchOrder } from '../../../../../shared/domain/employees/scheduling'
 import { teamTicket } from '../../../../../shared/domain/platform/backgroundTeams'
 import { supervisors, candidates } from '../../../../../shared/domain/employees/supervision'
@@ -45,14 +46,13 @@ const operations: BusinessModule = { id: 12, name: '自主经营', scope: '晨�
       const s = byName(c, a.name)
       const cadence = a.cadence
       const weekday = Number(a.weekday ?? '1')
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) || !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
-        (cadence !== 'daily' && cadence !== 'weekly' && cadence !== 'workdays') || (cadence === 'weekly' && !a.weekday))
+      if (!isCadence(cadence) || !validClockTime(a.time) || !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
+        (cadence === 'weekly' && !a.weekday))
         throw Error('请核对时间与周期。')
       validateAccess(profileOf(s), 'private', 'extract')
-      return dutyAction(ports.request, { action: 'schedule', operation: 'create', id: uid(), input: {
-        owner: s.id, role: s.role, title: a.title, time: a.time, cadence, weekday, prompt: a.goal, authorized: true,
-        profile: { model: null, system: '', tools: profileOf(s).tools }, engine: 'extract', mode: a.text ? 'text' : 'activity', text: a.text,
-      } }, ['创建本地摘录计划 · ' + s.name + ' · ' + a.title, cadence + ' ' + (a.weekday ?? '') + ' ' + a.time, a.goal, a.text ?? '本公司工作动态'])
+      const plan = { title: a.title, time: a.time, cadence, weekday, prompt: a.goal, mode: a.text ? 'text' as const : 'activity' as const }
+      return dutyAction(ports.request, { action: 'schedule', operation: 'create', id: uid(),
+        input: extractScheduleInput({ id: s.id, role: s.role, profile: profileOf(s) }, plan, a.text, true) }, ['创建本地摘录计划 · ' + s.name + ' · ' + a.title, cadence + ' ' + (a.weekday ?? '') + ' ' + a.time, a.goal, a.text ?? '本公司工作动态'])
     }),
 } }
 

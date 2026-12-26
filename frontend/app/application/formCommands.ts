@@ -15,6 +15,7 @@ import {
   personality,
 } from '../../../shared/domain/office/people'
 import { onboard } from '../../../shared/domain/office/talent'
+import { addDepartment } from '../../../shared/domain/office/departments'
 import { assignFloor } from '../../../shared/domain/office/expansion'
 import { defaults } from '../../../shared/domain/employees/agent'
 import { reserved } from '../../../shared/domain/collaboration/project'
@@ -55,9 +56,7 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
   const { modal, val, employee, selected, look } = command
   const name = val('name')
   if (modal === 'department') {
-    if (x.depts.includes(name)) throw Error('已有同名部门')
-    x.depts.push(name)
-    log(x, '成立了' + name)
+    addDepartment(x, name)
 
     return { kind: 'team' }
   } else if (modal === 'hire' || modal === 'edit') {

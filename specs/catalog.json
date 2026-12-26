@@ -3884,7 +3884,10 @@
         "frontend/modules/platform/application/workspace.ts",
         "frontend/modules/employees/views/CompanyAssistant.tsx",
         "frontend/modules/employees/application/business/index.ts",
-        "frontend/modules/employees/application/companyActions.ts"
+        "frontend/modules/employees/application/companyActions.ts",
+        "frontend/modules/quality/application/review.ts",
+        "shared/domain/office/departments.ts",
+        "shared/contracts/work-order.ts"
       ],
       "tests": [
         "tests/company-assistant.test.mjs",

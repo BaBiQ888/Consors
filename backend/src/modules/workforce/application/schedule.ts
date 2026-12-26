@@ -5,6 +5,7 @@ import type { EmployeeHarnessPort } from '../../employees/application/ports.ts'
 import type { ScheduleRow } from '../contracts.ts'
 import { check, type ScheduleCommand, type ScheduleOptions } from './schedule-ports.ts'
 import { calendar, watchDigest, digest, key, type Plan, type LocalPlan } from '../domain/schedule.ts'
+import { validClockTime } from '../../../../../shared/contracts/work-order.ts'
 export { calendar, watchDigest }
 
 const validId = (s: unknown): s is string => typeof s === 'string' && /^[a-zA-Z0-9]{1,64}$/.test(s)
@@ -19,7 +20,7 @@ function validatePlan(input: unknown) {
       field(input.title, 60) &&
       field(input.prompt, 400) &&
       typeof input.time === 'string' &&
-      /^([01]\d|2[0-3]):[0-5]\d$/.test(input.time) &&
+      validClockTime(input.time) &&
       (input.cadence === 'daily' || input.cadence === 'workdays' || input.cadence === 'weekly') &&
       typeof input.weekday === 'number' && Number.isInteger(input.weekday) &&
       input.weekday >= 0 &&

@@ -19,6 +19,7 @@ import {
   cadence,
   daily,
   day,
+  extractScheduleInput,
   receiveCycle,
   repetition,
   stamp,
@@ -108,17 +109,7 @@ export default function M12({
   }
   const submit = async () => {
     if (!person || !ready) return
-    const profile = { model: null, system: '', tools: profileOf(person).tools }
-    const input = {
-      ...draft,
-      title: draft.title.trim(),
-      prompt: draft.prompt.trim(),
-      role: person.role,
-      engine: 'extract' as const,
-      authorized,
-      profile,
-      text: draft.mode === 'text' ? text : undefined,
-    }
+    const input = extractScheduleInput({ id: person.id, role: person.role, profile: profileOf(person) }, draft, text, authorized)
     if (duty)
       return update({ action: 'schedule', operation: 'create', id, input }, '本机已接收周期计划')
     // A standalone page can run the exact local Pi extractor once, but cannot
@@ -126,7 +117,7 @@ export default function M12({
     setBusy(true)
     setError('')
     try {
-      validateAccess(profile, 'private', 'extract')
+      validateAccess(input.profile, 'private', 'extract')
       const now = Date.now(),
         task = uid(),
         attempt = uid()
@@ -159,7 +150,7 @@ export default function M12({
           name: '单次执行 · 本地 Pi',
           engine: 'extract',
           prompt: input.prompt,
-          profile,
+          profile: input.profile,
           scope: { company: c.id, owner: person.id, source: source.id, task },
         },
         new AbortController().signal,

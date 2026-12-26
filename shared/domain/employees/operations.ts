@@ -1,4 +1,4 @@
-import type { Company, Task } from '../office/model'
+import type { Company, Staff, Task } from '../office/model'
 import type { Profile } from './agent'
 import type { Receipt } from '../../application/duty'
 import type { Delivery } from '../../contracts/runtime/contracts'
@@ -8,6 +8,8 @@ import { stages } from '../collaboration/project'
 
 export const cadence = { daily: '每天', workdays: '周一至周五', weekly: '每周' }
 export const week = ['日', '一', '二', '三', '四', '五', '六']
+export const isCadence = (value: unknown): value is keyof typeof cadence =>
+  typeof value === 'string' && Object.hasOwn(cadence, value)
 export type ScheduleBase = {
   owner: string
   title: string
@@ -75,6 +77,27 @@ export type ScheduleCommand = { action: 'schedule'; id: string } & (
       }
     }
 )
+
+// A local extract schedule runs without a model. The panel and the company
+// assistant submit the same command shape for it.
+export function extractScheduleInput(
+  person: Pick<Staff, 'id' | 'role'> & { profile: Pick<Profile, 'tools'> },
+  plan: Omit<ScheduleBase, 'owner'>,
+  text: string | undefined,
+  authorized: boolean,
+) {
+  return {
+    ...plan,
+    owner: person.id,
+    title: plan.title.trim(),
+    prompt: plan.prompt.trim(),
+    role: person.role,
+    engine: 'extract' as const,
+    authorized,
+    profile: { model: null, system: '', tools: person.profile.tools },
+    text: plan.mode === 'text' ? text : undefined,
+  }
+}
 
 export const day = (time: number) => {
   const d = new Date(time)

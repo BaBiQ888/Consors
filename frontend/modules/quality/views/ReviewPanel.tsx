@@ -10,14 +10,13 @@ import {
   Undo2,
 } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
-import { available } from '../../../../shared/domain/employees/plan'
 import { gateway } from '../../employees/application/pi'
-import { profileOf } from '../../../../shared/domain/employees/agent'
 import { remaining } from '../../platform/application/duty'
 import { linkTrace, trace } from '../application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
   previewReview,
+  reviewCandidates,
   runReview,
   scope,
   verifiedDelivery,
@@ -62,14 +61,7 @@ function ReviewDesk(props: ModuleProps) {
       .map((s) => s.trim())
       .filter(Boolean),
   }
-  const reviewers = props.model
-    ? available(c).filter(
-        (s) =>
-          s.id !== input.authorId &&
-          profileOf(s).tools.includes('cite_lines') &&
-          gateway(s, 'draft_markdown'),
-      )
-    : []
+  const reviewers = props.model ? reviewCandidates(c, input.authorId) : []
   const employee = reviewers.find((s) => s.id === person)
   const route = employee ? gateway(employee, 'draft_markdown') : undefined
   const budget = c.duty?.ledger?.limits['']

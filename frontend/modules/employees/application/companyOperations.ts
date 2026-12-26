@@ -8,6 +8,7 @@ import { byName, field, type Args, type CompanyDraft } from './companyTools'
 import { dutyAction, type RequestDuty } from './companyFinance'
 import { findProject, meetingByTitle, orderFor, type Prepared } from './companyOrders'
 import { count } from './companyTeam'
+import { validClockTime } from '../../../../shared/contracts/work-order'
 
 export async function projectTool(d: CompanyDraft, args: Args, signal: AbortSignal): Promise<Prepared> {
   const c = d.company
@@ -99,7 +100,7 @@ export async function scheduleTool(d: CompanyDraft, args: Args, signal: AbortSig
   const time = field(args, 'time') ?? ''
   const title = field(args, 'title')
   const goal = field(args, 'goal')
-  if (!title || !goal || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('请核对标题、时间和目标。')
+  if (!title || !goal || !validClockTime(time)) throw Error('请核对标题、时间和目标。')
   const weekday = cadence === 'weekly' ? count(args, 'weekday', 6, 0) : 0
   const times = count(args, 'count', 7)
   const id = uid()

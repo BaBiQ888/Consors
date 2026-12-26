@@ -6,6 +6,7 @@ import { busy } from '../../../../shared/domain/employees/models'
 import { type Company, type Staff } from '../../../../shared/domain/office/model'
 import { depart, freeSeats, reactivate, recruit, transfer } from '../../../../shared/domain/office/talent'
 import { log } from '../../../../shared/domain/office/journal'
+import { addDepartment } from '../../../../shared/domain/office/departments'
 import { type Definition, allowsTextTool, install, setGrant, staffTextCatalog } from '../../../../shared/domain/tools/skills'
 import { open55, type Center55 } from '../../tools/application/plugins'
 
@@ -242,9 +243,8 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
           .map(s => s.name).slice(0, 64),
       }
     case 'department_create':
-      if (!dept || c.depts.length >= 1000 || c.depts.includes(dept)) throw Error('部门已存在或已达上限。')
-      c.depts.push(dept)
-      log(c, '成立了' + dept)
+      if (!dept) throw Error('请提供部门名称。')
+      addDepartment(c, dept)
       d.changes.push({ text: '创建部门 · ' + dept })
       return { department: dept }
     case 'employee_create': {

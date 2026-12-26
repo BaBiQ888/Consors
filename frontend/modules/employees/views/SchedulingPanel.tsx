@@ -22,6 +22,7 @@ import {
   type Brief,
   type Focus,
 } from '../../../../shared/domain/employees/scheduling'
+import { validClockTime } from '../../../../shared/contracts/work-order'
 
 type Send = (cmd: Command, note: string) => Promise<void>
 function Watch({
@@ -101,7 +102,7 @@ function Watch({
                   disabled={
                     busy ||
                     !consent ||
-                    !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
+                    !validClockTime(time) ||
                     !possible.some((s) => s.id === owner)
                   }
                   onClick={() => {

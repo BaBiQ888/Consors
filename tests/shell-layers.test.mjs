@@ -191,3 +191,15 @@ test('项目选择 · 确认后重读版本和运行状态，不能删除其他�
   assert.equal(c.portfolio.active, 'b')
   assert.equal(c.portfolio.projects.length, 1)
 })
+
+test('表单与公司助手 · 新建部门遵守存档上限，超长名称或第 1001 个部门在提交前拒绝', () => {
+  const team = makeCompany('部门上限')
+  const add = (name) => applyOfficeCommand(team, { modal: 'department', val: (key) => (key === 'name' ? name : '') })
+  assert.throws(() => add('x'.repeat(25)), /1 至 24 字/)
+  assert.throws(() => add('   '), /1 至 24 字/)
+  add('编辑部')
+  assert.throws(() => add('编辑部'), /同名/)
+  team.depts = Array.from({ length: 1000 }, (_, i) => '部门' + i)
+  assert.throws(() => add('新部门'), /上限/)
+  assert.equal(team.depts.length, 1000)
+})

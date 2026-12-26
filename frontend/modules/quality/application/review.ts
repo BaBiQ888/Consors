@@ -1,6 +1,20 @@
 // The verifier only consumes a proposed document and its evidence. Neither a
 // producer's score nor a model's verdict can satisfy an evidence requirement.
 import type { ModelCall } from '../../platform/application/workspace'
+import type { Company } from '../../../../shared/domain/office/model'
+import { available } from '../../../../shared/domain/employees/plan'
+import { profileOf } from '../../../../shared/domain/employees/agent'
+import { gateway } from '../../employees/application/pi'
+
+// An independent reviewer is on duty, not suspended, may cite source lines and
+// draft with a model, and is never the author of the text under review.
+export function reviewCandidates(c: Company, authorId?: string) {
+  return available(c).filter((s) =>
+    s.id !== authorId &&
+    !c.m17?.suspended.includes(s.id) &&
+    profileOf(s).tools.includes('cite_lines') &&
+    !!gateway(s, 'draft_markdown'))
+}
 
 export type ReviewInput = {
   reference: string

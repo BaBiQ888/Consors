@@ -11,6 +11,10 @@ export function orderInputIssue({ goal, source, grants }: { goal: string; source
   return ''
 }
 
+// Schedules fire at a local wall-clock time written as HH:mm (00:00 to 23:59).
+export const validClockTime = (value: unknown): value is string =>
+  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+
 interface AutonomyProfile {
   model?: string | null
   autonomous?: boolean

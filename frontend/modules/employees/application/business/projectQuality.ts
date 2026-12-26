@@ -2,7 +2,7 @@ import { uid, type Company } from '../../../../../shared/domain/office/model'
 import { profileOf, validateAccess } from '../../../../../shared/domain/employees/agent'
 import { available } from '../../../../../shared/domain/employees/plan'
 import { remaining } from '../../../platform/application/duty'
-import { previewReview, runReview, verifiedDelivery } from '../../../quality/application/review'
+import { previewReview, reviewCandidates, runReview, verifiedDelivery } from '../../../quality/application/review'
 import { compare57, export57, grade57, suggest57, validate57, type Task57, type Strategy57 } from '../../../quality/application/evaluation'
 import { trace } from '../../../quality/application/trace'
 import { byName } from '../companyTools'
@@ -15,8 +15,10 @@ function permissions(c: Company, name: string, review = false) {
   const person = byName(c, name)
   const route = gateway(person, 'draft_markdown')
   const profile = profileOf(person)
-  if (!route || !available(c).some(s => s.id === person.id) || c.m17?.suspended.includes(person.id) ||
-      (review && !profile.tools.includes('cite_lines'))) throw Error('员工不可用或缺少评测权限。')
+  const eligible = review
+    ? reviewCandidates(c).some(s => s.id === person.id)
+    : !!route && available(c).some(s => s.id === person.id) && !c.m17?.suspended.includes(person.id)
+  if (!route || !eligible) throw Error('员工不可用或缺少评测权限。')
   validateAccess(profile, 'private', 'model')
   return {
     id: person.id,

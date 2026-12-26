@@ -10,6 +10,7 @@ import { assigned, candidates, localAssignments, supervisors } from './supervisi
 import { skills, type Skill } from '../office/people'
 import { stages } from '../collaboration/project'
 import { validateSource } from '../platform/work'
+import { validClockTime } from '../../contracts/work-order'
 
 export const focuses = {
   urgent: '紧急优先',
@@ -371,7 +372,7 @@ export function watchOrder(
 ): ScheduleCommand {
   if (consent !== true) throw Error('请单独确认巡检授权。')
   const employee = c.staff.find((s) => s.id === owner)
-  if (!employee || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('请核对员工与时间。')
+  if (!employee || !validClockTime(time)) throw Error('请核对员工与时间。')
   const allowed = profileOf(employee)
   validateAccess(allowed, 'private', 'extract')
   return {
