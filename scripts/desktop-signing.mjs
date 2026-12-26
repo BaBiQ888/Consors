@@ -7,7 +7,7 @@ const call = (tool, args) => execFileSync(tool, args, { encoding: 'utf8', stdio:
 const fingerprint = /^[0-9A-F]{40}$/
 
 export function signing(windows, signed, env = process.env) {
-  const build = Number(env.CONSORS_DESKTOP_BUILD ?? 115)
+  const build = Number(env.CONSORS_DESKTOP_BUILD ?? 116)
   if (!Number.isInteger(build) || build < 1 || build > 65535) throw Error('无效的桌面构建号。')
   if (!signed) return { build }
   if (process.platform !== (windows ? 'win32' : 'darwin')) throw Error('正式签名须在对应系统执行。')
@@ -49,12 +49,20 @@ export function notarize({ profile }, submission, product) {
   if (product.endsWith('.app')) call('/usr/sbin/spctl', ['--assess', '--type', 'execute', product])
 }
 
-export async function candidate(folder, config, source) {
+export async function candidate(folder, config, source, image) {
   const { filename } = await import('../backend/dist/infrastructure/updates/manifest.js')
   await mkdir(folder)
   const path = join(folder, filename(config.target, config))
   if (config.target === 'win32-x64') await copyFile(source, path)
   else zip(source, path)
-  const sha256 = createHash('sha256').update(await readFile(path)).digest('hex')
-  await writeFile(join(folder, 'candidate.json'), JSON.stringify({ config, sha256 }), { flag: 'wx' })
+  const digest = async path => createHash('sha256').update(await readFile(path)).digest('hex')
+  const sha256 = await digest(path)
+  let installer
+  if (image && config.target === 'darwin-arm64') {
+    const { installerName } = await import('../backend/dist/modules/distribution/protocol.js')
+    const dest = join(folder, installerName(config.target, config))
+    await copyFile(image, dest)
+    installer = await digest(dest)
+  }
+  await writeFile(join(folder, 'candidate.json'), JSON.stringify({ config, sha256, installer }), { flag: 'wx' })
 }

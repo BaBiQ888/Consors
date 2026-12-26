@@ -10,7 +10,7 @@ Consors 是一款 AI 团队经营游戏。你在 3D 办公室里招聘员工、�
 
 ## 试试第一单
 
-在 Apple Silicon Mac 上可试用[自带本机服务的桌面版](docs/M111.md)，支持[导入 Web 公司和恢复本机工作区](docs/M112.md)、[菜单栏待办与文件另存](docs/M113.md)。[Windows 11 x64 本地试用包](docs/M114.md)提供系统托盘、后台工作和可选通知。两端的[签名和升级说明](docs/M115.md)列出了安装前检查与恢复方法。当前试用包未配置在线更新。以下为 Web 版启动方法。
+在 Apple Silicon Mac 上可试用[自带本机服务的桌面版](docs/M111.md)，支持[导入 Web 公司和恢复本机工作区](docs/M112.md)、[菜单栏待办与文件另存](docs/M113.md)。[Windows 11 x64 本地试用包](docs/M114.md)提供系统托盘、后台工作和可选通知。两端的[签名和升级说明](docs/M115.md)列出了安装前检查与恢复方法。[分发与更新服务](docs/M116.md)可独立部署，当前试用包未配置在线更新。以下为 Web 版启动方法。
 
 安装 Node.js 22.13 或更高版本。使用源码时，先在仓库根目录执行 `npm ci` 和 `npm run build`。完整运行包可直接解压使用。运行 `make dev`，没有 Make 时可用 `node scripts/develop.mjs`。
 

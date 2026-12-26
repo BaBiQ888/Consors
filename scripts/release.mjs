@@ -38,6 +38,10 @@ const required = [
   'scripts/evaluate.mjs',
   'scripts/route-evaluation.mjs',
   'frontend/evaluation/index.html',
+  'frontend/distribution.html',
+  'deploy/consors-distribution.service',
+  'deploy/distribution.env.example',
+  'deploy/Caddyfile.distribution',
   'sdk/consors.mjs',
   'examples/open-work.mjs',
   'examples/open-app.mjs',
@@ -227,6 +231,10 @@ const service = new Set([
   'scripts/evaluate.mjs',
   'scripts/route-evaluation.mjs',
   'frontend/evaluation/index.html',
+  'frontend/distribution.html',
+  'deploy/consors-distribution.service',
+  'deploy/distribution.env.example',
+  'deploy/Caddyfile.distribution',
   'sdk/consors.mjs',
   'examples/open-work.mjs',
   'examples/open-app.mjs',
@@ -314,10 +322,20 @@ for (const id of Object.keys(JSON.parse(await releaseFile(root, 'specs/modules.j
   const dir = 'specs/' + id.slice(1).split('.')[0].padStart(3, '0') + '-m' + id.slice(1).padStart(2, '0')
   for (const file of ['spec.md', 'plan.md', 'tasks.md']) await include(dir + '/' + file)
 }
-// Validate all inputs before creating any of the four archives.
+// Keep the public download host independent of the office and signing tools.
+const distribution = new Set([
+  'package.json', 'backend/package.json', 'shared/package.json', 'shared/dist/contracts/agent-runtime.js',
+  'backend/dist/bootstrap/distribution.js', 'backend/dist/http/distribution.js',
+  'backend/dist/modules/distribution/service.js', 'backend/dist/modules/distribution/protocol.js',
+  'backend/dist/infrastructure/updates/manifest.js', 'backend/dist/infrastructure/updates/distribution-files.js',
+  'backend/dist/infrastructure/updates/probe.js', 'frontend/distribution.html', 'deploy/consors-distribution.service',
+  'deploy/Caddyfile.distribution', 'deploy/distribution.env.example', 'docs/M116.md', 'THIRD_PARTY_NOTICES.md',
+])
+for (const file of distribution) if (!files.has(file)) throw Error('分发服务缺少 ' + file)
 if (process.argv.includes('--check')) {
   console.log('已检查本地发布输入，共 ' + files.size + ' 个文件。未创建压缩包。')
 } else {
+  await publish('-distribution', file => distribution.has(file))
   await publish('-frontend', (file) => client.has(file))
   await publish(
     '-backend',

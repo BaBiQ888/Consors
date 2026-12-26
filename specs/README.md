@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-116 个里程碑，211 条验收条件。按条件计，本机通过 172 条，部分验证 39 条，未通过 0 条，待开发 0 条。每个模块显示其中进度最低的一项。
+117 个里程碑，214 条验收条件。按条件计，本机通过 172 条，部分验证 42 条，未通过 0 条，待开发 0 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 
@@ -190,3 +190,4 @@
 | [M113 后台工作与 Mac 交付](113-m113/spec.md) | [设计](113-m113/plan.md) | [A203–A205](113-m113/tasks.md) | 部分验证 | M62、M76、M84、M112 |
 | [M114 Windows 兼容](114-m114/spec.md) | [设计](114-m114/plan.md) | [A206–A208](114-m114/tasks.md) | 部分验证 | M111、M112、M113 |
 | [M115 桌面签名与自动更新](115-m115/spec.md) | [设计](115-m115/plan.md) | [A209–A211](115-m115/tasks.md) | 部分验证 | M111、M112、M113、M114 |
+| [M116 桌面分发与更新服务](116-m116/spec.md) | [设计](116-m116/plan.md) | [A212–A214](116-m116/tasks.md) | 部分验证 | M111、M113、M114、M115 |

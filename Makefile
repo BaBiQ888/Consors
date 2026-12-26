@@ -28,7 +28,7 @@ ifneq ($(full),)
 		'  cloud       独立同步站（默认 4400）'
 endif
 ifneq ($(api),)
-	@printf '%s\n' '  backend     仅启动 API'
+	@printf '%s\n' '  backend     仅启动 API' '  distribution  启动只读桌面分发服务（需先配置环境）'
 ifneq ($(wildcard scripts/macos-api.mjs),)
 	@printf '%s\n' '  api-up      macOS 当前登录期间常驻 API，可指定 API_DIR=原工作目录' \
 		'  api-status  检查常驻 API 进程和本机接口' \
@@ -79,7 +79,9 @@ migrate-db: export BACKUP := $(value BACKUP)
 migrate-db:
 	node scripts/migrate-storage.mjs "$$MODE" "$$BACKUP"
 endif
-.PHONY: backend
+.PHONY: backend distribution
+distribution:
+	node backend/dist/bootstrap/distribution.js serve
 backend:
 	node backend/dist/start.js --api-only
 ifneq ($(wildcard scripts/macos-api.mjs),)

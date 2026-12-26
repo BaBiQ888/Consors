@@ -4373,6 +4373,45 @@
         "A210",
         "A211"
       ]
+    },
+    "M116": {
+      "domain": "桌面客户端",
+      "related": [
+        "M111",
+        "M113",
+        "M114",
+        "M115"
+      ],
+      "story": "我能从可信站点取得适合电脑的安装包，已安装客户端能按原有偏好接收同一版本的更新。",
+      "boundary": "应用分发独立于办公、模型和同步服务。发布者在受控目录切换已签名文件，公开服务只读，不接触私钥和用户工作数据。",
+      "title": "桌面分发与更新服务",
+      "folder": "specs/116-m116/",
+      "scope": "签名安装介质、独立下载站、清单切换与站外验证",
+      "state": "部分验证",
+      "files": [
+        "scripts/build-desktop.mjs",
+        "scripts/desktop-signing.mjs",
+        "scripts/sign-desktop-update.mjs",
+        "backend/src/bootstrap/distribution.ts",
+        "backend/src/modules/distribution/protocol.ts",
+        "backend/src/infrastructure/updates/manifest.ts",
+        "backend/src/http/distribution.ts",
+        "frontend/distribution.html",
+        "backend/src/infrastructure/updates/probe.ts",
+        "backend/src/modules/distribution/service.ts",
+        "backend/src/infrastructure/updates/distribution-files.ts"
+      ],
+      "tests": [
+        "tests/desktop-distribution.test.mjs",
+        "tests/desktop-updates.test.mjs",
+        "tests/desktop-mac.test.mjs",
+        "tests/desktop-windows.test.mjs"
+      ],
+      "criteria": [
+        "A212",
+        "A213",
+        "A214"
+      ]
     }
   },
   "evidence": {
@@ -6274,6 +6313,33 @@
       "gap": "无正式更新站点，尚未进行公网下载、长时间定时唤醒和真实证书轮换",
       "scenario": "自动更新",
       "condition": "用户选择后按期检查和下载，验证来源、签名、有效期、平台、版本与摘要。支持取消、失败重试和下次启动核对，Web 无安装能力"
+    },
+    "A212": {
+      "file": "M116-M116.md",
+      "id": "M116",
+      "state": "部分验证",
+      "proof": "[分发用例](../../tests/desktop-distribution.test.mjs)用离线临时密钥验证两端凭据、安装包摘要、错签拒绝、到期和同版换包保护。Mac 原生拒绝错误发布者",
+      "gap": "缺少正式 Developer ID、Apple 公证配置和 Windows 受信任证书，待核对原生签名、时间戳、许可和干净设备安装",
+      "scenario": "签名分发",
+      "condition": "分别核对两端系统签名，离线签署安装介质与更新清单。错误密钥、错平台、错发布者、同版换包和过期候选均不能发布"
+    },
+    "A213": {
+      "file": "M116-M116.md",
+      "id": "M116",
+      "state": "部分验证",
+      "proof": "[更新服务](../../tests/desktop-updates.test.mjs)与两端 M115 包内更新模块经本地 HTTPS 代理读回清单和合成包，网页与 Mac 自检共存",
+      "gap": "未使用真实域名、公网 TLS 或正式系统签名包，未在真实客户端完成跨版本自动安装",
+      "scenario": "自动更新服务",
+      "condition": "独立 HTTPS 站点提供下载页、安装包与原协议清单。客户端能检查与下载对应版本，站点拒绝任意路径和写入，Web 保留"
+    },
+    "A214": {
+      "file": "M116-M116.md",
+      "id": "M116",
+      "state": "部分验证",
+      "proof": "[读写隔离与异常用例](../../tests/desktop-distribution.test.mjs)覆盖发布锁、断点恢复、暂停、错误文件、独立校验与站外读回",
+      "gap": "待生产服务器 systemd、DNS、证书轮换、真实监控告警和长期运行复验",
+      "scenario": "发布维护",
+      "condition": "分平台切换、暂停和恢复，保留降级保护，发布中断可重试。支持有效期预警、独立部署及从站外全量读回校验"
     }
   }
 }

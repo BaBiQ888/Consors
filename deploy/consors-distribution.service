@@ -1,0 +1,26 @@
+[Unit]
+Description=Consors desktop download and update origin
+After=local-fs.target
+
+[Service]
+Type=simple
+User=consors-download
+Group=consors-download
+WorkingDirectory=/opt/consors-distribution
+EnvironmentFile=/etc/consors/distribution.env
+ExecStart=/usr/bin/node backend/dist/bootstrap/distribution.js serve
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0027
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

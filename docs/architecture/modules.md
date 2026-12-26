@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 706 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 712 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 63
 
@@ -407,13 +407,14 @@
 | [frontend/host/page.mjs](../../frontend/host/page.mjs) | 0 / 1 | [M80](../../specs/080-m80/plan.md) |
 | [frontend/start.mjs](../../frontend/start.mjs) | 2 / 0 | — |
 
-## 后端 · 协议 · 7
+## 后端 · 协议 · 8
 
 校验来源、身份、请求体、路由和响应。
 
 | 源文件 | 直接依赖 / 被引用 | 设计引用 |
 | --- | ---: | --- |
 | [backend/src/http/body.ts](../../backend/src/http/body.ts) | 1 / 2 | [M33](../../specs/033-m33/plan.md) |
+| [backend/src/http/distribution.ts](../../backend/src/http/distribution.ts) | 2 / 1 | [M116](../../specs/116-m116/plan.md) |
 | [backend/src/http/gateway.ts](../../backend/src/http/gateway.ts) | 10 / 2 | [M33](../../specs/033-m33/plan.md)、[M37](../../specs/037-m37/plan.md) |
 | [backend/src/http/handler.ts](../../backend/src/http/handler.ts) | 11 / 1 | [M80](../../specs/080-m80/plan.md)、[M86](../../specs/086-m86/plan.md)、[M100](../../specs/100-m100/plan.md)、[M111](../../specs/111-m111/plan.md) |
 | [backend/src/http/listener.ts](../../backend/src/http/listener.ts) | 5 / 1 | [M100](../../specs/100-m100/plan.md) |
@@ -646,7 +647,7 @@
 | [backend/src/modules/tools/workspace-store.ts](../../backend/src/modules/tools/workspace-store.ts) | 3 / 1 | [M50](../../specs/050-m50/plan.md)、[M85](../../specs/085-m85/plan.md) |
 | [backend/src/modules/tools/workspace.ts](../../backend/src/modules/tools/workspace.ts) | 3 / 1 | [M50](../../specs/050-m50/plan.md) |
 
-## 后端 · 存储和资源接口 · 16
+## 后端 · 存储和资源接口 · 18
 
 数据库连接、版本、调度队列、检索与临时对象。
 
@@ -666,10 +667,12 @@
 | [backend/src/infrastructure/storage/postgres.ts](../../backend/src/infrastructure/storage/postgres.ts) | 3 / 1 | [M79.5](../../specs/079-m79.5/plan.md)、[M91](../../specs/091-m91/plan.md) |
 | [backend/src/infrastructure/storage/sqlite-version.ts](../../backend/src/infrastructure/storage/sqlite-version.ts) | 1 / 3 | [M79.5](../../specs/079-m79.5/plan.md)、[M85](../../specs/085-m85/plan.md)、[M90](../../specs/090-m90/plan.md) |
 | [backend/src/infrastructure/updates/desktop-updates.ts](../../backend/src/infrastructure/updates/desktop-updates.ts) | 1 / 2 | [M115](../../specs/115-m115/plan.md) |
-| [backend/src/infrastructure/updates/manifest.ts](../../backend/src/infrastructure/updates/manifest.ts) | 1 / 2 | [M115](../../specs/115-m115/plan.md) |
+| [backend/src/infrastructure/updates/distribution-files.ts](../../backend/src/infrastructure/updates/distribution-files.ts) | 3 / 1 | [M116](../../specs/116-m116/plan.md) |
+| [backend/src/infrastructure/updates/manifest.ts](../../backend/src/infrastructure/updates/manifest.ts) | 1 / 6 | [M115](../../specs/115-m115/plan.md)、[M116](../../specs/116-m116/plan.md) |
 | [backend/src/infrastructure/updates/platform.ts](../../backend/src/infrastructure/updates/platform.ts) | 1 / 1 | [M115](../../specs/115-m115/plan.md) |
+| [backend/src/infrastructure/updates/probe.ts](../../backend/src/infrastructure/updates/probe.ts) | 2 / 1 | [M116](../../specs/116-m116/plan.md) |
 
-## 后端 · 启动与用例装配 · 41
+## 后端 · 启动与用例装配 · 44
 
 资源生命周期、用例分派及模型适配。
 
@@ -691,6 +694,7 @@
 | [backend/src/bootstrap/desktop-runtime.ts](../../backend/src/bootstrap/desktop-runtime.ts) | 12 / 1 | [M112](../../specs/112-m112/plan.md)、[M113](../../specs/113-m113/plan.md)、[M115](../../specs/115-m115/plan.md) |
 | [backend/src/bootstrap/desktop.ts](../../backend/src/bootstrap/desktop.ts) | 2 / 0 | [M111](../../specs/111-m111/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [backend/src/bootstrap/diagnostics.ts](../../backend/src/bootstrap/diagnostics.ts) | 3 / 2 | [M92](../../specs/092-m92/plan.md)、[M93](../../specs/093-m93/plan.md) |
+| [backend/src/bootstrap/distribution.ts](../../backend/src/bootstrap/distribution.ts) | 5 / 0 | [M116](../../specs/116-m116/plan.md) |
 | [backend/src/bootstrap/handler.ts](../../backend/src/bootstrap/handler.ts) | 4 / 2 | — |
 | [backend/src/bootstrap/open-apps.ts](../../backend/src/bootstrap/open-apps.ts) | 2 / 2 | [M100](../../specs/100-m100/plan.md) |
 | [backend/src/bootstrap/postgres-services.ts](../../backend/src/bootstrap/postgres-services.ts) | 9 / 1 | [M79.5](../../specs/079-m79.5/plan.md)、[M86](../../specs/086-m86/plan.md)、[M91](../../specs/091-m91/plan.md)、[M93](../../specs/093-m93/plan.md)、[M98](../../specs/098-m98/plan.md) |
@@ -700,6 +704,8 @@
 | [backend/src/bootstrap/wiring.ts](../../backend/src/bootstrap/wiring.ts) | 9 / 2 | [M68](../../specs/068-m68/plan.md)、[M79.5](../../specs/079-m79.5/plan.md)、[M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md)、[M92](../../specs/092-m92/plan.md)、[M93](../../specs/093-m93/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [backend/src/bootstrap/worker-protocol.ts](../../backend/src/bootstrap/worker-protocol.ts) | 4 / 2 | [M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/src/generation.ts](../../backend/src/generation.ts) | 4 / 4 | [M33](../../specs/033-m33/plan.md) |
+| [backend/src/modules/distribution/protocol.ts](../../backend/src/modules/distribution/protocol.ts) | 1 / 5 | [M116](../../specs/116-m116/plan.md) |
+| [backend/src/modules/distribution/service.ts](../../backend/src/modules/distribution/service.ts) | 2 / 3 | [M116](../../specs/116-m116/plan.md) |
 | [backend/src/modules/knowledge/adapters/sqlite.ts](../../backend/src/modules/knowledge/adapters/sqlite.ts) | 2 / 2 | [M98](../../specs/098-m98/plan.md)、[M105](../../specs/105-m105/plan.md) |
 | [backend/src/modules/knowledge/application/catalog.ts](../../backend/src/modules/knowledge/application/catalog.ts) | 2 / 4 | [M98](../../specs/098-m98/plan.md)、[M105](../../specs/105-m105/plan.md) |
 | [backend/src/modules/knowledge/application/operator.ts](../../backend/src/modules/knowledge/application/operator.ts) | 2 / 2 | [M98](../../specs/098-m98/plan.md)、[M105](../../specs/105-m105/plan.md) |

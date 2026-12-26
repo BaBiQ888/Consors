@@ -2,13 +2,15 @@ import { createPublicKey, verify } from 'node:crypto'
 import { record } from '../../../../shared/contracts/agent-runtime.ts'
 
 export type Target = 'darwin-arm64' | 'win32-x64'
-export interface Channel {
+export interface Trust {
   target: Target
-  version: string
-  build: number
   base: string
   publicKey: string
   publisher: string
+}
+export interface Channel extends Trust {
+  version: string
+  build: number
 }
 export interface Release {
   version: string
@@ -41,22 +43,26 @@ function key(value: unknown) {
   return result
 }
 
-export function channel(input: unknown, expected: string): Channel {
+export function trust(input: unknown, expected: string): Trust {
   if (!record(input)) throw Error()
-  const { base, publicKey, publisher, target, version: current, build: number } = input
+  const { base, publicKey, publisher, target } = input
   if (typeof base !== 'string' || base.length > 1024 ||
     !/^https:\/\/[a-z0-9.-]+\/(?:[A-Za-z0-9_-]+\/)*$/.test(base) || new URL(base).href !== base ||
     typeof publicKey !== 'string' || typeof publisher !== 'string' || expected !== target ||
     (target !== 'darwin-arm64' && target !== 'win32-x64') ||
-    !(target === 'darwin-arm64' ? /^[A-Z0-9]{10}$/ : /^[A-F0-9]{40}$/).test(publisher) ||
-    !version(current) || !build(number)) throw Error()
+    !(target === 'darwin-arm64' ? /^[A-Z0-9]{10}$/ : /^[A-F0-9]{40}$/).test(publisher)) throw Error()
   key(publicKey)
-  return { base, publicKey, publisher, version: current, build: number, target }
+  return { base, publicKey, publisher, target }
+}
+
+export function channel(input: unknown, expected: string): Channel {
+  if (!record(input) || !version(input.version) || !build(input.build)) throw Error()
+  return { ...trust(input, expected), version: input.version, build: input.build }
 }
 
 // Verify the exact bytes first. Neither URLs nor installer arguments are
 // supplied by the server. A signed manifest is bound to this product and feed.
-export function release(raw: Buffer, config: Channel, now: number): Release {
+export function signedPayload(raw: Buffer, config: Trust): Record<string, unknown> {
   if (!raw.length || raw.length > manifestLimit) throw Error()
   const envelope: unknown = JSON.parse(raw.toString('utf8'))
   if (!record(envelope) || Object.keys(envelope).length !== 2) throw Error()
@@ -64,7 +70,13 @@ export function release(raw: Buffer, config: Channel, now: number): Release {
   const signature = decode(envelope.signature, 64)
   if (signature.length !== 64 || !verify(null, payload, key(config.publicKey), signature)) throw Error()
   const data: unknown = JSON.parse(payload.toString('utf8'))
-  if (!record(data) || Object.keys(data).length !== 9 || data.app !== 'com.consors.office.desktop' ||
+  if (!record(data)) throw Error()
+  return data
+}
+
+export function release(raw: Buffer, config: Trust, now: number): Release {
+  const data = signedPayload(raw, config)
+  if (!Number.isSafeInteger(now) || Object.keys(data).length !== 9 || data.app !== 'com.consors.office.desktop' ||
       data.target !== config.target || data.base !== config.base || !version(data.version) ||
       !build(data.build) || typeof data.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(data.sha256) ||
       typeof data.size !== 'number' || !Number.isSafeInteger(data.size) || data.size < 1 ||

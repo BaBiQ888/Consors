@@ -86,7 +86,8 @@ async function notices(assets) {
 async function runtimeFiles(directory, outputs) {
   const browser = JSON.parse(await releaseFile(root, 'vendor/playwright-checksums.json'))
   const entries = [
-    ...outputs, ...Object.keys(serviceBundles).map(bundlePath),
+    ...outputs.filter(file => !/^backend\/dist\/(?:modules\/distribution\/|infrastructure\/updates\/(?:distribution-files|probe)\.js$|(?:http|bootstrap)\/distribution\.js$)/.test(file)),
+    ...Object.keys(serviceBundles).map(bundlePath),
     'shared/plugins/m55-sdk.mjs', 'shared/plugins/m55-aftercare.json',
     'shared/plugins/review-deadlines.json', 'shared/fixtures/browser-site.mjs',
     'scripts/check-market.mjs', 'scripts/is-entry.mjs', 'scripts/worker60.mjs',
@@ -199,7 +200,6 @@ async function macPackage(app, bin, assets) {
     zip(app, upload)
     notarize(options, upload, app)
   }
-  if (config) await candidate(join(stage, 'updates'), config, app)
   const dmg = join(stage, 'Consors.dmg')
   if (withImage) {
     const folder = join(stage, 'Install')
@@ -222,6 +222,7 @@ async function macPackage(app, bin, assets) {
     }
     run('/usr/bin/hdiutil', ['verify', dmg])
   }
+  if (config) await candidate(join(stage, 'updates'), config, app, withImage ? dmg : undefined)
   await absent()
   await rename(app, dest)
   if (withImage) {

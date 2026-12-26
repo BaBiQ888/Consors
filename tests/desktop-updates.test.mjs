@@ -60,7 +60,7 @@ test('M115 未配置时仅报告本机状态，错误证书、平台、地址或
   for (const verb of ['check', 'enable', 'install']) assert.throws(() => disabled.command(verb))
   assert.deepEqual(readdirSync(root), [])
   assert.throws(() => signing(process.platform === 'win32', true, {}))
-  assert.deepEqual(signing(false, false, { CONSORS_UPDATE_BASE: base }), { build: 115 })
+  assert.deepEqual(signing(false, false, { CONSORS_UPDATE_BASE: base }), { build: 116 })
   assert.throws(() => signing(false, false, { CONSORS_DESKTOP_BUILD: '0' }))
   for (const bad of [{ base: 'http://example.invalid/' }, { base: base + '../' }, { base: base + '?token=x' },
     { base: 'https://user@example.invalid/' }, { target: 'darwin-arm64' }, { publisher: 'abc' },

@@ -13,6 +13,11 @@ on:
       - 'desktop/src/update.rs'
       - 'desktop/src/service.rs'
       - 'backend/src/infrastructure/updates/**'
+      - 'backend/src/modules/distribution/**'
+      - 'backend/src/bootstrap/distribution.ts'
+      - 'backend/src/http/distribution.ts'
+      - 'tests/desktop-distribution.test.mjs'
+      - 'frontend/distribution.html'
       - 'backend/src/bootstrap/desktop-runtime.ts'
       - 'scripts/desktop-signing.mjs'
       - 'scripts/sign-desktop-update.mjs'
@@ -52,6 +57,7 @@ jobs:
       - id: desktop
         run: npm.cmd run build:desktop -- --windows
       - run: npm.cmd run test:module -- tests/desktop-updates.test.mjs
+      - run: npm.cmd run test:module -- tests/desktop-distribution.test.mjs
       - run: npm.cmd run test:module -- tests/desktop-windows.test.mjs
       - run: npm.cmd run test:module -- tests/desktop.test.mjs
       - run: npm.cmd run test:module -- tests/desktop-activity.test.mjs
