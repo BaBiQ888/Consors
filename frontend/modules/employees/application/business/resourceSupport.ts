@@ -27,7 +27,7 @@ export function page<T>(rows: T[], offset = '0') {
 
 // The assistant selects a source by handle. Text stays inside the local action.
 export async function material({ c, ports, signal }: BusinessContext, { body, file }: Fields, max = 30000) {
-  if (!!body === !!file) throw Error('请提供 body 正文或 file 资料编号，二选一。')
+  if (!!body === !!file) throw Error('请按本操作的字段说明提供资料原文或文件编号，二选一。')
   let text = body
   if (file === 'attachment') {
     const attachment = ports.attachment

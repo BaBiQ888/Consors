@@ -25,3 +25,7 @@
 - [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+### 撤销邀请与线上复验
+
+[公司助手](../../frontend/modules/employees/application/business/orgCollaboration.ts)在展示确认页前，从原工作单的有效邀请中检查编号与有效期，列出对应受邀人和角色。无法匹配时只能重新查询，确认后服务端仍要核对版本、权限及有效性。两名用户各在独立页面通过授权栏注册，邀请取消、拒绝或退出后由发起人重新发出有效邀请。新邀请和交付均由本次会话生成。验收检查见[线上进度](../../docs/acceptance/M110-online.md)。回退时不需变更存量邀请。

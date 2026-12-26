@@ -24,3 +24,5 @@
 
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
 - [共享状态和交接](../../docs/architecture/domain.md) · [domain-layers.test.mjs](../../tests/domain-layers.test.mjs)
+
+公司助手按完整名称切换本机公司，切换不改变当前页面的同步站登录。跨设备验收从另一窗口通过真实对话拉取副本，按完整名称切入，检查当前公司、页面通知和独立模型授权后再继续处理。详见[线上记录](../../docs/acceptance/M110-online.md)。

@@ -147,8 +147,9 @@ async function setup(t, goals) {
   const {origin}=settings
   const host=new URL(origin).host
   const home=await handle(new Request(origin,{headers:{host}}))
-  const ui=await run(t,{active:company,companies:[c]},{
-    html:await home.text(),client,
+  const page=await home.text()
+  const openPage=(initial,identity)=>run(t,{active:initial.id,companies:[initial]},{
+    html:page,client:identity,
     fetch:async(path,init)=>{
       const data=JSON.parse(init.body)
       const ticket=(data.command??data).ticket
@@ -182,6 +183,7 @@ async function setup(t, goals) {
       return handle(new Request(origin+path,{...init,headers:{...init.headers,host,origin}}))
     },
   })
+  const ui=await openPage(c,client)
   ui.w.Date.now=Date.now
   await waitFor(()=>ui.company()?.duty?.ledger?.limits?.['']?.calls===calls)
   const password=id()
@@ -212,8 +214,32 @@ async function setup(t, goals) {
     }
     return false
   }
-  async function ask(request, expected) {
+  // A second window has its own client, local storage and page-only session.
+  // Both windows reach the same temporary station, one user request at a time.
+  const identities=new WeakMap()
+  const guests=new WeakSet()
+  async function newWindow(guest=false) {
+    const other=startingCompany([])
+    other.name='临时工作室'
+    const identity=id()
+    duty.request({client:identity,company:other.id,action:'limit',target:'',calls,usd:null})
+    const peer=await openPage(other,identity)
+    identities.set(peer,identity)
+    if (guest) guests.add(peer)
+    peer.w.Date.now=Date.now
+    await waitFor(()=>peer.company()?.duty?.ledger?.limits?.['']?.calls===calls)
+    return peer
+  }
+  const primary=ui
+  async function ask(request, expected, ui=primary) {
     const {goal,file}=await onlineInput(request,ui)
+    // Authorize the newly imported company's model before opening it. The
+    // connection, request cap and rate limit are shared across both pages.
+    if (expected.module==='prerequisite' && expected.action==='25/switch') {
+      const copy=ui.state().companies.find(co=>co.name==='合成组织')
+      assert.ok(copy && identities.has(ui))
+      duty.request({client:identities.get(ui),company:copy.id,action:'limit',target:'',calls,usd:null})
+    }
     const box='.company-assistant'
     const q=s=>ui.d.querySelector(box+' '+s)
     if(!q('#company-request')) await ui.click('公司助手')
@@ -223,6 +249,7 @@ async function setup(t, goals) {
     const prerequisite=row.module==='prerequisite'
     const op=prerequisite?row.action:key(row)
     const before=ui.state().active
+    const ids=new Set(ui.state().companies.map(co=>co.id))
     if (op==='13/control') {
       row.activeTeams=ui.company().duty?.ledger?.teams?.length ?? 0
       row.closedTeams=ui.company().m13?.runs.length ?? 0
@@ -232,7 +259,7 @@ async function setup(t, goals) {
       const auth=[...ui.d.querySelectorAll(box+' details input')]
       for(const field of auth) {
         if(field.parentElement.textContent==='新模型密钥' && goal.includes('示例代理的默认模型')) field.value=demoKey
-        if(field.parentElement.textContent==='云端账号') field.value=username
+        if(field.parentElement.textContent==='云端账号') field.value=guests.has(ui)?'沙盒乙':username
         if(field.parentElement.textContent==='云端密码') field.value=password
       }
       const upload=q('input[type=file]')
@@ -250,10 +277,11 @@ async function setup(t, goals) {
           const shown=entered && ui.d.body.textContent.includes(entered)
           if (op!=='25/switch') row.reason='unexpected-switch'
           else if (!shown) continue
-          else if (target.name!=='青禾' || target.m25?.template!=='software') row.reason='state-mismatch'
+          else if (prerequisite ? target.name!=='合成组织' : target.name!=='青禾' || target.m25?.template!=='software') row.reason='state-mismatch'
           else if (!row.confirmations || row.incomplete || !row.http.length || !row.http.every(n=>n===200) ||
               !row.steps.includes(op) || row.steps.at(-1)!=='finish' || !row.facts.includes(op)) row.reason='missing-receipt'
           else {
+            if (prerequisite) await waitFor(()=>ui.company()?.duty?.ledger?.limits?.['']?.calls===calls)
             row.response=hash(entered)
             row.saved=true
             row.ok=true
@@ -340,7 +368,25 @@ async function setup(t, goals) {
           }
           if (op==='25/create') row.saved=ui.state().companies.some(c=>goal.includes(c.name) &&
             c.m25?.template===(goal.includes('软件')?'software':'content'))
-          if (prerequisite && !latest.querySelector('.warn') && row.pending.includes(op) && row.confirmations===1 &&
+          if (op==='40/download' || op==='41/download') {
+            const body=await ui.downloads.slice(downloads).at(-1)?.blob.text()
+            row.saved=row.downloads===1 && !!body?.includes('林夏负责周三下午的开放日接待') &&
+              !!ui.company().m18?.files.some(f=>f.versions.some(v=>v.content.text===body))
+          }
+          if (op==='22/export') {
+            const item=ui.downloads.slice(downloads).find(f=>f.name==='合成组织.json')
+            const raw=await item?.blob.text()
+            row.saved=!!raw && JSON.parse(raw).company?.name==='合成组织' &&
+              ![username,password,demoKey].some(secret=>raw.includes(secret))
+          }
+          if (op==='22/pull' || op==='22/merge') {
+            const copies=ui.state().companies.filter(co=>!ids.has(co.id))
+            const added=copies[0]
+            row.saved=copies.length===1 && !!added.name.startsWith('合成组织') && record.startsWith('已导入 '+added.name) &&
+              !!added.m15?.docs.some(doc=>doc.name==='退款规则') &&
+              added.m15.docs.some(doc=>doc.name==='新款说明')===(op==='22/merge')
+          }
+          if (prerequisite && op==='work_assign' && !latest.querySelector('.warn') && row.pending.includes(op) && row.confirmations===1 &&
               latest.querySelector('.link')) {
             const submitted=row.steps.at(-1)==='finish'
             row.saved=await waitForDelivery()
@@ -388,7 +434,11 @@ async function setup(t, goals) {
       await output.appendFile(JSON.stringify(row)+'\n')
     }
   }
-  return {ask,ui,halted:()=>halted}
+  async function prerequisite(action,goal,window) {
+    const row=await ask(goal,{module:'prerequisite',action},window)
+    assert.ok(row.ok && !halted,'本次对话未完成前置业务，停止后续验证。')
+  }
+  return {ask,newWindow,prerequisite,halted:()=>halted}
 }
 
 test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},async t=>{
@@ -400,7 +450,7 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     assert.deepEqual(prompts.map(key),['13/collaborate','13/control'])
     prompts[0]={...prompts[0],goal:'请按部门协作流程开一张团队协作单，由林夏主持，只让阿言和阿禾用线上模型处理。阿言整理接待日程并写邀请函，阿禾分别核对安全风险和备选场地，两人各交两份独立稿件。材料如下。\n周三举办社区阅读开放日。\n九点志愿者签到，十点读者入场，十二点结束。\n户外草坪可容纳六十人，暴雨时必须闭场。\n室内大厅可容纳四十人，需保留两条疏散通道。'}
   }
-  const {ask,halted}=await setup(t,prompts.map(p=>p.goal))
+  const {ask,halted,newWindow,prerequisite}=await setup(t,prompts.map(p=>p.goal))
   // This prerequisite is a separate user request. It must receive a real
   // dispatch receipt and an employee delivery before any dependent action.
   if (process.env.CONSORS_LIVE_DELIVERY==='1') {
@@ -412,10 +462,48 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
       {module:'prerequisite',action:'work_assign'})
     assert.ok(prior.ok && !halted(),'未收到本轮员工交付，停止后续验证。')
   }
+  let guest
+  const requests=prompts.map(key)
+  if (prompts.every(p=>['40','41','59','60','61'].includes(p.module)) &&
+      requests.some(op=>!['59/roles','61/estimate'].includes(op)))
+    await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
+  if (requests.includes('60/list') || requests.includes('61/summary'))
+    await prerequisite('59/create','给企业账号创建云帆组织')
   const results=[]
   for(const {module,action,goal} of prompts) {
     assert.ok(allowed.has(key({module,action})))
-    const r=await ask(goal,{module,action})
+    if (module==='22' && action==='disconnect') {
+      const peer=await newWindow()
+      await prerequisite('22/login','用授权栏同一个同步账号登录这台备用机，设备名为“备用机”。',peer)
+    }
+    if (module==='22' && action==='pull' && !prompts.some(p=>key(p)==='22/history')) {
+      await prerequisite('15/add','把退货说明收录到本机知识库，题为《新款说明》，仅林夏可读。')
+      await prerequisite('22/push','将当前公司已补充知识的资料上传到同步站，更新关联快照。')
+    }
+    if (module==='22' && action==='history') {
+      const peer=await newWindow()
+      await prerequisite('22/login','用授权栏已有账号登录同步站，设备名为“工作机”。',peer)
+      await prerequisite('22/pull','请把同步站上合成组织的最新快照拉取为本机副本，保留云端关联。',peer)
+      await prerequisite('25/switch','请切换到本机公司“合成组织”。',peer)
+      await prerequisite('15/add','把退货说明收录到本机知识库，题为《新款说明》，仅林夏可读。',peer)
+      await prerequisite('22/push','将当前公司已补充知识的资料上传到同步站，更新关联快照。',peer)
+    }
+    const op=key({module,action})
+    if (op==='41/invite' || op==='59/invite') {
+      guest=await newWindow(true)
+      await prerequisite('22/register','请用授权栏的凭据在同步站注册并登录。',guest)
+    }
+    if (['41/decline','41/join','59/decline','59/join'].includes(op)) {
+      const invitation=prompts.find(p=>p.module===module && p.action==='invite')
+      assert.ok(guest && invitation)
+      // A cancelled, rejected or previously accepted invitation cannot be reused.
+      const previous=results.at(-1)?.action
+      if (['cancelInvite','cancel','decline','leave'].includes(previous))
+        await prerequisite(key(invitation),'上一次邀请已经失效了。请重新发出一份新邀请。'+invitation.goal)
+    }
+    const byGuest=['41/decline','41/join','41/submit','41/extract','41/submitJob','59/decline','59/join','59/leave'].includes(op)
+    if (byGuest) assert.ok(guest)
+    const r=await ask(goal,{module,action},byGuest ? guest : undefined)
     results.push(r)
     if (halted()) throw Error('请核对线上模型授权与可用额度。')
     if (!r.ok && process.env.CONSORS_LIVE_STOP_ON_FAILURE==='1') break

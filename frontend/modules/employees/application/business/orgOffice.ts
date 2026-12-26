@@ -143,7 +143,7 @@ const market: BusinessModule = {
 }
 
 const industry: BusinessModule = {
-  id: 25, name: '行业模板', actions: {
+  id: 25, name: '行业模板', scope: '创建或切换本机公司。switch 用本机公司完整名称 name，保留同步站登录，单独确认后切换工作区', actions: {
     list: action('查询行业模板岗位、首单及当前公司示例草稿', '', ({ c }) => ({ observation: {
       templates: templateIds.map(id => ({ id, label: templateTitle(id), ...templatePreview(id) })), example: firstOrder(c),
     } })),

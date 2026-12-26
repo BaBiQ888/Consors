@@ -66,6 +66,12 @@ export function selectRequests(scope, until, from, omit) {
 // Supply the documents explicitly referenced by users, never tool arguments.
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
+  if (goal.includes('发起多人协作工作单'))
+    return {goal:goal+' 请在同步站创建一份能邀请其他账号加入的多人协作单，标题为“开放日”。原文是“林夏负责周三下午的开放日接待。”'}
+  if (/把开放日摘录放到云端任务队列|立即让云端任务摘录开放日资料/.test(goal))
+    return {goal:goal+' 原文是“林夏负责周三下午的开放日接待。”，工作标题为“开放日”。'}
+  if (goal.includes('以编辑身份给协作单提交第一稿'))
+    return {goal:goal+' 我是这份开放日工作单的负责人，请把“周三开放”作为正式稿件交给发起人验收。'}
   if (goal.includes('修复错误的余位合计'))
     return {goal:goal+' 目标是核对开放日余位合计。原文为“早场余位 17 席。\n午场余位 12 席。”\n待核稿为“# 开放日简报\n- 要点：余位合计 31 席。〔第 1、2 行〕”'}
   if (goal.includes('给送货简报') || goal.includes('同一份送货试题'))
@@ -183,7 +189,13 @@ export function verifyObservation(operation, value) {
     case '19/summary': return !!value?.links?.length
     case '21/tools': return value?.name==='林夏' && Array.isArray(value.enabled) &&
       typeof value.modelAvailable==='boolean'
+    case '41/list': return !!value?.items?.some(i=>i.id && i.title==='开放日' && i.role==='owner')
+    case '41/inspect': return !!value?.staged || !!value?.id && value.version>0 && value.role==='owner' && Array.isArray(value.members)
+    case '40/list': return !!value?.some?.(job=>job.title.includes('开放日') && job.id && job.state==='queued')
     case '22/status': return value?.available===true && value.loggedIn===false
+    case '22/list': return value?.some?.(item=>item.name==='合成组织' && item.id && item.version>=1 && item.bytes>0) ?? false
+    case '22/inspect': return value?.job?.version===1 && value.job.status==='cancelled'
+    case '22/history': return value?.current===2 && value.versions?.[0]?.version===1
     case '22/devices': return !!value?.some?.(d=>d.current && d.device==='一号机')
     case '39/run': return value?.usesAttachment===true && value.savesDocument===true
     case '48/candidates': return !!value?.local?.length
@@ -234,6 +246,8 @@ export function savedResult(operation, goal, company) {
     case '13/collaborate': return teams.some(t=>t.lead===person?.id &&
       t.engine===(goal.includes('线上模型')?'model':'extract') && !['failed','blocked'].includes(t.status))
     case '53/compact': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='新款说明' && v.content.text?.includes('签收日期')))
+    case '40/document':
+    case '41/document': return files.some(f=>f.versions.some(v=>v.content.text?.includes('林夏负责周三下午的开放日接待')))
     case '18/import': return quote?.versions.length===1 && latest.content.kind==='docx' && latest.content.text===amount
     case '18/comment': return note?.resolved===false
     case '18/replace': return quote?.versions.length===2 && latest.content.text===amount.replace('36','28')
@@ -301,6 +315,21 @@ export function dialogueEvidence() {
       return verifyObservation(op,value)
     },
     approve(op, lines, company, goal) {
+      if (op==='41/create') return lines.includes('开放日') && lines.some(s=>s.includes('林夏负责周三下午的开放日接待'))
+      if (op==='41/invite' || op==='41/cancelInvite') return lines.includes('沙盒乙') && lines.includes('editor')
+      if (op==='41/assign' || op==='41/revoke') return lines.includes('沙盒乙')
+      if (op==='41/comment') return lines.some(s=>s.includes('核对开放日期'))
+      if (op==='41/submit') return lines.some(s=>s.includes('周三开放'))
+      if (op==='41/return') return lines.some(s=>s.includes('接待人'))
+      if (op==='41/approve' || op==='41/submitJob') return lines.some(s=>s.includes('林夏负责周三下午的开放日接待'))
+      if (op==='40/create') {
+        const delay=goal.includes('一小时') ? 3600 : 0
+        return lines.some(s=>s.startsWith('延迟 '+delay+' 秒 · ')) &&
+          lines.some(s=>s.includes('林夏负责周三下午的开放日接待'))
+      }
+      if (op==='22/pull') return lines.some(s=>s==='从云端 v1 导入独立副本')
+      if (op==='22/merge') return lines.some(s=>s==='从云端 v2 导入独立副本')
+      if (op==='22/disconnect') return lines.some(s=>s.startsWith('撤销登录 · 备用机 · '))
       if (op==='43/run') {
         if (!current || lines[0]!=='本地原文规划 · '+current) return false
         if (!goal.includes('执行一步')) return current===plan
@@ -340,6 +369,20 @@ export function dialogueEvidence() {
       return true
     },
     receipt(op, goal, record, company) {
+      if (op==='41/inspect' && goal.includes('讨论记录')) return record.includes('核对开放日期')
+      if (op==='41/inspect') return !record
+      if (op==='41/decline') return record==='已拒绝邀请'
+      if (op==='41/delete') return record==='已删除协作单'
+      if (op==='41/extract') return record.startsWith('云端任务已接单 · ')
+      if (op.startsWith('41/') && !['41/list','41/document','41/download'].includes(op))
+        return / · \S+ v\d+$/.test(record)
+      if (op==='40/create') return record.startsWith('云端任务已接单 · ')
+      if (op==='40/stop') return record.startsWith('停止云端工作 · ')
+      if (op==='40/delete') return record.startsWith('删除已结束的云端记录 · ')
+      if (op==='22/disconnect') return record.includes('已撤销指定设备的登录')
+      if (op==='22/push') return record.includes('云端已确认 v'+(goal.includes('更新关联快照')?'2':'1'))
+      if (op==='22/queue') return record.includes('延迟 60 秒 · queued')
+      if (op==='22/cancel') return record.includes('取消云端巡检 · cancelled')
       if (op==='22/station') return /^同步站连接码 · \S+/.test(record)
       if (op==='22/register' || op==='22/login') return record.includes('已登录同步站')
       if (op==='22/logout') return record.includes('已退出同步站')

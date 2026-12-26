@@ -789,7 +789,8 @@
         "backend/src/modules/organization/persistence/snapshot-store.ts",
         "frontend/infrastructure/transport/cloud.ts",
         "backend/src/modules/organization/application/station.ts",
-        "backend/src/modules/organization/application/hub.ts"
+        "backend/src/modules/organization/application/hub.ts",
+        "frontend/modules/employees/application/business/orgCloud.ts"
       ],
       "tests": [
         "tests/m22.test.mjs",
@@ -1354,7 +1355,8 @@
       "files": [
         "frontend/modules/collaboration/views/CollaborationPanel.tsx",
         "frontend/modules/collaboration/application/collaboration.ts",
-        "backend/src/modules/organization/application/collaboration.ts"
+        "backend/src/modules/organization/application/collaboration.ts",
+        "frontend/modules/employees/application/business/orgCollaboration.ts"
       ],
       "tests": [
         "tests/m41.test.mjs",

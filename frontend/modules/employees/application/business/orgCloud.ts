@@ -126,7 +126,7 @@ function inspection(op: 'queue' | 'cancel' | 'status') {
 
 export const cloud: BusinessModule = {
   id: 22, name: '云端同步',
-  scope: '同步站状态与登录情况用 status。本人核验连接码用 station。两者均无参数，连接码仅向本人展示。注册或登录可填设备名 device，凭据只从独立授权栏读取',
+  scope: '同步站状态与登录情况用 status。本人核验连接码用 station。两者均无参数，连接码仅向本人展示。注册或登录可填设备名 device，凭据只从独立授权栏读取。logout 只退出本机且无参数。撤销另一台设备的登录，须先用 devices 核对非当前设备，再用 disconnect 指定该设备的 id。push 无参数，按本机关联上传或更新。合并关联的新版用 merge，不传 id 或版本。另存历史副本用 pull，传快照目录 list 中的 id 和 version。history 查版本，巡检 queue/cancel/inspect 还需版本 version，延迟 delay 用秒',
   actions: {
     ...devices,
     status: action('查询同步站可用性和本机快照关联，连接码仅供本人核对', '', ({ c }) => ({

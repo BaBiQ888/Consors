@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { prepare } from '../backend/dist/application/generation-policy.js'
 import { rejectionHint } from '../backend/dist/providers/response.js'
 import { readFile } from 'node:fs/promises'
-import { startingCompany, selectRequests, userInput, key } from './online-requests.mjs'
+import { startingCompany, selectRequests, userInput, key, dialogueEvidence } from './online-requests.mjs'
 import { load } from './load.mjs'
 import { inventory, requests } from './goals-packet.mjs'
 
@@ -143,6 +143,24 @@ test('M110 选择单组需求并保留组内前置描述，拒绝不存在的范
     assert.ok(input.goal.startsWith(goal) && input.goal.length <= 1200)
     if (input.file) assert.ok(input.file.size > 0)
   }
+})
+
+test('M110 同步站确认区核对设备、快照版本、任务原文和延迟', () => {
+  const {approve,observe,receipt}=dialogueEvidence()
+  assert.equal(approve('22/disconnect',['撤销登录 · 一号机 · 2']),false)
+  assert.equal(approve('22/disconnect',['撤销登录 · 备用机 · 2']),true)
+  assert.equal(approve('22/pull',['从云端 v2 导入独立副本']),false)
+  assert.equal(approve('22/merge',['从云端 v1 导入独立副本']),false)
+  assert.equal(observe('22/history',{current:2,versions:[]}),false)
+  assert.equal(observe('22/inspect',{job:{version:1,status:'queued'}}),false)
+  assert.equal(receipt('22/push','更新关联快照','云端已确认 v1'),false)
+  const job=selectRequests('org:40','40/create')[0]
+  const goal=userInput(job.goal).goal
+  assert.ok(goal.includes('林夏负责周三下午的开放日接待。'))
+  const lines=['延迟 3600 秒 · 1','林夏负责周三下午的开放日接待。']
+  assert.equal(approve('40/create',lines,null,goal),true)
+  assert.equal(approve('40/create',lines.slice(0,1),null,goal),false)
+  assert.equal(approve('40/create',lines,null,'立即开始'),false)
 })
 
 test('M110 调度的合成材料同时有事实、行动和风险证据', async () => {

@@ -48,7 +48,7 @@ function modify(op: 'stop' | 'delete') {
 }
 
 const jobs: BusinessModule = {
-  id: 40, name: '云端任务', actions: {
+  id: 40, name: '云端任务', scope: '同步站原文摘录。create 须提供 title、goal 和逐字原文 text 或文件编号 file 二选一，delay 是延迟秒数，立即执行时省略。用 list 取任务 id 和状态，交稿后可转文档或下载', actions: {
     list: action('当前账号云任务摘要，可按标题筛选，不返回原文', 'title?', async (ctx, { title }) => {
       const { items } = await accountScope(ctx).read<{ items: Job[] }>({ action: 'jobs', op: 'list' })
       return { observation: items.filter(item => !title || item.title.includes(title)).map(item => ({
@@ -125,7 +125,17 @@ function edit(op: Exclude<Op, 'join' | 'decline' | 'create'>, fields = '') {
       if (!allowed) throw Error('当前账号无此协作权限。')
       const params = op === 'submit' ? { text: await material(ctx, { body: args.text, file: args.file }) } : args
       const details = Object.values(params)
-      if (op === 'invite') pick(['editor', 'viewer'], args.role)
+      if (op === 'cancelInvite') {
+      const invite = item.pending.find(i => i.id === args.invitation && i.expires > Date.now())
+      if (!invite) throw Error('请先用 inspect 查看工作单的 pending，在 invitation 填入对应受邀人的邀请编号。')
+      details.push(invite.username, invite.role)
+    }
+    if (op === 'invite') {
+      pick(['editor', 'viewer'], args.role)
+      const name = args.username.normalize('NFKC').trim().toLowerCase()
+      if (item.members.some(m => m.username === name)) throw Error('该成员已经加入。请核对工作单的成员和当前负责人。')
+      if (item.pending.some(i => i.username === name && i.expires > Date.now())) throw Error('该成员已有待处理的邀请。')
+    }
       if (op === 'approve' || op === 'return') {
         if (item.state !== 'review' || !item.delivery) throw Error('未找到待审稿。')
         details.push('第 ' + item.revision + ' 稿', item.delivery)
@@ -158,7 +168,7 @@ function accepted(mode: 'document' | 'download') {
 }
 
 const collaboration: BusinessModule = {
-  id: 41, name: '多人协作', actions: {
+  id: 41, name: '多人协作', scope: '同步站协作单。create 需 title、goal 和原文 text 或文件 file。list 查当前账号的工作单和邀请，inspect 用工作单 id 取版本 version。接受或拒绝邀请只用邀请 id，所有修改工作单的操作都必填 id 和最新 version。邀请新成员用 invite，需 username 和 role（editor 或 viewer）。指派已加入的编辑为负责人用 assign，移除用 revoke，两者需 username。评论用 comment，负责人提交正文稿用 submit，发起人退回用 return，均另传 text。负责人交云端单独摘录用 extract。撤销已发邀请用 cancelInvite，invitation 必须取自 inspect 的 pending 中对应账号的邀请编号。submitJob 用当前账号云端任务中的同源交稿 job', actions: {
     list: action('按当前账号列工作单与邀请。可按标题筛选，offset 从 0 起，每页 20 项', 'title? offset?', async (ctx, a) => {
       const box = await accountScope(ctx).read<Inbox>({ action: 'collab', op: 'list' })
       const offset = a.offset === '0' || !a.offset ? 0 : positive(a.offset)
