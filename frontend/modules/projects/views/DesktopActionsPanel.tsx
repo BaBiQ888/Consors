@@ -5,13 +5,13 @@ import { ArrowRight, Download, FileText, FolderOpen, Monitor, Sheet, Upload } fr
 import { limits } from '../../../../shared/domain/projects/deliveryProject'
 import { uid } from '../../../../shared/domain/office/journal'
 import {
-  formats58,
-  import58,
-  maxFile58,
-  prepare58,
-  type Format58,
-  type Input58,
-  type Prepared58,
+  desktopFormats,
+  importDesktopFile,
+  maxDesktopFile,
+  prepareDesktopFile,
+  type DesktopFormat,
+  type DesktopActionInput,
+  type PreparedDesktopFile,
 } from '../application/desktopActions'
 import { linkTrace, trace } from '../../quality/application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
@@ -28,7 +28,7 @@ type Permit = {
   digest: string
   mac?: boolean
 }
-type Output = Prepared58 & { run: string }
+type Output = PreparedDesktopFile & { run: string }
 function Preview({ output }: { output: Output }) {
   if (output.rows)
     return (
@@ -83,13 +83,13 @@ export default function M58Panel(props: ModuleProps) {
   )
 }
 function Desktop({ c, seed, share, canWrite }: ModuleProps) {
-  const [input, edit] = useState<Input58>({
+  const [input, edit] = useState<DesktopActionInput>({
     name: seed?.name ?? '交接单.txt',
     text: seed?.text ?? '',
     goal: seed?.goal ?? '',
   })
   const [parent, setParent] = useState(seed?.parentRun)
-  const [format, choose] = useState<Format58>('docx')
+  const [format, choose] = useState<DesktopFormat>('docx')
   const [output, show] = useState<Output>()
   const [plan, offer] = useState<Permit>()
   const [written, save] = useState<Permit>()
@@ -156,7 +156,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
     warn('')
     tell('')
   }
-  function change(next: Input58) {
+  function change(next: DesktopActionInput) {
     reset()
     edit(next)
     setParent(undefined)
@@ -168,7 +168,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
     reset()
     const run = uid()
     try {
-      const result = prepare58(input, format)
+      const result = prepareDesktopFile(input, format)
       linkTrace(c.id, run, parent)
       log(run, '预览文件')
       show({ ...result, run })
@@ -205,7 +205,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
     }
   }
   function load(name: string, bytes: Uint8Array) {
-    const draft = import58(name, bytes)
+    const draft = importDesktopFile(name, bytes)
     change(draft)
     choose(/\.(csv|tsv|xlsx)$/i.test(name) ? 'xlsx' : /\.txt$/i.test(name) ? 'txt' : 'docx')
     tell('已读入副本，保留文字，未修改原文件。请核对格式和内容。')
@@ -213,7 +213,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
   function download() {
     if (!output) return
     void act('下载文件', async () => {
-      downloadFile(output.name, new Uint8Array(output.bytes), formats58[format].mime)
+      downloadFile(output.name, new Uint8Array(output.bytes), desktopFormats[format].mime)
       tell('已请求浏览器下载，请检查下载列表。')
     })
   }
@@ -340,7 +340,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
               void act(
                 '读入所选文件',
                 async (signal) => {
-                  if (selected.size > maxFile58) throw Error('请选择不超过 1 MB 的文件。')
+                  if (selected.size > maxDesktopFile) throw Error('请选择不超过 1 MB 的文件。')
                   const bytes = new Uint8Array(await selected.arrayBuffer())
                   if (!signal.aborted) load(selected.name, bytes)
                 },
@@ -371,10 +371,10 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
               disabled={busy}
               onChange={(e) => {
                 reset()
-                choose(e.target.value as Format58)
+                choose(e.target.value as DesktopFormat)
               }}
             >
-              {Object.entries(formats58).map(([kind, f]) => (
+              {Object.entries(desktopFormats).map(([kind, f]) => (
                 <option key={kind} value={kind}>
                   {f.label} · .{kind}
                 </option>
@@ -539,7 +539,7 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
                       disabled={busy || !launch}
                       onClick={() => open('open')}
                     >
-                      用 {formats58[format].app} 打开
+                      用 {desktopFormats[format].app} 打开
                     </button>
                     <button
                       className="ws-btn"

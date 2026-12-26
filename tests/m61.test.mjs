@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { open61, selfTest61 } from '../backend/dist/modules/organization/billing.js'
+import { openBillingService, billingSelfTest } from '../backend/dist/modules/organization/billing.js'
 import { load } from './load.mjs'
 
-const { csv61, estimate61, hostedURL61 } = await load('frontend/modules/organization/application/billing.ts')
+const { billCsv, estimateBill, hostedCheckoutUrl } = await load('frontend/modules/organization/application/billing.ts')
 const owner = { tenant: 'alpha', user: 'alice', role: 'owner' }
 const peer = { tenant: 'beta', user: 'bob', role: 'finance' }
 const now = Date.UTC(2026, 10, 1)
@@ -142,7 +142,7 @@ function fixture(t, config = {}) {
     }
     throw Error('unknown transport')
   }
-  const svc = open61(db, () => f.now, {
+  const svc = openBillingService(db, () => f.now, {
     env: { ...cfg, ...config },
     transport,
     authorize: (ctx) => {
@@ -202,18 +202,18 @@ function fixture(t, config = {}) {
 }
 
 test('M61 · 本地签名自检，离线试算及导出只含数值', async () => {
-  assert.deepEqual(await selfTest61(), { ok: true, units: 1 })
-  assert.equal(estimate61('100').cents, 400)
-  assert.deepEqual(estimate61('125'), { units: 125, over: 25, cents: 550 })
+  assert.deepEqual(await billingSelfTest(), { ok: true, units: 1 })
+  assert.equal(estimateBill('100').cents, 400)
+  assert.deepEqual(estimateBill('125'), { units: 125, over: 25, cents: 550 })
   for (const value of ['', '-1', '12.5', '1e6', '100000000'])
-    assert.equal(estimate61(value), undefined)
-  assert.throws(() => csv61({ history: [{ period: '=x', units: 1, sent: 0, excessCents: 0 }] }))
+    assert.equal(estimateBill(value), undefined)
+  assert.throws(() => billCsv({ history: [{ period: '=x', units: 1, sent: 0, excessCents: 0 }] }))
   for (const url of [
     'javascript:alert(1)',
     'https://checkout.stripe.com.invalid/c/pay/abc',
     'https://username@checkout.stripe.com/c/pay/a',
   ])
-    assert.throws(() => hostedURL61(url))
+    assert.throws(() => hostedCheckoutUrl(url))
 })
 
 test('M61 · 交付和账本同事务、跨月、重开、同号任务组织隔离与重复回报', async (t) => {
@@ -222,7 +222,7 @@ test('M61 · 交付和账本同事务、跨月、重开、同号任务组织隔�
   const file = join(directory, 'test.sqlite')
   let db = new DatabaseSync(file)
   let n = now
-  let ledger = open61(db, () => n)
+  let ledger = openBillingService(db, () => n)
   db.exec('BEGIN')
   assert.ok(ledger.record(job(1)).recorded)
   db.exec('ROLLBACK')
@@ -235,7 +235,7 @@ test('M61 · 交付和账本同事务、跨月、重开、同号任务组织隔�
   db.close()
   db = new DatabaseSync(file)
   t.after(() => db.close())
-  ledger = open61(db, () => n)
+  ledger = openBillingService(db, () => n)
   assert.equal((await ledger.request(owner, summary())).units, 1)
   assert.equal((await ledger.request(peer, summary(peer))).units, 2)
   await assert.rejects(ledger.request(owner, summary(peer)), /参数/)
@@ -249,8 +249,8 @@ test('M61 · 交付和账本同事务、跨月、重开、同号任务组织隔�
   assert.equal(monthly.status, 'expired')
   assert.equal(monthly.estimateCents, 0)
   assert.equal(monthly.history.length, 1)
-  assert.match(csv61(monthly), /2026-11,1,0,0/)
-  assert.doesNotMatch(csv61(monthly), /alice|alpha|job1/)
+  assert.match(billCsv(monthly), /2026-11,1,0,0/)
+  assert.doesNotMatch(billCsv(monthly), /alice|alpha|job1/)
 })
 
 test('M61 · 缺少配置、跨模式密钥、浏览器自报用量和角色撤回均无法创建结账链接', async (t) => {

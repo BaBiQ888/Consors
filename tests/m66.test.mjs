@@ -7,7 +7,7 @@ import { unzipSync, zipSync } from 'fflate'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 
-const [core, review, { pack66, verify66, maxZip66 }] = await Promise.all(
+const [core, review, { packProject, verifyPackage, maxPackageSize }] = await Promise.all(
   ['shared/domain/projects/deliveryProject.ts', 'frontend/modules/projects/application/approval.ts', 'frontend/modules/projects/application/packaging.ts'].map((name) => load(name)),
 )
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -33,12 +33,12 @@ function fixture() {
   })
   core.record(p, { type: 'start', step: 'facts', engine: 'local', at: Date.now() })
   core.submitVersion(p, 'facts', '旧稿已撤销', 'local')
-  review.return65(p, 'facts', 1, '仅内部可见的意见', true)
-  review.revise65(p, 'facts', 1, facts, true)
-  review.approve65(p, 'facts', 2, true)
+  review.returnStep(p, 'facts', 1, '仅内部可见的意见', true)
+  review.reviseStep(p, 'facts', 1, facts, true)
+  review.approveStep(p, 'facts', 2, true)
   core.record(p, { type: 'start', step: 'summary', engine: 'local', at: Date.now() })
   core.submitVersion(p, 'summary', '另一项交付内容', 'local')
-  review.approve65(p, 'summary', 1, true)
+  review.approveStep(p, 'summary', 1, true)
   assert.ok(core.validPortfolio(c.portfolio))
   return { p, c }
 }
@@ -46,11 +46,11 @@ function fixture() {
 test('M66 · only current approved versions, deterministic original Markdown and editable Word with valid SHA-256', async () => {
   const { p } = fixture()
   const prior = structuredClone(p)
-  const pack = await pack66(p)
+  const pack = await packProject(p)
   const { bytes, manifest, sha256 } = pack
   assert.equal(sha256, sha(bytes))
   assert.equal(pack.name, 'Consors-' + sha256.slice(0, 12) + '.zip')
-  assert.deepEqual((await pack66(p, { ids: ['summary', 'facts'] })).bytes, bytes)
+  assert.deepEqual((await packProject(p, { ids: ['summary', 'facts'] })).bytes, bytes)
   assert.equal(manifest.tasks[0].version, 2)
   assert.equal(manifest.tasks[1].version, 1)
   assert.equal(manifest.source, false)
@@ -78,61 +78,61 @@ test('M66 · only current approved versions, deterministic original Markdown and
     const [hash, name] = line.split('  ')
     assert.equal(hash, sha(files[name]))
   }
-  assert.deepEqual(await verify66(bytes), { manifest, sha256 })
-  assert.deepEqual(await verify66(Buffer.from(bytes), p), { manifest, sha256 })
+  assert.deepEqual(await verifyPackage(bytes), { manifest, sha256 })
+  assert.deepEqual(await verifyPackage(Buffer.from(bytes), p), { manifest, sha256 })
   assert.deepEqual(p, prior)
 })
 
 test('M66 · subset stays private and uses fixed safe paths. Full source requires explicit opt-in', async () => {
   const { p } = fixture()
   p.steps[0].title = '../模板/../../账单?.html'
-  const pack = await pack66(p, { ids: ['facts'] })
+  const pack = await packProject(p, { ids: ['facts'] })
   const files = unzipSync(pack.bytes)
   assert.deepEqual(Object.keys(files), ['01-v2.md', '01-v2.docx', 'manifest.json', 'SHA256SUMS'])
   assert.doesNotMatch(text(pack.bytes), /内部|联系电话|旧稿|名单汇总|另一项交付|summary|owner/)
-  assert.equal((await verify66(pack.bytes, p)).manifest.tasks.length, 1)
-  const full = await pack66(p, { ids: ['facts'], source: true })
+  assert.equal((await verifyPackage(pack.bytes, p)).manifest.tasks.length, 1)
+  const full = await packProject(p, { ids: ['facts'], source: true })
   assert.notEqual(full.sha256, pack.sha256)
   assert.equal(text(unzipSync(full.bytes)['source.txt']), p.source)
-  assert.ok((await verify66(full.bytes, p)).manifest.source)
+  assert.ok((await verifyPackage(full.bytes, p)).manifest.source)
   p.source = '后来更换了资料'
-  await assert.rejects(verify66(full.bytes, p), /审批版本不符/)
+  await assert.rejects(verifyPackage(full.bytes, p), /审批版本不符/)
   for (const option of [
     { ids: [] },
     { ids: ['facts', 'facts'] },
     { ids: ['ghost'] },
     { source: 'true' },
   ]) {
-    await assert.rejects(pack66(p, option))
+    await assert.rejects(packProject(p, option))
   }
 })
 
 test('M66 · partial approval, equivalent-looking stale versions and modified approval history cannot pass', async () => {
   const { p } = fixture()
-  const old = await pack66(p)
-  await assert.rejects(verify66(old.bytes, { ...p, id: 'other' }), /其他项目/)
-  await assert.rejects(pack66({ ...p, events: p.events.slice(0, -1) }), /审批/)
+  const old = await packProject(p)
+  await assert.rejects(verifyPackage(old.bytes, { ...p, id: 'other' }), /其他项目/)
+  await assert.rejects(packProject({ ...p, events: p.events.slice(0, -1) }), /审批/)
   const altered = structuredClone(p)
   altered.states.facts.versions.at(-1).body = '同编号但正文变了'
-  await assert.rejects(verify66(old.bytes, altered), /不符/)
-  review.return65(p, 'summary', 1, '重新核实人数', true)
-  await assert.rejects(pack66(p, { ids: ['facts'] }), /审批/)
-  await assert.rejects(verify66(old.bytes, p), /审批/)
+  await assert.rejects(verifyPackage(old.bytes, altered), /不符/)
+  review.returnStep(p, 'summary', 1, '重新核实人数', true)
+  await assert.rejects(packProject(p, { ids: ['facts'] }), /审批/)
+  await assert.rejects(verifyPackage(old.bytes, p), /审批/)
   core.submitVersion(p, 'summary', '另一项交付内容', 'manual')
-  review.approve65(p, 'summary', 2, true)
+  review.approveStep(p, 'summary', 2, true)
   assert.ok(core.approved(p))
-  await assert.rejects(verify66(old.bytes, p), /不符/)
-  assert.equal((await verify66(old.bytes)).sha256, old.sha256)
-  const next = await pack66(p)
+  await assert.rejects(verifyPackage(old.bytes, p), /不符/)
+  assert.equal((await verifyPackage(old.bytes)).sha256, old.sha256)
+  const next = await packProject(p)
   assert.notEqual(next.sha256, old.sha256)
-  review.revise65(p, 'facts', 2, '更新上游', true)
+  review.reviseStep(p, 'facts', 2, '更新上游', true)
   assert.equal(p.states.summary.phase, 'stale')
-  await assert.rejects(pack66(p), /审批/)
+  await assert.rejects(packProject(p), /审批/)
 })
 
 test('M66 · corrupt data, dangerous filenames, duplicate entries, compressed replacements and altered ZIP metadata rejected', async () => {
   const { p } = fixture()
-  const { bytes } = await pack66(p)
+  const { bytes } = await packProject(p)
   const pack = (files) => zipSync(files, { mtime: new Date(2000, 0, 1, 12), level: 0 })
   const entries = unzipSync(bytes)
   assert.deepEqual(pack(entries), bytes)
@@ -145,7 +145,7 @@ test('M66 · corrupt data, dangerous filenames, duplicate entries, compressed re
   doc[10] ^= 1
   for (const invalid of [
     new Uint8Array(),
-    new Uint8Array(maxZip66 + 1),
+    new Uint8Array(maxPackageSize + 1),
     enc('invalid ZIP archive'.repeat(5)),
     bytes.slice(0, -1),
     metadata,
@@ -159,7 +159,7 @@ test('M66 · corrupt data, dangerous filenames, duplicate entries, compressed re
     pack({ ...entries, 'manifest.json': enc('{"schema":"bad"}') }),
     zipSync(entries, { level: 6 }),
   ])
-    await assert.rejects(verify66(invalid))
+    await assert.rejects(verifyPackage(invalid))
 })
 
 const script = (
@@ -286,7 +286,7 @@ test('M66 · offline panel previews scope, invalidates grants on change and reco
   assert.equal(downloads.length, 1)
   assert.equal(downloads[0].blob.type, 'application/zip')
   const bytes = new Uint8Array(await downloads[0].blob.arrayBuffer())
-  const { sha256, manifest } = await verify66(bytes, p)
+  const { sha256, manifest } = await verifyPackage(bytes, p)
   assert.equal(manifest.source, true)
   assert.equal(manifest.tasks.length, 1)
   const event = w.company.portfolio.projects[0].events.at(-1)
@@ -326,7 +326,7 @@ test('M66 · stale company, failed browser download or hidden revision mismatch 
 })
 
 test('M66 · recipient verifies without a project, optional trusted digest rejects wrong files', async (t) => {
-  const { bytes, sha256 } = await pack66(fixture().p)
+  const { bytes, sha256 } = await packProject(fixture().p)
   const { w, d, find, inspect, press, until } = await panel(t, { id: 'empty' })
   assert.ok(!find('预览交付包'))
   await inspect(bytes)

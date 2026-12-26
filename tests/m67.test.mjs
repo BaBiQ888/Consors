@@ -6,9 +6,9 @@ import { build } from 'esbuild'
 import { load } from './load.mjs'
 
 const [
-  { cause67, replay67, report67, duration67 },
+  { playbackCause, replayProject, playbackReport, playbackDuration },
   { savePlan, record, submitVersion, validPortfolio },
-  { approve65, return65, revise65 },
+  { approveStep, returnStep, reviseStep },
 ] = await Promise.all(['frontend/modules/quality/application/playback.ts', 'shared/domain/projects/deliveryProject.ts', 'frontend/modules/projects/application/approval.ts'].map((name) => load(name)))
 const time = 1800000000000
 const a = 'private-facts',
@@ -74,13 +74,13 @@ function fixture() {
   submit(b, 20)
   start(d, 30)
   submit(d, 40)
-  approve65(p, b, 1, true, time + 50)
-  return65(p, a, 1, '保密意见', true, time + 60)
-  revise65(p, a, 1, '手动修订', true, time + 70)
-  approve65(p, a, 2, true, time + 80)
+  approveStep(p, b, 1, true, time + 50)
+  returnStep(p, a, 1, '保密意见', true, time + 60)
+  reviseStep(p, a, 1, '手动修订', true, time + 70)
+  approveStep(p, a, 2, true, time + 80)
   start(d, 85)
   submit(d, 90)
-  approve65(p, d, 2, true, time + 100)
+  approveStep(p, d, 2, true, time + 100)
   record(p, { type: 'export', at: time + 110, note: '保密摘要' })
   record(p, { type: 'export', at: time + 120 })
   assert.ok(validPortfolio(c.portfolio))
@@ -90,7 +90,7 @@ function fixture() {
 test('M67 · 重建同毫秒并行与上游退回，跳步时不借用最终状态', () => {
   const { p } = fixture()
   const before = structuredClone(p)
-  const at = (n) => replay67(p, n)
+  const at = (n) => replayProject(p, n)
   const phases = (n) => at(n).rows.map((r) => r.phase)
   assert.deepEqual(phases(1), ['pending', 'pending', 'pending'])
   assert.deepEqual(phases(3), ['running', 'running', 'pending'])
@@ -114,7 +114,7 @@ test('M67 · 重建同毫秒并行与上游退回，跳步时不借用最终状�
     at(15).rows.map((r) => r.version),
     [2, 1, 2],
   )
-  assert.deepEqual(replay67(p).summary, {
+  assert.deepEqual(replayProject(p).summary, {
     tasks: 3,
     approved: 3,
     attempts: 4,
@@ -133,7 +133,7 @@ test('M67 · 重建同毫秒并行与上游退回，跳步时不借用最终状�
 
 test('M67 · 尚未执行、失败重试、停止及再次失效的计量互不混淆', () => {
   const { p, c } = project()
-  const zero = replay67(p, -1)
+  const zero = replayProject(p, -1)
   assert.equal(zero.step, 1)
   for (const metric of ['firstPassRate', 'peakParallel', 'deliveryMs'])
     assert.equal(zero.summary[metric], null)
@@ -147,15 +147,15 @@ test('M67 · 尚未执行、失败重试、停止及再次失效的计量互不�
     p.states[id].phase = kind === 'stop' ? 'stopped' : 'failed'
   }
   assert.ok(validPortfolio(c.portfolio))
-  assert.equal(replay67(p).summary.peakParallel, 1)
-  assert.equal(replay67(p).summary.attempts, 3)
-  assert.equal(replay67(p).summary.reviewed, 0)
-  assert.equal(replay67(p, 3).rows[0].phase, 'failed')
-  assert.equal(replay67(p, 90).rows[0].phase, 'stopped')
+  assert.equal(replayProject(p).summary.peakParallel, 1)
+  assert.equal(replayProject(p).summary.attempts, 3)
+  assert.equal(replayProject(p).summary.reviewed, 0)
+  assert.equal(replayProject(p, 3).rows[0].phase, 'failed')
+  assert.equal(replayProject(p, 90).rows[0].phase, 'stopped')
   const { p: again, c: c2 } = fixture()
-  return65(again, a, 2, '复核', true, time + 121)
+  returnStep(again, a, 2, '复核', true, time + 121)
   assert.ok(validPortfolio(c2.portfolio))
-  const result = replay67(again)
+  const result = replayProject(again)
   assert.equal(result.summary.invalidations, 2)
   assert.equal(result.summary.affected, 1)
   assert.equal(result.summary.returns, 2)
@@ -166,25 +166,25 @@ test('M67 · 尚未执行、失败重试、停止及再次失效的计量互不�
 
 test('M67 · 从连续下游失效记录定位上游原因，时间不同或无依赖则不关联', () => {
   const { p } = fixture()
-  assert.deepEqual(cause67(p, 10), { step: 9, title: '核对场地' })
-  assert.equal(cause67(p, 9), undefined)
+  assert.deepEqual(playbackCause(p, 10), { step: 9, title: '核对场地' })
+  assert.equal(playbackCause(p, 9), undefined)
   p.events.splice(10, 0, { type: 'invalidate', at: time + 60, step: b })
   p.steps[2].deps = [a]
   p.steps[1].deps = [d]
-  assert.deepEqual(cause67(p, 11), { step: 9, title: '核对场地' })
+  assert.deepEqual(playbackCause(p, 11), { step: 9, title: '核对场地' })
   p.steps[1].deps = []
-  assert.equal(cause67(p, 11), undefined)
+  assert.equal(playbackCause(p, 11), undefined)
   p.events[9].at++
-  assert.equal(cause67(p, 10), undefined)
+  assert.equal(playbackCause(p, 10), undefined)
 })
 
 test('M67 · 首次请求用时保留零，负或缺失耗时不伪造有效值', () => {
   const { p } = fixture()
   for (const event of p.events) event.at = time
-  assert.equal(replay67(p).summary.deliveryMs, 0)
+  assert.equal(replayProject(p).summary.deliveryMs, 0)
   p.events.at(-2).at = time - 3
-  assert.equal(replay67(p).summary.deliveryMs, null)
-  assert.deepEqual([null, 0, 999, 5500, 130000, 3660000, 97200000].map(duration67), [
+  assert.equal(replayProject(p).summary.deliveryMs, null)
+  assert.deepEqual([null, 0, 999, 5500, 130000, 3660000, 97200000].map(playbackDuration), [
     '—',
     '0 毫秒',
     '999 毫秒',
@@ -197,7 +197,7 @@ test('M67 · 首次请求用时保留零，负或缺失耗时不伪造有效值'
 
 test('M67 · 脱敏复盘只保留相对时间和序号关系，不写原始文字、时间和编号', () => {
   const { p } = fixture()
-  const report = report67(p)
+  const report = playbackReport(p)
   assert.doesNotMatch(report, /private|[一-龥]|1800000000/)
   assert.ok(!report.includes(p.id))
   const json = JSON.parse(report)
@@ -206,12 +206,12 @@ test('M67 · 脱敏复盘只保留相对时间和序号关系，不写原始文�
     json.tasks.map((t) => t.worker),
     [1, 2, 1],
   )
-  assert.deepEqual(json.summary, replay67(p).summary)
+  assert.deepEqual(json.summary, replayProject(p).summary)
   assert.equal(json.events.length, p.events.length)
   assert.deepEqual(json.events[8], { number: 9, type: 'return', task: 1, version: 1, offsetMs: 60 })
   assert.equal(json.events.at(-1).offsetMs, 120)
   p.events[0].type = 'private-key'
-  assert.throws(() => report67(p), /无法识别/)
+  assert.throws(() => playbackReport(p), /无法识别/)
 })
 
 const script = (
@@ -346,7 +346,7 @@ test('M67 · 可播放暂停、变速、跳步、定位异常与拖动，导出�
   await press('导出脱敏复盘')
   assert.equal(downloads.length, 1)
   assert.match(downloads[0].name, /\.json$/)
-  assert.equal(await downloads[0].blob.text(), report67(p))
+  assert.equal(await downloads[0].blob.text(), playbackReport(p))
   await press('前往交付打包')
   await press('返回项目排期')
   assert.deepEqual(visited, [66, 63])

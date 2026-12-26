@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[workflow.ts](../../frontend/modules/projects/application/workflow.ts) 以 Graph56 描述节点及端口连线，Source56 保存输入。template56 过滤模板字段，plan56 校验拓扑并分层。run56 返回 Result56，包含节点状态、轮数、耗时及最终正文。
+[workflow.ts](../../frontend/modules/projects/application/workflow.ts) 以 WorkflowGraph 描述节点及端口连线，WorkflowSource 保存输入。workflowTemplate 过滤模板字段，planWorkflow 校验拓扑并分层。runWorkflow 返回 WorkflowResult，包含节点状态、轮数、耗时及最终正文。
 
 ## 关键流程与设计取舍
 

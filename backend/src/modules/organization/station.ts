@@ -1,8 +1,8 @@
 import type { BillingOptions } from './billing.ts'
 import type { Database } from '../../infrastructure/storage/database.ts'
 import { openEnterprise } from './enterprise.ts'
-import { openM40 } from './jobs.ts'
-import { openM41, assertWorkspaceRef } from './collaboration.ts'
+import { openCloudJobs } from './jobs.ts'
+import { openCollaborationService, assertWorkspaceRef } from './collaboration.ts'
 import { randomBytes } from 'node:crypto'
 import { openStationDatabase } from './persistence/station.ts'
 import { sessionStore } from './persistence/session-store.ts'
@@ -50,8 +50,8 @@ function startStation(db: Database, invite: string, clock: () => number, billing
   // It neither identifies a machine nor grants access to an account.
   const station = randomBytes(6).toString('hex')
   const enterprise = openEnterprise(db, clock, authorize, billing)
-  const collaboration = openM41(db, clock)
-  const jobs = openM40(db, clock, assertWorkspaceRef)
+  const collaboration = openCollaborationService(db, clock)
+  const jobs = openCloudJobs(db, clock, assertWorkspaceRef)
   function pump() {
     if (!closed)
       void jobs.tick().catch(() => {

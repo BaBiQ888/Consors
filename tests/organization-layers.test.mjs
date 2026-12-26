@@ -4,11 +4,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHmac } from 'node:crypto'
 import { openCloud } from '../backend/dist/modules/organization/application/station.js'
 import { openEnterprise } from '../backend/dist/modules/organization/application/enterprise.js'
-import { execute60, leaseMs60 } from '../backend/dist/modules/organization/application/workers.js'
+import { executeDispatch, dispatchLeaseMs } from '../backend/dist/modules/organization/application/workers.js'
 import { may } from '../backend/dist/modules/organization/domain/membership.js'
 import { leaseDecision } from '../backend/dist/modules/organization/domain/dispatch.js'
 import { quoteFor } from '../backend/dist/modules/organization/domain/billing.js'
-import { open61 } from '../backend/dist/modules/organization/billing.js'
+import { openBillingService } from '../backend/dist/modules/organization/billing.js'
 
 function database(t) {
   const db = new DatabaseSync(':memory:')
@@ -50,10 +50,10 @@ test('组织分层 · 同一账号两个组织的同号派单在节点接管和�
     peer = await node(b, '东区')
   const claim = (key) => service.worker({ op: 'claim', key }).task
   const complete = (key, task) =>
-    service.worker({ op: 'complete', job: task.id, lease: task.lease, key, text: execute60(task) })
+    service.worker({ op: 'complete', job: task.id, lease: task.lease, key, text: executeDispatch(task) })
   const old = claim(first)
   assert.throws(() => complete(peer, old), { status: 409 })
-  now += leaseMs60
+  now += dispatchLeaseMs
   const fresh = claim(second)
   assert.equal(fresh.id, old.id)
   assert.throws(() => complete(first, old), { status: 409 })
@@ -84,7 +84,7 @@ const env = {
 }
 function account(t, transport) {
   const db = database(t)
-  const ledger = open61(db, () => NOW, { env, transport })
+  const ledger = openBillingService(db, () => NOW, { env, transport })
   const summary = () => ledger.request(payer, { op: 'summary', tenant: payer.tenant })
   const sync = (bill) =>
     ledger.request(payer, {

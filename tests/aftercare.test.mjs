@@ -6,11 +6,11 @@ import { config, createHandler, gatewayPage } from '../backend/dist/http/gateway
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { verifyAftercare } from '../backend/dist/generated/aftercare-verification.js'
 
-const [{ rehearse }, { trialInput }, { makeCompany }, { defaultSuite57 }] = await Promise.all(
+const [{ rehearse }, { trialInput }, { makeCompany }, { defaultEvaluationSuite }] = await Promise.all(
   ['frontend/modules/quality/application/aftercare.ts', 'frontend/application/pipeline.ts', 'shared/domain/office/model.ts', 'frontend/modules/quality/application/evaluation.ts'].map((mod) => load(mod)),
 )
 const { demoCorpus, demoQuestion } = await load('frontend/modules/knowledge/application/retrieval.ts')
-const { example55 } = await load('frontend/modules/tools/application/plugins.ts')
+const { examplePlugin } = await load('frontend/modules/tools/application/plugins.ts')
 const facts = trialInput.text
   .split('\n')
   .filter((_, i) => [1, 3, 5].includes(i))
@@ -130,7 +130,7 @@ test('M54 → 53 → 55 → 56 → 57 → 47 · 逐步授权与全文复核，�
   await approve('核对压缩文本', '转交插件中心')
   assert.equal(get('[aria-label="选定文本"]').value, facts)
   await press('粘贴 JSON')
-  await fill('插件清单', example55)
+  await fill('插件清单', examplePlugin)
   await press('检查插件')
   await approve('同意本版权限', '确认安装')
   await approve('授权本次插件', '运行插件')
@@ -172,7 +172,7 @@ test('M57 → 47 · 服务版通过三次受控模型响应，对照实际队列
     client = 'e'.repeat(48)
   const settings = config({ CONSORS_MODEL: 'test-m57' })
   const calls = [],
-    suite = defaultSuite57()
+    suite = defaultEvaluationSuite()
   const transport = async (_url, options) => {
     const source = JSON.parse(JSON.parse(options.body).messages[1].content).source
     calls.push(source)

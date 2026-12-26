@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[desktopActions.ts](../../frontend/modules/projects/application/desktopActions.ts) 中 import58 提取可编辑副本，[prepare58](../../shared/domain/projects/desktopActions.ts) 把 Input58 和 Format58 转为 Prepared58。Excel 按制表符拆列并增加原文行号。Word 保留分级标题，纯文本使用 UTF-8。
+[desktopActions.ts](../../frontend/modules/projects/application/desktopActions.ts) 中 importDesktopFile 提取可编辑副本，[prepareDesktopFile](../../shared/domain/projects/desktopActions.ts) 把 DesktopActionInput 和 DesktopFormat 转为 PreparedDesktopFile。Excel 按制表符拆列并增加原文行号。Word 保留分级标题，纯文本使用 UTF-8。
 
 ## 关键流程与设计取舍
 

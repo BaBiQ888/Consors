@@ -281,7 +281,7 @@ test('M41 多人协作，邀请决策、交稿、退回、以同源摘录重交�
 test('M59 不同账号对企业邀请、部门、调岗、退出和审计各自决策', async t => {
   const { ask, owner, guest, use, files } = await users(t)
   const roles = await ask(59, 'roles', '查询企业组织的角色和各自权限')
-  assert.ok(roles.observation.matrix59.admin.includes('manage'))
+  assert.ok(roles.observation.tenantMatrix.admin.includes('manage'))
   await ask(59, 'create', '在企业账号下创建青田组织', { name:'青田' })
   const listing = async () => (await ask(59, 'list', '列出我所属的企业组织和收到的组织邀请')).observation
   const { id:tenant } = (await listing()).tenants[0]

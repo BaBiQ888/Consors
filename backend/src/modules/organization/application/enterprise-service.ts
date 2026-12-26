@@ -1,6 +1,6 @@
 import type { Principal } from '../domain/membership.ts'
 import { object } from '../domain/cloud.ts'
-import { permission60 } from '../domain/dispatch.ts'
+import { dispatchPermission } from '../domain/dispatch.ts'
 import type { openMembership } from './membership.ts'
 import type { openBilling } from './billing.ts'
 import type { openDispatch } from './dispatch.ts'
@@ -41,7 +41,7 @@ export function enterpriseRequest({ org, account, queue, sessions, atomic }: Ent
     const { tenant, op } = command
     if (typeof tenant !== 'string' || !tenant || tenant.length > 128) reject()
     if (module === 60) {
-      const permission = permission60(command)
+      const permission = dispatchPermission(command)
       if (!['read', 'dispatch', 'manage'].includes(permission)) reject()
       // Persist the queue mutation and its audit event together.
       return atomic(() => {

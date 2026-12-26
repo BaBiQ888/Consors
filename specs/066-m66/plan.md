@@ -6,11 +6,11 @@
 
 ## 入口与依赖
 
-[PackagingPanel.tsx](../../frontend/modules/projects/views/PackagingPanel.tsx) 调用 [pack66](../../frontend/modules/projects/application/packaging.ts) 生成预览，再经 `verify66` 核验。Word 由 M58 的 [prepare58](../../shared/domain/projects/desktopActions.ts) 编码，浏览器请求下载时写入供 M67 读取的导出事件。
+[PackagingPanel.tsx](../../frontend/modules/projects/views/PackagingPanel.tsx) 调用 [packProject](../../frontend/modules/projects/application/packaging.ts) 生成预览，再经 `verifyPackage` 核验。Word 由 M58 的 [prepareDesktopFile](../../shared/domain/projects/desktopActions.ts) 编码，浏览器请求下载时写入供 M67 读取的导出事件。
 
 ## 数据与接口
 
-`Options66` 指定任务编号及是否附带来源。`Package66` 返回 ZIP 字节、文件名、清单及整包 SHA-256。每项同时生成 Markdown 和 DOCX，另附 `manifest.json` 与 `SHA256SUMS`。
+`PackageOptions` 指定任务编号及是否附带来源。`ProjectPackage` 返回 ZIP 字节、文件名、清单及整包 SHA-256。每项同时生成 Markdown 和 DOCX，另附 `manifest.json` 与 `SHA256SUMS`。
 
 ## 关键流程与设计取舍
 

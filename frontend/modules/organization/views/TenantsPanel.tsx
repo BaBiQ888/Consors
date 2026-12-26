@@ -12,17 +12,17 @@ import {
 import { currentSession, cloudToken, type CloudSession } from '../../platform/application/cloud'
 import { enterprise, getTenant, setTenant } from '../hooks/enterprise'
 import {
-  roles59,
-  matrix59,
-  actions59,
-  permissions59,
-  allowedRoles59,
-  units59,
-  report59,
-  type Inbox59,
-  type Tenant59,
-  type Member59,
-  type Role59,
+  tenantRoles,
+  tenantMatrix,
+  tenantActions,
+  tenantPermissions,
+  allowedTenantRoles,
+  tenantUnits,
+  tenantReport,
+  type TenantInbox,
+  type TenantDetail,
+  type TenantMember,
+  type TenantRole,
 } from '../application/tenants'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { downloadFile } from '../../../infrastructure/files'
@@ -31,10 +31,10 @@ type Send = (op: string, fields?: object) => void
 const date = (when: number) => new Date(when).toLocaleString('zh-CN', { hour12: false })
 const button = 'ws-btn'
 const primary = 'ws-primary'
-const roleKeys = Object.keys(roles59) as Role59[]
-const permKeys = Object.keys(permissions59) as (keyof typeof permissions59)[]
+const roleKeys = Object.keys(tenantRoles) as TenantRole[]
+const permKeys = Object.keys(tenantPermissions) as (keyof typeof tenantPermissions)[]
 
-function Access({ role }: { role?: Role59 }) {
+function Access({ role }: { role?: TenantRole }) {
   return (
     <section className="ws-card m59-access">
       <h3>
@@ -47,17 +47,17 @@ function Access({ role }: { role?: Role59 }) {
           <tr>
             <th>角色</th>
             {permKeys.map((p) => (
-              <th key={p}>{permissions59[p]}</th>
+              <th key={p}>{tenantPermissions[p]}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {roleKeys.map((r) => (
             <tr key={r} data-current={r === role}>
-              <th scope="row">{roles59[r]}</th>
+              <th scope="row">{tenantRoles[r]}</th>
               {permKeys.map((p) => (
                 <td key={p}>
-                  {matrix59[r].includes(p) ? <Check size={16} aria-label="允许" /> : '—'}
+                  {tenantMatrix[r].includes(p) ? <Check size={16} aria-label="允许" /> : '—'}
                 </td>
               ))}
             </tr>
@@ -103,11 +103,11 @@ function Confirm({
   )
 }
 
-function Departments({ tenant, send }: { tenant: Tenant59; send: Send }) {
+function Departments({ tenant, send }: { tenant: TenantDetail; send: Send }) {
   const [id, select] = useState('')
   const [name, rename] = useState('')
   const [parent, move] = useState('')
-  const items = units59(tenant.departments)
+  const items = tenantUnits(tenant.departments)
   const chosen = items.find((d) => d.id === id)
   const lead = tenant.permissions.includes('manage')
   function pick(next: string) {
@@ -164,7 +164,7 @@ function Departments({ tenant, send }: { tenant: Tenant59; send: Send }) {
               上级部门
               <select aria-label="上级部门" value={parent} onChange={(e) => move(e.target.value)}>
                 <option value="">组织直属</option>
-                {units59(tenant.departments, id).map((d) => (
+                {tenantUnits(tenant.departments, id).map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.path}
                   </option>
@@ -214,15 +214,15 @@ function Grant({
   member,
   cancel,
 }: {
-  tenant: Tenant59
+  tenant: TenantDetail
   send: Send
-  member?: Member59
+  member?: TenantMember
   cancel?: () => void
 }) {
   const [username, setName] = useState(member?.username ?? '')
-  const [role, choose] = useState<Role59>(member?.role ?? 'viewer')
+  const [role, choose] = useState<TenantRole>(member?.role ?? 'viewer')
   const [department, move] = useState(member?.department ?? '')
-  const choices = allowedRoles59(tenant.role)
+  const choices = allowedTenantRoles(tenant.role)
   const unchanged = member && member.role === role && member.department === (department || null)
   return (
     <div className="ws-stack m59-grant">
@@ -244,11 +244,11 @@ function Grant({
           <select
             aria-label={member ? '调整角色' : '邀请角色'}
             value={role}
-            onChange={(e) => choose(e.target.value as Role59)}
+            onChange={(e) => choose(e.target.value as TenantRole)}
           >
             {choices.map((r) => (
               <option value={r} key={r}>
-                {roles59[r]}
+                {tenantRoles[r]}
               </option>
             ))}
           </select>
@@ -261,7 +261,7 @@ function Grant({
             onChange={(e) => move(e.target.value)}
           >
             <option value="">组织直属</option>
-            {units59(tenant.departments).map((d) => (
+            {tenantUnits(tenant.departments).map((d) => (
               <option value={d.id} key={d.id}>
                 {d.path}
               </option>
@@ -285,7 +285,7 @@ function Grant({
           </button>
         )}
         <span className="ws-muted">
-          {roles59[role]}可{matrix59[role].map((p) => permissions59[p]).join('、')}。
+          {tenantRoles[role]}可{tenantMatrix[role].map((p) => tenantPermissions[p]).join('、')}。
           {member ? '保存后立即生效。' : '对方接受后生效，邀请 24 小时内有效。'}
         </span>
       </div>
@@ -293,11 +293,11 @@ function Grant({
   )
 }
 
-function Members({ tenant, send }: { tenant: Tenant59; send: Send }) {
+function Members({ tenant, send }: { tenant: TenantDetail; send: Send }) {
   const [editing, select] = useState('')
-  const units = units59(tenant.departments)
+  const units = tenantUnits(tenant.departments)
   const department = (id: string | null) => units.find((d) => d.id === id)?.path ?? '组织直属'
-  const assignable = allowedRoles59(tenant.role)
+  const assignable = allowedTenantRoles(tenant.role)
   return (
     <section className="ws-card ws-stack">
       <h3>
@@ -314,7 +314,7 @@ function Members({ tenant, send }: { tenant: Tenant59; send: Send }) {
                 {department(i.department)} · {date(i.expires)} 到期
               </small>
             </div>
-            <span>{roles59[i.role]}</span>
+            <span>{tenantRoles[i.role]}</span>
             {assignable.includes(i.role) && (
               <button className={button} onClick={() => send('cancel', { invitation: i.id })}>
                 撤销邀请
@@ -329,7 +329,7 @@ function Members({ tenant, send }: { tenant: Tenant59; send: Send }) {
                 <b>{m.username}</b>
                 <small>{department(m.department)}</small>
               </div>
-              <span>{roles59[m.role]}</span>
+              <span>{tenantRoles[m.role]}</span>
               {assignable.includes(m.role) && (
                 <div className="ws-row">
                   <button
@@ -357,7 +357,7 @@ function Members({ tenant, send }: { tenant: Tenant59; send: Send }) {
   )
 }
 
-function Audit({ tenant, refresh }: { tenant: Tenant59; refresh: () => void }) {
+function Audit({ tenant, refresh }: { tenant: TenantDetail; refresh: () => void }) {
   const [size, more] = useState(12)
   const [saving, mark] = useState(false)
   const [problem, warn] = useState('')
@@ -377,14 +377,14 @@ function Audit({ tenant, refresh }: { tenant: Tenant59; refresh: () => void }) {
     warn('')
     try {
       // A membership can change while another tab is displaying this audit log.
-      const { tenant: current } = await enterprise<{ tenant: Tenant59 }>(
+      const { tenant: current } = await enterprise<{ tenant: TenantDetail }>(
         59,
         { op: 'get', tenant: tenant.id },
         controller.signal,
       )
       if (controller.signal.aborted || getTenant() !== tenant.id) return
       if (!current.permissions.includes('manage')) return refresh()
-      const data = JSON.stringify(report59(current.events), null, 2)
+      const data = JSON.stringify(tenantReport(current.events), null, 2)
       downloadFile('consors-organization-audit.json', data, 'application/json')
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -416,13 +416,13 @@ function Audit({ tenant, refresh }: { tenant: Tenant59; refresh: () => void }) {
           <li key={e.seq}>
             <time>{date(e.at)}</time>
             <span>
-              {e.actor} · <b>{actions59[e.action]}</b>
+              {e.actor} · <b>{tenantActions[e.action]}</b>
               {e.subject && e.subject !== e.actor ? ' · ' + e.subject : ''}
             </span>
             <span>
-              {e.beforeRole && roles59[e.beforeRole]}
+              {e.beforeRole && tenantRoles[e.beforeRole]}
               {e.beforeRole && e.afterRole ? ' → ' : ''}
-              {e.afterRole && roles59[e.afterRole]}
+              {e.afterRole && tenantRoles[e.afterRole]}
             </span>
           </li>
         ))}
@@ -443,8 +443,8 @@ function Board({
   account: CloudSession
   navigate: ModuleProps['navigate']
 }) {
-  const [inbox, put] = useState<Inbox59>({ tenants: [], invitations: [] })
-  const [tenant, show] = useState<Tenant59>()
+  const [inbox, put] = useState<TenantInbox>({ tenants: [], invitations: [] })
+  const [tenant, show] = useState<TenantDetail>()
   const [name, edit] = useState('')
   const [busy, wait] = useState(false)
   const [warning, warn] = useState('')
@@ -464,10 +464,10 @@ function Board({
     tell('')
     let changed = false
     try {
-      const result = op === 'list' ? undefined : await call<{ tenant?: Tenant59 }>({ op, ...args })
+      const result = op === 'list' ? undefined : await call<{ tenant?: TenantDetail }>({ op, ...args })
       if (!valid()) return
       changed = !!result
-      const data = await call<Inbox59>({ op: 'list' })
+      const data = await call<TenantInbox>({ op: 'list' })
       if (!valid()) return
       const last = requested ?? result?.tenant?.id ?? (op === 'leave' ? '' : getTenant())
       const id =
@@ -477,7 +477,7 @@ function Board({
           : '')
       const item = data.tenants.find((t) => t.id === id)
       const next = item
-        ? (await call<{ tenant: Tenant59 }>({ op: 'get', tenant: item.id })).tenant
+        ? (await call<{ tenant: TenantDetail }>({ op: 'get', tenant: item.id })).tenant
         : undefined
       if (!valid()) return
       put(data)
@@ -485,7 +485,7 @@ function Board({
       setTenant(next?.id ?? '')
       if (op === 'create') edit('')
       if (last && !next) warn('已无法访问原组织，请重新选择。')
-      else if (changed) tell((actions59[op as keyof typeof actions59] ?? '组织操作') + '已生效。')
+      else if (changed) tell((tenantActions[op as keyof typeof tenantActions] ?? '组织操作') + '已生效。')
     } catch (e) {
       if (!valid()) return
       const status = (e as { status?: number })?.status
@@ -551,7 +551,7 @@ function Board({
               <option value="">选择组织</option>
               {inbox.tenants.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} · {roles59[t.role]} · {t.id.slice(-6)}
+                  {t.name} · {tenantRoles[t.role]} · {t.id.slice(-6)}
                 </option>
               ))}
             </select>
@@ -579,7 +579,7 @@ function Board({
         {inbox.invitations.map((i) => (
           <div className="ws-row m59-invite" key={i.id}>
             <div>
-              <b>{i.inviter}</b> 邀请你加入「{i.name}」 · {roles59[i.role]}
+              <b>{i.inviter}</b> 邀请你加入「{i.name}」 · {tenantRoles[i.role]}
               <small>加入后该组织成员可见你的账号 · {date(i.expires)} 前有效</small>
             </div>
             <button className={primary} onClick={() => execute('join', { invitation: i.id })}>
@@ -604,7 +604,7 @@ function Board({
             <div>
               <b>{tenant.name}</b>
               <small>
-                {roles59[tenant.role]} · 组织尾号 {tenant.id.slice(-6)} · v{tenant.version}
+                {tenantRoles[tenant.role]} · 组织尾号 {tenant.id.slice(-6)} · v{tenant.version}
               </small>
             </div>
             <button className={button} onClick={() => jump(60)}>

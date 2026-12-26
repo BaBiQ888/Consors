@@ -1,13 +1,13 @@
 // Desktop encoder exported by the shared document bundle.
-export type Format58 = 'docx' | 'xlsx' | 'txt'
-export type Input58 = { name: string; text: string; goal?: string }
-export function prepare58(input: Input58, format?: Format58): {
+export type DesktopFormat = 'docx' | 'xlsx' | 'txt'
+export type DesktopActionInput = { name: string; text: string; goal?: string }
+export function prepareDesktopFile(input: DesktopActionInput, format?: DesktopFormat): {
   name: string
   text: string
   goal: string
-  format: Format58
+  format: DesktopFormat
   bytes: Uint8Array
   rows: string[][] | undefined
 }
-export const launchInput: Required<Input58>
+export const launchInput: Required<DesktopActionInput>
 export function officeProof(format: 'docx' | 'xlsx'): void

@@ -8,7 +8,7 @@ import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
 const { workTimeline } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 const { toolActivity } = await load('frontend/modules/employees/hooks/toolActivity.ts')
-const { key55, example55 } = await load('frontend/modules/tools/application/plugins.ts')
+const { pluginStoreKey, examplePlugin } = await load('frontend/modules/tools/application/plugins.ts')
 const people = [
   { id: 'a', name: '杨编辑', role: '编辑' },
   { id: 'b', name: '吴助理', role: '助理' },
@@ -194,8 +194,8 @@ test('M83 自主派工在发单前重读插件名单，即使跨页更新通知�
   const ui = await desk(t, [])
   const company = ui.company()
   const [owner, peer] = company.staff
-  const plugin = JSON.parse(example55)
-  const key = key55(company.id)
+  const plugin = JSON.parse(examplePlugin)
+  const key = pluginStoreKey(company.id)
   function install(version) {
     const entry = { plugin: { ...plugin, version }, status: 'enabled', owners: [owner.id] }
     ui.w.localStorage.setItem(key, JSON.stringify({ revision: '2.a', items: [entry] }))

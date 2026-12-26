@@ -12,7 +12,7 @@ import { publicPages } from './goals-resources-http.mjs'
 import { conversation } from './goals-fixture.mjs'
 
 const { makeCompany } = await load('shared/domain/office/model.ts')
-const { key55, example55, open55 } = await load('frontend/modules/tools/application/plugins.ts')
+const { pluginStoreKey, examplePlugin, openPluginCenter } = await load('frontend/modules/tools/application/plugins.ts')
 const { practiceCompany } = await load('frontend/demos/operationsDemo.ts')
 const owner = '林夏'
 const query = '退货'
@@ -262,9 +262,9 @@ test('M14 本机技能授权、MCP 发现、归档与技能版本替换。回读
 
 test('M55 真实插件目录、声明导出、升级与隔离清理，下载只捕获生成的字节', async t => {
   const { ask, c, storage, ports } = fixture()
-  const key = key55(c.id)
+  const key = pluginStoreKey(c.id)
   storage.set(key,JSON.stringify({ revision:'2.test', items:[{quarantined:{invalid:true}}] }))
-  const read = () => open55(c.id,ports.storage)
+  const read = () => openPluginCenter(c.id,ports.storage)
   const market = (await ask(55, 'market', '插件市场里有哪些内置插件和所需权限？')).observation
   const { id,version } = market.find(p=>p.name === '售后条款筛选')
   await ask(55, 'install', '从插件市场安装售后条款筛选插件。',{id})
@@ -281,8 +281,8 @@ test('M55 真实插件目录、声明导出、升级与隔离清理，下载只�
   t.mock.method(document.defaultView.HTMLAnchorElement.prototype,'click',function () { filename=this.download })
   await ask(55, 'export', '请下载售后条款筛选插件的声明文件。',{id})
   assert.equal(filename,id+'.json')
-  assert.equal(await blob.text(),example55)
-  const newer = JSON.stringify({...JSON.parse(example55),version:'1.1.0'})
+  assert.equal(await blob.text(),examplePlugin)
+  const newer = JSON.stringify({...JSON.parse(examplePlugin),version:'1.1.0'})
   await ask(55, 'install', '用附上的声明清单更新售后条款筛选插件到新版。',{body:newer})
   assert.equal(read().entries[0].plugin.version,'1.1.0')
   await ask(55, 'rollback', '将售后条款筛选插件还原到上个可用版本。',{id})

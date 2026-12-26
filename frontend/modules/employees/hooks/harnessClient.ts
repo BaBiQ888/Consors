@@ -13,7 +13,7 @@ import { orderPhaseLabels } from '../../../../shared/contracts/work-status'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'
 import { activeStaff } from '../../../../shared/domain/office/journal'
-import { key55, open55 } from '../../tools/application/plugins'
+import { pluginStoreKey, openPluginCenter } from '../../tools/application/plugins'
 import { callHarness } from '../../platform/application/workspace'
 import { hosted } from '../../platform/application/duty'
 
@@ -377,9 +377,9 @@ export function importedGrants(c: Company, sandbox = false) {
     item,
     about: item.about,
   })) : []
-  let center: ReturnType<typeof open55>
+  let center: ReturnType<typeof openPluginCenter>
   try {
-    center = open55(c.id)
+    center = openPluginCenter(c.id)
   } catch {
     // An unreadable local plugin shelf must not suppress unrelated grants.
     return [...m14, ...local]
@@ -412,7 +412,7 @@ export function useToolRevision(company: string) {
   useEffect(() => {
     const changed = () => update((n) => n + 1)
     const storage = (e: StorageEvent) => {
-      if (!e.key || e.key === key55(company)) changed()
+      if (!e.key || e.key === pluginStoreKey(company)) changed()
     }
     window.addEventListener('storage', storage)
     window.addEventListener('consors:plugin-change', changed)
@@ -478,7 +478,7 @@ export function useHarnessRestrictions(c: Company, notify: (s: string) => void) 
       })
     run()
     const change = (e: StorageEvent) => {
-      if (e.key === key55(c.id) || !e.key) run()
+      if (e.key === pluginStoreKey(c.id) || !e.key) run()
     }
     window.addEventListener('storage', change)
     window.addEventListener('consors:plugin-change', run)

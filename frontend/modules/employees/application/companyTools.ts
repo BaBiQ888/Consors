@@ -8,7 +8,7 @@ import { depart, freeSeats, reactivate, recruit, transfer } from '../../../../sh
 import { log } from '../../../../shared/domain/office/journal'
 import { addDepartment } from '../../../../shared/domain/office/departments'
 import { type Definition, allowsTextTool, install, setGrant, staffTextCatalog } from '../../../../shared/domain/tools/skills'
-import { open55, type Center55 } from '../../tools/application/plugins'
+import { openPluginCenter, type PluginCenter } from '../../tools/application/plugins'
 
 export type Change = { text: string; sensitive?: boolean; preview?: string }
 export type Assignment = {
@@ -54,7 +54,7 @@ function principal(s: Staff) {
   return s.pluginIdentity ?? s.id
 }
 function shelf(d: CompanyDraft) {
-  return open55(d.company.id, {
+  return openPluginCenter(d.company.id, {
     getItem: () => d.shelf,
     setItem: (_, next) => { d.shelf = next },
   })
@@ -123,7 +123,7 @@ function configure(agent: Profile, args: Args, models: readonly string[]): Profi
   return next
 }
 
-function setPlugin(c: Company, center: Center55, id: string, group: Staff[], action: string) {
+function setPlugin(c: Company, center: PluginCenter, id: string, group: Staff[], action: string) {
   const item = center.entries.find(e => 'plugin:' + e.plugin.id === id)
   if (!item) throw Error('插件未安装。')
   const roster = c.staff.map(principal)

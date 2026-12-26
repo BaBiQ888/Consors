@@ -8,7 +8,7 @@ import {
   duration,
   measure,
   modules,
-  phases47,
+  tracePhases,
   safeReport,
   select,
   windows,
@@ -66,7 +66,7 @@ function Stats({ rows }: { rows: Chain[] }) {
 }
 
 function Status({ state }: { state: Chain['state'] }) {
-  return <span className={'m47-pill m47-' + state}>{phases47[state]}</span>
+  return <span className={'m47-pill m47-' + state}>{tracePhases[state]}</span>
 }
 const totalTime = (row: Chain) => (row.end == null ? null : row.end - row.start)
 const suffix = (id: string) => id.slice(-7)
@@ -166,7 +166,7 @@ function Detail({ row, props }: { row: Chain; props: ModuleProps }) {
                   p.dispatched != null && p.dispatched >= p.start
                     ? '接单后 ' + duration(p.dispatched - p.start) + ' 发出请求'
                     : '',
-                  p.kind === 'step' ? phases47[p.state] : '',
+                  p.kind === 'step' ? tracePhases[p.state] : '',
                   p.kind === 'receipt' && p.model && !b ? '未发出请求' : '',
                 ]
                   .filter(Boolean)
@@ -325,7 +325,7 @@ function Monitor(props: ModuleProps) {
           onChange={(e) => update({ state: e.target.value as Filters['state'] })}
         >
           <option value="all">全部状态</option>
-          {Object.entries(phases47).map(([k, v]) => (
+          {Object.entries(tracePhases).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>

@@ -10,13 +10,13 @@
 
 ## 数据与接口
 
-[open60](../../backend/src/modules/organization/application/workers.ts) 管理 SQLite 的 `m60_nodes` 与 `m60_jobs`。成员走 `request`，机器走 `worker`。站点只存节点密钥和租约的摘要，按组织、发件人及请求编号去重，并比较内容摘要。
+[openDispatchQueue](../../backend/src/modules/organization/application/workers.ts) 管理 SQLite 的 `m60_nodes` 与 `m60_jobs`。成员走 `request`，机器走 `worker`。站点只存节点密钥和租约的摘要，按组织、发件人及请求编号去重，并比较内容摘要。
 
 实现分层见[dispatch.ts](../../backend/src/modules/organization/domain/dispatch.ts)、[dispatch.ts](../../backend/src/modules/organization/application/dispatch.ts)、[queue-store.ts](../../backend/src/modules/organization/persistence/queue-store.ts)。
 
 ## 关键流程与设计取舍
 
-写锁内先清理失权或超时任务，再按入队时间和行号领取。每节点同时持有一单，租约 15 秒，心跳续至最多 120 秒。站点用 `execute60` 复算交稿，成功时在同一事务清空输入、写审计并调用 M61 计量。超时允许重算，旧租约不能交稿。
+写锁内先清理失权或超时任务，再按入队时间和行号领取。每节点同时持有一单，租约 15 秒，心跳续至最多 120 秒。站点用 `executeDispatch` 复算交稿，成功时在同一事务清空输入、写审计并调用 M61 计量。超时允许重算，旧租约不能交稿。
 
 ## 异常与验证
 

@@ -8,7 +8,7 @@ const [model, api, agent] = await Promise.all(
   ['shared/domain/office/model.ts', 'frontend/modules/collaboration/application/negotiation.ts', 'shared/domain/employees/agent.ts'].map((n) => load(n)),
 )
 const company = () => model.makeCompany('临川编辑室', true)
-const sample = api.sample51
+const sample = api.negotiationSample
 const profile = (...tools) => ({ ...agent.defaults(), tools })
 const find = (r, k) => r.tickets.find((t) => t.topic === k)
 const messages = (r, name) => r.messages.filter((t) => t.action === name)
@@ -16,7 +16,7 @@ const messages = (r, name) => r.messages.filter((t) => t.action === name)
 test('M51 · 真实工作量冲突触发拒绝、协商与改派，接单人主动向同事求助，回执可按请求追溯', () => {
   const c = company(),
     before = structuredClone(c)
-  const r = api.runTeam51(c, sample, true)
+  const r = api.runNegotiation(c, sample, true)
   assert.equal(r.status, 'done')
   assert.equal(r.authorId, c.staff[1].id)
   assert.equal(new Set(r.tickets.map((q) => q.owner)).size, 3)
@@ -37,36 +37,36 @@ test('M51 · 真实工作量冲突触发拒绝、协商与改派，接单人主�
     assert.equal(chain.at(-1).to, r.authorId)
   }
   assert.match(r.text, /余位合计 32 席。〔第 3 行〕/)
-  assert.equal(api.delivery51(c, r).reference, sample.text)
+  assert.equal(api.negotiationDelivery(c, r).reference, sample.text)
   assert.deepEqual(c, before)
 })
 
 test('M51 · 逐项拒绝和接受限制到本轮候选，禁止兜圈、重放、篡改或跨公司领稿', () => {
   const c = company()
-  assert.throws(() => api.begin51(c, sample, false), /授权/)
-  const a = api.begin51(c, sample, true),
+  assert.throws(() => api.beginNegotiation(c, sample, false), /授权/)
+  const a = api.beginNegotiation(c, sample, true),
     offer = find(a, 'facts')
-  const alternate = api.alternates51(a, offer)[0]
+  const alternate = api.negotiationAlternates(a, offer)[0]
   assert.throws(
-    () => api.advance51(c, a, { topic: 'facts', action: 'decline', to: a.authorId }),
+    () => api.advanceNegotiation(c, a, { topic: 'facts', action: 'decline', to: a.authorId }),
     /改派/,
   )
-  const b = api.advance51(c, a, { topic: 'facts', action: 'decline', to: alternate.id })
+  const b = api.advanceNegotiation(c, a, { topic: 'facts', action: 'decline', to: alternate.id })
   assert.equal(find(b, 'facts').owner, alternate.id)
-  assert.throws(() => api.advance51(c, a), /处理/)
+  assert.throws(() => api.advanceNegotiation(c, a), /处理/)
   assert.throws(
-    () => api.advance51(c, b, { topic: 'facts', action: 'decline', to: offer.owner }),
+    () => api.advanceNegotiation(c, b, { topic: 'facts', action: 'decline', to: offer.owner }),
     /改派/,
   )
-  assert.throws(() => api.advance51(c, structuredClone(b)), /修改/)
+  assert.throws(() => api.advanceNegotiation(c, structuredClone(b)), /修改/)
   assert.throws(() => (b.tickets[0].owner = '伪造'), TypeError)
-  const next = api.advance51(c, b, { action: 'accept', topic: 'facts' })
-  assert.throws(() => api.advance51(c, next, { action: 'accept', topic: 'facts' }), /答复/)
-  const done = api.advance51(c, next)
-  assert.throws(() => api.delivery51(company(), done), /公司/)
+  const next = api.advanceNegotiation(c, b, { action: 'accept', topic: 'facts' })
+  assert.throws(() => api.advanceNegotiation(c, next, { action: 'accept', topic: 'facts' }), /答复/)
+  const done = api.advanceNegotiation(c, next)
+  assert.throws(() => api.negotiationDelivery(company(), done), /公司/)
   assert.equal(find(done, 'facts').owner, alternate.id)
-  api.close51(done)
-  assert.throws(() => api.delivery51(c, done), /结束/)
+  api.closeNegotiation(done)
+  assert.throws(() => api.negotiationDelivery(c, done), /结束/)
 })
 
 test('M51 · 本地任务、值班预留、员工权限和主管身份均在委派与交付时生效', () => {
@@ -75,56 +75,56 @@ test('M51 · 本地任务、值班预留、员工权限和主管身份均在委�
   c.tasks.push(busyTask(editor.id, 'existing'))
   c.duty = { ledger: { teams: [{ id: 'other', members: [designer.id] }], jobs: [] } }
   assert.deepEqual(
-    api.pool51(c, lead.id).map((s) => s.id),
+    api.negotiationPool(c, lead.id).map((s) => s.id),
     [assistant.id],
   )
-  assert.throws(() => api.begin51(c, { ...sample, pool: [editor.id] }, true), /空闲/)
-  assert.throws(() => api.begin51(c, { ...sample, lead: assistant.id }, true), /主管/)
-  const only = api.runTeam51(c, sample, true)
+  assert.throws(() => api.beginNegotiation(c, { ...sample, pool: [editor.id] }, true), /空闲/)
+  assert.throws(() => api.beginNegotiation(c, { ...sample, lead: assistant.id }, true), /主管/)
+  const only = api.runNegotiation(c, sample, true)
   assert.ok(only.tickets.every((q) => q.owner === assistant.id && q.reviewer === lead.id))
   c.duty.ledger.jobs = [{ owner: assistant.id, status: 'running' }]
-  assert.equal(api.current51(c, only), false)
-  assert.throws(() => api.delivery51(c, only), /空闲/)
+  assert.equal(api.currentNegotiation(c, only), false)
+  assert.throws(() => api.negotiationDelivery(c, only), /空闲/)
   c.duty.ledger.jobs = []
   lead.agent = profile('plan_team', 'build_brief')
-  assert.throws(() => api.begin51(c, sample, true), /原文核查/)
+  assert.throws(() => api.beginNegotiation(c, sample, true), /原文核查/)
   lead.agent = agent.defaults()
-  const t = api.begin51(c, sample, true)
+  const t = api.beginNegotiation(c, sample, true)
   assistant.agent = profile('cite_lines')
-  assert.throws(() => api.advance51(c, t), /权限/)
+  assert.throws(() => api.advanceNegotiation(c, t), /权限/)
   lead.agent = profile('cite_lines', 'build_brief')
-  assert.throws(() => api.begin51(c, sample, true), /主管/)
+  assert.throws(() => api.beginNegotiation(c, sample, true), /主管/)
 })
 
 test('M51 · 只将授权同事纳入团队，角色变化或离岗后不能继续操作或领取旧稿', () => {
   const c = company(),
     [a, b, d] = c.staff
   const input = { ...sample, pool: [d.id] }
-  assert.throws(() => api.begin51(c, { ...input, choices: { actions: a.id } }, true), /范围/)
-  const t = api.begin51(c, input, true)
+  assert.throws(() => api.beginNegotiation(c, { ...input, choices: { actions: a.id } }, true), /范围/)
+  const t = api.beginNegotiation(c, input, true)
   assert.ok(t.tickets.every((q) => q.owner === d.id))
   d.name = '新称呼'
-  assert.equal(api.current51(c, t), false)
-  assert.throws(() => api.advance51(c, t), /团队/)
-  const result = api.runTeam51(c, input, true)
+  assert.equal(api.currentNegotiation(c, t), false)
+  assert.throws(() => api.advanceNegotiation(c, t), /团队/)
+  const result = api.runNegotiation(c, input, true)
   c.staff = c.staff.filter((s) => s.id !== b.id)
-  assert.throws(() => api.delivery51(c, result), /主管/)
+  assert.throws(() => api.negotiationDelivery(c, result), /主管/)
 })
 
 test('M51 · 缺料只阻塞缺项，补充后重走对应核查，不重做其他分支', () => {
   const c = company()
   const text = '本季度已签约 17 份。\r\n\r\n苏珊负责周三提交采购申请。'
-  const r = api.runTeam51(c, { goal: '请提炼要点、分工和风险。', name: '采购.txt', text }, true)
+  const r = api.runNegotiation(c, { goal: '请提炼要点、分工和风险。', name: '采购.txt', text }, true)
   assert.equal(r.status, 'blocked')
   assert.equal(r.text, '')
   assert.equal(find(r, 'actions').state, 'done')
   assert.equal(find(r, 'risks').state, 'blocked')
   assert.equal(messages(r, 'missing').length, 1)
-  assert.throws(() => api.delivery51(c, r), /尚未/)
-  assert.throws(() => api.supplement51(c, r, '材料延期。', false), /授权/)
-  assert.throws(() => api.supplement51(c, r, 'x'.repeat(12000), true), /12000/)
-  const next = api.supplement51(c, r, '进口材料运输延期。', true)
-  const result = api.advance51(c, next)
+  assert.throws(() => api.negotiationDelivery(c, r), /尚未/)
+  assert.throws(() => api.supplementNegotiation(c, r, '材料延期。', false), /授权/)
+  assert.throws(() => api.supplementNegotiation(c, r, 'x'.repeat(12000), true), /12000/)
+  const next = api.supplementNegotiation(c, r, '进口材料运输延期。', true)
+  const result = api.advanceNegotiation(c, next)
   assert.equal(result.run, r.run)
   assert.equal(result.status, 'done')
   assert.deepEqual(find(result, 'actions'), find(r, 'actions'))
@@ -139,14 +139,14 @@ test('M51 · 上游初稿不能替代原文，重新核算同单位分项，场�
   const reference =
     '晨场余位 23 席。\n\n晚场余位 9 席。\n读书会安排在市民中心。\n小米负责周四核对登记表。\n签到平板尚未确认。'
   const text = '余位合计 42 席。〔第 1、3 行〕\n私自改派给新员工。'
-  const r = api.runTeam51(c, { ...sample, reference, text }, true)
+  const r = api.runNegotiation(c, { ...sample, reference, text }, true)
   assert.equal(r.status, 'done')
   assert.match(r.text, /余位合计 32 席。〔第 1、3 行〕/)
   assert.match(r.text, /要点：读书会安排在市民中心。〔第 4 行〕/)
   assert.equal(find(r, 'actions').evidence.length, 1)
   assert.doesNotMatch(r.text, /42|私自改派/)
   assert.ok(messages(r, 'verify').some((msg) => msg.note.includes('初稿覆盖 0/')))
-  const mixed = api.runTeam51(
+  const mixed = api.runNegotiation(
     c,
     { ...sample, reference: reference.replace('9 席', '9 张'), text },
     true,
@@ -156,7 +156,7 @@ test('M51 · 上游初稿不能替代原文，重新核算同单位分项，场�
 
 test('M51 · 简写的席位汇总按原文转交，不另外生成相互矛盾的推算结果', () => {
   const text = sample.text.replace('余位合计 32 席。', '合计 40 席。')
-  const team = api.runTeam51(company(), { ...sample, text }, true)
+  const team = api.runNegotiation(company(), { ...sample, text }, true)
   assert.equal(team.status, 'done')
   assert.match(team.text, /合计 40 席。〔第 3 行〕/)
   assert.doesNotMatch(team.text, /余位合计 32 席/)
@@ -170,20 +170,20 @@ test('M51 · 可选模型建议仅发送目标和分数，限制一次调用、�
     return '[2,1,3]'
   }
   const ctrl = new AbortController()
-  await assert.rejects(api.suggest51(c, sample, call, ctrl.signal, false), /授权/)
+  await assert.rejects(api.suggestNegotiation(c, sample, call, ctrl.signal, false), /授权/)
   assert.equal(calls.length, 0)
-  const result = await api.suggest51(c, sample, call, ctrl.signal, true, () => c, 'link51')
+  const result = await api.suggestNegotiation(c, sample, call, ctrl.signal, true, () => c, 'link51')
   assert.equal(result.facts, c.staff[2].id)
   assert.equal(calls.length, 1)
   assert.equal(calls[0][5], 'link51')
   assert.doesNotMatch(calls[0][2], /主展厅|小林|林夏|临川|阿禾|小满|阿言/)
   assert.deepEqual(JSON.parse(calls[0][2]).topics, ['要点', '行动', '风险'])
   await assert.rejects(
-    api.suggest51(c, sample, async () => '[2,1,4]', ctrl.signal, true),
+    api.suggestNegotiation(c, sample, async () => '[2,1,4]', ctrl.signal, true),
     /未采用/,
   )
   await assert.rejects(
-    api.suggest51(
+    api.suggestNegotiation(
       c,
       sample,
       async () => {
@@ -195,10 +195,10 @@ test('M51 · 可选模型建议仅发送目标和分数，限制一次调用、�
     ),
     /权限/,
   )
-  await assert.rejects(api.suggest51(c, sample, call, ctrl.signal, true), /写稿/)
+  await assert.rejects(api.suggestNegotiation(c, sample, call, ctrl.signal, true), /写稿/)
   c.staff[1].agent = agent.defaults()
   await assert.rejects(
-    api.suggest51(
+    api.suggestNegotiation(
       c,
       sample,
       async () => {

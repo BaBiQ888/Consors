@@ -1,8 +1,8 @@
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { byName, expiresAt } from '../companyTools'
-import { createCache53 } from '../../../knowledge/application/context'
+import { createContextCache } from '../../../knowledge/application/context'
 import {
-  index54, pack54, preview54, query54, read54, resolve54, write54, type Memory54,
+  indexMemoryStore, packMemoryHits, previewMemoryDocument, queryMemoryStore, readMemoryStore, resolveMemoryStore, writeMemoryStore, type MemoryRecord,
 } from '../../../knowledge/application/memoryStore'
 import { hybridExcerpt } from './resourceBooks'
 import { copy, live, material, page, selection, show, sourceHint, type Fields } from './resourceSupport'
@@ -24,24 +24,24 @@ function embedding(a: Fields) {
 
 function entries(ctx: BusinessContext, owner: string, fresh = false) {
   const c = fresh ? live(ctx, ctx.signal) : ctx.c
-  const book = read54(c, owner, ctx.ports.storage)
-  return resolve54(c, owner, book)
+  const book = readMemoryStore(c, owner, ctx.ports.storage)
+  return resolveMemoryStore(c, owner, book)
 }
 function search(ctx: BusinessContext, owner: string, a: Fields, fresh = false) {
   const rows = entries(ctx, owner, fresh).flatMap(e => e.rows)
   const values = a.vector && vector(a.vector)
   if ((a.space || a.vector) && !(a.space && numbers(values))) throw Error('请指定向量空间和查询向量。')
-  const hits = query54(rows, a.query, a.space && numbers(values) ? { space: a.space, values } : undefined)
+  const hits = queryMemoryStore(rows, a.query, a.space && numbers(values) ? { space: a.space, values } : undefined)
   return { rows, hits }
 }
-function write(ctx: BusinessContext, owner: string, book: Memory54[], next: Memory54[], label: string, details: string[]) {
+function write(ctx: BusinessContext, owner: string, book: MemoryRecord[], next: MemoryRecord[], label: string, details: string[]) {
   return {
     preview: [label, ...details], observation: { staged: true },
     execute: async (signal: AbortSignal) => {
       const c = live(ctx, signal)
       const added = next.find(e => !book.some(old => old.id === e.id))
-      if (added && !resolve54(c, owner, [added])[0]?.rows.length) throw Error('记忆来源已失效。')
-      write54(c, owner, book, next, ctx.ports.storage)
+      if (added && !resolveMemoryStore(c, owner, [added])[0]?.rows.length) throw Error('记忆来源已失效。')
+      writeMemoryStore(c, owner, book, next, ctx.ports.storage)
       return label + (added ? ' · ' + added.id : '')
     },
   }
@@ -57,9 +57,9 @@ export const store: BusinessModule = {
       'owner title? body? file? doc? until? space? vectors?', async (ctx, a) => {
         if (a.doc ? a.title || a.body || a.file : !a.title) throw Error('请选择本机知识引用或有标题的独立材料。')
         const owner = byName(ctx.c, a.owner).id
-        const book = read54(ctx.c, owner, ctx.ports.storage)
+        const book = readMemoryStore(ctx.c, owner, ctx.ports.storage)
         const source = a.doc ? { m15: a.doc } : { name: a.title, text: await material(ctx, a) }
-        const row = index54(ctx.c, owner, source, expiresAt(a.until), embedding(a))
+        const row = indexMemoryStore(ctx.c, owner, source, expiresAt(a.until), embedding(a))
         if (book.some(e => e.data && (!e.data.expires || e.data.expires > Date.now()) &&
           JSON.stringify(e.data.source) === JSON.stringify(source))) throw Error('已存在相同资料，请核对原条目。')
         return write(ctx, owner, book, [...book, row], '建立企业记忆 · ' + a.owner,
@@ -71,10 +71,10 @@ export const store: BusinessModule = {
         if ((a.query ? (!a.ranks || a.body || a.file) : (a.ranks || a.embedded)) || (a.budget && !a.hits))
           throw Error('请核对引用范围和召回序号。')
         const doc = a.query ? hybridExcerpt(ctx, a) : { name: '本次资料', text: await material(ctx, a) }
-        const rows = preview54(doc)
-        const hits = query54(rows, a.goal)
+        const rows = previewMemoryDocument(doc)
+        const hits = queryMemoryStore(rows, a.goal)
         if (!a.hits) return { observation: hits.map((row, i) => ({ rank: i+1, line: row.line, score: row.score })) }
-        const text = pack54(rows, hits, selection(a.hits, hits.length).map(i => hits[i].id))
+        const text = packMemoryHits(rows, hits, selection(a.hits, hits.length).map(i => hits[i].id))
         const shown = a.budget ? compact(ctx, owner, a.goal, text, a.budget, false).result.text : text
         return show('仅本人核对临时检索 · ' + a.owner, shown)
       }),
@@ -86,19 +86,19 @@ export const store: BusinessModule = {
       const owner = byName(ctx.c, a.owner).id
       const { rows, hits } = search(ctx, owner, a)
       const ids = selection(a.ranks, hits.length).map(i => hits[i].id)
-      const text = pack54(rows, hits, ids)
+      const text = packMemoryHits(rows, hits, ids)
       const shown = a.budget ? compact(ctx, owner, a.query, text, a.budget, false).result.text : text
       return { observation: { staged: true, count: ids.length }, preview: ['核对企业记忆 · ' + a.owner, a.query, ...ids],
         execute: async signal => {
           signal.throwIfAborted()
           const now = search(ctx, owner, a, true)
-          if (pack54(now.rows, now.hits, ids) !== text) throw Error('召回依据已变化。')
+          if (packMemoryHits(now.rows, now.hits, ids) !== text) throw Error('召回依据已变化。')
           return '仅本人查看 · ' + a.owner + '\n' + shown
         } }
     }),
     retire: action('mode 为 revoke 撤回内容或 remove 永久删除索引。','owner id mode', (ctx, a) => {
       const owner = byName(ctx.c, a.owner).id
-      const book = read54(ctx.c, owner, ctx.ports.storage)
+      const book = readMemoryStore(ctx.c, owner, ctx.ports.storage)
       const row = book.find(e => e.id === a.id)
       if (!row || (a.mode !== 'remove' && (a.mode !== 'revoke' || !row.data))) throw Error('请核对记忆编号和操作。')
       const remove = a.mode === 'remove'
@@ -108,12 +108,12 @@ export const store: BusinessModule = {
   },
 }
 
-const caches = new WeakMap<object, ReturnType<typeof createCache53>>()
+const caches = new WeakMap<object, ReturnType<typeof createContextCache>>()
 function cacheFor(ctx: BusinessContext) {
   const key = ctx.ports.session ?? ctx.ports.storage
   const existing = caches.get(key)
   if (existing) return existing
-  const cache = createCache53()
+  const cache = createContextCache()
   const company = ctx.c.id
   caches.set(key, cache)
   ctx.ports.lifetime?.addEventListener('abort', () => {

@@ -11,7 +11,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 import { createDesktop, selfTest } from '../backend/dist/modules/tools/desktop.js'
 
-const [{ prepare58, import58 }, { launchInput: sample }] = await Promise.all(
+const [{ prepareDesktopFile, importDesktopFile }, { launchInput: sample }] = await Promise.all(
   ['frontend/modules/projects/application/desktopActions.ts', 'shared/domain/projects/launch.ts'].map((s) => load(s)),
 )
 const preview = { action: 'preview', name: sample.name, text: sample.text, format: 'docx' }
@@ -28,7 +28,7 @@ async function setup(t) {
   const factory = () =>
     createDesktop({
       directory,
-      prepare: prepare58,
+      prepare: prepareDesktopFile,
       clock: () => now,
       openApp: async (action) => calls.push(action),
     })
@@ -61,8 +61,8 @@ test('M58 · Word, Excel and text are real editable files with no embedded macro
     w.window.close()
   })
   for (const format of ['docx', 'xlsx', 'txt']) {
-    const prepared = prepare58(sample, format)
-    assert.equal(import58(prepared.name, prepared.bytes).text, sample.text)
+    const prepared = prepareDesktopFile(sample, format)
+    assert.equal(importDesktopFile(prepared.name, prepared.bytes).text, sample.text)
     assert.equal(prepared.goal, sample.goal)
     if (format === 'txt') continue
     const parts = unzipSync(prepared.bytes)
@@ -74,12 +74,12 @@ test('M58 · Word, Excel and text are real editable files with no embedded macro
     assert.doesNotMatch(xml, /调度|合计|外部|External/)
     assert.ok(!Object.keys(parts).some((k) => /macro|vba|external/i.test(k)))
   }
-  const grid = prepare58({ ...sample, text: 'a\tb\n=SUM(A1:A3)\t<引用>&\n3\t8' }, 'xlsx')
+  const grid = prepareDesktopFile({ ...sample, text: 'a\tb\n=SUM(A1:A3)\t<引用>&\n3\t8' }, 'xlsx')
   const sheet = strFromU8(unzipSync(grid.bytes)['xl/worksheets/sheet1.xml'])
   assert.doesNotMatch(sheet, /<f>/)
   assert.match(sheet, /&lt;引用&gt;&amp;/)
   assert.equal(grid.rows[2][1], "'=SUM(A1:A3)")
-  const csv = import58('表格.csv', new TextEncoder().encode('姓名,人数\r\n甲,30'))
+  const csv = importDesktopFile('表格.csv', new TextEncoder().encode('姓名,人数\r\n甲,30'))
   assert.equal(csv.text, '姓名\t人数\n甲\t30')
 })
 test('M58 · Excel 文本交付保留小数位、负零及形似转义符的原文', (t) => {
@@ -90,12 +90,12 @@ test('M58 · Excel 文本交付保留小数位、负零及形似转义符的原�
     dom.window.close()
   })
   const text = '0012\t1.00\t_x0041_\n0033\t-0\t_x000D_\n0044\t2.30\t_x005F_x0041_'
-  const grid = prepare58({ name: '原文', text }, 'xlsx')
+  const grid = prepareDesktopFile({ name: '原文', text }, 'xlsx')
   const xml = strFromU8(unzipSync(grid.bytes)['xl/worksheets/sheet1.xml'])
   assert.match(xml, /_x005F_x0041_/)
   assert.match(xml, /_x005F_x000D_/)
   assert.doesNotMatch(xml, /<v>(?:1\.00|-0|2\.30)<\/v>/)
-  assert.equal(import58(grid.name, grid.bytes).text, text)
+  assert.equal(importDesktopFile(grid.name, grid.bytes).text, text)
 })
 
 test('M58 · validation rejects paths, executable formats, invalid characters and oversize inputs', () => {
@@ -113,17 +113,17 @@ test('M58 · validation rejects paths, executable formats, invalid characters an
     ' .txt',
     'x'.repeat(81),
   ]) {
-    assert.throws(() => prepare58({ ...sample, name }))
+    assert.throws(() => prepareDesktopFile({ ...sample, name }))
   }
   for (const text of ['', 'a'.repeat(30001), 'x\0', '\ud800']) {
-    assert.throws(() => prepare58({ ...sample, text }))
+    assert.throws(() => prepareDesktopFile({ ...sample, text }))
   }
   for (const format of ['command', 'docm', 'xlsm', '__proto__', 'constructor'])
-    assert.throws(() => prepare58(sample, format))
-  assert.throws(() => prepare58({ ...sample, text: 'x\n'.repeat(199) }, 'xlsx'), /199/)
-  assert.throws(() => prepare58({ ...sample, text: 'x\t'.repeat(25) }, 'xlsx'), /25/)
-  assert.throws(() => prepare58({ ...sample, text: 'x'.repeat(4001) }, 'xlsx'), /4,000/)
-  assert.throws(() => import58('x.txt', new Uint8Array(1000001)), /1 MB/)
+    assert.throws(() => prepareDesktopFile(sample, format))
+  assert.throws(() => prepareDesktopFile({ ...sample, text: 'x\n'.repeat(199) }, 'xlsx'), /199/)
+  assert.throws(() => prepareDesktopFile({ ...sample, text: 'x\t'.repeat(25) }, 'xlsx'), /25/)
+  assert.throws(() => prepareDesktopFile({ ...sample, text: 'x'.repeat(4001) }, 'xlsx'), /4,000/)
+  assert.throws(() => importDesktopFile('x.txt', new Uint8Array(1000001)), /1 MB/)
 })
 
 test('M58 · preview writes nothing, authorizations are scoped, one-use, revocable and time limited', async (t) => {
@@ -209,7 +209,7 @@ test('M58 · reject symlinks, hardlinks, changed content and replaced directorie
   assert.equal(calls.length, 0)
 })
 test('M58 · portable check runs the three production encoders with an injected app opener', async () => {
-  assert.deepEqual(await selfTest(sample, prepare58), sample)
+  assert.deepEqual(await selfTest(sample, prepareDesktopFile), sample)
 })
 
 const render = await build({

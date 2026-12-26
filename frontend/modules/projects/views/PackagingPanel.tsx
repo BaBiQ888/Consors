@@ -8,14 +8,14 @@ import {
   record,
   type DeliveryProject,
 } from '../../../../shared/domain/projects/deliveryProject'
-import { maxZip66, pack66, verify66, type Package66 } from '../application/packaging'
+import { maxPackageSize, packProject, verifyPackage, type ProjectPackage } from '../application/packaging'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { downloadFile } from '../../../infrastructure/files'
 
 const size = (n: number) => n.toLocaleString('zh-CN') + ' 字节'
 const scope = (source: boolean) => (source ? '含完整来源' : '不含来源文件')
 const issue = (e: unknown) => (e instanceof Error ? e.message : '操作未完成，请重试。')
-type Verified = Awaited<ReturnType<typeof verify66>>
+type Verified = Awaited<ReturnType<typeof verifyPackage>>
 
 function Viewer({ manifest, sha256 }: Verified) {
   return (
@@ -65,7 +65,7 @@ function Packing({
 }: Pick<ModuleProps, 'mutate' | 'canWrite'> & { project: DeliveryProject }) {
   const [ids, choose] = useState(() => p.steps.map((s) => s.id))
   const [source, include] = useState(false)
-  const [output, show] = useState<Package66 & { snapshot: string }>()
+  const [output, show] = useState<ProjectPackage & { snapshot: string }>()
   const [consent, confirm] = useState(false)
   const [error, warn] = useState('')
   const [busy, wait] = useState(false)
@@ -82,8 +82,8 @@ function Packing({
     wait(true)
     try {
       const snapshot = JSON.stringify(p)
-      const result = await pack66(p, { ids, source })
-      await verify66(result.bytes, p)
+      const result = await packProject(p, { ids, source })
+      await verifyPackage(result.bytes, p)
       spent.current = false
       show({ ...result, snapshot })
     } catch (e) {
@@ -270,11 +270,11 @@ function Checker({ project: p }: { project?: DeliveryProject }) {
     clear()
     wait(true)
     try {
-      if (file.size > maxZip66) throw Error('请选择不超过 2 MB 的交付 ZIP。')
+      if (file.size > maxPackageSize) throw Error('请选择不超过 2 MB 的交付 ZIP。')
       const digest = expected.trim().toLowerCase()
       if (digest && !/^[0-9a-f]{64}$/.test(digest))
         throw Error('请输入 64 位十六进制校验值，或留空。')
-      const check = await verify66(
+      const check = await verifyPackage(
         new Uint8Array(await file.arrayBuffer()),
         compare ? p : undefined,
       )

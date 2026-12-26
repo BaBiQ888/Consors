@@ -13,12 +13,12 @@ import { uid } from '../../../../shared/domain/office/journal'
 
 export { maxInputLength, maxPackageBytes, pluginSelectionIssue } from '../../../../shared/plugins/m55-sdk.mjs'
 const bundled = definePlugin(example)
-export const example55 = formatPlugin(bundled)
+export const examplePlugin = formatPlugin(bundled)
 export const pluginMarket = [bundled, definePlugin(deadlines)].map((plugin) => ({
   plugin,
   source: formatPlugin(plugin),
 }))
-export function transform55(text: string): string {
+export function transformPluginText(text: string): string {
   return runPlugin(bundled, text).text
 }
 
@@ -30,14 +30,14 @@ type Entry = {
   previous?: Plugin
 }
 type Review = '安装' | '升级' | '已安装' | '重新授权' | '回退'
-export type Change55 = 'disable' | 'enable' | 'revoke' | 'remove'
-export const status55 = { enabled: '已启用', disabled: '已停用', revoked: '已撤权' }
-export const permissions55: Record<Permission, string> = {
+export type PluginChange = 'disable' | 'enable' | 'revoke' | 'remove'
+export const pluginStatus = { enabled: '已启用', disabled: '已停用', revoked: '已撤权' }
+export const pluginPermissions: Record<Permission, string> = {
   'selection.read': '读取本次同意的文本或工作单上获准的资料',
   'result.transfer': '可转交结果至工作流，或由获准员工在本单使用',
   'result.download': '允许手动下载结果文本',
 }
-export const key55 = (company: string) => 'consors:plugins:v1:' + company
+export const pluginStoreKey = (company: string) => 'consors:plugins:v1:' + company
 const maxItems = 24
 const maxStorage = 500000
 
@@ -86,7 +86,7 @@ function restore(raw: string | null) {
           count.get(plugin.id) !== 1 ||
           (legacy && plugin.api !== 1) ||
           typeof item.status !== 'string' ||
-          !Object.hasOwn(status55, item.status)
+          !Object.hasOwn(pluginStatus, item.status)
         )
           throw Error()
         const previous = Object.hasOwn(item, 'previous') ? definePlugin(item.previous) : undefined
@@ -142,12 +142,12 @@ function compareVersion(a: string, b: string) {
 
 // Each snapshot owns its approvals. Re-read storage immediately before every use.
 // Do not store input, output, execution permits or the user's installation draft.
-export function open55(
+export function openPluginCenter(
   company: string,
   storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
 ) {
   if (!company.trim()) throw Error('请选择公司。')
-  const key = key55(company)
+  const key = pluginStoreKey(company)
   const snapshot = storage.getItem(key)
   const { entries, isolated } = restore(snapshot)
   const blocked = unavailable(entries)
@@ -240,7 +240,7 @@ export function open55(
     }
     save(next)
   }
-  function change(id: string, action: Change55) {
+  function change(id: string, action: PluginChange) {
     const current = get(id)
     const status =
       action === 'revoke'
@@ -325,4 +325,4 @@ export function open55(
     exportPlugin: (id: string) => formatPlugin(get(id).plugin),
   }
 }
-export type Center55 = ReturnType<typeof open55>
+export type PluginCenter = ReturnType<typeof openPluginCenter>

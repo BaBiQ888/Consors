@@ -4,7 +4,7 @@ import { load } from './load.mjs'
 
 const { runBusiness } = await load('frontend/modules/employees/application/business/index.ts')
 const { makeCompany } = await load('shared/domain/office/model.ts')
-const { key55 } = await load('frontend/modules/tools/application/plugins.ts')
+const { pluginStoreKey } = await load('frontend/modules/tools/application/plugins.ts')
 
 function fixture() {
   const c = makeCompany('合成调研社', true)
@@ -108,14 +108,14 @@ test('M14 M55 工具和插件按单调用，撤权或停用后阻断，未确认
   const id = 'sample.aftercare'
   await run(55,'install',{ id })
   assert.equal(storage.size,0)
-  storage.set(key55(c.id),draft.shelf)
+  storage.set(pluginStoreKey(c.id),draft.shelf)
   const plugin = await run(55,'run',{ id, body })
   assert.match(await plugin.execute(signal), /签收日期/)
   const transfer = await run(56,'run',{ name: title, plugin: id })
   assert.doesNotMatch(JSON.stringify(transfer.observation), /签收日期/)
   assert.match(transfer.preview.join(' '), /签收日期/)
   await run(55,'status',{ id, mode:'disable' })
-  storage.set(key55(c.id),draft.shelf)
+  storage.set(pluginStoreKey(c.id),draft.shelf)
   await assert.rejects(transfer.execute(signal), /变更|变化/)
   await assert.rejects(run(55,'run',{ id, body }), /状态/)
 })

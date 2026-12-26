@@ -17,8 +17,8 @@ import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
 import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
 import { selfTest } from '../backend/dist/modules/tools/desktop.js'
 import { launchInput, officeProof } from '../backend/dist/generated/documents.js'
-import { execute60, leaseMs60 } from '../backend/dist/modules/organization/application/workers.js'
-import { selfTest61 } from '../backend/dist/modules/organization/billing.js'
+import { executeDispatch, dispatchLeaseMs } from '../backend/dist/modules/organization/application/workers.js'
+import { billingSelfTest } from '../backend/dist/modules/organization/billing.js'
 
 const random = () => randomBytes(16).toString('hex')
 const workerFile = fileURLToPath(new URL('./worker60.mjs', import.meta.url))
@@ -114,7 +114,7 @@ export async function checkMarket({ signal, log = () => {} } = {}) {
     const path = join(dir, 'market.sqlite')
     const deliveries = []
     function intercept(command) {
-      if (!deliveries.length) now += leaseMs60 + 1
+      if (!deliveries.length) now += dispatchLeaseMs + 1
       deliveries.push(command)
     }
     host = await station(path, clock, intercept, signal)
@@ -178,7 +178,7 @@ export async function checkMarket({ signal, log = () => {} } = {}) {
     const current = (await org({ op: 'get', tenant })).tenant
     await org({ op: 'revoke', tenant, version: current.version, username: '席位专员' })
     await device(
-      { op: 'complete', key: b.key, job: task.id, lease: task.lease, text: execute60(task) },
+      { op: 'complete', key: b.key, job: task.id, lease: task.lease, text: executeDispatch(task) },
       409,
     )
     await call(helper, 60, { tenant, op: 'list' }, 403)
@@ -190,7 +190,7 @@ export async function checkMarket({ signal, log = () => {} } = {}) {
     assert.equal(ledger.estimateCents, 0)
     assert.equal(ledger.mode, 'off')
     mark('旧回执、重复提交和撤权后的交稿均未多记用量，只计 1 单')
-    const payment = await selfTest61()
+    const payment = await billingSelfTest()
     assert.equal(payment.ok, true)
     mark('模拟支付回调通过签名校验，拒绝篡改，重复回调只处理一次')
     return {

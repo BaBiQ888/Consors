@@ -1,7 +1,7 @@
 import { sandboxItems } from '../../../../shared/contracts/sandbox'
 import type { Company } from '../../../../shared/domain/office/model'
 import { asText } from '../../../../shared/domain/projects/documents'
-import { prepare58 } from '../../../../shared/domain/projects/desktopActions'
+import { prepareDesktopFile } from '../../../../shared/domain/projects/desktopActions'
 import { identity } from '../../platform/application/duty'
 import { dynamicRequest } from '../../../infrastructure/transport/connectors'
 import { runtime } from '../../tools/application/runtime'
@@ -155,7 +155,7 @@ async function prepareDelivery(c: Company, args: Args, signal: AbortSignal, reso
             throw Error('仓库议题格式异常。')
           return '#' + row.number + ' ' + row.title
         })
-        if (rows.length) downloadOffice(prepare58({ name: '仓库议题', text: rows.join('\n') }, 'txt'))
+        if (rows.length) downloadOffice(prepareDesktopFile({ name: '仓库议题', text: rows.join('\n') }, 'txt'))
         return '已读取 ' + rows.length + ' 个议题' + (rows.length ? '，已请求下载。' : '。')
       }
       if (result?.accepted !== true || typeof result.receipt !== 'string' ||

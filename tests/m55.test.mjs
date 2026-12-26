@@ -7,7 +7,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 import { definePlugin, formatPlugin, parsePlugin, runPlugin } from '../shared/plugins/m55-sdk.mjs'
 
-const { example55, transform55, open55, key55 } = await load('frontend/modules/tools/application/plugins.ts')
+const { examplePlugin, transformPluginText, openPluginCenter, pluginStoreKey } = await load('frontend/modules/tools/application/plugins.ts')
 const { trialInput } = await load('frontend/application/pipeline.ts')
 const demo = await readFile('shared/plugins/m55-aftercare.json', 'utf8')
 const aftercare = parsePlugin(demo)
@@ -36,13 +36,13 @@ function storage() {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
   }
-  return { store, open: (company = 'alpha') => open55(company, store) }
+  return { store, open: (company = 'alpha') => openPluginCenter(company, store) }
 }
 test('M55 · portable self-tested SDK and the bundled offline pipeline preserve terms and restrictions', () => {
-  assert.equal(formatPlugin(aftercare), example55)
+  assert.equal(formatPlugin(aftercare), examplePlugin)
   const facts = aftercare.tests[0].expected
-  assert.equal(transform55(trialInput.text), facts)
-  assert.equal(transform55(facts), facts)
+  assert.equal(transformPluginText(trialInput.text), facts)
+  assert.equal(transformPluginText(facts), facts)
   const source = '  发货地 A  \r\n\r\n发货地 A\r作废发货\n测试.*\n其他\n发货地 B'
   assert.deepEqual(runPlugin(parsePlugin(formatPlugin(thirdParty)), source), {
     text: '  发货地 A  \n测试.*',
@@ -50,12 +50,12 @@ test('M55 · portable self-tested SDK and the bundled offline pipeline preserve 
     inputCount: 6,
   })
   assert.equal(
-    transform55('机器试音\n包邮换货，需在到货后 48 小时内提出。\n仅定制商品不支持退款。'),
+    transformPluginText('机器试音\n包邮换货，需在到货后 48 小时内提出。\n仅定制商品不支持退款。'),
     '包邮换货，需在到货后 48 小时内提出。\n仅定制商品不支持退款。',
   )
-  assert.equal(transform55('无关广告'), '')
-  assert.throws(() => transform55('   '), /非空/)
-  assert.throws(() => transform55('a'.repeat(64001)), /64000/)
+  assert.equal(transformPluginText('无关广告'), '')
+  assert.throws(() => transformPluginText('   '), /非空/)
+  assert.throws(() => transformPluginText('a'.repeat(64001)), /64000/)
 })
 test('M55 · malformed, over-budget, executable and over-privileged packages are rejected before installation', () => {
   const { open } = storage()
@@ -112,7 +112,7 @@ test('M55 · a third-party plugin is scoped to the company and needs version and
   assert.throws(() => execute(), /已使用/)
   assert.throws(() => result.release('result.transfer'), /未授权/)
   assert.throws(() => result.release('result.download'), /未授权/)
-  assert.doesNotMatch(store.getItem(key55('alpha')), /第三方资料|本周六发货/)
+  assert.doesNotMatch(store.getItem(pluginStoreKey('alpha')), /第三方资料|本周六发货/)
   const upgraded = { ...thirdParty, version: '1.10.0', permissions: aftercare.permissions }
   const update = center.inspect(formatPlugin(upgraded))
   assert.equal(update.mode, '升级')
@@ -265,7 +265,7 @@ test('M55 · UI accepts M53 user data, invalidates stale consent, emits a privat
   assert.ok(control('运行插件').disabled)
   assert.equal(downloads.length, 0)
   await click('导出插件', '下载结果', '转交可视化工作流')
-  assert.equal(await downloads[0].text(), example55)
+  assert.equal(await downloads[0].text(), examplePlugin)
   assert.equal(await downloads[1].text(), expected)
   const traces = w.readTrace('alpha')
   assert.equal(traces.at(-1).module, 55)
@@ -319,11 +319,11 @@ test('M55 · third-party file import, restricted output, upgrade and external re
   await click('检查插件')
   assert.ok(control('确认升级').disabled)
   await click('同意本版权限', '确认升级', '授权本次插件', '运行插件')
-  open55('alpha', w.localStorage).change(thirdParty.id, 'revoke')
+  openPluginCenter('alpha', w.localStorage).change(thirdParty.id, 'revoke')
   await click('转交可视化工作流')
   assert.equal(w.shared, undefined)
   assert.match(get('[role="alert"]').textContent, /状态已变更/)
-  w.dispatchEvent(new w.StorageEvent('storage', { key: key55('alpha') }))
+  w.dispatchEvent(new w.StorageEvent('storage', { key: pluginStoreKey('alpha') }))
   await until(() => control('重新授权'))
   assert.equal(control('运行插件'), null)
 })

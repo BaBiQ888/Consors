@@ -3,27 +3,27 @@ import { ArrowRight, Download, FileUp, Play, ShieldCheck } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { linkTrace, trace } from '../../quality/application/trace'
-import { validateSource56 } from '../../projects/application/workflow'
+import { validateWorkflowSource } from '../../projects/application/workflow'
 import {
-  key55,
+  pluginStoreKey,
   maxInputLength,
   maxPackageBytes,
-  open55,
+  openPluginCenter,
   pluginMarket,
-  permissions55,
-  status55,
-  type Center55,
-  type Change55,
+  pluginPermissions,
+  pluginStatus,
+  type PluginCenter,
+  type PluginChange,
 } from '../application/plugins'
 import { downloadFile } from '../../../infrastructure/files'
 
-type Inspection = ReturnType<Center55['inspect']>
-type Permit = ReturnType<Center55['authorize']>
+type Inspection = ReturnType<PluginCenter['inspect']>
+type Permit = ReturnType<PluginCenter['authorize']>
 type Result = ReturnType<Permit> & { run: string }
 
 function load(company: string) {
   try {
-    return { center: open55(company) }
+    return { center: openPluginCenter(company) }
   } catch (e) {
     return { error: e instanceof Error ? e.message : '无法读取本机插件记录。' }
   }
@@ -66,7 +66,7 @@ function Manifest({
       {plugin.permissions.map((p) => (
         <p key={p}>
           {added.includes(p) && <b>新增 · </b>}
-          {permissions55[p]}
+          {pluginPermissions[p]}
         </p>
       ))}
     </div>
@@ -153,7 +153,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   const invalidText = !text.trim() || text.length > maxInputLength
   const transferIssue =
     result?.text && plugin?.permissions.includes('result.transfer')
-      ? validateSource56({ name, goal, text: result.text })
+      ? validateWorkflowSource({ name, goal, text: result.text })
       : ''
 
   function clear() {
@@ -182,7 +182,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   }
   useEffect(() => {
     function invalidate(event: StorageEvent) {
-      if (!event.key || event.key === key55(c.id)) sync('', '插件记录已变更。请重新检查并授权。')
+      if (!event.key || event.key === pluginStoreKey(c.id)) sync('', '插件记录已变更。请重新检查并授权。')
     }
     window.addEventListener('storage', invalidate)
     return () => {
@@ -227,7 +227,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
       </section>
     )
 
-  function manage(action: Change55) {
+  function manage(action: PluginChange) {
     if (!plugin || !center) return
     attempt(() => {
       center.change(plugin.id, action)
@@ -302,7 +302,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                 <div className="ws-stack" key={offer.id}>
                   <strong>{offer.name} · v{offer.version} · API {offer.api}</strong>
                   <span className="ws-muted">
-                    {offer.id} · {offer.permissions.map((p) => permissions55[p]).join('、')}
+                    {offer.id} · {offer.permissions.map((p) => pluginPermissions[p]).join('、')}
                     {offer.api === 2 && offer.dependencies.map((d) => ' · 依赖 ' + d.id + ' v' + d.version).join('')}
                   </span>
                   <div className="ws-row">
@@ -313,7 +313,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                       检查「{offer.name}」
                     </button>
                     <span className="ws-muted">
-                      {installed ? status55[installed.status] + ' v' + installed.plugin.version : '未安装'}
+                      {installed ? pluginStatus[installed.status] + ' v' + installed.plugin.version : '未安装'}
                     </span>
                   </div>
                 </div>
@@ -390,7 +390,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
                 </h4>
                 <Manifest plugin={review.plugin} added={review.previous ? review.added : []} />
                 {review.removed.map((p) => (
-                  <p key={p}>移除 · {permissions55[p]}</p>
+                  <p key={p}>移除 · {pluginPermissions[p]}</p>
                 ))}
                 {(review.mode === '回退' || review.mode === '升级') && (
                   <p className="ws-muted">
@@ -456,7 +456,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
           <section className="ws-card ws-stack">
             <div className="ws-row">
               <h3>已安装</h3>
-              <span className="ws-kicker">{status55[active.status]}</span>
+              <span className="ws-kicker">{pluginStatus[active.status]}</span>
             </div>
             <select
               aria-label="当前插件"

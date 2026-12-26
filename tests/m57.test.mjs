@@ -5,15 +5,15 @@ import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 
-const { grade57, defaultSuite57, compare57, summarize57, export57, suggest57 } =
+const { gradeEvaluation, defaultEvaluationSuite, compareEvaluation, summarizeEvaluation, exportEvaluation, suggestEvaluationTask } =
   await load('frontend/modules/quality/application/evaluation.ts')
 const { trialInput } = await load('frontend/application/pipeline.ts')
 const facts = trialInput.text.split('\n').filter((_, i) => [1, 3, 5].includes(i))
 const correct = facts.join('\n')
-const check = (text) => grade57({ text, reference: trialInput.text, goal: trialInput.goal })
+const check = (text) => gradeEvaluation({ text, reference: trialInput.text, goal: trialInput.goal })
 
 test('M57 · evaluates the delivered sentences against the complete source, including exceptions', () => {
-  assert.deepEqual(suggest57(trialInput.text, trialInput.goal), facts)
+  assert.deepEqual(suggestEvaluationTask(trialInput.text, trialInput.goal), facts)
   assert.equal(check(correct).score, 100)
   assert.ok(check(correct.replace('7 天', '７天')).pass)
   for (const [answer, issue] of [
@@ -35,9 +35,9 @@ test('M57 · evaluates the delivered sentences against the complete source, incl
       result.issues.some((i) => i.kind === issue),
       answer,
     )
-    assert.doesNotMatch(JSON.stringify(export57(result)), /青禾|刻字|补偿|运费|工作日/)
+    assert.doesNotMatch(JSON.stringify(exportEvaluation(result)), /青禾|刻字|补偿|运费|工作日/)
   }
-  assert.ok(!grade57({ text: correct, reference: '', goal: trialInput.goal }).pass)
+  assert.ok(!gradeEvaluation({ text: correct, reference: '', goal: trialInput.goal }).pass)
 })
 
 test('M57 · 预期中的数字必须完整匹配，另一条原句的 17 天不能覆盖 7 天', async () => {
@@ -48,11 +48,11 @@ test('M57 · 预期中的数字必须完整匹配，另一条原句的 17 天不
     expected: ['7 天内退货'],
   }
   const text = '加长款 17 天内退货。'
-  const grade = grade57({ ...task, text })
+  const grade = gradeEvaluation({ ...task, text })
   assert.equal(grade.pass, false)
   assert.ok(grade.issues.some((i) => i.kind === 'missing'))
-  assert.ok(grade57({ ...task, text: '普通款 ７ 天内退货。' }).pass)
-  await assert.rejects(compare57([{ ...task, reference: text }], { approved: true }), /预期/)
+  assert.ok(gradeEvaluation({ ...task, text: '普通款 ７ 天内退货。' }).pass)
+  await assert.rejects(compareEvaluation([{ ...task, reference: text }], { approved: true }), /预期/)
 })
 
 test('M57 · custom expectations control scoring without changing generated answers', async () => {
@@ -62,12 +62,12 @@ test('M57 · custom expectations control scoring without changing generated answ
     reference: '起草周报。\n整理材料。\n交付时间为周五。',
     expected: ['交付时间为周五'],
   }
-  const one = await compare57([task], { approved: true })
+  const one = await compareEvaluation([task], { approved: true })
   assert.deepEqual(
     one.rows.map((r) => r.grade.pass),
     [false, true],
   )
-  const two = await compare57([{ ...task, expected: ['起草周报'] }], { approved: true })
+  const two = await compareEvaluation([{ ...task, expected: ['起草周报'] }], { approved: true })
   assert.deepEqual(
     two.rows.map((r) => r.grade.pass),
     [true, false],
@@ -76,33 +76,33 @@ test('M57 · custom expectations control scoring without changing generated answ
     two.rows.map((r) => r.text),
     one.rows.map((r) => r.text),
   )
-  await assert.rejects(compare57([], { approved: true }), /任务/)
-  await assert.rejects(compare57(Array(11).fill(task), { approved: true }), /任务/)
+  await assert.rejects(compareEvaluation([], { approved: true }), /任务/)
+  await assert.rejects(compareEvaluation(Array(11).fill(task), { approved: true }), /任务/)
   await assert.rejects(
-    compare57([{ ...task, expected: ['伪造的周报'] }], { approved: true }),
+    compareEvaluation([{ ...task, expected: ['伪造的周报'] }], { approved: true }),
     /预期/,
   )
-  await assert.rejects(compare57([task], { approved: false }), /授权/)
+  await assert.rejects(compareEvaluation([task], { approved: false }), /授权/)
 })
 
 test('M57 · executes both offline baselines, reports timings and never fabricates usage', async () => {
-  const data = defaultSuite57()
-  const r = await compare57(data, { approved: true })
+  const data = defaultEvaluationSuite()
+  const r = await compareEvaluation(data, { approved: true })
   assert.equal(r.status, 'done')
   assert.equal(r.rows.length, r.total)
   assert.equal(r.total, 6)
   assert.ok(r.rows.every((x) => Number.isFinite(x.ms) && x.ms >= 0 && !x.sent))
   assert.ok(r.ms >= r.rows.reduce((sum, x) => sum + x.ms, 0))
-  const a = summarize57(r, 0)
+  const a = summarizeEvaluation(r, 0)
   assert.deepEqual(
     [a.passed, a.count, a.rate, a.input, a.output, a.actual, a.estimate],
     [1, 3, 33, null, null, null, null],
   )
-  assert.equal(summarize57(r, 1).rate, 100)
-  assert.equal(export57(r).rows[0].grade.issues[0], 'missing')
-  assert.doesNotMatch(JSON.stringify(export57(r)), /青禾|退款|港口|预约|target|owner|detail/)
+  assert.equal(summarizeEvaluation(r, 1).rate, 100)
+  assert.equal(exportEvaluation(r).rows[0].grade.issues[0], 'missing')
+  assert.doesNotMatch(JSON.stringify(exportEvaluation(r)), /青禾|退款|港口|预约|target|owner|detail/)
   const stop = new AbortController()
-  const interrupted = await compare57(data, {
+  const interrupted = await compareEvaluation(data, {
     approved: true,
     signal: stop.signal,
     progress: () => stop.abort(),
@@ -118,9 +118,9 @@ const hosted = {
   strategies: [{ kind: 'lead' }, { kind: 'model', owner: 'employee-secret' }],
 }
 test('M57 · model calls use a common execution ID with the private route, safe metrics and no label leakage', async () => {
-  const tasks = defaultSuite57()
+  const tasks = defaultEvaluationSuite()
   const seen = []
-  const pending = compare57(tasks, {
+  const pending = compareEvaluation(tasks, {
     ...hosted,
     model: async (...args) => {
       seen.push(args)
@@ -133,7 +133,7 @@ test('M57 · model calls use a common execution ID with the private route, safe 
   hosted.strategies[1].owner = 'employee-secret'
   assert.equal(seen.length, 3)
   const jobs = seen.map(([owner, prompt, source, signal, kind, target], i) => {
-    const original = defaultSuite57()[i]
+    const original = defaultEvaluationSuite()[i]
     assert.equal(source, original.reference)
     assert.ok(prompt.includes(original.goal) && !prompt.includes(original.expected[0]))
     assert.ok(!signal.aborted)
@@ -153,9 +153,9 @@ test('M57 · model calls use a common execution ID with the private route, safe 
     { ...jobs[0], owner: 'other' },
     { ...jobs[0], kind: 'reply' },
   ]
-  const incomplete = summarize57(r, 1, jobs.slice(0, 2))
+  const incomplete = summarizeEvaluation(r, 1, jobs.slice(0, 2))
   assert.deepEqual([incomplete.input, incomplete.estimate], [null, null])
-  const billed = summarize57(r, 1, jobs.concat(unrelated))
+  const billed = summarizeEvaluation(r, 1, jobs.concat(unrelated))
   assert.deepEqual(
     [billed.input, billed.output, billed.estimate, billed.actual],
     [450, 45, 1200, null],
@@ -164,7 +164,7 @@ test('M57 · model calls use a common execution ID with the private route, safe 
   jobs.forEach((j) => {
     j.actual = 250
   })
-  const settled = export57(r, jobs)
+  const settled = exportEvaluation(r, jobs)
   assert.equal(settled.strategies[1].actual, 750)
   assert.equal(settled.strategies[1].input, null)
   assert.equal(settled.strategies[1].estimate, null)
@@ -174,7 +174,7 @@ test('M57 · model calls use a common execution ID with the private route, safe 
 test('M57 · two model owners receive the same task, with separate score and usage totals', async () => {
   const owners = ['first-private', 'second-private']
   const calls = []
-  const result = await compare57([defaultSuite57()[0]], {
+  const result = await compareEvaluation([defaultEvaluationSuite()[0]], {
     ...hosted,
     strategies: owners.map((owner) => ({ kind: 'model', owner })),
     model: async (owner, prompt, source) => {
@@ -192,7 +192,7 @@ test('M57 · two model owners receive the same task, with separate score and usa
     usage: { input: 95, output: 25 + index },
     estimate: 30 + index,
   }))
-  const report = export57(result, jobs)
+  const report = exportEvaluation(result, jobs)
   assert.deepEqual(
     report.strategies.map((s) => [s.rate, s.output, s.estimate]),
     [
@@ -200,13 +200,13 @@ test('M57 · two model owners receive the same task, with separate score and usa
       [0, 26, 31],
     ],
   )
-  assert.equal(summarize57(result, 1, jobs.concat(jobs[1])).output, null)
+  assert.equal(summarizeEvaluation(result, 1, jobs.concat(jobs[1])).output, null)
   assert.doesNotMatch(JSON.stringify(report), /first-private|second-private|青禾/)
 })
 
 test('M57 · explicit permission and budget, mid-run revocation, cancellation and safe error handling', async () => {
   let calls = 0
-  const tasks = defaultSuite57()
+  const tasks = defaultEvaluationSuite()
   const options = {
     ...hosted,
     model: async () => {
@@ -214,22 +214,22 @@ test('M57 · explicit permission and budget, mid-run revocation, cancellation an
       return correct
     },
   }
-  await assert.rejects(compare57(tasks, { ...options, approved: false }), /授权/)
-  await assert.rejects(compare57(tasks, { ...options, allowed: undefined }), /权限/)
-  await assert.rejects(compare57(tasks, { ...options, maxCalls: 2 }), /额度/)
+  await assert.rejects(compareEvaluation(tasks, { ...options, approved: false }), /授权/)
+  await assert.rejects(compareEvaluation(tasks, { ...options, allowed: undefined }), /权限/)
+  await assert.rejects(compareEvaluation(tasks, { ...options, maxCalls: 2 }), /额度/)
   await assert.rejects(
-    compare57(tasks, { ...options, strategies: [hosted.strategies[1], hosted.strategies[1]] }),
+    compareEvaluation(tasks, { ...options, strategies: [hosted.strategies[1], hosted.strategies[1]] }),
     /不同/,
   )
-  const blocked = await compare57(tasks, { ...options, budget: () => 0 })
+  const blocked = await compareEvaluation(tasks, { ...options, budget: () => 0 })
   assert.equal(blocked.status, 'blocked')
   assert.equal(calls, 0)
-  const stale = await compare57(tasks, { ...options, allowed: () => !calls })
+  const stale = await compareEvaluation(tasks, { ...options, allowed: () => !calls })
   assert.equal(stale.status, 'blocked')
   assert.equal(stale.rows.at(-1).text, '')
   assert.equal(calls, 1)
   const stop = new AbortController()
-  const cancelled = await compare57(tasks, {
+  const cancelled = await compareEvaluation(tasks, {
     ...options,
     signal: stop.signal,
     model: async () => {
@@ -241,7 +241,7 @@ test('M57 · explicit permission and budget, mid-run revocation, cancellation an
   assert.equal(cancelled.status, 'stopped')
   assert.doesNotMatch(JSON.stringify(cancelled), /private late response/)
   assert.equal(calls, 2)
-  const bad = await compare57(tasks, {
+  const bad = await compareEvaluation(tasks, {
     ...options,
     model: async () => {
       calls++
@@ -252,7 +252,7 @@ test('M57 · explicit permission and budget, mid-run revocation, cancellation an
   assert.equal(bad.rows.at(-1).fault, 'model')
   assert.equal(calls, 3)
   assert.doesNotMatch(JSON.stringify(bad), /secret_xyz/)
-  const noMoney = await compare57(tasks, {
+  const noMoney = await compareEvaluation(tasks, {
     ...options,
     model: async () => {
       throw Error('额度不足')
@@ -347,7 +347,7 @@ test('M57 · offline panel checks actual upstream text, restores a full referenc
   await click('批量评测')
   assert.ok(q('[aria-label="授权本次评测"]').disabled)
   assert.equal(q('[aria-label="任务原文"]').value, '')
-  for (const [i, task] of defaultSuite57().entries()) {
+  for (const [i, task] of defaultEvaluationSuite().entries()) {
     if (i) await click('添加任务')
     await fill('任务名', task.name)
     await fill('任务目标', task.goal)

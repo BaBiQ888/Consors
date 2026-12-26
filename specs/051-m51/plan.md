@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[negotiation.ts](../../frontend/modules/collaboration/application/negotiation.ts) 以 Team51 保存本轮成员、Ticket51 分工和 Message51 消息。begin51 建立委派，advance51 推进答复和复核，supplement51 追加材料，delivery51 再核验团队身份后交付。
+[negotiation.ts](../../frontend/modules/collaboration/application/negotiation.ts) 以 NegotiationTeam 保存本轮成员、NegotiationTicket 分工和 NegotiationMessage 消息。beginNegotiation 建立委派，advanceNegotiation 推进答复和复核，supplementNegotiation 追加材料，negotiationDelivery 再核验团队身份后交付。
 
 ## 关键流程与设计取舍
 

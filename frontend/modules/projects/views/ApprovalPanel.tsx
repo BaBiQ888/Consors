@@ -15,14 +15,14 @@ import {
   type Version,
 } from '../../../../shared/domain/projects/deliveryProject'
 import {
-  approve65,
-  blockers65,
-  evidence65,
-  impact65,
-  next65,
-  phases65,
-  return65,
-  revise65,
+  approveStep,
+  approvalBlockers,
+  approvalEvidence,
+  approvalImpact,
+  nextApproval,
+  approvalPhases,
+  returnStep,
+  reviseStep,
 } from '../application/approval'
 
 const engines = { local: '本机规则', model: '模型', manual: '人工修订' }
@@ -83,7 +83,7 @@ function Comparison({ versions, v }: { versions: Version[]; v: Version }) {
 }
 
 function Material({ p, step, v }: { p: DeliveryProject; step: Step; v: Version }) {
-  const { lines, cited, missing } = evidence65(p.source, v.body)
+  const { lines, cited, missing } = approvalEvidence(p.source, v.body)
   const [all, expand] = useState(!cited.length)
   const [count, show] = useState(pageSize)
   const selected = all ? lines.slice(0, count).map((_, i) => i + 1) : cited
@@ -151,9 +151,9 @@ function Decision({ ops, p, step, v, focus, lock, dirty }: ReaderProps) {
   const [error, warn] = useState('')
   const [body, write] = useState(v.body)
   const [note, say] = useState('')
-  const impacted = impact65(p, id)
-  const waiting = blockers65(p, step, v)
-  const unresolved = evidence65(p.source, v.body).missing
+  const impacted = approvalImpact(p, id)
+  const waiting = approvalBlockers(p, step, v)
+  const unresolved = approvalEvidence(p.source, v.body).missing
   const locked = waiting.length > 0 || unresolved.length > 0
   const permitted =
     mode === 'approve'
@@ -180,11 +180,11 @@ function Decision({ ops, p, step, v, focus, lock, dirty }: ReaderProps) {
         (c) => {
           if (c.id !== ops.c.id) throw Error('当前公司已切换，请重新核对。')
           const project = editProject(c, p, (draft) => {
-            if (mode === 'approve') approve65(draft, id, v.number, checked)
-            else if (mode === 'return') return65(draft, id, v.number, note, checked)
-            else revise65(draft, id, v.number, body, checked)
+            if (mode === 'approve') approveStep(draft, id, v.number, checked)
+            else if (mode === 'return') returnStep(draft, id, v.number, note, checked)
+            else reviseStep(draft, id, v.number, body, checked)
           })
-          if (mode === 'approve') next = next65(project)?.id ?? ''
+          if (mode === 'approve') next = nextApproval(project)?.id ?? ''
         },
         mode === 'approve'
           ? '已批准 V' + v.number
@@ -271,7 +271,7 @@ function Decision({ ops, p, step, v, focus, lock, dirty }: ReaderProps) {
               <ul>
                 {impacted.map((s) => (
                   <li key={s.id}>
-                    {s.title} V{latest(p, s.id)?.number} · {phases65[p.states[s.id].phase]}
+                    {s.title} V{latest(p, s.id)?.number} · {approvalPhases[p.states[s.id].phase]}
                   </li>
                 ))}
               </ul>
@@ -352,7 +352,7 @@ function Reader({ ops, p, step, focus, lock, dirty }: Omit<ReaderProps, 'v'>) {
       <div className="ws-row">
         <h3>{step.title}</h3>
         <span className="m65-tag" data-phase={current ? phase : undefined}>
-          {current ? phases65[phase] : '历史稿'}
+          {current ? approvalPhases[phase] : '历史稿'}
         </span>
         {version && (
           <select
@@ -390,7 +390,7 @@ function Reader({ ops, p, step, focus, lock, dirty }: Omit<ReaderProps, 'v'>) {
               <button key={dep} className="ws-btn" disabled={dirty} onClick={() => focus(dep)}>
                 {parent.title}
                 {n ? ' V' + n : ''} ·{' '}
-                {n && latest(p, dep)?.number !== n ? '版本已更新' : phases65[p.states[dep].phase]}
+                {n && latest(p, dep)?.number !== n ? '版本已更新' : approvalPhases[p.states[dep].phase]}
               </button>
             )
           })}
@@ -468,7 +468,7 @@ function Reader({ ops, p, step, focus, lock, dirty }: Omit<ReaderProps, 'v'>) {
 function Queue({ p, ops }: ReviewProps) {
   const [editing, mark] = useState<number>()
   const dirty = editing === p.rev
-  const [selected, focus] = useState(() => next65(p)?.id ?? p.steps[0].id)
+  const [selected, focus] = useState(() => nextApproval(p)?.id ?? p.steps[0].id)
   const step = p.steps.find((s) => s.id === selected) ?? p.steps[0]
   const done = p.steps.filter((s) => p.states[s.id].phase === 'approved').length
   const ready = approved(p)
@@ -522,9 +522,9 @@ function Queue({ p, ops }: ReviewProps) {
                 <span>
                   <strong>{s.title}</strong>
                   <small>
-                    {state.phase === 'review' && v && blockers65(p, s, v).length
+                    {state.phase === 'review' && v && approvalBlockers(p, s, v).length
                       ? '等待依赖'
-                      : phases65[state.phase]}
+                      : approvalPhases[state.phase]}
                     {v ? ' · V' + v.number : ''}
                   </small>
                 </span>

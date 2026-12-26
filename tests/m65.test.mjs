@@ -18,7 +18,7 @@ const {
   latest,
   limits,
 } = project
-const { approve65, return65, revise65, blockers65, evidence65, impact65, next65 } = review
+const { approveStep, returnStep, reviseStep, approvalBlockers, approvalEvidence, approvalImpact, nextApproval } = review
 const body = {
   facts: '当日开放 16 个名额。〔第 1 行〕',
   actions: '小满负责签到。〔第 3 行〕',
@@ -55,49 +55,49 @@ function fixture() {
 }
 
 test('M65 · 原文按真实行号核对，空行、越界和重复标记可区分', () => {
-  const r = evidence65(
+  const r = approvalEvidence(
     '东厅\r\n\r\n西厅',
     '〔第3行〕〔第 1 行〕〔第3行〕〔第2行〕〔第0行〕〔第12行〕',
   )
   assert.deepEqual(r, { lines: ['东厅', '', '西厅'], cited: [1, 3], missing: ['2', '0', '12'] })
   const { p } = fixture()
-  revise65(p, 'facts', 1, '未知数据〔第 10 行〕', true)
-  assert.throws(() => approve65(p, 'facts', 2, true), /引用/)
+  reviseStep(p, 'facts', 1, '未知数据〔第 10 行〕', true)
+  assert.throws(() => approveStep(p, 'facts', 2, true), /引用/)
   assert.equal(p.states.facts.phase, 'review')
 })
 
 test('M65 · 必须按实际输入的指定版本逐项批准，拒绝过期或隐式授权', () => {
   const { p } = fixture()
   const fresh = structuredClone(p)
-  assert.equal(next65(p).id, 'facts')
-  assert.deepEqual(blockers65(p, p.steps[3], latest(p, 'final')), ['brief', 'actions'])
-  assert.throws(() => approve65(p, 'final', 1, true), /依赖/)
-  assert.throws(() => approve65(p, 'facts', 1, false), /核对/)
-  assert.throws(() => approve65(p, 'facts', 1, 1), /核对/)
-  assert.throws(() => approve65(p, 'facts', 2, true), /版本/)
-  assert.throws(() => approve65(p, 'toString', 1, true), /版本/)
-  assert.throws(() => return65(p, 'actions', 1, '需改', false), /核对/)
-  assert.throws(() => return65(p, 'actions', 1, '  ', true), /退回意见/)
-  assert.throws(() => return65(p, 'actions', 1, '长'.repeat(limits.note + 1), true), /退回意见/)
-  assert.throws(() => revise65(p, 'actions', 1, '不应生效', false), /核对/)
-  assert.throws(() => revise65(p, 'actions', 1, body.actions, true), /尚未修改/)
+  assert.equal(nextApproval(p).id, 'facts')
+  assert.deepEqual(approvalBlockers(p, p.steps[3], latest(p, 'final')), ['brief', 'actions'])
+  assert.throws(() => approveStep(p, 'final', 1, true), /依赖/)
+  assert.throws(() => approveStep(p, 'facts', 1, false), /核对/)
+  assert.throws(() => approveStep(p, 'facts', 1, 1), /核对/)
+  assert.throws(() => approveStep(p, 'facts', 2, true), /版本/)
+  assert.throws(() => approveStep(p, 'toString', 1, true), /版本/)
+  assert.throws(() => returnStep(p, 'actions', 1, '需改', false), /核对/)
+  assert.throws(() => returnStep(p, 'actions', 1, '  ', true), /退回意见/)
+  assert.throws(() => returnStep(p, 'actions', 1, '长'.repeat(limits.note + 1), true), /退回意见/)
+  assert.throws(() => reviseStep(p, 'actions', 1, '不应生效', false), /核对/)
+  assert.throws(() => reviseStep(p, 'actions', 1, body.actions, true), /尚未修改/)
   assert.deepEqual(p, fresh)
-  for (const s of p.steps) approve65(p, s.id, 1, true)
+  for (const s of p.steps) approveStep(p, s.id, 1, true)
   assert.equal(approved(p), true)
-  assert.equal(next65(p), undefined)
-  assert.throws(() => approve65(p, 'facts', 1, true), /版本/)
+  assert.equal(nextApproval(p), undefined)
+  assert.throws(() => approveStep(p, 'facts', 1, true), /版本/)
   assert.equal(p.events.filter((e) => e.type === 'approve').length, 4)
 })
 
 test('M65 · 已批上游退回产生失效链，独立分支保留，人工修订不继承批准', () => {
   const { c, p } = fixture()
-  for (const step of p.steps) approve65(p, step.id, 1, true)
+  for (const step of p.steps) approveStep(p, step.id, 1, true)
   const before = structuredClone(p.states.actions)
   assert.deepEqual(
-    impact65(p, 'facts').map((step) => step.id),
+    approvalImpact(p, 'facts').map((step) => step.id),
     ['brief', 'final'],
   )
-  return65(p, 'facts', 1, '  补充备用名额  ', true)
+  returnStep(p, 'facts', 1, '  补充备用名额  ', true)
   assert.equal(approved(p), false)
   assert.equal(p.states.facts.note, '补充备用名额')
   assert.equal(p.states.facts.phase, 'returned')
@@ -105,19 +105,19 @@ test('M65 · 已批上游退回产生失效链，独立分支保留，人工修�
   assert.equal(p.states.final.phase, 'stale')
   assert.equal(latest(p, 'final').body, body.final)
   assert.deepEqual(p.states.actions, before)
-  assert.throws(() => approve65(p, 'final', 1, true), /版本/)
-  assert.throws(() => revise65(p, 'brief', 1, '不应跳过重跑', true), /版本/)
-  const updated = revise65(p, 'facts', 1, body.facts + '\n备用名额待确认。〔第 4 行〕', true)
+  assert.throws(() => approveStep(p, 'final', 1, true), /版本/)
+  assert.throws(() => reviseStep(p, 'brief', 1, '不应跳过重跑', true), /版本/)
+  const updated = reviseStep(p, 'facts', 1, body.facts + '\n备用名额待确认。〔第 4 行〕', true)
   assert.equal(updated.number, 2)
   assert.equal(updated.engine, 'manual')
   assert.equal(p.states.facts.phase, 'review')
   assert.equal(p.states.facts.versions[0].body, body.facts)
-  assert.throws(() => approve65(p, 'facts', 1, true), /版本/)
-  approve65(p, 'facts', 2, true)
-  assert.deepEqual(blockers65(p, p.steps[2], latest(p, 'brief')), ['facts'])
+  assert.throws(() => approveStep(p, 'facts', 1, true), /版本/)
+  approveStep(p, 'facts', 2, true)
+  assert.deepEqual(approvalBlockers(p, p.steps[2], latest(p, 'brief')), ['facts'])
   for (const id of ['brief', 'final']) {
     submitVersion(p, id, '备用名额待确认。〔第 4 行〕', 'local')
-    approve65(p, id, 2, true)
+    approveStep(p, id, 2, true)
   }
   assert.equal(approved(p), true)
   assert.deepEqual(p.states.actions, before)
@@ -134,8 +134,8 @@ test('M65 · 直接编辑批准稿也会阻断交付，过期项目快照无法�
   const { c, p } = fixture()
   const old = structuredClone(p)
   const updated = editProject(c, p, (draft) => {
-    for (const step of draft.steps) approve65(draft, step.id, 1, true)
-    revise65(draft, 'brief', 1, '请核实备用名额。', true)
+    for (const step of draft.steps) approveStep(draft, step.id, 1, true)
+    reviseStep(draft, 'brief', 1, '请核实备用名额。', true)
   })
   assert.equal(updated.states.brief.phase, 'review')
   assert.equal(updated.states.final.phase, 'stale')
@@ -144,7 +144,7 @@ test('M65 · 直接编辑批准稿也会阻断交付，过期项目快照无法�
   assert.equal(approved(updated), false)
   assert.ok(validPortfolio(c.portfolio))
   const snapshot = structuredClone(c)
-  assert.throws(() => editProject(c, old, (draft) => approve65(draft, 'brief', 2, true)))
+  assert.throws(() => editProject(c, old, (draft) => approveStep(draft, 'brief', 2, true)))
   assert.deepEqual(c, snapshot)
 })
 
@@ -286,9 +286,9 @@ test('M65 · 查看差异、审阅旧稿与存档失效时均不跨版本套用�
 
 test('M65 · 任务正在重跑时阻止审批，已退回的下游也列入修订影响范围', () => {
   const { c, p } = fixture()
-  return65(p, 'brief', 1, '仍需核对', true)
+  returnStep(p, 'brief', 1, '仍需核对', true)
   assert.deepEqual(
-    impact65(p, 'facts').map((s) => s.id),
+    approvalImpact(p, 'facts').map((s) => s.id),
     ['brief'],
   )
   const running = editProject(c, p, (draft) =>
@@ -296,15 +296,15 @@ test('M65 · 任务正在重跑时阻止审批，已退回的下游也列入修�
   )
   const before = structuredClone(c)
   assert.throws(
-    () => editProject(c, running, (draft) => approve65(draft, 'actions', 1, true)),
+    () => editProject(c, running, (draft) => approveStep(draft, 'actions', 1, true)),
     /执行/,
   )
   assert.throws(
-    () => editProject(c, running, (draft) => revise65(draft, 'brief', 1, '更新', true)),
+    () => editProject(c, running, (draft) => reviseStep(draft, 'brief', 1, '更新', true)),
     /执行/,
   )
   assert.throws(
-    () => editProject(c, running, (draft) => return65(draft, 'facts', 1, '需更新', true)),
+    () => editProject(c, running, (draft) => returnStep(draft, 'facts', 1, '需更新', true)),
     /执行/,
   )
   assert.deepEqual(c, before)
@@ -312,16 +312,16 @@ test('M65 · 任务正在重跑时阻止审批，已退回的下游也列入修�
 
 test('M65 · 审批与失效在同一事务写入，空间不足保留整份原项目', () => {
   const { c, p } = fixture()
-  for (const step of p.steps) approve65(p, step.id, 1, true)
+  for (const step of p.steps) approveStep(p, step.id, 1, true)
   while (p.events.length < limits.events - 1) project.record(p, { type: 'export', at: Date.now() })
   assert.ok(validPortfolio(c.portfolio))
   const snapshot = structuredClone(c)
   assert.throws(
-    () => editProject(c, p, (draft) => return65(draft, 'facts', 1, '核对来源', true)),
+    () => editProject(c, p, (draft) => returnStep(draft, 'facts', 1, '核对来源', true)),
     /已满/,
   )
   assert.throws(
-    () => editProject(c, p, (draft) => revise65(draft, 'facts', 1, '增加内容', true)),
+    () => editProject(c, p, (draft) => reviseStep(draft, 'facts', 1, '增加内容', true)),
     /已满/,
   )
   assert.deepEqual(c, snapshot)

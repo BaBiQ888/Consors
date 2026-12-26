@@ -4,7 +4,7 @@ import { execute } from '../../generated/worker.js'
 import { jobStore } from './persistence/job-store.ts'
 import { JobService } from './application/job-service.ts'
 
-export function openM40(
+export function openCloudJobs(
   db: Database,
   clock = Date.now,
   assertWorkspaceRef?: (db: Database, owner: string, ref: WorkspaceRef) => void,

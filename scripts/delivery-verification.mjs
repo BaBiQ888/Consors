@@ -11,17 +11,17 @@ import {
   latest,
   approved,
 } from '../shared/domain/projects/deliveryProject'
-import { example63, schedule63 } from '../frontend/modules/projects/application/scheduling'
-import { run64 } from '../frontend/modules/projects/application/execution'
-import { approve65, return65, next65 } from '../frontend/modules/projects/application/approval'
-import { pack66, verify66 } from '../frontend/modules/projects/application/packaging'
-import { replay67, report67 } from '../frontend/modules/quality/application/playback'
+import { exampleSchedulePlan, scheduleSteps } from '../frontend/modules/projects/application/scheduling'
+import { runExecution } from '../frontend/modules/projects/application/execution'
+import { approveStep, returnStep, nextApproval } from '../frontend/modules/projects/application/approval'
+import { packProject, verifyPackage } from '../frontend/modules/projects/application/packaging'
+import { replayProject, playbackReport } from '../frontend/modules/quality/application/playback'
 
 export async function verifyDelivery(log = () => {}) {
   let c = makeCompany('读书会验收', true)
   const project = () => activeProject(c)
-  const plan = example63(c)
-  const { minutes, effort, peak } = schedule63(plan.steps)
+  const plan = exampleSchedulePlan(c)
+  const { minutes, effort, peak } = scheduleSteps(plan.steps)
   assert.deepEqual([minutes, effort, peak], [30, 55, 3])
   const cyclic = structuredClone(plan)
   cyclic.steps[0].deps = ['summary']
@@ -29,23 +29,23 @@ export async function verifyDelivery(log = () => {}) {
   assert.equal(project(), undefined)
   savePlan(c, plan)
   log('排期 30 分钟，共 55 人分钟。循环依赖未写入公司。')
-  await assert.rejects(run64(c, { approved: false }))
-  const first = await run64(c, { approved: true })
+  await assert.rejects(runExecution(c, { approved: false }))
+  const first = await runExecution(c, { approved: true })
   assert.deepEqual([first.completed, first.peak, first.calls, first.status], [4, 3, 0, 'done'])
   const original = latest(project(), 'summary').body
   for (const line of [1, 2, 3, 4]) assert.ok(original.includes('〔第 ' + line + ' 行〕'))
   assert.match(original, /36 个预约名额/)
   log('三人并行整理事实、行动和风险，简报保留第 1 至 4 行的出处。')
   const decide = (fn) => editProject(c, project(), fn)
-  await assert.rejects(pack66(project()))
-  assert.throws(() => decide((p) => approve65(p, 'summary', 1, true)))
-  for (const id of ['actions', 'risks']) decide((p) => approve65(p, id, 1, true))
-  decide((p) => return65(p, 'facts', 1, '仅保留第 1 行', true))
+  await assert.rejects(packProject(project()))
+  assert.throws(() => decide((p) => approveStep(p, 'summary', 1, true)))
+  for (const id of ['actions', 'risks']) decide((p) => approveStep(p, id, 1, true))
+  decide((p) => returnStep(p, 'facts', 1, '仅保留第 1 行', true))
   assert.equal(project().states.summary.phase, 'stale')
   assert.equal(project().states.risks.phase, 'approved')
   assert.equal(project().states.actions.phase, 'approved')
   c = restore(backup(c), [c])
-  const second = await run64(c, { approved: true })
+  const second = await runExecution(c, { approved: true })
   assert.equal(second.completed, 2)
   const p = project()
   assert.deepEqual(
@@ -54,17 +54,17 @@ export async function verifyDelivery(log = () => {}) {
   )
   assert.doesNotMatch(latest(p, 'summary').body, /每位读者可带一本旧书/)
   assert.match(latest(p, 'summary').body, /36 个预约名额/)
-  assert.throws(() => decide((item) => approve65(item, 'facts', 1, true)))
+  assert.throws(() => decide((item) => approveStep(item, 'facts', 1, true)))
   for (let i = 0; i < 2; i++) {
-    const item = next65(project())
+    const item = nextApproval(project())
     assert.ok(item)
-    decide((p) => approve65(p, item.id, 2, true))
+    decide((p) => approveStep(p, item.id, 2, true))
   }
   assert.ok(approved(project()))
   log('退回事实稿并恢复存档，只重做事实稿和汇总简报。旧版本审批被拒绝。')
-  const pack = await pack66(project())
+  const pack = await packProject(project())
   assert.equal(pack.manifest.source, false)
-  const checked = await verify66(pack.bytes, project())
+  const checked = await verifyPackage(pack.bytes, project())
   assert.equal(checked.sha256, pack.sha256)
   const entries = unzipSync(pack.bytes)
   assert.equal(Object.keys(entries).length, 10)
@@ -78,10 +78,10 @@ export async function verifyDelivery(log = () => {}) {
   }
   const broken = pack.bytes.slice()
   broken[Math.floor(broken.length / 2)] ^= 1
-  await assert.rejects(verify66(broken, project()))
+  await assert.rejects(verifyPackage(broken, project()))
   decide((p) => record(p, { type: 'export', note: '验收包 · ' + pack.sha256, at: Date.now() }))
   log('交付包中 4 份 Markdown、4 份 Word、清单与摘要均已读回。损坏包未通过核验。')
-  const { summary } = replay67(project())
+  const { summary } = replayProject(project())
   assert.deepEqual(
     [
       summary.attempts,
@@ -93,7 +93,7 @@ export async function verifyDelivery(log = () => {}) {
     ],
     [6, 3, 4, 1, 1, 1],
   )
-  const report = report67(project())
+  const report = playbackReport(project())
   for (const secret of [
     project().id,
     plan.title,

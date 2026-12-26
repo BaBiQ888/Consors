@@ -1,20 +1,20 @@
 import type { Seed } from './workspace'
 import { uid } from '../../../../shared/domain/office/journal'
 
-export type Kind60 = 'seats' | 'summary'
-export const modes60 = { seats: '两厅预约核算', summary: '按目标摘录原句' }
-export const status60 = {
+export type DispatchKind = 'seats' | 'summary'
+export const dispatchModes = { seats: '两厅预约核算', summary: '按目标摘录原句' }
+export const dispatchStatus = {
   queued: '排队中',
   running: '执行中',
   done: '已交付',
   failed: '未完成',
   cancelled: '已取消',
 }
-export type Job60 = {
+export type DispatchJob = {
   id: string
   name: string
-  status: keyof typeof status60
-  kind: Kind60
+  status: keyof typeof dispatchStatus
+  kind: DispatchKind
   created: number
   updated: number
   attempts: number
@@ -23,17 +23,17 @@ export type Job60 = {
   reason: string | null
   text: string
 }
-export type Node60 = { id: string; name: string; seen: number | null; revoked: boolean }
-export type Queue60 = {
-  jobs: Job60[]
-  nodes: Node60[]
+export type DispatchNode = { id: string; name: string; seen: number | null; revoked: boolean }
+export type DispatchQueue = {
+  jobs: DispatchJob[]
+  nodes: DispatchNode[]
   now: number
   next: string | null
   dispatch: boolean
   manage: boolean
 }
-export type Draft60 = { name: string; text: string; goal: string; kind: Kind60; requestId: string }
-export function draft60(seed?: Seed): Draft60 {
+export type DispatchDraft = { name: string; text: string; goal: string; kind: DispatchKind; requestId: string }
+export function dispatchDraft(seed?: Seed): DispatchDraft {
   const text = seed?.text ?? ''
   return {
     name: seed?.name ?? '',
@@ -43,8 +43,8 @@ export function draft60(seed?: Seed): Draft60 {
     requestId: uid(),
   }
 }
-export const pending60 = (j: Job60) => j.status === 'queued' || j.status === 'running'
-export function problem60({ name, text, goal }: Draft60) {
+export const dispatchPending = (j: DispatchJob) => j.status === 'queued' || j.status === 'running'
+export function dispatchProblem({ name, text, goal }: DispatchDraft) {
   if (!name.trim() || name.length > 160 || /[\n\r\t]/.test(name))
     return '请填写单行资料名，最多 160 字。'
   if (!goal.trim() || goal.length > 500) return '请填写任务目标，最多 500 字。'

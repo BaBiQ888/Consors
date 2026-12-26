@@ -3,9 +3,9 @@ import { enterpriseRequest } from './application/enterprise-service.ts'
 import type { Database } from '../../infrastructure/storage/database.ts'
 // Only the authenticated cloud session supplies a principal. Device leases and
 // payment callbacks have separate entry points and never become browser commands.
-import { open59 } from './tenants.ts'
-import { open60 } from './workers.ts'
-import { open61, type BillingOptions } from './billing.ts'
+import { openTenants } from './tenants.ts'
+import { openDispatchQueue } from './workers.ts'
+import { openBillingService, type BillingOptions } from './billing.ts'
 import { transaction } from './persistence/transaction.ts'
 
 export function openEnterprise(
@@ -14,9 +14,9 @@ export function openEnterprise(
   authorize: (session: unknown) => string,
   billing: BillingOptions = {},
 ) {
-  const org = open59(db, clock, (tenant) => queue.sweep(tenant))
+  const org = openTenants(db, clock, (tenant) => queue.sweep(tenant))
   const sessions = new WeakMap<Principal, unknown>()
-  const account = open61(db, clock, {
+  const account = openBillingService(db, clock, {
     ...billing,
     authorize(ctx) {
       const user = authorize(sessions.get(ctx))
@@ -25,7 +25,7 @@ export function openEnterprise(
       return org.require(user, ctx.tenant, 'bill')
     },
   })
-  const queue = open60(
+  const queue = openDispatchQueue(
     db,
     clock,
     (usage) => {

@@ -1,8 +1,8 @@
 import { readFile } from './documentsRead'
-import { maxFile58, type Input58 } from '../../../../shared/domain/projects/desktopActions'
+import { maxDesktopFile, type DesktopActionInput } from '../../../../shared/domain/projects/desktopActions'
 export * from '../../../../shared/domain/projects/desktopActions'
-export function import58(name: string, bytes: Uint8Array): Input58 {
-  if (!bytes.length || bytes.length > maxFile58) throw Error('请选择非空且不超过 1 MB 的文件。')
+export function importDesktopFile(name: string, bytes: Uint8Array): DesktopActionInput {
+  if (!bytes.length || bytes.length > maxDesktopFile) throw Error('请选择非空且不超过 1 MB 的文件。')
   const { content } = readFile(name, bytes)
   let text: string
   if (content.kind === 'docx') text = content.text

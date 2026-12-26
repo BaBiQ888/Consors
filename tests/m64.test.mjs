@@ -10,16 +10,16 @@ const [
   { makeCompany, interrupt },
   { activeProject, editProject, latest, validPortfolio, runningSteps, savePlan },
   { defaults },
-  { example63 },
-  { preview64, run64 },
-  { approve65, return65 },
+  { exampleSchedulePlan },
+  { previewExecution, runExecution },
+  { approveStep, returnStep },
 ] = await Promise.all(
   ['shared/domain/office/model.ts', 'shared/domain/projects/deliveryProject.ts', 'shared/domain/employees/agent.ts', 'frontend/modules/projects/application/scheduling.ts', 'frontend/modules/projects/application/execution.ts', 'frontend/modules/projects/application/approval.ts'].map((n) => load(n)),
 )
 const yes = { approved: true }
 const office = (adjust = () => {}) => {
   const c = makeCompany('独立工作室', true)
-  const plan = example63(c)
+  const plan = exampleSchedulePlan(c)
   adjust(plan)
   savePlan(c, plan)
   return c
@@ -56,14 +56,14 @@ const enabled = { approved: true, engine: 'model' }
 test('M64 · explicit authorization, availability, capability and stale writes gate the first request', async () => {
   const c = office()
   const before = structuredClone(c.portfolio)
-  const start = (options) => run64(c, options)
+  const start = (options) => runExecution(c, options)
   await assert.rejects(start({ approved: 1 }), /授权/)
   await assert.rejects(start({ ...yes, concurrency: 4 }), /并发/)
   await assert.rejects(start({ ...yes, canWrite: () => false }), /存档/)
   await assert.rejects(start({ ...yes, mutate: () => false }), /存档/)
   const employee = c.staff[0]
   employee.agent = { ...defaults(), tools: ['draft_markdown'] }
-  assert.ok(preview64(c, view(c), 'local', 3).error)
+  assert.ok(previewExecution(c, view(c), 'local', 3).error)
   await assert.rejects(start(yes), /权限/)
   employee.agent = defaults()
   grant(c)
@@ -80,7 +80,7 @@ test('M64 · the three root assignments precede compilation with original blank 
     p.source = '\r\n' + p.source.replaceAll('\n', '\r')
   })
   const progress = []
-  const run = await run64(c, { ...yes, progress: (ids) => progress.push(ids) })
+  const run = await runExecution(c, { ...yes, progress: (ids) => progress.push(ids) })
   assert.equal(run.status, 'done')
   assert.equal(run.peak, 3)
   assert.equal(run.calls, 0)
@@ -93,14 +93,14 @@ test('M64 · the three root assignments precede compilation with original blank 
   for (const n of [2, 3, 4, 5]) assert.ok(v.body.includes('〔第 ' + n + ' 行〕'))
   assert.equal(runningSteps(view(c)).size, 0)
   assert.ok(validPortfolio(c.portfolio))
-  await assert.rejects(run64(c, yes), /没有可启动/)
+  await assert.rejects(runExecution(c, yes), /没有可启动/)
 })
 
 test('M64 · 本机摘录将日期后的核对任务交给行动稿，汇总保留三项依据', async () => {
   const c = office(p => {
     p.source = '读书会周六在山野书店举行。林夏周五核对座位。暴雨可能导致交通延误。'
   })
-  const result = await run64(c, yes)
+  const result = await runExecution(c, yes)
   assert.deepEqual([result.status, result.completed, result.failed, result.calls], ['done', 4, 0, 0])
   const summary = latest(view(c), 'summary')
   for (const [kind, quote] of Object.entries({
@@ -127,11 +127,11 @@ test('M64 · the first available worker starts a ready successor while an unrela
     sent.push(args)
     return replies[sent.length - 1].promise
   }
-  const running = run64(c, { ...enabled, model, concurrency: 2 })
+  const running = runExecution(c, { ...enabled, model, concurrency: 2 })
   assert.equal(sent.length, 2)
   assert.notEqual(sent[0][0], sent[1][0])
   assert.deepEqual(sent[0].slice(4), ['private', view(c).id])
-  await assert.rejects(run64(c, { ...enabled, model }), /正在执行/)
+  await assert.rejects(runExecution(c, { ...enabled, model }), /正在执行/)
   replies[0].resolve('甲稿')
   await until(() => sent.length === 3)
   assert.equal(sent[2][0], sent[0][0])
@@ -153,14 +153,14 @@ test('M64 · missing evidence stops only its branch, and a separately authorized
   const c = office((p) => {
     p.source = p.source.split('\n').slice(0, 3).join('\n')
   })
-  const failed = await run64(c, yes)
+  const failed = await runExecution(c, yes)
   assert.deepEqual([failed.status, failed.completed, failed.failed], ['failed', 2, 1])
   assert.equal(step(c, 'risks').phase, 'failed')
   assert.equal(step(c, 'summary').phase, 'pending')
   const saved = structuredClone(step(c, 'facts'))
   grant(c)
   let calls = 0
-  const retry = await run64(c, {
+  const retry = await runExecution(c, {
     ...enabled,
     model: async () => (++calls === 1 ? '材料没有提及风险' : '另请核实风险。'),
   })
@@ -172,13 +172,13 @@ test('M64 · missing evidence stops only its branch, and a separately authorized
 
 test('M64 · a return changes only that branch and the summary records its new inputs', async () => {
   const c = office()
-  await run64(c, yes)
+  await runExecution(c, yes)
   editProject(c, view(c), (p) => {
-    for (const s of p.steps) approve65(p, s.id, 1, true)
-    return65(p, 'facts', 1, '仅保留第 2 行', true)
+    for (const s of p.steps) approveStep(p, s.id, 1, true)
+    returnStep(p, 'facts', 1, '仅保留第 2 行', true)
   })
   assert.equal(step(c, 'summary').phase, 'stale')
-  const r = await run64(c, yes)
+  const r = await runExecution(c, yes)
   assert.deepEqual([r.completed, r.peak], [2, 1])
   const summary = latest(view(c), 'summary')
   assert.equal(summary.number, 2)
@@ -195,7 +195,7 @@ test('M64 · invalid model text fails only its branch, keeping other drafts for 
     const c = office()
     grant(c)
     const first = view(c).steps[0].owner
-    const batch = await run64(c, {
+    const batch = await runExecution(c, {
       ...enabled,
       model: async (owner) => (owner === first ? '稿' + invalid + '件' : '独立成果'),
     })
@@ -203,7 +203,7 @@ test('M64 · invalid model text fails only its branch, keeping other drafts for 
     assert.equal(step(c, 'facts').phase, 'failed')
     assert.equal(step(c, 'summary').phase, 'pending')
     const retained = structuredClone([step(c, 'actions'), step(c, 'risks')])
-    const retry = await run64(c, { ...enabled, retryConfirmed: true, model: async () => '修订稿' })
+    const retry = await runExecution(c, { ...enabled, retryConfirmed: true, model: async () => '修订稿' })
     assert.equal(retry.calls, 2)
     assert.deepEqual([step(c, 'actions'), step(c, 'risks')], retained)
     assert.ok(validPortfolio(c.portfolio))
@@ -213,14 +213,14 @@ test('M64 · invalid model text fails only its branch, keeping other drafts for 
 test('M64 · company and project caps, mid-batch exhaustion, canceled requests and late replies', async () => {
   const c = office()
   grant(c, 3)
-  await assert.rejects(run64(c, { ...enabled, model: assert.fail }), /额度/)
+  await assert.rejects(runExecution(c, { ...enabled, model: assert.fail }), /额度/)
   grant(c)
   c.duty.ledger.limits[view(c).id] = { calls: 3, usd: null }
-  await assert.rejects(run64(c, { ...enabled, model: assert.fail }), /额度/)
+  await assert.rejects(runExecution(c, { ...enabled, model: assert.fail }), /额度/)
   grant(c)
   const paused = defer()
   const ctrl = new AbortController()
-  const running = run64(c, { ...enabled, model: () => paused.promise, signal: ctrl.signal })
+  const running = runExecution(c, { ...enabled, model: () => paused.promise, signal: ctrl.signal })
   assert.equal(runningSteps(view(c)).size, 3)
   const recovered = structuredClone(c)
   interrupt(recovered)
@@ -231,11 +231,11 @@ test('M64 · company and project caps, mid-batch exhaustion, canceled requests a
   const result = await running
   assert.equal(result.status, 'stopped')
   assert.equal(runningSteps(view(c)).size, 0)
-  await assert.rejects(run64(c, { ...enabled, model: assert.fail }), /先核对/)
+  await assert.rejects(runExecution(c, { ...enabled, model: assert.fail }), /先核对/)
   paused.resolve('迟到的正文')
   await wait(5)
   assert.doesNotMatch(JSON.stringify(c.portfolio), /迟到的正文/)
-  const retry = await run64(c, {
+  const retry = await runExecution(c, {
     ...enabled,
     retryConfirmed: true,
     concurrency: 1,
@@ -255,23 +255,23 @@ test('M64 · failing locally after a missing model receipt still requires billin
     p.source = p.source.split('\n').slice(0, 3).join('\n')
   })
   grant(c)
-  const first = await run64(c, {
+  const first = await runExecution(c, {
     ...enabled,
     model: async () => {
       throw Error()
     },
   })
   assert.ok(first.failed)
-  const local = await run64(c, yes)
+  const local = await runExecution(c, yes)
   assert.equal(local.failed, 1)
-  await assert.rejects(run64(c, { ...enabled, model: assert.fail }), /先核对/)
+  await assert.rejects(runExecution(c, { ...enabled, model: assert.fail }), /先核对/)
 })
 
 test('M64 · revoked profiles cannot publish late model data, raw errors are never logged, retries need fresh consent', async () => {
   const c = office()
   grant(c)
   let calls = 0
-  const result = await run64(c, {
+  const result = await runExecution(c, {
     ...enabled,
     model: async (owner) => {
       calls++
@@ -298,7 +298,7 @@ test('M64 · project drift blocks delivery and never applies an outstanding answ
   grant(c)
   const paused = defer()
   let current = c
-  const running = run64(c, {
+  const running = runExecution(c, {
     ...enabled,
     model: () => paused.promise,
     mutate: (fn) => {
@@ -329,7 +329,7 @@ test('M64 · a packed worker uses isolated messages and the panel renews consent
       })
     ).outputFiles[0].text
   const source = await bundle(
-    "import {extract64} from './frontend/modules/projects/application/worker64';self.onmessage=e=>self.postMessage(extract64(e.data))",
+    "import {extractStep} from './frontend/modules/projects/application/worker64';self.onmessage=e=>self.postMessage(extractStep(e.data))",
   )
   const ui = await bundle(
     `

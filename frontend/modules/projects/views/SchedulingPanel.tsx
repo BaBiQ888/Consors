@@ -21,33 +21,33 @@ import {
   type Step,
 } from '../../../../shared/domain/projects/deliveryProject'
 import {
-  blank63,
-  draft63,
-  localTime63,
-  locked63,
-  nextStep63,
-  parseTime63,
-  schedule63,
-  seed63,
-  status63,
-  withoutStep63,
-  type Schedule63,
+  blankSchedulePlan,
+  draftSchedulePlan,
+  scheduleLocalTime,
+  scheduleLocked,
+  nextScheduleStep,
+  parseScheduleTime,
+  scheduleSteps,
+  seededSchedulePlan,
+  staffScheduleStatus,
+  withoutScheduleStep,
+  type ProjectSchedule,
 } from '../application/scheduling'
 import type { Company } from '../../../../shared/domain/office/model'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { activeStaff } from '../../../../shared/domain/office/journal'
 
 function displayTime(at: number) {
-  return localTime63(at).replace('T', ' ').slice(5)
+  return scheduleLocalTime(at).replace('T', ' ').slice(5)
 }
 
 function title63(s: Step) {
   return s.title.trim() || '未命名任务'
 }
 
-function preview63(steps: Step[], limit: number): { schedule?: Schedule63; error?: string } {
+function preview63(steps: Step[], limit: number): { schedule?: ProjectSchedule; error?: string } {
   try {
-    return { schedule: schedule63(steps, limit) }
+    return { schedule: scheduleSteps(steps, limit) }
   } catch (e) {
     return { error: (e as Error).message }
   }
@@ -56,7 +56,7 @@ function preview63(steps: Step[], limit: number): { schedule?: Schedule63; error
 function people63(c: Company, steps: Step[]) {
   const assigned = new Set(steps.map((s) => s.owner))
   const team = activeStaff(c)
-    .map((s) => ({ ...status63(c, s), id: s.id, name: s.name, role: s.role }))
+    .map((s) => ({ ...staffScheduleStatus(c, s), id: s.id, name: s.name, role: s.role }))
   const roster = team.filter((s) => assigned.has(s.id))
   const alerts: string[] = []
   const busy = roster.filter((s) => s.busy)
@@ -100,14 +100,14 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
   const current = activeProject(c)
   const [base, remember] = useState<DeliveryProject | undefined>(seed ? undefined : current)
   const [plan, setPlan] = useState<Plan>(() =>
-    seed ? seed63(c, seed) : base ? draft63(base) : blank63(c),
+    seed ? seededSchedulePlan(c, seed) : base ? draftSchedulePlan(base) : blankSchedulePlan(c),
   )
   const [selection, select] = useState(plan.steps[0].id)
   const [limit, setLimit] = useState(3)
   const [dirty, mark] = useState(!!seed)
   const [problem, warn] = useState('')
   const [pending, ask] = useState<'remove' | 'reset'>()
-  const locked = !!base && locked63(base)
+  const locked = !!base && scheduleLocked(base)
   const changed = !!base && (base.id !== current?.id || base.rev !== current.rev)
   const selected = plan.steps.find((s) => s.id === selection) ?? plan.steps[0]
   const idx = plan.steps.indexOf(selected)
@@ -142,7 +142,7 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
   }
   function add() {
     if (plan.steps.length >= limits.steps) return
-    const step = nextStep63(c, plan.steps)
+    const step = nextScheduleStep(c, plan.steps)
     update({ steps: [...plan.steps, step] })
     switchStep(step.id)
   }
@@ -163,12 +163,12 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
   function copy() {
     const suffix = ' · 副本'
     const title = plan.title.slice(0, limits.title - suffix.length).replace(/[\ud800-\udbff]$/, '')
-    replace({ ...draft63(plan), title: title + suffix, due: blank63(c).due })
+    replace({ ...draftSchedulePlan(plan), title: title + suffix, due: blankSchedulePlan(c).due })
   }
   function confirm() {
-    if (pending === 'reset' && base) replace(draft63(base), base)
+    if (pending === 'reset' && base) replace(draftSchedulePlan(base), base)
     if (pending === 'remove') {
-      const steps = withoutStep63(plan.steps, selected.id)
+      const steps = withoutScheduleStep(plan.steps, selected.id)
       update({ steps })
       switchStep(steps[Math.min(idx, steps.length - 1)].id)
     }
@@ -183,7 +183,7 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
         if (team.id !== c.id) throw Error('公司已切换，请重新核对。')
         const now = Date.now()
         if (plan.due <= now) throw Error('截止时间已到，请重新选择。')
-        result = savePlan(team, draft63(plan), base, now)
+        result = savePlan(team, draftSchedulePlan(plan), base, now)
       } catch (e) {
         message = (e as Error).message
         throw e
@@ -191,7 +191,7 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
     }, '排期已保存，请到并行执行核对授权。')
     if (!ok || !result) return warn(message || '保存失败，草稿已保留。请核对存档和项目版本。')
     remember(result)
-    setPlan(draft63(result))
+    setPlan(draftSchedulePlan(result))
     warn('')
     mark(false)
   }
@@ -255,10 +255,10 @@ function Planner({ c, seed, mutate, navigate, canWrite }: ModuleProps) {
             截止时间 · 本机时间
             <input
               aria-label="截止时间"
-              value={localTime63(plan.due)}
+              value={scheduleLocalTime(plan.due)}
               type="datetime-local"
               disabled={locked}
-              onChange={(e) => update({ due: parseTime63(e.target.value) })}
+              onChange={(e) => update({ due: parseScheduleTime(e.target.value) })}
             />
           </label>
         </div>

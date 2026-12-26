@@ -7,7 +7,7 @@ import { hash } from '../backend/dist/modules/employees/domain/turns.js'
 const { backup, restore, makeCompany } = await load('shared/domain/office/model.ts')
 const { importedGrants, automaticPairs, orderPerson } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 const { entryRoster } = await load('frontend/modules/employees/hooks/entryConsent.ts')
-const { open55, example55, pluginMarket } = await load('frontend/modules/tools/application/plugins.ts')
+const { openPluginCenter, examplePlugin, pluginMarket } = await load('frontend/modules/tools/application/plugins.ts')
 const { planCompanyRequest } = await load('frontend/modules/employees/application/companyAssistant.ts')
 const pairs = c => automaticPairs(importedGrants(c))
 function order(c, scheduled = false) {
@@ -53,7 +53,7 @@ test('M104 插件持续授权保留在当前公司，停用与复职不重新取
   let saved = null
   const c = makeCompany('空公司', false)
   const storage = { getItem: () => saved, setItem: (_, next) => { saved = next } }
-  const id = open55(c.id, storage).inspect(example55).confirm(true)
+  const id = openPluginCenter(c.id, storage).inspect(examplePlugin).confirm(true)
   const { hire, read, plugins, set, tool } = management(c, saved)
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: plugins } })
   t.after(() => { delete globalThis.localStorage })
@@ -73,8 +73,8 @@ test('M104 插件全局暂停期间允许收回，拒绝扩大授权', () => {
   const c = makeCompany('合成公司', true)
   let saved = null
   const storage = { getItem: () => saved, setItem: (_, next) => { saved = next } }
-  const open = () => open55(c.id, storage)
-  const id = open().inspect(example55).confirm(true)
+  const open = () => openPluginCenter(c.id, storage)
+  const id = open().inspect(examplePlugin).confirm(true)
   const ids = c.staff.map(s => s.id)
   open().setOwners(id, [ids[0]], ids)
   open().change(id, 'disable')
@@ -90,8 +90,8 @@ test('M104 插件依赖须同人持续开启，仅分配依赖时不自动带入
   let saved = null
   const c = makeCompany('合成公司', false)
   const storage = { getItem: () => saved, setItem: (_, next) => { saved = next } }
-  const base = 'plugin:' + open55(c.id, storage).inspect(example55).confirm(true)
-  const review = 'plugin:' + open55(c.id, storage).inspect(pluginMarket[1].source).confirm(true)
+  const base = 'plugin:' + openPluginCenter(c.id, storage).inspect(examplePlugin).confirm(true)
+  const review = 'plugin:' + openPluginCenter(c.id, storage).inspect(pluginMarket[1].source).confirm(true)
   const { hire, read, plugins, set } = management(c, saved)
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: plugins } })
   t.after(() => { delete globalThis.localStorage })
@@ -109,7 +109,7 @@ test('M104 撤权同步失败显式待核对，不发起新单，写盘失败回
   const c = makeCompany('测试公司', true)
   let shelf = null
   const storage = { getItem: () => shelf, setItem: (_, v) => { shelf = v }, removeItem: () => { shelf = null } }
-  const id = open55(c.id, storage).inspect(example55).confirm(true)
+  const id = openPluginCenter(c.id, storage).inspect(examplePlugin).confirm(true)
   const before = shelf
   const ports = {
     read: () => c, storage, current: () => true, models: ['demo'],

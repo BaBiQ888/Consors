@@ -6,7 +6,7 @@
 
 ## 入口与依赖
 
-[SchedulingPanel.tsx](../../frontend/modules/projects/views/SchedulingPanel.tsx) 支持空白新建、示例和 M58 材料转入。[scheduling.ts](../../frontend/modules/projects/application/scheduling.ts) 的 `status63` 综合 M17 停用名单、项目占用、值班任务与员工摘录权限，`nextStep63` 优先推荐空闲且负荷低的人。
+[SchedulingPanel.tsx](../../frontend/modules/projects/views/SchedulingPanel.tsx) 支持空白新建、示例和 M58 材料转入。[scheduling.ts](../../frontend/modules/projects/application/scheduling.ts) 的 `staffScheduleStatus` 综合 M17 停用名单、项目占用、值班任务与员工摘录权限，`nextScheduleStep` 优先推荐空闲且负荷低的人。
 
 ## 数据与接口
 
@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-`graph63` 按深度优先路径报告具体循环。`schedule63` 在任务结束时依编辑顺序安排就绪项，限制并发一至三人，同一员工不能重叠。倒推余量时临时计入资源等待，原始依赖只描述资料传递。已启动项目须经 `draft63` 复制，剥离版本和审批记录。
+`graph63` 按深度优先路径报告具体循环。`scheduleSteps` 在任务结束时依编辑顺序安排就绪项，限制并发一至三人，同一员工不能重叠。倒推余量时临时计入资源等待，原始依赖只描述资料传递。已启动项目须经 `draftSchedulePlan` 复制，剥离版本和审批记录。
 
 ## 异常与验证
 

@@ -39,7 +39,7 @@ export const modules = {
   66: '交付打包',
   67: '项目回放',
 }
-export const phases47 = {
+export const tracePhases = {
   running: '进行中',
   review: '待验收',
   blocked: '待处理',
@@ -49,7 +49,7 @@ export const phases47 = {
   skipped: '已跳过',
 }
 export const windows = { all: '全部时间', hour: '近 1 小时', day: '近 24 小时', week: '近 7 天' }
-export type Phase = keyof typeof phases47
+export type Phase = keyof typeof tracePhases
 type Origin = keyof typeof modules
 type PointKind = 'receipt' | 'milestone' | 'step'
 type Charge = {
@@ -236,7 +236,7 @@ function groupRow({ id, task, run, team, project, jobs }: Group, meeting?: strin
           : 'running')
     if (run) {
       end = run.ended
-      milestone(end, '团队交付 · ' + phases47[state], run.lead, state)
+      milestone(end, '团队交付 · ' + tracePhases[state], run.lead, state)
     }
   }
   if (task) {

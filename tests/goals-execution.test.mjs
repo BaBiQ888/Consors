@@ -13,7 +13,7 @@ import { load } from './load.mjs'
 
 const { reconcile } = await load('shared/application/duty.ts')
 const { sample: planning } = await load('frontend/modules/employees/application/planning.ts')
-const { sample51 } = await load('frontend/modules/collaboration/application/negotiation.ts')
+const { negotiationSample } = await load('frontend/modules/collaboration/application/negotiation.ts')
 
 function setup(t) {
   const ui=projectDialog(t)
@@ -135,7 +135,7 @@ test('M43 M51 原文规划与续办、匿名候选建议及协商', async t=>{
   const done=await ask(43, 'run', '把刚才的本地原文计划继续执行到完成。',{id:plan.observation.id})
   assert.match(done.receipt,/已完成原文核对/)
   const [{lead,pool}]=(await ask(51, 'status', '本地团队协商演练有哪些主管和候选协作人？')).observation.leads
-  const team={lead,names:pool.join(','),goal:sample51.goal,text:sample51.text}
+  const team={lead,names:pool.join(','),goal:negotiationSample.goal,text:negotiationSample.text}
   ports.decide=async(_,prompt,source)=>{
     assert.ok(!source.includes(team.text))
     return JSON.stringify(JSON.parse(source).topics.map(()=>1))

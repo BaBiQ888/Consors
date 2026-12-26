@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 
-const { default56, run56, template56, plan56, issue56, validateSource56 } = await load('frontend/modules/projects/application/workflow.ts')
+const { defaultWorkflow, runWorkflow, workflowTemplate, planWorkflow, workflowIssue, validateWorkflowSource } = await load('frontend/modules/projects/application/workflow.ts')
 const { trialInput } = await load('frontend/application/pipeline.ts')
 const expected = [1, 3, 5].map((i) => trialInput.text.split('\n')[i]).join('\n')
 const node = (graph, id) => graph.nodes.find((n) => n.id === id)
@@ -17,7 +17,7 @@ const long = {
 
 test('M56 · 默认图按真实分支并行，汇合时保持原句、数字与例外', async () => {
   let parallel = false
-  const r = await run56(trialInput, {
+  const r = await runWorkflow(trialInput, {
     onProgress(steps) {
       if (steps.filter((s) => s.status === 'running').length === 2) parallel = true
     },
@@ -28,47 +28,47 @@ test('M56 · 默认图按真实分支并行，汇合时保持原句、数字与�
   assert.equal(step(r, 'route').port, 'yes')
   assert.equal(step(r, 'keep').status, 'skipped')
   assert.equal(step(r, 'merge').received, 3)
-  assert.equal((await run56({ ...trialInput, text: r.text })).text, expected)
+  assert.equal((await runWorkflow({ ...trialInput, text: r.text })).text, expected)
   const policies =
     '保修范围见 https://example.invalid/faq?id=5。\n请于 48 小时内申请。\n人为损坏除外。'
   assert.equal(
-    (await run56({ name: '自定义售后', text: policies + '\n广告宣传。' })).text,
+    (await runWorkflow({ name: '自定义售后', text: policies + '\n广告宣传。' })).text,
     policies,
   )
-  const other = await run56({ name: '采购', text: '采购日期 2026.12.18\r\n备忘记录' })
+  const other = await runWorkflow({ name: '采购', text: '采购日期 2026.12.18\r\n备忘记录' })
   assert.equal(step(other, 'route').port, 'no')
   assert.equal(step(other, 'merge').status, 'skipped')
   assert.equal(other.text, '采购日期 2026.12.18\n备忘记录')
 })
 
 test('M56 · 修改节点、规则、连线会改变执行，关键词作为字面量处理', async () => {
-  const graph = default56()
+  const graph = defaultWorkflow()
   const src = { name: '套餐', text: '燕麦奶 28 元。\n日常菜单。\n节日除外。\n.*当天补货。' }
   node(graph, 'route').rule = '燕麦奶'
   node(graph, 'policy').rule = '燕麦奶|.*'
-  assert.equal((await run56(src, { graph })).text, '燕麦奶 28 元。\n节日除外。\n.*当天补货。')
+  assert.equal((await runWorkflow(src, { graph })).text, '燕麦奶 28 元。\n节日除外。\n.*当天补货。')
   const gate = graph.edges.find((e) => e.to === 'keep')
   gate.port = 'yes'
   graph.edges.find((e) => e.to === 'except').port = 'no'
-  assert.equal((await run56(src, { graph })).text, src.text)
+  assert.equal((await runWorkflow(src, { graph })).text, src.text)
   node(graph, 'keep').kind = 'exclude'
   node(graph, 'keep').rule = '菜单|除外'
-  assert.equal((await run56(src, { graph })).text, '燕麦奶 28 元。\n.*当天补货。')
+  assert.equal((await runWorkflow(src, { graph })).text, '燕麦奶 28 元。\n.*当天补货。')
   node(graph, 'keep').kind = 'check'
   node(graph, 'keep').rule = '.*?'
-  const blocked = await run56(src, { graph })
+  const blocked = await runWorkflow(src, { graph })
   assert.equal(blocked.status, 'failed')
   assert.equal(step(blocked, 'keep').status, 'failed')
   assert.equal(blocked.text, '')
 })
 test('M56 · 校验图结构、上限和外部模板，剔除来源信息，拒绝环路和无连接节点', async () => {
-  const graph = default56()
+  const graph = defaultWorkflow()
   assert.deepEqual(
-    plan56(graph).map((stage) => stage.length),
+    planWorkflow(graph).map((stage) => stage.length),
     [1, 1, 3, 1, 1],
   )
   assert.deepEqual(
-    template56({
+    workflowTemplate({
       ...graph,
       source: 'private',
       nodes: graph.nodes.map((n) => ({ ...n, grant: true })),
@@ -90,22 +90,22 @@ test('M56 · 校验图结构、上限和外部模板，剔除来源信息，拒�
     (graph) => (graph.nodes[0].kind = 'output'),
     (graph) => (graph.edges[0] = null),
   ]) {
-    const g = default56()
+    const g = defaultWorkflow()
     corrupt(g)
-    assert.ok(issue56(g))
-    assert.throws(() => template56(g))
-    const result = await run56(trialInput, { graph: g })
+    assert.ok(workflowIssue(g))
+    assert.throws(() => workflowTemplate(g))
+    const result = await runWorkflow(trialInput, { graph: g })
     assert.equal(result.status, 'failed')
     assert.equal(result.text, '')
     assert.deepEqual(result.steps, [])
   }
-  assert.ok(validateSource56({ name: '记录', text: '甲'.repeat(24001) }))
-  assert.ok(validateSource56({ name: '记录', text: ' ' }))
+  assert.ok(validateWorkflowSource({ name: '记录', text: '甲'.repeat(24001) }))
+  assert.ok(validateWorkflowSource({ name: '记录', text: ' ' }))
 })
 test('M56 · 循环上限阻止部分交付，修复后仅重试未完成节点，禁止伪造和跨公司复用', async () => {
-  const graph = default56()
+  const graph = defaultWorkflow()
   node(graph, 'merge').limit = 1
-  const failed = await run56(long, { company: 'one', graph })
+  const failed = await runWorkflow(long, { company: 'one', graph })
   assert.equal(failed.status, 'failed')
   assert.equal(failed.text, '')
   assert.match(failed.message, /减少输入或分段处理/)
@@ -115,24 +115,24 @@ test('M56 · 循环上限阻止部分交付，修复后仅重试未完成节点�
   failed.text = '篡改'
   failed.steps.length = 0
   const options = { graph, retry: failed, company: 'one' }
-  const result = await run56(long, options)
+  const result = await runWorkflow(long, options)
   assert.equal(step(result, 'policy').reused, true)
   assert.equal(step(result, 'merge').rounds, 3)
   assert.equal(result.text, long.text.split('\n').slice(0, 13).join('\n'))
   for (const invalid of [
     { retry: { ...failed } },
     { company: 'two' },
-    { graph: default56(), retry: result },
+    { graph: defaultWorkflow(), retry: result },
   ]) {
-    assert.equal((await run56(long, { ...options, ...invalid })).status, 'failed')
+    assert.equal((await runWorkflow(long, { ...options, ...invalid })).status, 'failed')
   }
-  assert.equal((await run56(trialInput, options)).status, 'failed')
+  assert.equal((await runWorkflow(trialInput, options)).status, 'failed')
   node(graph, 'policy').rule = '签收'
-  assert.equal((await run56(long, options)).status, 'failed')
+  assert.equal((await runWorkflow(long, options)).status, 'failed')
 })
 test('M56 · 运行中可停止，拒绝暴露中间结果，执行使用已授权的图和输入快照', async () => {
   const controller = new AbortController()
-  const stop = await run56(long, {
+  const stop = await runWorkflow(long, {
     signal: controller.signal,
     onProgress(steps) {
       if (steps.some((s) => s.rounds >= 2)) controller.abort()
@@ -142,10 +142,10 @@ test('M56 · 运行中可停止，拒绝暴露中间结果，执行使用已授�
   assert.equal(stop.text, '')
   assert.equal(step(stop, 'merge').rounds, 2)
   assert.ok(stop.steps.every((s) => s.status !== 'running'))
-  assert.equal((await run56(long, { retry: stop })).status, 'done')
-  const graph = default56(),
+  assert.equal((await runWorkflow(long, { retry: stop })).status, 'done')
+  const graph = defaultWorkflow(),
     source = { ...trialInput }
-  const result = await run56(source, {
+  const result = await runWorkflow(source, {
     graph,
     onProgress(steps) {
       node(graph, 'policy').rule = '陈列'

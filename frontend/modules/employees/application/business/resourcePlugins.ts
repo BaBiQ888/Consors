@@ -1,4 +1,4 @@
-import { key55, open55, maxPackageBytes, pluginMarket } from '../../../tools/application/plugins'
+import { pluginStoreKey, openPluginCenter, maxPackageBytes, pluginMarket } from '../../../tools/application/plugins'
 import { action, change, type BusinessContext, type BusinessModule } from './contracts'
 import { download } from './projectSupport'
 import { live, material, page, sourceHint } from './resourceSupport'
@@ -6,9 +6,9 @@ import { live, material, page, sourceHint } from './resourceSupport'
 // Installation, rollback and enablement only change the assistant's temporary
 // shelf. The normal company commit handles storage conflicts and grant sync.
 function shelf({ c, draft }: BusinessContext) {
-  return open55(c.id, { getItem: () => draft.shelf, setItem: (_, raw) => { draft.shelf = raw } })
+  return openPluginCenter(c.id, { getItem: () => draft.shelf, setItem: (_, raw) => { draft.shelf = raw } })
 }
-type Review = ReturnType<ReturnType<typeof open55>['inspect']>
+type Review = ReturnType<ReturnType<typeof openPluginCenter>['inspect']>
 function install(ctx: BusinessContext, review: Review) {
   const { plugin, mode } = review
   if (mode === '已安装') return { observation: { id: plugin.id, status: mode } }
@@ -71,7 +71,7 @@ export const plugins: BusinessModule = {
       const source = shelf(ctx).exportPlugin(a.id)
       return { observation: { staged: true }, preview: ['下载插件清单 · ' + a.id], execute: async signal => {
         live(ctx, signal)
-        const now = open55(ctx.c.id, ctx.ports.storage)
+        const now = openPluginCenter(ctx.c.id, ctx.ports.storage)
         if (now.exportPlugin(a.id) !== source) throw Error('插件版本已变化。')
         return download(a.id + '.json', source, 'application/json')
       } }
@@ -85,8 +85,8 @@ export const plugins: BusinessModule = {
       return { observation: { staged: true }, preview: ['运行本机插件 · ' + row.plugin.name + ' v' + row.plugin.version,
         a.download ? '同时下载结果' : '仅本人查看结果', text], execute: async signal => {
         live(ctx, signal)
-        if (ctx.ports.storage.getItem(key55(ctx.c.id)) !== ctx.draft.shelf) throw Error('插件状态已变化，请重新核对。')
-        const run = open55(ctx.c.id, ctx.ports.storage).authorize(a.id, text, true)
+        if (ctx.ports.storage.getItem(pluginStoreKey(ctx.c.id)) !== ctx.draft.shelf) throw Error('插件状态已变化，请重新核对。')
+        const run = openPluginCenter(ctx.c.id, ctx.ports.storage).authorize(a.id, text, true)
         const key = ctx.ports.session ?? ctx.ports.storage
         results.delete(key)
         const result = run()

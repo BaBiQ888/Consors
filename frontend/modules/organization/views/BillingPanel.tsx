@@ -4,31 +4,31 @@ import type { ModuleProps } from '../../platform/application/workspace'
 import { enterprise, useTenants, getTenant } from '../hooks/enterprise'
 import { cloudToken, currentSession } from '../../platform/application/cloud'
 import {
-  type Bill61,
-  type Plan61,
-  defaultPlan61,
-  estimate61,
-  states61,
-  csv61,
-  usd61,
-  hostedURL61,
+  type BillingStatement,
+  type BillingPlan,
+  defaultBillingPlan,
+  estimateBill,
+  billStateLabels,
+  billCsv,
+  formatUsd,
+  hostedCheckoutUrl,
 } from '../application/billing'
 import { downloadFile } from '../../../infrastructure/files'
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 const labels = { checkout: '创建结账链接', cancel: '到期取消续订', sync: '上报超额用量' }
 type Action = keyof typeof labels
-function Calculator61({ plan = defaultPlan61 }: { plan?: Plan61 }) {
+function Calculator61({ plan = defaultBillingPlan }: { plan?: BillingPlan }) {
   const [value, write] = useState('')
-  const [result, show] = useState<ReturnType<typeof estimate61>>()
+  const [result, show] = useState<ReturnType<typeof estimateBill>>()
   return (
     <section className="ws-card ws-stack">
       <h3>
         <Calculator size={17} /> 用量试算
       </h3>
       <p className="ws-muted">
-        团队版每月 {usd61(plan.base)}，含 {plan.included} 个成功任务。超出部分每个{' '}
-        {usd61(plan.extra)}。以下试算不会创建订单或上报用量。
+        团队版每月 {formatUsd(plan.base)}，含 {plan.included} 个成功任务。超出部分每个{' '}
+        {formatUsd(plan.extra)}。以下试算不会创建订单或上报用量。
       </p>
       <div className="ws-row">
         <label className="ws-field">
@@ -47,17 +47,17 @@ function Calculator61({ plan = defaultPlan61 }: { plan?: Plan61 }) {
         </label>
         <button
           className="ws-btn"
-          disabled={!estimate61(value, plan)}
-          onClick={() => show(estimate61(value, plan))}
+          disabled={!estimateBill(value, plan)}
+          onClick={() => show(estimateBill(value, plan))}
         >
           试算费用
         </button>
       </div>
-      {value && !estimate61(value, plan) && <small role="alert">填写最多八位非负整数。</small>}
+      {value && !estimateBill(value, plan) && <small role="alert">填写最多八位非负整数。</small>}
       {result && (
         <p role="status" className="m61-quote">
-          基础费 {usd61(plan.base)} ＋ 超出 {result.over} 个 × {usd61(plan.extra)} ＝{' '}
-          <b>{usd61(result.cents)} / 月</b>
+          基础费 {formatUsd(plan.base)} ＋ 超出 {result.over} 个 × {formatUsd(plan.extra)} ＝{' '}
+          <b>{formatUsd(result.cents)} / 月</b>
         </p>
       )}
     </section>
@@ -65,7 +65,7 @@ function Calculator61({ plan = defaultPlan61 }: { plan?: Plan61 }) {
 }
 
 function Ledger({ tenant, name }: { tenant: string; name: string }) {
-  const [bill, show] = useState<Bill61>()
+  const [bill, show] = useState<BillingStatement>()
   const [pending, prompt] = useState<Action>()
   const [approved, allow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -73,7 +73,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
   const [link, setLink] = useState('')
   const [note, tell] = useState('')
   const inFlight = useRef<AbortController | null>(null)
-  const plan = bill?.plan ?? defaultPlan61
+  const plan = bill?.plan ?? defaultBillingPlan
   const expected = Math.min(10, bill?.ready ?? 0)
   function decline() {
     prompt(undefined)
@@ -107,10 +107,10 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
               approved: true,
               ...(op === 'sync' ? { quote: bill!.quote } : {}),
             }
-      const response = await enterprise<Bill61 | { url: string }>(61, command, controller.signal)
+      const response = await enterprise<BillingStatement | { url: string }>(61, command, controller.signal)
       if (controller.signal.aborted || getTenant() !== tenant) return
       if (op === 'checkout' && 'url' in response) {
-        setLink(hostedURL61(response.url))
+        setLink(hostedCheckoutUrl(response.url))
         show(undefined)
       } else if ('tenant' in response && response.tenant === tenant) {
         show(response)
@@ -139,7 +139,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
   function download() {
     if (!bill || getTenant() !== tenant) return
     try {
-      downloadFile('consors-usage-' + bill.period + '.csv', '\ufeff' + csv61(bill), 'text/csv;charset=utf-8')
+      downloadFile('consors-usage-' + bill.period + '.csv', '\ufeff' + billCsv(bill), 'text/csv;charset=utf-8')
     } catch {
       warn('无法导出，请检查浏览器下载设置。')
     }
@@ -178,7 +178,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
             <div className="m61-grid">
               <div>
                 <span>订阅状态</span>
-                <strong>{states61[bill.status]}</strong>
+                <strong>{billStateLabels[bill.status]}</strong>
                 <small>
                   {bill.cancelAtEnd
                     ? '到期将停止续订'
@@ -198,7 +198,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
                 <span>当前订阅周期估算</span>
                 <strong>
                   {bill.status === 'active' || bill.status === 'trial' || bill.status === 'expired'
-                    ? usd61(bill.estimateCents)
+                    ? formatUsd(bill.estimateCents)
                     : '待核对'}
                 </strong>
                 <small>美元 · 未含税费和调整</small>
@@ -280,18 +280,18 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
                     <p>
                       {pending === 'checkout'
                         ? 'Stripe 每月自动续订，基础费 ' +
-                          usd61(plan.base) +
+                          formatUsd(plan.base) +
                           ' 含 ' +
                           plan.included +
                           ' 个成功任务，超出每个 ' +
-                          usd61(plan.extra) +
+                          formatUsd(plan.extra) +
                           '。在 Stripe 页面确认付款后可能产生真实费用。'
                         : pending === 'cancel'
                           ? '将向 Stripe 提交停止自动续订的请求，现有订阅在周期结束时终止。已产生的用量和费用仍需核对。'
                           : '本次向 Stripe 上报 ' +
                             expected +
                             ' 个成功任务，预估超额费用 ' +
-                            usd61(expected * plan.extra) +
+                            formatUsd(expected * plan.extra) +
                             '。仅发送客户标识、随机事件编号、时间和数量。'}
                     </p>
                     <label>
@@ -353,7 +353,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
                       <tr key={h.period}>
                         <td>{h.period}</td>
                         <td>{h.units}</td>
-                        <td>{usd61(h.excessCents)}</td>
+                        <td>{formatUsd(h.excessCents)}</td>
                         <td>{h.sent}</td>
                       </tr>
                     ))}
@@ -377,7 +377,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
           {bill.receipts.map((r, i) => (
             <div className="ws-row" key={i}>
               <span>{utc(r.paid)}</span>
-              <strong className="m61-push">{usd61(r.cents)}</strong>
+              <strong className="m61-push">{formatUsd(r.cents)}</strong>
             </div>
           ))}
         </section>

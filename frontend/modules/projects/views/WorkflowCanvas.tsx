@@ -14,19 +14,19 @@ import {
 } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import {
-  batchLimit56,
-  card56,
-  hasRule56,
-  issue56,
-  kinds56,
-  plan56,
-  ports56,
-  type Edge56,
-  type Graph56,
-  type Kind56,
-  type Node56,
-  type Port56,
-  type Step56,
+  workflowBatchLimit,
+  workflowCard,
+  workflowHasRule,
+  workflowIssue,
+  workflowKinds,
+  planWorkflow,
+  workflowPorts,
+  type WorkflowEdge,
+  type WorkflowGraph,
+  type WorkflowKind,
+  type WorkflowNode,
+  type WorkflowPort,
+  type WorkflowStep,
 } from '../application/workflow'
 
 const icons = {
@@ -50,7 +50,7 @@ const meanings = {
   pass: '原样传递上游句子。多条输入按原文顺序汇合。',
 }
 const portName = { next: '输出', yes: '是', no: '否' }
-export const status56 = {
+export const workflowStatus = {
   done: '完成',
   skipped: '跳过',
   running: '运行中',
@@ -58,19 +58,19 @@ export const status56 = {
   stopped: '停止',
   blocked: '阻塞',
 }
-const { width: w, height: h } = card56
+const { width: w, height: h } = workflowCard
 const gap = 44
 type Point = { x: number; y: number }
-type Wire = Omit<Edge56, 'to'>
+type Wire = Omit<WorkflowEdge, 'to'>
 type Drag = {
   pointer: number
   origin: Point
-  node: Node56
-  port?: Port56
+  node: WorkflowNode
+  port?: WorkflowPort
   edge?: number
   moved: boolean
 }
-function point(n: Node56, port: Port56) {
+function point(n: WorkflowNode, port: WorkflowPort) {
   return { x: n.x + w, y: n.y + { yes: 18, no: h - 18, next: h / 2 }[port] }
 }
 function cable(a: Point, b: Point) {
@@ -87,8 +87,8 @@ function cable(a: Point, b: Point) {
   return `${start} C ${a.x + mid} ${a.y}, ${b.x - mid} ${b.y}, ${b.x} ${b.y}`
 }
 
-function arrange(graph: Graph56) {
-  const stages = plan56(graph)
+function arrange(graph: WorkflowGraph) {
+  const stages = planWorkflow(graph)
   const height = Math.max(...stages.map((s) => s.length))
   return {
     ...graph,
@@ -103,19 +103,19 @@ function arrange(graph: Graph56) {
 }
 
 type CanvasProps = {
-  graph: Graph56
+  graph: WorkflowGraph
   active: string
   busy: boolean
-  steps: Step56[]
+  steps: WorkflowStep[]
   select: (id: string) => void
-  change: (g: Graph56) => void
+  change: (g: WorkflowGraph) => void
 }
 export default function M56Canvas({ graph, active, busy, steps, select, change }: CanvasProps) {
   const { nodes, edges } = graph
   const byId = (id: string) => nodes.find((n) => n.id === id)!
   const node = byId(active) ?? nodes[0]
-  const missing = issue56(graph)
-  const [kind, setKind] = useState<Kind56>('include')
+  const missing = workflowIssue(graph)
+  const [kind, setKind] = useState<WorkflowKind>('include')
   const [wire, setWire] = useState<Wire>()
   const [edge, setEdge] = useState<number>()
   const [error, setError] = useState('')
@@ -128,7 +128,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
   const width = Math.max(870, ...nodes.map((n) => n.x + w + 20))
   const height = Math.max(294, ...nodes.map((n) => n.y + h + 24))
   const scale = zoom ?? Math.max(0.78, Math.min(1, (available - 2) / width))
-  const label = (e: Edge56) =>
+  const label = (e: WorkflowEdge) =>
     byId(e.from).label + ' · ' + portName[e.port] + ' → ' + byId(e.to).label
   useEffect(() => {
     const el = pane.current
@@ -151,7 +151,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
     select(id)
     clear()
   }
-  function update(id: string, delta: Partial<Node56>) {
+  function update(id: string, delta: Partial<WorkflowNode>) {
     if (!busy) change({ ...graph, nodes: nodes.map((n) => (n.id === id ? { ...n, ...delta } : n)) })
   }
   function connect(start: Wire, to: string, replace?: number) {
@@ -169,26 +169,26 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
     if (busy || nodes.length >= 24) return
     const id = uid()
     const link = edge !== undefined ? edges[edge] : undefined
-    const newNode: Node56 = {
+    const newNode: WorkflowNode = {
       id,
       kind,
-      label: kinds56[kind] + ' ' + (nodes.length + 1),
-      rule: hasRule56(kind) ? '关键词' : '',
-      limit: batchLimit56,
+      label: workflowKinds[kind] + ' ' + (nodes.length + 1),
+      rule: workflowHasRule(kind) ? '关键词' : '',
+      limit: workflowBatchLimit,
       x: Math.min(5900, node.x),
       y: Math.min(5900, height + 4),
     }
-    const next: Graph56 = {
+    const next: WorkflowGraph = {
       nodes: [...nodes, newNode],
       edges: link
         ? [
             ...edges.filter((e) => e !== link),
             { ...link, to: id },
-            { from: id, to: link.to, port: ports56(kind)[0] },
+            { from: id, to: link.to, port: workflowPorts(kind)[0] },
           ]
         : edges,
     }
-    change(issue56(next) ? next : arrange(next))
+    change(workflowIssue(next) ? next : arrange(next))
     focus(id)
     requestAnimationFrame(() =>
       board.current
@@ -196,7 +196,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
         ?.scrollIntoView?.({ block: 'nearest', inline: 'center' }),
     )
   }
-  function move(n: Node56, x: number, y: number) {
+  function move(n: WorkflowNode, x: number, y: number) {
     const snap = (v: number) => Math.min(5900, Math.max(16, Math.round(v / 2) * 2))
     update(n.id, { x: snap(x), y: snap(y) })
   }
@@ -204,7 +204,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
     const box = board.current!.getBoundingClientRect()
     return { x: (ev.clientX - box.left) / scale, y: (ev.clientY - box.top) / scale }
   }
-  function begin(ev: PointerEvent, n: Node56, port?: Port56, index?: number) {
+  function begin(ev: PointerEvent, n: WorkflowNode, port?: WorkflowPort, index?: number) {
     if (busy || ev.button !== 0 || drag.current) return
     if (wire && !port && wire.from !== n.id && n.kind !== 'input') {
       connect(wire, n.id)
@@ -272,13 +272,13 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
             aria-label="新节点类型"
             disabled={busy}
             value={kind}
-            onChange={(e) => setKind(e.target.value as Kind56)}
+            onChange={(e) => setKind(e.target.value as WorkflowKind)}
           >
-            {(Object.keys(kinds56) as Kind56[])
+            {(Object.keys(workflowKinds) as WorkflowKind[])
               .filter((k) => k !== 'input' && k !== 'output')
               .map((k) => (
                 <option key={k} value={k}>
-                  {kinds56[k]}
+                  {workflowKinds[k]}
                 </option>
               ))}
           </select>
@@ -390,13 +390,13 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
                       <span>
                         <Icon size={14} />
                         {step
-                          ? status56[step.status] +
+                          ? workflowStatus[step.status] +
                             (step.status === 'done' ? ' ' + step.sent + ' 句' : '')
-                          : kinds56[n.kind]}
+                          : workflowKinds[n.kind]}
                       </span>
                       <b title={n.label}>{n.label}</b>
                     </button>
-                    {ports56(n.kind).map((p) => (
+                    {workflowPorts(n.kind).map((p) => (
                       <button
                         key={p}
                         data-port={p}
@@ -496,7 +496,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
       ) : (
         <div className="m56-inspector ws-stack">
           <div className="ws-row">
-            <strong>{kinds56[node.kind]}</strong>
+            <strong>{workflowKinds[node.kind]}</strong>
             <span className="ws-muted">{meanings[node.kind]}</span>
             {!['input', 'output'].includes(node.kind) && (
               <button
@@ -525,7 +525,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
                 onChange={(e) => update(node.id, { label: e.target.value })}
               />
             </label>
-            {hasRule56(node.kind) && (
+            {workflowHasRule(node.kind) && (
               <label className="ws-field">
                 关键词（用 | 分隔，匹配任一词）
                 <input
@@ -552,7 +552,7 @@ export default function M56Canvas({ graph, active, busy, steps, select, change }
                 </button>
               ) : null,
             )}
-            {ports56(node.kind).map((p) => (
+            {workflowPorts(node.kind).map((p) => (
               <button key={p} disabled={busy} onClick={() => setWire({ from: node.id, port: p })}>
                 <Plus size={12} />
                 连接{portName[p]}

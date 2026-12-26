@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { sqliteDatabase } from '../backend/dist/infrastructure/storage/database.js'
-import { open61 } from '../backend/dist/modules/organization/billing.js'
+import { openBillingService } from '../backend/dist/modules/organization/billing.js'
 import { station } from './goals-org-fixture.mjs'
 
 // Real in-memory account and usage ledger. The payment provider is a local
@@ -79,7 +79,7 @@ export function billingStation(t) {
     assert.ok((await state.hub.webhook(Buffer.from(raw),'t=' + seconds + ',v1=' + signature)).received)
     // Seed exactly the included units, so only the new real dispatch below
     // becomes eligible for metering. No customer data or external worker.
-    const ledger = open61(database, clock, billing)
+    const ledger = openBillingService(database, clock, billing)
     for (let i = 0; i < 100; i++)
       assert.ok(ledger.record({ tenant, user:'fixture', job:'baseline' + i, units:1 }).recorded)
   }

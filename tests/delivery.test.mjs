@@ -6,7 +6,7 @@ import { load } from './load.mjs'
 import { run, wait } from './browser-fixture.mjs'
 import { verifyDelivery } from '../backend/dist/generated/delivery-verification.js'
 import { openCloud } from '../backend/dist/modules/organization/application/station.js'
-const [model, core, { example63 }, { run64 }, { approve65 }, { verify66 }, { prepareSnapshot }] =
+const [model, core, { exampleSchedulePlan }, { runExecution }, { approveStep }, { verifyPackage }, { prepareSnapshot }] =
   await Promise.all(
     ['shared/domain/office/model.ts', 'shared/domain/projects/deliveryProject.ts', 'frontend/modules/projects/application/scheduling.ts', 'frontend/modules/projects/application/execution.ts', 'frontend/modules/projects/application/approval.ts', 'frontend/modules/projects/application/packaging.ts', 'frontend/modules/platform/application/cloud.ts'].map((n) =>
       load(n),
@@ -21,12 +21,12 @@ test('交付项目 · 便携版验收穿过全部模块和恢复边界', async (
 })
 test('交付项目 · 历史状态校验拒绝伪造通过、事件缺失和错误依赖版本', async () => {
   const c = company()
-  savePlan(c, example63(c))
-  await run64(c, { approved: true })
+  savePlan(c, exampleSchedulePlan(c))
+  await runExecution(c, { approved: true })
   const original = activeProject(c)
-  editProject(c, original, (p) => approve65(p, 'facts', 1, true))
+  editProject(c, original, (p) => approveStep(p, 'facts', 1, true))
   assert.equal(original.states.facts.phase, 'review')
-  assert.throws(() => editProject(c, original, (p) => approve65(p, 'actions', 1, true)), /变化/)
+  assert.throws(() => editProject(c, original, (p) => approveStep(p, 'actions', 1, true)), /变化/)
   const after = structuredClone(c.portfolio)
   assert.throws(() =>
     editProject(c, activeProject(c), (p) => {
@@ -57,7 +57,7 @@ test('交付项目 · 历史状态校验拒绝伪造通过、事件缺失和错�
 })
 test('交付项目 · 页面中断后不自动重发，完整快照经站点传输仅恢复新副本', async (t) => {
   const c = company()
-  const p = savePlan(c, example63(c))
+  const p = savePlan(c, exampleSchedulePlan(c))
   editProject(c, p, (d) =>
     record(d, { at: Date.now(), type: 'start', engine: 'model', step: 'facts' }),
   )
@@ -86,7 +86,7 @@ test('交付项目 · 页面中断后不自动重发，完整快照经站点传�
 })
 test('交付项目 · 切换、容量和版本保护，旧项目不能改动新项目', () => {
   const c = company()
-  const plan = example63(c)
+  const plan = exampleSchedulePlan(c)
   const a = savePlan(c, plan)
   const b = savePlan(c, { ...plan, title: '读者来信' })
   assert.notEqual(a.id, b.id)
@@ -144,7 +144,7 @@ async function desk(t, initial) {
   }
   const fill = (label, text) => ui.fill(field(label), text)
   async function draft() {
-    const plan = example63(ui.company())
+    const plan = exampleSchedulePlan(ui.company())
     assert.equal(field('项目名称').value, '')
     assert.equal(field('项目资料').value, '')
     assert.equal(find('载入读书会示例'), undefined)
@@ -200,7 +200,7 @@ test('交付项目 · 打包页面完成排期、并行、退回、批准、ZIP 
   assert.equal(downloads.length, 1)
   const bytes = new Uint8Array(await downloads[0].blob.arrayBuffer())
   assert.equal(Object.keys(unzipSync(bytes)).length, 10)
-  const checked = await verify66(bytes, project())
+  const checked = await verifyPackage(bytes, project())
   assert.equal(checked.manifest.source, false)
   assert.deepEqual(
     checked.manifest.tasks.map((s) => s.version),
@@ -273,7 +273,7 @@ test('交付项目 · 桌面文稿只生成排期草稿，继续保存会撤销�
 
 test('交付项目 · 提前拒绝不能安全写入交付包的控制字符，允许正常的多语言标题', () => {
   const c = company()
-  const plan = example63(c)
+  const plan = exampleSchedulePlan(c)
   for (const ch of ['\u202e', '\u2069', '\ufffe']) {
     assert.throws(() => savePlan(c, { ...plan, source: plan.source + ch }))
     assert.equal(c.portfolio, undefined)

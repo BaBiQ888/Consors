@@ -4,7 +4,7 @@ import type { Database } from '../../infrastructure/storage/database.ts'
 
 import { membershipStore } from './persistence/membership-store.ts'
 import { openMembership } from './application/membership.ts'
-export function open59(
+export function openTenants(
   db: Database,
   clock = Date.now,
   onPermissionsChanged: (tenant: string) => void = () => {},

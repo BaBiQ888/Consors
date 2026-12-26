@@ -1,9 +1,9 @@
 import { unzipSync, zipSync } from 'fflate/browser'
 import { approved, latest, limits, validPortfolio, type DeliveryProject } from '../../../../shared/domain/projects/deliveryProject'
-import { prepare58 } from './desktopActions'
+import { prepareDesktopFile } from './desktopActions'
 
-export const maxZip66 = 2_000_000
-export type Options66 = { ids?: string[]; source?: boolean }
+export const maxPackageSize = 2_000_000
+export type PackageOptions = { ids?: string[]; source?: boolean }
 type Row = { id: string; title: string; version: number; body: string }
 type Payload = { id: string; title: string; tasks: Row[]; source?: string }
 type File66 = { name: string; size: number; sha256: string }
@@ -40,7 +40,7 @@ function identity(id: string, title: string) {
 
 // Only these fields may leave the project. In particular, never spread an
 // entire step, version or person into the archive, even as JSON metadata.
-function select(p: DeliveryProject, options: Options66): Payload {
+function select(p: DeliveryProject, options: PackageOptions): Payload {
   check(
     validPortfolio({ active: p.id, projects: [p] }) && approved(p),
     '请在版本审批中通过全部任务，再打包。',
@@ -87,7 +87,7 @@ async function assemble(data: Payload) {
     const markdown = name + '.md'
     const word = name + '.docx'
     content[markdown] = encode(body)
-    const encoded = prepare58({ name, text: body }, 'docx')
+    const encoded = prepareDesktopFile({ name, text: body }, 'docx')
     content[word] = zipSync(unzipSync(encoded.bytes), { mtime, level: 6 })
     return { id, title, version, markdown, word }
   })
@@ -114,15 +114,15 @@ async function assemble(data: Payload) {
   const checksums = [...files, { name: 'manifest.json', sha256: await hash(json) }]
   content['SHA256SUMS'] = encode(checksums.map((f) => f.sha256 + '  ' + f.name + '\n').join(''))
   const bytes = zipSync(content, { mtime, level: 0 })
-  check(bytes.length <= maxZip66, '交付包超过 2 MB，请减少任务数后分批打包。')
+  check(bytes.length <= maxPackageSize, '交付包超过 2 MB，请减少任务数后分批打包。')
   const sha256 = await hash(bytes)
   return { bytes, name: 'Consors-' + sha256.slice(0, 12) + '.zip', sha256, manifest }
 }
 
-export async function pack66(project: DeliveryProject, options: Options66 = {}) {
+export async function packProject(project: DeliveryProject, options: PackageOptions = {}) {
   return assemble(select(project, options))
 }
-export type Package66 = Awaited<ReturnType<typeof pack66>>
+export type ProjectPackage = Awaited<ReturnType<typeof packProject>>
 
 // Our outer ZIP only uses uncompressed, flat files without descriptors. Read
 // bounded text directly. Never inflate, execute, or extract user-supplied data.
@@ -180,9 +180,9 @@ function read(bytes: Uint8Array): Payload {
   }
 }
 
-export async function verify66(input: Uint8Array, project?: DeliveryProject) {
+export async function verifyPackage(input: Uint8Array, project?: DeliveryProject) {
   check(
-    input && input.byteLength >= 22 && input.byteLength <= maxZip66,
+    input && input.byteLength >= 22 && input.byteLength <= maxPackageSize,
     '请选择不超过 2 MB 的交付 ZIP。',
   )
   const bytes = new Uint8Array(input)

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, FolderOpen } from 'lucide-react'
-import { post49 } from '../application/dynamicBrowser'
+import { dynamicRequest } from '../application/dynamicBrowser'
 import { uid } from '../../../../shared/domain/office/journal'
 import { trace } from '../../quality/application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
 
 function closeWindow(ticket: string) {
-  return post49(
+  return dynamicRequest(
     { action: 'window', op: 'close', confirmed: true, ticket },
     AbortSignal.timeout(6000),
   ).then((result) => result.closed === true, () => false)
@@ -79,7 +79,7 @@ export default function M49Window({
             : {}
       if (op === 'open') run.current = uid()
       if (op === 'receive') preview('')
-      const result = await post49(
+      const result = await dynamicRequest(
         { action: 'window', op, ...args },
         AbortSignal.any([ctl.signal, AbortSignal.timeout(40000)]),
       )

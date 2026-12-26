@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[context.ts](../../frontend/modules/knowledge/application/context.ts) 中 Input53 包括名称、目标及原文。compact53 返回片段、原始行号、UTF-16 偏移和压缩前后估算。createCache53 管理内存条目，通过 Receipt53 副本向面板提供预览。
+[context.ts](../../frontend/modules/knowledge/application/context.ts) 中 ContextInput 包括名称、目标及原文。compactContext 返回片段、原始行号、UTF-16 偏移和压缩前后估算。createContextCache 管理内存条目，通过 ContextReceipt 副本向面板提供预览。
 
 ## 关键流程与设计取舍
 

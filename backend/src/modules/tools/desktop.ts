@@ -1,5 +1,5 @@
 import type { Dirent, Stats } from 'node:fs'
-import type { Format58, prepare58 } from '../../generated/documents.js'
+import type { DesktopFormat, prepareDesktopFile } from '../../generated/documents.js'
 import { errorCode, exact as keys, record } from './input.ts'
 // Local service only. Preview tickets are short lived, single use and scoped to
 // the browser and company. Only freshly generated output can be opened in an app.
@@ -33,7 +33,7 @@ const applications = {
 }
 type Launch = { mode: 'reveal' | 'open'; path: string; bundle: string }
 type Preview =
-  & { name: string; format: Format58; digest: string }
+  & { name: string; format: DesktopFormat; digest: string }
   & (
     | { action: 'commit'; bytes: Buffer }
     | { action: 'launch'; saved: Stats }
@@ -43,9 +43,9 @@ type DesktopOptions = {
   directory?: string
   clock?: () => number
   openApp?: (request: Launch) => Promise<void>
-  prepare?: typeof prepare58
+  prepare?: typeof prepareDesktopFile
 }
-function isFormat(value: unknown): value is Format58 {
+function isFormat(value: unknown): value is DesktopFormat {
   return typeof value === 'string' && Object.hasOwn(applications, value)
 }
 const lifetime = 120_000
@@ -237,9 +237,9 @@ export function createDesktop({
           keys(c, ['action', 'name', 'text', 'format']) &&
             isFormat(c.format),
         )
-        const encode = prepare ?? (await import('../../generated/documents.js')).prepare58
+        const encode = prepare ?? (await import('../../generated/documents.js')).prepareDesktopFile
         signal?.throwIfAborted()
-        let result: ReturnType<typeof prepare58>
+        let result: ReturnType<typeof prepareDesktopFile>
         try {
           if (typeof c.name !== 'string') {
             throw Error('请使用不含路径和特殊符号的单行文件名，主名最多 80 字。')
@@ -343,7 +343,7 @@ export const handleDesktop = createDesktop()
 
 export async function selfTest(
   input = { name: '交付测试.txt', text: '交接材料。', goal: '检查原句。' },
-  prepare?: typeof prepare58,
+  prepare?: typeof prepareDesktopFile,
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'consors-m58-'))
   try {

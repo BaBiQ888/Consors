@@ -1,11 +1,11 @@
 // Portable Node entry. The browser importer uses DOMParser. For our own known
 // fixture, inspect the archive parts directly instead of requiring a DOM on Node.
 import { unzipSync } from 'fflate'
-import { prepare58 } from './desktopActions'
+import { prepareDesktopFile } from './desktopActions'
 import { launchInput } from './launch'
-export { prepare58, launchInput }
+export { prepareDesktopFile, launchInput }
 export function officeProof(format: 'docx' | 'xlsx') {
-  const { bytes } = prepare58(launchInput, format)
+  const { bytes } = prepareDesktopFile(launchInput, format)
   const files = unzipSync(bytes)
   const part = files[format === 'xlsx' ? 'xl/worksheets/sheet1.xml' : 'word/document.xml']
   if (!part || !files['[Content_Types].xml']) throw Error('缺少 Office 文件正文。')

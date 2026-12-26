@@ -6,7 +6,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 
 const [
-  { compact53, estimate53, createCache53, lifetime53, defaultBudget53 },
+  { compactContext, estimateContextSize, createContextCache, contextCacheLifetime, defaultContextBudget },
   { trialInput },
   { makeCompany },
   { defaults },
@@ -21,8 +21,8 @@ const expected = [
 ].join('\n')
 
 test('M53 · 售后样例可复核，保留三条原句、例外和时限，正文计入换行预算', () => {
-  const output = compact53(trialInput)
-  assert.deepEqual(compact53(trialInput), output)
+  const output = compactContext(trialInput)
+  assert.deepEqual(compactContext(trialInput), output)
   assert.equal(output.text, expected)
   assert.equal(output.matched, true)
   assert.match(output.parts[0].reason, /青禾耳机、无理由退货/)
@@ -33,18 +33,18 @@ test('M53 · 售后样例可复核，保留三条原句、例外和时限，正�
     output.parts.map((p) => p.line),
     [2, 4, 6],
   )
-  assert.equal(compact53(trialInput, 51).text, expected)
-  const reduced = compact53(trialInput, 50)
+  assert.equal(compactContext(trialInput, 51).text, expected)
+  const reduced = compactContext(trialInput, 50)
   assert.ok(reduced.after <= 50)
   assert.ok(reduced.overBudget >= 1)
-  assert.equal(reduced.after, estimate53(reduced.text))
-  assert.throws(() => compact53(trialInput, 2), /完整原句/)
+  assert.equal(reduced.after, estimateContextSize(reduced.text))
+  assert.throws(() => compactContext(trialInput, 2), /完整原句/)
 })
 
 test('M53 · 自定义资料保留 CRLF、空行、单行多个片段的原文坐标，不混入近似重复', () => {
   const text =
     '前言。\r\n\r\n  设计预算 100 元。闲聊。设计预算 120 元。 \r设计不得超支。\n设计预算 120 元。'
-  const output = compact53({ name: '备忘', text, goal: '复核设计预算' })
+  const output = compactContext({ name: '备忘', text, goal: '复核设计预算' })
   assert.equal(output.text, '设计预算 100 元。\n设计预算 120 元。\n设计不得超支。')
   assert.equal(output.duplicates, 1)
   assert.deepEqual(
@@ -53,14 +53,14 @@ test('M53 · 自定义资料保留 CRLF、空行、单行多个片段的原文�
   )
   for (const p of output.parts) {
     assert.equal(text.slice(p.start, p.end), p.text)
-    assert.equal(estimate53(p.text), p.tokens)
+    assert.equal(estimateContextSize(p.text), p.tokens)
     assert.ok(p.reason.includes('设计'))
   }
 })
 
 test('M53 · 单行相邻句不增加换行开销，英文按词命中，完全未命中时显示回退', () => {
   const text = '请确认金额。金额上限十元。金额不得更改。'
-  const full = compact53({ name: '费用', goal: '确认金额', text }, estimate53(text))
+  const full = compactContext({ name: '费用', goal: '确认金额', text }, estimateContextSize(text))
   assert.equal(full.text, text)
   assert.equal(full.after, full.before)
   const input = {
@@ -68,8 +68,8 @@ test('M53 · 单行相邻句不增加换行开销，英文按词命中，完全�
     goal: 'check refund',
     text: 'Refund after 3 days.\nRefunded already.\nPrices changed.',
   }
-  assert.equal(compact53(input).text, 'Refund after 3 days.')
-  const fallback = compact53({ ...input, goal: '物流' }, estimate53('Refund after 3 days.'))
+  assert.equal(compactContext(input).text, 'Refund after 3 days.')
+  const fallback = compactContext({ ...input, goal: '物流' }, estimateContextSize('Refund after 3 days.'))
   assert.equal(fallback.matched, false)
   assert.equal(fallback.text, 'Refund after 3 days.')
   assert.equal(fallback.overBudget, 2)
@@ -77,7 +77,7 @@ test('M53 · 单行相邻句不增加换行开销，英文按词命中，完全�
 
 test('M53 · 拒绝空白、越界预算、不可见控制字符和超过上限的输入', () => {
   for (const budget of [0, -1, NaN, Infinity, 12.5, 12001, '180'])
-    assert.throws(() => compact53(trialInput, budget), /预算/)
+    assert.throws(() => compactContext(trialInput, budget), /预算/)
   for (const change of [
     { name: '  ' },
     { name: '隐\n名' },
@@ -88,19 +88,19 @@ test('M53 · 拒绝空白、越界预算、不可见控制字符和超过上限�
     { text: '正文\u202e伪造' },
     { goal: '\0' },
   ])
-    assert.throws(() => compact53({ ...trialInput, ...change }))
-  const out = compact53({ ...trialInput, text: 'x'.repeat(12000) + '\ny' }, 12000)
+    assert.throws(() => compactContext({ ...trialInput, ...change }))
+  const out = compactContext({ ...trialInput, text: 'x'.repeat(12000) + '\ny' }, 12000)
   assert.equal(out.text.length, 12000)
   assert.equal(out.overBudget, 1)
 })
 
 test('M53 · 内容、名称、任务链路、目标、预算、员工和公司逐项隔离，返回副本不可污染缓存', () => {
-  const cache = createCache53()
+  const cache = createContextCache()
   const a = company(),
     b = structuredClone(a)
   b.id += '-another'
   const owner = a.staff[0].id
-  const run = (other = {}, budget = defaultBudget53, task = 'root') =>
+  const run = (other = {}, budget = defaultContextBudget, task = 'root') =>
     cache.run(a, owner, { ...trialInput, ...other }, budget, true, task)
   const first = run()
   assert.ok(!first.hit)
@@ -108,7 +108,7 @@ test('M53 · 内容、名称、任务链路、目标、预算、员工和公司�
   first.result.text = '伪造'
   assert.equal(cache.valid(a, owner, first), false)
   assert.equal(run().hit, true)
-  assert.deepEqual(run().result, compact53(trialInput))
+  assert.deepEqual(run().result, compactContext(trialInput))
   for (const diff of [{ text: trialInput.text + '\n旁注' }, { name: '另一份' }, { goal: '退款' }])
     assert.equal(run(diff).hit, false)
   assert.ok(!run({}, 200).hit)
@@ -124,7 +124,7 @@ test('M53 · 内容、名称、任务链路、目标、预算、员工和公司�
 })
 
 test('M53 · 失去权限或离职立即阻止复用，重新授权后重新计算', () => {
-  const cache = createCache53(),
+  const cache = createContextCache(),
     c = company(),
     s = c.staff[0]
   const run = () => cache.run(c, s.id, trialInput)
@@ -148,7 +148,7 @@ test('M53 · 失去权限或离职立即阻止复用，重新授权后重新计�
 
 test('M53 · 到期、时钟回拨、容量淘汰和关闭缓存均可独立重新计算', () => {
   let time = 1000
-  const cache = createCache53(() => time),
+  const cache = createContextCache(() => time),
     c = company(),
     id = c.staff[0].id
   const run = (reuse = true, name = trialInput.name) =>
@@ -158,7 +158,7 @@ test('M53 · 到期、时钟回拨、容量淘汰和关闭缓存均可独立重�
   assert.equal(cache.valid(c, id, bypass), true)
   const first = run()
   assert.equal(first.hit, false)
-  time += lifetime53 - 1
+  time += contextCacheLifetime - 1
   assert.equal(run().hit, true)
   time++
   assert.equal(cache.valid(c, id, first), false)
@@ -312,18 +312,18 @@ test('M53 · 同一行紧随其后的例外和链接保留原样，各档预算�
     goal: '核对保修和服务链接',
     text: '保修 24 个月。浸水除外。请关注新品发布。\r\n服务链接 https://example.invalid/ref?t=7&x=5。\n欢迎咨询。',
   }
-  const out = compact53(input)
+  const out = compactContext(input)
   assert.equal(out.text, '保修 24 个月。浸水除外。\n服务链接 https://example.invalid/ref?t=7&x=5。')
   assert.equal(out.source, input.name)
   for (let b = 1; b <= out.before; b++) {
-    if (b < estimate53('保修 24 个月。浸水除外。')) {
-      assert.throws(() => compact53(input, b), /完整原句/)
+    if (b < estimateContextSize('保修 24 个月。浸水除外。')) {
+      assert.throws(() => compactContext(input, b), /完整原句/)
       continue
     }
-    const result = compact53(input, b)
+    const result = compactContext(input, b)
     assert.ok(result.after <= b)
     assert.equal(result.text.includes('保修'), result.text.includes('浸水除外'))
-    assert.equal(result.after, estimate53(result.text))
+    assert.equal(result.after, estimateContextSize(result.text))
     assert.ok(result.parts.every((p) => input.text.slice(p.start, p.end) === p.text))
   }
 })

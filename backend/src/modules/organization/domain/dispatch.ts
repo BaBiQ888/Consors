@@ -1,6 +1,6 @@
 import { object } from './cloud.ts'
 import type { Permission } from './membership.ts'
-export const leaseMs60 = 15_000
+export const dispatchLeaseMs = 15_000
 export const hardLimit = 120_000
 const attempts = 3
 export const credential = (s: unknown): s is string =>
@@ -19,7 +19,7 @@ export function fields(cmd: unknown, keys: string[]) {
   check(object(cmd) && Object.keys(cmd).every((k) => keys.includes(k)))
 }
 
-export function permission60(command: unknown): Exclude<Permission, 'bill'> {
+export function dispatchPermission(command: unknown): Exclude<Permission, 'bill'> {
   switch (object(command) && command.op) {
     case 'list':
       return 'read'
@@ -37,7 +37,7 @@ export function permission60(command: unknown): Exclude<Permission, 'bill'> {
 
 // Both the worker and the accepting station run the same bounded pure rules.
 // The station verifies outputs before recording a billable completion.
-export function execute60({
+export function executeDispatch({
   text: source,
   kind = 'seats',
   goal,

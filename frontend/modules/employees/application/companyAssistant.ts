@@ -1,6 +1,6 @@
 import { assistantOwner, parseCompanyCall } from '../../../../shared/contracts/company-assistant'
 import { restore, uid, type Company, type Save } from '../../../../shared/domain/office/model'
-import { key55 } from '../../tools/application/plugins'
+import { pluginStoreKey } from '../../tools/application/plugins'
 import { inspect, type Assignment, type CompanyDraft } from './companyTools'
 import { businessDirectory, businessFields, relatedDirectory, unknownActionKey } from './business'
 import { hasKnowledgeCredential } from './companyKnowledge'
@@ -104,7 +104,7 @@ function apply(c: Company, d: CompanyDraft, records: string[]) {
 function commit(ports: ManagementPorts, draft: CompanyDraft, before: string | null,
   records: string[], check: () => void) {
   check()
-  const key = key55(draft.company.id)
+  const key = pluginStoreKey(draft.company.id)
   const changed = before !== draft.shelf
   if (changed && draft.shelf !== null) ports.storage.setItem(key, draft.shelf)
   try {
@@ -137,11 +137,11 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     return ports.decide(owner, prompt, source, active, kind, target, undefined, id => own.add(id))
   }) satisfies ModelCall }
   const revision = managementRevision(original)
-  const before = ports.storage.getItem(key55(original.id))
+  const before = ports.storage.getItem(pluginStoreKey(original.id))
   const check = () => {
     signal.throwIfAborted()
     if (!ports.current() || managementRevision(ports.read(), own) !== revision ||
-      ports.storage.getItem(key55(original.id)) !== before) throw Error(stale)
+      ports.storage.getItem(pluginStoreKey(original.id)) !== before) throw Error(stale)
   }
   let draft: CompanyDraft = { company: structuredClone(original), shelf: before, changes: [] }
   let effect: Completed | undefined
@@ -284,7 +284,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
             try {
               signal.throwIfAborted()
               if (!ports.current() || managementRevision(ports.read(), own) !== binding ||
-                  ports.storage.getItem(key55(original.id)) !== draft.shelf) throw Error(stale)
+                  ports.storage.getItem(pluginStoreKey(original.id)) !== draft.shelf) throw Error(stale)
               result.records.push(await action.execute(signal))
               // Execution may return private source, files or employee text.
               // Keep only the name of the acknowledged action in future turns.
@@ -299,7 +299,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
               for (const action of actions) await action.verify?.(signal)
               signal.throwIfAborted()
               if (!ports.current() || managementRevision(ports.read(), own) !== binding ||
-                ports.storage.getItem(key55(original.id)) !== draft.shelf) throw Error(stale)
+                ports.storage.getItem(pluginStoreKey(original.id)) !== draft.shelf) throw Error(stale)
               result.root = await ports.dispatch(ports.read(), work, signal)
             } catch (err) {
               result.warning = '派工未确认。' + (err instanceof Error ? err.message : '请核对工作状态。')
@@ -390,9 +390,9 @@ export function managementPorts(read: () => Company, write: ManagementPorts['wri
     },
     dispatch: (c, work, signal) => {
       const basis = managementRevision(c)
-      const shelf = localStorage.getItem(key55(c.id))
+      const shelf = localStorage.getItem(pluginStoreKey(c.id))
       return dispatchCompanyWork(c, work, AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-        () => current() && managementRevision(read()) === basis && localStorage.getItem(key55(c.id)) === shelf)
+        () => current() && managementRevision(read()) === basis && localStorage.getItem(pluginStoreKey(c.id)) === shelf)
     },
   }
 }

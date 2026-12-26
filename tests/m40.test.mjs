@@ -9,7 +9,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { openM40 } from '../backend/dist/modules/organization/application/jobs.js'
+import { openCloudJobs } from '../backend/dist/modules/organization/application/jobs.js'
 import { openHub } from '../backend/dist/modules/organization/application/hub.js'
 import { cloudSettings } from '../backend/dist/bootstrap/station-settings.js'
 import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
@@ -38,7 +38,7 @@ function queue(t, validate, path = ':memory:', timer = { now: 1800000000000 }) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS cloud_users(id TEXT PRIMARY KEY); INSERT OR IGNORE INTO cloud_users VALUES('alice'),('bob')",
   )
-  const q = openM40(db, () => timer.now, validate)
+  const q = openCloudJobs(db, () => timer.now, validate)
   const call = (data, owner = 'alice') => q.request(data, owner)
   let closed = false
   const close = () => {

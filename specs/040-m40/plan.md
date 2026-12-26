@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[cloudTasks.ts](../../frontend/modules/platform/application/cloudTasks.ts) 定义 `Draft`、`WorkspaceRef` 和 `Job`。服务端 [jobs.ts](../../backend/src/modules/organization/application/jobs.ts) 的 `openM40` 提供 `request`、`tick`、`notifications` 和 `close`。SQLite 表 `m40_jobs` 用账号与任务号组成主键，保存到期时间、租约及状态。
+[cloudTasks.ts](../../frontend/modules/platform/application/cloudTasks.ts) 定义 `Draft`、`WorkspaceRef` 和 `Job`。服务端 [jobs.ts](../../backend/src/modules/organization/application/jobs.ts) 的 `openCloudJobs` 提供 `request`、`tick`、`notifications` 和 `close`。SQLite 表 `m40_jobs` 用账号与任务号组成主键，保存到期时间、租约及状态。
 
 ## 关键流程与设计取舍
 

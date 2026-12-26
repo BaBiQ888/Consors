@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[tenants.ts](../../frontend/modules/organization/application/tenants.ts) 定义 Inbox59、Member59 和 Tenant59。服务端 [open59](../../backend/src/modules/organization/application/tenants.ts) 提供 request、require 与 audit，按组织编号查询 SQLite。report59 仅在本次审计导出中为账号分配别名。
+[tenants.ts](../../frontend/modules/organization/application/tenants.ts) 定义 TenantInbox、TenantMember 和 TenantDetail。服务端 [openTenants](../../backend/src/modules/organization/application/tenants.ts) 提供 request、require 与 audit，按组织编号查询 SQLite。tenantReport 仅在本次审计导出中为账号分配别名。
 
 实现分层见[membership.ts](../../backend/src/modules/organization/domain/membership.ts)、[membership.ts](../../backend/src/modules/organization/application/membership.ts)、[membership-store.ts](../../backend/src/modules/organization/persistence/membership-store.ts)。
 

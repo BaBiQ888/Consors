@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { open59 } from '../backend/dist/modules/organization/application/tenants.js'
+import { openTenants } from '../backend/dist/modules/organization/application/tenants.js'
 import { load } from './load.mjs'
 
-const { report59, units59, matrix59 } = await load('frontend/modules/organization/application/tenants.ts')
+const { tenantReport, tenantUnits, tenantMatrix } = await load('frontend/modules/organization/application/tenants.ts')
 const users = ['Alice', 'Bob', 'Clara', 'Drew', 'Eva', 'Fiona']
 function setup(t, disk = false) {
   const dir = disk ? mkdtempSync(join(tmpdir(), 'consors59-')) : null
@@ -21,7 +21,7 @@ function setup(t, disk = false) {
   db.exec('CREATE TABLE cloud_users(id TEXT PRIMARY KEY, account TEXT UNIQUE, display TEXT)')
   for (const u of users)
     db.prepare('INSERT INTO cloud_users VALUES(?,?,?)').run(u, u.toLowerCase(), u)
-  let api = open59(db, clock)
+  let api = openTenants(db, clock)
   t.after(() => {
     db.close()
     if (dir) rmSync(dir, { recursive: true, force: true })
@@ -53,7 +53,7 @@ function setup(t, disk = false) {
     restart: () => {
       db.close()
       db = new DatabaseSync(path)
-      api = open59(db, clock)
+      api = openTenants(db, clock)
     },
   }
 }
@@ -121,18 +121,18 @@ test('M59 · 邀请只允许目标账号使用一次，可撤销、拒绝、超�
 test('M59 · 五个角色以数据库权限为准，禁止自提权、管理员越级授权、退出后访问', (t) => {
   const { request, apply, joinOrg, read, create, require } = setup(t)
   const org = create()
-  for (const [i, role] of Object.keys(matrix59).entries()) {
+  for (const [i, role] of Object.keys(tenantMatrix).entries()) {
     const user = users[i]
     const current = i ? joinOrg(read(org.id), user, role) : org
     assert.equal(current.role, role)
-    assert.deepEqual(current.permissions, matrix59[role])
+    assert.deepEqual(current.permissions, tenantMatrix[role])
     for (const permission of ['read', 'dispatch', 'bill', 'manage', 'toString']) {
       const call = () => require(user, org.id, permission)
-      if (matrix59[role].includes(permission))
+      if (tenantMatrix[role].includes(permission))
         assert.deepEqual(call(), { tenant: org.id, user, role })
       else fails(call, 403)
     }
-    if (!matrix59[role].includes('manage')) {
+    if (!tenantMatrix[role].includes('manage')) {
       assert.deepEqual(current.pending, [])
       assert.deepEqual(current.events, [])
       fails(() => apply(current, 'department', { name: '临时组' }, user), 403)
@@ -168,10 +168,10 @@ test('M59 · 分层部门与成员归属不可跨组织，阻断环路及删除�
   const id = nested.departments[1].id
   const other = create('另一组织')
   assert.deepEqual(
-    units59(nested.departments).map((d) => d.path),
+    tenantUnits(nested.departments).map((d) => d.path),
     ['运营', '运营 / 接待'],
   )
-  assert.deepEqual(units59(nested.departments, parent), [])
+  assert.deepEqual(tenantUnits(nested.departments, parent), [])
   fails(() => apply(nested, 'editDepartment', { id: parent, name: '运营', parent: id }), 409)
   fails(() => apply(nested, 'removeDepartment', { id: parent }), 409)
   fails(() => apply(other, 'removeDepartment', { id }), 404)
@@ -211,7 +211,7 @@ test('M59 · 组织和审计原子提交，保留近 500 项及固定操作名�
   )
   assert.equal(read(other.id).events.length, 1)
   assert.equal(read(org.id).version, before.version)
-  const output = report59(entries)
+  const output = tenantReport(entries)
   assert.equal(output.events[1].actor, output.events[2].actor)
   assert.notEqual(output.events[0].actor, output.events[1].actor)
   assert.doesNotMatch(JSON.stringify(output), /Alice|Bob|春日市集|秘密正文/)
@@ -409,7 +409,7 @@ test('M59 · 组织变更和撤销关联执行能力同一事务，清理失败�
   store.joinOrg(org, 'Bob', 'admin')
   const calls = []
   let blocked = true
-  const api = open59(store.db, Date.now, (id) => {
+  const api = openTenants(store.db, Date.now, (id) => {
     assert.equal(id, org.id)
     fails(() => store.require('Bob', id, 'manage'), 403)
     calls.push(id)

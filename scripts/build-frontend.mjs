@@ -15,7 +15,7 @@ const worker64 = (
   await build({
     stdin: {
       contents:
-        "import { extract64 } from './frontend/modules/projects/application/worker64';self.onmessage=e=>self.postMessage(extract64(e.data))",
+        "import { extractStep } from './frontend/modules/projects/application/worker64';self.onmessage=e=>self.postMessage(extractStep(e.data))",
       resolveDir: process.cwd(),
     },
     bundle: true,

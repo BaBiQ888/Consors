@@ -5,24 +5,24 @@ import { gateway } from '../../employees/application/pi'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
 import {
-  advance51,
-  advice51,
-  alternates51,
-  begin51,
-  close51,
-  current51,
-  delivery51,
-  labels51,
-  leads51,
-  maxMembers51,
+  advanceNegotiation,
+  negotiationAdvice,
+  negotiationAlternates,
+  beginNegotiation,
+  closeNegotiation,
+  currentNegotiation,
+  negotiationDelivery,
+  negotiationLabels,
+  negotiationLeads,
+  maxNegotiationMembers,
   messageNames,
-  pool51,
-  suggest51,
-  supplement51,
-  topics51,
-  type Input51,
-  type Team51,
-  type Decision51,
+  negotiationPool,
+  suggestNegotiation,
+  supplementNegotiation,
+  negotiationTopics,
+  type NegotiationInput,
+  type NegotiationTeam,
+  type NegotiationDecision,
 } from '../application/negotiation'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { downloadFile } from '../../../infrastructure/files'
@@ -34,7 +34,7 @@ const stages = {
   blocked: '待补原文',
   done: '已交稿',
 }
-const empty: Input51 = { name: '本次材料.txt', text: '', goal: '' }
+const empty: NegotiationInput = { name: '本次材料.txt', text: '', goal: '' }
 function explain(error: unknown) {
   return error instanceof Error ? error.message : '未能完成本次通信。'
 }
@@ -45,7 +45,7 @@ export default function M51Panel(props: ModuleProps) {
 
 function Desk(props: ModuleProps) {
   const { c, seed, share, model } = props
-  const [order, setOrder] = useState<Input51>(() =>
+  const [order, setOrder] = useState<NegotiationInput>(() =>
     seed
       ? {
           name: seed.name,
@@ -55,7 +55,7 @@ function Desk(props: ModuleProps) {
         }
       : empty,
   )
-  const [team, show] = useState<Team51>()
+  const [team, show] = useState<NegotiationTeam>()
   const [consent, authorize] = useState('')
   const [optIn, allowModel] = useState('')
   const [pending, request] = useState(false)
@@ -67,7 +67,7 @@ function Desk(props: ModuleProps) {
   const panel = useRef<HTMLDivElement>(null)
   const live = useRef(props)
   const controller = useRef<AbortController | null>(null)
-  const current = useRef<Team51 | undefined>(undefined)
+  const current = useRef<NegotiationTeam | undefined>(undefined)
   useLayoutEffect(() => {
     live.current = props
   })
@@ -78,12 +78,12 @@ function Desk(props: ModuleProps) {
     },
     [],
   )
-  const leads = leads51(c)
+  const leads = negotiationLeads(c)
   const lead = leads.find((s) => s.id === (order.lead ?? leads[0]?.id))
-  const pool = lead ? pool51(c, lead.id) : []
-  const selected = order.pool ?? pool.slice(0, maxMembers51).map((s) => s.id)
+  const pool = lead ? negotiationPool(c, lead.id) : []
+  const selected = order.pool ?? pool.slice(0, maxNegotiationMembers).map((s) => s.id)
   const data = { ...order, lead: lead?.id, pool: selected }
-  const topics = topics51(data.goal ?? '')
+  const topics = negotiationTopics(data.goal ?? '')
   const config = lead ? profileOf(lead) : undefined
   const remote =
     lead &&
@@ -102,11 +102,11 @@ function Desk(props: ModuleProps) {
   const granted = consent === signature
   const canUse =
     !!lead && !!selected.length && selected.every((id) => pool.some((p) => p.id === id))
-  let routing: ReturnType<typeof advice51> | undefined,
+  let routing: ReturnType<typeof negotiationAdvice> | undefined,
     planningError = ''
   if (!team && canUse && data.text && data.goal) {
     try {
-      routing = advice51(c, data)
+      routing = negotiationAdvice(c, data)
     } catch (err) {
       planningError = explain(err)
     }
@@ -115,14 +115,14 @@ function Desk(props: ModuleProps) {
     if (live.current.canWrite && !live.current.canWrite())
       throw Error('存档已过期，请核对本地版本。')
   }
-  function change(next: Input51, keepSuggestion = false) {
+  function change(next: NegotiationInput, keepSuggestion = false) {
     setOrder(next)
     authorize('')
     allowModel('')
     mark(keepSuggestion)
     warn('')
   }
-  function reset(next: Input51) {
+  function reset(next: NegotiationInput) {
     if (team) release(team)
     current.current = undefined
     show(undefined)
@@ -132,7 +132,7 @@ function Desk(props: ModuleProps) {
     change(next)
     panel.current?.scrollIntoView?.({ block: 'start' })
   }
-  function release(t: Team51) {
+  function release(t: NegotiationTeam) {
     if (t.status !== 'done') {
       const now = Date.now()
       trace(t.company, {
@@ -144,9 +144,9 @@ function Desk(props: ModuleProps) {
         end: now,
       })
     }
-    close51(t)
+    closeNegotiation(t)
   }
-  function record(t: Team51, start: number) {
+  function record(t: NegotiationTeam, start: number) {
     const prior = current.current
     if (
       !prior &&
@@ -163,7 +163,7 @@ function Desk(props: ModuleProps) {
         run: t.run,
         start,
         end,
-        step: (m.topic ? labels51[m.topic] + ' · ' : '') + messageNames[m.action],
+        step: (m.topic ? negotiationLabels[m.topic] + ' · ' : '') + messageNames[m.action],
         owner: m.from,
         status: m.action === 'missing' ? 'blocked' : 'done',
       })
@@ -189,24 +189,24 @@ function Desk(props: ModuleProps) {
     const started = Date.now()
     try {
       check()
-      const t = begin51(c, data, true)
-      record(manual ? t : advance51(c, t), started)
+      const t = beginNegotiation(c, data, true)
+      record(manual ? t : advanceNegotiation(c, t), started)
       panel.current?.scrollIntoView?.({ block: 'start' })
     } catch (e) {
       warn(explain(e))
       authorize('')
     }
   }
-  function reply(step?: Decision51) {
+  function reply(step?: NegotiationDecision) {
     if (!team || current.current !== team) return
     const started = Date.now()
     try {
       check()
       if (team.status === 'blocked') {
-        const next = supplement51(c, team, extra, granted)
+        const next = supplementNegotiation(c, team, extra, granted)
         record(next, started)
-        record(advance51(c, next), started)
-      } else record(advance51(c, team, step), started)
+        record(advanceNegotiation(c, next), started)
+      } else record(advanceNegotiation(c, team, step), started)
     } catch (e) {
       warn(explain(e))
       authorize('')
@@ -231,7 +231,7 @@ function Desk(props: ModuleProps) {
     try {
       check()
       id = trace(c.id, { ...event, status: 'running' })
-      const choices = await suggest51(
+      const choices = await suggestNegotiation(
         c,
         data,
         model,
@@ -261,7 +261,7 @@ function Desk(props: ModuleProps) {
     if (!team) return
     try {
       check()
-      const file = delivery51(c, team)
+      const file = negotiationDelivery(c, team)
       if (!download)
         return share(
           52,
@@ -279,7 +279,7 @@ function Desk(props: ModuleProps) {
     }
   }
   const person = (id: string) => team?.agents.find((a) => a.id === id)?.name ?? 'CEO'
-  const valid = !!team && current51(c, team)
+  const valid = !!team && currentNegotiation(c, team)
   const count = team?.tickets.filter((q) => q.state === 'done').length ?? 0
   return (
     <div className="m51 ws-stack" ref={panel}>
@@ -354,7 +354,7 @@ function Desk(props: ModuleProps) {
               ))}
             </select>
             <span className="ws-muted">
-              可协作 {pool.length} 人，最多选 {maxMembers51} 人
+              可协作 {pool.length} 人，最多选 {maxNegotiationMembers} 人
             </span>
           </div>
           {!leads.length ? (
@@ -372,7 +372,7 @@ function Desk(props: ModuleProps) {
                         type="checkbox"
                         checked={checked}
                         disabled={
-                          pending || (!checked && (!eligible || selected.length >= maxMembers51))
+                          pending || (!checked && (!eligible || selected.length >= maxNegotiationMembers))
                         }
                         aria-label={'邀请' + s.name}
                         onChange={() =>
@@ -409,9 +409,9 @@ function Desk(props: ModuleProps) {
             <div className="m51-picks">
               {topics.map((k) => (
                 <label key={k} className="ws-field">
-                  {labels51[k]} · 首选接单人
+                  {negotiationLabels[k]} · 首选接单人
                   <select
-                    aria-label={labels51[k] + '首选接单人'}
+                    aria-label={negotiationLabels[k] + '首选接单人'}
                     value={order.choices?.[k] ?? ''}
                     disabled={pending}
                     onChange={(e) =>
@@ -526,12 +526,12 @@ function Desk(props: ModuleProps) {
           )}
           <section className="m51-tickets" aria-label="通信请求">
             {team.tickets.map((q) => {
-              const options = alternates51(team, q)
+              const options = negotiationAlternates(team, q)
               const next = recipient[q.topic] ?? options[0]?.id
               return (
                 <article key={q.topic} data-state={q.state} className="ws-card">
                   <div className="ws-row">
-                    <b>{labels51[q.topic]}</b>
+                    <b>{negotiationLabels[q.topic]}</b>
                     <span>{stages[q.state]}</span>
                   </div>
                   <p>
@@ -546,13 +546,13 @@ function Desk(props: ModuleProps) {
                         className="ws-btn"
                         onClick={() => reply({ topic: q.topic, action: 'accept' })}
                       >
-                        接受{labels51[q.topic]}
+                        接受{negotiationLabels[q.topic]}
                       </button>
                       {options.length > 0 && (
                         <div className="m51-swap">
                           <select
                             value={next}
-                            aria-label={labels51[q.topic] + '改派给'}
+                            aria-label={negotiationLabels[q.topic] + '改派给'}
                             onChange={(e) => choose({ ...recipient, [q.topic]: e.target.value })}
                           >
                             {options.map((a) => (
@@ -563,7 +563,7 @@ function Desk(props: ModuleProps) {
                           </select>
                           <button
                             className="ws-btn"
-                            aria-label={'拒绝并改派' + labels51[q.topic]}
+                            aria-label={'拒绝并改派' + negotiationLabels[q.topic]}
                             onClick={() => reply({ topic: q.topic, action: 'decline', to: next })}
                           >
                             拒绝并改派
@@ -607,7 +607,7 @@ function Desk(props: ModuleProps) {
                 请补充
                 {team.tickets
                   .filter((q) => q.state === 'blocked')
-                  .map((q) => labels51[q.topic])
+                  .map((q) => negotiationLabels[q.topic])
                   .join('、')}
                 依据
               </b>
@@ -713,7 +713,7 @@ function Desk(props: ModuleProps) {
                   aria-pressed={topic === q.topic}
                   onClick={() => focus(q.topic)}
                 >
-                  {labels51[q.topic]}
+                  {negotiationLabels[q.topic]}
                 </button>
               ))}
             </div>
@@ -728,7 +728,7 @@ function Desk(props: ModuleProps) {
                         {person(m.from)} → {person(m.to)}
                       </b>
                       <small>
-                        {m.topic && labels51[m.topic] + ' · '}
+                        {m.topic && negotiationLabels[m.topic] + ' · '}
                         {messageNames[m.action]}
                         {m.reply ? ' · 回复 #' + m.reply : ''}
                       </small>

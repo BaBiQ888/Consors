@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[plugins.ts](../../frontend/modules/tools/application/plugins.ts) 的 open55 按公司读取安装快照并返回 Center55。每条记录保存清单和状态。inspect 比较版本及新增权限，confirm 写入安装或升级结果，change 负责停用、启用、撤权和移除。
+[plugins.ts](../../frontend/modules/tools/application/plugins.ts) 的 openPluginCenter 按公司读取安装快照并返回 PluginCenter。每条记录保存清单和状态。inspect 比较版本及新增权限，confirm 写入安装或升级结果，change 负责停用、启用、撤权和移除。
 
 ## 关键流程与设计取舍
 

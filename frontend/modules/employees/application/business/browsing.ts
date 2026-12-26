@@ -1,11 +1,11 @@
-import { inspect49, post49, steps49, type Command49, type Public49 } from '../../../tools/application/dynamicBrowser'
+import { inspectBrowserResult, dynamicRequest, browserSteps, type DynamicBrowserCommand, type BrowserPublicView } from '../../../tools/application/dynamicBrowser'
 import { address } from '../../../tools/application/browser'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { copy, live } from './resourceSupport'
 import { positive, saveText } from './projectSupport'
 import { staticBrowser } from './browsingStatic'
 
-type Anonymous = { token: string; view: Public49; expires: number }
+type Anonymous = { token: string; view: BrowserPublicView; expires: number }
 type Personal = { token: string; origin: string; expires: number; text?: string }
 type Browser = { owner: string; anonymous?: Anonymous; personal?: Personal; lifetime: AbortController }
 const browsers = new WeakMap<object, Browser>()
@@ -14,7 +14,7 @@ const valid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{4
 async function release(token: string, personal = false) {
   try {
     const close = personal ? { action: 'window', op:'close', ticket: token } : { action:'close', session: token }
-    return (await post49({ ...close, confirmed:true }, AbortSignal.timeout(6000)))?.closed === true
+    return (await dynamicRequest({ ...close, confirmed:true }, AbortSignal.timeout(6000)))?.closed === true
   } catch { return false }
 }
 
@@ -50,7 +50,7 @@ function browser(ctx: BusinessContext) {
   return state
 }
 async function publicSites(signal: AbortSignal) {
-  const info = await post49({ action:'status' }, AbortSignal.any([signal, AbortSignal.timeout(10000)]))
+  const info = await dynamicRequest({ action:'status' }, AbortSignal.any([signal, AbortSignal.timeout(10000)]))
   const sites: string[] = info?.origins
   if (!Array.isArray(sites) || !sites.every(s => typeof s === 'string')) throw Error('站点清单无效。')
   return { ready: info.ready === true, sites }
@@ -66,7 +66,7 @@ function personal(ctx: BusinessContext) {
   return editor
 }
 
-function interact(ctx: BusinessContext, cmd: Command49) {
+function interact(ctx: BusinessContext, cmd: DynamicBrowserCommand) {
   const state = browser(ctx)
   const prior = state.anonymous
   const site = cmd.site ?? prior?.view.url
@@ -74,7 +74,7 @@ function interact(ctx: BusinessContext, cmd: Command49) {
   const label = cmd.index === undefined ? undefined : prior?.view.labels[cmd.index]
   return {
     observation: { staged: true },
-    preview: [steps49[cmd.action],site,label?.label ?? '',label?.href ?? '',cmd.query ?? ''].filter(Boolean),
+    preview: [browserSteps[cmd.action],site,label?.label ?? '',label?.href ?? '',cmd.query ?? ''].filter(Boolean),
     execute: async (signal: AbortSignal) => {
       live(ctx,signal)
       if (browser(ctx) !== state || state.anonymous !== prior) throw Error('浏览器会话已变化。')
@@ -82,10 +82,10 @@ function interact(ctx: BusinessContext, cmd: Command49) {
       const active = AbortSignal.any([signal,state.lifetime.signal,AbortSignal.timeout(35000)])
       let acquired: string | undefined
       try {
-        const result = await post49({ ...cmd, confirmed:true, session:prior?.token },active)
+        const result = await dynamicRequest({ ...cmd, confirmed:true, session:prior?.token },active)
         if (valid(result?.session)) acquired = result.session
         live(ctx,active)
-        const view = inspect49(result,site)
+        const view = inspectBrowserResult(result,site)
         if (!acquired || view.kind !== 'web' || (prior && prior.token === acquired))
           throw Error('匿名站点的会话回执不匹配。')
         state.anonymous = { token:acquired, view, expires: Date.now() + 180000 }
@@ -98,7 +98,7 @@ function interact(ctx: BusinessContext, cmd: Command49) {
   }
 }
 async function trusted(signal: AbortSignal) {
-  const result = await post49({ action:'window', op:'list' }, AbortSignal.any([signal,AbortSignal.timeout(10000)]))
+  const result = await dynamicRequest({ action:'window', op:'list' }, AbortSignal.any([signal,AbortSignal.timeout(10000)]))
   const sites: string[] = result.sites
   if (!Array.isArray(sites) || !sites.every(s => typeof s === 'string')) throw Error('专用窗口站点无效。')
   return sites
@@ -144,7 +144,7 @@ const dynamicBrowser: BusinessModule = {
           live(ctx,signal)
           if (browser(ctx) !== state || state.personal) throw Error('窗口已变化。')
           const active = AbortSignal.any([signal,state.lifetime.signal,AbortSignal.timeout(40000)])
-          const result = await post49({ action:'window',op:'open',origin:a.origin,confirmed:true },active)
+          const result = await dynamicRequest({ action:'window',op:'open',origin:a.origin,confirmed:true },active)
           if (!valid(result?.ticket)) throw Error('专用窗口回执失效。')
           try { live(ctx,active) }
           catch (e) { await release(result.ticket,true); throw e }
@@ -159,7 +159,7 @@ const dynamicBrowser: BusinessModule = {
         if (personal(ctx) !== row) throw Error('窗口已变化。')
         row.text = undefined
         const active = AbortSignal.any([signal,browser(ctx).lifetime.signal,AbortSignal.timeout(10000)])
-        const result = await post49({ action:'window',op:'receive',ticket:row.token,confirmed:true },active)
+        const result = await dynamicRequest({ action:'window',op:'receive',ticket:row.token,confirmed:true },active)
         live(ctx,active)
         if (personal(ctx) !== row || typeof result?.text !== 'string' || !result.text || result.text.length > 30000)
           throw Error('CSV 回执不可用，未保留内容。')

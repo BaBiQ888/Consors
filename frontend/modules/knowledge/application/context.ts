@@ -2,14 +2,14 @@ import { profileOf, validateAccess } from '../../../../shared/domain/employees/a
 import type { Company, Staff } from '../../../../shared/domain/office/model'
 import { available } from '../../../../shared/domain/employees/plan'
 
-export type Input53 = { name: string; text: string; goal: string }
-export const defaultBudget53 = 180
-export const maxBudget53 = 12000
-export const lifetime53 = 10 * 60 * 1000
+export type ContextInput = { name: string; text: string; goal: string }
+export const defaultContextBudget = 180
+export const maxContextBudget = 12000
+export const contextCacheLifetime = 10 * 60 * 1000
 const capacity = 16
 
 // Count separators too. This makes the cost of joining two excerpts predictable.
-export function estimate53(text: string) {
+export function estimateContextSize(text: string) {
   let n = 0
   for (const [token] of text.matchAll(/[a-zA-Z0-9_]+|[ \t]+|./gsu))
     n += Math.ceil([...token].length / 4)
@@ -18,7 +18,7 @@ export function estimate53(text: string) {
 
 const invalid =
   /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\ufeff\ufffd\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
-function check(input: Input53, budget: number) {
+function check(input: ContextInput, budget: number) {
   if (
     typeof input?.name !== 'string' ||
     !input.name.trim() ||
@@ -37,7 +37,7 @@ function check(input: Input53, budget: number) {
     throw Error('请提供 1 至 30,000 字、600 行以内的原文。')
   if ([input.name, input.text, input.goal].some((s) => invalid.test(s)))
     throw Error('请移除控制字符或无效编码后重试。')
-  if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxBudget53)
+  if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxContextBudget)
     throw Error('上下文预算应为 1 至 12,000 的整数。')
 }
 
@@ -87,7 +87,7 @@ type Segment53 = {
   reason: string
 }
 
-function segments(input: Input53) {
+function segments(input: ContextInput) {
   const keys = terms(
     input.goal.replace(/\b(?:a|an|the|of|or|and|is|are|to|for|what|why|how|when|who)\b/gi, ' '),
   )
@@ -119,7 +119,7 @@ function segments(input: Input53) {
         const tail = input.text.slice(previous.end, end)
         previous.text += tail
         previous.end = end
-        previous.tokens += estimate53(tail)
+        previous.tokens += estimateContextSize(tail)
         if (!previous.reason.includes(' · 限制条件')) {
           previous.reason += ' · 限制条件'
           previous.score += 2
@@ -135,7 +135,7 @@ function segments(input: Input53) {
         start,
         end: start + text.length,
         text,
-        tokens: estimate53(text),
+        tokens: estimateContextSize(text),
         score,
         reason: reason + (limit ? ' · 限制条件' : '') + (numeric ? ' · 数字' : ''),
       })
@@ -151,7 +151,7 @@ function segments(input: Input53) {
   return { items: kept, duplicates: items.length - kept.length }
 }
 
-export function compact53(input: Input53, budget = defaultBudget53) {
+export function compactContext(input: ContextInput, budget = defaultContextBudget) {
   check(input, budget)
   const { items, duplicates } = segments(input)
   const matched = items.some((s) => s.score > 0)
@@ -191,8 +191,8 @@ export function compact53(input: Input53, budget = defaultBudget53) {
   return {
     source: input.name,
     text,
-    before: estimate53(input.text),
-    after: estimate53(text),
+    before: estimateContextSize(input.text),
+    after: estimateContextSize(text),
     parts,
     matched,
     duplicates,
@@ -220,7 +220,7 @@ function scope(company: Company, owner: string) {
   ])
 }
 
-export function candidates53(company: Company): Staff[] {
+export function contextCandidates(company: Company): Staff[] {
   return available(company).filter((staff) => {
     try {
       permission(staff)
@@ -237,15 +237,15 @@ type Entry = {
   owner: string
   grant: string
   created: number
-  result: ReturnType<typeof compact53>
+  result: ReturnType<typeof compactContext>
 }
-export type Receipt53 = { result: Entry['result']; hit: boolean; expires: number }
+export type ContextReceipt = { result: Entry['result']; hit: boolean; expires: number }
 
 // Keep only bounded, short-lived snapshots in memory. Compare full inputs rather
 // than hashes so a collision cannot substitute a different employee's material.
-export function createCache53(now = Date.now) {
+export function createContextCache(now = Date.now) {
   const entries = new Map<string, Entry>()
-  const receipts = new WeakMap<Receipt53, Entry>()
+  const receipts = new WeakMap<ContextReceipt, Entry>()
   function drop(key: string, item: Entry) {
     if (item.timer !== undefined) window.clearTimeout(item.timer)
     item.grant = ''
@@ -258,7 +258,7 @@ export function createCache53(now = Date.now) {
     const t = now()
     const grants = new Map<string, string>()
     for (const [key, item] of entries) {
-      if (t < item.created || t >= item.created + lifetime53) {
+      if (t < item.created || t >= item.created + contextCacheLifetime) {
         drop(key, item)
         continue
       }
@@ -276,11 +276,11 @@ export function createCache53(now = Date.now) {
   function run(
     company: Company,
     owner: string,
-    input: Input53,
-    budget = defaultBudget53,
+    input: ContextInput,
+    budget = defaultContextBudget,
     useCache = true,
     task = '',
-  ): Receipt53 {
+  ): ContextReceipt {
     refresh(company)
     const grant = scope(company, owner)
     check(input, budget)
@@ -291,24 +291,24 @@ export function createCache53(now = Date.now) {
       owner,
       grant,
       created: now(),
-      result: compact53(input, budget),
+      result: compactContext(input, budget),
     }
     if (useCache) {
       entries.delete(key)
       entries.set(key, item)
       if (!old && typeof window !== 'undefined')
-        item.timer = window.setTimeout(() => drop(key, item), lifetime53)
+        item.timer = window.setTimeout(() => drop(key, item), contextCacheLifetime)
       if (entries.size > capacity) {
         const [oldKey, oldEntry] = entries.entries().next().value!
         drop(oldKey, oldEntry)
       }
     }
     const result = { ...item.result, parts: item.result.parts.map((part) => ({ ...part })) }
-    const receipt = { result, hit: !!old, expires: item.created + lifetime53 }
+    const receipt = { result, hit: !!old, expires: item.created + contextCacheLifetime }
     receipts.set(receipt, item)
     return receipt
   }
-  function valid(company: Company, owner: string, receipt: Receipt53) {
+  function valid(company: Company, owner: string, receipt: ContextReceipt) {
     try {
       const t = now()
       const item = receipts.get(receipt)
@@ -316,7 +316,7 @@ export function createCache53(now = Date.now) {
         !!item &&
         receipt.result.text === item.result.text &&
         t >= item.created &&
-        t < item.created + lifetime53 &&
+        t < item.created + contextCacheLifetime &&
         item.grant === scope(company, owner)
       )
     } catch {

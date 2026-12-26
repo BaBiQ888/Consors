@@ -6,7 +6,7 @@ import { occupiedBy } from '../../../../shared/domain/office/people'
 import { reserved } from '../../../../shared/domain/collaboration/project'
 import type { Seed } from '../../platform/application/workspace'
 
-export type Slot63 = {
+export type ScheduleSlot = {
   id: string
   start: number
   end: number
@@ -17,11 +17,11 @@ export type Slot63 = {
   waitReason?: 'owner' | 'capacity'
 }
 
-export type Schedule63 = {
+export type ProjectSchedule = {
   minutes: number
   effort: number
   peak: number
-  slots: Slot63[]
+  slots: ScheduleSlot[]
 }
 
 type Timing = Pick<Step, 'id' | 'owner' | 'minutes' | 'deps'> & Partial<Pick<Step, 'title'>>
@@ -64,13 +64,13 @@ function graph63(steps: Timing[]) {
 // Simulate the execution queue at completion boundaries, in editor order.
 // Model the selected lane and worker as additional precedence edges only for
 // computing slack. Changing resource pressure never changes the execution DAG.
-export function schedule63(steps: Timing[], limit = 3): Schedule63 {
+export function scheduleSteps(steps: Timing[], limit = 3): ProjectSchedule {
   graph63(steps)
   if (!Number.isInteger(limit) || limit < 1 || limit > 3) throw Error('请选择 1 至 3 人并行。')
-  const slots: Slot63[] = []
-  const booked = new Map<string, Slot63>()
-  const lastOwner = new Map<string, Slot63>()
-  const lanes: (Slot63 | undefined)[] = Array(limit).fill(undefined)
+  const slots: ScheduleSlot[] = []
+  const booked = new Map<string, ScheduleSlot>()
+  const lastOwner = new Map<string, ScheduleSlot>()
+  const lanes: (ScheduleSlot | undefined)[] = Array(limit).fill(undefined)
   const parents = new Map<string, Set<string>>()
   let time = 0,
     peak = 0
@@ -88,7 +88,7 @@ export function schedule63(steps: Timing[], limit = 3): Schedule63 {
       )
       const prev = lanes[lane]
       if (prev && prev.end > time) break
-      const slot: Slot63 = {
+      const slot: ScheduleSlot = {
         id: step.id,
         start: time,
         end: time + step.minutes,
@@ -109,7 +109,7 @@ export function schedule63(steps: Timing[], limit = 3): Schedule63 {
       lastOwner.set(step.owner, slot)
       slots.push(slot)
     }
-    const running = lanes.filter((slot): slot is Slot63 => !!slot && slot.end > time)
+    const running = lanes.filter((slot): slot is ScheduleSlot => !!slot && slot.end > time)
     peak = Math.max(peak, running.length)
     time = Math.min(...running.map((s) => s.end))
   }
@@ -125,22 +125,22 @@ export function schedule63(steps: Timing[], limit = 3): Schedule63 {
   return { slots, minutes, peak, effort: steps.reduce((sum, s) => sum + s.minutes, 0) }
 }
 
-export const occupiedStatuses63 = ['queued', 'running', 'calling', 'designing', 'budget']
-export function status63(c: Company, s: Staff) {
+export const occupiedStatuses = ['queued', 'running', 'calling', 'designing', 'budget']
+export function staffScheduleStatus(c: Company, s: Staff) {
   const busy =
     !!c.m17?.suspended.includes(s.id) ||
     !!reserved(c, s.id) ||
     c.tasks.some((t) => occupiedBy(t, s.id)) ||
-    !!c.duty?.ledger?.jobs?.some((j) => j.owner === s.id && occupiedStatuses63.includes(j.status))
+    !!c.duty?.ledger?.jobs?.some((j) => j.owner === s.id && occupiedStatuses.includes(j.status))
   const profile = profileOf(s)
   const canExtract = profile.tools.includes('build_brief')
   return { busy, canExtract }
 }
 // Prefer an available employee with local permissions, then balance the
 // assigned workload. Keep company order for ties.
-export function nextStep63(c: Company, steps: Step[]): Step {
+export function nextScheduleStep(c: Company, steps: Step[]): Step {
   const pool = c.staff.map((person) => {
-    const { busy, canExtract } = status63(c, person)
+    const { busy, canExtract } = staffScheduleStatus(c, person)
     const rank = Number(busy) * 2 + Number(!canExtract)
     const load = steps.reduce(
       (sum, s) => sum + (s.owner === person.id && Number.isFinite(s.minutes) ? s.minutes : 0),
@@ -160,18 +160,18 @@ export function nextStep63(c: Company, steps: Step[]): Step {
   }
 }
 
-export function blank63(c: Company, now = Date.now()): Plan {
+export function blankSchedulePlan(c: Company, now = Date.now()): Plan {
   const due = new Date(now)
   due.setDate(due.getDate() + 1)
   due.setHours(18, 0, 0, 0)
-  return { title: '', goal: '', source: '', due: due.getTime(), steps: [nextStep63(c, [])] }
+  return { title: '', goal: '', source: '', due: due.getTime(), steps: [nextScheduleStep(c, [])] }
 }
 
 function planSteps63(c: Company, prompts: Record<Step['kind'], [string, string]>): Step[] {
   const steps: Step[] = []
   function add(kind: Step['kind'], minutes: number, deps: string[] = []) {
     const [title, prompt] = prompts[kind]
-    steps.push({ ...nextStep63(c, steps), id: kind, kind, title, prompt, minutes, deps })
+    steps.push({ ...nextScheduleStep(c, steps), id: kind, kind, title, prompt, minutes, deps })
   }
   add('facts', 20)
   add('actions', 15)
@@ -180,7 +180,7 @@ function planSteps63(c: Company, prompts: Record<Step['kind'], [string, string]>
   return steps
 }
 
-export function example63(c: Company, now = Date.now()): Plan {
+export function exampleSchedulePlan(c: Company, now = Date.now()): Plan {
   return {
     title: '山野书店读书会',
     goal: '为店长整理读书会筹备简报，核对活动信息、分工和待确认风险，保留原文行号。',
@@ -190,7 +190,7 @@ export function example63(c: Company, now = Date.now()): Plan {
       '小周负责在周四前提交报名名单，小林负责在周五前完成座位布置。',
       '现场摄影授权尚未确认，活动照片暂不对外发布。',
     ].join('\n'),
-    due: blank63(c, now).due,
+    due: blankSchedulePlan(c, now).due,
     steps: planSteps63(c, {
       facts: ['核对活动信息', '提取时间、场地、预约名额与换书规则，注明行号。'],
       actions: ['梳理筹备分工', '保留负责人、各项准备事项和期限。'],
@@ -200,9 +200,9 @@ export function example63(c: Company, now = Date.now()): Plan {
   }
 }
 
-export function seed63(c: Company, seed: Seed, now = Date.now()): Plan {
+export function seededSchedulePlan(c: Company, seed: Seed, now = Date.now()): Plan {
   return {
-    due: blank63(c, now).due,
+    due: blankSchedulePlan(c, now).due,
     steps: planSteps63(c, {
       facts: ['核对关键事实', '摘录关键事实、日期和数量，保留原文行号。'],
       actions: ['整理行动清单', '列出待办事项、负责人和时限。'],
@@ -216,7 +216,7 @@ export function seed63(c: Company, seed: Seed, now = Date.now()): Plan {
 }
 
 // Explicit field selection prevents copying approval, version or event data.
-export function draft63(plan: Plan): Plan {
+export function draftSchedulePlan(plan: Plan): Plan {
   const { title, goal, source, due, steps } = plan
   return {
     title,
@@ -227,11 +227,11 @@ export function draft63(plan: Plan): Plan {
   }
 }
 
-export function locked63(p: DeliveryProject) {
+export function scheduleLocked(p: DeliveryProject) {
   return p.events.some((e) => e.type !== 'create' && e.type !== 'plan')
 }
 
-export function withoutStep63(steps: Step[], id: string): Step[] {
+export function withoutScheduleStep(steps: Step[], id: string): Step[] {
   if (!steps.some((step) => step.id === id) || steps.length <= 1)
     throw Error('请至少保留一项任务。')
   return steps
@@ -239,7 +239,7 @@ export function withoutStep63(steps: Step[], id: string): Step[] {
     .map((s) => ({ ...s, deps: s.deps.filter((dep) => dep !== id) }))
 }
 
-export function localTime63(ms: number) {
+export function scheduleLocalTime(ms: number) {
   if (!Number.isFinite(ms)) return ''
   const d = new Date(ms)
   if (!Number.isFinite(d.getTime())) return ''
@@ -252,7 +252,7 @@ export function localTime63(ms: number) {
     two(d.getMinutes())
   )
 }
-export function parseTime63(input: string) {
+export function parseScheduleTime(input: string) {
   const ms = Date.parse(input)
-  return Number.isFinite(ms) && localTime63(ms) === input ? ms : NaN
+  return Number.isFinite(ms) && scheduleLocalTime(ms) === input ? ms : NaN
 }

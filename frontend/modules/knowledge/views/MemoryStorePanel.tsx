@@ -3,18 +3,18 @@ import { ArrowRight, Database, Network, Search } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
 import {
-  available54,
-  index54,
-  key54,
-  pack54,
-  preview54,
-  query54,
-  read54,
-  resolve54,
-  write54,
-  type Hit54,
-  type Memory54,
-  type Evidence54,
+  memoryAvailable,
+  indexMemoryStore,
+  memoryStoreKey,
+  packMemoryHits,
+  previewMemoryDocument,
+  queryMemoryStore,
+  readMemoryStore,
+  resolveMemoryStore,
+  writeMemoryStore,
+  type MemoryHit,
+  type MemoryRecord,
+  type MemoryEvidence,
 } from '../application/memoryStore'
 import type { ModuleProps } from '../../platform/application/workspace'
 
@@ -27,7 +27,7 @@ function parse(s: string) {
   }
 }
 type Mode = 'seed' | 'library'
-const scopeOf = (sources: ReturnType<typeof resolve54>) =>
+const scopeOf = (sources: ReturnType<typeof resolveMemoryStore>) =>
   JSON.stringify(sources.map((s) => [s.id, s.state, s.rows[0]?.name]))
 
 export default function M54Panel(props: ModuleProps) {
@@ -95,7 +95,7 @@ function Memory({
   const parent = mode === 'seed' ? seed?.parentRun : undefined
   function load() {
     try {
-      return { items: incoming || !person ? [] : read54(c, person), error: '' }
+      return { items: incoming || !person ? [] : readMemoryStore(c, person), error: '' }
     } catch (e) {
       return { items: [], error: message(e) }
     }
@@ -104,7 +104,7 @@ function Memory({
   const [goal, ask] = useState(incoming?.goal ?? '')
   const [space, setSpace] = useState('')
   const [queryVector, setVector] = useState('')
-  const [result, setResult] = useState<{ run: string; hits: Hit54[]; scope: string }>()
+  const [result, setResult] = useState<{ run: string; hits: MemoryHit[]; scope: string }>()
   const [selection, select] = useState<string[]>([])
   const [error, warn] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -118,7 +118,7 @@ function Memory({
   useEffect(() => {
     if (incoming) return
     function reload(event: StorageEvent) {
-      if (!event.key || event.key === key54(c, person)) {
+      if (!event.key || event.key === memoryStoreKey(c, person)) {
         update(load())
         clear()
         ask('')
@@ -136,13 +136,13 @@ function Memory({
   }, [store, clock])
 
   let problem = store.error
-  let sources: ReturnType<typeof resolve54> = []
-  let docs: ReturnType<typeof available54> = []
+  let sources: ReturnType<typeof resolveMemoryStore> = []
+  let docs: ReturnType<typeof memoryAvailable> = []
   try {
-    if (incoming) sources = [{ id: 'preview', state: '临时', rows: preview54(incoming) }]
+    if (incoming) sources = [{ id: 'preview', state: '临时', rows: previewMemoryDocument(incoming) }]
     else if (!problem) {
-      docs = available54(c, person)
-      sources = resolve54(c, person, store.items)
+      docs = memoryAvailable(c, person)
+      sources = resolveMemoryStore(c, person, store.items)
     }
   } catch (e) {
     problem = message(e)
@@ -161,15 +161,15 @@ function Memory({
   }, [hits, result])
   function checked(requireScope = false) {
     if (canWrite && !canWrite()) throw Error('公司存档已变化，请先刷新页面。')
-    if (incoming) return preview54(incoming)
-    const fresh = read54(c, person)
+    if (incoming) return previewMemoryDocument(incoming)
+    const fresh = readMemoryStore(c, person)
     if (JSON.stringify(store.items) !== JSON.stringify(fresh)) {
       update({ items: fresh, error: '' })
       clear()
       ask('')
       throw Error('记忆库已有变化，请重试。')
     }
-    const active = resolve54(c, person, fresh)
+    const active = resolveMemoryStore(c, person, fresh)
     if (requireScope && scopeOf(active) !== scope) throw Error('有效来源已变化，请重新召回。')
     return active.flatMap((s) => s.rows)
   }
@@ -181,9 +181,9 @@ function Memory({
       warn(message(e))
     }
   }
-  function persist(next: Memory54[], previous = store.items) {
+  function persist(next: MemoryRecord[], previous = store.items) {
     checked()
-    write54(c, person, previous, next)
+    writeMemoryStore(c, person, previous, next)
     update({ items: next, error: '' })
     clear()
   }
@@ -192,7 +192,7 @@ function Memory({
     act(() => {
       const start = Date.now()
       const run = uid()
-      const hits = query54(
+      const hits = queryMemoryStore(
         checked(),
         question,
         raw.trim() ? { space: space.trim(), values: parse(raw) } : undefined,
@@ -206,7 +206,7 @@ function Memory({
     if (!result || !hits) return
     act(() => {
       const live = checked(true)
-      const text = pack54(live, hits, selection)
+      const text = packMemoryHits(live, hits, selection)
       const selected = hits.filter((h) => selection.includes(h.id))
       const name =
         incoming?.name ??
@@ -231,14 +231,14 @@ function Memory({
   const [model, setModel] = useState('')
   function add() {
     act(() => {
-      const entry = index54(
+      const entry = indexMemoryStore(
         c,
         person,
         source ? { m15: source } : { name: name.trim(), text },
         expires ? new Date(expires).getTime() : 0,
         vectors.trim() ? { space: model.trim(), rows: parse(vectors) } : undefined,
       )
-      const previous = incoming ? read54(c, person) : store.items
+      const previous = incoming ? readMemoryStore(c, person) : store.items
       if (
         previous.some((m) => {
           const s = m.data?.source
@@ -589,7 +589,7 @@ function Memory({
   )
 }
 
-function Edge({ row, search }: { row: Evidence54; search: (s: string) => void }) {
+function Edge({ row, search }: { row: MemoryEvidence; search: (s: string) => void }) {
   const { from, via, to } = row.relation!
   return (
     <div className="m54-edge">

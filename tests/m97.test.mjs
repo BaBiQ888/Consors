@@ -186,12 +186,12 @@ test('M97 A167 · exported Word and Excel reopen for editing with formula-like i
   globalThis.DOMParser = dom.window.DOMParser
   t.after(() => { delete globalThis.DOMParser; dom.window.close() })
   const { officeDraft } = await load('frontend/modules/tools/application/integrations.ts')
-  const { import58 } = await load('frontend/modules/projects/application/desktopActions.ts')
+  const { importDesktopFile } = await load('frontend/modules/projects/application/desktopActions.ts')
   for (const format of ['docx', 'xlsx']) {
     const draft = { title: '合成材料', body: '项目\n复核' }
     const file = officeDraft(draft, format)
     assert.equal(file.name, '合成材料.' + format)
-    assert.equal(import58(file.name, file.bytes).text, draft.body)
+    assert.equal(importDesktopFile(file.name, file.bytes).text, draft.body)
     assert.throws(() => officeDraft({ ...draft, title: '../越界' }, format))
   }
   const sheet = officeDraft({ title: '审核', body: '项目\t=SUM(A1:A3)' }, 'xlsx')

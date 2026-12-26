@@ -5,15 +5,15 @@ import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
 
-const { example55, open55, key55 } = await load('frontend/modules/tools/application/plugins.ts')
-const plugin = JSON.parse(example55)
+const { examplePlugin, openPluginCenter, pluginStoreKey } = await load('frontend/modules/tools/application/plugins.ts')
+const plugin = JSON.parse(examplePlugin)
 const { id } = plugin
 const update = {
   ...plugin,
   version: '2.0.0',
   permissions: ['selection.read', 'result.transfer'],
 }
-const key = key55('studio')
+const key = pluginStoreKey('studio')
 const prior = JSON.stringify({ revision: 'v1', items: [{ plugin, status: 'enabled' }] })
 
 function fixture(initial = null) {
@@ -24,7 +24,7 @@ function fixture(initial = null) {
   }
   return {
     storage,
-    open: (company = 'studio') => open55(company, storage),
+    open: (company = 'studio') => openPluginCenter(company, storage),
     saved: () => JSON.parse(data.get(key)),
   }
 }
@@ -52,16 +52,16 @@ test('M83 旧插件可缩小候选范围，新安装和重新授权默认无人�
   open().change(id, 'enable')
   open().change(id, 'revoke')
   assert.deepEqual(open().entries[0].owners, [])
-  open().inspect(example55).confirm(true)
+  open().inspect(examplePlugin).confirm(true)
   assert.deepEqual(open().entries[0].owners, [])
   open().change(id, 'remove')
-  open().inspect(example55).confirm(true)
+  open().inspect(examplePlugin).confirm(true)
   assert.deepEqual(open().entries[0].owners, [])
 })
 
 test('M83 升级与回退仅保存一版原包，权限差异须确认，旧许可和旧结果立即失效', () => {
   const { open, saved } = fixture()
-  open().inspect(example55).confirm(true)
+  open().inspect(examplePlugin).confirm(true)
   open().setOwners(id, ['lin'], ['lin'])
   const pending = open().authorize(id, '临时测试退货', true)
   const upgrade = open().inspect(JSON.stringify(update))
@@ -70,7 +70,7 @@ test('M83 升级与回退仅保存一版原包，权限差异须确认，旧许�
   assert.throws(() => pending(), /变更/)
   assert.equal(open().entries[0].previous, plugin.version)
   assert.deepEqual(open().entries[0].owners, [])
-  assert.throws(() => open().inspect(example55), /降级/)
+  assert.throws(() => open().inspect(examplePlugin), /降级/)
   const stale = open().rollback(id)
   open().setOwners(id, ['lin'], ['lin'])
   assert.throws(() => stale.confirm(true), /变更/)
@@ -83,7 +83,7 @@ test('M83 升级与回退仅保存一版原包，权限差异须确认，旧许�
   assert.equal(open().entries[0].plugin.version, update.version)
   rollback.plugin.name = '尝试更改预览'
   rollback.confirm(true)
-  assert.equal(open().exportPlugin(id), example55)
+  assert.equal(open().exportPlugin(id), examplePlugin)
   assert.deepEqual(open().entries[0].owners, [])
   assert.throws(() => rollback.confirm(true), /变更/)
   assert.throws(() => open().rollback(id), /没有/)
@@ -216,7 +216,7 @@ test('M83 插件中心依据在职员工设置名单，工作单按人可见，�
   assert.deepEqual(Array.from(w.allowed()), ['lin'])
 
   const refresh = () => w.dispatchEvent(new w.StorageEvent('storage', { key }))
-  const center = () => open55('studio', w.localStorage)
+  const center = () => openPluginCenter('studio', w.localStorage)
   center().inspect(JSON.stringify(update)).confirm(true)
   refresh()
   const rollback = '回退至 v' + plugin.version

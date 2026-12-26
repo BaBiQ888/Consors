@@ -3,11 +3,11 @@ import { trialInput } from '../../../application/pipeline'
 import type { Receipt } from '../../platform/application/duty'
 import type { ModelCall } from '../../platform/application/workspace'
 
-export type Task57 = { name: string; goal: string; reference: string; expected: string[] }
-export type Strategy57 = { kind: 'lead' | 'match' } | { kind: 'model'; owner: string }
+export type EvaluationTask = { name: string; goal: string; reference: string; expected: string[] }
+export type EvaluationStrategy = { kind: 'lead' | 'match' } | { kind: 'model'; owner: string }
 type Draft = { text: string; reference: string; goal: string; expected?: string[] }
 
-export function defaultSuite57(): Task57[] {
+export function defaultEvaluationSuite(): EvaluationTask[] {
   return [
     {
       name: '青禾耳机售后',
@@ -65,7 +65,7 @@ function overlap(goal: string) {
 
 // Suggested assertions are visible and editable before a run. Neither baseline
 // nor the model receives the assertions when producing the answer.
-export function suggest57(reference: string, goal: string) {
+export function suggestEvaluationTask(reference: string, goal: string) {
   const source = clauses(reference)
   const relevance = overlap(goal)
   const relevant = source.filter((line) => relevance(line) > 0)
@@ -88,7 +88,7 @@ export const issueLabels = {
   invalid: '请补充原文，并检查预期是否来自原文',
 }
 type Issue = { kind: keyof typeof issueLabels; detail: string }
-export type Grade57 = {
+export type EvaluationGrade = {
   pass: boolean
   score: number
   issues: Issue[]
@@ -114,11 +114,11 @@ function containsFact(sentences: string[], fact: string) {
   })
 }
 
-export function grade57({ text, reference, goal, expected }: Draft): Grade57 {
+export function gradeEvaluation({ text, reference, goal, expected }: Draft): EvaluationGrade {
   const source = clauses(reference).map(clean)
   const supplied = unique((expected ?? []).map((s) => s.trim()).filter(Boolean))
-  const facts = supplied.length ? supplied : suggest57(reference, goal)
-  if (facts.length > limits57.expected)
+  const facts = supplied.length ? supplied : suggestEvaluationTask(reference, goal)
+  if (facts.length > evaluationLimits.expected)
     return {
       pass: false,
       score: 0,
@@ -162,7 +162,7 @@ export function grade57({ text, reference, goal, expected }: Draft): Grade57 {
   }
 }
 
-function local(task: Task57, strategy: 'lead' | 'match') {
+function local(task: EvaluationTask, strategy: 'lead' | 'match') {
   const lines = clauses(task.reference)
   if (strategy === 'lead') return lines.slice(0, 2).join('\n')
   const score = overlap(task.goal)
@@ -175,33 +175,33 @@ function local(task: Task57, strategy: 'lead' | 'match') {
   return (chosen.length ? chosen.map((row) => row.line) : lines.slice(0, 1)).join('\n')
 }
 
-export const faults57 = {
+export const evaluationFaults = {
   denied: '授权失效或员工权限发生变化，本批次已停止。',
   budget: '模型调用超过可用额度，请核对预算。',
   empty: '模型未返回可用正文。',
   model: '模型执行失败，请核对服务与回执。后续任务未发送。',
   stopped: '评测已停止。已发出的请求请核对回执。',
 }
-export type Row57 = {
+export type EvaluationRow = {
   index: number
   side: 0 | 1
-  strategy: Strategy57
+  strategy: EvaluationStrategy
   ms: number
   text: string
-  grade?: Grade57
-  fault?: keyof typeof faults57
+  grade?: EvaluationGrade
+  fault?: keyof typeof evaluationFaults
   sent: boolean
 }
-export type Result57 = {
+export type EvaluationResult = {
   run: string
   status: 'done' | 'stopped' | 'failed' | 'blocked'
-  rows: Row57[]
+  rows: EvaluationRow[]
   total: number
   ms: number
 }
 type Options = {
   approved: boolean
-  strategies?: [Strategy57, Strategy57]
+  strategies?: [EvaluationStrategy, EvaluationStrategy]
   model?: ModelCall
   signal?: AbortSignal
   maxCalls?: number
@@ -210,28 +210,28 @@ type Options = {
   progress?: (completed: number, total: number) => void
 }
 
-export const limits57 = { cases: 10, reference: 30000, goal: 1000, expected: 30 }
-export function validate57(tasks: Task57[]) {
-  if (!tasks.length || tasks.length > limits57.cases) return '每批可运行 1 至 10 个任务。'
+export const evaluationLimits = { cases: 10, reference: 30000, goal: 1000, expected: 30 }
+export function validateEvaluation(tasks: EvaluationTask[]) {
+  if (!tasks.length || tasks.length > evaluationLimits.cases) return '每批可运行 1 至 10 个任务。'
   for (const [i, task] of tasks.entries()) {
     const prefix = '任务 ' + (i + 1) + ' · '
     if (
       !task.name.trim() ||
       task.name.length > 100 ||
       !task.goal.trim() ||
-      task.goal.length > limits57.goal
+      task.goal.length > evaluationLimits.goal
     )
       return prefix + '请填写任务名和目标，最多 100 字和 1000 字。'
     if (
       !task.reference.trim() ||
-      task.reference.length > limits57.reference ||
+      task.reference.length > evaluationLimits.reference ||
       /[\0\uFFFD]/u.test(task.reference)
     )
       return prefix + '请提供 1 至 30000 字的有效原文。'
     const lines = clauses(task.reference).map(clean)
     if (
       !task.expected.length ||
-      task.expected.length > limits57.expected ||
+      task.expected.length > evaluationLimits.expected ||
       task.expected.some((f) => !containsFact(lines, f))
     )
       return prefix + '预期需来自原文，每行一句，共 1 至 30 条。'
@@ -239,13 +239,13 @@ export function validate57(tasks: Task57[]) {
   return ''
 }
 
-export async function compare57(tasks: Task57[], options: Options): Promise<Result57> {
+export async function compareEvaluation(tasks: EvaluationTask[], options: Options): Promise<EvaluationResult> {
   const { approved, signal, model, maxCalls, allowed, progress, budget } = options
   if (approved !== true) throw Error('请授权本次评测。')
-  const invalid = validate57(tasks)
+  const invalid = validateEvaluation(tasks)
   if (invalid) throw Error(invalid)
   const cases = tasks.map((t) => ({ ...t, expected: [...t.expected] }))
-  const strategies: Strategy57[] = (
+  const strategies: EvaluationStrategy[] = (
     options.strategies ?? [{ kind: 'lead' }, { kind: 'match' }]
   ).map((s) => ({ ...s }))
   const remote = strategies.filter((s) => s.kind === 'model')
@@ -259,15 +259,15 @@ export async function compare57(tasks: Task57[], options: Options): Promise<Resu
     throw Error('请选择两个不同的策略或员工。')
   if (calls && (!model || !allowed || remote.some((s) => !s.owner.trim())))
     throw Error('缺少有效的模型权限。')
-  if (calls && (!Number.isSafeInteger(maxCalls) || calls > maxCalls!)) throw Error(faults57.budget)
+  if (calls && (!Number.isSafeInteger(maxCalls) || calls > maxCalls!)) throw Error(evaluationFaults.budget)
   const start = performance.now()
-  const result: Result57 = { run: uid(), status: 'done', rows: [], total: cases.length * 2, ms: 0 }
+  const result: EvaluationResult = { run: uid(), status: 'done', rows: [], total: cases.length * 2, ms: 0 }
   outer: for (const [index, task] of cases.entries()) {
     for (const [side, strategy] of strategies.entries()) {
       // Yield between tasks so a stop also works for offline runs.
       await new Promise((resolve) => setTimeout(resolve, 0))
       const before = performance.now()
-      const row: Row57 = { index, side: side as 0 | 1, strategy, text: '', sent: false, ms: 0 }
+      const row: EvaluationRow = { index, side: side as 0 | 1, strategy, text: '', sent: false, ms: 0 }
       try {
         if (signal?.aborted) row.fault = 'stopped'
         else if (allowed && allowed() !== true) row.fault = 'denied'
@@ -290,7 +290,7 @@ export async function compare57(tasks: Task57[], options: Options): Promise<Resu
           else if (!reply?.trim()) row.fault = 'empty'
           else row.text = reply
         } else row.text = local(task, strategy.kind)
-        if (!row.fault) row.grade = grade57({ ...task, text: row.text })
+        if (!row.fault) row.grade = gradeEvaluation({ ...task, text: row.text })
       } catch (error) {
         row.fault = signal?.aborted
           ? 'stopped'
@@ -318,7 +318,7 @@ export async function compare57(tasks: Task57[], options: Options): Promise<Resu
 
 const amount = (v: unknown) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null
-export function summarize57(result: Result57, side: 0 | 1, jobs: Receipt[] = []) {
+export function summarizeEvaluation(result: EvaluationResult, side: 0 | 1, jobs: Receipt[] = []) {
   const rows = result.rows.filter((row) => row.side === side)
   const sent = rows.filter((row) => row.sent)
   const passed = rows.filter((row) => row.grade?.pass).length
@@ -356,7 +356,7 @@ export function summarize57(result: Result57, side: 0 | 1, jobs: Receipt[] = [])
 }
 
 // Allow-listed metadata only. No titles, prompts, names, IDs, issue details or outputs.
-function publicGrade(grade?: Grade57) {
+function publicGrade(grade?: EvaluationGrade) {
   return (
     grade && {
       pass: grade.pass,
@@ -367,7 +367,7 @@ function publicGrade(grade?: Grade57) {
     }
   )
 }
-export function export57(result: Result57 | Grade57, jobs: Receipt[] = []) {
+export function exportEvaluation(result: EvaluationResult | EvaluationGrade, jobs: Receipt[] = []) {
   if ('pass' in result) return { version: 1, grade: publicGrade(result) }
   return {
     version: 1,
@@ -375,7 +375,7 @@ export function export57(result: Result57 | Grade57, jobs: Receipt[] = []) {
     total: result.total,
     ms: result.ms,
     currency: 'micro-USD',
-    strategies: ([0, 1] as const).map((side) => ({ side, ...summarize57(result, side, jobs) })),
+    strategies: ([0, 1] as const).map((side) => ({ side, ...summarizeEvaluation(result, side, jobs) })),
     rows: result.rows.map((row) => ({
       task: row.index + 1,
       side: row.side,

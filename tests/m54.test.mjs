@@ -13,18 +13,18 @@ function setup() {
   const store = { getItem: (key) => values.get(key) ?? null, setItem: (k, v) => values.set(k, v) }
   return { c, person: c.staff[0].id, peer: c.staff[1].id, store }
 }
-const rows = (...args) => m.resolve54(...args).flatMap((s) => s.rows)
+const rows = (...args) => m.resolveMemoryStore(...args).flatMap((s) => s.rows)
 
 test('M54 offline CLI preserves exact source order, ignores distractors and is deterministic', () => {
-  const sample = m.recall54(trialInput)
+  const sample = m.recallFromMemoryStore(trialInput)
   assert.deepEqual(sample.hits.map((h) => h.line).sort(), [2, 4, 6])
   assert.equal(
     sample.text,
     '青禾耳机支持签收后 7 天内无理由退货。\n退款在 3 个工作日内原路退回。\n刻字定制不支持无理由退货。',
   )
-  assert.deepEqual(m.recall54(trialInput), sample)
-  assert.equal(m.recall54({ ...trialInput, goal: '火星探险' }).text, '')
-  const res = m.recall54({ name: 'a', text: '前言\r\n\r\n  质保两年。 🧭 ', goal: '保修' })
+  assert.deepEqual(m.recallFromMemoryStore(trialInput), sample)
+  assert.equal(m.recallFromMemoryStore({ ...trialInput, goal: '火星探险' }).text, '')
+  const res = m.recallFromMemoryStore({ name: 'a', text: '前言\r\n\r\n  质保两年。 🧭 ', goal: '保修' })
   assert.equal(res.text, '  质保两年。 🧭 ')
   assert.equal(res.hits[0].line, 3)
 })
@@ -32,27 +32,27 @@ test('M54 offline CLI preserves exact source order, ignores distractors and is d
 test('M54 persisted personal memory joins evidence across tasks, with company and reader isolation', () => {
   const { c, person, peer, store } = setup()
   const initial = model.backup(c)
-  const first = m.index54(c, person, { name: '项目', text: '海风计划 | 负责人 | 周宁' })
-  const second = m.index54(c, person, { name: '组织', text: '周宁属于运营组。\n无关内容。' })
-  m.write54(c, person, [], [first, second], store)
-  const read = m.read54(c, person, store)
+  const first = m.indexMemoryStore(c, person, { name: '项目', text: '海风计划 | 负责人 | 周宁' })
+  const second = m.indexMemoryStore(c, person, { name: '组织', text: '周宁属于运营组。\n无关内容。' })
+  m.writeMemoryStore(c, person, [], [first, second], store)
+  const read = m.readMemoryStore(c, person, store)
   assert.equal(model.backup(c), initial)
   const active = rows(c, person, read)
-  const hits = m.query54(active, '海风计划')
+  const hits = m.queryMemoryStore(active, '海风计划')
   assert.deepEqual(
     hits.map((h) => h.text),
     ['海风计划 | 负责人 | 周宁', '周宁属于运营组。'],
   )
   assert.match(hits[1].reason, /海风计划 → 周宁.*项目 第 1 行/)
-  assert.equal(m.pack54(active, hits, [hits[1].id]), '周宁属于运营组。')
-  assert.throws(() => m.pack54(active, hits, [active[2].id]), /重新召回/)
+  assert.equal(m.packMemoryHits(active, hits, [hits[1].id]), '周宁属于运营组。')
+  assert.throws(() => m.packMemoryHits(active, hits, [active[2].id]), /重新召回/)
   assert.deepEqual(rows(c, peer, read), [])
-  assert.deepEqual(m.read54(c, peer, store), [])
+  assert.deepEqual(m.readMemoryStore(c, peer, store), [])
   assert.deepEqual(rows({ ...c, id: 'another' }, person, read), [])
-  assert.equal(m.query54(rows(c, person, [second]), '海风计划').length, 0)
-  assert.throws(() => m.write54(c, person, [], [], store), /更新/)
-  m.write54(c, person, read, [{ ...first, data: null }], store)
-  assert.doesNotMatch(store.getItem(m.key54(c, person)), /海风|周宁|sparse/)
+  assert.equal(m.queryMemoryStore(rows(c, person, [second]), '海风计划').length, 0)
+  assert.throws(() => m.writeMemoryStore(c, person, [], [], store), /更新/)
+  m.writeMemoryStore(c, person, read, [{ ...first, data: null }], store)
+  assert.doesNotMatch(store.getItem(m.memoryStoreKey(c, person)), /海风|周宁|sparse/)
 })
 
 test('M54 linked M15 data is resolved before ranking, invalidated by revocation, expiry or staff changes', () => {
@@ -63,17 +63,17 @@ test('M54 linked M15 data is resolved before ranking, invalidated by revocation,
     origin: '手写笔记',
     audience: { kind: 'employee', id: person },
   })
-  assert.throws(() => m.index54(c, peer, { m15: id }), /读取范围/)
+  assert.throws(() => m.indexMemoryStore(c, peer, { m15: id }), /读取范围/)
   const expires = Date.now() + 60000
-  const linked = [m.index54(c, person, { m15: id }, expires)]
-  m.write54(c, person, [], linked, store)
-  assert.doesNotMatch(store.getItem(m.key54(c, person)), /秋季|内部手册|杜娟/)
-  const hits = m.query54(rows(c, person, linked), '秋季工作坊')
+  const linked = [m.indexMemoryStore(c, person, { m15: id }, expires)]
+  m.writeMemoryStore(c, person, [], linked, store)
+  assert.doesNotMatch(store.getItem(m.memoryStoreKey(c, person)), /秋季|内部手册|杜娟/)
+  const hits = m.queryMemoryStore(rows(c, person, linked), '秋季工作坊')
   assert.equal(hits[0].relation.to, '杜娟')
   assert.deepEqual(rows(c, person, linked, expires), [])
   kb.reviseAccess(c, id, { kind: 'employee', id: peer })
   assert.deepEqual(rows(c, person, linked), [])
-  assert.throws(() => m.pack54(rows(c, person, linked), hits, [hits[0].id]), /重新召回/)
+  assert.throws(() => m.packMemoryHits(rows(c, person, linked), hits, [hits[0].id]), /重新召回/)
   kb.reviseAccess(c, id, { kind: 'company' })
   kb.updateText(c, c.m15.docs[0], '春季工作坊 | 对接 | 杜娟')
   assert.deepEqual(rows(c, person, linked), [])
@@ -88,22 +88,22 @@ test('M54 linked M15 data is resolved before ranking, invalidated by revocation,
 test('M54 optional imported embeddings rank without lexical overlap, validate widths, model and values', () => {
   const { c, person, store } = setup()
   const doc = { name: '备忘', text: '北方\n\n南方' }
-  const data = m.index54(c, person, doc, 0, {
+  const data = m.indexMemoryStore(c, person, doc, 0, {
     space: 'geo-v1',
     rows: [
       [1, 0],
       [0.3, 0.7],
     ],
   })
-  m.write54(c, person, [], [data], store)
-  const active = rows(c, person, m.read54(c, person, store))
-  const hits = m.query54(active, 'summer', { space: 'geo-v1', values: [0, 1] })
+  m.writeMemoryStore(c, person, [], [data], store)
+  const active = rows(c, person, m.readMemoryStore(c, person, store))
+  const hits = m.queryMemoryStore(active, 'summer', { space: 'geo-v1', values: [0, 1] })
   assert.equal(hits.length, 1)
   assert.equal(hits[0].line, 3)
   assert.equal(hits[0].reason, '导入向量')
   assert.ok(Math.abs(hits[0].score - 0.7 / Math.hypot(0.3, 0.7)) < 1e-8)
-  assert.throws(() => m.query54(active, 'summer', { space: 'other', values: [0, 1] }), /同空间/)
-  assert.throws(() => m.query54(active, 'summer', { space: 'geo-v1', values: [0, 1, 0] }), /同维度/)
+  assert.throws(() => m.queryMemoryStore(active, 'summer', { space: 'other', values: [0, 1] }), /同空间/)
+  assert.throws(() => m.queryMemoryStore(active, 'summer', { space: 'geo-v1', values: [0, 1, 0] }), /同维度/)
   for (const invalid of [
     [],
     [
@@ -119,16 +119,16 @@ test('M54 optional imported embeddings rank without lexical overlap, validate wi
       [1, Infinity],
     ],
   ])
-    assert.throws(() => m.index54(c, person, doc, 0, { space: 'm', rows: invalid }), /非零向量/)
-  assert.throws(() => m.index54(c, person, doc, Date.now() - 1), /有效期/)
+    assert.throws(() => m.indexMemoryStore(c, person, doc, 0, { space: 'm', rows: invalid }), /非零向量/)
+  assert.throws(() => m.indexMemoryStore(c, person, doc, Date.now() - 1), /有效期/)
 })
 
 test('M54 malformed or full storage reports failures without overwriting existing values', () => {
   const { c, person, store } = setup()
-  const key = m.key54(c, person)
+  const key = m.memoryStoreKey(c, person)
   assert.throws(
     () =>
-      m.write54(c, person, [], [], {
+      m.writeMemoryStore(c, person, [], [], {
         ...store,
         setItem: () => {
           throw Error('full')
@@ -137,8 +137,8 @@ test('M54 malformed or full storage reports failures without overwriting existin
     /未保存/,
   )
   store.setItem(key, '{invalid')
-  assert.throws(() => m.read54(c, person, store), /停止写入/)
-  assert.throws(() => m.write54(c, person, [], [], store), /停止写入/)
+  assert.throws(() => m.readMemoryStore(c, person, store), /停止写入/)
+  assert.throws(() => m.writeMemoryStore(c, person, [], [], store), /停止写入/)
   assert.equal(store.getItem(key), '{invalid')
 })
 
@@ -205,7 +205,7 @@ test('M54 staged inputs remain temporary, allow selection and transfer only inte
   assert.equal(all('.m54-hit input:checked').length, 3)
   await click('转交上下文引擎')
   assert.equal(w.out[0], 53)
-  assert.equal(w.out[2], m.recall54(trialInput).text)
+  assert.equal(w.out[2], m.recallFromMemoryStore(trialInput).text)
   assert.ok(w.out[5])
   await click(all('.m54-hit input')[0])
   await click('转交上下文引擎')

@@ -12,7 +12,7 @@ import {
   type Version,
 } from '../../../../shared/domain/projects/deliveryProject'
 
-export const phases65: Record<Phase, string> = {
+export const approvalPhases: Record<Phase, string> = {
   pending: '待执行',
   review: '待审批',
   approved: '已批准',
@@ -23,7 +23,7 @@ export const phases65: Record<Phase, string> = {
 }
 
 // Empty source lines count, just as in M64. A marker is a pointer, not a factual check.
-export function evidence65(source: string, body: string) {
+export function approvalEvidence(source: string, body: string) {
   const lines = source.split(/\r\n?|\n/)
   const cited = new Set<number>(),
     missing = new Set<string>()
@@ -37,7 +37,7 @@ export function evidence65(source: string, body: string) {
 
 // Check the exact upstream versions this draft consumed, including transitive
 // dependencies. A newly approved upstream result cannot ratify an older draft.
-export function blockers65(p: DeliveryProject, step: Step, v: Version) {
+export function approvalBlockers(p: DeliveryProject, step: Step, v: Version) {
   const blockers = new Set<string>()
   const seen = new Set<string>()
   function inspect(target: Step, version: Version) {
@@ -56,14 +56,14 @@ export function blockers65(p: DeliveryProject, step: Step, v: Version) {
   return [...blockers]
 }
 
-export function next65(p: DeliveryProject) {
+export function nextApproval(p: DeliveryProject) {
   return p.steps.find((step) => {
     const v = latest(p, step.id)
-    return p.states[step.id].phase === 'review' && v && !blockers65(p, step, v).length
+    return p.states[step.id].phase === 'review' && v && !approvalBlockers(p, step, v).length
   })
 }
 
-export function impact65(p: DeliveryProject, id: string) {
+export function approvalImpact(p: DeliveryProject, id: string) {
   const linked = new Set(descendants(p, id))
   return p.steps.filter(
     (s) => linked.has(s.id) && ['approved', 'review', 'returned'].includes(p.states[s.id].phase),
@@ -86,7 +86,7 @@ function target65(
   return { step, v, state: p.states[id] }
 }
 
-export function approve65(
+export function approveStep(
   p: DeliveryProject,
   id: string,
   version: number,
@@ -94,14 +94,14 @@ export function approve65(
   at = Date.now(),
 ) {
   const { step, v, state } = target65(p, id, version, confirmed, ['review'])
-  if (blockers65(p, step, v).length) throw Error('请先批准当前依赖版本，并重新执行过期的任务。')
-  if (evidence65(p.source, v.body).missing.length) throw Error('存在无法定位的原文引用，请先修订。')
+  if (approvalBlockers(p, step, v).length) throw Error('请先批准当前依赖版本，并重新执行过期的任务。')
+  if (approvalEvidence(p.source, v.body).missing.length) throw Error('存在无法定位的原文引用，请先修订。')
   record(p, { type: 'approve', step: id, version, at })
   state.phase = 'approved'
   state.note = ''
 }
 
-export function return65(
+export function returnStep(
   p: DeliveryProject,
   id: string,
   version: number,
@@ -124,7 +124,7 @@ export function return65(
   invalidate(p, id, at)
 }
 
-export function revise65(
+export function reviseStep(
   p: DeliveryProject,
   id: string,
   version: number,

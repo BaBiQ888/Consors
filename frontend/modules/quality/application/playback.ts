@@ -6,7 +6,7 @@ import {
   type ProjectEvent,
 } from '../../../../shared/domain/projects/deliveryProject'
 
-export const events67: Record<EventType, string> = {
+export const playbackEvents: Record<EventType, string> = {
   create: '建立项目',
   plan: '调整排期',
   start: '开始执行',
@@ -21,7 +21,7 @@ export const events67: Record<EventType, string> = {
 }
 
 type ReplayPhase = Phase | 'running'
-export const phases67: Record<ReplayPhase, string> = {
+export const playbackPhases: Record<ReplayPhase, string> = {
   pending: '待执行',
   running: '执行中',
   review: '待审批',
@@ -61,7 +61,7 @@ function versionOf(event: ProjectEvent) {
 
 // Positions are one-based inclusive event counts. Never infer a past status from
 // the latest task state. Even identical timestamps may straddle a decision.
-export function replay67(project: DeliveryProject, position = project.events.length) {
+export function replayProject(project: DeliveryProject, position = project.events.length) {
   const total = project.events.length
   const step =
     total && Number.isFinite(position) ? Math.min(total, Math.max(1, Math.trunc(position))) : total
@@ -132,7 +132,7 @@ export function replay67(project: DeliveryProject, position = project.events.len
 
 // invalidate() appends one contiguous batch. Link only when the originating
 // action, timestamp and dependency graph agree, including indirect dependents.
-export function cause67(p: DeliveryProject, position: number) {
+export function playbackCause(p: DeliveryProject, position: number) {
   const event = p.events[position - 1]
   if (event?.type !== 'invalidate' || !event.step) return
   let i = position - 2
@@ -149,7 +149,7 @@ export function cause67(p: DeliveryProject, position: number) {
     return { step: i + 1, title: source.title }
 }
 
-export function duration67(ms: number | null) {
+export function playbackDuration(ms: number | null) {
   if (ms == null) return '—'
   if (ms < 1000) return ms + ' 毫秒'
   if (ms < 60000) return Math.floor(ms / 100) / 10 + ' 秒'
@@ -162,8 +162,8 @@ export function duration67(ms: number | null) {
 
 // Only deterministic ordinal references, fixed enums and aggregates cross the
 // export boundary. Never copy an event, a task or untrusted notes into the file.
-export function report67(project: DeliveryProject): string {
-  const { summary, rows } = replay67(project)
+export function playbackReport(project: DeliveryProject): string {
+  const { summary, rows } = replayProject(project)
   const workers = new Map<string, number>()
   const numbers = new Map<string, number>()
   const tasks = project.steps.map(({ id, owner }, i) => {
@@ -177,7 +177,7 @@ export function report67(project: DeliveryProject): string {
     }
   })
   const events = project.events.map((event, i) => {
-    if (!Object.hasOwn(events67, event.type)) throw Error('存在无法识别的项目事件。')
+    if (!Object.hasOwn(playbackEvents, event.type)) throw Error('存在无法识别的项目事件。')
     return {
       number: i + 1,
       type: event.type,

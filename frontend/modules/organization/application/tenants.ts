@@ -1,14 +1,14 @@
 import type { OrganizationRole } from '../../../../shared/contracts/organization'
 
-export const roles59: Readonly<Record<OrganizationRole, string>> = {
+export const tenantRoles: Readonly<Record<OrganizationRole, string>> = {
   owner: '创建者',
   admin: '组织管理员',
   operator: '调度员',
   finance: '财务',
   viewer: '只读成员',
 }
-export type Role59 = OrganizationRole
-export const actions59 = {
+export type TenantRole = OrganizationRole
+export const tenantActions = {
   create: '创建组织',
   invite: '发送邀请',
   cancel: '撤销邀请',
@@ -30,51 +30,51 @@ export const actions59 = {
   'billing.sync': '同步账单',
   'billing.portal': '打开计费门户',
 }
-export const permissions59 = { read: '查看', dispatch: '派工', manage: '管理', bill: '计费' }
-type Permission = keyof typeof permissions59
+export const tenantPermissions = { read: '查看', dispatch: '派工', manage: '管理', bill: '计费' }
+type Permission = keyof typeof tenantPermissions
 // Presentation-only. Buttons on the live page use grants from the service.
-export const matrix59: Record<Role59, Permission[]> = {
+export const tenantMatrix: Record<TenantRole, Permission[]> = {
   owner: ['read', 'dispatch', 'manage', 'bill'],
   admin: ['read', 'dispatch', 'manage'],
   operator: ['read', 'dispatch'],
   finance: ['read', 'bill'],
   viewer: ['read'],
 }
-export type Summary59 = {
+export type TenantSummary = {
   id: string
   name: string
-  role: Role59
+  role: TenantRole
   version: number
   permissions: Permission[]
 }
-type Invitation = { id: string; role: Role59; expires: number }
-export type Inbox59 = {
-  tenants: Summary59[]
+type Invitation = { id: string; role: TenantRole; expires: number }
+export type TenantInbox = {
+  tenants: TenantSummary[]
   invitations: (Invitation & { name: string; inviter: string })[]
 }
 type Department = { id: string; name: string; parent: string | null }
-export type Member59 = { username: string; role: Role59; department: string | null; joined: number }
-type Audit59 = {
+export type TenantMember = { username: string; role: TenantRole; department: string | null; joined: number }
+type TenantAudit = {
   seq: number
   at: number
   actor: string
   subject: string | null
-  action: keyof typeof actions59
-  beforeRole: Role59 | null
-  afterRole: Role59 | null
+  action: keyof typeof tenantActions
+  beforeRole: TenantRole | null
+  afterRole: TenantRole | null
 }
-export type Tenant59 = Summary59 & {
-  members: Member59[]
+export type TenantDetail = TenantSummary & {
+  members: TenantMember[]
   departments: Department[]
   pending: (Invitation & { username: string; department: string | null })[]
-  events: Audit59[]
+  events: TenantAudit[]
 }
-export function allowedRoles59(role: Role59): Role59[] {
+export function allowedTenantRoles(role: TenantRole): TenantRole[] {
   if (role === 'owner') return ['viewer', 'operator', 'finance', 'admin']
   if (role === 'admin') return ['viewer', 'operator']
   return []
 }
-export function units59(departments: Department[], omit?: string) {
+export function tenantUnits(departments: Department[], omit?: string) {
   const rows: (Department & { depth: number; path: string })[] = []
   function visit(id: string | null, depth: number, prefix: string) {
     for (const d of departments) {
@@ -87,7 +87,7 @@ export function units59(departments: Department[], omit?: string) {
   visit(null, 0, '')
   return rows
 }
-export function report59(events: Audit59[]) {
+export function tenantReport(events: TenantAudit[]) {
   const aliases = new Map<string, string>()
   function alias(user: string) {
     if (!aliases.has(user)) aliases.set(user, '账号 ' + (aliases.size + 1))

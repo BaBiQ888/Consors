@@ -2,7 +2,7 @@ import { isEntry } from './is-entry.mjs'
 // Portable worker. Accept only a station origin; credentials stay out of argv.
 // This process never evaluates the document, opens its paths, or follows links.
 import { setTimeout as sleep } from 'node:timers/promises'
-import { execute60, leaseMs60 } from '../backend/dist/modules/organization/application/workers.js'
+import { executeDispatch, dispatchLeaseMs } from '../backend/dist/modules/organization/application/workers.js'
 
 export function workerEndpoint(origin) {
   let parsed
@@ -62,9 +62,9 @@ export async function serve60({
     // deliberately have small bounds; extend again before publishing if needed.
     await beat()
     const started = Date.now()
-    const text = execute60(task)
+    const text = executeDispatch(task)
     signal?.throwIfAborted()
-    if (Date.now() - started > leaseMs60 / 3) await beat()
+    if (Date.now() - started > dispatchLeaseMs / 3) await beat()
     const answer = await post({ op: 'complete', ...identity, text })
     if (answer.ok !== true) throw Error('未确认交付。')
     log(answer.duplicate ? '站点确认此前已经交付。' : '已完成 1 个任务。')

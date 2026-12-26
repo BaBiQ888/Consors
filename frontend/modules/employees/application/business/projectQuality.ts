@@ -3,7 +3,7 @@ import { profileOf, validateAccess } from '../../../../../shared/domain/employee
 import { available } from '../../../../../shared/domain/employees/plan'
 import { remaining } from '../../../platform/application/duty'
 import { previewReview, reviewCandidates, runReview, verifiedDelivery } from '../../../quality/application/review'
-import { compare57, export57, grade57, suggest57, validate57, type Task57, type Strategy57 } from '../../../quality/application/evaluation'
+import { compareEvaluation, exportEvaluation, gradeEvaluation, suggestEvaluationTask, validateEvaluation, type EvaluationTask, type EvaluationStrategy } from '../../../quality/application/evaluation'
 import { trace } from '../../../quality/application/trace'
 import { byName } from '../companyTools'
 import { gateway } from '../pi'
@@ -76,22 +76,22 @@ const quality: BusinessModule = {
   },
 }
 function parseTasks(input: string) {
-  const tasks: Task57[] = list(json(input)).map(t => {
+  const tasks: EvaluationTask[] = list(json(input)).map(t => {
     object(t, 'name goal reference expected')
     const goal = text(t.goal)
     const reference = text(t.reference)
     return { name: text(t.name), goal, reference,
-      expected: t.expected === undefined ? suggest57(reference, goal) : list(t.expected).map(text) }
+      expected: t.expected === undefined ? suggestEvaluationTask(reference, goal) : list(t.expected).map(text) }
   })
-  const issue = validate57(tasks)
+  const issue = validateEvaluation(tasks)
   if (issue) throw Error(issue)
   return tasks
 }
 const evaluation: BusinessModule = {
   id: 57, name: 'Agent 评测', scope: '按原句评分 grade，需目标 goal、原文 reference、待评稿 body，必保留原句填 expected。compare 比较检索或摘录策略，需 left、right 和 tasks，先查目录核对格式', actions: {
     grade: action('按原文逐句评分。' + sources + 'expected 可填每行一条预期，download=yes 导出脱敏报告。', 'goal reference? referenceFile? body? file? expected? download?', async (ctx, a) => {
-      const grade = grade57({ ...await readPair(ctx, a), expected: a.expected?.split('\n') })
-      const report = export57(grade)
+      const grade = gradeEvaluation({ ...await readPair(ctx, a), expected: a.expected?.split('\n') })
+      const report = exportEvaluation(grade)
       return flag(a.download) ? saveText('consors-evaluation.json', JSON.stringify(report, null, 2),
         ['脱敏评测报告 · ' + grade.score + ' 分'], report) : { observation: a.file || a.referenceFile ? report : grade }
     }),
@@ -100,19 +100,19 @@ const evaluation: BusinessModule = {
         const file = flag(a.download)
         const tasks = parseTasks(a.tasks)
         const models = new Map<string, ReturnType<typeof permissions>>()
-        function strategy(name: string): Strategy57 {
+        function strategy(name: string): EvaluationStrategy {
           if (name === 'match' || name === 'lead') return { kind: name }
           const route = permissions(c, name)
           models.set(name, route)
           return { kind: 'model', owner: route.id }
         }
         if (a.left === a.right) throw Error('请指定两种不同策略。')
-        const strategies: [Strategy57, Strategy57] = [strategy(a.left), strategy(a.right)]
+        const strategies: [EvaluationStrategy, EvaluationStrategy] = [strategy(a.left), strategy(a.right)]
         const calls = tasks.length * models.size
         if (!calls) {
-          const result = await compare57(tasks, { approved: true, strategies, signal })
+          const result = await compareEvaluation(tasks, { approved: true, strategies, signal })
           signal.throwIfAborted()
-          const report = export57(result)
+          const report = exportEvaluation(result)
           return file ? saveText('consors-evaluation.json', JSON.stringify(report, null, 2), ['本机双策略脱敏报告'], report)
             : { observation: report }
         }
@@ -126,12 +126,12 @@ const evaluation: BusinessModule = {
             ...(file ? ['下载脱敏评测报告'] : [])],
           execute: async active => {
             const start = Date.now()
-            const result = await compare57(tasks, { approved: true, strategies, allowed, signal: active, model: ports.decide,
+            const result = await compareEvaluation(tasks, { approved: true, strategies, allowed, signal: active, model: ports.decide,
               maxCalls: calls, budget: () => remaining(ports.read()) })
             trace(c.id, { module: 57, run: result.run, step: '策略评测', status: result.status, start, end: Date.now() })
             active.throwIfAborted()
             if (!allowed()) throw Error('请核对最新授权和调用回执。')
-            const report = export57(result, ports.read().duty?.ledger?.jobs)
+            const report = exportEvaluation(result, ports.read().duty?.ledger?.jobs)
             const summary = JSON.stringify(report)
             if (!file || result.status !== 'done') return summary
             return download('consors-evaluation.json', JSON.stringify(report, null, 2)) + ' · ' + summary

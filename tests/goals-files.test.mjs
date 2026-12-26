@@ -8,7 +8,7 @@ import { createWorkspace } from '../backend/dist/modules/tools/workspace.js'
 import { load } from './load.mjs'
 import { projectDialog } from './goals-projects-fixture.mjs'
 
-const { prepare58 } = await load('frontend/modules/projects/application/desktopActions.ts')
+const { prepareDesktopFile } = await load('frontend/modules/projects/application/desktopActions.ts')
 const { api } = await load('shared/contracts/api.ts')
 
 // Use the ordinary page transport and real service implementations. No listening
@@ -17,7 +17,7 @@ async function services(t, company, sandbox) {
   const directory = await mkdtemp(join(tmpdir(), 'consors-goals-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const launches = []
-  const desktop = createDesktop({ directory, prepare: prepare58, openApp: async input => launches.push(input) })
+  const desktop = createDesktop({ directory, prepare: prepareDesktopFile, openApp: async input => launches.push(input) })
   const workspace = createWorkspace({ directory })
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     const payload = JSON.parse(init.body)

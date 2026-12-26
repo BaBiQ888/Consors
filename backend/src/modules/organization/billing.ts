@@ -14,13 +14,13 @@ export interface BillingOptions {
   transport?: Transport
   authorize?: AuthorizeBilling
 }
-export function open61(db: Database, clock = Date.now, options: BillingOptions = {}) {
+export function openBillingService(db: Database, clock = Date.now, options: BillingOptions = {}) {
   const provider = openStripe(options.env ?? {}, options.transport)
   return openBilling(ledgerStore(db), clock, provider, options.authorize)
 }
 // Portable signature and ledger smoke test with an isolated, disposable order.
 // There is no real merchant account and no fallback to the network.
-export async function selfTest61() {
+export async function billingSelfTest() {
   const db = sqliteDatabase(':memory:')
   const now = 1800000000000
   const key = 'whsec_' + token()
@@ -53,7 +53,7 @@ export async function selfTest61() {
   }
   try {
     let calls = 0
-    const account = open61(db, () => now, {
+    const account = openBillingService(db, () => now, {
       env,
       transport: async (url) => {
         check(url === 'https://api.stripe.com/v1/subscriptions/sub_Demo')

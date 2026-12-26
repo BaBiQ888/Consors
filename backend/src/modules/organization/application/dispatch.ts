@@ -9,9 +9,9 @@ import {
   type NodeInfo,
   type QueueRepository,
   leaseDecision,
-  permission60,
-  execute60,
-  leaseMs60,
+  dispatchPermission,
+  executeDispatch,
+  dispatchLeaseMs,
   hardLimit,
   credential,
   text,
@@ -89,7 +89,7 @@ export function openDispatch(
       403,
       '组织无权访问。',
     )
-    const permission = permission60(cmd)
+    const permission = dispatchPermission(cmd)
     check(object(cmd))
     return atomic((now) => {
       const allowed = (scope: Permission) =>
@@ -130,7 +130,7 @@ export function openDispatch(
           const result = worker({ op: 'claim', key })
           const task = result.task
           check(task?.id === cmd.job, 409, '任务状态已变化，请重新确认。')
-          worker({ op: 'complete', key, job: task.id, lease: task.lease, text: execute60(task) })
+          worker({ op: 'complete', key, job: task.id, lease: task.lease, text: executeDispatch(task) })
 
           store.retireLocal(tenant, task.id, machine)
           return { job: jobView(store.lookup(tenant, task.id)) }
@@ -180,7 +180,7 @@ export function openDispatch(
             '组织最多同时排队 32 单，每 24 小时可提交 200 单。',
           )
           // Check the task is satisfiable before it can monopolize the queue.
-          execute60({ text: input, goal, kind })
+          executeDispatch({ text: input, goal, kind })
 
           const row = store.submit({
             id: id(),
@@ -236,7 +236,7 @@ export function openDispatch(
           tenant,
           node.id,
           digest(lease),
-          now + leaseMs60,
+          now + dispatchLeaseMs,
           now + hardLimit,
           now,
         )
@@ -257,14 +257,14 @@ export function openDispatch(
       )
         return { expired: true }
       if (!done) {
-        const until = Math.min(now + leaseMs60, row.deadline)
+        const until = Math.min(now + dispatchLeaseMs, row.deadline)
 
         store.renew(tenant, row.id, now, until)
         return { ok: true, until }
       }
       check(
         typeof output === 'string' &&
-          output === execute60({ kind: row.kind, goal: row.goal, text: row.input }),
+          output === executeDispatch({ kind: row.kind, goal: row.goal, text: row.input }),
         409,
         '节点结果与原文不符，已阻止交付。',
       )

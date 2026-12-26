@@ -12,7 +12,7 @@ export function assertWorkspaceRef(db: Database, owner: string, ref: unknown) {
   return true
 }
 
-export function openM41(db: Database, clock = Date.now) {
+export function openCollaborationService(db: Database, clock = Date.now) {
   return {
     ...openCollaboration(collaborationStore(db), clock),
     assertWorkspaceRef: (owner: string, ref: unknown) => assertWorkspaceRef(db, owner, ref),

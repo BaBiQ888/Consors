@@ -12,11 +12,11 @@
 
 [模型任务约定](../../shared/domain/employees/pi.ts) 和[值班回执](../../shared/application/duty.ts) 分别描述输入与执行证据，评测结论由本模块计算。
 
-[evaluation.ts](../../frontend/modules/quality/application/evaluation.ts) 用 Task57 描述任务和预期，用 Strategy57 表示首两句、目标检索或模型。grade57 核对预期覆盖和完整原句。预期片段两端不得切分数字，避免“17 天”命中“7 天”。compare57 复制任务后依次运行两侧，生成阶段不发送预期字段。
+[evaluation.ts](../../frontend/modules/quality/application/evaluation.ts) 用 EvaluationTask 描述任务和预期，用 EvaluationStrategy 表示首两句、目标检索或模型。gradeEvaluation 核对预期覆盖和完整原句。预期片段两端不得切分数字，避免“17 天”命中“7 天”。compareEvaluation 复制任务后依次运行两侧，生成阶段不发送预期字段。
 
 ## 关键流程与设计取舍
 
-缺失例外、错误数字和无依据的句子均阻止通过。summarize57 按侧汇总成功率与耗时，按执行编号、员工和通道匹配回执。回执不足时保留未知值。export57 只输出测量值与问题类别。
+缺失例外、错误数字和无依据的句子均阻止通过。summarizeEvaluation 按侧汇总成功率与耗时，按执行编号、员工和通道匹配回执。回执不足时保留未知值。exportEvaluation 只输出测量值与问题类别。
 
 ## 异常与验证
 

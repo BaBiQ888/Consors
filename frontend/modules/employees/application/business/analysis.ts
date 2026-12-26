@@ -1,14 +1,14 @@
 import { activeRules } from '../../../../../shared/domain/knowledge/learning'
 import { byName } from '../companyTools'
 import { plan, execute, delivery, candidates, labels, supplement, reassign, type Key, type Plan } from '../planning'
-import { advice51, advance51, begin51, close51, delivery51, leads51, pool51, suggest51, supplement51, type Input51, type Team51 } from '../../../collaboration/application/negotiation'
+import { negotiationAdvice, advanceNegotiation, beginNegotiation, closeNegotiation, negotiationDelivery, negotiationLeads, negotiationPool, suggestNegotiation, supplementNegotiation, type NegotiationInput, type NegotiationTeam } from '../../../collaboration/application/negotiation'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { documentCopy, split, live } from './resourceSupport'
 import { flag } from './projectSupport'
 
 // Plan proofs are opaque and short lived in the original domain.
 // Keep one per company dialog. Never serialize a user's draft into model history.
-type Work = { company: string; plan?: Plan; team?: Team51 }
+type Work = { company: string; plan?: Plan; team?: NegotiationTeam }
 const sessions = new WeakMap<object, Work>()
 function session({ ports, c }: BusinessContext) {
   const key = ports.session ?? ports
@@ -17,7 +17,7 @@ function session({ ports, c }: BusinessContext) {
     state = { company: c.id }
     sessions.set(key, state)
     ports.lifetime?.addEventListener('abort', () => {
-      if (state?.team) close51(state.team)
+      if (state?.team) closeNegotiation(state.team)
       sessions.delete(key)
     }, { once: true })
   }
@@ -81,24 +81,24 @@ const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对�
   }),
 } }
 
-function teamInput(ctx: BusinessContext, a: Record<string,string>): Input51 {
+function teamInput(ctx: BusinessContext, a: Record<string,string>): NegotiationInput {
   return { name:'本次协商原文', goal:a.goal, text:a.text, reference:a.reference, lead:byName(ctx.c,a.lead).id,
     pool:split(a.names).map(name=>byName(ctx.c,name).id) }
 }
 const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地团队协商演练，不发起正式协作单。status 查主管及候选池，suggest 请主管按匿名序号推荐，run 办理协商及交稿', actions: {
   status: action('查询本机协商候选人及当前会话的请求、接单、退回和补料状态。真实团队消息用 work_assign 和 70。','', ctx => {
     const t = session(ctx).team
-    return { observation:{ leads:leads51(ctx.c).map(s=>({ lead:s.name, pool:pool51(ctx.c,s.id).map(p=>p.name) })),
+    return { observation:{ leads:negotiationLeads(ctx.c).map(s=>({ lead:s.name, pool:negotiationPool(ctx.c,s.id).map(p=>p.name) })),
       run:t?.run, status:t?.status, messages:t?.messages.map(m=>({ from:m.from, to:m.to, topic:m.topic, action:m.action })) } }
   }),
   suggest: action('请主管用模型推荐协作人。lead 为主管，names 为 status 中其候选池姓名，逗号分隔。goal 只填匿名分工目标，不含人名和原文，text 填本机授权材料。主管模型仅接收分工目标、主题、匿名候选序号和专长评分。','lead names goal text', (ctx,a) => {
     const input = teamInput(ctx,a)
     if (ctx.c.staff.some(person=>a.goal.includes(person.name)) || a.goal.includes(a.text))
       throw Error('主管模型只接收匿名分工目标，请从 goal 移除员工姓名和材料原文。')
-    const info = advice51(ctx.c,input)
+    const info = negotiationAdvice(ctx.c,input)
     return { observation:{ staged:true }, preview:['主管模型建议 · ' + a.lead + ' · 可能计费',info.data],
       execute: async signal => {
-        const choices = await suggest51(ctx.c,input,ctx.ports.decide,signal,true,ctx.ports.read)
+        const choices = await suggestNegotiation(ctx.c,input,ctx.ports.decide,signal,true,ctx.ports.read)
         return Object.entries(choices).map(([k,id]) => k + ' · ' + ctx.c.staff.find(s=>s.id===id)?.name).join('\n')
       } }
   }),
@@ -109,19 +109,19 @@ const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地�
         !a.names || !a.text || !a.goal || !a.lead || !!a.extra) throw Error('请核对协商对象和材料。')
       const input = a.run ? undefined : teamInput(ctx,a)
       // Validate the current lead, eligible collaborators and review rights
-      // before offering an approval. begin51 rechecks them on submission.
-      if (input) advice51(ctx.c,input)
+      // before offering an approval. beginNegotiation rechecks them on submission.
+      if (input) negotiationAdvice(ctx.c,input)
       const step = a.step
       if (step && step !== 'accept' && step !== 'decline' && step !== 'auto') throw Error('未知协商动作。')
       return { observation:{ staged:true }, preview:['本地协商演练 · ' + (a.run || [a.lead,a.names].join('、')),a.goal,a.text,a.reference,a.extra,step,a.title].filter(Boolean),
         execute: async signal => {
           const c = live(ctx,signal)
-          let t = input ? begin51(c,input,true) : state.team!
-          if (a.extra) t = supplement51(c,t,a.extra,true)
-          const next = advance51(c,t,step === 'accept' || step === 'decline' || step === 'auto' ? { action:step } : undefined)
-          if (input && state.team) close51(state.team)
+          let t = input ? beginNegotiation(c,input,true) : state.team!
+          if (a.extra) t = supplementNegotiation(c,t,a.extra,true)
+          const next = advanceNegotiation(c,t,step === 'accept' || step === 'decline' || step === 'auto' ? { action:step } : undefined)
+          if (input && state.team) closeNegotiation(state.team)
           state.team = next
-          return next.run + ' · ' + next.status + (next.status === 'done' ? '\n' + result(ctx,'本地协商演练',delivery51(c,next).text,a.title) : '')
+          return next.run + ' · ' + next.status + (next.status === 'done' ? '\n' + result(ctx,'本地协商演练',negotiationDelivery(c,next).text,a.title) : '')
         } }
     }),
 } }

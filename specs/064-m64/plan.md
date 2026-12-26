@@ -6,11 +6,11 @@
 
 ## 入口与依赖
 
-[ExecutionPanel.tsx](../../frontend/modules/projects/views/ExecutionPanel.tsx) 调用 [preview64](../../frontend/modules/projects/application/execution.ts) 展示执行人、模型去向、范围和剩余额度。授权绑定项目修订号及本批配置。本地分支调用 [extract64](../../frontend/modules/projects/application/worker64.ts)，模型分支经员工模型与公司预算接口执行。
+[ExecutionPanel.tsx](../../frontend/modules/projects/views/ExecutionPanel.tsx) 调用 [previewExecution](../../frontend/modules/projects/application/execution.ts) 展示执行人、模型去向、范围和剩余额度。授权绑定项目修订号及本批配置。本地分支调用 [extractStep](../../frontend/modules/projects/application/worker64.ts)，模型分支经员工模型与公司预算接口执行。
 
 ## 数据与接口
 
-`run64` 接受 `Options64`，返回 `Result64` 中的成功数、失败数、并发峰值和调用数。[deliveryProject.ts](../../shared/domain/projects/deliveryProject.ts) 以 `editProject` 提交事件，`submitVersion` 记录正文和引用的前置版本。
+`runExecution` 接受 `ProjectRunOptions`，返回 `ExecutionResult` 中的成功数、失败数、并发峰值和调用数。[deliveryProject.ts](../../shared/domain/projects/deliveryProject.ts) 以 `editProject` 提交事件，`submitVersion` 记录正文和引用的前置版本。
 
 ## 关键流程与设计取舍
 

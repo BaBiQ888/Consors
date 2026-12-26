@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[dynamicBrowser.ts](../../frontend/modules/tools/application/dynamicBrowser.ts) 用 Command49 描述请求，View49 区分演练表格与公开页面。local49 在 Shadow DOM 中驱动表单，post49 调用本机服务，inspect49 检查站点和返回结构。
+[dynamicBrowser.ts](../../frontend/modules/tools/application/dynamicBrowser.ts) 用 DynamicBrowserCommand 描述请求，BrowserView 区分演练表格与公开页面。mountLocalSite 在 Shadow DOM 中驱动表单，dynamicRequest 调用本机服务，inspectBrowserResult 检查站点和返回结构。
 
 ## 关键流程与设计取舍
 

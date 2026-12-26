@@ -6,10 +6,10 @@ const base = 'frontend/modules/employees/application/business/'
 const { projects } = await load(base + 'projects.ts')
 const { inputFor } = await load(base + 'contracts.ts')
 const { makeCompany, backup, restore } = await load('shared/domain/office/model.ts')
-const { example63 } = await load('frontend/modules/projects/application/scheduling.ts')
+const { exampleSchedulePlan } = await load('frontend/modules/projects/application/scheduling.ts')
 const { practiceCompany } = await load('frontend/demos/operationsDemo.ts')
 const { reviewSample } = await load('frontend/modules/quality/application/review.ts')
-const { pack66 } = await load('frontend/modules/projects/application/packaging.ts')
+const { packProject } = await load('frontend/modules/projects/application/packaging.ts')
 const signal = new AbortController().signal
 
 function fixture(c = makeCompany('项目检验', true)) {
@@ -141,7 +141,7 @@ test('业务 M56 真实条件与模板写入延后，变更模板使旧授权失
 
 test('业务 M63–M67 排期可试算，须核准后执行，版本审批和导出校验绑定前置，退回后回放保留失效原因', async () => {
   const { c, apply, prepare, ports } = fixture()
-  const plan = example63(c)
+  const plan = exampleSchedulePlan(c)
   const steps = JSON.stringify(plan.steps.map(s => ({ ...s, owner: c.staff.find(w => w.id === s.owner).name })))
   const estimate = await apply(63, 'estimate', { steps, parallel: '3' })
   assert.equal(estimate.minutes, 30)
@@ -172,7 +172,7 @@ test('业务 M63–M67 排期可试算，须核准后执行，版本审批和导
   for (const s of plan.steps) await decision(s)
   const pkg = await prepare(66, 'pack', { id })
   assert.equal(pkg.observation.source, false)
-  const { bytes, sha256 } = await pack66(c.portfolio.projects[0])
+  const { bytes, sha256 } = await packProject(c.portfolio.projects[0])
   ports.attachment = new File([bytes], '交付.zip')
   assert.equal((await apply(66, 'verify', { id })).sha256, sha256)
   await decision(plan.steps[0], 'return', { note: '核对原文' })

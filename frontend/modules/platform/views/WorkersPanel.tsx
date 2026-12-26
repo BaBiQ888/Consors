@@ -5,16 +5,16 @@ import { enterprise, getTenant, useTenants, type Tenant } from '../../organizati
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
 import {
-  draft60,
-  modes60,
-  pending60,
-  problem60,
-  status60,
-  type Draft60,
-  type Job60,
-  type Kind60,
-  type Node60,
-  type Queue60,
+  dispatchDraft,
+  dispatchModes,
+  dispatchPending,
+  dispatchProblem,
+  dispatchStatus,
+  type DispatchDraft,
+  type DispatchJob,
+  type DispatchKind,
+  type DispatchNode,
+  type DispatchQueue,
 } from '../application/workers'
 import type { ModuleProps } from '../application/workspace'
 
@@ -77,15 +77,15 @@ export default function M60Panel(props: ModuleProps) {
   )
 }
 
-type Receipt = { job: Job60; duplicate?: boolean }
-type Registration = { node: Node60; key: string }
+type Receipt = { job: DispatchJob; duplicate?: boolean }
+type Registration = { node: DispatchNode; key: string }
 type Request = (
   operation: 'list' | 'submit' | 'cancel' | 'register' | 'revoke' | 'local',
   data?: object,
-) => Promise<Queue60 | Receipt | Registration>
+) => Promise<DispatchQueue | Receipt | Registration>
 function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { org: Tenant }) {
-  const [data, update] = useState<Queue60>()
-  const [draft, edit] = useState(() => draft60(seed))
+  const [data, update] = useState<DispatchQueue>()
+  const [draft, edit] = useState(() => dispatchDraft(seed))
   const [parent, setParent] = useState(seed?.parentRun)
   const [permission, allow] = useState('')
   const [first, approve] = useState('')
@@ -103,10 +103,10 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
   const tenant = org.id
   const jobs = data?.jobs ?? [],
     nodes = data?.nodes ?? []
-  const active = jobs.filter(pending60)
+  const active = jobs.filter(dispatchPending)
   const head = jobs.find((j) => j.id === data?.next)
   const selected = jobs.find((j) => j.id === focus) ?? head ?? jobs[0]
-  const issue = problem60(draft)
+  const issue = dispatchProblem(draft)
   const approved = permission === draft.requestId
   const sent = submitted === draft.requestId
   const enabled = !!data?.dispatch
@@ -117,9 +117,9 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
     approve('')
     ask('')
   }
-  function record(job: Job60) {
+  function record(job: DispatchJob) {
     const item = links.current.get(job.id)
-    if (!item || item.closed || pending60(job)) return
+    if (!item || item.closed || dispatchPending(job)) return
     const now = Date.now()
     trace(c.id, {
       run: item.run,
@@ -131,7 +131,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
     })
     item.closed = true
   }
-  function apply(queue: Queue60) {
+  function apply(queue: DispatchQueue) {
     if (queue.next !== first) approve('')
     if (!queue.dispatch) allow('')
     if (!queue.manage || !queue.nodes.some((n) => n.id === credential?.node.id && !n.revoked))
@@ -158,7 +158,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
     }
     const post: Request = async (op, values = {}) => {
       verify()
-      const reply = await enterprise<Queue60 | Receipt | Registration>(
+      const reply = await enterprise<DispatchQueue | Receipt | Registration>(
         60,
         { ...values, op, tenant },
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(15000)]),
@@ -185,7 +185,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
     }
   }
   function refresh(background = false) {
-    void protect(async (post) => apply((await post('list')) as Queue60), background)
+    void protect(async (post) => apply((await post('list')) as DispatchQueue), background)
   }
   useLayoutEffect(() => {
     refresh()
@@ -196,7 +196,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
     const timer = setInterval(() => refresh(true), 3000)
     return () => clearInterval(timer)
   }, [tenant, active.length, first, credential])
-  function change(value: Partial<Draft60>) {
+  function change(value: Partial<DispatchDraft>) {
     edit({ ...draft, ...value, requestId: uid() })
     if (value.text !== undefined || value.name !== undefined) setParent(undefined)
     allow('')
@@ -216,7 +216,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
       mark(draft.requestId)
       choose(job.id)
       info(duplicate ? '任务已存在，沿用原单。' : '已提交，请在下方查看队列。')
-      apply((await post('list')) as Queue60)
+      apply((await post('list')) as DispatchQueue)
     })
   }
   function local() {
@@ -226,7 +226,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
       const { job } = (await post('local', { job: head.id, approved: true })) as Receipt
       choose(job.id)
       info('本站已完成一单，已记录 1 单位用量。')
-      apply((await post('list')) as Queue60)
+      apply((await post('list')) as DispatchQueue)
     })
   }
   function register() {
@@ -237,7 +237,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
       reveal(false)
       show(entry)
       info('已注册节点，请立即保存密钥。')
-      const latest = (await post('list')) as Queue60
+      const latest = (await post('list')) as DispatchQueue
       update(latest)
       if (!latest.manage || !latest.nodes.some((n) => n.id === entry.node.id && !n.revoked))
         show(undefined)
@@ -248,13 +248,13 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
     ask('')
     void protect(async (post) => {
       await post(op, op === 'cancel' ? { job: id } : { node: id })
-      apply((await post('list')) as Queue60)
+      apply((await post('list')) as DispatchQueue)
       info(op === 'cancel' ? '已取消，旧租约失效。' : '节点已撤销，不能继续领取或交稿。')
     })
   }
-  function transfer(job: Job60) {
+  function transfer(job: DispatchJob) {
     void protect(async (post) => {
-      const snapshot = (await post('list')) as Queue60
+      const snapshot = (await post('list')) as DispatchQueue
       apply(snapshot)
       const latest = snapshot.jobs.find((j) => j.id === job.id)
       if (
@@ -293,10 +293,10 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
                 aria-label="任务规则"
                 value={draft.kind}
                 disabled={busy}
-                onChange={(e) => change({ kind: e.target.value as Kind60 })}
+                onChange={(e) => change({ kind: e.target.value as DispatchKind })}
               >
-                <option value="seats">{modes60.seats}</option>
-                <option value="summary">{modes60.summary}</option>
+                <option value="seats">{dispatchModes.seats}</option>
+                <option value="summary">{dispatchModes.summary}</option>
               </select>
             </label>
           </div>
@@ -423,17 +423,17 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
                     >
                       <strong>{j.name}</strong>
                       <span>
-                        {status60[j.status]} · {j.id.slice(-8)}
+                        {dispatchStatus[j.status]} · {j.id.slice(-8)}
                       </span>
                     </button>
                   ))}
                 </div>
                 <div className="m60-job ws-stack">
                   <h4>
-                    {selected.name} · {status60[selected.status]}
+                    {selected.name} · {dispatchStatus[selected.status]}
                   </h4>
                   <p>
-                    {modes60[selected.kind]} · 领取 {selected.attempts} / 3 次
+                    {dispatchModes[selected.kind]} · 领取 {selected.attempts} / 3 次
                   </p>
                   <p className="ws-muted">
                     提交于 {time(selected.created)} · 更新于 {time(selected.updated)}
@@ -452,7 +452,7 @@ function Station({ org, seed, canWrite, c, share, navigate }: ModuleProps & { or
                   {selected.status === 'queued' && (
                     <p>可启动独立节点领取队首，或由管理员授权本站运行一单。</p>
                   )}
-                  {enabled && pending60(selected) && (
+                  {enabled && dispatchPending(selected) && (
                     <div className="ws-row">
                       <button
                         className="ws-btn"

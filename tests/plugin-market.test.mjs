@@ -12,11 +12,11 @@ import {
 } from '../backend/dist/modules/employees/application/tools.js'
 import { load } from './load.mjs'
 
-const { open55, key55, pluginMarket } = await load('frontend/modules/tools/application/plugins.ts')
+const { openPluginCenter, pluginStoreKey, pluginMarket } = await load('frontend/modules/tools/application/plugins.ts')
 const [{ plugin: base }, { plugin: review }] = pluginMarket
 const pin = ({ id, version }) => ({ id, version })
 const company = 'market'
-const key = key55(company)
+const key = pluginStoreKey(company)
 const roster = ['lin', 'he']
 
 function shelf() {
@@ -25,7 +25,7 @@ function shelf() {
     getItem: (k) => data.get(k) ?? null,
     setItem: (k, value) => data.set(k, value),
   }
-  const open = () => open55(company, storage)
+  const open = () => openPluginCenter(company, storage)
   const install = (plugin) => open().inspect(JSON.stringify(plugin)).confirm(true)
   return { open, install, storage, snapshot: () => storage.getItem(key) }
 }
@@ -204,5 +204,5 @@ test('A159 本地市场筛选并逐包确认，缺少依赖不写入，也不访
     await click('确认安装')
     await until(() => !find('确认安装'))
   }
-  assert.equal(open55(company, w.localStorage).entries.length, 2)
+  assert.equal(openPluginCenter(company, w.localStorage).entries.length, 2)
 })

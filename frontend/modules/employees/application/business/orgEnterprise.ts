@@ -5,9 +5,9 @@ import { pick } from './orgSupport'
 import { positive, download } from './projectSupport'
 import { uid } from '../../../../../shared/domain/office/journal'
 import { getTenant, setTenant } from '../../../organization/hooks/enterprise'
-import { matrix59, report59, roles59, actions59, type Inbox59, type Tenant59 } from '../../../organization/application/tenants'
-import { estimate61, csv61, hostedURL61, usd61, type Bill61 } from '../../../organization/application/billing'
-import { problem60, pending60, type Job60, type Queue60, type Node60 } from '../../../platform/application/workers'
+import { tenantMatrix, tenantReport, tenantRoles, tenantActions, type TenantInbox, type TenantDetail } from '../../../organization/application/tenants'
+import { estimateBill, billCsv, hostedCheckoutUrl, formatUsd, type BillingStatement } from '../../../organization/application/billing'
+import { dispatchProblem, dispatchPending, type DispatchJob, type DispatchQueue, type DispatchNode } from '../../../platform/application/workers'
 import { officeDraft, downloadOffice } from '../../../tools/application/integrations'
 
 const invalid = '组织回执不一致，请核对账号、组织和原操作。'
@@ -31,7 +31,7 @@ function workspace(ctx: BusinessContext) {
     })
   }
   async function details(tenant: string, signal = ctx.signal) {
-    const row = await request<{ tenant: Tenant59 }>(59, { op: 'get', tenant }, signal)
+    const row = await request<{ tenant: TenantDetail }>(59, { op: 'get', tenant }, signal)
     if (row.tenant?.id !== tenant || !Number.isSafeInteger(row.tenant.version)) throw Error(invalid)
     return row.tenant
   }
@@ -39,24 +39,24 @@ function workspace(ctx: BusinessContext) {
 }
 
 type Org = ReturnType<typeof workspace>
-type Response59 = { tenant?: Tenant59; ok?: boolean }
+type Response59 = { tenant?: TenantDetail; ok?: boolean }
 function inviteReply(op: 'join' | 'decline') {
-  return action(actions59[op], 'invitation', async (ctx, { invitation }) => {
+  return action(tenantActions[op], 'invitation', async (ctx, { invitation }) => {
     const cloud = workspace(ctx)
-    const inbox = await cloud.request<Inbox59>(59, { op: 'list' })
+    const inbox = await cloud.request<TenantInbox>(59, { op: 'list' })
     const item = inbox.invitations.find(r => r.id === invitation && r.expires > Date.now())
     if (!item) throw Error('组织邀请不存在或已过期。')
-    return cloud.confirm([actions59[op] + ' · ' + item.name, item.inviter, item.role], async signal => {
+    return cloud.confirm([tenantActions[op] + ' · ' + item.name, item.inviter, item.role], async signal => {
       const response = await cloud.request<Response59>(59, { op, invitation }, signal)
       if (op === 'join' ? !response.tenant?.id : response.ok !== true) throw Error(invalid)
-      return actions59[op] + ' · ' + item.name
+      return tenantActions[op] + ' · ' + item.name
     })
   })
 }
 
 type MemberAction = 'department' | 'editDepartment' | 'removeDepartment' | 'invite' | 'update' | 'cancel' | 'revoke' | 'leave'
 function memberAction(op: MemberAction, fields = '') {
-  return action(actions59[op] + (fields.includes('role') ? '，角色 admin/operator/finance/viewer，未指定部门时归属根级' : ''),
+  return action(tenantActions[op] + (fields.includes('role') ? '，角色 admin/operator/finance/viewer，未指定部门时归属根级' : ''),
     'tenant version ' + fields, async (ctx, { tenant, version, ...params }) => {
       const cloud = workspace(ctx)
       const item = await cloud.details(tenant)
@@ -65,7 +65,7 @@ function memberAction(op: MemberAction, fields = '') {
       const values = op === 'department' || op === 'editDepartment'
         ? { ...params, parent: params.parent ?? null } : op === 'invite' || op === 'update'
           ? { ...params, department: params.department ?? null } : params
-      const label = actions59[op] + ' · ' + item.name
+      const label = tenantActions[op] + ' · ' + item.name
       const invitation = op === 'cancel' && item.pending.find(i => i.id === params.invitation && i.expires > Date.now())
       if (op === 'cancel' && !invitation) throw Error('请用 inspect 核对组织的 pending，撤销时在 invitation 填写对应邀请编号。')
       return cloud.confirm([label, tenant + ' v' + version, JSON.stringify(values),
@@ -85,10 +85,10 @@ const tenants: BusinessModule = {
   id: 59, name: '企业组织', related: [60,61],
   scope: '同步站企业账号。创建独立企业组织用 create 和 name。设为当前企业组织用 select，传 tenant，不切换本机公司。list 可按 name 查组织编号和收到的邀请，省略则列出全部，inspect 用组织编号 tenant 查成员、部门、待处理邀请及最新版本 version。修改组织用 tenant 和 version。新增企业部门用 department 和 name，编辑用 editDepartment、id 和 name。邀请成员提供 username、role 及可选的 department 编号，收到的组织成员邀请在 list 的 invitations 里，decline 拒绝、join 接受，只填 invitation 邀请编号。多人协作单的邀请另办',
   actions: {
-    roles: action('查询角色权限矩阵，实际操作以服务授权为准', '', () => ({ observation: { roles59, matrix59 } })),
+    roles: action('查询角色权限矩阵，实际操作以服务授权为准', '', () => ({ observation: { tenantRoles, tenantMatrix } })),
     list: action('登录账号的组织、权限、邀请，可按组织名称筛选。后续 tenant 用返回的组织 id', 'name?', async (ctx, { name }) => {
       const org = workspace(ctx)
-      const { tenants, invitations } = await org.request<Inbox59>(59, { op: 'list' })
+      const { tenants, invitations } = await org.request<TenantInbox>(59, { op: 'list' })
       const matches = (row: { name: string }) => !name || row.name.includes(name)
       return { observation: { current: org.selected, tenants: tenants.filter(matches), invitations: invitations.filter(matches) } }
     }),
@@ -124,14 +124,14 @@ const tenants: BusinessModule = {
       return org.confirm(['下载匿名审计 · ' + item.name, item.events.length + ' 条'], async signal => {
         const row = await org.details(tenant, signal)
         if (row.version !== item.version || JSON.stringify(row.events) !== JSON.stringify(item.events)) throw Error(invalid)
-        return download('组织审计.json', JSON.stringify(report59(row.events), null, 2))
+        return download('组织审计.json', JSON.stringify(tenantReport(row.events), null, 2))
       })
     }),
   },
 }
 
 function queue(org: Org, tenant: string, signal?: AbortSignal) {
-  return org.request<Queue60>(60, { tenant, op: 'list' }, signal)
+  return org.request<DispatchQueue>(60, { tenant, op: 'list' }, signal)
 }
 
 function updateJob(op: 'cancel' | 'local') {
@@ -140,10 +140,10 @@ function updateJob(op: 'cancel' | 'local') {
     const org = workspace(ctx)
     const state = await queue(org, tenant)
     const item = state.jobs.find(j => j.id === job)
-    if (!state.dispatch || !item || !pending60(item) || (op === 'local' && (!state.manage || state.next !== job)))
+    if (!state.dispatch || !item || !dispatchPending(item) || (op === 'local' && (!state.manage || state.next !== job)))
       throw Error('队首任务或调度权限不符。')
     return org.confirm([label, tenant, item.name, job], async signal => {
-      const answer = await org.request<{ job: Job60 }>(60,
+      const answer = await org.request<{ job: DispatchJob }>(60,
         { tenant, op, job, ...(op === 'local' ? { approved: true } : {}) }, signal)
       if (answer.job?.id !== job || answer.job.status !== (op === 'local' ? 'done' : 'cancelled')) throw Error(invalid)
       return '任务 ' + job + ' · ' + answer.job.status
@@ -166,7 +166,7 @@ const workers: BusinessModule = {
       const filename = 'Consors-node-key.txt'
       return org.confirm(['注册节点 · ' + tenant + ' · ' + name, '即将下载 ' + filename,
         '密钥仅本次可取。请私密保管，下载被阻止时先撤销该节点，勿重复注册。'], async signal => {
-        const response = await org.request<{ node: Node60; key: string }>(60, { tenant, op: 'register', name }, signal)
+        const response = await org.request<{ node: DispatchNode; key: string }>(60, { tenant, op: 'register', name }, signal)
         if (response.node?.name !== name.trim() || !/^[a-f0-9]{64}$/.test(response.key)) throw Error(invalid)
         const message = download(filename, response.key)
         return '已注册节点 · ' + response.node.id + '。' + message + '下载失败请撤销节点。'
@@ -186,12 +186,12 @@ const workers: BusinessModule = {
       const org = workspace(ctx)
       const text = await material(ctx, { body: a.text, file: a.file }, 12000)
       const input = { kind: pick(['seats', 'summary'] as const, a.kind), name: a.name, goal: a.goal, text, requestId: uid() }
-      const error = problem60(input)
+      const error = dispatchProblem(input)
       if (error) throw Error(error)
       if (!(await queue(org, a.tenant)).dispatch) throw Error('当前组织没有调度权。')
       return org.confirm(['发送至组织节点 · ' + a.tenant, input.requestId + ' · ' + input.kind, a.name, a.goal, text,
         '成功交付计量 1 单位。'], async signal => {
-        const result = await org.request<{ job: Job60 }>(60, { tenant: a.tenant, op: 'submit', ...input }, signal)
+        const result = await org.request<{ job: DispatchJob }>(60, { tenant: a.tenant, op: 'submit', ...input }, signal)
         if (!result.job?.id || result.job.name !== a.name || result.job.kind !== a.kind) throw Error(invalid)
         return '节点队列已接单 · ' + result.job.id
       })
@@ -218,7 +218,7 @@ const workers: BusinessModule = {
 }
 
 async function bill(org: Org, tenant: string, signal?: AbortSignal) {
-  const result = await org.request<Bill61>(61, { op: 'summary', tenant }, signal)
+  const result = await org.request<BillingStatement>(61, { op: 'summary', tenant }, signal)
   if (result.tenant !== tenant || !Number.isSafeInteger(result.revision)) throw Error(invalid)
   return result
 }
@@ -231,14 +231,14 @@ function billingChange(op: 'sync' | 'cancel' | 'checkout') {
     if (row.mode === 'off' || (op === 'sync' && !row.ready)) throw Error('服务未开通或无待上报用量。')
     const { base, included, extra } = row.plan
     return org.confirm([label, tenant + ' · ' + row.mode + ' · v' + row.revision,
-      '基础费 ' + usd61(base) + '，含 ' + included + ' 单位，超出每单位 ' + usd61(extra),
-      '本期用量 ' + row.cycleUnits + '，可上报 ' + row.ready + '，估算 ' + usd61(row.estimateCents)], async signal => {
-      const response = await org.request<Bill61 | { url: string }>(61, {
+      '基础费 ' + formatUsd(base) + '，含 ' + included + ' 单位，超出每单位 ' + formatUsd(extra),
+      '本期用量 ' + row.cycleUnits + '，可上报 ' + row.ready + '，估算 ' + formatUsd(row.estimateCents)], async signal => {
+      const response = await org.request<BillingStatement | { url: string }>(61, {
         op, tenant, approved: true, revision: row.revision, ...(op === 'sync' ? { quote: row.quote } : {}),
       }, signal)
       if (op === 'checkout' && 'url' in response) {
         const link = document.createElement('a')
-        link.href = hostedURL61(response.url)
+        link.href = hostedCheckoutUrl(response.url)
         link.target = '_blank'
         link.rel = 'noopener noreferrer'
         link.referrerPolicy = 'no-referrer'
@@ -255,7 +255,7 @@ const billing: BusinessModule = {
   id: 61, name: '订阅与计费', related: [59],
   scope: '企业订阅。通过企业组织列表查询组织编号 tenant。用量试算 estimate 只填单位数 units，模型词元估价另查模型中心', actions: {
     estimate: action('按示例套餐离线试算美元美分，不发起结账', 'units', (_, { units }) => {
-      const estimate = estimate61(units)
+      const estimate = estimateBill(units)
       if (!estimate) throw Error('用量须为 0 至 99999999 的整数。')
       return { observation: { exampleOnly: true, ...estimate } }
     }),
@@ -270,8 +270,8 @@ const billing: BusinessModule = {
       const old = await bill(org, tenant)
       return org.confirm(['导出月用量 · ' + tenant, old.history.length + ' 个月'], async signal => {
         const fresh = await bill(org, tenant, signal)
-        if (fresh.revision !== old.revision || csv61(fresh) !== csv61(old)) throw Error(invalid)
-        return download('月用量.csv', csv61(old), 'text/csv;charset=utf-8')
+        if (fresh.revision !== old.revision || billCsv(fresh) !== billCsv(old)) throw Error(invalid)
+        return download('月用量.csv', billCsv(old), 'text/csv;charset=utf-8')
       })
     }),
     checkout: billingChange('checkout'), sync: billingChange('sync'), cancel: billingChange('cancel'),

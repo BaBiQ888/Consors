@@ -1,16 +1,16 @@
-import { default56, plan56, run56, template56, validateSource56, type Graph56, type Kind56, type Result56 } from '../../../projects/application/workflow'
+import { defaultWorkflow, planWorkflow, runWorkflow, workflowTemplate, validateWorkflowSource, type WorkflowGraph, type WorkflowKind, type WorkflowResult } from '../../../projects/application/workflow'
 import { action, type BusinessModule } from './contracts'
 import { download, flag, json, list, object, text } from './projectSupport'
 
-import { grade57, export57 } from '../../../quality/application/evaluation'
+import { gradeEvaluation, exportEvaluation } from '../../../quality/application/evaluation'
 import { material } from './resourceSupport'
 import { takePluginResult } from './resourcePlugins'
 
-type Template = { name: string; graph: Graph56 }
+type Template = { name: string; graph: WorkflowGraph }
 const key = (id: string) => 'consors:m56:templates:v1:' + id
-const lastFailure = new WeakMap<object, { company: string; until: number; result: Result56 }>()
+const lastFailure = new WeakMap<object, { company: string; until: number; result: WorkflowResult }>()
 const schema = 'graph 为 JSON 字符串，对象含 nodes 数组 {id,kind,label?,rule?,limit?,x?,y?} 与 edges 数组 {from,to,port?}。kind 可选 input、gate、include、exclude、check、batch、pass、output。节点 id 使用 1 至 40 位英数字、下划线或短横线。input 和 output 各一个，include 是保留匹配行，gate、include、exclude、check 的 rule 必填关键词文本。gate 需 yes、no 两支，其他 port=next。坐标和 limit 可省略。'
-function kind(value: unknown): Kind56 {
+function kind(value: unknown): WorkflowKind {
   switch (value) {
     case 'input': case 'gate': case 'include': case 'exclude': case 'check': case 'batch': case 'pass': case 'output':
       return value
@@ -22,9 +22,9 @@ function number(value: unknown, fallback: number) {
   if (typeof value !== 'number') throw Error('坐标和轮次应为整数。')
   return value
 }
-function graph(value: unknown): Graph56 {
+function graph(value: unknown): WorkflowGraph {
   object(value, 'nodes edges')
-  return template56({
+  return workflowTemplate({
     nodes: list(value.nodes).map((node, i) => {
       object(node, 'id kind label x y rule limit')
       const id = text(node.id)
@@ -52,7 +52,7 @@ function templates(raw: string | null): Template[] {
   })
 }
 function selected(a: Record<string, string>, raw: string | null) {
-  if (!a.template && !a.graph) return default56()
+  if (!a.template && !a.graph) return defaultWorkflow()
   if (a.template && a.graph) throw Error('模板和自定义图不能同时指定。')
   if (a.graph) return graph(json(a.graph))
   const found = templates(raw).find(t => t.name === a.template)
@@ -67,7 +67,7 @@ export const workflow: BusinessModule = {
       ({ observation: templates(ports.storage.getItem(key(c.id))).map(t => ({ name: t.name, nodes: t.graph.nodes.length })) })),
     plan: action('校验自定义图并计算并行层级，返回数组每项代表一层。也可指定 template 模板。' + schema, 'graph? template?', ({ c, ports }, a) => {
       const next = selected(a, a.template ? ports.storage.getItem(key(c.id)) : null)
-      return { observation: plan56(next).map(stage => stage.map(n => ({ id: n.id, kind: n.kind }))) }
+      return { observation: planWorkflow(next).map(stage => stage.map(n => ({ id: n.id, kind: n.kind }))) }
     }),
     template: action('保存本机模板时指定 name 和 graph，删除填 remove=yes 并省略 graph。' + schema, 'name graph? remove?', ({ c, ports }, a) => {
       const slot = key(c.id)
@@ -96,7 +96,7 @@ export const workflow: BusinessModule = {
         if (grade && !a.goal) throw Error('请提供评测目标。')
         const session = ports.session ?? ports.storage
         const source = { name: a.name, text: a.plugin ? takePluginResult(ctx, a.plugin) : await material(ctx, a, 24000), goal: a.goal }
-        const issue = validateSource56(source)
+        const issue = validateWorkflowSource(source)
         if (issue) throw Error(issue)
         const file = flag(a.download)
         const before = a.template ? ports.storage.getItem(key(c.id)) : null
@@ -112,7 +112,7 @@ export const workflow: BusinessModule = {
             if (!current()) throw Error('模板或授权已变化。')
             if (a.retry && (!prior || prior.company !== c.id || prior.result.run !== a.retry ||
                 prior.until <= Date.now() || lastFailure.get(session) !== prior)) throw Error('没有可复用的失败记录。')
-            const result = await run56(source, { company: c.id, graph: next, signal, retry: a.retry ? prior?.result : undefined })
+            const result = await runWorkflow(source, { company: c.id, graph: next, signal, retry: a.retry ? prior?.result : undefined })
             if (result.status !== 'done' && result.steps.length) lastFailure.set(session,
               { company: c.id, until: Date.now() + 300000, result })
             else if (a.retry && result.status === 'done') lastFailure.delete(session)
@@ -121,7 +121,7 @@ export const workflow: BusinessModule = {
             const label = result.run + ' · ' + result.message
             if (result.status !== 'done') throw Error(label)
             const summary = grade ? (result.text.length > 30000 ? '结果超过 30000 字，未评分。' :
-              '评测 · ' + JSON.stringify(export57(grade57({ text: result.text, reference: source.text, goal: a.goal })))) : ''
+              '评测 · ' + JSON.stringify(exportEvaluation(gradeEvaluation({ text: result.text, reference: source.text, goal: a.goal })))) : ''
             return label + (summary ? '\n' + summary : '') + '\n' + (file ? download('工作流结果.txt', result.text) : result.text)
           } }
       }),

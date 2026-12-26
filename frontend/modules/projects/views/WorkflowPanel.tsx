@@ -2,20 +2,20 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Download, Play, RotateCcw, Save, Square, Trash2, Workflow } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
-  default56,
-  issue56,
-  run56,
-  template56,
-  validateSource56,
-  type Graph56,
-  type Result56,
-  type Source56,
-  type Step56,
+  defaultWorkflow,
+  workflowIssue,
+  runWorkflow,
+  workflowTemplate,
+  validateWorkflowSource,
+  type WorkflowGraph,
+  type WorkflowResult,
+  type WorkflowSource,
+  type WorkflowStep,
 } from '../application/workflow'
-import M56Canvas, { status56 } from './WorkflowCanvas'
+import M56Canvas, { workflowStatus } from './WorkflowCanvas'
 import { downloadFile } from '../../../infrastructure/files'
 
-type Template = { name: string; graph: Graph56 }
+type Template = { name: string; graph: WorkflowGraph }
 function readTemplates(key: string): Template[] {
   const raw = localStorage.getItem(key)
   if (!raw) return []
@@ -24,7 +24,7 @@ function readTemplates(key: string): Template[] {
   if (!Array.isArray(list) || list.length > 8) throw Error()
   return list.map(({ name, graph }) => {
     if (typeof name !== 'string' || !name.trim() || name.length > 32) throw Error()
-    return { name, graph: template56(graph) }
+    return { name, graph: workflowTemplate(graph) }
   })
 }
 function exportText(text: string) {
@@ -42,18 +42,18 @@ export default function M56Panel(props: ModuleProps) {
 }
 
 function Desk({ c, seed, share, canWrite }: ModuleProps) {
-  const [source, setSource] = useState<Source56>({
+  const [source, setSource] = useState<WorkflowSource>({
     name: seed?.name ?? '本次资料.txt',
     goal: seed?.goal ?? '',
     text: seed?.text ?? '',
   })
   const [parent, setParent] = useState(seed?.parentRun)
   const [active, select] = useState('route')
-  const [graph, setGraph] = useState(default56)
+  const [graph, setGraph] = useState(defaultWorkflow)
   const [version, setVersion] = useState(0)
   const [granted, grant] = useState(false)
-  const [result, finish] = useState<Result56>()
-  const [steps, display] = useState<Step56[]>([])
+  const [result, finish] = useState<WorkflowResult>()
+  const [steps, display] = useState<WorkflowStep[]>([])
   const [busy, lock] = useState(false)
   const [warning, warn] = useState('')
   const [note, tell] = useState('')
@@ -78,7 +78,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
       job.current = null
     }
   }, [key])
-  const problem = issue56(graph) || validateSource56(source)
+  const problem = workflowIssue(graph) || validateWorkflowSource(source)
   const ready = !problem && granted && !busy
   const retry = result && result.status !== 'done' && result.steps.length > 0
   function reset() {
@@ -89,18 +89,18 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
     tell('')
     confirm('')
   }
-  function edit(change: Partial<Source56>) {
+  function edit(change: Partial<WorkflowSource>) {
     reset()
     setSource({ ...source, ...change })
     if (change.text !== undefined || change.name !== undefined) setParent(undefined)
   }
-  function load(graph: Graph56) {
+  function load(graph: WorkflowGraph) {
     reset()
     setGraph(graph)
     select(graph.nodes.find((n) => n.kind === 'gate')?.id ?? graph.nodes[0].id)
     setVersion((v) => v + 1)
   }
-  function modify(next: Graph56) {
+  function modify(next: WorkflowGraph) {
     if (job.current) return
     const repair =
       retry &&
@@ -125,7 +125,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
       }
       const next = remove
         ? current.filter((t) => t.name !== remove.name)
-        : [...current, { name: label, graph: template56(graph) }]
+        : [...current, { name: label, graph: workflowTemplate(graph) }]
       localStorage.setItem(key, JSON.stringify(next))
       list(next)
       confirm('')
@@ -139,7 +139,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
     reset()
     warn('存档已变更，请刷新后重新运行。')
   }
-  async function execute(previous?: Result56) {
+  async function execute(previous?: WorkflowResult) {
     if (!ready || job.current) return
     if (!allowed()) return expire()
     const controller = new AbortController()
@@ -147,7 +147,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
     reset()
     lock(true)
     try {
-      const next = await run56(source, {
+      const next = await runWorkflow(source, {
         company: c.id,
         parentRun: parent,
         graph,
@@ -318,7 +318,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
           change={modify}
         />
         <div className="ws-row m56-library">
-          <button className="ws-btn" disabled={busy} onClick={() => load(default56())}>
+          <button className="ws-btn" disabled={busy} onClick={() => load(defaultWorkflow())}>
             <RotateCcw size={14} />
             还原默认图
           </button>
@@ -330,7 +330,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
             onChange={(e) => name(e.target.value)}
             disabled={busy}
           />
-          <button className="ws-btn" disabled={busy || !!issue56(graph)} onClick={() => save()}>
+          <button className="ws-btn" disabled={busy || !!workflowIssue(graph)} onClick={() => save()}>
             <Save size={14} />
             保存模板
           </button>
@@ -390,7 +390,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
                 <button onClick={() => select(s.id)}>
                   {graph.nodes.find((n) => n.id === s.id)?.label}
                 </button>
-                <strong>{status56[s.status]}</strong>
+                <strong>{workflowStatus[s.status]}</strong>
                 <span>
                   {s.received} → {s.sent}
                 </span>

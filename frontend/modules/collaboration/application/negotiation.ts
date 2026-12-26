@@ -8,12 +8,12 @@ import { supervisors, candidates } from '../../../../shared/domain/employees/sup
 import { uid } from '../../../../shared/domain/office/journal'
 import { validateSource } from '../../../../shared/domain/platform/work'
 
-export const sample51 = {
+export const negotiationSample = {
   name: '开放日安排（虚构）.txt',
   goal: '整理开放日余位、分工和风险，核实合计数。',
   text: '上午主展厅余位 24 席。\n下午创意工坊余位 8 席。\n余位合计 32 席。\n小林负责周四前复核报名表。\n场地消防检查尚未确认，有延期风险。',
 }
-export const labels51 = { facts: '要点', actions: '行动', risks: '风险' }
+export const negotiationLabels = { facts: '要点', actions: '行动', risks: '风险' }
 export const messageNames = {
   offer: '委派',
   accept: '接受',
@@ -27,10 +27,10 @@ export const messageNames = {
   submit: '交稿',
   finish: '汇编',
 }
-type Topic = keyof typeof labels51
+type Topic = keyof typeof negotiationLabels
 type Action = keyof typeof messageNames
 type Choice = Partial<Record<Topic, string>>
-export type Input51 = {
+export type NegotiationInput = {
   name: string
   text: string
   goal?: string
@@ -39,7 +39,7 @@ export type Input51 = {
   pool?: string[]
   choices?: Choice
 }
-export type Message51 = {
+export type NegotiationMessage = {
   id: number
   reply?: number
   from: string
@@ -48,7 +48,7 @@ export type Message51 = {
   action: Action
   note: string
 }
-export type Ticket51 = {
+export type NegotiationTicket = {
   topic: Topic
   state: 'offered' | 'accepted' | 'checking' | 'blocked' | 'done'
   owner: string
@@ -65,7 +65,7 @@ type Agent = {
   canCheck: boolean
   scores: Record<Topic, number>
 }
-export type Team51 = {
+export type NegotiationTeam = {
   company: string
   run: string
   goal: string
@@ -74,13 +74,13 @@ export type Team51 = {
   draft: string
   authorId: string
   agents: Agent[]
-  tickets: Ticket51[]
-  messages: Message51[]
+  tickets: NegotiationTicket[]
+  messages: NegotiationMessage[]
   text: string
   status: 'active' | 'blocked' | 'done'
   revision: number
 }
-export const maxMembers51 = 8
+export const maxNegotiationMembers = 8
 const invalid =
   /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\ufeff\u202a-\u202e\u2066-\u2069\ud800-\udfff]/u
 function idle(c: Company, s: Staff) {
@@ -90,18 +90,18 @@ function idle(c: Company, s: Staff) {
       ['queued', 'budget', 'running', 'calling', 'designing'].includes(r.status),
   )
 }
-export function leads51(c: Company) {
+export function negotiationLeads(c: Company) {
   return supervisors(c).filter((s) => idle(c, s) && profileOf(s).tools.includes('build_brief'))
 }
-export function pool51(c: Company, id: string) {
-  const lead = leads51(c).find((s) => s.id === id)
+export function negotiationPool(c: Company, id: string) {
+  const lead = negotiationLeads(c).find((s) => s.id === id)
   if (!lead) return []
   const ids = new Set(candidates(c, lead).map((v) => v.member.id))
   return c.staff.filter((s) => ids.has(s.id) && idle(c, s))
 }
-export function topics51(goal: string): Topic[] {
+export function negotiationTopics(goal: string): Topic[] {
   const kinds = infer(goal)
-  const topics = (Object.keys(labels51) as Topic[]).filter(
+  const topics = (Object.keys(negotiationLabels) as Topic[]).filter(
     (k) =>
       kinds.includes(k) ||
       (k === 'facts' &&
@@ -126,12 +126,12 @@ function agent(c: Company, s: Staff): Agent {
   }
 }
 function roster(c: Company, leadId: string | undefined, chosen?: string[]) {
-  const leads = leads51(c)
+  const leads = negotiationLeads(c)
   const lead = leadId === undefined ? leads[0] : leads.find((s) => s.id === leadId)
   if (!lead) throw Error('需要一名空闲主管，开启建议分工和私聊摘录权限。')
-  const available = pool51(c, lead.id)
-  const ids = chosen ?? available.slice(0, maxMembers51).map((s) => s.id)
-  if (!ids.length || ids.length > maxMembers51 || new Set(ids).size !== ids.length)
+  const available = negotiationPool(c, lead.id)
+  const ids = chosen ?? available.slice(0, maxNegotiationMembers).map((s) => s.id)
+  if (!ids.length || ids.length > maxNegotiationMembers || new Set(ids).size !== ids.length)
     throw Error('请勾选 1 至 8 名不同的协作员工。')
   const people = [
     lead,
@@ -150,7 +150,7 @@ function roster(c: Company, leadId: string | undefined, chosen?: string[]) {
 function writers(agents: Agent[]) {
   return agents.slice(1).filter((a) => agents.some((b) => b.id !== a.id && b.canCheck))
 }
-function ranked(t: Team51, topic: Topic) {
+function ranked(t: NegotiationTeam, topic: Topic) {
   return writers(t.agents).sort((a, b) => b.scores[topic] - a.scores[topic])
 }
 function validateText(text: string) {
@@ -162,7 +162,7 @@ function validateGoal(goal: string) {
   if (!goal.trim() || invalid.test(goal) || goal.length > 300)
     throw Error('请填写 1 至 300 字的目标。')
 }
-function input(c: Company, d: Input51) {
+function input(c: Company, d: NegotiationInput) {
   const goal = d.goal ?? '整理工作要点。'
   validateGoal(goal)
   if (!d.name.trim() || d.name.length > 150 || invalid.test(d.name) || /[\r\n\t]/.test(d.name))
@@ -170,10 +170,10 @@ function input(c: Company, d: Input51) {
   validateText(d.text)
   if (d.reference !== undefined) validateText(d.reference)
   const agents = roster(c, d.lead, d.pool)
-  return { agents, goal, topics: topics51(goal) }
+  return { agents, goal, topics: negotiationTopics(goal) }
 }
 
-const sessions = new WeakSet<Team51>()
+const sessions = new WeakSet<NegotiationTeam>()
 function seal<T>(o: T): T {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
     Object.freeze(o)
@@ -181,11 +181,11 @@ function seal<T>(o: T): T {
   }
   return o
 }
-function issue(t: Team51) {
+function issue(t: NegotiationTeam) {
   sessions.add(seal(t))
   return t
 }
-function live(c: Company, t: Team51) {
+function live(c: Company, t: NegotiationTeam) {
   if (!sessions.has(t)) throw Error('本次通信已结束、已处理或被修改。')
   if (t.company !== c.id) throw Error('公司已切换。')
   const fresh = roster(
@@ -196,7 +196,7 @@ function live(c: Company, t: Team51) {
   if (JSON.stringify(fresh) !== JSON.stringify(t.agents))
     throw Error('团队成员、能力或权限变化，请重新选择并授权。')
 }
-export function current51(c: Company, t: Team51) {
+export function currentNegotiation(c: Company, t: NegotiationTeam) {
   try {
     live(c, t)
     return true
@@ -205,8 +205,8 @@ export function current51(c: Company, t: Team51) {
   }
 }
 function message(
-  t: Team51,
-  q: Ticket51 | undefined,
+  t: NegotiationTeam,
+  q: NegotiationTicket | undefined,
   from: string,
   to: string,
   action: Action,
@@ -216,10 +216,10 @@ function message(
   t.messages.push({ id, topic: q?.topic, from, to, action, note, reply: q?.last || undefined })
   if (q) q.last = id
 }
-export function begin51(c: Company, d: Input51, approved: boolean) {
+export function beginNegotiation(c: Company, d: NegotiationInput, approved: boolean) {
   if (approved !== true) throw Error('请先核对人员与材料，再授权本次通信。')
   const { agents, goal, topics } = input(c, d)
-  const t: Team51 = {
+  const t: NegotiationTeam = {
     company: c.id,
     run: uid(),
     name: d.name,
@@ -239,7 +239,7 @@ export function begin51(c: Company, d: Input51, approved: boolean) {
     const owner = d.choices?.[topic] ?? pool[0].id
     if (!pool.some((p) => p.id === owner))
       throw Error('指定的接单人不在可用范围，或无法由另一人复核。')
-    const q: Ticket51 = { topic, state: 'offered', owner, declined: [], evidence: [], last: 0 }
+    const q: NegotiationTicket = { topic, state: 'offered', owner, declined: [], evidence: [], last: 0 }
     t.tickets.push(q)
     message(
       t,
@@ -247,22 +247,22 @@ export function begin51(c: Company, d: Input51, approved: boolean) {
       t.authorId,
       owner,
       'offer',
-      '请整理' + labels51[topic] + '，保留原文行号并请同事复核。',
+      '请整理' + negotiationLabels[topic] + '，保留原文行号并请同事复核。',
     )
   }
   return issue(t)
 }
-function load(t: Team51, id: string) {
+function load(t: NegotiationTeam, id: string) {
   return t.tickets.filter((q) => q.owner === id && ['accepted', 'checking'].includes(q.state))
     .length
 }
-export function alternates51(t: Team51, q: Ticket51) {
+export function negotiationAlternates(t: NegotiationTeam, q: NegotiationTicket) {
   return ranked(t, q.topic)
     .filter((s) => s.id !== q.owner && !q.declined.includes(s.id))
     .sort((a, b) => load(t, a.id) - load(t, b.id))
 }
-function assign(t: Team51, q: Ticket51, choice: 'auto' | 'accept' | 'decline', to?: string) {
-  const others = alternates51(t, q)
+function assign(t: NegotiationTeam, q: NegotiationTicket, choice: 'auto' | 'accept' | 'decline', to?: string) {
+  const others = negotiationAlternates(t, q)
   const next = to !== undefined ? others.find((s) => s.id === to) : others[0]
   const conflict = load(t, q.owner) > 0 && next && load(t, next.id) === 0
   if (choice === 'decline' || (choice === 'auto' && conflict)) {
@@ -284,7 +284,7 @@ function assign(t: Team51, q: Ticket51, choice: 'auto' | 'accept' | 'decline', t
       t.authorId,
       q.owner,
       'redirect',
-      '同意改派，请确认是否接手' + labels51[q.topic] + '。',
+      '同意改派，请确认是否接手' + negotiationLabels[q.topic] + '。',
     )
     return
   }
@@ -295,10 +295,10 @@ function assign(t: Team51, q: Ticket51, choice: 'auto' | 'accept' | 'decline', t
     q.owner,
     t.authorId,
     'accept',
-    '我来处理' + labels51[q.topic] + '，只提交能核对的原句。',
+    '我来处理' + negotiationLabels[q.topic] + '，只提交能核对的原句。',
   )
 }
-function extract(t: Team51, q: Ticket51, wide = false) {
+function extract(t: NegotiationTeam, q: NegotiationTicket, wide = false) {
   const groups = collect(t.goal, { id: t.run, name: t.name, text: t.source }, wide)
   // A scheduled time/place is a fact unless the sentence assigns work.
   const scheduled = (e: Extract) =>
@@ -320,7 +320,7 @@ function extract(t: Team51, q: Ticket51, wide = false) {
       ),
   )
 }
-function ask(t: Team51, q: Ticket51) {
+function ask(t: NegotiationTeam, q: NegotiationTicket) {
   try {
     q.evidence = extract(t, q)
   } catch {
@@ -339,7 +339,7 @@ function ask(t: Team51, q: Ticket51) {
     : '没有直接匹配的原句，请帮忙扩大范围查找。'
   message(t, q, q.owner, peer.id, 'help', note)
 }
-function verify(t: Team51, q: Ticket51) {
+function verify(t: NegotiationTeam, q: NegotiationTicket) {
   const peer = q.reviewer!
   const rows = t.source.split(/\r\n?|\n/)
   const expanded = extract(t, q, true)
@@ -354,7 +354,7 @@ function verify(t: Team51, q: Ticket51) {
       q.owner,
       t.authorId,
       'missing',
-      '请补充' + labels51[q.topic] + '的原文。其余同事可以继续。',
+      '请补充' + negotiationLabels[q.topic] + '的原文。其余同事可以继续。',
     )
     return
   }
@@ -375,7 +375,7 @@ function verify(t: Team51, q: Ticket51) {
 }
 // Include a derived total only when the full source supports one unambiguous
 // calculation. Never reuse an untrusted number asserted in the upstream draft.
-function total51(t: Team51) {
+function total51(t: NegotiationTeam) {
   if (!/合计|总计|总数|共计/.test(t.goal) || !t.tickets.some((q) => q.topic === 'facts')) return
   const rows = t.source
     .split(/\r\n?|\n/)
@@ -407,7 +407,7 @@ function total51(t: Team51) {
     ' 行〕'
   )
 }
-function settle(t: Team51) {
+function settle(t: NegotiationTeam) {
   if (t.tickets.some((q) => !['done', 'blocked'].includes(q.state))) return
   if (t.tickets.some((q) => q.state === 'blocked')) {
     t.status = 'blocked'
@@ -416,7 +416,7 @@ function settle(t: Team51) {
   const title = /开放日/.test(t.goal + t.source) ? '开放日简报' : '团队协作简报'
   const entries = t.tickets.flatMap((q) =>
     q.evidence.map(
-      (e) => '- ' + labels51[q.topic] + '：' + clip(e.value) + '〔第 ' + e.line + ' 行〕',
+      (e) => '- ' + negotiationLabels[q.topic] + '：' + clip(e.value) + '〔第 ' + e.line + ' 行〕',
     ),
   )
   const total = total51(t)
@@ -433,8 +433,8 @@ function settle(t: Team51) {
     '已按原文汇编 ' + entries.length + ' 条。请核对后交给独立评审。',
   )
 }
-export type Decision51 = { topic?: Topic; action?: 'auto' | 'accept' | 'decline'; to?: string }
-function move(t: Team51, d: Decision51) {
+export type NegotiationDecision = { topic?: Topic; action?: 'auto' | 'accept' | 'decline'; to?: string }
+function move(t: NegotiationTeam, d: NegotiationDecision) {
   const q = d.topic
     ? t.tickets.find((q) => q.topic === d.topic)
     : (t.tickets.find((q) => q.state === 'offered') ??
@@ -452,24 +452,24 @@ function move(t: Team51, d: Decision51) {
   else verify(t, q)
   settle(t)
 }
-export function advance51(c: Company, t: Team51, decision?: Decision51) {
+export function advanceNegotiation(c: Company, t: NegotiationTeam, decision?: NegotiationDecision) {
   live(c, t)
   if (t.status !== 'active') throw Error('当前没有可继续的请求。')
   const next = structuredClone(t)
   if (decision) move(next, decision)
   else {
     // A declined recipient cannot be offered the same ticket a second time.
-    for (let i = 0; next.status === 'active' && i < next.tickets.length * (maxMembers51 + 3); i++)
+    for (let i = 0; next.status === 'active' && i < next.tickets.length * (maxNegotiationMembers + 3); i++)
       move(next, {})
     if (next.status === 'active') throw Error('协商暂未完成，请核对分工后继续。')
   }
   sessions.delete(t)
   return issue(next)
 }
-export function runTeam51(c: Company, d: Input51, approved: boolean) {
-  return advance51(c, begin51(c, d, approved))
+export function runNegotiation(c: Company, d: NegotiationInput, approved: boolean) {
+  return advanceNegotiation(c, beginNegotiation(c, d, approved))
 }
-export function supplement51(c: Company, t: Team51, extra: string, approved: boolean) {
+export function supplementNegotiation(c: Company, t: NegotiationTeam, extra: string, approved: boolean) {
   live(c, t)
   if (t.status !== 'blocked' || approved !== true || !extra.trim())
     throw Error('请在缺料时填写补充原文并重新授权。')
@@ -487,29 +487,29 @@ export function supplement51(c: Company, t: Team51, extra: string, approved: boo
   sessions.delete(t)
   return issue(next)
 }
-export function close51(t: Team51) {
+export function closeNegotiation(t: NegotiationTeam) {
   sessions.delete(t)
 }
-export function delivery51(c: Company, t: Team51) {
+export function negotiationDelivery(c: Company, t: NegotiationTeam) {
   live(c, t)
   if (t.status !== 'done') throw Error('尚未获得全部核对回执。')
   return { name: '团队协作稿.md', text: t.text, reference: t.source, authorId: t.authorId }
 }
 
 // Optional model advice uses ordinals, never the employee list, draft or source.
-export function advice51(c: Company, d: Input51) {
+export function negotiationAdvice(c: Company, d: NegotiationInput) {
   const { agents, goal, topics } = input(c, d)
   const options = writers(agents)
   const data = {
     goal,
-    topics: topics.map((k) => labels51[k]),
+    topics: topics.map((k) => negotiationLabels[k]),
     workers: options.map((a, i) => ({ number: i + 1, scores: topics.map((k) => a.scores[k]) })),
   }
   return { agents, options, topics, data: JSON.stringify(data) }
 }
-export async function suggest51(
+export async function suggestNegotiation(
   c: Company,
-  d: Input51,
+  d: NegotiationInput,
   call: ModelCall,
   signal: AbortSignal,
   approved: boolean,
@@ -517,7 +517,7 @@ export async function suggest51(
   run = uid(),
 ) {
   if (approved !== true) throw Error('未授权模型建议。')
-  const { agents, options, topics, data } = advice51(c, d)
+  const { agents, options, topics, data } = negotiationAdvice(c, d)
   const company = c.id
   const lead = c.staff.find((s) => s.id === agents[0].id)!
   const originalProfile = JSON.stringify(profileOf(lead))
@@ -529,7 +529,7 @@ export async function suggest51(
   signal.throwIfAborted()
   const fresh = read()
   if (fresh.id !== company) throw Error('公司已切换，未采用建议。')
-  const latest = advice51(fresh, d)
+  const latest = negotiationAdvice(fresh, d)
   if (
     latest.data !== data ||
     JSON.stringify(latest.agents) !== JSON.stringify(agents) ||

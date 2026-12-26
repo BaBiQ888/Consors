@@ -14,12 +14,12 @@ const origin = 'https://events.example.org'
 const live = { ...open, site: origin + '/' }
 
 test('M49 · canonical CSV and data-only downloads reject malformed rows and injected formulas', () => {
-  assert.deepEqual(api.demo49(), {
+  assert.deepEqual(api.browserDemoFile(), {
     name: '开放日场次.csv',
     text: csv,
     goal: '汇总余位并把已核对的结果交给团队协商。',
   })
-  assert.equal(api.parse49('\ufeff' + csv.replaceAll('\n', '\r\n') + '\r\n'), csv)
+  assert.equal(api.parseBrowserCsv('\ufeff' + csv.replaceAll('\n', '\r\n') + '\r\n'), csv)
   for (const bad of [
     '',
     'a,b,c',
@@ -29,18 +29,18 @@ test('M49 · canonical CSV and data-only downloads reject malformed rows and inj
     csv.replace('主展厅', '<script>'),
     csv + '\n00:00,附件,0'.repeat(30),
   ])
-    assert.throws(() => api.parse49(bad))
+    assert.throws(() => api.parseBrowserCsv(bad))
   const receipt = {
     kind: 'demo',
     logged: true,
     session: 'a'.repeat(48),
     rows: [['10:00', '主展厅', '24']],
   }
-  assert.throws(() => api.inspect49({ ...receipt, csv }, 'demo'))
-  assert.throws(() => api.inspect49({ ...receipt, session: 'oops' }, 'demo'))
-  assert.throws(() => api.inspect49(receipt, live.site))
+  assert.throws(() => api.inspectBrowserResult({ ...receipt, csv }, 'demo'))
+  assert.throws(() => api.inspectBrowserResult({ ...receipt, session: 'oops' }, 'demo'))
+  assert.throws(() => api.inspectBrowserResult(receipt, live.site))
   assert.throws(() =>
-    api.inspect49({ ...receipt, kind: 'web', origin: 'https://other.org' }, live.site),
+    api.inspectBrowserResult({ ...receipt, kind: 'web', origin: 'https://other.org' }, live.site),
   )
 })
 
@@ -417,10 +417,10 @@ test('M49 · offline starts empty with no simulated session, form or downloads',
   assert.deepEqual(downloads, [])
 })
 test('M49 · checked CSV can be summarized by the workspace', async () => {
-  const { text } = api.csv49(api.upload49)
+  const { text } = api.browserCsvFile(api.browserUploadSample)
   const { summarize } = await load('shared/domain/platform/persistentWorkspace-store.ts')
   assert.match(summarize(text), /余位合计 25。/)
-  assert.throws(() => summarize(api.header49 + '\n10:00,空展区,'))
+  assert.throws(() => summarize(api.browserCsvHeader + '\n10:00,空展区,'))
 })
 test('M49 · approved site, text download, explicit handoff and session release on company change', async (t) => {
   const session = 'a'.repeat(48)

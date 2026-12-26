@@ -6,7 +6,7 @@ import { workStates } from '../../../../../shared/contracts/work-status'
 import { record } from '../../../../../shared/contracts/agent-runtime'
 import { callHarness } from '../../../platform/application/workspace'
 import { clearTrace, readTrace } from '../../../quality/application/trace'
-import { chains, measure, phases47, safeReport, select, windows } from '../../../quality/application/traces'
+import { chains, measure, tracePhases, safeReport, select, windows } from '../../../quality/application/traces'
 import { activeStaff, workEnded, importedGrants, phaseLabels, receiptFor, type WorkBoard, type WorkJob } from '../../hooks/harnessClient'
 import { completedSources, proposals, validMethod } from '../../hooks/useExperience'
 import { invalidateWork } from '../../hooks/useWorkStatus'
@@ -58,7 +58,7 @@ const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
 } }
 function traces(ctx: BusinessContext, a: Record<string,string>, events = readTrace(ctx.c.id)) {
   const period = Object.keys(windows).find((p):p is keyof typeof windows => p === (a.period || 'all'))
-  const state = a.state ? Object.keys(phases47).find((p):p is keyof typeof phases47 => p === a.state) : 'all'
+  const state = a.state ? Object.keys(tracePhases).find((p):p is keyof typeof tracePhases => p === a.state) : 'all'
   if (!period || !state) throw Error('时间段或状态无效。')
   return select(chains(ctx.c,events),{ period, state, module:a.module ?? 'all', query:a.query ?? '' })
 }

@@ -12,7 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { load } from './load.mjs'
-import { open60, execute60, leaseMs60, permission60 } from '../backend/dist/modules/organization/application/workers.js'
+import { openDispatchQueue, executeDispatch, dispatchLeaseMs, dispatchPermission } from '../backend/dist/modules/organization/application/workers.js'
 import { workerEndpoint, serve60 } from '../scripts/worker60.mjs'
 import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
 const { launchInput } = await load('shared/domain/projects/launch.ts')
@@ -25,7 +25,7 @@ const done = (key, task) => ({
   job: task.id,
   lease: task.lease,
   key,
-  text: execute60(task),
+  text: executeDispatch(task),
 })
 const beat = (key, task) => ({ op: 'heartbeat', job: task.id, lease: task.lease, key })
 const bill = (job) => ({ tenant: owner.tenant, job: job.id, user: owner.user, units: 1 })
@@ -34,7 +34,7 @@ function fixture(t, options = {}) {
   t.after(() => db.close())
   let time = 1_800_000_000_000
   const charges = []
-  const { request, worker } = open60(
+  const { request, worker } = openDispatchQueue(
     db,
     () => time,
     options.record ?? ((item) => charges.push(item)),
@@ -47,15 +47,15 @@ function fixture(t, options = {}) {
 
 test('M60 · 只运行两种文本规则，拒绝歧义名额、额外参数、错误权限与未经授权的本机执行', (t) => {
   const { send } = fixture(t)
-  assert.equal(permission60({ op: 'list' }), 'read')
-  assert.equal(permission60(submit), 'dispatch')
-  assert.equal(permission60({ op: 'register' }), 'manage')
-  assert.throws(() => permission60({ op: 'constructor' }))
-  const result = execute60(submit)
+  assert.equal(dispatchPermission({ op: 'list' }), 'read')
+  assert.equal(dispatchPermission(submit), 'dispatch')
+  assert.equal(dispatchPermission({ op: 'register' }), 'manage')
+  assert.throws(() => dispatchPermission({ op: 'constructor' }))
+  const result = executeDispatch(submit)
   assert.equal(result, '东厅可预约 24 席。\n西厅可预约 8 席。\n可预约合计 32 席。')
-  assert.match(execute60({ ...submit, text: submit.text.replace('24', '11') }), /合计 19 席/)
+  assert.match(executeDispatch({ ...submit, text: submit.text.replace('24', '11') }), /合计 19 席/)
   assert.equal(
-    execute60({
+    executeDispatch({
       kind: 'summary',
       text: '周五晚开会。\n主会场八点到场。\n明天晴天。',
       goal: '周五开会',
@@ -94,7 +94,7 @@ test('M60 · 唯一领取、持久租约和心跳，站点重启后另一节点�
   })
   const charges = []
   const connect = () =>
-    open60(
+    openDispatchQueue(
       db,
       () => now,
       (u) => charges.push(u),
@@ -111,7 +111,7 @@ test('M60 · 唯一领取、持久租约和心跳，站点重启后另一节点�
   assert.equal(q.worker(claim(b)).task, null)
   assert.notEqual(db.prepare('SELECT lease FROM m60_jobs').get().lease, first.lease)
   assert.notEqual(db.prepare('SELECT token FROM m60_nodes').get().token, a)
-  now += leaseMs60 - 1
+  now += dispatchLeaseMs - 1
   const renewal = q.worker(beat(a, first))
   db.close()
   db = new DatabaseSync(path)
@@ -132,7 +132,7 @@ test('M60 · 唯一领取、持久租约和心跳，站点重启后另一节点�
   assert.equal(db.prepare('SELECT input FROM m60_jobs').get().input, null)
   const { jobs } = q.request(owner, { op: 'list' })
   assert.equal(jobs[0].status, 'done')
-  assert.equal(jobs[0].text, execute60(submit))
+  assert.equal(jobs[0].text, executeDispatch(submit))
   assert.equal(q.request(owner, submit).job.id, job.id)
 })
 
@@ -201,7 +201,7 @@ test('M60 · 超时三次终止，持续续约有上限，不影响下一单', (
         advance(10000)
         worker(beat(key, task))
       }
-    advance(leaseMs60)
+    advance(dispatchLeaseMs)
     assert.throws(() => worker(beat(key, task)), { status: 409 })
   }
   assert.equal(worker(claim(key)).task.id, follow.job.id)
@@ -240,7 +240,7 @@ test('M60 · 本站单次执行仅消费明确核准的首单，队首变化时�
   assert.equal(send({ op: 'list' }).next, first.job.id)
   assert.throws(() => run(second.job.id), { status: 409 })
   db.exec('BEGIN IMMEDIATE')
-  assert.equal(run(first.job.id).job.text, execute60(submit))
+  assert.equal(run(first.job.id).job.text, executeDispatch(submit))
   db.exec('COMMIT')
   assert.throws(() => run(first.job.id), { status: 409 })
   assert.equal(send({ op: 'list' }).next, second.job.id)
@@ -333,7 +333,7 @@ test('M60 · 成员权限变化与队列清理同事务，降权后重新授权�
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
   let granted = true
-  const q = open60(
+  const q = openDispatchQueue(
     db,
     Date.now,
     () => {},
@@ -469,13 +469,13 @@ test('M60 · 组织视图接收 M58 原文，派单与首单分别授权，核�
   await press('本站运行一单')
   await until(() => get('.m60-output'))
   assert.equal(charges.length, 1)
-  assert.equal(get('.m60-output').textContent, execute60(submit))
+  assert.equal(get('.m60-output').textContent, executeDispatch(submit))
   await press('查看用量账单')
   assert.equal(w.page, 61)
   await press('转交桌面操作')
   await until(() => w.delivered)
   assert.equal(w.delivered[0], 58)
-  assert.equal(w.delivered[2], execute60(submit))
+  assert.equal(w.delivered[2], executeDispatch(submit))
   const history = w.localStorage.getItem('consors:trace:v1:local')
   assert.doesNotMatch(history, /市集|预约|tenant|Alice/)
   const steps = JSON.parse(history).filter((s) => s.module === 60)

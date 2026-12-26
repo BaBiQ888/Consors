@@ -14,7 +14,7 @@
 
 ## 关键流程与设计取舍
 
-`approve65` 先用 `blockers65` 递归核对实际输入，再用 `evidence65` 排除空行和越界引用。`return65` 保存返工意见，`revise65` 新增人工版本。两者均使相关下游旧成果失效，独立支线保留。变更先写私有草稿，验证成功后再替换项目。
+`approveStep` 先用 `approvalBlockers` 递归核对实际输入，再用 `approvalEvidence` 排除空行和越界引用。`returnStep` 保存返工意见，`reviseStep` 新增人工版本。两者均使相关下游旧成果失效，独立支线保留。变更先写私有草稿，验证成功后再替换项目。
 
 ## 异常与验证
 

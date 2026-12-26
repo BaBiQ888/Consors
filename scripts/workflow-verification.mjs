@@ -2,14 +2,14 @@
 // Only public, fictional records are used. No model or browser session is configured here.
 import assert from 'node:assert/strict'
 import { makeCompany } from '../shared/domain/office/model.ts'
-import { demo49 } from '../frontend/modules/tools/application/dynamicBrowser.ts'
+import { browserDemoFile } from '../frontend/modules/tools/application/dynamicBrowser.ts'
 import { sampleNote, sampleGoal, summarize } from '../shared/domain/platform/persistentWorkspace-store.ts'
-import { runTeam51, delivery51, close51 } from '../frontend/modules/collaboration/application/negotiation.ts'
+import { runNegotiation, negotiationDelivery, closeNegotiation } from '../frontend/modules/collaboration/application/negotiation.ts'
 import { runReview, verifiedDelivery, reviewSample } from '../frontend/modules/quality/application/review.ts'
 
 export async function verifyWorkflow({ csv, persist, log = () => {} } = {}) {
   const company = makeCompany('山雀活动社', true)
-  const file = demo49()
+  const file = browserDemoFile()
   if (csv !== undefined) assert.equal(csv, file.text)
   assert.match(file.text, /主展厅,24/)
   assert.match(file.text, /创意工坊,8/)
@@ -25,7 +25,7 @@ export async function verifyWorkflow({ csv, persist, log = () => {} } = {}) {
   log('M50 · ' + (persist ? '独立数据库保存并重新读取报告，' : '') + '合计 32 席')
   const draft = { name: 'report.md', text: saved + '\n' + sampleNote, goal: sampleGoal }
   // M48 page decisions were retired. The workspace report goes straight to the team.
-  const team = runTeam51(company, { ...draft, reference: draft.text }, true)
+  const team = runNegotiation(company, { ...draft, reference: draft.text }, true)
   try {
     assert.equal(team.status, 'done')
     for (const action of [
@@ -42,7 +42,7 @@ export async function verifyWorkflow({ csv, persist, log = () => {} } = {}) {
         team.messages.some((m) => m.action === action),
         action,
       )
-    const proposed = delivery51(company, team)
+    const proposed = negotiationDelivery(company, team)
     assert.equal(proposed.reference, draft.text)
     log('M51 · ' + team.messages.length + ' 条团队消息，已验证拒绝、协商、改派、求助和复核')
     const input = { ...proposed, goal: team.goal }
@@ -68,6 +68,6 @@ export async function verifyWorkflow({ csv, persist, log = () => {} } = {}) {
     )
     return { name: delivery.name, text: delivery.text, score: result.after.score }
   } finally {
-    close51(team)
+    closeNegotiation(team)
   }
 }

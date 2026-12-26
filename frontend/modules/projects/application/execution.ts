@@ -2,7 +2,7 @@ import { profileOf, validateAccess } from '../../../../shared/domain/employees/a
 import { remaining } from '../../platform/application/duty'
 import type { Company } from '../../../../shared/domain/office/model'
 import { available } from '../../../../shared/domain/employees/plan'
-import { occupiedStatuses63 } from './scheduling'
+import { occupiedStatuses } from './scheduling'
 import { gateway } from '../../employees/application/pi'
 import {
   activeProject,
@@ -18,13 +18,13 @@ import {
   type Step,
   type Version,
 } from '../../../../shared/domain/projects/deliveryProject'
-import { assemble64, extract64, type Input64 } from './worker64'
+import { assembleInputs, extractStep, type ExtractInput } from './worker64'
 import type { ModuleProps, ModelCall } from '../../platform/application/workspace'
 
 declare const __CONSORS_64__: string
-export type Engine64 = Exclude<Version['engine'], 'manual'>
-export type Concurrency64 = 1 | 2 | 3
-export type Result64 = {
+export type ExecutionEngine = Exclude<Version['engine'], 'manual'>
+export type ExecutionConcurrency = 1 | 2 | 3
+export type ExecutionResult = {
   run: string
   status: 'done' | 'failed' | 'stopped'
   completed: number
@@ -32,10 +32,10 @@ export type Result64 = {
   peak: number
   calls: number
 }
-export type Options64 = {
+export type ProjectRunOptions = {
   approved: boolean
-  engine?: Engine64
-  concurrency?: Concurrency64
+  engine?: ExecutionEngine
+  concurrency?: ExecutionConcurrency
   signal?: AbortSignal
   model?: ModelCall
   mutate?: ModuleProps['mutate']
@@ -49,10 +49,10 @@ const quota = '模型额度不足，请先核对预算和已有请求。'
 const uncertain = '模型尚未交回可用结果，请先核对秘书简报中的调用和费用。'
 const interrupted = '本次执行已停止，保留先前交稿。'
 
-export const ready64 = (p: DeliveryProject, id: string) =>
+export const stepReady = (p: DeliveryProject, id: string) =>
   ['approved', 'review'].includes(p.states[id].phase)
-export const queue64 = (p: DeliveryProject) => p.steps.filter((step) => !ready64(p, step.id))
-export function retry64(p: DeliveryProject) {
+export const executionQueue = (p: DeliveryProject) => p.steps.filter((step) => !stepReady(p, step.id))
+export function retryExecution(p: DeliveryProject) {
   // A later local failure does not resolve an earlier uncertain model charge.
   const unresolved = new Set<string>()
   for (const event of p.events) {
@@ -61,15 +61,15 @@ export function retry64(p: DeliveryProject) {
       unresolved.add(event.step)
     if (['submit', 'edit'].includes(event.type)) unresolved.delete(event.step)
   }
-  return queue64(p).some((s) => unresolved.has(s.id))
+  return executionQueue(p).some((s) => unresolved.has(s.id))
 }
-function staff64(c: Company, owner: string, engine: Engine64, skipTarget?: string) {
+function staff64(c: Company, owner: string, engine: ExecutionEngine, skipTarget?: string) {
   const s = available(c).find((x) => x.id === owner)
   if (
     !s ||
     c.m17?.suspended.includes(owner) ||
     c.duty?.ledger?.jobs.some(
-      (r) => r.owner === owner && r.target !== skipTarget && occupiedStatuses63.includes(r.status),
+      (r) => r.owner === owner && r.target !== skipTarget && occupiedStatuses.includes(r.status),
     )
   )
     return
@@ -95,13 +95,13 @@ function staff64(c: Company, owner: string, engine: Engine64, skipTarget?: strin
     ]),
   }
 }
-export function preview64(
+export function previewExecution(
   c: Company,
   p: DeliveryProject,
-  engine: Engine64,
-  concurrency: Concurrency64,
+  engine: ExecutionEngine,
+  concurrency: ExecutionConcurrency,
 ) {
-  const queue = queue64(p)
+  const queue = executionQueue(p)
   const owners = [...new Set(queue.map((s) => s.owner))].map((id) => {
     const a = staff64(c, id, engine)
     return { id, name: a?.name ?? p.names[id], signature: a?.signature, route: a?.route }
@@ -131,7 +131,7 @@ export function preview64(
   return { queue, owners, left, error, signature }
 }
 
-function material(p: DeliveryProject, s: Step): Input64 {
+function material(p: DeliveryProject, s: Step): ExtractInput {
   const state = p.states[s.id]
   // Preserve the reviewer's instruction across failed attempts of the same revision.
   const last = p.events
@@ -156,12 +156,12 @@ function material(p: DeliveryProject, s: Step): Input64 {
     }),
   }
 }
-function local64(input: Input64, signal: AbortSignal): Promise<string> {
+function local64(input: ExtractInput, signal: AbortSignal): Promise<string> {
   signal.throwIfAborted()
   if (typeof __CONSORS_64__ === 'undefined' || typeof Worker === 'undefined') {
     return Promise.resolve().then(() => {
       signal.throwIfAborted()
-      return extract64(input)
+      return extractStep(input)
     })
   }
   const url = URL.createObjectURL(new Blob([__CONSORS_64__], { type: 'text/javascript' }))
@@ -170,7 +170,7 @@ function local64(input: Input64, signal: AbortSignal): Promise<string> {
     worker = new Worker(url)
   } catch {
     URL.revokeObjectURL(url)
-    return Promise.resolve(extract64(input))
+    return Promise.resolve(extractStep(input))
   }
   let cancel: () => void
   let timer: ReturnType<typeof setTimeout>
@@ -190,7 +190,7 @@ function local64(input: Input64, signal: AbortSignal): Promise<string> {
 }
 type Outcome = { id: string; body: string; error: string }
 const failure = (id: string, error: string): Outcome => ({ id, error, body: '' })
-function modelInput(input: Input64) {
+function modelInput(input: ExtractInput) {
   const prompt = [
     '整理' +
       kinds[input.kind] +
@@ -207,7 +207,7 @@ function modelInput(input: Input64) {
         .split(/\r\n?|\n/)
         .map((x, i) => '〔第 ' + (i + 1) + ' 行〕' + x)
         .join('\n'),
-    input.inputs.length ? '前置成果\n' + assemble64(input.inputs) : '',
+    input.inputs.length ? '前置成果\n' + assembleInputs(input.inputs) : '',
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -217,14 +217,14 @@ function modelInput(input: Input64) {
 // Each start is committed before dispatch. Completions use the newly committed
 // revision, never a stale component snapshot. Only successful predecessors
 // release dependent steps. A failed step is never requeued in the same batch.
-export async function run64(c: Company, options: Options64): Promise<Result64> {
+export async function runExecution(c: Company, options: ProjectRunOptions): Promise<ExecutionResult> {
   const { engine = 'local', concurrency = 3, signal, model, canWrite, mutate, progress } = options
   if (options.approved !== true) throw Error('请先授权本批执行。')
   if (![1, 2, 3].includes(concurrency) || !['model', 'local'].includes(engine))
     throw Error('请核对执行方式与并发数。')
   const initial = activeProject(c)
   if (!initial || canWrite?.() === false) throw Error(changed)
-  const queue = queue64(initial)
+  const queue = executionQueue(initial)
   if (!queue.length || runningSteps(initial).size)
     throw Error('没有可启动的任务，或本项目正在执行。')
   if (initial.events.length + 2 * queue.length > limits.events)
@@ -233,7 +233,7 @@ export async function run64(c: Company, options: Options64): Promise<Result64> {
     throw Error('已有任务达到版本上限。')
   if (engine === 'model') {
     if (!model || remaining(c, initial.id) < queue.length) throw Error(quota)
-    if (retry64(initial) && options.retryConfirmed !== true)
+    if (retryExecution(initial) && options.retryConfirmed !== true)
       throw Error('请先核对之前的模型请求和费用。')
   }
   const credentials = new Map(
@@ -245,7 +245,7 @@ export async function run64(c: Company, options: Options64): Promise<Result64> {
   )
   const company = c.id
   let project: DeliveryProject = initial
-  const result: Result64 = {
+  const result: ExecutionResult = {
     run: initial.id,
     status: 'done',
     peak: 0,
@@ -325,7 +325,7 @@ export async function run64(c: Company, options: Options64): Promise<Result64> {
       while (active.size < concurrency && !control.signal.aborted) {
         const index = queue.findIndex(
           (s) =>
-            s.deps.every((id) => ready64(project, id)) &&
+            s.deps.every((id) => stepReady(project, id)) &&
             ![...active.values()].some((x) => x.step.owner === s.owner),
         )
         if (index < 0) break

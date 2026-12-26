@@ -1,6 +1,6 @@
-export type Plan61 = { base: number; included: number; extra: number }
-export const defaultPlan61: Plan61 = { base: 400, included: 100, extra: 6 }
-export const states61 = {
+export type BillingPlan = { base: number; included: number; extra: number }
+export const defaultBillingPlan: BillingPlan = { base: 400, included: 100, extra: 6 }
+export const billStateLabels = {
   trial: '免费试用',
   expired: '试用结束',
   pending: '待完成结账',
@@ -14,11 +14,11 @@ export const states61 = {
   canceled: '订阅已结束',
   trialing: '平台试用中',
 }
-export type Bill61 = {
+export type BillingStatement = {
   tenant: string
-  status: keyof typeof states61
+  status: keyof typeof billStateLabels
   mode: 'off' | 'test' | 'live'
-  plan: Plan61
+  plan: BillingPlan
   units: number
   period: string
   trialEnds: number
@@ -34,14 +34,14 @@ export type Bill61 = {
   receipts: { paid: number; cents: number }[]
   history: { period: string; units: number; excessCents: number; sent: number }[]
 }
-export const usd61 = (cents: number) => '$' + (cents / 100).toFixed(2)
-export function estimate61(raw: string, plan: Plan61 = defaultPlan61) {
+export const formatUsd = (cents: number) => '$' + (cents / 100).toFixed(2)
+export function estimateBill(raw: string, plan: BillingPlan = defaultBillingPlan) {
   if (!/^\d{1,8}$/.test(raw)) return
   const units = Number(raw)
   const over = Math.max(0, units - plan.included)
   return { units, over, cents: plan.base + over * plan.extra }
 }
-export function csv61(bill: Bill61) {
+export function billCsv(bill: BillingStatement) {
   // Omit tenant identities, provider identifiers, task content, and links.
   return (
     [
@@ -57,7 +57,7 @@ export function csv61(bill: Bill61) {
     ].join('\r\n') + '\r\n'
   )
 }
-export function hostedURL61(url: string) {
+export function hostedCheckoutUrl(url: string) {
   const target = new URL(url)
   if (
     target.origin !== 'https://checkout.stripe.com' ||

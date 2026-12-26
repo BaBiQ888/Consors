@@ -7,7 +7,7 @@ import { requests } from './goals-packet.mjs'
 const {makeCompany} = await load('shared/domain/office/model.ts')
 const {remember} = await load('shared/domain/knowledge/library.ts')
 const {convene} = await load('shared/domain/collaboration/meetings.ts')
-const {open55,key55}=await load('frontend/modules/tools/application/plugins.ts')
+const {openPluginCenter,pluginStoreKey}=await load('frontend/modules/tools/application/plugins.ts')
 const {recruit} = await load('shared/domain/office/talent.ts')
 
 // Only the source objects named in the requests. No meeting remarks, generated
@@ -189,11 +189,11 @@ export async function onlineInput(goal, ui) {
   }
   if (goal.includes('清除插件中心的隔离记录')) {
     const storage=ui.w.localStorage, id=ui.company().id
-    const raw=JSON.parse(storage.getItem(key55(id)))
-    if (!raw?.items?.length || open55(id,storage).isolated) throw Error('缺少本次有效安装。')
+    const raw=JSON.parse(storage.getItem(pluginStoreKey(id)))
+    if (!raw?.items?.length || openPluginCenter(id,storage).isolated) throw Error('缺少本次有效安装。')
     raw.items.push({plugin:{name:'损坏的合成清单'}})
-    storage.setItem(key55(id),JSON.stringify(raw))
-    if (open55(id,storage).isolated!==1) throw Error('损坏记录未被隔离。')
+    storage.setItem(pluginStoreKey(id),JSON.stringify(raw))
+    if (openPluginCenter(id,storage).isolated!==1) throw Error('损坏记录未被隔离。')
   }
   return userInput(goal,ui.downloads)
 }
@@ -201,7 +201,7 @@ export async function onlineInput(goal, ui) {
 export function pluginEvidence() {
   let original, updated
   return async (op,ui,record,file,downloads)=>{
-    const shelf=open55(ui.company().id,ui.w.localStorage)
+    const shelf=openPluginCenter(ui.company().id,ui.w.localStorage)
     const item=shelf.entries.find(row=>row.plugin.name==='售后条款筛选')
     if (!item) return false
     const {plugin,status,previous}=item
@@ -239,7 +239,7 @@ export function verifyObservation(operation, value) {
       typeof value.modelAvailable==='boolean'
     case '41/list': return !!value?.items?.some(i=>i.id && i.title==='开放日' && i.role==='owner')
     case '41/inspect': return !!value?.staged || !!value?.id && value.version>0 && value.role==='owner' && Array.isArray(value.members)
-    case '59/roles': return !!value?.matrix59?.admin?.includes('manage') && value.roles59?.operator==='调度员'
+    case '59/roles': return !!value?.tenantMatrix?.admin?.includes('manage') && value.tenantRoles?.operator==='调度员'
     case '59/list': return !!value?.tenants?.some(t=>t.name.includes('青田') && t.id && t.role==='owner') && Array.isArray(value.invitations)
     case '59/inspect': return !!value?.name?.includes('青田') && value.version>0 && !!value.members?.length &&
       Array.isArray(value.departments) && Array.isArray(value.pending)

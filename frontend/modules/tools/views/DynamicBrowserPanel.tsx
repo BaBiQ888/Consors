@@ -5,18 +5,18 @@ import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace, type TraceEvent } from '../../quality/application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
-  inspect49,
-  post49,
-  save49,
-  steps49,
-  type Command49,
-  type Public49,
+  inspectBrowserResult,
+  dynamicRequest,
+  saveBrowserFile,
+  browserSteps,
+  type DynamicBrowserCommand,
+  type BrowserPublicView,
 } from '../application/dynamicBrowser'
 
 type Job = { controller: AbortController; id: string; start: number; step: string }
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : '请核对当前操作。')
 const release = (session?: string) => {
-  if (session) void post49({ action: 'close', confirmed: true, session }).catch(() => {})
+  if (session) void dynamicRequest({ action: 'close', confirmed: true, session }).catch(() => {})
 }
 
 export default function M49Panel(props: ModuleProps) {
@@ -25,9 +25,9 @@ export default function M49Panel(props: ModuleProps) {
 function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
   const [origins, setOrigins] = useState<string[]>()
   const [address, setAddress] = useState('')
-  const [view, setView] = useState<Public49>()
+  const [view, setView] = useState<BrowserPublicView>()
   const [keyword, setKeyword] = useState('')
-  const [ready, ask] = useState<Command49>()
+  const [ready, ask] = useState<DynamicBrowserCommand>()
   const [busy, setBusy] = useState('')
   const [notice, note] = useState('')
   const [error, warn] = useState('')
@@ -128,19 +128,19 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
       setBusy('')
     }
   }
-  async function send(cmd: Command49) {
+  async function send(cmd: DynamicBrowserCommand) {
     if (job.current || (cmd.action !== 'close' && !fresh())) return
     const { action } = cmd
     if (action === 'open') {
       run.current = ''
       list([])
     }
-    const task = start(steps49[action])
+    const task = start(browserSteps[action])
     const stillHere = () => task === job.current && !task.controller.signal.aborted
     let abandoned: string | undefined
     try {
       if (action === 'status') {
-        const check = await post49(cmd, task.controller.signal)
+        const check = await dynamicRequest(cmd, task.controller.signal)
         if (!stillHere()) return
         if (!check.ready || !Array.isArray(check.origins))
           throw Error(check.reason || '未找到引擎。')
@@ -149,7 +149,7 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
         note('已找到 Playwright 和浏览器，访问前请核对目标站点。')
       } else if (action === 'close') {
         if (session.current) {
-          const res = await post49(
+          const res = await dynamicRequest(
             { ...cmd, session: session.current, confirmed: true },
             task.controller.signal,
           )
@@ -161,7 +161,7 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
         reset()
         note('会话已清除。')
       } else {
-        const res = await post49(
+        const res = await dynamicRequest(
           { ...cmd, confirmed: true, session: session.current },
           task.controller.signal,
         )
@@ -170,7 +170,7 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
           release(abandoned)
           return
         }
-        const next = inspect49(res, address)
+        const next = inspectBrowserResult(res, address)
         if (next.kind !== 'web') throw Error('页面类型与请求不匹配。')
         if (!fresh()) throw Error('公司状态已更改，本次结果已丢弃。')
         session.current = abandoned
@@ -341,7 +341,7 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
             <pre>
               {[
                 ready.site || (view ? view.url : address),
-                steps49[ready.action],
+                browserSteps[ready.action],
                 ready.index !== undefined && view ? view.labels[ready.index].label : null,
                 ready.index !== undefined && view ? view.labels[ready.index].href : null,
                 ready.query,
@@ -371,7 +371,7 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
                   disabled={!!busy}
                   onClick={() => {
                     if (fresh()) {
-                      save49(result.name, result.text)
+                      saveBrowserFile(result.name, result.text)
                       log('下载已核对的文件')
                     }
                   }}

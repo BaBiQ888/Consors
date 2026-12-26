@@ -5,8 +5,8 @@ import type { Database } from '../../infrastructure/storage/database.ts'
 
 import { queueStore } from './persistence/queue-store.ts'
 import { openDispatch } from './application/dispatch.ts'
-export { execute60, leaseMs60, permission60 } from './domain/dispatch.ts'
-export function open60(
+export { executeDispatch, dispatchLeaseMs, dispatchPermission } from './domain/dispatch.ts'
+export function openDispatchQueue(
   db: Database,
   clock = Date.now,
   onComplete: RecordCompletion = () => {},

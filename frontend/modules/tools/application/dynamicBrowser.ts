@@ -2,11 +2,11 @@
 import * as site from '../../../../shared/fixtures/browser-site.mjs'
 import { downloadFile } from '../../../infrastructure/files'
 
-export const header49: string = site.head
+export const browserCsvHeader: string = site.head
 const standard: string = site.initial
 const table: (text: string) => string[][] = site.table
-export const upload49 = header49 + '\n09:00,路演厅,16\n13:00,体验区,9'
-export const steps49 = {
+export const browserUploadSample = browserCsvHeader + '\n09:00,路演厅,16\n13:00,体验区,9'
+export const browserSteps = {
   status: '检查浏览器',
   open: '打开站点',
   login: '登录演练账号',
@@ -19,15 +19,15 @@ export const steps49 = {
   click: '点击页面控件',
   search: '提交站内搜索',
 }
-export type Command49 = {
-  action: keyof typeof steps49
+export type DynamicBrowserCommand = {
+  action: keyof typeof browserSteps
   query?: string
   text?: string
   index?: number
   site?: string
 }
-export type Demo49 = { kind: 'demo'; logged: boolean; rows: string[][]; csv?: string }
-export type Public49 = {
+export type BrowserDemoView = { kind: 'demo'; logged: boolean; rows: string[][]; csv?: string }
+export type BrowserPublicView = {
   kind: 'web'
   title: string
   origin: string
@@ -35,8 +35,8 @@ export type Public49 = {
   text: string
   labels: { label: string; kind: 'click' | 'search'; href?: string }[]
 }
-export type View49 = Demo49 | Public49
-export function parse49(text: string) {
+export type BrowserView = BrowserDemoView | BrowserPublicView
+export function parseBrowserCsv(text: string) {
   const canonical = text
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
@@ -44,17 +44,17 @@ export function parse49(text: string) {
   table(canonical)
   return canonical
 }
-export function csv49(text: string) {
+export function browserCsvFile(text: string) {
   return {
     name: '开放日场次.csv',
-    text: parse49(text),
+    text: parseBrowserCsv(text),
     goal: '汇总余位并把已核对的结果交给团队协商。',
   }
 }
-export function demo49() {
-  return csv49(standard)
+export function browserDemoFile() {
+  return browserCsvFile(standard)
 }
-export function read49(file: Blob): Promise<string> {
+export function readBrowserUpload(file: Blob): Promise<string> {
   if (file.size > 16384) throw Error('请选择 16 KiB 以内的 UTF-8 表格。')
   if (file.text) return file.text()
   return new Promise((resolve, reject) => {
@@ -64,13 +64,13 @@ export function read49(file: Blob): Promise<string> {
     reader.readAsText(file, 'UTF-8')
   })
 }
-export function save49(name: string, text: string) {
+export function saveBrowserFile(name: string, text: string) {
   downloadFile(name, text, name.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8')
 }
 
 // The page shown in the offline window runs the same DOM event handlers as
 // the Playwright fixture. Only literal markup is installed in the shadow tree.
-export function local49(host: HTMLElement) {
+export function mountLocalSite(host: HTMLElement) {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
   const session: { member?: string; sheet?: string } = {}
   let blob: Blob | undefined
@@ -100,7 +100,7 @@ export function local49(host: HTMLElement) {
     blob = undefined
     root.replaceChildren()
   }
-  async function apply(cmd: Command49): Promise<Demo49> {
+  async function apply(cmd: DynamicBrowserCommand): Promise<BrowserDemoView> {
     let csv: string | undefined
     if (cmd.action === 'open') {
       clear()
@@ -116,13 +116,13 @@ export function local49(host: HTMLElement) {
         fill('#keyword', cmd.query)
         find('#search button').click()
       } else if (cmd.action === 'upload' && cmd.text) {
-        const file = new Blob([parse49(cmd.text)], { type: 'text/csv' })
-        await upload({ text: () => read49(file) })
+        const file = new Blob([parseBrowserCsv(cmd.text)], { type: 'text/csv' })
+        await upload({ text: () => readBrowserUpload(file) })
       } else if (cmd.action === 'csv') {
         if (!root.querySelector('tbody tr')) throw Error('当前没有可下载的场次。')
         find('#download').click()
         if (!blob) throw Error('站点没有返回表格。')
-        csv = parse49(await read49(blob))
+        csv = parseBrowserCsv(await readBrowserUpload(blob))
       } else throw Error('本页演练不支持此操作。')
     }
     const rows = Array.from(root.querySelectorAll<HTMLTableRowElement>('tbody tr'), (r) =>
@@ -135,7 +135,7 @@ export function local49(host: HTMLElement) {
   return { apply, clear }
 }
 
-export function inspect49(result: any, siteURL: string): View49 {
+export function inspectBrowserResult(result: any, siteURL: string): BrowserView {
   if (typeof result?.session === 'string' && /^[a-f0-9]{48}$/.test(result.session)) {
     if (
       siteURL === 'demo' &&
@@ -146,7 +146,7 @@ export function inspect49(result: any, siteURL: string): View49 {
     ) {
       const rows: string[][] = result.rows
       if (!rows.length && !result.csv) return { kind: 'demo', logged: result.logged, rows: [] }
-      const body = [header49, ...rows.map((row) => row.join(','))].join('\n')
+      const body = [browserCsvHeader, ...rows.map((row) => row.join(','))].join('\n')
       if (
         result.logged &&
         JSON.stringify(table(body)) === JSON.stringify(rows) &&
@@ -186,4 +186,4 @@ export function inspect49(result: any, siteURL: string): View49 {
   throw Error('站点回执与本次访问不一致，已停止。')
 }
 
-export { dynamicRequest as post49 } from '../../../infrastructure/transport/connectors'
+export { dynamicRequest } from '../../../infrastructure/transport/connectors'

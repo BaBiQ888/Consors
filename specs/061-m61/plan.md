@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-[open61](../../backend/src/modules/organization/billing.ts) 在站点 SQLite 保存账户、用量、发票和事件。同步的 `record` 复用交付事务，以组织和任务为联合主键。浏览器通过 `request` 取回 `Bill61`，用 [csv61](../../frontend/modules/organization/application/billing.ts) 输出最近 24 个有记录的 UTC 月份，金额用美分结算。
+[openBillingService](../../backend/src/modules/organization/billing.ts) 在站点 SQLite 保存账户、用量、发票和事件。同步的 `record` 复用交付事务，以组织和任务为联合主键。浏览器通过 `request` 取回 `BillingStatement`，用 [billCsv](../../frontend/modules/organization/application/billing.ts) 输出最近 24 个有记录的 UTC 月份，金额用美分结算。
 
 实现分层见[billing.ts](../../backend/src/modules/organization/application/billing.ts)、[payment-events.ts](../../backend/src/modules/organization/application/payment-events.ts)、[stripe.ts](../../backend/src/modules/organization/adapters/stripe.ts)、[ledger-store.ts](../../backend/src/modules/organization/persistence/ledger-store.ts)。
 

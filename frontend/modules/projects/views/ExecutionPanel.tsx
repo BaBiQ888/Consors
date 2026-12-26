@@ -11,13 +11,13 @@ import {
 } from 'lucide-react'
 import { activeProject, kinds, latest, runningSteps, type DeliveryProject } from '../../../../shared/domain/projects/deliveryProject'
 import {
-  preview64,
-  ready64,
-  retry64,
-  run64,
-  type Result64,
-  type Concurrency64,
-  type Engine64,
+  previewExecution,
+  stepReady,
+  retryExecution,
+  runExecution,
+  type ExecutionResult,
+  type ExecutionConcurrency,
+  type ExecutionEngine,
 } from '../application/execution'
 import { trace } from '../../quality/application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
@@ -58,18 +58,18 @@ function Batch({
   navigate,
   openBudget,
 }: ModuleProps & { project: DeliveryProject }) {
-  const [engine, mode] = useState<Engine64>('local')
-  const [concurrency, limit] = useState<Concurrency64>(3)
+  const [engine, mode] = useState<ExecutionEngine>('local')
+  const [concurrency, limit] = useState<ExecutionConcurrency>(3)
   const [permission, grant] = useState('')
   const [retry, confirm] = useState('')
   const [message, warn] = useState('')
-  const [result, show] = useState<Result64>()
+  const [result, show] = useState<ExecutionResult>()
   const [busy, mark] = useState(false)
   const running = runningSteps(p)
   const live = useRef<AbortController | null>(null)
-  const { signature, queue, owners, left, error } = preview64(c, p, engine, concurrency)
+  const { signature, queue, owners, left, error } = previewExecution(c, p, engine, concurrency)
   const paid = engine === 'model'
-  const checkOld = paid && retry64(p)
+  const checkOld = paid && retryExecution(p)
   const blocked = busy || !queue.length || !!error || (paid && !model)
   const approved = permission === signature && (!checkOld || retry === signature)
   const count = p.steps.length - queue.length
@@ -97,9 +97,9 @@ function Batch({
     mark(true)
     show(undefined)
     warn('')
-    let status: Result64['status'] = 'failed'
+    let status: ExecutionResult['status'] = 'failed'
     try {
-      const batch = await run64(c, {
+      const batch = await runExecution(c, {
         approved: true,
         engine,
         concurrency,
@@ -187,7 +187,7 @@ function Batch({
                   aria-label="执行方式"
                   disabled={busy}
                   value={engine}
-                  onChange={(e) => mode(e.target.value as Engine64)}
+                  onChange={(e) => mode(e.target.value as ExecutionEngine)}
                 >
                   <option value="local">本地规则 · 无模型费用</option>
                   <option value="model" disabled={!model}>
@@ -201,7 +201,7 @@ function Batch({
                   aria-label="同时执行人数"
                   disabled={busy}
                   value={concurrency}
-                  onChange={(e) => limit(Number(e.target.value) as Concurrency64)}
+                  onChange={(e) => limit(Number(e.target.value) as ExecutionConcurrency)}
                 >
                   {[1, 2, 3].map((n) => (
                     <option value={n} key={n}>
@@ -303,8 +303,8 @@ function Batch({
         {p.steps.map((s, i) => {
           const state = p.states[s.id]
           const version = latest(p, s.id)
-          const waiting = s.deps.filter((id) => !ready64(p, id))
-          const done = ready64(p, s.id)
+          const waiting = s.deps.filter((id) => !stepReady(p, id))
+          const done = stepReady(p, s.id)
           const active = running.has(s.id)
           const Icon = active
             ? LoaderCircle

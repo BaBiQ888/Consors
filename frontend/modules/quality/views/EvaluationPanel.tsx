@@ -9,19 +9,19 @@ import { available } from '../../../../shared/domain/employees/plan'
 import { linkTrace, trace } from '../application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
 import {
-  compare57,
-  export57,
-  faults57,
-  grade57,
+  compareEvaluation,
+  exportEvaluation,
+  evaluationFaults,
+  gradeEvaluation,
   issueLabels,
-  limits57,
-  suggest57,
-  summarize57,
-  validate57,
-  type Grade57,
-  type Result57,
-  type Strategy57,
-  type Task57,
+  evaluationLimits,
+  suggestEvaluationTask,
+  summarizeEvaluation,
+  validateEvaluation,
+  type EvaluationGrade,
+  type EvaluationResult,
+  type EvaluationStrategy,
+  type EvaluationTask,
 } from '../application/evaluation'
 import { downloadFile } from '../../../infrastructure/files'
 
@@ -34,7 +34,7 @@ const expectedLines = (s: string) =>
     .split('\n')
     .map((t) => t.trim())
     .filter(Boolean)
-type Editable = Omit<Task57, 'expected'> & { expected: string }
+type Editable = Omit<EvaluationTask, 'expected'> & { expected: string }
 const blank = (): Editable => ({ name: '', reference: '', goal: '', expected: '' })
 function initial(seed: ModuleProps['seed']) {
   const reference = seed?.reference ?? ''
@@ -43,7 +43,7 @@ function initial(seed: ModuleProps['seed']) {
     goal,
     reference,
     text: seed?.text ?? '',
-    expected: reference && goal ? suggest57(reference, goal).join('\n') : '',
+    expected: reference && goal ? suggestEvaluationTask(reference, goal).join('\n') : '',
   }
 }
 function engines({ c, model }: ModuleProps) {
@@ -74,7 +74,7 @@ function engines({ c, model }: ModuleProps) {
     }
   return choices
 }
-const strategy = (key: string): Strategy57 =>
+const strategy = (key: string): EvaluationStrategy =>
   key === 'lead' || key === 'match' ? { kind: key } : { kind: 'model', owner: key.slice(6) }
 function signature(props: ModuleProps, keys: string[], choices = engines(props)) {
   return JSON.stringify([
@@ -83,7 +83,7 @@ function signature(props: ModuleProps, keys: string[], choices = engines(props))
   ])
 }
 
-function Evidence({ grade }: { grade: Grade57 }) {
+function Evidence({ grade }: { grade: EvaluationGrade }) {
   return (
     <div className="m57-grade" data-pass={grade.pass}>
       <b>
@@ -112,8 +112,8 @@ function Comparison({
   labels,
   jobs,
 }: {
-  result: Result57
-  tasks: Task57[]
+  result: EvaluationResult
+  tasks: EvaluationTask[]
   labels: string[]
   jobs: Receipt[]
 }) {
@@ -129,7 +129,7 @@ function Comparison({
       </div>
       <div className="m57-cols">
         {sides.map((side) => {
-          const s = summarize57(result, side, jobs)
+          const s = summarizeEvaluation(result, side, jobs)
           return (
             <div className="m57-stat" key={side}>
               <b>
@@ -173,7 +173,7 @@ function Comparison({
             {r.grade ? (r.grade.pass ? '通过' : '未通过') + ' ' + r.grade.score + ' 分' : '未交付'}{' '}
             · {duration(r.ms)}
           </summary>
-          {r.fault && <div className="ws-alert">{faults57[r.fault]}</div>}
+          {r.fault && <div className="ws-alert">{evaluationFaults[r.fault]}</div>}
           {r.grade && <Evidence grade={r.grade} />}
           {r.text && <pre>{r.text}</pre>}
         </details>
@@ -195,8 +195,8 @@ function Desk(props: ModuleProps) {
   const [keys, choose] = useState(['lead', 'match'])
   const [approval, approve] = useState('')
   const [error, message] = useState('')
-  const [single, show] = useState<{ grade: Grade57; run: string }>()
-  const [finished, report] = useState<{ result: Result57; labels: string[] }>()
+  const [single, show] = useState<{ grade: EvaluationGrade; run: string }>()
+  const [finished, report] = useState<{ result: EvaluationResult; labels: string[] }>()
   const [progress, update] = useState<number>()
   const busy = progress !== undefined
   const ctrl = useRef<AbortController | null>(null)
@@ -210,13 +210,13 @@ function Desk(props: ModuleProps) {
   const allowed = approval === scope
   const task = cases[selected]
   const invalid =
-    validate57(tasks) ||
+    validateEvaluation(tasks) ||
     (keys[0] === keys[1]
       ? '请选择两种不同的策略或员工。'
       : keys.some((k) => !choices.some((o) => o.key === k))
         ? '所选员工或模型不可用，请重新选择。'
         : planned > left
-          ? faults57.budget
+          ? evaluationFaults.budget
           : '')
   const run = batch ? finished?.result.run : single?.run
   useLayoutEffect(() => {
@@ -256,16 +256,16 @@ function Desk(props: ModuleProps) {
       !review.goal.trim() ||
       !review.text.trim() ||
       review.goal.length > 2000 ||
-      review.reference.length > limits57.reference ||
-      review.text.length > limits57.reference
+      review.reference.length > evaluationLimits.reference ||
+      review.text.length > evaluationLimits.reference
     )
       return message('请填写目标、原文与交付稿。目标限 2000 字，原文和交付稿各限 30000 字。')
     const expected = expectedLines(review.expected)
-    if (expected.length > limits57.expected) return message('请将预期限制在 30 条以内。')
+    if (expected.length > evaluationLimits.expected) return message('请将预期限制在 30 条以内。')
     const run = uid(),
       start = Date.now()
     if (seed && review.text === seed.text) linkTrace(c.id, run, seed.parentRun)
-    const grade = grade57({ ...review, expected })
+    const grade = gradeEvaluation({ ...review, expected })
     trace(c.id, {
       module: 57,
       run,
@@ -285,7 +285,7 @@ function Desk(props: ModuleProps) {
     update(0)
     const stamp = Date.now()
     try {
-      const result = await compare57(tasks, {
+      const result = await compareEvaluation(tasks, {
         approved: true,
         signal: controller.signal,
         strategies: [strategy(keys[0]), strategy(keys[1])],
@@ -321,7 +321,7 @@ function Desk(props: ModuleProps) {
     const value = batch ? finished?.result : single?.grade
     if (!value) return
     try {
-      const data = JSON.stringify(export57(value, c.duty?.ledger?.jobs), null, 2)
+      const data = JSON.stringify(exportEvaluation(value, c.duty?.ledger?.jobs), null, 2)
       downloadFile('consors-evaluation.json', data, 'application/json')
     } catch {
       message('下载失败，请检查浏览器权限。')
@@ -385,7 +385,7 @@ function Desk(props: ModuleProps) {
                 aria-label="原始输入"
                 rows={6}
                 value={review.reference}
-                maxLength={limits57.reference}
+                maxLength={evaluationLimits.reference}
                 onChange={(e) => change({ reference: e.target.value })}
               />
             </label>
@@ -395,7 +395,7 @@ function Desk(props: ModuleProps) {
                 aria-label="交付稿"
                 rows={6}
                 value={review.text}
-                maxLength={limits57.reference}
+                maxLength={evaluationLimits.reference}
                 onChange={(e) => change({ text: e.target.value })}
               />
             </label>
@@ -404,7 +404,7 @@ function Desk(props: ModuleProps) {
             预期原文 · 每行一条，留空自动提取
             <textarea
               value={review.expected}
-              maxLength={limits57.reference}
+              maxLength={evaluationLimits.reference}
               onChange={(e) => change({ expected: e.target.value })}
             />
           </label>
@@ -415,7 +415,7 @@ function Desk(props: ModuleProps) {
             <button
               className="ws-btn"
               onClick={() =>
-                change({ expected: suggest57(review.reference, review.goal).join('\n') })
+                change({ expected: suggestEvaluationTask(review.reference, review.goal).join('\n') })
               }
             >
               重新提取预期
@@ -430,11 +430,11 @@ function Desk(props: ModuleProps) {
           <section className="ws-card ws-stack">
             <div className="ws-row">
               <h3>
-                基准任务 · {tasks.length} / {limits57.cases}
+                基准任务 · {tasks.length} / {evaluationLimits.cases}
               </h3>
               <button
                 className="ws-btn m57-end"
-                disabled={busy || tasks.length >= limits57.cases}
+                disabled={busy || tasks.length >= evaluationLimits.cases}
                 onClick={() => {
                   reset()
                   expand(true)
@@ -487,7 +487,7 @@ function Desk(props: ModuleProps) {
                     disabled={busy}
                     aria-label="任务目标"
                     value={task.goal}
-                    maxLength={limits57.goal}
+                    maxLength={evaluationLimits.goal}
                     onChange={(e) => revise({ goal: e.target.value })}
                   />
                 </label>
@@ -497,7 +497,7 @@ function Desk(props: ModuleProps) {
                     <textarea
                       disabled={busy}
                       rows={6}
-                      maxLength={limits57.reference}
+                      maxLength={evaluationLimits.reference}
                       aria-label="任务原文"
                       value={task.reference}
                       onChange={(e) => revise({ reference: e.target.value })}
@@ -508,7 +508,7 @@ function Desk(props: ModuleProps) {
                     <textarea
                       disabled={busy}
                       rows={6}
-                      maxLength={limits57.reference}
+                      maxLength={evaluationLimits.reference}
                       aria-label="预期原文"
                       value={task.expected}
                       onChange={(e) => revise({ expected: e.target.value })}

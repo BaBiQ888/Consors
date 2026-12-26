@@ -5,7 +5,7 @@ import { load } from './load.mjs'
 import { projectDialog } from './goals-projects-fixture.mjs'
 
 const { backup, restore } = await load('shared/domain/office/model.ts')
-const { example63 } = await load('frontend/modules/projects/application/scheduling.ts')
+const { exampleSchedulePlan } = await load('frontend/modules/projects/application/scheduling.ts')
 const { practiceCompany } = await load('frontend/demos/operationsDemo.ts')
 const { reviewSample } = await load('frontend/modules/quality/application/review.ts')
 
@@ -225,7 +225,7 @@ test('M52、M56、M57 基于原句修复、评分和比较，保存并执行真�
 
 test('M63–M67 排期、执行、逐稿审批、交付包核验和事件回放', async t => {
   const { c, ports, ask, downloads } = projectDialog(t)
-  const example = example63(c)
+  const example = exampleSchedulePlan(c)
   const steps = JSON.stringify(example.steps.map(s => ({ ...s, owner: c.staff.find(p => p.id === s.owner).name })))
   const estimated = await ask(63, 'estimate', '按最多三人并行试算读书会的四项排期任务总工期，先不要保存。', { steps, parallel: '3' })
   assert.equal(estimated.observation.minutes, 30)

@@ -13,7 +13,7 @@ import {
   Split,
 } from 'lucide-react'
 import { activeProject, type DeliveryProject } from '../../../../shared/domain/projects/deliveryProject'
-import { cause67, duration67, events67, phases67, replay67, report67, type ReplayRow } from '../application/playback'
+import { playbackCause, playbackDuration, playbackEvents, playbackPhases, replayProject, playbackReport, type ReplayRow } from '../application/playback'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { downloadFile } from '../../../infrastructure/files'
 
@@ -31,15 +31,15 @@ const stamp = new Intl.DateTimeFormat('zh-CN', {
 const authors = { manual: '人工', local: '本地规则', model: '模型' }
 
 function download(project: DeliveryProject) {
-  downloadFile('项目回放-脱敏复盘.json', report67(project), 'application/json')
+  downloadFile('项目回放-脱敏复盘.json', playbackReport(project), 'application/json')
 }
 
-function Numbers({ summary: s }: { summary: ReturnType<typeof replay67>['summary'] }) {
+function Numbers({ summary: s }: { summary: ReturnType<typeof replayProject>['summary'] }) {
   return (
     <section className="m67-metrics" aria-label="截至当前事件">
       <div>
         <small>首次打包用时</small>
-        <strong>{duration67(s.deliveryMs)}</strong>
+        <strong>{playbackDuration(s.deliveryMs)}</strong>
         <span>{s.exports ? '已导出 ' + s.exports + ' 次' : '尚未导出'}</span>
       </div>
       <div>
@@ -81,7 +81,7 @@ function Lane({ row, total, step }: { row: ReplayRow; total: number; step: numbe
               width: ((through - from + 1) / total) * 100 + '%',
             }}
             title={
-              phases67[phase] + ' · 第 ' + from + (from === through ? '' : '–' + through) + ' 条'
+              playbackPhases[phase] + ' · 第 ' + from + (from === through ? '' : '–' + through) + ' 条'
             }
           />
         )
@@ -96,7 +96,7 @@ function Board({
   frame,
 }: {
   project: DeliveryProject
-  frame: ReturnType<typeof replay67>
+  frame: ReturnType<typeof replayProject>
 }) {
   const { step, total, rows, summary } = frame
   const active = project.events[step - 1].step
@@ -121,7 +121,7 @@ function Board({
             </div>
             <Lane row={row} total={total} step={step} />
             <span className="m67-tag" data-phase={row.phase}>
-              {phases67[row.phase]}
+              {playbackPhases[row.phase]}
             </span>
           </div>
         )
@@ -171,10 +171,10 @@ function Player({ project, navigate }: ProjectProps) {
   const [playing, play] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [error, warn] = useState('')
-  const frame = useMemo(() => replay67(project, cursor), [project, cursor])
+  const frame = useMemo(() => replayProject(project, cursor), [project, cursor])
   const { total, step, summary } = frame
   const event = events[step - 1]
-  const cause = cause67(project, step)
+  const cause = playbackCause(project, step)
   const current = project.steps.find((s) => s.id === event.step)
   const last = step === total
   const problems = useMemo(
@@ -191,7 +191,7 @@ function Player({ project, navigate }: ProjectProps) {
         const item = project.steps.find((s) => s.id === e.step)
         return (
           <option key={i} value={i + 1}>
-            {i + 1}. {events67[e.type]}
+            {i + 1}. {playbackEvents[e.type]}
             {item ? ' · ' + item.title : ''}
             {e.version ? ' v' + e.version : ''}
           </option>
@@ -226,7 +226,7 @@ function Player({ project, navigate }: ProjectProps) {
           <time dateTime={new Date(event.at).toISOString()}>{stamp.format(event.at)}</time>
         </div>
         <h3>
-          {events67[event.type]}
+          {playbackEvents[event.type]}
           {current ? ' · ' + current.title : ' · ' + project.title}
         </h3>
         <p>
@@ -256,7 +256,7 @@ function Player({ project, navigate }: ProjectProps) {
           max={total}
           step={1}
           value={step}
-          aria-valuetext={'第 ' + step + ' 条，共 ' + total + ' 条，' + events67[event.type]}
+          aria-valuetext={'第 ' + step + ' 条，共 ' + total + ' 条，' + playbackEvents[event.type]}
           disabled={total < 2}
           onChange={(e) => jump(Number(e.target.value))}
         />

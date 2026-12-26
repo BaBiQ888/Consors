@@ -10,11 +10,11 @@
 
 ## 数据与接口
 
-[memoryStore.ts](../../frontend/modules/knowledge/application/memoryStore.ts) 中 Memory54 按公司和员工划分。index54 建索引，read54 和 write54 校验本地记录。resolve54 将当前有效来源还原为 Evidence54，query54 返回带得分、匹配原因与行号的 Hit54。
+[memoryStore.ts](../../frontend/modules/knowledge/application/memoryStore.ts) 中 MemoryRecord 按公司和员工划分。indexMemoryStore 建索引，readMemoryStore 和 writeMemoryStore 校验本地记录。resolveMemoryStore 将当前有效来源还原为 MemoryEvidence，queryMemoryStore 返回带得分、匹配原因与行号的 MemoryHit。
 
 ## 关键流程与设计取舍
 
-先排除过期、撤权与原文版本不符的资料，随后比较词组特征或同空间同维度向量，并沿明确实体关系扩展一跳。转交前重读存档和权限，pack54 核对命中行的编号、名称和文字，按原序拼接。
+先排除过期、撤权与原文版本不符的资料，随后比较词组特征或同空间同维度向量，并沿明确实体关系扩展一跳。转交前重读存档和权限，packMemoryHits 核对命中行的编号、名称和文字，按原序拼接。
 
 ## 异常与验证
 

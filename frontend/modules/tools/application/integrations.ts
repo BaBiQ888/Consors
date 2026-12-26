@@ -1,4 +1,4 @@
-import { formats58, prepare58, type Prepared58 } from '../../../../shared/domain/projects/desktopActions'
+import { desktopFormats, prepareDesktopFile, type PreparedDesktopFile } from '../../../../shared/domain/projects/desktopActions'
 import { downloadFile } from '../../../infrastructure/files'
 
 export type App = 'mail' | 'calendar' | 'feishu' | 'wecom' | 'github'
@@ -147,11 +147,11 @@ export function downloadDraft(draft: Draft, app: 'mail' | 'calendar', to: string
 }
 
 export function officeDraft(draft: Draft, format: 'docx' | 'xlsx') {
-  return prepare58({ name: draft.title, text: draft.body }, format)
+  return prepareDesktopFile({ name: draft.title, text: draft.body }, format)
 }
 
-export function downloadOffice(prepared: Prepared58) {
-  const blob = new Blob([new Uint8Array(prepared.bytes)], { type: formats58[prepared.format].mime })
+export function downloadOffice(prepared: PreparedDesktopFile) {
+  const blob = new Blob([new Uint8Array(prepared.bytes)], { type: desktopFormats[prepared.format].mime })
   download(blob, prepared.name)
 }
 

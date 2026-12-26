@@ -3,18 +3,18 @@ import { ArrowRight, ListFilter, LocateFixed } from 'lucide-react'
 import { uid } from '../../../../shared/domain/office/journal'
 import { linkTrace, trace } from '../../quality/application/trace'
 import {
-  candidates53,
-  createCache53,
-  defaultBudget53,
-  estimate53,
-  maxBudget53,
-  type Input53,
-  type Receipt53,
+  contextCandidates,
+  createContextCache,
+  defaultContextBudget,
+  estimateContextSize,
+  maxContextBudget,
+  type ContextInput,
+  type ContextReceipt,
 } from '../application/context'
 import type { ModuleProps } from '../../platform/application/workspace'
 
-const cache = createCache53()
-function initial(seed: ModuleProps['seed']): Input53 {
+const cache = createContextCache()
+function initial(seed: ModuleProps['seed']): ContextInput {
   return { name: seed?.name ?? '本次材料.txt', text: seed?.text ?? '', goal: seed?.goal ?? '' }
 }
 
@@ -31,19 +31,19 @@ export default function M53Panel(props: ModuleProps) {
 function Desk({ c, seed, share, canWrite }: ModuleProps) {
   const [input, write] = useState(() => initial(seed))
   const [chosen, choose] = useState('')
-  const [budget, setBudget] = useState(String(defaultBudget53))
+  const [budget, setBudget] = useState(String(defaultContextBudget))
   const [reuse, setReuse] = useState(true)
-  const [receipt, show] = useState<{ ticket: Receipt53; owner: string; run: string }>()
+  const [receipt, show] = useState<{ ticket: ContextReceipt; owner: string; run: string }>()
   const [approved, approve] = useState(false)
   const [warning, warn] = useState('')
   const [message, tell] = useState('')
   const [parent, setParent] = useState(seed?.parentRun)
   const source = useRef<HTMLTextAreaElement>(null)
   const preview = useRef<HTMLElement>(null)
-  const staff = candidates53(c)
+  const staff = contextCandidates(c)
   const owner = chosen || staff[0]?.id || ''
   const person = staff.find((s) => s.id === owner)
-  const estimate = input.text.length <= 30000 ? estimate53(input.text) : undefined
+  const estimate = input.text.length <= 30000 ? estimateContextSize(input.text) : undefined
   const visible =
     receipt && receipt.owner === owner && cache.valid(c, owner, receipt.ticket)
       ? receipt
@@ -69,7 +69,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
     const timer = window.setTimeout(expire, Math.max(0, receipt.ticket.expires - Date.now()))
     return () => window.clearTimeout(timer)
   }, [receipt])
-  function edit(change: Partial<Input53>) {
+  function edit(change: Partial<ContextInput>) {
     reset()
     if ('name' in change || 'text' in change) setParent(undefined)
     write({ ...input, ...change })
@@ -156,7 +156,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
             <input
               type="number"
               min={1}
-              max={maxBudget53}
+              max={maxContextBudget}
               step={1}
               value={budget}
               onChange={(e) => {

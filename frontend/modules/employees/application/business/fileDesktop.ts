@@ -1,15 +1,15 @@
 import { uid } from '../../../../../shared/domain/office/journal'
 import { asText, saveRevision, titleOf } from '../../../../../shared/domain/projects/documents'
 import { desktopRequest } from '../../../../infrastructure/transport/execution'
-import { formats58, import58, maxFile58, prepare58, type Format58 } from '../../../projects/application/desktopActions'
+import { desktopFormats, importDesktopFile, maxDesktopFile, prepareDesktopFile, type DesktopFormat } from '../../../projects/application/desktopActions'
 import { trace } from '../../../quality/application/trace'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { approval } from './orgSupport'
 import { download, positive } from './projectSupport'
 
-type Ticket = { nonce: string; name: string; digest: string; size: number; expires: number; format: Format58; folder: string }
+type Ticket = { nonce: string; name: string; digest: string; size: number; expires: number; format: DesktopFormat; folder: string }
 type Entry = { name: string; size: number; modified: number }
-function formatOf(s: string): Format58 {
+function formatOf(s: string): DesktopFormat {
   if (s !== 'docx' && s !== 'xlsx' && s !== 'txt') throw Error('请选择 docx、xlsx 或 txt。')
   return s
 }
@@ -22,10 +22,10 @@ async function source(ctx: BusinessContext, a: Record<string, string>) {
   }
   if (a.body) return a.body
   const item = ctx.ports.attachment
-  if (!item || item.size > maxFile58) throw Error('请提供不超过 1 MB 的文稿附件。')
+  if (!item || item.size > maxDesktopFile) throw Error('请提供不超过 1 MB 的文稿附件。')
   const bytes = new Uint8Array(await item.arrayBuffer())
   ctx.signal.throwIfAborted()
-  return import58(item.name, bytes).text
+  return importDesktopFile(item.name, bytes).text
 }
 export function desktopTools(send = desktopRequest): BusinessModule {
   // A permit is scoped again by the service. Neither nonce nor path goes to the model.
@@ -38,11 +38,11 @@ export function desktopTools(send = desktopRequest): BusinessModule {
       const { c, ports, signal } = ctx
       const format = formatOf(a.format)
       if (a.mode !== 'write' && a.mode !== 'download') throw Error('请明确交付方式。')
-      const file = prepare58({ name: a.name, text: await source(ctx, a) }, format)
+      const file = prepareDesktopFile({ name: a.name, text: await source(ctx, a) }, format)
       const preview = [file.name, file.rows ? file.rows.map(r => r.join('\t')).join('\n') : file.text]
       if (a.mode === 'download') return approval(['浏览器下载', ...preview], async () => {
         if (!ports.current()) throw Error('公司授权已变化。')
-        return download(file.name, file.bytes, formats58[format].mime)
+        return download(file.name, file.bytes, desktopFormats[format].mime)
       })
       const permit = await send<Ticket>(c.id, { action: 'preview', name: a.name, format, text: file.text }, signal)
       if (permit.name !== file.name || permit.format !== format || !permit.nonce || !permit.digest || !permit.size)
@@ -76,7 +76,7 @@ export function desktopTools(send = desktopRequest): BusinessModule {
       if (!pending || pending.company !== c.id || pending.ticket.name !== a.name ||
           (a.mode !== 'open' && a.mode !== 'reveal')) throw Error('请核对最近写入的公司、文件和操作。')
       const { ticket } = pending
-      return approval([a.mode === 'open' ? '打开 · ' + formats58[ticket.format].app : '在访达中定位', ticket.name, ticket.digest],
+      return approval([a.mode === 'open' ? '打开 · ' + desktopFormats[ticket.format].app : '在访达中定位', ticket.name, ticket.digest],
         async signal => {
           if (!ports.current() || recent.get(session) !== pending || !(ticket.expires > Date.now()))
             throw Error('打开授权已变化或过期。')
@@ -99,7 +99,7 @@ export function desktopTools(send = desktopRequest): BusinessModule {
         if (!ports.current()) throw Error('授权已变化。')
         const { files } = await send<{ files: Entry[] }>(c.id, { action: 'list', approved: true }, signal)
         const found = files.find(x => x.name === a.name)
-        if (!found || found.size > maxFile58) throw Error('未找到相符的本公司交付文件。')
+        if (!found || found.size > maxDesktopFile) throw Error('未找到相符的本公司交付文件。')
         if (!ports.current()) throw Error('公司已变化。')
         const data = await send<{ name: string; base64: string }>(c.id, {
           action: 'read', name: found.name, size: found.size, modified: found.modified, approved: true }, signal)
@@ -107,7 +107,7 @@ export function desktopTools(send = desktopRequest): BusinessModule {
         if (data.name !== found.name || data.base64.length > 1_400_000) throw Error('未确认文件内容。')
         const bytes = Uint8Array.from(atob(data.base64), x => x.charCodeAt(0))
         if (bytes.length !== found.size) throw Error('读取长度不符。')
-        const copy = import58(data.name, bytes)
+        const copy = importDesktopFile(data.name, bytes)
         if (!ports.current() || !ports.write(live => {
           if (live.id !== c.id) throw Error('公司已切换。')
           saveRevision(live, { title: titleOf(copy.name), source: copy.name, content: { kind: 'docx', text: copy.text } })

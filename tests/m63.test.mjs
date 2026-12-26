@@ -10,21 +10,21 @@ const [planner, project, model] = await Promise.all(
   ['frontend/modules/projects/application/scheduling.ts', 'shared/domain/projects/deliveryProject.ts', 'shared/domain/office/model.ts'].map((x) => load(x)),
 )
 const {
-  example63,
-  blank63,
-  seed63,
-  schedule63,
-  localTime63,
-  parseTime63,
-  withoutStep63,
-  status63,
-  draft63,
-  locked63,
+  exampleSchedulePlan,
+  blankSchedulePlan,
+  seededSchedulePlan,
+  scheduleSteps,
+  scheduleLocalTime,
+  parseScheduleTime,
+  withoutScheduleStep,
+  staffScheduleStatus,
+  draftSchedulePlan,
+  scheduleLocked,
 } = planner
 const { activeProject, savePlan, editProject, submitVersion } = project
 const t0 = Date.UTC(2026, 11, 18, 4, 10)
 const company = () => model.makeCompany('山野演练', true)
-const demo = () => example63(company(), t0)
+const demo = () => exampleSchedulePlan(company(), t0)
 function slot(result, id) {
   const row = result.slots.find((b) => b.id === id)
   assert.ok(row, id)
@@ -35,7 +35,7 @@ test('M63 · 读书会三路并行汇合，关键路径、投入与各支线可�
   const plan = demo(),
     { steps } = plan
   const frozen = structuredClone(plan)
-  const result = schedule63(steps)
+  const result = scheduleSteps(steps)
   assert.deepEqual([result.minutes, result.effort, result.peak], [30, 55, 3])
   assert.deepEqual(
     result.slots.map((row) => [row.id, row.start, row.end, row.slack, row.critical]),
@@ -46,28 +46,28 @@ test('M63 · 读书会三路并行汇合，关键路径、投入与各支线可�
       ['summary', 20, 30, 0, true],
     ],
   )
-  const dual = schedule63(steps, 2)
+  const dual = scheduleSteps(steps, 2)
   assert.equal(dual.minutes, 35)
   assert.equal(slot(dual, 'risks').waitReason, 'capacity')
   assert.equal(slot(dual, 'risks').waitingFor, 'actions')
-  assert.equal(schedule63(steps, 1).minutes, 55)
+  assert.equal(scheduleSteps(steps, 1).minutes, 55)
   assert.deepEqual(plan, frozen)
   steps[1].minutes = 20
-  assert.ok(slot(schedule63(steps), 'actions').critical)
-  assert.ok(slot(schedule63(steps), 'facts').critical)
+  assert.ok(slot(scheduleSteps(steps), 'actions').critical)
+  assert.ok(slot(scheduleSteps(steps), 'facts').critical)
 })
 
 test('M63 · 同人串行且按就绪次序补位，资源等待不会引入额外传阅', () => {
   const { steps } = demo()
   steps[1].owner = steps[0].owner
-  const a = schedule63(steps)
+  const a = scheduleSteps(steps)
   assert.equal(a.peak, 2)
   assert.equal(a.minutes, 45)
   assert.equal(slot(a, 'actions').start, 20)
   assert.equal(slot(a, 'actions').waitReason, 'owner')
   assert.deepEqual(steps[1].deps, [])
   steps[2].deps = ['facts']
-  const b = schedule63([...steps].reverse())
+  const b = scheduleSteps([...steps].reverse())
   assert.equal(slot(b, 'facts').start, 15)
   assert.equal(slot(b, 'risks').start, 35)
   assert.equal(slot(b, 'summary').start, 45)
@@ -76,36 +76,36 @@ test('M63 · 同人串行且按就绪次序补位，资源等待不会引入额�
 
 test('M63 · 非法排期被拒绝，循环报告具体路径，移除步骤清理所有引用', () => {
   const { steps } = demo()
-  for (const n of [0, -1, 4, 1.2, NaN]) assert.throws(() => schedule63(steps, n), /并行/)
+  for (const n of [0, -1, 4, 1.2, NaN]) assert.throws(() => scheduleSteps(steps, n), /并行/)
   for (const minutes of [0, -1, 1.5, 1441, NaN, Infinity])
-    assert.throws(() => schedule63([{ ...steps[0], minutes }]), /整数分钟/)
-  assert.throws(() => schedule63([]), /任务/)
-  assert.throws(() => schedule63([steps[0], steps[0]]), /重复/)
-  assert.throws(() => schedule63(steps.slice(1)), /找不到前置/)
-  assert.throws(() => schedule63([{ ...steps[0], owner: '' }]), /执行人/)
-  assert.throws(() => schedule63([{ ...steps[0], deps: ['facts', 'facts'] }]), /重复/)
+    assert.throws(() => scheduleSteps([{ ...steps[0], minutes }]), /整数分钟/)
+  assert.throws(() => scheduleSteps([]), /任务/)
+  assert.throws(() => scheduleSteps([steps[0], steps[0]]), /重复/)
+  assert.throws(() => scheduleSteps(steps.slice(1)), /找不到前置/)
+  assert.throws(() => scheduleSteps([{ ...steps[0], owner: '' }]), /执行人/)
+  assert.throws(() => scheduleSteps([{ ...steps[0], deps: ['facts', 'facts'] }]), /重复/)
   steps[0].deps = ['summary']
-  assert.throws(() => schedule63(steps), /核对活动信息 → 汇编店长简报 → 核对活动信息/)
+  assert.throws(() => scheduleSteps(steps), /核对活动信息 → 汇编店长简报 → 核对活动信息/)
   steps[0].deps = []
   steps[1].deps = ['facts']
-  const rest = withoutStep63(steps, 'facts')
+  const rest = withoutScheduleStep(steps, 'facts')
   assert.deepEqual(
     rest.map((s) => s.deps),
     [[], [], ['actions', 'risks']],
   )
-  assert.equal(schedule63(rest).minutes, 25)
+  assert.equal(scheduleSteps(rest).minutes, 25)
   assert.equal(steps[1].deps.length, 1)
-  assert.throws(() => withoutStep63([steps[0]], 'facts'), /一项/)
+  assert.throws(() => withoutScheduleStep([steps[0]], 'facts'), /一项/)
 })
 
 test('M63 · 截止时间以本机分钟精度往返，拒绝空值、无效日期和隐式换日', () => {
   const plan = demo()
   assert.equal(new Date(plan.due).getHours(), 18)
-  assert.equal(parseTime63(localTime63(t0)), t0)
-  assert.equal(parseTime63(localTime63(plan.due)), plan.due)
-  assert.equal(localTime63(NaN), '')
+  assert.equal(parseScheduleTime(scheduleLocalTime(t0)), t0)
+  assert.equal(parseScheduleTime(scheduleLocalTime(plan.due)), plan.due)
+  assert.equal(scheduleLocalTime(NaN), '')
   for (const bad of ['', 'bad', '2026-02-30T12:00', '2026-11-28T24:00', '2026-10-01'])
-    assert.ok(Number.isNaN(parseTime63(bad)))
+    assert.ok(Number.isNaN(parseScheduleTime(bad)))
 })
 
 test('M63 · 空白、转交、示例草稿互不影响，跳过忙碌员工及缺少本地权限者', () => {
@@ -113,26 +113,26 @@ test('M63 · 空白、转交、示例草稿互不影响，跳过忙碌员工及�
   c.tasks.push(busyTask(c.staff[0].id))
   c.staff[1].agent = { tools: [], model: null, system: '' }
   c.duty = { ledger: { jobs: [{ status: 'running', owner: c.staff[2].id }] } }
-  assert.equal(status63(c, c.staff[0]).busy, true)
-  assert.equal(status63(c, c.staff[1]).canExtract, false)
-  assert.equal(status63(c, c.staff[2]).busy, true)
-  const seeded = seed63(c, { name: '新稿', goal: '新目标', text: '原文' }, t0)
+  assert.equal(staffScheduleStatus(c, c.staff[0]).busy, true)
+  assert.equal(staffScheduleStatus(c, c.staff[1]).canExtract, false)
+  assert.equal(staffScheduleStatus(c, c.staff[2]).busy, true)
+  const seeded = seededSchedulePlan(c, { name: '新稿', goal: '新目标', text: '原文' }, t0)
   assert.deepEqual([seeded.title, seeded.goal, seeded.source], ['新稿', '新目标', '原文'])
   assert.equal(seeded.steps.length, 4)
   assert.ok(seeded.steps.every((s) => s.owner === c.staff[3].id))
-  assert.equal(schedule63(seeded.steps).minutes, 55)
+  assert.equal(scheduleSteps(seeded.steps).minutes, 55)
   assert.equal(c.portfolio, undefined)
   const empty = model.makeCompany('尚未招聘', false)
-  const blank = blank63(empty, t0)
+  const blank = blankSchedulePlan(empty, t0)
   assert.equal(blank.source, '')
   assert.equal(blank.steps[0].owner, '')
-  assert.throws(() => savePlan(empty, example63(empty, t0)), /执行人/)
+  assert.throws(() => savePlan(empty, exampleSchedulePlan(empty, t0)), /执行人/)
 })
 
 test('M63 · 修改保持项目编号，旧版和已启动项目不能覆盖，复制不带执行记录，可恢复公司存档', () => {
   const c = company()
-  const initial = savePlan(c, example63(c, t0), undefined, t0)
-  const planned = draft63(initial)
+  const initial = savePlan(c, exampleSchedulePlan(c, t0), undefined, t0)
+  const planned = draftSchedulePlan(initial)
   planned.steps[3].deps.pop()
   assert.equal(initial.steps[3].deps.length, 3)
   const updated = savePlan(c, planned, initial, t0 + 1000)
@@ -142,9 +142,9 @@ test('M63 · 修改保持项目编号，旧版和已启动项目不能覆盖，�
   const started = editProject(c, updated, (p) =>
     submitVersion(p, 'facts', '有署名的交稿', 'manual', t0 + 2000),
   )
-  assert.equal(locked63(started), true)
+  assert.equal(scheduleLocked(started), true)
   assert.throws(() => savePlan(c, planned, started), /已启动/)
-  const copy = savePlan(c, draft63(started), undefined, t0 + 3000)
+  const copy = savePlan(c, draftSchedulePlan(started), undefined, t0 + 3000)
   assert.notEqual(copy.id, updated.id)
   assert.equal(copy.events.length, 1)
   assert.equal(copy.states.facts.versions.length, 0)
@@ -162,7 +162,7 @@ const bundle = (
  import {createRoot} from 'react-dom/client'
  import {makeCompany} from './shared/domain/office/model'
  import {savePlan,submitVersion,editProject} from './shared/domain/projects/deliveryProject'
- import {example63} from './frontend/modules/projects/application/scheduling'
+ import {exampleSchedulePlan} from './frontend/modules/projects/application/scheduling'
  import Planner from './frontend/modules/projects/views/SchedulingPanel'
  const root=createRoot(document.querySelector('main'))
  let c=makeCompany('门店',true)
@@ -180,7 +180,7 @@ const bundle = (
  window.handoff=seed=>{ window.incoming=seed; render() }
  window.init=(started=false)=>{
    if(started){
-     const prev=savePlan(c,example63(c))
+     const prev=savePlan(c,exampleSchedulePlan(c))
      editProject(c,prev,p=>submitVersion(p,'facts','初稿','manual'))
    }
    render()
@@ -252,7 +252,7 @@ test('M63 · 面板展示并发试算与循环警告，授权前仅保存草稿�
   const { w, d, find, until, press, fill } = await panel(t)
   assert.equal(find('项目名称').value, '')
   assert.ok(find('保存排期').disabled)
-  const { title, goal, source } = example63(w.data)
+  const { title, goal, source } = exampleSchedulePlan(w.data)
   w.handoff({ name: title, goal, text: source })
   await until(() => find('项目名称').value === '山野书店读书会')
   assert.equal(find('任务标题').value, '核对关键事实')
@@ -264,9 +264,9 @@ test('M63 · 面板展示并发试算与循环警告，授权前仅保存草稿�
   assert.ok(find('保存排期').disabled)
   assert.equal(find('排期概览'), undefined)
   await press('依赖任务 4')
-  await fill('截止时间', localTime63(Date.now() - 86400000))
+  await fill('截止时间', scheduleLocalTime(Date.now() - 86400000))
   await until(() => d.body.textContent.includes('请选择将来的截止时间'))
-  await fill('截止时间', localTime63(Date.now() + 300000))
+  await fill('截止时间', scheduleLocalTime(Date.now() + 300000))
   await until(() => d.body.textContent.includes('预计超期'))
   assert.equal(w.data.portfolio, undefined)
   w.block = true
@@ -344,7 +344,7 @@ test('M63 · 含交错依赖的 10 项任务始终满足并发上限、人员互
   }))
   for (const limit of [1, 2, 3]) {
     for (const order of [steps, [...steps].reverse()]) {
-      const result = schedule63(order, limit)
+      const result = scheduleSteps(order, limit)
       assert.equal(result.slots.length, 10)
       assert.ok(result.peak <= limit)
       assert.ok(result.slots.some((s) => s.critical))

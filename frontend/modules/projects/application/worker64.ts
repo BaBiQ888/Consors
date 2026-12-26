@@ -3,7 +3,7 @@
 import { collect } from '../../../../shared/domain/platform/brief'
 import type { Kind } from '../../../../shared/domain/projects/deliveryProject'
 
-export type Input64 = {
+export type ExtractInput = {
   kind: Kind
   goal: string
   prompt: string
@@ -12,14 +12,14 @@ export type Input64 = {
   inputs: { title: string; version: number; body: string }[]
 }
 
-export function assemble64(inputs: Input64['inputs']): string {
+export function assembleInputs(inputs: ExtractInput['inputs']): string {
   return inputs.map((d) => '## ' + d.title + ' · v' + d.version + '\n\n' + d.body).join('\n\n')
 }
 
 // An empty group is a request for material. Never turn it into a positive
 // statement such as "no risks". The caller enforces the shared version limit.
-export function extract64(input: Input64): string {
-  if (input.kind === 'summary' && input.inputs.length) return assemble64(input.inputs)
+export function extractStep(input: ExtractInput): string {
+  if (input.kind === 'summary' && input.inputs.length) return assembleInputs(input.inputs)
   const { goal, source, prompt, kind, feedback } = input
   const groups = collect(
     [goal, prompt, feedback].join('\n'),

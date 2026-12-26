@@ -14,8 +14,8 @@ type Data = {
   embedding?: { space: string; rows: number[][] }
 }
 // A revoked entry is a tombstone with no text, vector or M15 reference.
-export type Memory54 = Scope & { id: string; data: Data | null }
-export type Evidence54 = {
+export type MemoryRecord = Scope & { id: string; data: Data | null }
+export type MemoryEvidence = {
   id: string
   doc: string
   name: string
@@ -25,8 +25,8 @@ export type Evidence54 = {
   vector?: Vector
   relation?: { from: string; via: string; to: string }
 }
-export type Hit54 = Omit<Evidence54, 'sparse' | 'vector'> & { score: number; reason: string }
-export type Input54 = Material & { goal: string }
+export type MemoryHit = Omit<MemoryEvidence, 'sparse' | 'vector'> & { score: number; reason: string }
+export type MemoryInput = Material & { goal: string }
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && !!value.trim() && value.length <= max && !/\0/.test(value)
 const lines = (text: string) =>
@@ -99,18 +99,18 @@ function build(
   }
 }
 
-export function available54(c: Company, person: string) {
+export function memoryAvailable(c: Company, person: string) {
   const staff = reader(c, person)
   return (c.m15?.docs ?? []).filter((d) => allowedFor(staff, d))
 }
-export function index54(
+export function indexMemoryStore(
   c: Company,
   person: string,
   source: Source,
   expires = 0,
   embedding?: Data['embedding'],
-): Memory54 {
-  const docs = available54(c, person)
+): MemoryRecord {
+  const docs = memoryAvailable(c, person)
   const doc = 'm15' in source ? docs.find((d) => d.id === source.m15) : source
   if (!doc) throw Error('该资料已撤回或不在员工的读取范围内。')
   if (
@@ -133,7 +133,7 @@ function extract(text: string) {
   const [, from, via, to] = triple.map((t) => t.trim())
   if (from && via && to) return { from, via, to }
 }
-function evidence(id: string, doc: Material, data: Data): Evidence54[] {
+function evidence(id: string, doc: Material, data: Data): MemoryEvidence[] {
   const rows = lines(doc.text)
   if (data.sparse.length !== rows.length || hash(doc.text) !== data.version) return []
   return rows.map(({ line, text }, i) => ({
@@ -149,8 +149,8 @@ function evidence(id: string, doc: Material, data: Data): Evidence54[] {
 }
 
 // Resolve only authorized, current originals, before either graph traversal or ranking.
-export function resolve54(c: Company, person: string, entries: Memory54[], now = Date.now()) {
-  const docs = available54(c, person)
+export function resolveMemoryStore(c: Company, person: string, entries: MemoryRecord[], now = Date.now()) {
+  const docs = memoryAvailable(c, person)
   return entries
     .filter((m) => m.company === c.id && m.person === person)
     .map(({ id, data }) => {
@@ -166,7 +166,7 @@ export function resolve54(c: Company, person: string, entries: Memory54[], now =
 function cosine(a: number[], b: number[]) {
   return a.reduce((sum, v, i) => sum + v * b[i], 0) / (Math.hypot(...a) * Math.hypot(...b))
 }
-export function query54(rows: Evidence54[], goal: string, vector?: Vector): Hit54[] {
+export function queryMemoryStore(rows: MemoryEvidence[], goal: string, vector?: Vector): MemoryHit[] {
   if (!isText(goal, 1200)) throw Error('请输入 1 至 1,200 字的查询。')
   if (vector) {
     if (!isText(vector.space, 80) || !validVector(vector.values))
@@ -194,7 +194,7 @@ export function query54(rows: Evidence54[], goal: string, vector?: Vector): Hit5
       if (mentioned(norm(a)) && !paths.has(norm(b)))
         paths.set(norm(b), a + ' → ' + b + '（' + name + ' 第 ' + line + ' 行）')
   }
-  const hits: Hit54[] = []
+  const hits: MemoryHit[] = []
   for (const { sparse, vector: v, ...r } of rows) {
     let score = 0,
       reason = '本地向量'
@@ -226,7 +226,7 @@ export function query54(rows: Evidence54[], goal: string, vector?: Vector): Hit5
   return hits.sort((a, b) => b.score - a.score).slice(0, 12)
 }
 
-export function pack54(rows: Evidence54[], hits: Hit54[], selected: string[]) {
+export function packMemoryHits(rows: MemoryEvidence[], hits: MemoryHit[], selected: string[]) {
   const ids = new Set(selected)
   const chosen = rows.filter(
     (r) =>
@@ -239,16 +239,16 @@ export function pack54(rows: Evidence54[], hits: Hit54[], selected: string[]) {
   return text
 }
 
-export function preview54(doc: Material) {
+export function previewMemoryDocument(doc: Material) {
   return evidence('preview', doc, build(doc, doc, 0))
 }
-export function recall54({ name, text, goal }: Input54) {
-  const rows = preview54({ name, text })
-  const hits = query54(rows, goal)
+export function recallFromMemoryStore({ name, text, goal }: MemoryInput) {
+  const rows = previewMemoryDocument({ name, text })
+  const hits = queryMemoryStore(rows, goal)
   return {
     name,
     text: hits.length
-      ? pack54(
+      ? packMemoryHits(
           rows,
           hits,
           hits.map((h) => h.id),
@@ -259,10 +259,10 @@ export function recall54({ name, text, goal }: Input54) {
   }
 }
 
-export const key54 = (c: Company, person: string) =>
+export const memoryStoreKey = (c: Company, person: string) =>
   'consors:m54:v1:' + encodeURIComponent(c.id) + ':' + encodeURIComponent(person)
 type Store = Pick<Storage, 'getItem' | 'setItem'>
-function validate(entries: Memory54[], c: Company, person: string) {
+function validate(entries: MemoryRecord[], c: Company, person: string) {
   if (
     !Array.isArray(entries) ||
     entries.length > 60 ||
@@ -295,10 +295,10 @@ function validate(entries: Memory54[], c: Company, person: string) {
     validateEmbedding(d.embedding, d.sparse.length)
   }
 }
-export function read54(c: Company, person: string, storage: Store = localStorage): Memory54[] {
+export function readMemoryStore(c: Company, person: string, storage: Store = localStorage): MemoryRecord[] {
   reader(c, person)
   try {
-    const raw = storage.getItem(key54(c, person))
+    const raw = storage.getItem(memoryStoreKey(c, person))
     if (raw === null) return []
     const data = JSON.parse(raw)
     validate(data, c, person)
@@ -307,21 +307,21 @@ export function read54(c: Company, person: string, storage: Store = localStorage
     throw Error('本地记忆无法读取，已停止写入，请检查浏览器存储。')
   }
 }
-export function write54(
+export function writeMemoryStore(
   c: Company,
   person: string,
-  previous: Memory54[],
-  next: Memory54[],
+  previous: MemoryRecord[],
+  next: MemoryRecord[],
   storage: Store = localStorage,
 ) {
-  const current = read54(c, person, storage)
+  const current = readMemoryStore(c, person, storage)
   if (JSON.stringify(current) !== JSON.stringify(previous))
     throw Error('记忆已在其他页面更新，请刷新。')
   const raw = JSON.stringify(next)
   if (next.length > 60 || raw.length > 1600000) throw Error('记忆库已满，请删除旧资料或减少向量。')
   try {
     validate(next, c, person)
-    storage.setItem(key54(c, person), raw)
+    storage.setItem(memoryStoreKey(c, person), raw)
   } catch {
     throw Error('记忆未保存，请检查数据和浏览器剩余空间。')
   }

@@ -12,7 +12,7 @@ const { desktopTools } = await load(base + 'fileDesktop.ts')
 const { inputFor } = await load(base + 'contracts.ts')
 const { makeCompany } = await load('shared/domain/office/model.ts')
 const { blank, apply } = await load('shared/domain/platform/persistentWorkspace-store.ts')
-const { prepare58 } = await load('frontend/modules/projects/application/desktopActions.ts')
+const { prepareDesktopFile } = await load('frontend/modules/projects/application/desktopActions.ts')
 const signal = new AbortController().signal
 
 function fixture(module, storage = new Map()) {
@@ -87,7 +87,7 @@ test('业务 M58 隔离目录实际写入，拒绝重复、跨公司和复用授
   const directory = await mkdtemp(join(tmpdir(), 'consors-business-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const launches = []
-  const service = createDesktop({ directory, prepare: prepare58, openApp: async request => launches.push(request) })
+  const service = createDesktop({ directory, prepare: prepareDesktopFile, openApp: async request => launches.push(request) })
   const send = (company, command, signal) => service({ client: 'e'.repeat(48), company, command }, signal)
   const module = desktopTools(send)
   const { stage, approve, c, ports } = fixture(module)

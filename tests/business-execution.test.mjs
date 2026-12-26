@@ -5,7 +5,7 @@ import { load } from './load.mjs'
 const { runBusiness } = await load('frontend/modules/employees/application/business/index.ts')
 const { makeCompany } = await load('shared/domain/office/model.ts')
 const { sample: planning } = await load('frontend/modules/employees/application/planning.ts')
-const { sample51 } = await load('frontend/modules/collaboration/application/negotiation.ts')
+const { negotiationSample } = await load('frontend/modules/collaboration/application/negotiation.ts')
 function fixture() {
   const c = makeCompany('模拟编辑室',true)
   const signal = new AbortController().signal
@@ -89,7 +89,7 @@ test('M43、51 本地规划续办和协商复用原执行器，关闭会话后�
   assert.match(await (await run(43,'run',{id})).execute(signal), /已完成原文核对/)
   await assert.rejects(run(48,'candidates'))
   const [{lead,pool}] = (await run(51,'status')).observation.leads
-  await (await run(51,'run',{lead,names:pool.join(','),goal:sample51.goal,text:sample51.text})).execute(signal)
+  await (await run(51,'run',{lead,names:pool.join(','),goal:negotiationSample.goal,text:negotiationSample.text})).execute(signal)
   assert.ok((await run(51,'status')).observation.messages.length)
   ports.session = {}
   await assert.rejects(run(43,'run',{id}), /原计划/)

@@ -1,14 +1,14 @@
 import { bounds, formula, type Draft } from './documents'
 import { mimeType, writeOffice } from './documentsWrite'
 
-export type Input58 = { name: string; text: string; goal?: string }
-export const formats58 = {
+export type DesktopActionInput = { name: string; text: string; goal?: string }
+export const desktopFormats = {
   docx: { label: 'Word', mime: mimeType.docx, app: 'Microsoft Word' },
   xlsx: { label: 'Excel', mime: mimeType.xlsx, app: 'Microsoft Excel' },
   txt: { label: '纯文本', mime: 'text/plain;charset=utf-8', app: '文本编辑' },
 }
-export type Format58 = keyof typeof formats58
-export const maxFile58 = 1000000
+export type DesktopFormat = keyof typeof desktopFormats
+export const maxDesktopFile = 1000000
 const extension = /\.(?:txt|md|csv|tsv|docx|xlsx|pptx)$/i
 const unsafe =
   /[\0-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff\ud800-\udfff]/u
@@ -53,8 +53,8 @@ function grid(text: string) {
 
 // The local service bundles this same encoder. No user-supplied Office archive,
 // application name or binary data crosses the desktop write boundary.
-export function prepare58(input: Input58, format: Format58 = 'docx') {
-  if (!input || typeof format !== 'string' || !Object.hasOwn(formats58, format))
+export function prepareDesktopFile(input: DesktopActionInput, format: DesktopFormat = 'docx') {
+  if (!input || typeof format !== 'string' || !Object.hasOwn(desktopFormats, format))
     throw Error('请选择 Word、Excel 或纯文本。')
   const title = base(input.name)
   const text = typeof input.text === 'string' ? input.text.replace(/\r\n?/g, '\n') : ''
@@ -73,7 +73,7 @@ export function prepare58(input: Input58, format: Format58 = 'docx') {
     format === 'txt'
       ? new TextEncoder().encode(text)
       : writeOffice({ title, source: '桌面操作', content }, { preserveNumericText: true })
-  if (bytes.length > maxFile58) throw Error('生成文件过大，请缩减内容。')
+  if (bytes.length > maxDesktopFile) throw Error('生成文件过大，请缩减内容。')
   return { name: title + '.' + format, text, goal, format, bytes, rows }
 }
-export type Prepared58 = ReturnType<typeof prepare58>
+export type PreparedDesktopFile = ReturnType<typeof prepareDesktopFile>
