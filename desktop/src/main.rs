@@ -17,7 +17,7 @@ use std::{
     fs::{self, File},
     path::PathBuf,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
         Mutex,
     },
     thread,
@@ -33,6 +33,7 @@ struct Desktop {
     _lock: File,
     probe: bool,
     passed: AtomicBool,
+    failed_step: AtomicU8,
     quitting: AtomicBool,
 }
 
@@ -78,6 +79,7 @@ async fn desktop_window(
     window: WebviewWindow,
     state: State<'_, Desktop>,
     action: String,
+    step: Option<u8>,
 ) -> Result<bool, &'static str> {
     trusted(&window)?;
     match action.as_str() {
@@ -112,7 +114,11 @@ async fn desktop_window(
             #[cfg(not(any(windows, target_os = "macos")))]
             window.app_handle().exit(0);
         }
-        "failed" if state.probe => window.app_handle().exit(1),
+        "failed" if state.probe => {
+            let code = step.filter(|n| (10..=32).contains(n)).unwrap_or(1);
+            state.failed_step.store(code, Ordering::Release);
+            window.app_handle().exit(1);
+        }
         _ => return Err("不支持此操作。"),
     }
     Ok(true)
@@ -173,6 +179,7 @@ fn main() {
                 _lock: lock,
                 probe,
                 passed: AtomicBool::new(false),
+                failed_step: AtomicU8::new(1),
                 quitting: AtomicBool::new(false),
             });
             let window =
@@ -192,7 +199,7 @@ fn main() {
             if probe {
                 let handle = app.handle().clone();
                 thread::spawn(move || {
-                    thread::sleep(Duration::from_secs(50));
+                    thread::sleep(Duration::from_secs(if cfg!(windows) { 90 } else { 50 }));
                     eprintln!("桌面自检超时");
                     handle.exit(1);
                 });
@@ -242,7 +249,7 @@ fn main() {
             };
             // On macOS the event loop can return zero even when exit(1) was requested.
             if state.probe && !state.passed.load(Ordering::Acquire) {
-                std::process::exit(1);
+                std::process::exit(state.failed_step.load(Ordering::Acquire).into());
             }
         }
         _ => {}

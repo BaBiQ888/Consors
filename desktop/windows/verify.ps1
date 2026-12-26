@@ -10,6 +10,12 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or (Test-Path $root) -or (Test-
 function Invoke-Package([string]$File, [string]$ArgsText, [int]$Expected = 0) {
     $process = Start-Process -PassThru -FilePath $File -ArgumentList $ArgsText
     if (!$process.WaitForExit(100000)) { $process.Kill(); throw 'Process timeout' }
+    if ($ArgsText -eq '--self-test' -and $process.ExitCode -eq 13 -and !$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS) {
+        Write-Output 'WebGL2 unavailable on default adapter. Checking Windows software graphics in a fresh workspace.'
+        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--use-angle=d3d11-warp'
+        try { Invoke-Package $File $ArgsText } finally { Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS }
+        return
+    }
     if ($process.ExitCode -ne $Expected) { throw "Expected $Expected, got $($process.ExitCode) for $File" }
 }
 

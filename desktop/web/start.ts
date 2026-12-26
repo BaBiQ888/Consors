@@ -7,19 +7,22 @@ const panel = document.getElementById('startup')!
 const message = document.getElementById('message')!
 const retry = document.querySelector('button')!
 let checking = false
+let checkpoint = 10
 
 function failure(reason = '无法连接本机服务。请先保存草稿，重新打开工作台后核对原单。') {
   panel.hidden = false
   message.textContent = reason
   retry.hidden = false
-  if (checking) void action('failed')
+  if (checking) void action('failed', checkpoint)
 }
 
 async function boot() {
   checking = await action('ready')
   const current = await status()
   try {
+    checkpoint = 11
     installDesktopClient(await connect(current, failure))
+    checkpoint = 12
     const active = await session()
     if (!active.duty || !active.token) throw Error('启动失败。')
     const tags = renderPage('<html><head></head></html>', active)
@@ -62,7 +65,8 @@ async function boot() {
   }
   if (checking) {
     const { verifyOffice } = await import('./verify')
-    await verifyOffice()
+    await verifyOffice(step => { checkpoint = step })
+    checkpoint = 30
     await action('passed')
   }
 }

@@ -35,3 +35,7 @@ Windows 沿用 M111 的 Rust 宿主、同一前端和 TypeScript 服务。M111 �
 [Windows 构建命令](../../docs/M114.md)面向原生 MSVC。Mac 交叉构建要安装 Rust 的 x86_64-pc-windows-gnu 标准库、MinGW-w64 链接器和资源编译器、NSIS，设置 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER 为 x86_64-w64-mingw32-gcc。将 CONSORS_WINDOWS_NODE 指向校验过的官方 Windows x64 压缩包中与 LICENSE 相邻的 node.exe。使用 Node 24.10.0 执行同一构建命令。输出包含带空格的路径、安装程序、SHA256SUMS.txt 和用于自检的 Office 目录。GNU 目标需携带与 Cargo 锁匹配的 WebView2Loader.dll。
 
 [Windows 验证任务](../../.github/workflows/desktop-windows.yml)在独立的 GitHub 托管 Windows 镜像串行验证桌面包与管道，再由[安装测试](../../desktop/windows/verify.ps1)检查静默安装、锁冲突、覆盖升级、图形自检、卸载和合成数据保留。只读检出，不上传安装包。Windows Server 上的结果、交叉构建结果和 Windows 11 实机验收分开记录。停用新入口不改变 Web 和 Mac 的构建参数。
+
+### Windows 自检定位
+
+自检失败只返回限定的阶段号。10–12 表示握手、工作区和会话，13 表示 WebGL2 未就绪，14–15 表示存档预览和副本，16–18 表示授权派工和隐藏执行，19–20 表示托盘召回，21–22 表示另存和签收状态，23–26 表示备份、恢复和身份修复，27 表示附件授权，30 表示收起与退出。其余异常仍返回非零。Windows 自检最长等待 90 秒。仅当默认图形设备未通过第 13 步时，托管测试可在全新临时工作区通过 [WebView2 测试参数](https://learn.microsoft.com/microsoft-edge/webview2/concepts/webview-features-flags)再试一次 D3D11 WARP。单独记录软件图形结果，不修改用户桌面设置。
