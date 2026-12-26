@@ -105,7 +105,9 @@ function sameJob(a: Job68,b: Job68) {
   return a.owner === b.owner && a.root === b.root && a.updated === b.updated && a.phase === b.phase &&
     JSON.stringify(a.pending) === JSON.stringify(b.pending) && JSON.stringify(a.tools) === JSON.stringify(b.tools)
 }
-const sessions: BusinessModule = { id:68, name:'员工会话', actions:{
+const sessions: BusinessModule = { id:68, name:'员工会话',
+  scope:'name 指员工姓名。长期偏好用 preference（operation=set、text），个人记忆用 memory（operation=save、title、text、layer=personal）。经验用 experience，先用 operation=list 取得交付来源，再用 operation=remember、source 和 text 记录',
+  actions:{
   summary: action('查员工会话轮次、更新时间及偏好设置状态，不读正文。','name?', async (ctx,a) => {
     const people = a.name ? [byName(ctx.c,a.name)] : active68(ctx.c)
     const b = await board(ctx)
@@ -215,7 +217,7 @@ const tools: BusinessModule = { id:69, name:'工具授权', actions:{
     return handle(ctx,job,{ op:'revoke', id:a.id, grant:g.id },['撤销本单工具并停止工作 · ' + g.name,job.goal], t=>!t?.tools?.some(tool=>tool.id === g.id))
   }),
 } }
-const peers: BusinessModule = { id:70, name:'同事协作', actions:{
+const peers: BusinessModule = { id:70, name:'同事协作', scope:'用根单编号 id 查看各分支的进度及通信类型', actions:{
   progress: action('按根单编号核对各分支、同事通信与复核进度。仅返回事件类型，不读同事原话。','id',async (ctx,a) => {
     const b = await board(ctx)
     const task = getTask(b,a.id)
@@ -235,7 +237,7 @@ function handle(ctx: BusinessContext, job: Job68, command: object, preview: stri
     return preview[0] + ' · ' + job.id
   } }
 }
-const tasks: BusinessModule = { id:71, name:'自主派工', actions:{
+const tasks: BusinessModule = { id:71, name:'自主派工', scope:'按工作单编号 id 用 inspect 核对本单授权、消耗和交稿版本，用 export 下载待验收或已验收交稿。核对或下载无需验收', actions:{
   inspect: action('核对根单或子单实际授权、交稿版本、等待原因类型和模型消耗。','id',async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
     return { observation:{ id:t.id, root:t.root, state:phases68[t.phase], attempts:t.attempts, limit:t.limit, usage:t.usage,
@@ -280,7 +282,7 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
       p.name, JSON.stringify(p.destination ?? p.error ?? ''), JSON.stringify(p.args)], row=>!!row && row.phase !== 'approval' && row.phase !== 'uncertain')
   }),
 } }
-const status: BusinessModule = { id:76, name:'工作状态', actions:{
+const status: BusinessModule = { id:76, name:'工作状态', scope:'用 list 查看真实工作状态列表、当前步骤、原因、待办和下一步，可按员工 name 过滤。普通工单目录不含这些详情', actions:{
   list: action('查看当前公司真实工作状态，按员工或 attention=yes 仅查待办。翻页须同时提供 cursor 和 revision。','name? attention? cursor? revision?',async (ctx,a) => {
     const owner = a.name ? byName(ctx.c,a.name).id : undefined
     if (!!a.cursor !== !!a.revision || a.attention && a.attention !== 'yes') throw Error('请核对翻页或筛选条件。')

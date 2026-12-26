@@ -59,6 +59,7 @@ function managementTools(source: string) {
   // lookup for one decision only. Different business operations share a
   // single function, so never suppress the catalog or business executor.
   const available = tools.filter(tool => (!correction || reviewTools.has(tool.name)) &&
+    !(state.work === true && tool.name === 'work_assign') &&
     !(state.repeatedRead === tool.name && tool.name.endsWith('_list')))
   if (state.canContinue !== false) return available
   return available.map(tool => tool.name !== 'finish' ? tool : {

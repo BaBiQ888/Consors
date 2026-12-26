@@ -24,8 +24,8 @@ const dedicated: Record<number, string[]> = {
   39: ['work_assign','office_catalog'], 43: ['work_assign'], 45: ['office_catalog','work_assign'], 48: ['work_assign'],
   49: ['office_catalog','work_assign'], 51: ['team_plan','work_assign'], 55: ['capability_set'],
   58: ['office_catalog','work_assign'], 63: ['project_manage'], 65: ['work_follow'],
-  69: ['capability_list','capability_inspect','capability_set'], 70: ['team_plan','work_assign'],
-  71: ['work_assign','work_follow'], 72: ['work_list','work_intervene','work_follow'], 76: ['work_list','work_follow','work_intervene'],
+  69: ['capability_list','capability_inspect','capability_set'], 70: ['team_plan','work_assign','work_list'],
+  71: ['work_assign','work_follow','work_list'], 72: ['work_list','work_intervene','work_follow'], 76: ['work_list','work_follow','work_intervene'],
 }
 const modules = new Map<string, BusinessModule>()
 const entries: BusinessModule[] = [

@@ -18,6 +18,7 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
     return actions.split(' ').map(action => ({module, action}))
   })
   assert.deepEqual(businessDirectory('meeting_manage').map(row=>row[0]),['16'])
+  for (const id of ['70','71','76']) assert.ok(businessDirectory('work_list').some(([module])=>module===id))
   assert.deepEqual(businessDirectory('not-registered'),[])
   assert.equal(unknownActionKey({module:'16', action:'missing'}), unknownActionKey({module:'16', action:'speak'}))
   assert.notEqual(unknownActionKey({module:'16'}), unknownActionKey({module:'19'}))
@@ -61,6 +62,8 @@ test('M101 根据本次授权与待确认状态缩小实际传给模型的函数
     assert.ok(tools({...initial,observations:[{tool:name,status:'error'}]}).some(t=>t.name===name))
     assert.ok(tools({...initial,completed:['business_execute/39/draft']}).some(t=>t.name===name))
   }
+  assert.ok(!tools({...initial,work:true}).some(t=>t.name==='work_assign'))
+  assert.ok(tools({...initial,work:true}).some(t=>t.name==='work_list'))
   const repeated=tools({...initial,repeatedRead:'work_list'})
   assert.ok(!repeated.some(t=>t.name==='work_list'))
   assert.ok(repeated.some(t=>t.name==='organization_list'))

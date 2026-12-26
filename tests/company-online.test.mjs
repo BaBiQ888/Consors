@@ -15,7 +15,7 @@ import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
 import { inventory } from './goals-packet.mjs'
-import { liveConnections, startingCompany, savedResult, selectRequests, userInput, dialogueEvidence, savedCount, key } from './online-requests.mjs'
+import { liveConnections, startingCompany, savedResult, selectRequests, onlineInput, pluginEvidence, dialogueEvidence, savedCount, key } from './online-requests.mjs'
 
 const {assistantOwner, companyTools} = await load('shared/contracts/company-assistant.ts')
 const id = () => randomBytes(24).toString('hex')
@@ -140,6 +140,7 @@ async function setup(t, goals) {
   const {duty,cloud,harness}=server
   const handle=createHandler(settings,html,live,duty,cloud,harness,undefined,registry.request)
   const evidence=dialogueEvidence()
+  const checkPlugin=pluginEvidence()
   const c=startingCompany(goals)
   const client=id(), company=c.id
   duty.request({client,company,action:'limit',target:'',calls,usd:null})
@@ -166,7 +167,14 @@ async function setup(t, goals) {
           else if(last.value!==undefined) {
             trace.facts.push(name)
             const verified=evidence.observe(name,last.value)
-            if(key(trace)===name) trace.verified=verified
+            if(key(trace)===name) {
+              trace.verified=verified
+              if (delivery && name==='71/inspect') trace.verified=last.value?.id===delivery.id &&
+                last.value.deliveryVersion===delivery.deliveryVersion && last.value.attempts===delivery.attempts
+              if (delivery && name==='76/list') trace.verified=!!last.value?.items?.some(i=>i.root===delivery.id && i.who==='林夏')
+              if (delivery && name==='70/progress') trace.verified=branches.some(t=>t.parent) && branches.every(t=>
+                !!last.value?.some?.(i=>i.id===t.id && i.steps===t.history.length && i.recent?.length>0))
+            }
             if(last.status==='pending') trace.pending.push(name)
           }
         }
@@ -181,16 +189,38 @@ async function setup(t, goals) {
   // provider permissions. The model under evaluation remains pinned above.
   const demoKey=id()
   const username='试用'+id().slice(0,7)
-  let lastProgram
+  let lastProgram, delivery, branches
+  const work=async(command={op:'read'})=>harness.request({client,company,...command})
+  async function waitForDelivery() {
+    const end=Date.now()+140000
+    const employee=ui.company().staff.find(s=>s.name==='林夏')
+    while (!halted && Date.now()<end) {
+      const board=await work()
+      const job=board.tasks.find(t=>!t.parent && t.owner===employee?.id)
+      if (!job) return false
+      if (job.phase==='done') {
+        delivery=job
+        branches=board.tasks.filter(t=>t.root===job.id)
+        return !!job.session && !!job.result && job.result.includes('周五')
+      }
+      if (['help','failed','cancelled','stopped','approval','uncertain','blocked'].includes(job.phase)) {
+        console.info('前置交付未完成',job.phase)
+        return false
+      }
+      await delay(300)
+    }
+    return false
+  }
   async function ask(request, expected) {
-    const {goal,file}=userInput(request,ui.downloads)
+    const {goal,file}=await onlineInput(request,ui)
     const box='.company-assistant'
     const q=s=>ui.d.querySelector(box+' '+s)
     if(!q('#company-request')) await ui.click('公司助手')
     await waitFor(()=>q('#company-request') && !q('#company-request').disabled)
     const row=trace={...expected,source:'online',protocol:connections[0].protocol,model:connections[0].model,goal:hash(goal),started:Date.now(),
       http:[],input:0,output:0,steps:[],facts:[],pending:[],rejected:[],confirmations:0}
-    const op=key(row)
+    const prerequisite=row.module==='prerequisite'
+    const op=prerequisite?row.action:key(row)
     const before=ui.state().active
     if (op==='13/control') {
       row.activeTeams=ui.company().duty?.ledger?.teams?.length ?? 0
@@ -277,6 +307,8 @@ async function setup(t, goals) {
           row.response=hash(latest.textContent)
           const record=latest.querySelector('.ca-changes p:last-child')?.textContent ?? ''
           row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
+          if (op.startsWith('55/') && op!=='55/market' && op!=='55/installed')
+            row.saved=await checkPlugin(op,ui,record,file,downloads)
           if (op==='39/draft') {
             row.saved=!!record.trim() && !ui.company().m18?.files.length
             lastProgram=row.saved ? hash(record) : undefined
@@ -299,6 +331,25 @@ async function setup(t, goals) {
           }
           if (op==='25/create') row.saved=ui.state().companies.some(c=>goal.includes(c.name) &&
             c.m25?.template===(goal.includes('软件')?'software':'content'))
+          if (prerequisite && !latest.querySelector('.warn') && row.pending.includes(op) && row.confirmations===1 &&
+              latest.querySelector('.link')) {
+            const submitted=row.steps.at(-1)==='finish'
+            row.saved=await waitForDelivery()
+            if (!submitted || !row.saved || row.incomplete || !row.steps.includes(op) ||
+                !row.http.length || !row.http.every(n=>n===200)) row.reason='prerequisite'
+            else row.ok=true
+            break
+          }
+          if (delivery && op.startsWith('68/')) {
+            const {owner,session}=delivery
+            if (op==='68/preference') row.saved=(await work()).sessions.some(s=>s.id===session && s.owner===owner && s.preference?.includes('先写结论'))
+            if (op==='68/memory') row.saved=(await work({owner,session,op:'memory'})).entries.some(e=>
+              (e.layer??'personal')==='personal' && e.title==='交稿准则' && e.text.includes('日期一律写明年份'))
+            if (op==='68/experience') row.saved=(await work({owner,session,op:'experience'})).entries.some(e=>
+              e.source===delivery.id && e.text.includes('版本'))
+          }
+          if (delivery && op==='71/export') row.saved=await ui.downloads.at(-1)?.blob?.text()===delivery.result && row.downloads===1
+          if (delivery && op==='72/remove') row.saved=!(await work()).tasks.some(t=>t.root===delivery.id)
           if(latest.querySelector('.warn')) row.reason='warning'
           else if(row.incomplete || !row.http.length || !row.http.every(n=>n===200)) row.reason='transport'
           else if(row.steps.at(-1)!=='finish') row.reason='clarification'
@@ -340,6 +391,17 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     prompts[0]={...prompts[0],goal:'请按部门协作流程开一张团队协作单，由林夏主持，只让阿言和阿禾用线上模型处理。阿言整理接待日程并写邀请函，阿禾分别核对安全风险和备选场地，两人各交两份独立稿件。材料如下。\n周三举办社区阅读开放日。\n九点志愿者签到，十点读者入场，十二点结束。\n户外草坪可容纳六十人，暴雨时必须闭场。\n室内大厅可容纳四十人，需保留两条疏散通道。'}
   }
   const {ask,halted}=await setup(t,prompts.map(p=>p.goal))
+  // This prerequisite is a separate user request. It must receive a real
+  // dispatch receipt and an employee delivery before any dependent action.
+  if (process.env.CONSORS_LIVE_DELIVERY==='1') {
+    assert.ok(prompts.every(p=>['68','70','71','72','76'].includes(p.module)))
+    const assignment=prompts.some(p=>p.module==='70')
+      ? '请开一张自主工作单，林夏负责，阿言协作。请林夏委托阿言先拟一句核对版本的提示，收齐阿言的回复后，林夏汇总为周五交付清单的内部提醒。保留周五日期，不对外发送。'
+      : '请把“为周五交付核对清单写一句中文提醒，提到周五和核对版本”作为自主工单交给林夏独立撰写，只需文字稿，不对外发送。'
+    const prior=await ask(assignment,
+      {module:'prerequisite',action:'work_assign'})
+    assert.ok(prior.ok && !halted(),'未收到本轮员工交付，停止后续验证。')
+  }
   const results=[]
   for(const {module,action,goal} of prompts) {
     assert.ok(allowed.has(key({module,action})))

@@ -29,7 +29,9 @@ export function takePluginResult(ctx: BusinessContext, id: string) {
 }
 
 export const plugins: BusinessModule = {
-  id: 55, name: '插件中心', actions: {
+  id: 55, name: '插件中心',
+  scope: 'market 查内置编号，installed 查安装记录。install 用内置 id 或清单附件 file=attachment。run 需已安装插件的 id 和原文 body 或附件 file=attachment，保留换行。export 用 id 导出声明',
+  actions: {
     market: action('列内置声明式插件名、编号、版本、权限。','', () => ({
       observation: pluginMarket.map(({ plugin: p }) => ({ id: p.id, name: p.name, version: p.version, grants: p.permissions })),
     })),

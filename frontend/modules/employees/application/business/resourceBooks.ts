@@ -45,7 +45,7 @@ function answerBody(ctx: BusinessContext, selection: string) {
 
 export const library: BusinessModule = {
   id: 15, name: '企业知识库',
-  scope: '本机知识。查标题、编号、读者和停用版本用 list，可按 keyword 筛选。按员工查原文位置用 search，需 owner 和 query。授权用 grant，必填从 list 获取的 id 和授权范围 scope（company、department 或 employee）。修订先查编号。回答和摘引用同一员工、原查询词及命中序号',
+  scope: '本机知识。收录用户提供的原文用 add（title、body、scope，指定个人要填 reader），收录已有任务稿件用 collect。查标题、编号、读者和停用版本用 list，可按 keyword 筛选。按员工查原文位置用 search，需 owner 和 query。授权用 grant，必填从 list 获取的 id 和授权范围 scope（company、department 或 employee）。修订用 revise，只提交原 id 和新版 body，自动沿用读者。永久移除已停用旧版用 retire，填旧 id 和 mode=forget。问答用 answer，已有答复整理成文档用 excerpts，复用 owner、query、ranks，另填 title 和 answer=yes',
   actions: {
     list: action('查浏览器本机知识目录与授权，keyword 按标题筛选。服务端知识使用 knowledge_list。', 'keyword? offset?', ({ c }, a) =>
       page((c.m15?.docs ?? []).filter(r => !a.keyword || r.name.includes(a.keyword))

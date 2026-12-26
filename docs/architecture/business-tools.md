@@ -82,8 +82,8 @@
 | M67 项目回放 | 高级 | 项目回放和导出 | replay、export | — |
 | M68 员工会话 | 服务 | 指定员工的会话、工作偏好、分层记忆与个人经验 | summary、preference、memory、experience | — |
 | M69 工具授权 | 助手 | 逐人单次选用、排除持续选用项、撤销在途工具 | available、revoke | capability_list、capability_inspect、capability_set |
-| M70 同事协作 | 服务 | 同事消息类型及各分支进度 | progress | team_plan、work_assign |
-| M71 自主派工 | 助手 | 原单授权、轮次、用量、版本与下载 | inspect、export | work_assign、work_follow |
+| M70 同事协作 | 服务 | 同事消息类型及各分支进度 | progress | team_plan、work_assign、work_list |
+| M71 自主派工 | 助手 | 原单授权、轮次、用量、版本与下载 | inspect、export | work_assign、work_follow、work_list |
 | M72 员工后台 | 工作 | 清理、唤醒、补证、停止和单次操作确认 | remove、wake、intervene | work_list、work_intervene、work_follow |
 | M76 工作状态 | 工作 | 按人或待办翻页查询实际状态 | list | work_list、work_follow、work_intervene |
 

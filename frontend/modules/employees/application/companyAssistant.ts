@@ -60,7 +60,7 @@ function guidance(last: Observation | undefined, duplicate: boolean) {
   if (last?.status === 'ok' && last.tool === 'organization_list')
     return '名册只说明人员情况，尚未安排员工工作。需要员工处理时请继续核对相应业务工具。'
   if (last?.status === 'pending')
-    return '本项已准备完毕。请勿重复调用。系统会在 finish 后展示必要的确认，无需使用 clarify 代办确认。'
+    return '本项已经列入待提交清单，不要再办一次。用户如果只要求这一项，请立即选择 finish，系统会展示需要的确认。仅当用户还要求其他不同操作时才继续。'
   if (last?.status === 'ok' && last.value === null)
     return '本次查询没有找到对应记录。请检查必要的前置条件，不能凭空引用尚未创建的记录。'
   if (last?.status === 'ok' && last.tool.startsWith('business_execute/'))
@@ -147,7 +147,8 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     const priorTool = observations.at(-1)?.tool
     // A staff lookup may precede any company operation. Keep the full
     // directory available instead of limiting it to personnel management.
-    const related = priorTool === 'organization_list' ? directory :
+    const related = observations.at(-1)?.status==='pending' ? undefined :
+      priorTool === 'organization_list' ? directory :
       priorTool?.startsWith('business_execute/') ? directory.filter(([id])=>id===priorTool.split('/')[1]) :
       priorTool && !priorTool.startsWith('business_') ? businessDirectory(priorTool) : undefined
     const context = () => JSON.stringify({
@@ -163,7 +164,9 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       unresolved: failed.size || undefined,
       repeatedRead: duplicate ? priorTool : undefined,
       canContinue: !!effect && !draft.assignment && completed.length < 5,
-      notice: !observations.length && completed.length
+      notice: draft.assignment && !failed.size
+        ? '当前草稿已经包含一张待本人确认的工单。单独派工的需求已经准备完毕，请用 finish 提交确认。无需另建项目、重新派工或检查尚未提交的工单。'
+        : !observations.length && completed.length
         ? '本次用户请求中的 completed 已取得回执，不能再次办理。请核对是否还有其他独立事项，需要进度时仅查询状态。'
         : guidance(observations.at(-1), duplicate),
     })

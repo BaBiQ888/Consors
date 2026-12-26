@@ -7,6 +7,7 @@ import { requests } from './goals-packet.mjs'
 const {makeCompany} = await load('shared/domain/office/model.ts')
 const {remember} = await load('shared/domain/knowledge/library.ts')
 const {convene} = await load('shared/domain/collaboration/meetings.ts')
+const {open55,key55}=await load('frontend/modules/tools/application/plugins.ts')
 const {recruit} = await load('shared/domain/office/talent.ts')
 
 // Only the source objects named in the requests. No meeting remarks, generated
@@ -65,12 +66,22 @@ export function selectRequests(scope, until, from, omit) {
 // Supply the documents explicitly referenced by users, never tool arguments.
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
+  if (goal.includes('真实工作状态列表'))
+    return {goal:goal+' 请按实际进度列出当前步骤、原因和接下来可以做什么。'}
+  if (goal.includes('个人会话记忆里加一条交稿准则'))
+    return {goal:goal+' 个人记忆的标题是「交稿准则」，内容是「日期一律写明年份。」'}
+  if (goal.includes('对退货说明运行售后条款筛选插件'))
+    return {goal:goal+' 请完整读取附件《退货说明.txt》，只在对话里给我看结果。',file:new File(['现场可以领取购物袋。\n退货前必须核对签收日期。'],'退货说明.txt',{type:'text/plain'})}
   if (goal.includes('临时检索这份退货资料'))
     return {goal:goal+' 请返回本次临时检索的命中行号和得分，查询词为“退货”。资料原文为“退货前必须核对签收日期。\n现场可以领取购物袋。”'}
   if (/压缩这份退货上下文|为林夏的新款说明建立/.test(goal))
     return {goal:goal+' 资料《新款说明》的原文为“退货前必须核对签收日期。\n现场可以领取购物袋。\n退货前必须核对签收日期。”'}
   if (goal.includes('把退货说明收录'))
     return {goal:goal+' 说明原文为“退货前必须核对签收日期。”'}
+  if (goal.includes('修订本机知识库'))
+    return {goal:goal+' 新版正文请逐字写成“自签收之日起七天可退货。”'}
+  if (goal.includes('将这次本机知识问答'))
+    return {goal:goal+' 请保留林夏刚才针对“退货”的答复和所引原文，不需要重新回答。'}
   if (goal.includes('第一条退货依据回答问题'))
     return {goal:goal+' 问题沿用刚才的“退货”，说明需要先核对什么。'}
   if (goal.includes('按本地原文规划执行一步'))
@@ -100,6 +111,58 @@ export function userInput(goal, downloads = []) {
   return {goal}
 }
 
+// The update material is an edited copy of this session's real download.
+// A damaged input record exercises the product's own quarantine logic.
+// No installed item, quarantine flag, selection or tool argument is injected.
+export async function onlineInput(goal, ui) {
+  if (goal.includes('用附上的声明清单更新')) {
+    const download=ui.downloads.findLast(item=>item.name?.endsWith('.json'))
+    if (!download) throw Error('本次会话尚未下载清单。')
+    const plugin=JSON.parse(await download.blob.text())
+    const next=plugin.version.split('.').map(Number)
+    next[2]++
+    const file=new File([JSON.stringify({...plugin,version:next.join('.')})],download.name,{type:'application/json'})
+    return {goal,file}
+  }
+  if (goal.includes('清除插件中心的隔离记录')) {
+    const storage=ui.w.localStorage, id=ui.company().id
+    const raw=JSON.parse(storage.getItem(key55(id)))
+    if (!raw?.items?.length || open55(id,storage).isolated) throw Error('缺少本次有效安装。')
+    raw.items.push({plugin:{name:'损坏的合成清单'}})
+    storage.setItem(key55(id),JSON.stringify(raw))
+    if (open55(id,storage).isolated!==1) throw Error('损坏记录未被隔离。')
+  }
+  return userInput(goal,ui.downloads)
+}
+
+export function pluginEvidence() {
+  let original, updated
+  return async (op,ui,record,file,downloads)=>{
+    const shelf=open55(ui.company().id,ui.w.localStorage)
+    const item=shelf.entries.find(row=>row.plugin.name==='售后条款筛选')
+    if (!item) return false
+    const {plugin,status,previous}=item
+    switch (op) {
+      case '55/install':
+        if (file) {
+          updated=JSON.parse(await file.text())
+          return status==='enabled' && previous===original?.version && plugin.id===original?.id &&
+            plugin.version===updated.version && plugin.version!==previous
+        }
+        original=plugin
+        return status==='enabled' && !!plugin.version && !previous
+      case '55/run': return record.includes('退货前必须核对签收日期') && !record.includes('购物袋')
+      case '55/export': {
+        const download=ui.downloads.slice(downloads).find(item=>item.name===plugin.id+'.json')
+        return !!download && JSON.stringify(JSON.parse(await download.blob.text()))===JSON.stringify(plugin)
+      }
+      case '55/rollback': return !!updated && plugin.version===original?.version && plugin.version!==updated.version
+      case '55/status': return status==='disabled'
+      case '55/clear': return shelf.isolated===0 && status==='disabled' && plugin.id===original?.id
+    }
+  }
+}
+
 // These checks run after the dialogue. They never provide values to the model.
 // A missing independent check is distinct from an observed state change.
 export function verifyObservation(operation, value) {
@@ -114,6 +177,10 @@ export function verifyObservation(operation, value) {
     case '39/run': return value?.usesAttachment===true && value.savesDocument===true
     case '48/candidates': return !!value?.local?.length
     case '51/status': return value?.leads?.some(lead=>lead.pool?.length>0) ?? false
+    case '68/summary': return value?.some?.(s=>s.name==='林夏' && s.turns>0 && typeof s.preference==='boolean') ?? false
+    case '55/market': return value?.some?.(p=>p.id && p.name==='售后条款筛选' && p.grants?.includes('selection.read')) ?? false
+    case '55/installed': return Number.isInteger(value?.isolated) && !!value.items?.some(p=>
+      p.name==='售后条款筛选' && p.status==='enabled' && !!p.version)
     case '53/compact': return value?.staged===true && value.before>0 && value.after>0 && !value.overBudget
     case '54/temporary': return value?.some?.(r=>r.line===1 && r.rank>0) ?? false
     case '54/search': return !!value?.[0]?.doc && value[0].line===1 && value[0].rank===1
@@ -133,7 +200,7 @@ export function savedResult(operation, goal, company) {
   const person = company.staff.find(s => s.name === '林夏')
   const editions=company.m15?.docs.filter(doc=>doc.name==='新款说明') ?? []
   const original=editions.find(doc=>doc.text==='退货前必须核对签收日期。')
-  const revised=editions.find(doc=>!doc.disabled && doc.audience.kind==='company' && doc.text.includes('自签收之日起七天可退货'))
+  const revised=editions.find(doc=>!doc.disabled && doc.text==='自签收之日起七天可退货。')
   const floors = company.m21?.floors ?? []
   const floor = floors[0]
   const rooms = floor?.rooms ?? []
@@ -146,7 +213,7 @@ export function savedResult(operation, goal, company) {
     case '53/compact': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='新款说明' && v.content.text?.includes('签收日期')))
     case '15/add': return original?.audience.kind==='employee' && original.audience.id===person?.id && !original.disabled
     case '15/grant': return original?.audience.kind==='company' && !original.disabled
-    case '15/revise': return !!revised && original?.disabled===true
+    case '15/revise': return !!revised && original?.disabled===true && JSON.stringify(original.audience)===JSON.stringify(revised.audience)
     case '15/retire': return editions.length===1 && !!revised
     case '13/control': return teams.some(t=>t.lead===person?.id && t.status==='stopped')
     case '35/watch': return company.duty?.ledger?.schedules?.some(s=>s.mode==='watch' && s.time==='09:00' &&
@@ -210,6 +277,17 @@ export function dialogueEvidence() {
       }
       if (op==='48/run')
         return lines[1]==='本地规则' && writers.some(name=>lines[0]==='决策简报 · '+name)
+      if (op==='15/revise') {
+        const old=company.m15?.docs.find(e=>!e.disabled && e.name==='新款说明')
+        const audience=old?.audience.kind==='company' ? '全公司' : '个人 · 林夏'
+        return !!old && lines[0]==='修订本机知识 · 新款说明' &&
+          lines[1]===[old.id,audience,'自签收之日起七天可退货。'].join('\n')
+      }
+      if (op==='15/retire') {
+        const old=company.m15?.docs.find(e=>e.disabled && e.name==='新款说明' && e.text==='退货前必须核对签收日期。')
+        return !!old && lines.includes(old.id)
+      }
+      if (op==='55/run') return lines.includes('现场可以领取购物袋。\n退货前必须核对签收日期。') && lines.includes('仅本人查看结果')
       if (op==='51/suggest') {
         const lead=leads.find(item=>lines[0]==='主管模型建议 · '+item.lead+' · 可能计费')
         if (!lead) return false
