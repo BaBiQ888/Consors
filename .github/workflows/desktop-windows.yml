@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/desktop-windows.yml'
       - 'desktop/src/windows*.rs'
+      - 'desktop/web/verify.ts'
+      - 'desktop/src/main.rs'
       - 'desktop/src/windows/**'
       - 'desktop/windows/**'
       - 'scripts/windows-installer.mjs'

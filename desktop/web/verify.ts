@@ -110,12 +110,41 @@ export async function verifyOffice(mark: (step: number) => void) {
   }
   mark(16)
   if (await desktopClient!.alerts() !== 'off') throw Error('自检不允许系统通知。')
-  await desktopClient!.resolve(company, 'latest')
+  mark(28)
+  // The first activity read can overlap the imported company's initial
+  // receipt sync. Only retry this read while the same company is active.
+  let baseline = false
+  for (let i = 0; i < 10; i++) {
+    if (current().active !== company) throw Error('自检期间公司已切换。')
+    try {
+      await desktopClient!.resolve(company, 'latest')
+      baseline = true
+      break
+    } catch { await pause() }
+  }
+  if (!baseline) throw Error('无法读取当前公司的初始待办。')
+  mark(29)
   await callHarness(company, {
     op: 'submit', id: 'review', approved: true, owner: 'lin', engine: 'local',
     goal: '请核对人数。', source: '书店开放日最终确认名额为 28 人。', grants: [], limit: 6,
     employees: [{ id: 'lin', name: '林夏', role: '主编',
       profile: { model: '', system: '', tools: ['draft_markdown', 'build_brief'] } }],
+  }).catch(error => {
+    if (typeof error === 'string') mark(31)
+    else if (error instanceof TypeError) mark(32)
+    else if (error instanceof Error) {
+      const known = [
+        '页面授权已失效，请刷新页面重新连接。',
+        '本机服务缺少员工后台，请从新版运行包重新启动服务。',
+        '员工服务回执不匹配，操作结果未知，请先核对记录。',
+        '请先启动本机服务，在服务版工作台中使用此功能。',
+        '请检查参与人的模型与摘录权限。',
+        '本机服务请求未确认，请先核对原单。',
+        '本机服务未完成请求。',
+      ].indexOf(error.message)
+      if (known >= 0) mark(33 + known)
+    }
+    throw error
   })
   mark(17)
   const queued = await request({ action: 'submit', ticket: {

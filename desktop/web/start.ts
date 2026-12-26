@@ -72,5 +72,8 @@ async function boot() {
 }
 
 retry.onclick = () => location.reload()
-window.addEventListener('consors-disconnected', () => failure())
+window.addEventListener('consors-disconnected', () => {
+  checkpoint = 1
+  failure()
+})
 void boot().catch(() => failure())

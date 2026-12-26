@@ -115,7 +115,7 @@ async fn desktop_window(
             window.app_handle().exit(0);
         }
         "failed" if state.probe => {
-            let code = step.filter(|n| (10..=32).contains(n)).unwrap_or(1);
+            let code = step.filter(|n| (10..=39).contains(n)).unwrap_or(1);
             state.failed_step.store(code, Ordering::Release);
             window.app_handle().exit(1);
         }
