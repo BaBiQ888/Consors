@@ -2,7 +2,7 @@ import { assistantOwner, parseCompanyCall } from '../../../../shared/contracts/c
 import { restore, uid, type Company, type Save } from '../../../../shared/domain/office/model'
 import { key55 } from '../../tools/application/plugins'
 import { inspect, type Assignment, type CompanyDraft } from './companyTools'
-import { businessDirectory, businessFields, unknownActionKey } from './business'
+import { businessDirectory, businessFields, relatedDirectory, unknownActionKey } from './business'
 import { hasKnowledgeCredential } from './companyKnowledge'
 import { prepareAction } from './companyActions'
 import { memoryFor, dispatchCompanyWork, workSource, type Prepared } from './companyOrders'
@@ -161,7 +161,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     // directory available instead of limiting it to personnel management.
     const related = observations.at(-1)?.status==='pending' ? undefined :
       priorTool === 'organization_list' ? directory :
-      priorTool?.startsWith('business_execute/') ? directory.filter(([id])=>id===priorTool.split('/')[1]) :
+      priorTool?.startsWith('business_execute/') ? relatedDirectory(priorTool.split('/')[1], directory) :
       priorTool && !priorTool.startsWith('business_') ? businessDirectory(priorTool) : undefined
     const context = () => JSON.stringify({
       company: original.name, completed: completed.map(row => row.operation), models: ports.models, now: new Date(Date.now()).toISOString(),

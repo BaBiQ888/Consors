@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomBytes, createHash } from 'node:crypto'
-import { mkdtemp, rm, open, realpath } from 'node:fs/promises'
+import { mkdtemp, rm, open, realpath, constants } from 'node:fs/promises'
 import { join, resolve, dirname, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -15,7 +15,7 @@ import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
 import { inventory } from './goals-packet.mjs'
-import { liveConnections, startingCompany, savedResult, selectRequests, onlineInput, pluginEvidence, dialogueEvidence, savedCount, key } from './online-requests.mjs'
+import { liveConnections, canDescribeAgain, startingCompany, savedResult, selectRequests, onlineInput, pluginEvidence, dialogueEvidence, savedCount, key } from './online-requests.mjs'
 
 const {assistantOwner, companyTools} = await load('shared/contracts/company-assistant.ts')
 const id = () => randomBytes(24).toString('hex')
@@ -34,6 +34,35 @@ async function waitFor(condition, max=12000) {
     await delay(45)
   }
   throw Error('页面等待超时')
+}
+
+// An operator can describe a failed request again while this isolated
+// browser is still open. Never retry a confirmed or ambiguous write. The
+// filename is generated only after rejection, and only plain text is read.
+async function followUp(row) {
+  if (process.env.CONSORS_LIVE_FOLLOWUP!=='1' || !canDescribeAgain(row)) return
+  const file='question-'+id().slice(0,16)+'.txt'
+  const path=join(dirname(report),file)
+  console.info('等待新描述',file)
+  const until=Date.now()+90000
+  while (Date.now()<until) {
+    const h=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK).catch(err=>{
+      if (err.code!=='ENOENT') throw err
+    })
+    if (!h) { await delay(250); continue }
+    try {
+      const stat=await h.stat()
+      assert.ok(stat.isFile() && stat.nlink===1 && !(stat.mode & 0o077) && stat.size<=2400)
+      if (process.getuid) assert.equal(stat.uid,process.getuid())
+      const buf=Buffer.alloc(2401)
+      const {bytesRead}=await h.read(buf)
+      assert.equal(bytesRead,stat.size)
+      const text=buf.toString('utf8',0,bytesRead).trim()
+      if (!text) return
+      assert.ok(text.length<=600 && /[一-龥]/.test(text) && !/[{}\x00-\x1f]|business_execute|business_catalog/.test(text))
+      return text
+    } finally { await h.close() }
+  }
 }
 
 // A new service and browser for each domain. Only the opaque HTTPS model
@@ -368,6 +397,15 @@ async function setup(t, goals) {
           }
           if (op==='25/create') row.saved=ui.state().companies.some(c=>goal.includes(c.name) &&
             c.m25?.template===(goal.includes('软件')?'software':'content'))
+          if (['59/audit','60/register','60/download','61/export'].includes(op)) {
+            const item=ui.downloads.slice(downloads).at(-1)
+            const raw=await item?.blob.text()
+            row.saved=row.downloads===1 && !!raw && !raw.includes(username) && !raw.includes('沙盒乙') &&
+              (op==='59/audit' ? item.name==='组织审计.json' && JSON.parse(raw).events?.some(e=>e.action==='create' && e.actor==='账号 1')
+              : op==='60/register' ? item.name==='Consors-node-key.txt' && /^[a-f0-9]{64}$/.test(raw) && !latest.textContent.includes(raw)
+              : op==='60/download' ? raw.includes('林夏负责周三下午的开放日接待')
+              : item.name==='月用量.csv' && /^\d{4}-\d\d,1,0,0/m.test(raw))
+          }
           if (op==='40/download' || op==='41/download') {
             const body=await ui.downloads.slice(downloads).at(-1)?.blob.text()
             row.saved=row.downloads===1 && !!body?.includes('林夏负责周三下午的开放日接待') &&
@@ -435,7 +473,15 @@ async function setup(t, goals) {
     }
   }
   async function prerequisite(action,goal,window) {
-    const row=await ask(goal,{module:'prerequisite',action},window)
+    const request=text=>ask(text,{module:'prerequisite',action},window)
+    let row=await request(goal)
+    if (!row.ok && !halted) {
+      const extra=await followUp(row)
+      if (extra) {
+        assert.notEqual(hash(extra),row.goal)
+        row=await request(extra)
+      }
+    }
     assert.ok(row.ok && !halted,'本次对话未完成前置业务，停止后续验证。')
   }
   return {ask,newWindow,prerequisite,halted:()=>halted}
@@ -467,11 +513,15 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
   if (prompts.every(p=>['40','41','59','60','61'].includes(p.module)) &&
       requests.some(op=>!['59/roles','61/estimate'].includes(op)))
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
-  if (requests.includes('60/list') || requests.includes('61/summary'))
+  if (prompts.every(p=>['60','61'].includes(p.module)) && requests.some(op=>op!=='61/estimate'))
     await prerequisite('59/create','给企业账号创建云帆组织')
   const results=[]
   for(const {module,action,goal} of prompts) {
     assert.ok(allowed.has(key({module,action})))
+    if (module==='61' && action==='export') {
+      await prerequisite('60/submit','请在我名下的企业组织中找到云帆，在它的分布式调度队列新增一份开放日原文摘录。任务名是“开放日”，原文为“林夏负责周三下午的开放日接待。”')
+      await prerequisite('60/local','请先在我的企业账号下找到云帆组织，核对组织的分布式调度队列，让本站执行排在最前面的摘录任务。')
+    }
     if (module==='22' && action==='disconnect') {
       const peer=await newWindow()
       await prerequisite('22/login','用授权栏同一个同步账号登录这台备用机，设备名为“备用机”。',peer)
@@ -489,9 +539,12 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
       await prerequisite('22/push','将当前公司已补充知识的资料上传到同步站，更新关联快照。',peer)
     }
     const op=key({module,action})
+    if ((op==='59/invite' || op==='59/removeDepartment' && !requests.includes('59/invite')) &&
+        !requests.includes('59/editDepartment') && !requests.includes('59/department'))
+      await prerequisite('59/department','请在同步站企业账号下的青田组织中新增一个名为“运营部”的直属部门。')
     if (op==='41/invite' || op==='59/invite') {
       guest=await newWindow(true)
-      await prerequisite('22/register','请用授权栏的凭据在同步站注册并登录。',guest)
+      await prerequisite('22/register','我在这个同步站还没有账号，请用独立授权栏里的凭据首次注册新账号。',guest)
     }
     if (['41/decline','41/join','59/decline','59/join'].includes(op)) {
       const invitation=prompts.find(p=>p.module===module && p.action==='invite')
@@ -503,9 +556,18 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     }
     const byGuest=['41/decline','41/join','41/submit','41/extract','41/submitJob','59/decline','59/join','59/leave'].includes(op)
     if (byGuest) assert.ok(guest)
-    const r=await ask(goal,{module,action},byGuest ? guest : undefined)
-    results.push(r)
+    const request=text=>ask(text,{module,action},byGuest ? guest : undefined)
+    let r=await request(goal)
     if (halted()) throw Error('请核对线上模型授权与可用额度。')
+    if (!r.ok) {
+      const text=await followUp(r)
+      if (text) {
+        assert.notEqual(hash(text),r.goal)
+        r=await request(text)
+        if (halted()) throw Error('请核对线上模型授权与可用额度。')
+      }
+    }
+    results.push(r)
     if (!r.ok && process.env.CONSORS_LIVE_STOP_ON_FAILURE==='1') break
   }
   assert.deepEqual(results.filter(row=>!row.ok).map(key),[])

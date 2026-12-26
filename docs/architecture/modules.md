@@ -112,7 +112,7 @@
 | [frontend/modules/employees/application/business/orgCloud.ts](../../frontend/modules/employees/application/business/orgCloud.ts) | 7 / 3 | [M22](../../specs/022-m22/plan.md) |
 | [frontend/modules/employees/application/business/orgCollaboration.ts](../../frontend/modules/employees/application/business/orgCollaboration.ts) | 7 / 1 | [M41](../../specs/041-m41/plan.md) |
 | [frontend/modules/employees/application/business/orgDevices.ts](../../frontend/modules/employees/application/business/orgDevices.ts) | 4 / 1 | — |
-| [frontend/modules/employees/application/business/orgEnterprise.ts](../../frontend/modules/employees/application/business/orgEnterprise.ts) | 11 / 1 | — |
+| [frontend/modules/employees/application/business/orgEnterprise.ts](../../frontend/modules/employees/application/business/orgEnterprise.ts) | 11 / 1 | [M59](../../specs/059-m59/plan.md) |
 | [frontend/modules/employees/application/business/orgOffice.ts](../../frontend/modules/employees/application/business/orgOffice.ts) | 13 / 1 | — |
 | [frontend/modules/employees/application/business/orgPartnership.ts](../../frontend/modules/employees/application/business/orgPartnership.ts) | 9 / 1 | — |
 | [frontend/modules/employees/application/business/orgSupport.ts](../../frontend/modules/employees/application/business/orgSupport.ts) | 4 / 11 | — |

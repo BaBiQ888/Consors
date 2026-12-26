@@ -66,7 +66,10 @@ function memberAction(op: MemberAction, fields = '') {
         ? { ...params, parent: params.parent ?? null } : op === 'invite' || op === 'update'
           ? { ...params, department: params.department ?? null } : params
       const label = actions59[op] + ' · ' + item.name
+      const invitation = op === 'cancel' && item.pending.find(i => i.id === params.invitation && i.expires > Date.now())
+      if (op === 'cancel' && !invitation) throw Error('请用 inspect 核对组织的 pending，撤销时在 invitation 填写对应邀请编号。')
       return cloud.confirm([label, tenant + ' v' + version, JSON.stringify(values),
+        ...(invitation ? [invitation.username, invitation.role] : []),
         '撤销权限可能同时清理邀请、节点和未完成任务。'], async signal => {
         const result = await cloud.request<Response59>(59, { op, tenant, version: item.version, ...values }, signal)
         if (op === 'leave') {
@@ -79,12 +82,15 @@ function memberAction(op: MemberAction, fields = '') {
 }
 
 const tenants: BusinessModule = {
-  id: 59, name: '企业组织', actions: {
+  id: 59, name: '企业组织', related: [60,61],
+  scope: '同步站企业账号。创建独立企业组织用 create 和 name。设为当前企业组织用 select，传 tenant，不切换本机公司。list 可按 name 查组织编号和收到的邀请，省略则列出全部，inspect 用组织编号 tenant 查成员、部门、待处理邀请及最新版本 version。修改组织用 tenant 和 version。新增企业部门用 department 和 name，编辑用 editDepartment、id 和 name。邀请成员提供 username、role 及可选的 department 编号，收到的组织成员邀请在 list 的 invitations 里，decline 拒绝、join 接受，只填 invitation 邀请编号。多人协作单的邀请另办',
+  actions: {
     roles: action('查询角色权限矩阵，实际操作以服务授权为准', '', () => ({ observation: { roles59, matrix59 } })),
-    list: action('登录账号的组织、权限、邀请', '', async ctx => {
+    list: action('登录账号的组织、权限、邀请，可按组织名称筛选。后续 tenant 用返回的组织 id', 'name?', async (ctx, { name }) => {
       const org = workspace(ctx)
       const { tenants, invitations } = await org.request<Inbox59>(59, { op: 'list' })
-      return { observation: { current: org.selected, tenants, invitations } }
+      const matches = (row: { name: string }) => !name || row.name.includes(name)
+      return { observation: { current: org.selected, tenants: tenants.filter(matches), invitations: invitations.filter(matches) } }
     }),
     inspect: action('查成员、部门、待处理邀请和权限；仅返回可见组织', 'tenant', async (ctx, { tenant }) => {
       const { id, name, version, permissions, members, departments, pending } = await workspace(ctx).details(tenant)
@@ -146,7 +152,9 @@ function updateJob(op: 'cancel' | 'local') {
 }
 
 const workers: BusinessModule = {
-  id: 60, name: '分布式调度', actions: {
+  id: 60, name: '分布式调度', related: [59],
+  scope: '所有操作都需要 tenant，必须先查企业组织模块 59 的 list 取得组织 id，不能填组织名称。调度 list 只传 tenant，查节点和任务编号。操作节点另传 node，操作任务另传 job。submit 另需 name、goal、kind 和原文 text 或文件 file，summary 表示原文摘录。一次提交即新增一份排队任务，收到回执后不再重复提交',
+  actions: {
     list: action('查节点、队首、队列状态和可用调度权限，不读交付正文', 'tenant', async (ctx, { tenant }) => {
       const { dispatch, manage, nodes, jobs, next } = await queue(workspace(ctx), tenant)
       return { observation: { dispatch, manage, nodes, next,
@@ -244,7 +252,8 @@ function billingChange(op: 'sync' | 'cancel' | 'checkout') {
 }
 
 const billing: BusinessModule = {
-  id: 61, name: '订阅与计费', scope: '订阅套餐与席位，模型词元估价另查模型中心', actions: {
+  id: 61, name: '订阅与计费', related: [59],
+  scope: '企业订阅。通过企业组织列表查询组织编号 tenant。用量试算 estimate 只填单位数 units，模型词元估价另查模型中心', actions: {
     estimate: action('按示例套餐离线试算美元美分，不发起结账', 'units', (_, { units }) => {
       const estimate = estimate61(units)
       if (!estimate) throw Error('用量须为 0 至 99999999 的整数。')

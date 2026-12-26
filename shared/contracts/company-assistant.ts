@@ -34,10 +34,10 @@ const config = {
   model: str(128, '已有模型别名，@default 跟随公司，@local 禁止模型'),
 }
 export const companyTools = [
-  tool('organization_list', '查询在岗与停用员工、部门和直属上级，可按姓名、部门、岗位筛选。人员名册不含主管候选池和协作权限，需查团队协作目录。', {
+  tool('organization_list', '仅查询本机公司的在岗与停用员工、部门和直属上级，可按姓名、部门、岗位筛选。人员名册不含主管候选池和协作权限，需查团队协作目录。', {
     name: person, department: str(24), role: str(20),
   }),
-  tool('department_create', '新增组织架构中的部门。楼层或房间的名称也可能带部字，启用和命名楼层请查公司扩张目录，不会新增部门。', { department: position.department }, ['department']),
+  tool('department_create', '只在当前本机公司新增部门。同步站的企业部门由企业组织目录管理。楼层或房间的名称也可能带部字，启用和命名楼层请查公司扩张目录，不会新增部门。', { department: position.department }, ['department']),
   tool('employee_create', '仅自定义招聘。copyFrom 限在岗员工，不支持商店模板和面试候选人，这两类请用 business_catalog 查看对应录用能力。默认跟随公司模型，可聊天和自主接单，不自动授予扩展。', {
     name: person, ...position, ...config, copyFrom: person,
   }, ['name']),

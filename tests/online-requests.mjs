@@ -40,6 +40,15 @@ export function liveConnections(entries, alias, model) {
   return [{...route,model,prices:route.model===model ? route.prices : null}]
 }
 
+export function canDescribeAgain(row) {
+  const supported=['23','41','59','60'].includes(row.module) ||
+    (row.module==='prerequisite' && row.action==='22/register')
+  if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
+      row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
+  if (row.reason==='not-executed') return row.pending?.length===0
+  return ['duplicate','unresolved','validation','unapproved','preview-mismatch'].includes(row.reason)
+}
+
 export function selectRequests(scope, until, from, omit) {
   const [domain, ids, ...extra] = scope.split(':')
   const available = requests().filter(r => r.file === 'goals-' + domain + '.test.mjs')
@@ -68,8 +77,24 @@ export function selectRequests(scope, until, from, omit) {
 export function userInput(goal, downloads = []) {
   if (goal.includes('发起多人协作工作单'))
     return {goal:goal+' 请在同步站创建一份能邀请其他账号加入的多人协作单，标题为“开放日”。原文是“林夏负责周三下午的开放日接待。”'}
-  if (/把开放日摘录放到云端任务队列|立即让云端任务摘录开放日资料/.test(goal))
+  if (/把开放日摘录放到云端任务队列|立即让云端任务摘录开放日资料|云帆组织的节点队列/.test(goal))
     return {goal:goal+' 原文是“林夏负责周三下午的开放日接待。”，工作标题为“开放日”。'}
+  if (/拒绝青田企业组织|接受青田企业组织|再次加入邀请我的青田/.test(goal))
+    return {goal:goal+' 请核对我在同步站企业账号中收到的组织成员邀请。'}
+  if (goal.includes('给组织的分布式调度队列再派'))
+    return {goal:goal+' 本次只新增一项任务，请核对我在同步站的云帆企业组织。标题为“开放日”，原文是“林夏负责周三下午的开放日接待。”'}
+  if (goal.includes('在企业账号下创建青田组织') || goal.includes('给企业账号创建云帆组织'))
+    return {goal:goal+' 我要在当前登录的同步站登记一个新的独立企业组织，名称就叫“'+(goal.includes('云帆')?'云帆':'青田')+'”。'}
+  if (goal.includes('删除青田组织已经空出的运营部'))
+    return {goal:goal+' 请先核对云端企业组织及该部门的现状，确认已经没有成员。'}
+  if (goal.includes('在青田企业组织下增设值班部'))
+    return {goal:goal+' 这是同步站企业账号下的部门，请先核对云端组织当前的版本与权限。'}
+  if (goal.includes('指派给编辑沙盒乙'))
+    return {goal:goal+' 请在已加入的成员中找到账号“沙盒乙”，由这位编辑负责。'}
+  if (goal.includes('把开放日协作单的原材料单独交云端摘录'))
+    return {goal:goal+' 发起人刚退回了第一稿，请按最新进度办理。'}
+  if (goal.includes('把刚完成的同源云端摘录交回'))
+    return {goal:goal+' 请核对开放日这份工作单和我名下已经交付的云端任务，确保原文来源和版本一致。'}
   if (goal.includes('以编辑身份给协作单提交第一稿'))
     return {goal:goal+' 我是这份开放日工作单的负责人，请把“周三开放”作为正式稿件交给发起人验收。'}
   if (goal.includes('修复错误的余位合计'))
@@ -191,6 +216,13 @@ export function verifyObservation(operation, value) {
       typeof value.modelAvailable==='boolean'
     case '41/list': return !!value?.items?.some(i=>i.id && i.title==='开放日' && i.role==='owner')
     case '41/inspect': return !!value?.staged || !!value?.id && value.version>0 && value.role==='owner' && Array.isArray(value.members)
+    case '59/roles': return !!value?.matrix59?.admin?.includes('manage') && value.roles59?.operator==='调度员'
+    case '59/list': return !!value?.tenants?.some(t=>t.name.includes('青田') && t.id && t.role==='owner') && Array.isArray(value.invitations)
+    case '59/inspect': return !!value?.name?.includes('青田') && value.version>0 && !!value.members?.length &&
+      Array.isArray(value.departments) && Array.isArray(value.pending)
+    case '60/list': return !!value?.manage && value.dispatch===true && Array.isArray(value.nodes) && Array.isArray(value.jobs)
+    case '61/summary': return !!value?.period && !!value.status && Number.isInteger(value.units) && Array.isArray(value.history)
+    case '61/estimate': return value?.exampleOnly===true && value.units===101 && value.cents===406
     case '40/list': return !!value?.some?.(job=>job.title.includes('开放日') && job.id && job.state==='queued')
     case '22/status': return value?.available===true && value.loggedIn===false
     case '22/list': return value?.some?.(item=>item.name==='合成组织' && item.id && item.version>=1 && item.bytes>0) ?? false
@@ -315,6 +347,16 @@ export function dialogueEvidence() {
       return verifyObservation(op,value)
     },
     approve(op, lines, company, goal) {
+      if (op==='59/create') return lines.some(s=>s.startsWith('创建组织 · '+(goal.includes('云帆')?'云帆':'青田')))
+      if (op==='59/department') return lines.some(s=>s.includes(goal.includes('运营部')?'运营部':'值班部'))
+      if (op==='59/editDepartment') return lines.some(s=>s.includes('运营部'))
+      if (op==='59/cancel') return lines.includes('沙盒乙') && lines.includes('viewer')
+      if (op==='59/invite') return lines.some(s=>s.includes('沙盒乙') && s.includes('viewer') && !s.includes('"department":null'))
+      if (op==='59/update') return lines.some(s=>s.includes('沙盒乙') && s.includes('operator') && s.includes('"department":null'))
+      if (op==='59/revoke') return lines.some(s=>s.includes('沙盒乙'))
+      if (op==='60/register') return lines.some(s=>s.endsWith(' · 东站'))
+      if (op==='60/revoke') return lines.includes('撤销节点 · 东站')
+      if (op==='60/submit') return lines.some(s=>s.endsWith(' · summary')) && lines.includes('林夏负责周三下午的开放日接待。')
       if (op==='41/create') return lines.includes('开放日') && lines.some(s=>s.includes('林夏负责周三下午的开放日接待'))
       if (op==='41/invite' || op==='41/cancelInvite') return lines.includes('沙盒乙') && lines.includes('editor')
       if (op==='41/assign' || op==='41/revoke') return lines.includes('沙盒乙')
@@ -369,6 +411,14 @@ export function dialogueEvidence() {
       return true
     },
     receipt(op, goal, record, company) {
+      if (op==='59/create') return record.startsWith('已创建组织 · ')
+      if (op==='59/select') return record.startsWith('已选择组织 · 青田')
+      if (op.startsWith('59/') && !['59/roles','59/inspect','59/list','59/audit'].includes(op))
+        return record.includes(' · 青田')
+      if (op==='60/revoke') return record.startsWith('已撤销节点 · ')
+      if (op==='60/submit') return record.startsWith('节点队列已接单 · ')
+      if (op==='60/local') return record.endsWith(' · done')
+      if (op==='60/cancel') return record.endsWith(' · cancelled')
       if (op==='41/inspect' && goal.includes('讨论记录')) return record.includes('核对开放日期')
       if (op==='41/inspect') return !record
       if (op==='41/decline') return record==='已拒绝邀请'

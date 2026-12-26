@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { prepare } from '../backend/dist/application/generation-policy.js'
 import { rejectionHint } from '../backend/dist/providers/response.js'
 import { readFile } from 'node:fs/promises'
-import { startingCompany, selectRequests, userInput, key, dialogueEvidence } from './online-requests.mjs'
+import { startingCompany, selectRequests, userInput, key, dialogueEvidence, canDescribeAgain } from './online-requests.mjs'
 import { load } from './load.mjs'
 import { inventory, requests } from './goals-packet.mjs'
 
-const { businessCatalog, businessDirectory, businessFields, unknownActionKey } = await load('frontend/modules/employees/application/business/index.ts')
+const { businessCatalog, businessDirectory, businessFields, relatedDirectory, unknownActionKey } = await load('frontend/modules/employees/application/business/index.ts')
 const catalog = inventory()
 
 test('M110 线上问题只含用户需求及核验标识，简明目录与执行器逐项相等', () => {
@@ -20,6 +20,15 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   assert.deepEqual(businessDirectory('meeting_manage').map(row=>row[0]),['16'])
   for (const id of ['70','71','76']) assert.ok(businessDirectory('work_list').some(([module])=>module===id))
   assert.deepEqual(businessDirectory('not-registered'),[])
+  const visible = id => relatedDirectory(id).map(row=>row[0])
+  assert.deepEqual(visible('40'),['40','41'])
+  assert.deepEqual(visible('41'),['40','41'])
+  assert.deepEqual(visible('59'),['59','60','61'])
+  assert.deepEqual(visible('60'),['59','60'])
+  assert.deepEqual(visible('61'),['59','61'])
+  assert.deepEqual(visible('22'),['22'])
+  assert.deepEqual(visible('unknown'),[])
+  assert.deepEqual(relatedDirectory('41',[]),[])
   assert.equal(unknownActionKey({module:'16', action:'missing'}), unknownActionKey({module:'16', action:'speak'}))
   assert.notEqual(unknownActionKey({module:'16'}), unknownActionKey({module:'19'}))
   assert.equal(unknownActionKey({module:'unknown'}),undefined)
@@ -143,6 +152,15 @@ test('M110 选择单组需求并保留组内前置描述，拒绝不存在的范
     assert.ok(input.goal.startsWith(goal) && input.goal.length <= 1200)
     if (input.file) assert.ok(input.file.size > 0)
   }
+})
+
+test('M110 仅允许明确未提交的隔离操作重新描述，已确认或状态不明时停下', () => {
+  const row={module:'41',reason:'validation',confirmations:0,http:[200],pending:[]}
+  assert.equal(canDescribeAgain(row),true)
+  assert.equal(canDescribeAgain({...row,reason:'not-executed'}),true)
+  for (const blocked of [{module:'61'},{reason:'alert'},{issue:'daily'},{confirmations:1},{incomplete:true},
+    {records:1},{cancelled:1},{downloads:1},{http:[200,429]},{reason:'not-executed',pending:['department_create']}])
+    assert.equal(canDescribeAgain({...row,...blocked}),false)
 })
 
 test('M110 同步站确认区核对设备、快照版本、任务原文和延迟', () => {

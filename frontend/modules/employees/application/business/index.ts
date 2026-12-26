@@ -53,6 +53,12 @@ export function businessDirectory(native?: string) {
     String(item.id), [item.name, item.scope].filter(Boolean).join(' · '), Object.keys(item.actions).join(' '),
   ])
 }
+// Cross-module references only expand the public descriptions. Never select
+// an operation, follow another hop, or grant a permission on the user's behalf.
+export function relatedDirectory(source: string, directory = businessDirectory()) {
+  const related = modules.get(source)?.related
+  return directory.filter(([id]) => id === source || related?.includes(Number(id)))
+}
 export function businessCatalog(id?: string | string[]) {
   if (id === undefined) return entries.map(summary)
   const entry = find(id)

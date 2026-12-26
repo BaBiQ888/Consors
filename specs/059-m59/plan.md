@@ -33,3 +33,7 @@
 [实现](../../backend/src/modules/organization/persistence/station.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+### 企业组织对话与隔离验证
+
+[企业工具](../../frontend/modules/employees/application/business/orgEnterprise.ts)让模型通过当前账号的组织列表、详情和邀请查询所需编号与版本。组织列表支持可选的名称子串筛选，省略时保留所有可见组织和收到的邀请，同名结果不自动选定。修改时仍由模型传入实际编号，执行器核对权限与版本。撤销前按当前组织待处理列表核对有效期、账号和角色，用户可在确认页识别受邀人。服务端仍检查组织版本与操作者权限。隔离验收分别以组织所有人和受邀人对话，新的邀请由当前会话重新办理。撤回工具声明和确认前检查不改变原有组织记录。

@@ -27,3 +27,5 @@
 - [组织授权、调度和计费](../../docs/architecture/organization.md) · [organization-layers.test.mjs](../../tests/organization-layers.test.mjs)
 
 M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](../../docs/architecture/organization-postgres.md)。默认仍使用 SQLite，PostgreSQL 的版本、查询与复验范围见对应设计。
+
+企业组织列表提供调度所需的组织编号，队列返回当前节点与任务的编号。两处说明可相互查阅，不自动选择节点或派发任务。验收只在隔离账号内注册、核对一次性下载并撤销临时节点。另向队列提交合成原文，核对取消、本站执行和下载，未连接外部执行器。
