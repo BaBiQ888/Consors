@@ -3049,7 +3049,9 @@
         "backend/src/modules/employees/domain/tool-audit.ts",
         "backend/src/modules/employees/application/recovery.ts",
         "frontend/modules/employees/hooks/toolActivity.ts",
-        "frontend/modules/employees/views/ToolActivity.tsx"
+        "frontend/modules/employees/views/ToolActivity.tsx",
+        "backend/src/modules/employees/adapters/models.ts",
+        "backend/src/modules/employees/application/plan-turn.ts"
       ],
       "tests": [
         "tests/tool-directory.test.mjs",

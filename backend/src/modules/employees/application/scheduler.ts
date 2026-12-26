@@ -1,3 +1,4 @@
+import { withinArgumentBudget } from '../domain/schema.ts'
 import type {
   Decision, DecisionTask, HistoryEntry, ToolCall, ToolDefinition, Usage, WorkState, WorkTask,
 } from '../domain/types.ts'
@@ -174,7 +175,7 @@ export class EmployeeScheduler implements SchedulerPort {
     try {
       if (
         !args || typeof args !== 'object' || Array.isArray(args) ||
-        Buffer.byteLength(JSON.stringify(args)) > 24000
+        !withinArgumentBudget(args)
       ) return false
       if (tool.kind !== 'team') this.#services.validate?.(tool, args)
       return true

@@ -45,3 +45,11 @@ SQLite 与 PostgreSQL 复用 `m72_state(scope)` 的事务快照与 `employee_wor
 ## 本机复验
 
 工具审批后等待外部回执时，接管仅展示未决调用，已结算模型记录和用量不变。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+## 工具参数上限与读取工具的后续扩展
+
+员工工具调用的参数上限（24,000 字节）原在调度器、工具契约和参数校验三处各写一次，现由员工领域的 `maxToolArgumentBytes` 与 `withinArgumentBudget` 提供。[工具网关](../../backend/src/modules/tools/registry.ts)守的是 HTTP 工具入口，属于另一道边界，保留自己的上限。
+
+团队工具（协作、分工、等待、异议）仍跳过目录的 schema 校验，由各自的执行代码对照暂存的工作树核对版本、收件人和回执。schema 只用来提示模型参数形状，不承担授权判定，所以两处约束并存是有意的，见[工具目录](../../docs/architecture/tool-directory.md)。
+
+记忆、知识、经验和旧稿这四个读取工具的列出与执行已走统一工具目录，但它们在每轮决策前要按当前授权重新读取正文、发送前再复核一次，这一步仍由[模型适配](../../backend/src/modules/employees/adapters/models.ts)和[单轮决策](../../backend/src/modules/employees/application/plan-turn.ts)按工具名分别处理。插件和 MCP 目前提供不了这类"回执式"工具。后续若有插件需要，在工具端口上增加"决策前读取"和"发送前复核"两个可选钩子，把这四处改为通过钩子注册；改动会经过记忆与知识的隐私校验路径，需要单独评审和验收。

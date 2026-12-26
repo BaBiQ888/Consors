@@ -109,11 +109,15 @@ function value(s: ToolSchema | undefined, v: unknown, depth = 0) {
   }
 }
 
+// One budget for every tool call a model proposes, team actions included.
+export const maxToolArgumentBytes = 24000
+export const withinArgumentBudget = (args: unknown) => Buffer.byteLength(JSON.stringify(args)) <= maxToolArgumentBytes
+
 export function validateToolArguments(tool: { parameters: ToolSchema }, args: unknown): asserts args is Record<string, unknown> {
   check(object(args) && tool?.parameters?.type === 'object', '工具参数应为 JSON 对象。')
   schema(tool.parameters)
   value(tool.parameters, args)
-  check(Buffer.byteLength(JSON.stringify(args)) <= 24000, '工具参数超过 24,000 字节。')
+  check(withinArgumentBudget(args), '工具参数超过 24,000 字节。')
 }
 
 export { validateToolArguments as validateArgs69 }

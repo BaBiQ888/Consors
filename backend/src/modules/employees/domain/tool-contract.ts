@@ -1,5 +1,5 @@
 import type { ToolContract, ToolDefinition, ToolFamily } from './types.ts'
-import { check, id, mcpSchema, object, text, validateToolArguments } from './schema.ts'
+import { check, id, mcpSchema, object, text, validateToolArguments, withinArgumentBudget } from './schema.ts'
 
 // Adapter exceptions can contain credentials, request data or remote text.
 // Only these codes and platform-owned messages may cross the directory.
@@ -97,7 +97,7 @@ export function checkToolCall(
   try {
     // Team actions check their own nested work versions, peers and receipts
     // against the staged tree before making any changes.
-    if (tool.kind === 'team') check(object(args) && Buffer.byteLength(JSON.stringify(args)) <= 24000)
+    if (tool.kind === 'team') check(object(args) && withinArgumentBudget(args))
     else validateToolArguments(tool, args)
   } catch {
     throw toolError('TOOL_ARGUMENTS')
