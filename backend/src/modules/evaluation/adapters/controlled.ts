@@ -65,5 +65,5 @@ export const controlled: Transport = async (_, { body, signal }) => {
     }
     if (answer !== text) return help()
   }
-  return available('finish') ? reply('finish', { text }) : help()
+  return available('finish') ? reply('finish', { text, outcome: 'draft' }) : help()
 }

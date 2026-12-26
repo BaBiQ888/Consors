@@ -38,3 +38,7 @@
 - A137 通过[服务测试](../../tests/evaluation-service.test.mjs)核对模式、目标接收方、模型与费用边界。缺少授权时不得发送。调用结果不明时禁止自动重发，回查供应商记录后再决定是否重测。真实模型输出、调用与账单按[指南](../../docs/guides/evaluation.md)独立核对。
 - A138 通过[评分用例](../../tests/evaluation-score.test.mjs)与[命令行联调](../../tests/evaluation-integration.test.mjs)检查交付、等待、求助和复核证据，避免把系统报错计入主动求助。
 - A139 通过[办公室测试](../../tests/evaluation-office.test.mjs)核对账本、终止和回收，通过[工作台测试](../../tests/evaluation-viewer.test.mjs)核对导入和对比边界。切换运行版本前停止评测并核对未决费用。原有 M30 验收和员工 API 保留，回退无需变更业务数据库。
+
+## 受控替身交稿补齐交付类型
+
+自 0.100.2（提交 1bab3e8）起，带交付版本的工作单要求 `finish` 写明 `outcome`，未写明的文稿会转为求助并提示"员工未确认目标已完成"。[受控替身](../../backend/src/modules/evaluation/adapters/controlled.ts)此前交稿时只给正文，跨入口联调和评测里本应交付的场景都被判成求助。现交稿时附上 `outcome: 'draft'`，与员工说明中的文稿交付要求一致。只影响本地演练，不改变真实模型的提示、工具或评分规则。复验：`loop-parity`、`evaluation-integration`、`evaluation-service`、`evaluation-office`、`evaluation-score` 各自单独运行。

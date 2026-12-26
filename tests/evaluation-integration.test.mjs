@@ -97,7 +97,7 @@ test('M87 受控替身 · 只按可见证据和可用工具回应，拒绝矛盾
       { role: '校对', id: 'replacement', available: true },
     ]),
   }
-  assert.deepEqual(await decide('交稿', [source]), ['finish', { text: '周六开馆。' }])
+  assert.deepEqual(await decide('交稿', [source]), ['finish', { text: '周六开馆。', outcome: 'draft' }])
   assert.equal((await decide(review, [source, list]))[0], 'help')
   const [name, args] = await decide(review, [source, list], ['request_review'])
   assert.equal(name, 'request_review')
