@@ -45,7 +45,10 @@ test('M83 旧插件可缩小候选范围，新安装和重新授权默认无人�
   assert.deepEqual(open().entries[0].owners, [])
   open().setOwners(id, roster, roster)
   open().change(id, 'disable')
-  assert.throws(() => open().setOwners(id, ['lin'], roster), /启用/)
+  // A disabled plugin may only lose people; granting anyone new waits for enable.
+  open().setOwners(id, ['lin'], roster)
+  assert.deepEqual(open().entries[0].owners, ['lin'])
+  assert.throws(() => open().setOwners(id, roster, roster), /启用/)
   open().change(id, 'enable')
   open().change(id, 'revoke')
   assert.deepEqual(open().entries[0].owners, [])

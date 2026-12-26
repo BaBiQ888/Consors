@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
+import { JSDOM } from 'jsdom'
 import { load } from './load.mjs'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
@@ -194,10 +195,20 @@ test('M8 model may submit a draft, propose a plan or ask for more data, never sp
     if (key === 'plan_team') assert.deepEqual(j.result.output.decision.parts, args.parts)
   }
 })
-test('M8 consent, history and employee settings survive save/restore without granting new permissions', async () => {
+test('M8 consent, history and employee settings survive save/restore without granting new permissions', async (ctx) => {
+  // Autonomous processing needs a model (f44295b). Provide the page's model
+  // binding for this case only; the employee may cite lines and nothing else.
+  const page = new JSDOM(
+    '<meta name="consors-gateway" data-token="fixture" data-model="writer" data-destination="https://model.invalid">',
+  ).window
+  const previous = globalThis.document
+  globalThis.document = page.document
+  ctx.after(() => {
+    globalThis.document = previous
+  })
   const c = makeCompany('星云公司', true)
   const owner = c.staff[2].id
-  c.staff[2].agent = { model: null, tools: ['cite_lines'], system: '仅用于模型，不进入本地队列' }
+  c.staff[2].agent = { model: 'writer', tools: ['cite_lines'], system: '只引用原文', autonomous: true }
   let data = { active: c.id, companies: [c] },
     job
   const store = {
@@ -218,16 +229,20 @@ test('M8 consent, history and employee settings survive save/restore without gra
     auto: true,
     prompt: '谁负责初稿？',
     source: ticket().source,
-    engine: 'extract',
+    engine: 'model',
   }
   assert.throws(() => q.start(store, { ...input, auto: false }), /未开启/)
   const id = q.start(store, { ...input, authorized: false })
   assert.ok(!job)
   q.start(store, input, id)
-  assert.equal(job.profile.system, '')
+  assert.equal(job.profile.system, '只引用原文')
+  const choose = async () => ({
+    body: JSON.stringify({ name: 'cite_lines', arguments: { lines: ['1:4'] } }),
+    usage: { input: 80, output: 15 },
+  })
   const team = data.companies[0]
   const t = team.tasks[0]
-  settle(team, job, Date.now(), await execute(job, new AbortController().signal))
+  settle(team, job, Date.now(), await execute(job, new AbortController().signal, { generate: choose }))
   assert.equal(t.state, 'review')
   transition(team, t, 'accept', Date.now())
   team.staff[2].agent.tools = []
