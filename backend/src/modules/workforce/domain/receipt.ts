@@ -1,3 +1,5 @@
+import type { DutyKind as Kind, DutyPhase as Phase } from '../../../../../shared/contracts/work-status.ts'
+
 // Owner, input and decision belong to the original grant. A receipt contains
 // accounting and execution metadata alone, even after delivery is acknowledged.
 export interface Cycle {
@@ -10,8 +12,7 @@ export interface Cycle {
   sourceSize: number
 }
 
-export type Kind = 'private' | 'agent' | 'mission' | 'delegate' | 'audit' | 'reply' | 'article' | 'cover' | 'revision'
-export type Phase = 'queued' | 'running' | 'calling' | 'designing' | 'budget' | 'done' | 'needsInput' | 'failed' | 'uncertain' | 'cancelled'
+export type { Kind, Phase }
 export interface Usage {
   input: number | null
   output: number | null

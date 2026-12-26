@@ -16,6 +16,68 @@ export const workStates = Object.freeze([
 ])
 // Optional on older v1 servers. Only a completed root can carry a delivery decision.
 export type WorkDelivery = 'pending' | 'accepted' | 'returned' | 'none'
+
+// Persisted duty receipt values. The ledger, the work-status index and the
+// browser panels read the same lists so a new value cannot reach one of them alone.
+export const dutyKinds = Object.freeze([
+  'private',
+  'agent',
+  'mission',
+  'delegate',
+  'audit',
+  'reply',
+  'article',
+  'cover',
+  'revision',
+] as const)
+export type DutyKind = (typeof dutyKinds)[number]
+export const dutyPhases = Object.freeze([
+  'queued',
+  'running',
+  'calling',
+  'designing',
+  'budget',
+  'done',
+  'needsInput',
+  'failed',
+  'uncertain',
+  'cancelled',
+] as const)
+export type DutyPhase = (typeof dutyPhases)[number]
+
+// One wording per state. Queued, budget, uncertain, failed and stopped read the
+// same for duty receipts and autonomous work orders on every page.
+const sharedPhaseLabels = {
+  queued: '排队中',
+  budget: '等待额度',
+  uncertain: '待核对回执',
+  failed: '执行失败',
+  stopped: '已停止',
+} as const
+export const dutyPhaseLabels: Readonly<Record<DutyPhase, string>> = Object.freeze({
+  queued: sharedPhaseLabels.queued,
+  running: '执行中',
+  calling: '模型响应中',
+  designing: '封面排版中',
+  budget: sharedPhaseLabels.budget,
+  done: '已交付',
+  needsInput: '待补资料',
+  failed: sharedPhaseLabels.failed,
+  uncertain: sharedPhaseLabels.uncertain,
+  cancelled: sharedPhaseLabels.stopped,
+})
+export const orderPhaseLabels = Object.freeze({
+  queued: sharedPhaseLabels.queued,
+  thinking: '选择下一步',
+  running: '执行工具中',
+  waiting: '等待协作',
+  listening: '等待新证据',
+  approval: '等待工具确认',
+  uncertain: sharedPhaseLabels.uncertain,
+  help: '已求助',
+  done: '已交稿',
+  stopped: sharedPhaseLabels.stopped,
+})
 export const workOrigins = Object.freeze({
   private: '私聊',
   agent: '智能处理',

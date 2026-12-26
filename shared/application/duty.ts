@@ -8,20 +8,10 @@ export { activeRef } from '../contracts/runtime/references'
 import type { Checkpoint, Delivery, Ticket, Ref } from '../contracts/runtime/contracts'
 import type { Company } from '../domain/office/model'
 import type { Usage } from '../domain/platform/work'
+import { dutyPhaseLabels, type DutyKind, type DutyPhase } from '../contracts/work-status'
 
-export const phases = {
-  budget: '等待额度',
-  queued: '已排队',
-  running: '执行中',
-  calling: '模型响应中',
-  designing: '封面排版中',
-  done: '已交付',
-  needsInput: '待补资料',
-  failed: '未完成',
-  uncertain: '待核对',
-  cancelled: '已停止',
-}
-export const kinds = {
+export const phases = dutyPhaseLabels
+export const kinds: Readonly<Record<DutyKind, string>> = {
   agent: '自主处理',
   mission: '目标派工',
   delegate: '主管托管',
@@ -40,7 +30,7 @@ export type Receipt = Ref & {
   designer?: string
   name: string
   engine: 'extract' | 'model'
-  status: keyof typeof phases
+  status: DutyPhase
   created: number
   updated: number
   started?: number

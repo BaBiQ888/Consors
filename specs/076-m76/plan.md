@@ -63,3 +63,7 @@ M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](..
 - [办公室](../../frontend/app/OfficeShell.tsx)复用一份待办首屏，当前公司切换时卸载。可见时每 15 秒检查版本，单次超时 10 秒，每次激活至多自动轮询 60 次。打开概览或消息中心、派工状态变化及手动操作可立即重读。旧服务不接受新增筛选时提示更新服务，不能将读取失败解释为没有待办。
 - [入口进度](../../frontend/modules/employees/views/EntryWork.tsx)和[员工后台](../../frontend/modules/employees/views/HarnessDesk.tsx)通过页面内公司范围的刷新事件通知其他视图。事件只触发重新读取，不携带工作稿件，不直接宣告完成。监听在卸载时清理，迟到请求由中止信号隔离。
 - [工作状态](../../frontend/modules/employees/views/WorkStatus.tsx)隐藏已同步的聊天及模型回合成功回执，按需展开诊断编号。验收稿另存文件后才建立办公室归档记录。参考[实测复验](../../docs/acceptance/office-fixes.md)。
+
+## 状态枚举与文案只保留一份
+
+值班回执的类别和状态、工作单阶段的显示文案统一放在[状态契约](../../shared/contracts/work-status.ts)。值班账本类型、统一状态校验、员工后台和原入口进度都从这里读取，新增取值时类型检查会提示缺漏。原先同一状态在不同页面写法不同：工作单 `thinking` 在员工后台显示「决策中」、在工作状态页显示「选择下一步」；值班 `cancelled` 在简报显示「已停止」、在工作状态页显示「已取消」。现统一为工作状态页的写法，排队、额度、待核对、失败和停止在两类工作中用同一词。只改显示文字，存档、接口字段和枚举值不变，回退时还原文案即可。复验：`work-status-duty`、`work-status-harness`、`work-status`、`work-status-desk`、`wake-desk`、`wake-status`、`ledger-history-ui`、`entry-feedback-ui`、`m47`、`m42`、`company-surface` 各自单独运行，以及 `interface` 中 `^M5 private model work waits for a budget`。

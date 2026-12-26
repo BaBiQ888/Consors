@@ -22,7 +22,7 @@ test('M84 唤醒回执核对操作与两层版本，重复确认仍须匹配，�
   ]) assert.throws(() => verify({ ...receipt, ...patch }), /无法核对/)
   assert.throws(() => verify(null), /无法核对/)
   assert.equal(workLabel({ phase: 'queued' }), '排队中')
-  assert.equal(workLabel({ phase: 'waiting' }), '等同事回复')
+  assert.equal(workLabel({ phase: 'waiting' }), '等待协作')
 })
 
 test('M84 等证据和静默照常计数，工作单优先提示待核账或审批的分项', () => {

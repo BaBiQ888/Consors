@@ -1,5 +1,11 @@
 import type { WorkOrigin, WorkTask } from './types.ts'
-import { type WorkDelivery, workOrigins, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
+import {
+  type WorkDelivery,
+  dutyPhaseLabels,
+  orderPhaseLabels,
+  workOrigins,
+  validWorkOrigin,
+} from '../../../../../shared/contracts/work-status.ts'
 import type { RuntimeSource as Source } from '../../../../../shared/contracts/agent-runtime.ts'
 import { code, check } from './validation.ts'
 
@@ -51,19 +57,19 @@ const labels: Record<string, string> = {
   schedule: '周期任务',
 }
 const common: Record<string, Status> = {
-  queued: ['queued', '排队中', '等待执行位置或可用资源', '等候开始，或到原记录停止'],
-  budget: ['budget', '等待预算', '本次请求未获得足够额度', '到秘书简报核对额度和恢复条件'],
-  uncertain: ['uncertain', '待核对回执', '外部调用结果或用量不明', '先核对服务回执，避免重复执行'],
-  failed: ['failed', '执行失败', '本次尝试未完成', '到原记录查看原因，再决定是否重试'],
+  queued: ['queued', orderPhaseLabels.queued, '等待执行位置或可用资源', '等候开始，或到原记录停止'],
+  budget: ['budget', dutyPhaseLabels.budget, '本次请求未获得足够额度', '到秘书简报核对额度和恢复条件'],
+  uncertain: ['uncertain', orderPhaseLabels.uncertain, '外部调用结果或用量不明', '先核对服务回执，避免重复执行'],
+  failed: ['failed', dutyPhaseLabels.failed, '本次尝试未完成', '到原记录查看原因，再决定是否重试'],
 }
 const duty: Record<string, Status> = {
   ...common,
-  running: ['running', '执行中', '', '等待本次回执'],
-  calling: ['running', '请求模型中', '', '等待模型回执'],
-  designing: ['running', '制作封面中', '', '等待设计结果'],
-  needsInput: ['help', '待补资料', '本次工作需要补充输入', '到原记录核对需求并补充资料'],
-  done: ['done', '本次执行已完成', '', '查看原任务的结果和验收状态'],
-  cancelled: ['stopped', '已取消', '', '查看值班记录'],
+  running: ['running', dutyPhaseLabels.running, '', '等待本次回执'],
+  calling: ['running', dutyPhaseLabels.calling, '', '等待模型回执'],
+  designing: ['running', dutyPhaseLabels.designing, '', '等待设计结果'],
+  needsInput: ['help', dutyPhaseLabels.needsInput, '本次工作需要补充输入', '到原记录核对需求并补充资料'],
+  done: ['done', dutyPhaseLabels.done, '', '查看原任务的结果和验收状态'],
+  cancelled: ['stopped', dutyPhaseLabels.cancelled, '', '查看值班记录'],
 }
 // Only finite display codes go into the shared status index. The original
 // phase stays on the task, and authorization still belongs to the scheduler.
@@ -80,27 +86,27 @@ export function displayStatus(task: WorkTask) {
 }
 const harness: Record<string, Status> = {
   ...common,
-  thinking: ['running', '选择下一步', '', '等待员工决定下一步'],
-  running: ['running', '执行工具中', '', '等待工具结果'],
-  waiting: ['waiting', '等待协作', '正在等待同事回信', '到员工后台查看分工与回复'],
-  listening: ['waiting', '等待新证据', '员工已暂停本项工作', '到员工后台查看期限并补充证据'],
+  thinking: ['running', orderPhaseLabels.thinking, '', '等待员工决定下一步'],
+  running: ['running', orderPhaseLabels.running, '', '等待工具结果'],
+  waiting: ['waiting', orderPhaseLabels.waiting, '正在等待同事回信', '到员工后台查看分工与回复'],
+  listening: ['waiting', orderPhaseLabels.listening, '员工已暂停本项工作', '到员工后台查看期限并补充证据'],
   quietListening: [
     'waiting',
-    '等待新证据 · 已静默',
+    orderPhaseLabels.listening + ' · 已静默',
     '收到证据后仍会等待恢复',
     '到员工后台核对期限、补充证据或恢复唤醒',
   ],
   approval: [
     'approval',
-    '等待工具确认',
+    orderPhaseLabels.approval,
     '需要本次调用的单独授权',
     '到员工后台核对接收方和参数，再批准或拒绝',
   ],
-  help: ['help', '已求助', '本项无法继续', '到员工后台核对原因，必要时另行授权'],
-  done: ['done', '已交稿', '', '到员工后台查看交付'],
+  help: ['help', orderPhaseLabels.help, '本项无法继续', '到员工后台核对原因，必要时另行授权'],
+  done: ['done', orderPhaseLabels.done, '', '到员工后台查看交付'],
   superseded: ['history', '此分项已改派', '原回信保留供追溯', '到员工后台查看最新分工'],
   reported: ['history', '根单已结束', '本项曾求助', '到员工后台查看处理结果'],
-  stopped: ['stopped', '已停止', '', '到员工后台查看记录'],
+  stopped: ['stopped', orderPhaseLabels.stopped, '', '到员工后台查看记录'],
 }
 for (const [kind, reason] of Object.entries(arrivals)) {
   harness['wake_' + kind] = ['queued', '等待唤醒', reason, '等待员工继续判断，或到员工后台静默或取消']

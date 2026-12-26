@@ -2,33 +2,11 @@ import type { Ledger, Changes } from '../ports.ts'
 import type { WorkStatus } from '../domain/receipt.ts'
 import type { StatusQuery } from '../contracts.ts'
 import { check, validId } from './validation.ts'
+import { dutyKinds, dutyPhases } from '../../../../../shared/contracts/work-status.ts'
 
 const time = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-const kinds = new Set([
-  'private',
-  'agent',
-  'audit',
-  'reply',
-  'revision',
-  'article',
-  'cover',
-  'mission',
-  'delegate',
-  'team',
-  'schedule',
-])
-const phases = new Set([
-  'queued',
-  'running',
-  'calling',
-  'designing',
-  'budget',
-  'needsInput',
-  'uncertain',
-  'done',
-  'failed',
-  'cancelled',
-])
+const kinds = new Set<string>([...dutyKinds, 'team', 'schedule'])
+const phases = new Set<string>(dutyPhases)
 
 function summary({ id, owner, kind, status, updated, target }: WorkStatus) {
   check(

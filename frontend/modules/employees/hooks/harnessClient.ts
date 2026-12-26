@@ -9,24 +9,14 @@ import {
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { allowsTextTool, staffTextCatalog } from '../../../../shared/domain/tools/skills'
 import { sandboxConnector, sandboxItems } from '../../../../shared/contracts/sandbox'
+import { orderPhaseLabels } from '../../../../shared/contracts/work-status'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'
 import { key55, open55 } from '../../tools/application/plugins'
 import { callHarness } from '../../platform/application/workspace'
 import { hosted } from '../../platform/application/duty'
 
-export const phases68 = {
-  queued: '排队中',
-  thinking: '决策中',
-  running: '工具执行中',
-  waiting: '等同事回复',
-  listening: '等待补充证据',
-  approval: '待确认工具',
-  uncertain: '待核对回执',
-  help: '需要帮助',
-  done: '已交稿',
-  stopped: '已停止',
-}
+export const phases68 = orderPhaseLabels
 export type Session68 = Omit<EmployeeSession, 'lastKind'> & { lastKind?: string }
 export type Event68 = {
   audit?: {
@@ -269,7 +259,7 @@ export function workLabel(job: Pick<Job68, 'phase' | 'continuedBy'> & {
   if (job.continuedBy && job.phase === 'help') return '已补料续办'
   if (job.phase === 'done' && job.review?.decision === 'accepted') return '已验收'
   if (job.phase === 'done' && job.review?.decision === 'returned') return '已退回返工'
-  if (job.phase === 'listening' && job.wake?.quiet) return '静默中 · 等待补充证据'
+  if (job.phase === 'listening' && job.wake?.quiet) return phases68.listening + ' · 已静默'
   if (job.phase === 'queued' && job.wake) return job.wake.quiet ? '静默中 · 已收事件' : '等待唤醒'
   return phases68[job.phase]
 }
