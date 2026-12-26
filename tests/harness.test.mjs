@@ -362,7 +362,8 @@ test('员工后台 · 同一 MCP 调用从审批转为待核对时，执行授�
   bridge.fetch = async (url, opts) => {
     const cmd = runtimeCommand(url, opts)
     if (!cmd) return local(url, opts)
-    if (cmd.op !== 'read') decisions.push(cmd.op)
+    // Read-only queries are not decisions. The desk also polls work status.
+    if (cmd.op !== 'read' && cmd.op !== 'workStatus') decisions.push(cmd.op)
     if (cmd.op === 'confirm' && cmd.allow) {
       job.phase = 'uncertain'
       delete job.pending.destination
