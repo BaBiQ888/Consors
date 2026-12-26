@@ -13,92 +13,231 @@
 .manager-pin:hover {
   box-shadow: 0 0 0 2px #f5c77e, 0 3px 8px #243f3733;
 }
-.manager-chat {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+.manager-panel {
+  position: fixed;
+  z-index: 5;
+  width: min(338px, calc(100vw - 16px));
+  padding: 10px 12px 12px;
+  border: 1px solid #cddccb;
+  border-radius: 19px;
+  background: #fffffc;
+  color: var(--ink);
+  box-shadow: 0 12px 32px #193f3226, 0 2px 6px #193f3214;
   overflow-wrap: anywhere;
 }
-.manager-chat .ca-manager small {
-  color: #53665e;
-  line-height: 1.5;
+.manager-panel:not([data-side='edge'])::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tip) - 6px);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border: solid #cddccb;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
 }
-.ca-manager {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
+.manager-panel[data-side='below']::after {
+  top: -7px;
+  transform: rotate(225deg);
 }
-.ca-manager > div {
-  display: grid;
-  flex: 1 1 120px;
-  gap: 3px;
+.manager-panel.minimized {
+  padding: 4px 9px;
+  width: max-content;
 }
-.ca-manager label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.manager-restore {
+  gap: 6px;
+  min-height: 28px;
   font-size: 13px;
-  white-space: nowrap;
-  width: 100%;
+}
+.manager-header, .manager-modes {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.manager-header strong {
+  font-size: 14px;
+  margin-left: 3px;
+}
+.manager-header button {
+  font-size: 13px;
+  min-height: 29px;
+  border-radius: 10px;
+}
+.manager-header > button {
+  min-width: 28px;
+  color: #587566;
+}
+.manager-header > button svg {
+  width: 16px;
+  height: 16px;
+}
+.manager-header button:hover {
+  background: #e7efe6;
+}
+.manager-modes {
+  margin: 0 auto;
+  background: #eff3ed;
+  padding: 3px;
+  border-radius: 12px;
+}
+.manager-modes button {
+  padding: 3px 9px;
+}
+.manager-modes button[aria-pressed='true'] {
+  background: #fff;
+  color: #174c39;
+  font-weight: 600;
+  box-shadow: 0 1px 4px #31553f26;
+}
+.manager-content {
+  max-height: calc(var(--room, 350px) - 68px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 9px;
+  padding: 2px;
+  font-size: 14px;
+}
+.manager-content .staff-chat-log {
+  min-height: 0;
+  max-height: min(185px, 23dvh);
+}
+.manager-content .staff-chat-empty {
+  display: none;
+}
+.manager-content .staff-chat-log:has(.staff-chat-empty),
+.company-assistant .ca-log:empty {
+  display: none;
+}
+.manager-content .staff-chat-note {
+  font-size: 12px;
 }
 .ca-manager select {
+  width: 100%;
   min-width: 0;
-  flex: 1;
+  padding: 6px 9px;
+  font-size: 13px;
   text-overflow: ellipsis;
 }
 .company-assistant {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   color: #294b40;
-  overflow-wrap: anywhere;
 }
 .company-assistant .ca-log {
-  max-height: min(45vh, 460px);
+  max-height: min(190px, 26dvh);
   overflow: auto;
   display: grid;
-  gap: 18px;
+  gap: 12px;
   padding: 2px;
 }
 .company-assistant section {
   display: grid;
-  gap: 9px;
+  gap: 8px;
 }
-.company-assistant p,
-.company-assistant h3 {
+.company-assistant[data-review] > :is(.ca-manager, form, .ca-options),
+.company-assistant[data-review] .ca-log > :not(.ca-changes) {
+  display: none;
+}
+.company-assistant[data-review] .ca-log {
+  max-height: none;
+}
+.company-assistant p {
   margin: 0;
   white-space: pre-wrap;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 .company-assistant .ca-goal {
   background: #e5f1e7;
   border-radius: 15px 15px 3px 15px;
   justify-self: end;
-  padding: 9px 13px;
+  padding: 8px 12px;
 }
-.company-assistant .ca-changes,
-.company-assistant .ca-example button {
+.company-assistant .ca-changes {
   background: #f4f7f1;
   border-radius: 12px;
   text-align: left;
-  padding: 12px;
-  line-height: 1.6;
-  font-size: 14px;
+  padding: 10px;
+  line-height: 1.5;
 }
 .company-assistant form {
   display: flex;
-  gap: 8px;
   align-items: flex-end;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid #d1dfd3;
+}
+.company-assistant form:focus-within {
+  border-color: #518c73;
+  box-shadow: 0 0 0 2px #61a18326;
 }
 .company-assistant form textarea {
   min-width: 0;
   flex: 1;
+  border: 0;
+  padding: 4px;
   resize: vertical;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: none;
+  outline: 0;
+}
+.company-assistant form button {
+  padding: 7px 10px;
+  min-height: 33px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .company-assistant small {
   font-size: 12px;
   color: #53665e;
-  line-height: 1.6;
+  line-height: 1.5;
+}
+.company-assistant summary {
+  cursor: pointer;
+  color: #476957;
+  font-size: 12px;
+}
+.ca-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.ca-options details[open] {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+}
+.ca-options > details {
+  margin-left: auto;
+}
+.ca-options > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+}
+.ca-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+.ca-file .link {
+  padding: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+@media (max-width: 344px) {
+  .manager-header > :first-child {
+    display: none;
+  }
 }
 .app .assistant-launch {
   display: flex;
@@ -117,33 +256,4 @@
   .app .topright .assistant-launch { height: 36px; }
   .app > header .brand { min-width: 0; }
   .app > header .brand span { min-width: 0; }
-}
-
-.company-assistant summary {
-  cursor: pointer;
-  color: #315e4d;
-  font-size: 13px;
-  padding-block: 4px;
-}
-.company-assistant .ca-example button {
-  margin-top: 6px;
-}
-.ca-options,
-.ca-options details[open] {
-  display: grid;
-  gap: 8px;
-}
-.ca-options > details > summary {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.ca-file {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ca-file .link {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }

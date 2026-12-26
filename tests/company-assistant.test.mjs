@@ -61,7 +61,7 @@ test('M101 M107 总经理按指定负责人纠正分工，确认后团队沿用�
     ['finish', { message: '分工已拟好。' }],
   ]
   const { ui, seen, harness, scope, employeeCalls, until } = await companyUI(t, c, script)
-  await ui.click('关闭', 'dialog button')
+  await ui.click('关闭', '.manager-panel button')
   await ui.click('和总经理聊天', '.pins button')
   await ui.click('交代工作', '.manager-chat button')
   const owner = ui.d.querySelector('.ca-manager select')
@@ -78,6 +78,16 @@ test('M101 M107 总经理按指定负责人纠正分工，确认后团队沿用�
   assert.ok(summary.includes('协作员工 · ' + peer.name))
   assert.equal(employeeCalls.length, 0)
   const orders = async () => (await harness.request({ ...scope, op: 'companyOrders' })).orders
+  assert.equal((await orders()).length, 0)
+  assert.equal(ui.d.querySelector('dialog'), null)
+  await ui.click('查看' + peer.name, '.pins button')
+  await ui.click('进度', '.staff-views button')
+  await ui.click('聊天', '.manager-header button')
+  await ui.click('交代工作', '.manager-header button')
+  assert.equal(ui.d.querySelector('.ca-changes').textContent, summary)
+  assert.ok(ui.d.querySelector('.company-assistant[data-review]'))
+  await ui.click('收起总经理小窗')
+  await ui.click('展开派工')
   assert.equal((await orders()).length, 0)
   await ui.click('确认执行')
   await until(() => ui.d.querySelector('.company-assistant')?.textContent.includes('已接单'))

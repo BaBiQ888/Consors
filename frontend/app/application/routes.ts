@@ -9,9 +9,8 @@ export type Page =
   | 'employee'
   | 'task'
   | 'company'
+export type ManagerMode = 'assistant' | 'managerChat'
 export type Dialog =
-  | 'assistant'
-  | 'managerChat'
   | 'agentSettings'
   | 'delegate'
   | 'mission'

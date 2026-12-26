@@ -135,9 +135,9 @@ test('总经理直接聊天沿用公司助手身份，连续回复不带管理�
   }
   await ui.click('和总经理聊天', '.pins button')
   assert.equal(ui.seen.length, 0)
-  assert.equal(ui.d.querySelector('dialog #company-request'), null)
+  assert.equal(ui.d.querySelector('#company-request'), null)
   await ask('帮我安排活动')
-  await ui.click('关闭', 'dialog button')
+  await ui.click('关闭', '.manager-panel button')
   assert.equal(ui.input().value, '林夏的私人草稿')
   await ui.click('和总经理聊天', '.pins button')
   await ask('先准备什么')
@@ -156,7 +156,7 @@ test('总经理直接聊天沿用公司助手身份，连续回复不带管理�
   assert.ok(jobs[0].sessionId && jobs[0].sessionId !== ui.session.id)
   assert.equal(ui.company().tasks.length, 0)
   assert.deepEqual((await ui.board({ op: 'read' })).tasks, [])
-  assert.equal(ui.d.querySelector('dialog .staff-chat-drafts'), null)
+  assert.equal(ui.d.querySelector('.manager-panel .staff-chat-drafts'), null)
 })
 
 test('员工聊天 · 零额度时问候与其他消息都保留草稿，不生成回复、不派工或调整预算', async (t) => {

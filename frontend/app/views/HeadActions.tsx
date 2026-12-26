@@ -26,6 +26,7 @@ type Props = Pick<
   ShellState,
   | 'c'
   | 'open'
+  | 'managerPanel'
   | 'canvas'
   | 'pins'
   | 'world'
@@ -72,8 +73,9 @@ type Anchor = {
 
 // Sample the projected head once. Chasing a walking employee would move the
 // buttons out from under the pointer. Reopening takes a new sample.
-function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props) {
+function useHeadAnchor({ canvas, pins, world, managerPanel, interaction: { tapMenu } }: Props) {
   const menu = useRef<HTMLDivElement>(null)
+  const managerOpen = !!managerPanel && !managerPanel.minimized
   const [anchor, show] = useState<Anchor>()
   useLayoutEffect(() => {
     const scene = canvas.current
@@ -101,6 +103,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
     }
     function open(id: string, via: Anchor['via'], x: number, y: number) {
       stay()
+      if (managerOpen && id === companyManager.id) return close()
       if (active?.id === id && via === 'hover') return
       opener = Array.from(badges!.querySelectorAll<HTMLElement>(badgeSelector)).find(
         (el) => badgeId(el) === id,
@@ -218,7 +221,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
       window.removeEventListener('blur', reset)
       window.removeEventListener('resize', reset)
     }
-  }, [canvas, pins, world, tapMenu])
+  }, [canvas, pins, world, tapMenu, managerOpen])
   return { anchor, menu }
 }
 

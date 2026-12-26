@@ -252,6 +252,17 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     preview?: Movable
     invalid?: boolean
   } = null
+  let managerListener: ((x: number, y: number) => void) | undefined
+  function managerHeight() {
+    return (studio ? 2.62 : 2.39) + (station?.seated ? 0 : 0.34)
+  }
+  function projectManager() {
+    if (!managerListener) return
+    const head = manager.position.clone()
+    head.y += managerHeight()
+    head.project(camera)
+    managerListener(station ? (head.x + 1) * w / 2 : -1, (1 - head.y) * h / 2)
+  }
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
     panY = T.MathUtils.clamp(panY, -h * 0.47 * zoom, h * 0.47 * zoom)
@@ -277,6 +288,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
               : 0.505
         : undefined,
     )
+    projectManager()
   }
   function size() {
     const bounds = canvas.getBoundingClientRect()
@@ -691,7 +703,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (!entities.has(manager)) entities.set(manager, { kind: 'manager', id: c.id })
       managerFigure?.pose(dt, elapsed, 0, station.seated, false, still)
       managerSimple?.pose(still ? 0 : elapsed, false, station.seated, false)
-      label('manager', manager.position, (studio ? 2.62 : 2.39) + (station.seated ? 0 : 0.34))
+      label('manager', manager.position, managerHeight())
     } else entities.delete(manager)
     for (const [id, a] of actors) {
       const inRoom = a.meetingSeat >= 0
@@ -757,6 +769,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
+    watchManager(listener: (x: number, y: number) => void) {
+      managerListener = listener
+      projectManager()
+      return () => { managerListener = undefined }
+    },
     update,
     personAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
       if (state.build || state.planning) return

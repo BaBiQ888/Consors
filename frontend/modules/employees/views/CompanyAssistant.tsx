@@ -4,8 +4,6 @@ import { ArrowUp, Paperclip, Settings2, Square } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
-import Avatar from '../../office/views/Avatar'
-import { managerAppearance } from '../../office/application/manager'
 import { planCompanyRequest, type CompanyResult, type Completed, type ManagementPorts, type Proposal } from '../application/companyAssistant'
 
 type Props = {
@@ -20,25 +18,8 @@ type Props = {
 }
 type Exchange = { goal: string; result: CompanyResult }
 
-const hintKey = 'consors:assistant:example:v1'
-function showExample() {
-  try {
-    return localStorage.getItem(hintKey) !== '1'
-  } catch {
-    return false
-  }
-}
-
 export function CompanyAssistant({ c, ready, connect, budget, manual, hire, showWork, ports }: Props) {
-  const [first] = useState(showExample)
   const [fileName, setFileName] = useState('')
-  useLayoutEffect(() => {
-    try {
-      localStorage.setItem(hintKey, '1')
-    } catch {
-      // The example remains available on demand without preference storage.
-    }
-  }, [])
   const [text, edit] = useState('')
   const [owner, assign] = useState('')
   const staff = c.staff.filter(s => !c.m17?.suspended.includes(s.id))
@@ -69,16 +50,12 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
   const available = !!model && ready && remaining(c) > 0
   const busy = !!progress
   const handoff = !available && !proposal && staff.length > 0 && manual
-  const example = !staff.length
-    ? '成立售后部，招一名售后质检员小岚，给她开启文档脱敏。'
-    : handoff ? '从会议纪要中整理行动清单，列出负责人和截止日期。'
-      : (person ? '' : '请安排合适的同事，') + '为周五的新品发布会准备一份筹备清单，列出负责人和截止时间。'
   useLayoutEffect(() => {
     if (lifetime.current.signal.aborted) lifetime.current = new AbortController()
     return () => { active.current?.abort(); lifetime.current.abort() }
   }, [])
   useLayoutEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight
+    if (log.current) log.current.scrollTop = proposal ? 0 : log.current.scrollHeight
   }, [rows, proposal, progress])
   function stop() {
     clearInputs()
@@ -144,16 +121,10 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
     if (!busy && !proposal) active.current = undefined
   }, [busy, proposal, warning, rows])
   return (
-    <div className="company-assistant">
+    <div className="company-assistant" data-review={proposal ? true : undefined}>
       <div className="ca-manager">
-        <Avatar look={1} appearance={managerAppearance} size={46} />
-        <div>
-          <strong>总经理</strong>
-          <small>{c.name} · {staff.length ? staff.length + ' 人在岗' : '等待组建团队'}</small>
-        </div>
         {staff.length > 0 ? (
           <label>
-            负责人
             <select aria-label="指定负责人" value={owner} disabled={busy || !!proposal}
               onChange={e => assign(e.target.value)}>
               <option value="">{available ? '由总经理安排' : '选择员工'}</option>
@@ -164,13 +135,6 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
         ) : hire && <button className="link" disabled={busy || !!proposal} onClick={hire}>招聘第一位员工</button>}
       </div>
       <div className="ca-log" ref={log} role="log" aria-label="公司助手对话">
-        {!rows.length && !text && <details className="ca-example" open={first}>
-          <summary>试试这样说</summary>
-          <button type="button" disabled={busy || !!proposal}
-            onClick={() => edit(example)}>
-            {example}
-          </button>
-        </details>}
         {rows.map(({ goal, result }, index) => (
           <section key={index}>
             <p className="ca-goal">{goal}</p>
@@ -197,14 +161,14 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
       {busy && <small role="status">{progress} · 正在处理</small>}
       {warning && <p role="alert" className="warn">{warning}</p>}
       {!available && !proposal && !busy && (
-        !ready ? <p>请从本机服务打开可写的公司，并等待预算同步。</p>
-          : !model ? <button className="link" onClick={connect}>连接支持工具调用的公司模型</button>
+        !ready ? !handoff && <small>请连接本机服务并同步预算。</small>
+          : !model ? <button className="link" onClick={connect}>连接公司模型</button>
             : <button className="link" onClick={budget}>设置公司模型预算</button>
       )}
       <form onSubmit={e => { e.preventDefault(); void send() }}>
-        <textarea id="company-request" aria-label="描述公司需求" rows={3} maxLength={1200}
-          placeholder={person ? '想让' + person.name + '交付什么？' : handoff ? '选择负责人，写下工作要求。'
-            : staff.length ? '告诉我目标，我来安排人选和分工。' : '告诉我需要组建怎样的团队。'}
+        <textarea id="company-request" aria-label="描述公司需求" rows={2} maxLength={1200}
+          placeholder={person ? '想让' + person.name + '交付什么？' : handoff ? '写下工作要求…'
+            : staff.length ? '想让团队做什么？' : '想组建怎样的团队？'}
           value={text} disabled={busy || !!proposal}
           onChange={e => edit(e.target.value)}
           onKeyDown={e => {
@@ -220,12 +184,11 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
             <ArrowUp size={16} />发送
           </button>}
       </form>
-      {handoff && !busy && <small>{fileName ? '请先移除附件，手动交付时重新选择资料。'
-        : '手动交付只带入工作要求。下一步可添加资料、核对授权。'}</small>}
+      {handoff && fileName && <small>请先移除附件，在交付单中重新选择。</small>}
       {model && <div className="ca-options">
         <div className="ca-file">
-          <button className="link" type="button" disabled={busy || !!proposal}
-            onClick={() => attachment.current?.click()}><Paperclip size={15} />添加附件</button>
+          <button className="link" type="button" aria-label="添加附件" title="添加附件" disabled={busy || !!proposal}
+            onClick={() => attachment.current?.click()}><Paperclip size={16} /></button>
           <input hidden aria-label="本次附件" ref={attachment} type="file" disabled={busy || !!proposal}
             onChange={event => setFileName(event.target.files?.[0]?.name ?? '')} />
           {fileName && <button className="link" disabled={busy || !!proposal} type="button"
@@ -236,7 +199,8 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
         </div>
         {fileName && <small>助手只收到文件类型和大小。处理内容前需授权。</small>}
         <details>
-          <summary><Settings2 size={15} />连接与授权</summary>
+          <summary title={model.destination}><Settings2 size={14} />模型与授权 · 按量计费</summary>
+          <small>{model.model} · {model.destination} 可接收需求、近期对话和相关组织信息。发送即委托总经理处理，可能多次调用模型，敏感操作另行确认。</small>
           <label>新模型密钥<input ref={modelKey} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
           <small>仅在本人确认模型服务地址后保存。不会作为对话发给模型。</small>
           <label>云端账号<input ref={account} autoComplete="off" disabled={busy || !!proposal} /></label>
@@ -250,7 +214,6 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
           </details>
         </details>
       </div>}
-      {model && <small>发送即委托助手按需求管理本公司。{model.model} · {model.destination} 可接收需求、近期对话和相关组织信息，多次调用会计费。敏感操作另行确认。</small>}
     </div>
   )
 }

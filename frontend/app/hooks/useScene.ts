@@ -198,6 +198,7 @@ export function useScene({
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
+        evt.defaultPrevented ||
         (evt.target instanceof Element && evt.target.matches('textarea,input,select')) ||
         modal ||
         showVersions ||

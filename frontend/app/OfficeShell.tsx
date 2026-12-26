@@ -4,6 +4,7 @@ import { AttentionContext, useWorkStatus } from '../modules/employees/hooks/useW
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
+import { ManagerPanel } from './views/ManagerPanel'
 import { NavigationBar } from './views/NavigationBar'
 import { OfficeStage } from './views/OfficeStage'
 import { Operations } from './Operations'
@@ -65,6 +66,7 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
             surface.toggle()
           }} />
           <OfficeStage {...state} hidden={hidden} />
+          {state.managerPanel && <ManagerPanel key={c.id} state={state} panel={state.managerPanel} />}
           <NavigationBar {...state} hidden={hidden} openHome={openHome} />
           {!state.hidden && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
           <div className={'toast ' + (notice ? 'show' : '')} role="status">

@@ -10,7 +10,7 @@
 
 ## 数据与接口
 
-总经理名牌直接打开聊天。悬停菜单与聊天窗口的「交代工作」、总经理桌面、员工页、公司首页和底部「对话」按当前公司打开同一个管理助手。没有可用模型或预算时，可在可写公司为员工准备手动交付单，要求单独传入，保留员工原有便签。资料、凭据与授权均不随要求转交。空公司可进入招聘。[工位与派工复验](../../docs/acceptance/office-manager.md)
+总经理名牌直接打开聊天。悬停菜单与聊天窗口的「交代工作」、总经理桌面、员工页、公司首页和底部「对话」按当前公司打开同一个管理助手。[总经理小窗](../../frontend/app/views/ManagerPanel.tsx)使用独立的非模态区域。查看其他员工进度保留派工小窗，查看原单时暂时隐藏。没有可用模型或预算时，可在可写公司为员工准备手动交付单，要求单独传入，保留员工原有便签。资料、凭据与授权均不随要求转交。空公司可进入招聘。[工位与派工复验](../../docs/acceptance/office-manager.md)
 
 [功能注册表](../../frontend/app/workbench/registry.ts)与[入口归属](../../frontend/app/workbench/destinations.ts)按编号逐项核对，重复、遗漏和过期归属会报错。下表记录原显示去向。业务能力单独按[逐项清单](../../docs/architecture/business-tools.md)和[执行目录](../../frontend/modules/employees/application/business/index.ts)复核。手动入口继续作为回退。
 

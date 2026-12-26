@@ -37,6 +37,7 @@ export function OfficeStage({
   isBuild,
   live,
   modal,
+  managerPanel,
   occupied,
   open,
   operate,
@@ -73,6 +74,7 @@ export function OfficeStage({
   | 'isBuild'
   | 'live'
   | 'modal'
+  | 'managerPanel'
   | 'occupied'
   | 'open'
   | 'operate'
@@ -176,6 +178,7 @@ export function OfficeStage({
               aria-keyshortcuts="ArrowDown Space"
               aria-description="悬停或按向下键选择聊天、交代工作。点击直接聊天。"
               aria-haspopup="dialog"
+              aria-expanded={!!managerPanel && !managerPanel.minimized}
               onClick={() => open('managerChat')}
             >
               <BriefcaseBusiness size={14} />
@@ -262,12 +265,14 @@ export function OfficeStage({
             inStudio,
             areaId,
             cameraRoom,
+            !!managerPanel && !managerPanel.minimized,
             zoom,
           ])}
           c={c}
           canvas={canvas}
           current={current}
           open={open}
+          managerPanel={managerPanel}
           inspect={inspect}
           interaction={interaction}
           pins={pins}

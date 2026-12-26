@@ -1,4 +1,4 @@
-import { type Dialog, type Page } from '../application/routes'
+import { type Dialog, type ManagerMode, type Page } from '../application/routes'
 import { type Seed } from '../../modules/platform/application/workspace'
 import { type Signal } from '../../modules/office/application/studio'
 import { useState } from 'react'
@@ -57,7 +57,17 @@ export function useNavigation({
         return viewProjectFiles(cue.target)
     }
   }
-  const open = (d: Dialog) => {
+  const [managerPanel, setManagerPanel] = useState<{
+    mode: ManagerMode
+    hasAssistant: boolean
+    minimized?: boolean
+  }>()
+  const open = (d: Dialog | ManagerMode) => {
+    if (d === 'assistant' || d === 'managerChat') {
+      if (isBuild) go('home')
+      setManagerPanel(previous => ({ mode: d, hasAssistant: d === 'assistant' || !!previous?.hasAssistant }))
+      return
+    }
     setError('')
     setModal(d)
   }
@@ -137,6 +147,7 @@ export function useNavigation({
           : page
 
   function resetNavigation() {
+    setManagerPanel(undefined)
     setWorkspace(null)
     setEmployee('')
     setTask('')
@@ -171,6 +182,8 @@ export function useNavigation({
     isBuild,
     inPlan,
     inspect,
+    managerPanel,
+    setManagerPanel,
     open,
     close,
     go,
