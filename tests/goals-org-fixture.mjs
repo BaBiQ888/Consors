@@ -42,7 +42,7 @@ export function office(t, extra = {}) {
           assert.ok(blob?.size)
           files.push({ name: this.download, blob })
         }
-      } }
+      }, remove() {} }
     },
   })
   return { ask: conversation(ports), read, workspace, ports, files, links }

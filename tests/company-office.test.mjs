@@ -35,7 +35,7 @@ async function fixture(t) {
   replace('localStorage', { getItem: () => client })
   replace('document', {
     querySelector: () => ({ dataset: { token: 'synthetic' } }),
-    createElement: () => ({ click() { downloads.push(this.download) } }),
+    createElement: () => ({ click() { downloads.push(this.download) }, remove() {} }),
   })
   replace('fetch', async (path, options) => {
     const request = JSON.parse(options.body)
