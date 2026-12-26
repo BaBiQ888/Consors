@@ -45,7 +45,7 @@ function find(id?: string | string[]) {
   return item
 }
 function summary(item: BusinessModule) {
-  return { module: String(item.id), name: item.name, native: dedicated[item.id], actions: Object.keys(item.actions) }
+  return { module: String(item.id), name: item.name, scope: item.scope, native: dedicated[item.id], actions: Object.keys(item.actions) }
 }
 export function businessDirectory(native?: string) {
   return entries.filter(item => Object.keys(item.actions).length &&

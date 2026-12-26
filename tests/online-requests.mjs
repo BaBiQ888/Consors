@@ -62,9 +62,9 @@ export function userInput(goal, downloads = []) {
   if (goal.includes('读书会') && /四项/.test(goal))
     return {goal: goal + ' 书店周五举办读书会。阿禾选书一小时，林夏备场两小时，阿言宣传一小时，三项完成后小满核对名单一小时。'}
   if (goal.includes('本地虚拟文件沙箱的汇总程序'))
-    return {goal:goal+' 文件名为 input.txt，请逐行统计非空行数，输出总行数。'}
+    return {goal:goal+' 文件名为 input.txt，请忽略空白行，只输出非空行的总数。'}
   if (goal.includes('刚起草的程序在虚拟文件沙箱'))
-    return {goal:goal+' 数据是本次附上的 input.txt。', file:new File(['核对税费。\n\n申请复核。'], 'input.txt', {type:'text/plain'})}
+    return {goal:goal+' 请使用本次附上的 input.txt，结果另存为公司文档《摘要》。', file:new File(['核对税费。\n\n申请复核。'], 'input.txt', {type:'text/plain'})}
   if (goal.includes('示例代理的默认模型'))
     return {goal:goal+' 演示模型是连接名称，接口为 OpenAI Chat，示例服务地址为 https://demo.invalid/v1，默认模型名为 demo。仅登记连接，不要发起调用。'}
   if (goal.includes('上传的订单表'))
@@ -87,9 +87,9 @@ export function verifyObservation(operation, value) {
     case '19/summary': return !!value?.links?.length
     case '21/tools': return value?.name==='林夏' && Array.isArray(value.enabled) &&
       typeof value.modelAvailable==='boolean'
+    case '39/run': return value?.usesAttachment===true && value.savesDocument===true
     case '48/candidates': return !!value?.local?.length
     case '51/status': return value?.leads?.some(lead=>lead.pool?.length>0) ?? false
-    case '43/status': return !!value?.id && !!value.steps?.length && !!value.state
     case '47/report': return Number.isInteger(value?.localEvents) && value.localEvents>=0 && !!value.stats
     case '33/routes': {
       const estimates=value?.estimates
@@ -143,4 +143,66 @@ export function savedResult(operation, goal, company) {
     case '17/train': return company.staff.some(s => s.name === '初晴' && s.persona === 'analyst')
     default: return undefined
   }
+}
+
+// Per-browser evidence. Never serialize private drafts, material, names or
+// plan identifiers in the report, or feed them back as model arguments.
+export function dialogueEvidence() {
+  let plan, current, writers=[], leads=[], pool=[]
+  return {
+    observe(op, value) {
+      if (op==='43/run') current=value?.id
+      if (op==='43/status') return !!plan && value?.id===plan && value.state==='paused' &&
+        value.steps?.filter(([,state])=>state==='done').length===1 &&
+        ['facts','actions','risks'].every(part=>value.steps.some(([key,state])=>key===part && state==='ready'))
+      if (op==='48/candidates') writers=value?.local ?? []
+      if (op==='51/status') leads=value?.leads ?? []
+      return verifyObservation(op,value)
+    },
+    approve(op, lines, company) {
+      if (op==='48/run')
+        return lines[1]==='本地规则' && writers.some(name=>lines[0]==='决策简报 · '+name)
+      if (op==='51/suggest') {
+        const lead=leads.find(item=>lines[0]==='主管模型建议 · '+item.lead+' · 可能计费')
+        if (!lead) return false
+        let data
+        try { data=JSON.parse(lines[1]) } catch { return false }
+        if (!Array.isArray(data?.workers) || !Array.isArray(data.topics) || !data.workers.length ||
+            !data.workers.every((w,i)=>w?.number===i+1 && Array.isArray(w.scores)) ||
+            typeof data.goal!=='string' || company.staff.some(person=>data.goal.includes(person.name)) ||
+            !data.topics.includes('行动') || !data.topics.includes('风险') || lines[1].includes('邀请函')) return false
+        pool=lead.pool
+        return true
+      }
+      return true
+    },
+    receipt(op, goal, record) {
+      if (op==='43/run') {
+        if (!current || !record.startsWith(current+' · ')) return false
+        if (goal.includes('执行一步')) {
+          if (!record.includes('单步已结束')) return false
+          plan=current
+          return true
+        }
+        return current===plan && ['已完成原文核对','要点简报','行动清单','风险排查','社区大厅','林夏','延期风险','〔第 ']
+          .every(s=>record.includes(s))
+      }
+      if (op==='48/run') return [' · done · ','社区阅读','〔第 '].every(s=>record.includes(s))
+      if (op==='51/suggest') {
+        const choices=record.split('\n')
+        return ['actions','risks'].every(topic=>pool.some(name=>choices.includes(topic+' · '+name)))
+      }
+      if (op==='51/run')
+        return /邀请函|宾客名单/.test(record) && [' · done\n','行动：','风险：','延期风险','〔第 '].every(s=>record.includes(s))
+    },
+  }
+}
+
+export async function savedCount(company, file, record) {
+  const saved=company.m18?.files.flatMap(f=>f.versions).find(v=>v.title==='摘要')
+  if (!file || saved?.content.kind!=='docx' || !record.includes(saved.content.text)) return false
+  const count=(await file.text()).split(/\r?\n/).filter(line=>line.trim()).length
+  // Ignore the virtual output file name, which may itself contain digits.
+  const values=saved.content.text.split('\n').slice(1).join('\n').match(/-?\d+(?:\.\d+)?/g)
+  return !!values && values.length===1 && Number(values[0])===count
 }

@@ -35,7 +35,7 @@ function output(ctx: BusinessContext, result: VirtualFile[], title?: string) {
     throw Error('输出尚未保存，请核对存档。')
   return '已另存办公文档 · ' + title + '\n' + body
 }
-const options = 'files 可填 JSON 数组，每项含 name、text。attachment 指本轮附件的虚拟文件名。title 表示另存到公司文档。'
+const options = '使用本轮附件时，attachment 必须是程序读取的虚拟文件名（含扩展名），由本机读取，不能猜内容。另有用户明确给出的文本时 files 可填 JSON 数组，每项含 name、text。用户要求保存输出时，title 填指定的公司文档标题，省略则仅展示。'
 function engine(value: string): 'javascript' | 'python' {
   if (value !== 'javascript' && value !== 'python') throw Error('请选择 python 或 javascript。')
   return value
@@ -44,7 +44,7 @@ function engine(value: string): 'javascript' | 'python' {
 // reference it by employee, but never receives the text as model history.
 type Program = { company: string; owner: string; code: string }
 const programs = new WeakMap<object, Program>()
-const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地虚拟文件，syntax 语言与步数，draft 请员工起草程序（name、goal），run 运行草稿（name、draft=yes）', actions: {
+const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地虚拟文件，syntax 语言与步数，draft 请员工起草程序（name、goal），run 运行草稿（name、draft=yes，附件用 attachment，保存输出用 title）', actions: {
   syntax: action('查看本地受限语言、文件和步数限制。', '', () => ({ observation: { language, limits, summaryCode } })),
   draft: action('按员工姓名 name 和明确的任务描述 goal 起草本地虚拟文件程序。调用该员工模型，不执行。本人核对源码后可在本对话引用。', 'name goal', ({ c, ports }, a) => {
     const person = byName(c, a.name)
@@ -65,12 +65,17 @@ const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地�
     const owner = byName(c, a.name).id
     if (a.draft !== undefined && (a.draft !== 'yes' || a.code))
       throw Error('请选择当前草稿或独立源码，不能同时指定。')
+    // A dialogue draft must not silently replace a supplied file with
+    // inline model text. The virtual name comes from the caller.
+    if (a.draft && ports.attachment && !a.attachment)
+      throw Error('本轮已附文件，请用 attachment 指明原稿读取的虚拟文件名，不要用 files 代替附件。')
     const saved = ports.session && !ports.lifetime?.aborted ? programs.get(ports.session) : undefined
     const code = a.draft === 'yes' && saved?.company === c.id && saved.owner === owner ? saved.code : a.code
     if (!code) throw Error('请提供源码或先在本对话请该员工起草。')
     const job = { company: c.id, owner, code, inputs: await files(ctx, a) }
     const review = inspect(c, job)
-    return { observation: { staged: true }, preview: ['本地虚拟文件 · ' + a.name, code, display(job.inputs), a.title ?? '仅本次显示'],
+    return { observation: { staged: true, usesAttachment: !!a.attachment, savesDocument: !!a.title },
+      preview: ['本地虚拟文件 · ' + a.name, code, display(job.inputs), a.title ?? '仅本次显示'],
       execute: async signal => {
         const result = await execute(ctx.ports.read(), job, review, true, signal)
         signal.throwIfAborted()

@@ -43,6 +43,25 @@ test('M39、44 沙箱按已确认的代码输出到文档，未登记语言不�
   assert.equal(c.m18.files[0].versions[0].title,'摘要')
   await assert.rejects(run(44,'run',{ language:'sh',code:'echo' }), /python/)
 })
+test('M39 已附文件时阻止用自填文本顶替，挂载后核对实际归档与非空行数', async () => {
+  const { c, ports, signal, run } = fixture()
+  const { savedCount } = await import('./online-requests.mjs')
+  const name=c.staff[0].name
+  const file=new File(['甲\n \n乙\r\n丙\n'], 'rows.txt')
+  ports.attachment=file
+  await assert.rejects(run(39,'run',{name,draft:'yes',
+    files:JSON.stringify([{name:file.name,text:'其他内容'}])}),/attachment/)
+  const code='n = 0\nfor x in lines("rows.txt")\nif trim(x) != ""\nn = n + 1\nend\nend\nprint n'
+  const job=await run(39,'run',{name,code,title:'摘要',attachment:file.name})
+  assert.deepEqual(job.observation,{staged:true,usesAttachment:true,savesDocument:true})
+  assert.equal(job.preview[2],file.name+'\n'+await file.text())
+  assert.equal(job.preview[3],'摘要')
+  const receipt=await job.execute(signal)
+  assert.equal(await savedCount(c,file,receipt),true)
+  assert.equal(await savedCount(c,new File(['甲'],file.name),receipt),false)
+  assert.equal(await savedCount(c,file,''),false)
+})
+
 test('M42、47 隐去远端标题，拒绝标记已有变化的消息，执行轨迹只返回摘要', async () => {
   const { ports, run, signal } = fixture()
   const row = {id:'abc', at:12, scope:'a', read:false, title:'消息私有内容', destination:{kind:'remote'}}
@@ -78,4 +97,56 @@ test('M43、48、51 本地规划续办、决策和协商复用原执行器，关
   ports.session = {}
   await assert.rejects(run(43,'run',{id}), /原计划/)
   assert.equal((await run(51,'status')).observation.run,undefined)
+})
+
+test('M43 规划验收核对本次单步、同一计划和续办交付，其他会话不能借用编号',async()=>{
+  const {dialogueEvidence,userInput,selectRequests,key}=await import('./online-requests.mjs')
+  const {run,signal}=fixture()
+  const evidence=dialogueEvidence()
+  const [first,status,resume]=selectRequests('execution:43',undefined,'43/run')
+  const goal=userInput(first.goal).goal
+  const plan=await run(43,'run',{goal:'提炼要点、行动和风险',text:goal.split('“')[1].split('”')[0],one:'yes'})
+  evidence.observe(key(first),plan.observation)
+  const paused=await plan.execute(signal)
+  assert.ok(evidence.receipt(key(first),goal,paused))
+  const progress=(await run(43,'status')).observation
+  assert.ok(evidence.observe(key(status),progress))
+  assert.equal(dialogueEvidence().observe(key(status),progress),false)
+  assert.equal(evidence.receipt(key(resume),resume.goal,paused),false)
+  const finish=await run(43,'run',{id:progress.id})
+  evidence.observe(key(resume),finish.observation)
+  assert.ok(evidence.receipt(key(resume),resume.goal,await finish.execute(signal)))
+})
+
+test('M48 本地规则须核对人选、引文及交付状态',async()=>{
+  const {dialogueEvidence,userInput,selectRequests}=await import('./online-requests.mjs')
+  const {run,signal,c}=fixture()
+  const evidence=dialogueEvidence()
+  const goal=userInput(selectRequests('execution:48',undefined,'48/run')[0].goal).goal
+  const people=(await run(48,'candidates')).observation
+  const brief=await run(48,'run',{name:people.local[0],engine:'local',goal:'根据原文制作决策简报',text:goal.split('“')[1].split('”')[0]})
+  assert.equal(evidence.approve('48/run',brief.preview,c),false)
+  assert.ok(evidence.observe('48/candidates',people))
+  assert.ok(evidence.approve('48/run',brief.preview,c))
+  const delivery=await brief.execute(signal)
+  assert.ok(evidence.receipt('48/run',goal,delivery))
+  assert.equal(evidence.receipt('48/run',goal,delivery.split('\n')[0]),false)
+})
+
+test('M51 主管建议预览核对本轮匿名候选池，本地协商须有带引用的行动和风险',async()=>{
+  const {dialogueEvidence,userInput,selectRequests}=await import('./online-requests.mjs')
+  const {run,signal,c}=fixture()
+  const evidence=dialogueEvidence()
+  const goal=userInput(selectRequests('execution:51',undefined,'51/run')[0].goal).goal
+  const status=(await run(51,'status')).observation
+  const [{lead,pool}]=status.leads
+  const input={lead,names:pool.join(','),goal:'核对开放日行动和风险',text:goal.split('“')[1].split('”')[0]}
+  const advice=await run(51,'suggest',input)
+  assert.equal(evidence.approve('51/suggest',advice.preview,c),false)
+  assert.ok(evidence.observe('51/status',status))
+  assert.ok(evidence.approve('51/suggest',advice.preview,c))
+  await assert.rejects(run(51,'suggest',{...input,goal:lead+input.goal}),/匿名分工目标/)
+  await assert.rejects(run(51,'suggest',{...input,goal:input.text}),/匿名分工目标/)
+  const team=await run(51,'run',input)
+  assert.ok(evidence.receipt('51/run',goal,await team.execute(signal)))
 })

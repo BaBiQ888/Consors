@@ -6,13 +6,13 @@ import { management } from './company-fixture.mjs'
 
 const { businessCatalog, runBusiness } = await load('frontend/modules/employees/application/business/index.ts')
 const { companyTools, parseCompanyCall } = await load('shared/contracts/company-assistant.ts')
-const { researchRoute } = await load('frontend/contracts/navigation.ts')
+const { modules } = await load('frontend/app/workbench/registry.ts')
 const { moduleDestinations } = await load('frontend/app/workbench/destinations.ts')
 
 test('M110 逐项比对真实工作台、显示去向和模型可发现的业务执行器', async () => {
-  const source = await readFile(new URL('../frontend/app/workbench/registry.ts', import.meta.url), 'utf8')
-  const expected = [...source.matchAll(/\{ id: (\d+|researchRoute), name: '([^']+)'/g)]
-    .map(([, id, name]) => ({ id: id === 'researchRoute' ? researchRoute : Number(id), name }))
+  // M62's display name depends on the desktop host. Read the actual
+  // registrations in the default environment, including computed labels.
+  const expected = modules.map(({id,name})=>({id,name}))
     .sort((a,b) => a.id - b.id)
   assert.equal(expected.length, 59)
   assert.equal(moduleDestinations(expected).size, expected.length)

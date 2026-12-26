@@ -15,7 +15,7 @@ import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
 import { inventory } from './goals-packet.mjs'
-import { startingCompany, savedResult, selectRequests, userInput, verifyObservation, key } from './online-requests.mjs'
+import { startingCompany, savedResult, selectRequests, userInput, dialogueEvidence, savedCount, key } from './online-requests.mjs'
 
 const {assistantOwner, companyTools} = await load('shared/contracts/company-assistant.ts')
 const id = () => randomBytes(24).toString('hex')
@@ -143,6 +143,7 @@ async function setup(t, goals) {
   server=await services(opts,env,join(dir,'.consors'))
   const {duty,cloud,harness}=server
   const handle=createHandler(settings,html,live,duty,cloud,harness,undefined,registry.request)
+  const evidence=dialogueEvidence()
   const c=startingCompany(goals)
   const client=id(), company=c.id
   duty.request({client,company,action:'limit',target:'',calls,usd:null})
@@ -164,11 +165,12 @@ async function setup(t, goals) {
           if (last.status==='error') {
             trace.rejected.push(name)
             const err=last.value?.error ?? ''
-            console.info('拒绝类别', name, ['首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
+            console.info('拒绝类别', name, ['请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
           }
           else if(last.value!==undefined) {
             trace.facts.push(name)
-            if(key(trace)===name) trace.verified=verifyObservation(name,last.value)
+            const verified=evidence.observe(name,last.value)
+            if(key(trace)===name) trace.verified=verified
             if(last.status==='pending') trace.pending.push(name)
           }
         }
@@ -249,12 +251,22 @@ async function setup(t, goals) {
             row.reason='unapproved'
             break
           }
+          const lines=[...ui.d.querySelectorAll(box+' section.ca-changes p')].map(p=>p.textContent)
+          if (!evidence.approve(op,lines,ui.company())) {
+            q('section.ca-changes .secondary').click()
+            row.reason='preview-mismatch'
+            break
+          }
           if (op==='39/run') {
-            const lines=[...ui.d.querySelectorAll(box+' section.ca-changes p')].map(p=>p.textContent)
             const heading=lines.findIndex(line=>line==='本地虚拟文件 · 林夏')
             if (!lastProgram || heading<0 || hash(lines[heading+1] ?? '')!==lastProgram) {
               q('section.ca-changes .secondary').click()
               row.reason='draft-mismatch'
+              break
+            }
+            if (!file || lines[heading+2]!==file.name+'\n'+await file.text() || lines[heading+3]!=='摘要') {
+              q('section.ca-changes .secondary').click()
+              row.reason=lines[heading+3]!=='摘要'?'title-mismatch':'input-mismatch'
               break
             }
           }
@@ -267,18 +279,13 @@ async function setup(t, goals) {
           row.records=latest.querySelectorAll('.ca-changes p').length
           row.downloads=ui.downloads.slice(downloads).filter(x=>x.blob.size>0).length
           row.response=hash(latest.textContent)
-          row.saved=savedResult(op,goal,ui.company())
-          if (op==='48/run' || op==='51/run')
-            row.saved=!!latest.querySelector('.ca-changes')?.textContent.includes(' · done')
+          const record=latest.querySelector('.ca-changes p:last-child')?.textContent ?? ''
+          row.saved=evidence.receipt(op,goal,record) ?? savedResult(op,goal,ui.company())
           if (op==='39/draft') {
-            const source=latest.querySelector('.ca-changes p:last-child')?.textContent
-            row.saved=!!source?.trim() && !ui.company().m18?.files.length
-            lastProgram=row.saved ? hash(source) : undefined
+            row.saved=!!record.trim() && !ui.company().m18?.files.length
+            lastProgram=row.saved ? hash(record) : undefined
           }
-          if (op==='39/run') {
-            const saved=ui.company().m18?.files.flatMap(f=>f.versions).find(v=>v.title==='摘要')
-            row.saved=saved?.content.kind==='docx' && /(?:^|\D)2(?:\D|$)/.test(saved.content.text)
-          }
+          if (op==='39/run') row.saved=await savedCount(ui.company(),file,record)
           if (op==='33/connect' || op==='33/update') {
             const demo=connections.find(entry=>entry.alias==='演示模型')
             row.saved=!!demo && demo.key===demoKey && demo.protocol==='openai-chat' && demo.model==='demo' &&

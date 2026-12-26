@@ -8,7 +8,7 @@ import { startingCompany, selectRequests, userInput, key } from './online-reques
 import { load } from './load.mjs'
 import { inventory, requests } from './goals-packet.mjs'
 
-const { businessDirectory, businessFields, unknownActionKey } = await load('frontend/modules/employees/application/business/index.ts')
+const { businessCatalog, businessDirectory, businessFields, unknownActionKey } = await load('frontend/modules/employees/application/business/index.ts')
 const catalog = inventory()
 
 test('M110 线上问题只含用户需求及核验标识，简明目录与执行器逐项相等', () => {
@@ -26,6 +26,11 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   for (const {module,action,required,optional,description} of catalog)
     assert.deepEqual(businessFields({module,action}), {description,required,optional})
   const prompts = requests()
+  const summaries=businessDirectory()
+  for (const item of businessCatalog()) {
+    assert.equal(item.scope,businessCatalog(item.module).scope)
+    if (item.scope) assert.ok(summaries.find(([id])=>id===item.module)[1].includes(item.scope))
+  }
   assert.equal(entries.length, 329)
   assert.deepEqual(keys(entries), keys(catalog))
   assert.deepEqual(keys(prompts), keys(catalog))
@@ -152,6 +157,13 @@ test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度
     progress.set(op,status)
   }
   assert.deepEqual(new Set(progress.keys()), new Set(catalog.map(key)))
+  const states=[...progress.values()]
+  for (const status of ['页面收到结果','仅组件联调','待复验','额度阻断','待测']) {
+    const matches=states.filter(s=>s===status).length
+    assert.ok(md.includes('| '+status+' | '+matches+' |'),status+' 汇总与逐项记录不符')
+  }
+  const total=states.filter(s=>s==='页面收到结果').length
+  assert.ok(md.includes(total+' 项收到完整页面结果，'+(catalog.length-total)+' 项仍需完整验证'))
 })
 
 test('M110 会议与收支素材可载入，未预填发言、决议和交易', async () => {

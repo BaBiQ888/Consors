@@ -35,7 +35,7 @@ function stepKey(raw: string) {
   if (!key) throw Error('规划步骤不存在。')
   return key
 }
-const planning: BusinessModule = { id:43, name:'自主规划', scope:'本地原文规划，run 新建时填 goal、text（单步 one=yes），按 id 继续。status 无参数查进度及补料', actions: {
+const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对话的本地原文计划，独立于项目和工单。run 新建时填 goal（交付项）、text（完整原文），单步 one=yes。status 无参数查进度、补料及续办 id', actions: {
   candidates: action('查询本地原文规划步骤、候选人以及可用复盘规则。执行和续办原文计划使用本模块 run。','lead?', ({ c },a) =>
     ({ observation: { candidates: Object.keys(labels).map(key => ({ key, people: candidates(c, stepKey(key)).map(s => s.name) })),
       rules: a.lead ? activeRules(c, byName(c,a.lead).id) : undefined } })),
@@ -78,7 +78,7 @@ const planning: BusinessModule = { id:43, name:'自主规划', scope:'本地原�
   }),
 } }
 
-const decisions: BusinessModule = { id:48, name:'模型决策', scope:'本地规则或模型决策简报，candidates 查具备权限的员工，run 制作简报', actions: {
+const decisions: BusinessModule = { id:48, name:'模型决策', scope:'决策简报，candidates 查询有权限的人选，普通名册不含该权限。run 需 name、engine（本地规则 local 或 model）、goal 和 text', actions: {
   candidates: action('查询具备决策简报权限的员工和最近状态。local 是本地规则人选，model 是模型人选。','', ctx => {
     const d = session(ctx).decision?.result
     return { observation: { local:writers(ctx.c,'local').map(p=>p.name), model:writers(ctx.c,'model').map(p=>p.name),
@@ -112,14 +112,16 @@ function teamInput(ctx: BusinessContext, a: Record<string,string>): Input51 {
   return { name:'本次协商原文', goal:a.goal, text:a.text, reference:a.reference, lead:byName(ctx.c,a.lead).id,
     pool:split(a.names).map(name=>byName(ctx.c,name).id) }
 }
-const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地团队协商演练、匿名候选人建议、接单退回及交稿', actions: {
+const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地团队协商演练，不发起正式协作单。status 查主管及候选池，suggest 请主管按匿名序号推荐，run 办理协商及交稿', actions: {
   status: action('查询本机协商候选人及当前会话的请求、接单、退回和补料状态。真实团队消息用 work_assign 和 70。','', ctx => {
     const t = session(ctx).team
     return { observation:{ leads:leads51(ctx.c).map(s=>({ lead:s.name, pool:pool51(ctx.c,s.id).map(p=>p.name) })),
       run:t?.run, status:t?.status, messages:t?.messages.map(m=>({ from:m.from, to:m.to, topic:m.topic, action:m.action })) } }
   }),
-  suggest: action('请主管用模型推荐协作人。lead 为主管，names 为 status 中其候选池姓名，逗号分隔。goal 填分工目标，text 填本机授权材料。只向主管模型发送匿名候选序号和专长，不发送原文。','lead names goal text', (ctx,a) => {
+  suggest: action('请主管用模型推荐协作人。lead 为主管，names 为 status 中其候选池姓名，逗号分隔。goal 只填匿名分工目标，不含人名和原文，text 填本机授权材料。主管模型仅接收分工目标、主题、匿名候选序号和专长评分。','lead names goal text', (ctx,a) => {
     const input = teamInput(ctx,a)
+    if (ctx.c.staff.some(person=>a.goal.includes(person.name)) || a.goal.includes(a.text))
+      throw Error('主管模型只接收匿名分工目标，请从 goal 移除员工姓名和材料原文。')
     const info = advice51(ctx.c,input)
     return { observation:{ staged:true }, preview:['主管模型建议 · ' + a.lead + ' · 可能计费',info.data],
       execute: async signal => {

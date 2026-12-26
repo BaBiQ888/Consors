@@ -680,7 +680,7 @@
 | [backend/src/application/model-provider.ts](../../backend/src/application/model-provider.ts) | 1 / 11 | [M33](../../specs/033-m33/plan.md) |
 | [backend/src/application/open-apps.ts](../../backend/src/application/open-apps.ts) | 4 / 2 | [M100](../../specs/100-m100/plan.md) |
 | [backend/src/application/open-work.ts](../../backend/src/application/open-work.ts) | 6 / 5 | [M86](../../specs/086-m86/plan.md)、[M100](../../specs/100-m100/plan.md) |
-| [backend/src/bootstrap/desktop-activity.ts](../../backend/src/bootstrap/desktop-activity.ts) | 2 / 1 | [M113](../../specs/113-m113/plan.md) |
+| [backend/src/bootstrap/desktop-activity.ts](../../backend/src/bootstrap/desktop-activity.ts) | 2 / 1 | [M113](../../specs/113-m113/plan.md)、[M114](../../specs/114-m114/plan.md) |
 | [backend/src/bootstrap/desktop-channel.ts](../../backend/src/bootstrap/desktop-channel.ts) | 4 / 1 | [M111](../../specs/111-m111/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [backend/src/bootstrap/desktop-runtime.ts](../../backend/src/bootstrap/desktop-runtime.ts) | 9 / 1 | [M112](../../specs/112-m112/plan.md)、[M113](../../specs/113-m113/plan.md) |
 | [backend/src/bootstrap/desktop.ts](../../backend/src/bootstrap/desktop.ts) | 2 / 0 | [M111](../../specs/111-m111/plan.md)、[M112](../../specs/112-m112/plan.md) |
