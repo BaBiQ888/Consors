@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 748 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 749 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 66
 
@@ -313,7 +313,7 @@
 | [frontend/modules/office/views/usePhotoFit.ts](../../frontend/modules/office/views/usePhotoFit.ts) | 4 / 3 | [M1](../../specs/001-m01/plan.md) |
 | [frontend/modules/organization/application/billing.ts](../../frontend/modules/organization/application/billing.ts) | 0 / 2 | [M61](../../specs/061-m61/plan.md) |
 | [frontend/modules/organization/application/expansion.ts](../../frontend/modules/organization/application/expansion.ts) | 7 / 3 | — |
-| [frontend/modules/organization/application/tenants.ts](../../frontend/modules/organization/application/tenants.ts) | 0 / 2 | [M59](../../specs/059-m59/plan.md) |
+| [frontend/modules/organization/application/tenants.ts](../../frontend/modules/organization/application/tenants.ts) | 1 / 2 | [M59](../../specs/059-m59/plan.md) |
 | [frontend/modules/organization/hooks/enterprise.ts](../../frontend/modules/organization/hooks/enterprise.ts) | 1 / 4 | — |
 | [frontend/modules/organization/views/BillingPanel.tsx](../../frontend/modules/organization/views/BillingPanel.tsx) | 4 / 1 | [M61](../../specs/061-m61/plan.md) |
 | [frontend/modules/organization/views/FinancePanel.tsx](../../frontend/modules/organization/views/FinancePanel.tsx) | 2 / 1 | [M19](../../specs/019-m19/plan.md) |
@@ -587,11 +587,11 @@
 | [backend/src/modules/workforce/application/work-status.ts](../../backend/src/modules/workforce/application/work-status.ts) | 6 / 1 | [M76](../../specs/076-m76/plan.md) |
 | [backend/src/modules/workforce/contracts.ts](../../backend/src/modules/workforce/contracts.ts) | 2 / 16 | — |
 | [backend/src/modules/workforce/domain/budget.ts](../../backend/src/modules/workforce/domain/budget.ts) | 1 / 8 | [M5](../../specs/005-m05/plan.md) |
-| [backend/src/modules/workforce/domain/receipt.ts](../../backend/src/modules/workforce/domain/receipt.ts) | 1 / 17 | — |
+| [backend/src/modules/workforce/domain/receipt.ts](../../backend/src/modules/workforce/domain/receipt.ts) | 1 / 18 | — |
 | [backend/src/modules/workforce/domain/schedule.ts](../../backend/src/modules/workforce/domain/schedule.ts) | 1 / 2 | — |
 | [backend/src/modules/workforce/index.ts](../../backend/src/modules/workforce/index.ts) | 12 / 3 | [M80](../../specs/080-m80/plan.md)、[M87](../../specs/087-m87/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [backend/src/modules/workforce/persistence/ledger.ts](../../backend/src/modules/workforce/persistence/ledger.ts) | 10 / 1 | [M5](../../specs/005-m05/plan.md)、[M112](../../specs/112-m112/plan.md) |
-| [backend/src/modules/workforce/persistence/postgres.ts](../../backend/src/modules/workforce/persistence/postgres.ts) | 2 / 3 | [M79.5](../../specs/079-m79.5/plan.md) |
+| [backend/src/modules/workforce/persistence/postgres.ts](../../backend/src/modules/workforce/persistence/postgres.ts) | 3 / 3 | [M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/src/modules/workforce/persistence/repositories.ts](../../backend/src/modules/workforce/persistence/repositories.ts) | 5 / 1 | — |
 | [backend/src/modules/workforce/persistence/rows.ts](../../backend/src/modules/workforce/persistence/rows.ts) | 3 / 2 | [M79.5](../../specs/079-m79.5/plan.md) |
 | [backend/src/modules/workforce/persistence/work-status.ts](../../backend/src/modules/workforce/persistence/work-status.ts) | 3 / 1 | [M29](../../specs/029-m29/plan.md)、[M76](../../specs/076-m76/plan.md) |
@@ -630,7 +630,7 @@
 | [backend/src/modules/organization/domain/dispatch.ts](../../backend/src/modules/organization/domain/dispatch.ts) | 2 / 6 | [M60](../../specs/060-m60/plan.md) |
 | [backend/src/modules/organization/domain/inspection.ts](../../backend/src/modules/organization/domain/inspection.ts) | 1 / 2 | — |
 | [backend/src/modules/organization/domain/jobs.ts](../../backend/src/modules/organization/domain/jobs.ts) | 0 / 3 | — |
-| [backend/src/modules/organization/domain/membership.ts](../../backend/src/modules/organization/domain/membership.ts) | 1 / 9 | [M59](../../specs/059-m59/plan.md) |
+| [backend/src/modules/organization/domain/membership.ts](../../backend/src/modules/organization/domain/membership.ts) | 2 / 9 | [M59](../../specs/059-m59/plan.md) |
 | [backend/src/modules/organization/domain/snapshot.ts](../../backend/src/modules/organization/domain/snapshot.ts) | 1 / 2 | — |
 | [backend/src/modules/organization/enterprise.ts](../../backend/src/modules/organization/enterprise.ts) | 7 / 2 | — |
 | [backend/src/modules/organization/hub.ts](../../backend/src/modules/organization/hub.ts) | 5 / 2 | — |
@@ -758,7 +758,7 @@
 | [backend/src/providers/settings.ts](../../backend/src/providers/settings.ts) | 2 / 6 | [M33](../../specs/033-m33/plan.md)、[M87](../../specs/087-m87/plan.md) |
 | [backend/src/start.ts](../../backend/src/start.ts) | 7 / 0 | [M72](../../specs/072-m72/plan.md)、[M100](../../specs/100-m100/plan.md)、[M111](../../specs/111-m111/plan.md)、[M114](../../specs/114-m114/plan.md) |
 
-## 共享 · 契约 · 16
+## 共享 · 契约 · 17
 
 路径、公开会话、材料、运行记录与引用。
 
@@ -773,6 +773,7 @@
 | [shared/contracts/knowledge.ts](../../shared/contracts/knowledge.ts) | 0 / 2 | [M98](../../specs/098-m98/plan.md) |
 | [shared/contracts/memory.ts](../../shared/contracts/memory.ts) | 0 / 12 | [M79](../../specs/079-m79/plan.md)、[M90](../../specs/090-m90/plan.md) |
 | [shared/contracts/model-protocols.ts](../../shared/contracts/model-protocols.ts) | 0 / 10 | [M33](../../specs/033-m33/plan.md)、[M80](../../specs/080-m80/plan.md) |
+| [shared/contracts/organization.ts](../../shared/contracts/organization.ts) | 0 / 2 | [M59](../../specs/059-m59/plan.md) |
 | [shared/contracts/runtime/contracts.ts](../../shared/contracts/runtime/contracts.ts) | 5 / 7 | — |
 | [shared/contracts/runtime/references.ts](../../shared/contracts/runtime/references.ts) | 3 / 4 | — |
 | [shared/contracts/runtime/step-driver.ts](../../shared/contracts/runtime/step-driver.ts) | 0 / 2 | [M2](../../specs/002-m02/plan.md)、[M6](../../specs/006-m06/plan.md)、[M7](../../specs/007-m07/plan.md)、[M8](../../specs/008-m08/plan.md) |

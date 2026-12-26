@@ -1,4 +1,5 @@
 import type { Database, PostgresDatabase } from '../../../infrastructure/storage/database.ts'
+import { attentionPhases, sqlList } from '../domain/receipt.ts'
 import type { DeliveredReceipt } from '../contracts.ts'
 // These are the five durable source tables copied from a duty database.
 // rowid is an explicit insertion-order cursor. Importers can supply the old
@@ -121,8 +122,7 @@ const updated = `(${field('updated')}::bigint)`
 const cover = `(${kind}='article' AND (${status}='designing'
   OR (${status}='queued' AND checkpoint IS NOT NULL)))`
 const actor = `(CASE WHEN ${cover} THEN ${field('designer')} ELSE ${field('owner')} END)`
-const active = `(CASE WHEN ${status} IN ('queued','running','calling','designing',
-  'budget','needsInput','uncertain') THEN 0 ELSE 1 END)`
+const active = `(CASE WHEN ${status} IN (${sqlList(attentionPhases)}) THEN 0 ELSE 1 END)`
 const position = `${active},(-${updated}),id`
 const visible = `${field('harness')} IS DISTINCT FROM 'true' AND ${field('owner')} IS NOT NULL`
 

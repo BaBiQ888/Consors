@@ -1,11 +1,13 @@
-export const roles59 = {
+import type { OrganizationRole } from '../../../../shared/contracts/organization'
+
+export const roles59: Readonly<Record<OrganizationRole, string>> = {
   owner: '创建者',
   admin: '组织管理员',
   operator: '调度员',
   finance: '财务',
   viewer: '只读成员',
 }
-export type Role59 = keyof typeof roles59
+export type Role59 = OrganizationRole
 export const actions59 = {
   create: '创建组织',
   invite: '发送邀请',

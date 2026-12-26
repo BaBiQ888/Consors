@@ -1864,7 +1864,8 @@
         "backend/src/modules/organization/application/membership.ts",
         "backend/src/modules/organization/persistence/membership-store.ts",
         "backend/src/modules/organization/persistence/station.ts",
-        "frontend/modules/employees/application/business/orgEnterprise.ts"
+        "frontend/modules/employees/application/business/orgEnterprise.ts",
+        "shared/contracts/organization.ts"
       ],
       "tests": [
         "tests/m59.test.mjs",

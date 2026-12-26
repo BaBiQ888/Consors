@@ -13,6 +13,12 @@ export interface Cycle {
 }
 
 export type { Kind, Phase }
+// Receipts still running or waiting for someone sort ahead of finished work in
+// the status index. Both database dialects build their index from this list.
+export const attentionPhases: readonly Phase[] = Object.freeze([
+  'queued', 'running', 'calling', 'designing', 'budget', 'needsInput', 'uncertain',
+])
+export const sqlList = (values: readonly string[]) => values.map((v) => `'${v}'`).join(',')
 export interface Usage {
   input: number | null
   output: number | null

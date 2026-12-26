@@ -1,5 +1,5 @@
 import type { Database } from '../../../infrastructure/storage/database.ts'
-import type { WorkStatus, Position } from '../domain/receipt.ts'
+import { attentionPhases, sqlList, type WorkStatus, type Position } from '../domain/receipt.ts'
 import { postgresStatusQuery } from './postgres.ts'
 
 // Both filters use the same seek order. A single indexed expression lets
@@ -11,7 +11,7 @@ const kind = field('kind')
 const cover = `(${kind}='article' AND (${status}='designing'
   OR (${status}='queued' AND checkpoint IS NOT NULL)))`
 const actor = `CASE WHEN ${cover} THEN ${field('designer')} ELSE ${field('owner')} END`
-const active = `${status} IN ('queued','running','calling','designing','budget','needsInput','uncertain')`
+const active = `${status} IN (${sqlList(attentionPhases)})`
 // 16 decimal digits cover [0, Number.MAX_SAFE_INTEGER]. The leading digit
 // puts active work first, and id retains its exact binary ascending order.
 const sortKey = (isActive: string, time: string, id: string) =>

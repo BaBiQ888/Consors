@@ -1,6 +1,6 @@
 import { object } from './cloud.ts'
-export type Role = 'owner' | 'admin' | 'finance' | 'viewer' | 'operator'
-export type AssignableRole = Exclude<Role, 'owner'>
+import type { OrganizationRole as Role, AssignableRole } from '../../../../../shared/contracts/organization.ts'
+export type { Role, AssignableRole }
 export type Permission = 'manage' | 'read' | 'dispatch' | 'bill'
 export interface Principal {
   tenant: string

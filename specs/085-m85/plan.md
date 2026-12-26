@@ -40,3 +40,7 @@ SQLite 在独占事务内升级，出错保留原版。PostgreSQL 空库依次�
 隔离原生实例回放到提交位置后停主并提升备库。检查旧租约失效、两个全新进程依次接管及原单记录。详见[操作说明](../../docs/architecture/postgres-recovery.md)。 [验证记录](../../docs/acceptance/local-follow-up.md)
 
 [同网段实测](../../tests/postgres-office-load.test.mjs)用生产 PostgreSQL 驱动和独立办公线程重复读写分离正文的工单，保留 8 份，按 30 轮检查会话复用、上限和连接数。连续短测与长期内存走势分开记录。
+
+## 值班状态索引的进行中定义
+
+值班状态页把"仍在执行或等人处理"的回执排在前面，SQLite 与 PostgreSQL 各自在索引表达式里写了一份状态列表。现两边都从值班领域的 `attentionPhases` 生成。SQLite 生成的索引与查询文本和此前逐字节相同，`INDEXED BY` 照常命中已建索引；PostgreSQL 只少了一处换行，解析后的表达式不变，不需要重建索引。复验：`work-status-duty`、`duty-concurrency`、`duty-postgres`、`ledger-history`、`storage-performance` 各自单独运行，并用脚本对比了上游构建与本次构建生成的 SQL。
