@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { callHarness } from '../../platform/application/workspace'
 import { EntryContext, type EntryItem } from '../hooks/entryClient'
-import type { Job68 } from '../hooks/harnessClient'
+import type { WorkJob } from '../hooks/harnessClient'
 import { EntryConsent } from './EntryConsent'
 import { Intervention } from './Intervention'
 
@@ -17,7 +17,7 @@ interface Props {
 export function EntryActions({ c, item, members, notify, refresh }: Props) {
   const { canWrite } = useContext(EntryContext)
   const { id, attention, origin, deliveryVersion } = item
-  const [pending, preview] = useState<Job68['pending']>()
+  const [pending, preview] = useState<WorkJob['pending']>()
   const [busy, wait] = useState(false)
   const [editing, edit] = useState(false)
   const flight = useRef<AbortController | null>(null)

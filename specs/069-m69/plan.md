@@ -7,7 +7,7 @@
 
 ## 入口与依赖
 
-[imported69](../../frontend/modules/employees/hooks/harnessClient.ts) 汇集 M14 技能和 MCP 安装项，以及 M55 已启用且允许转交结果的插件。M68 通过 [runtime.ts](../../backend/src/modules/employees/runtime.ts) 按根单装配目录，M71 仅看到当前员工可用的工具说明。
+[importedGrants](../../frontend/modules/employees/hooks/harnessClient.ts) 汇集 M14 技能和 MCP 安装项，以及 M55 已启用且允许转交结果的插件。M68 通过 [runtime.ts](../../backend/src/modules/employees/runtime.ts) 按根单装配目录，M71 仅看到当前员工可用的工具说明。
 
 ## 数据与接口
 

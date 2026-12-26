@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { delivered } from '../../../../shared/contracts/work-order'
-import { deliveryIssue, type Job68, type ReworkDraft } from '../hooks/harnessClient'
+import { deliveryIssue, type WorkJob, type ReworkDraft } from '../hooks/harnessClient'
 
 type ReviewProps = {
-  root: Job68
-  tasks: Job68[]
+  root: WorkJob
+  tasks: WorkJob[]
   busy: boolean
   available: boolean
   edited: boolean
@@ -136,7 +136,7 @@ export function ReworkNotice({
   draft, previous, issue, busy, empty, update, copy, cancel,
 }: {
   draft: ReworkDraft
-  previous?: Job68
+  previous?: WorkJob
   issue: string
   busy: boolean
   empty: boolean

@@ -17,9 +17,9 @@ import { key55, open55 } from '../../tools/application/plugins'
 import { callHarness } from '../../platform/application/workspace'
 import { hosted } from '../../platform/application/duty'
 
-export const phases68 = orderPhaseLabels
-export type Session68 = Omit<EmployeeSession, 'lastKind'> & { lastKind?: string }
-export type Event68 = {
+export const phaseLabels = orderPhaseLabels
+export type SessionView = Omit<EmployeeSession, 'lastKind'> & { lastKind?: string }
+export type WorkEvent = {
   audit?: {
     family: string
     version: string
@@ -53,7 +53,7 @@ export type WakeTicket = {
   quiet: boolean
   receivedAt?: number
 }
-export type Job68 = {
+export type WorkJob = {
   wake?: WakeTicket
   lastWake?: { kind: WakeKind; at: number; delayMs: number }
   origin?: import('../../../../shared/contracts/handoff').WorkOrigin
@@ -75,10 +75,10 @@ export type Job68 = {
   parallelReviews?: true
   negotiation?: true
   limit: number
-  phase: keyof typeof phases68
+  phase: keyof typeof phaseLabels
   attempts: number
   usage: { input: number; output: number; unknown: number }
-  history: Event68[]
+  history: WorkEvent[]
   created: number
   updated: number
   result: string
@@ -96,10 +96,10 @@ export type Job68 = {
 }
 // A reply can share a millisecond with its request and the entire child run.
 // Visit that child's journal first so the stable time sort preserves causality.
-export function timeline70(group: Job68[]) {
-  const rows: (Event68 & { owner: string; taskId: string; index: number })[] = []
+export function workTimeline(group: WorkJob[]) {
+  const rows: (WorkEvent & { owner: string; taskId: string; index: number })[] = []
   // Parallel children share one call. Their owner disambiguates each reply.
-  const children = new Map<string, Job68>()
+  const children = new Map<string, WorkJob>()
   for (const child of group) {
     const first = child.history[0]
     if (child.parent && first?.type === 'received' && first.call)
@@ -107,7 +107,7 @@ export function timeline70(group: Job68[]) {
   }
   const seen = new Set<string>()
   // A withheld reply must not reappear in the child log or its descendants.
-  function hide(task: Job68) {
+  function hide(task: WorkJob) {
     if (seen.has(task.id)) return
     seen.add(task.id)
     for (const child of group) if (child.parent === task.id) hide(child)
@@ -119,7 +119,7 @@ export function timeline70(group: Job68[]) {
       if (child) hide(child)
     }
   }
-  function visit(task: Job68) {
+  function visit(task: WorkJob) {
     if (seen.has(task.id)) return
     seen.add(task.id)
     const response = task.history[0]?.name === 'invite_work'
@@ -145,12 +145,12 @@ export function timeline70(group: Job68[]) {
   group.forEach(visit) // Also include children still awaiting a result.
   return rows.sort((a, b) => a.at - b.at)
 }
-type ReviewRequest = { peer: string; question: string; answer?: Event68 }
+type ReviewRequest = { peer: string; question: string; answer?: WorkEvent }
 type ReviewGroup = { key: string; owner: string; requests: ReviewRequest[] }
 
 // Render only forwarded replies. A child result may have been withheld on
 // revocation, and cannot be substituted for the parent's confirmed message.
-export function reviewGroups73(rows: ReturnType<typeof timeline70>) {
+export function reviewGroups(rows: ReturnType<typeof workTimeline>) {
   const groups = new Map<string, ReviewGroup>()
   for (const event of rows) {
     if (event.name !== 'request_reviews' || !event.call || !event.peer) continue
@@ -173,13 +173,13 @@ type Assignment = {
   peer: string
   previous?: string
   question: string
-  answer?: Pick<Event68, 'text' | 'outcome'>
+  answer?: Pick<WorkEvent, 'text' | 'outcome'>
 }
 type Plan = { version: number; call: string; reason: string; changes: Assignment[] }
 
 // Replacing a part invalidates its old answer immediately. Unchanged parts
 // keep the exact assignment that produced their last confirmed reply.
-export function workPlan74(history: Event68[]) {
+export function workPlan(history: WorkEvent[]) {
   const versions: Plan[] = []
   const current = new Map<string, Assignment>()
   for (const e of history) {
@@ -215,7 +215,7 @@ export function workPlan74(history: Event68[]) {
   return { versions, current }
 }
 
-export type Board68 = {
+export type WorkBoard = {
   wakeStats?: {
     waiting: number
     queued: number
@@ -224,17 +224,17 @@ export type Board68 = {
     lastDelayMs: number
   }
   revision?: string
-  tasks: Job68[]
+  tasks: WorkJob[]
   employees: { id: string; name: string; role: string }[]
-  sessions: Session68[]
+  sessions: SessionView[]
 }
-export const finished68 = (t: Job68) => orderEnded(t)
+export const workEnded = (t: WorkJob) => orderEnded(t)
 
 // Never let a waiting branch hide a sibling's unresolved external receipt.
 // The order picker and the detail card must show the same priority.
-export function workAttention(tasks: Job68[]) {
-  const byRoot = new Map<string, Job68>()
-  function priority(job: Job68) {
+export function workAttention(tasks: WorkJob[]) {
+  const byRoot = new Map<string, WorkJob>()
+  function priority(job: WorkJob) {
     if (job.phase === 'uncertain') return 3
     if (job.phase === 'approval') return 2
     if (job.phase === 'listening' || job.wake?.quiet) return 1
@@ -253,16 +253,16 @@ export function workAttention(tasks: Job68[]) {
   return { count, byRoot }
 }
 
-export function workLabel(job: Pick<Job68, 'phase' | 'continuedBy'> & {
+export function workLabel(job: Pick<WorkJob, 'phase' | 'continuedBy'> & {
   review?: { decision: string }
   wake?: { quiet: boolean }
 }) {
   if (job.continuedBy && job.phase === 'help') return '已补料续办'
   if (job.phase === 'done' && job.review?.decision === 'accepted') return '已验收'
   if (job.phase === 'done' && job.review?.decision === 'returned') return '已退回返工'
-  if (job.phase === 'listening' && job.wake?.quiet) return phases68.listening + ' · 已静默'
+  if (job.phase === 'listening' && job.wake?.quiet) return phaseLabels.listening + ' · 已静默'
   if (job.phase === 'queued' && job.wake) return job.wake.quiet ? '静默中 · 已收事件' : '等待唤醒'
-  return phases68[job.phase]
+  return phaseLabels[job.phase]
 }
 
 export type ReworkDraft = {
@@ -272,7 +272,7 @@ export type ReworkDraft = {
   includeDraft?: true
 }
 
-export function deliveryIssue(previous: Job68 | undefined, tasks: Job68[], version?: string) {
+export function deliveryIssue(previous: WorkJob | undefined, tasks: WorkJob[], version?: string) {
   if (!previous) return '原交稿单已清除或当前不可见，请取消返工。'
   if (version && version !== previous.deliveryVersion) return '原交稿版本已变更，请重新核对。'
   return (
@@ -285,7 +285,7 @@ export function deliveryIssue(previous: Job68 | undefined, tasks: Job68[], versi
 
 export function reworkIssue(
   draft: ReworkDraft,
-  previous: Job68 | undefined,
+  previous: WorkJob | undefined,
   source: string,
 ) {
   return (
@@ -335,18 +335,18 @@ export function acceptedOrder(command: Record<string, unknown>, receipt: Record<
   if (receipt?.accepted !== true || receipt.id !== command.id) throw Error('无法核对接单回执。')
 }
 
-export const canContinue = (root: Job68, tasks: Job68[]) => !continuationBlocker(root, tasks)
+export const canContinue = (root: WorkJob, tasks: WorkJob[]) => !continuationBlocker(root, tasks)
 
-export function continuationIssue(previous: Job68 | undefined, tasks: Job68[], source: string) {
+export function continuationIssue(previous: WorkJob | undefined, tasks: WorkJob[], source: string) {
   if (!previous) return '原工作单已清除或当前不可见，请取消续办。'
   return continuationBlocker(previous, tasks) || materialIssue(previous, source)
 }
-export const active68 = activeStaff
-export function person68(s: Company['staff'][number]) {
+export { activeStaff }
+export function orderPerson(s: Company['staff'][number]) {
   return { id: s.id, name: s.name, role: s.role, profile: profileOf(s) }
 }
-export function imported69(c: Company, sandbox = false) {
-  const eligible = new Map(active68(c).map((s) => [s.id, s]))
+export function importedGrants(c: Company, sandbox = false) {
+  const eligible = new Map(activeStaff(c).map((s) => [s.id, s]))
   const staff = [...eligible.keys()]
   const m14 = (c.m14?.installed ?? []).flatMap((g) => {
     const kind = g.item.type
@@ -403,7 +403,7 @@ export function imported69(c: Company, sandbox = false) {
   return [...m14, ...plugins.filter((g) => g.owners.length > 0), ...local]
 }
 // Only for in-memory comparison. Definition text never enters a DOM key.
-export function toolSelectionKey(tools: ReturnType<typeof imported69>) {
+export function toolSelectionKey(tools: ReturnType<typeof importedGrants>) {
   return JSON.stringify(tools.map(({ id, owners, item, automatic }) => [id, owners, item, automatic]))
 }
 
@@ -423,7 +423,7 @@ export function useToolRevision(company: string) {
   }, [company])
   return revision
 }
-export const marker68 = (company: string) => 'consors:harness:v1:' + company
+export const workMarker = (company: string) => 'consors:harness:v1:' + company
 async function hash(value: unknown) {
   const bytes = await crypto.subtle.digest(
     'SHA-256',
@@ -432,13 +432,13 @@ async function hash(value: unknown) {
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
 }
 // Only a current installation AND a current owner can supply a standing grant.
-export function automaticPairs(tools: ReturnType<typeof imported69>) {
+export function automaticPairs(tools: ReturnType<typeof importedGrants>) {
   return tools.flatMap(g => g.owners.filter(owner => g.automatic?.includes(owner))
     .map(owner => JSON.stringify([g.id, owner])))
 }
 
-export async function restrictWork(c: Company, permits = imported69(c, true), current = () => true) {
-  const people = active68(c).map(person68)
+export async function restrictWork(c: Company, permits = importedGrants(c, true), current = () => true) {
+  const people = activeStaff(c).map(orderPerson)
   const command = {
     op: 'restrict', receiptOnly: true,
     people: await Promise.all(people.map(async p => ({ id: p.id, hash: await hash(p) }))),
@@ -458,11 +458,11 @@ export function useHarnessRestrictions(c: Company, notify: (s: string) => void) 
   useEffect(() => {
     if (!hosted()) return
     const sync = async () => {
-      if (!localStorage.getItem(marker68(c.id))) return
-      const people = active68(c).map(person68)
-      let permits: ReturnType<typeof imported69> = []
+      if (!localStorage.getItem(workMarker(c.id))) return
+      const people = activeStaff(c).map(orderPerson)
+      let permits: ReturnType<typeof importedGrants> = []
       try {
-        permits = imported69(c, true)
+        permits = importedGrants(c, true)
       } catch {
         /* A damaged directory can no longer authorize calls. */
       }

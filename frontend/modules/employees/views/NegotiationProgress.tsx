@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { workPlan74, type Job68 } from '../hooks/harnessClient'
+import { workPlan, type WorkJob } from '../hooks/harnessClient'
 
 const labels = {
   done: '已作答',
@@ -12,10 +12,10 @@ export function NegotiationProgress({
   root,
   names,
 }: {
-  root: Job68
+  root: WorkJob
   names: (id: string) => string
 }) {
-  const { versions, current } = useMemo(() => workPlan74(root.history), [root.history])
+  const { versions, current } = useMemo(() => workPlan(root.history), [root.history])
   const latest = versions.at(-1)
   if (!latest || !current.size) return null
   const parts = Array.from(current.values())

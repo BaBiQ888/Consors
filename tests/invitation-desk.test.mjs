@@ -5,7 +5,7 @@ import { load } from './load.mjs'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
-const { timeline70 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+const { workTimeline } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 const { invitationThreads } = await load('frontend/modules/employees/hooks/invitations.ts')
 const names = { a: '小林', b: '小蒋', c: '小陆', d: '小丁', e: '小禾' }
 const team = Object.keys(names)
@@ -50,7 +50,7 @@ const reply = (version, part, peer, decision, text, outcome = 'help') => ({
   decision,
   outcome,
 })
-const snapshot = (tasks) => invitationThreads(tasks, timeline70(tasks))
+const snapshot = (tasks) => invitationThreads(tasks, workTimeline(tasks))
 
 async function desk(t, tasks) {
   const settings = config({}, true)
@@ -217,7 +217,7 @@ test('M82 权限变化后不显示回执正文、子单答复和下游的邀请'
   const grandchild = job('nested', 'b', accept(1, '受限问题', 'c'), 'sub')
   const group = [root, child, grandchild]
   assert.equal(snapshot(group).length, 1)
-  assert.doesNotMatch(JSON.stringify(timeline70(group)), /受限/)
+  assert.doesNotMatch(JSON.stringify(workTimeline(group)), /受限/)
   const { ui } = await desk(t, group)
   const verify = () => {
     assert.equal(ui.all('.hr-invites').length, 1)

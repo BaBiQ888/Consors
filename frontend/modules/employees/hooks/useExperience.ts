@@ -1,7 +1,7 @@
 import { isExperienceText, deliveredSource } from '../../../../shared/contracts/experience'
 import { useEffect, useRef, useState } from 'react'
 import { callHarness } from '../../platform/application/workspace'
-import type { Job68, Session68 } from './harnessClient'
+import type { WorkJob, SessionView } from './harnessClient'
 
 export type ExperienceGrant = { owner: string; session: string; id: string }
 type Method = { source: string; text: string; kind: 'manual' | 'proposal' }
@@ -15,7 +15,7 @@ export function validMethod(text: unknown): text is string {
   return isExperienceText(text)
 }
 
-export function proposals(task: Job68) {
+export function proposals(task: WorkJob) {
   if (task.engine !== 'model') return []
   return task.history.flatMap((e) => {
     if (
@@ -30,14 +30,14 @@ export function proposals(task: Job68) {
   })
 }
 
-export function completedSources(tasks: Job68[], { owner, id }: Session68) {
+export function completedSources(tasks: WorkJob[], { owner, id }: SessionView) {
   const jobs = new Map(tasks.map((t) => [t.id, t]))
   return tasks.filter((t) => deliveredSource(jobs, t, owner, id)).reverse()
 }
 
 // Key both consumers by company, employee and session. No request on mount
 // or on board refresh, and no method text in company state or the order.
-export function useExperience(company: string, { owner, id }: Session68) {
+export function useExperience(company: string, { owner, id }: SessionView) {
   const [entries, setEntries] = useState<Entry[]>()
   const [forgotten, setForgotten] = useState<string[]>([])
   const [error, warn] = useState('')

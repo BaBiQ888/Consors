@@ -1,5 +1,5 @@
 import { decisionLabels, type Invitation, type invitationThreads } from '../hooks/invitations'
-import { phases68 } from '../hooks/harnessClient'
+import { phaseLabels } from '../hooks/harnessClient'
 
 type Thread = ReturnType<typeof invitationThreads>[number]
 
@@ -16,10 +16,10 @@ function status({ reply, received, resolution }: Invitation, stopped: boolean) {
     if (reply.decision && reply.decision !== 'accept') return decisionLabels[reply.decision]
     return reply.decision === 'accept' ? '已接受，需帮助' : '需要帮助'
   }
-  if (received?.phase === 'uncertain') return phases68.uncertain
-  if (stopped || received?.phase === 'stopped') return phases68.stopped
+  if (received?.phase === 'uncertain') return phaseLabels.uncertain
+  if (stopped || received?.phase === 'stopped') return phaseLabels.stopped
   if (received?.phase === 'done' || received?.phase === 'help') return '等待核对回信'
-  if (received?.accepted) return '已接受 · ' + phases68[received.phase]
+  if (received?.accepted) return '已接受 · ' + phaseLabels[received.phase]
   return '等待回应'
 }
 

@@ -5,7 +5,7 @@ import { load } from './load.mjs'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
-const { timeline70 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+const { workTimeline } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 const { invitationThreads } = await load('frontend/modules/employees/hooks/invitations.ts')
 const team = ['lead', 'mei', 'xin']
 const job = (history) => ({
@@ -20,7 +20,7 @@ const reply = { ...sent, type: 'reply', decision: 'object', outcome: 'help', tex
 const resolution = { ...sent, type: 'resolution', name: 'resolve_objection', decision: 'adopt', text: '依据新版通知' }
 const thread = (events) => {
   const tasks = [job(events)]
-  return invitationThreads(tasks, timeline70(tasks))[0]
+  return invitationThreads(tasks, workTimeline(tasks))[0]
 }
 
 test('M89 当前取舍按发起人、分项、批次和提出人绑定，错误版本、重复与未转交不可采纳', () => {

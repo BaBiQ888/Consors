@@ -14,7 +14,7 @@ import type { Company, Staff } from '../../../../shared/domain/office/model'
 import { abilities, access, chatSwitch, profileOf, defaults, type Profile } from '../../../../shared/domain/employees/agent'
 import { autonomousSwitch } from '../../../../shared/contracts/work-order'
 import { gateway } from '../application/pi'
-import { imported69, useToolRevision } from '../hooks/harnessClient'
+import { importedGrants, useToolRevision } from '../hooks/harnessClient'
 import { personality, personalities } from '../../../../shared/domain/office/people'
 import Avatar from '../../office/views/Avatar'
 
@@ -72,7 +72,7 @@ export function AgentSettings({
   const revision = useToolRevision(c.id)
   const extensions = useMemo(() => {
     try {
-      return imported69(c).filter((g) => g.owners.includes(staff.id))
+      return importedGrants(c).filter((g) => g.owners.includes(staff.id))
     } catch {
       return undefined
     }

@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import type { Company } from '../../../../shared/domain/office/model'
 import { hosted } from '../../platform/application/duty'
-import { active68 } from '../hooks/harnessClient'
+import { activeStaff } from '../hooks/harnessClient'
 import { WorkTransferContext, type WorkTransferDraft } from '../hooks/workTransfer'
 
 type Props = {
@@ -25,7 +25,7 @@ export function WorkTransfer({ c, owner, origin, goal, material, label, blocked 
   const [expanded, show] = useState(false)
   if (!open || !hosted() || !validWorkOrigin(origin) || !id.test(c.id) || !id.test(owner))
     return null
-  const person = active68(c).find((s) => s.id === owner)
+  const person = activeStaff(c).find((s) => s.id === owner)
   if (!person) return null
   const issue =
     blocked ||

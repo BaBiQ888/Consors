@@ -2,7 +2,7 @@ import { uid } from '../../../../shared/domain/office/model'
 import { goalProjectVersion, manageGoalProject, startGoalProject } from '../../../../shared/domain/collaboration/project'
 import { convene, decide } from '../../../../shared/domain/collaboration/meetings'
 import { repetition } from '../../../../shared/domain/employees/operations'
-import { marker68 } from '../hooks/harnessClient'
+import { workMarker } from '../hooks/harnessClient'
 import { checkGoalProject } from '../hooks/entryClient'
 import { byName, field, type Args, type CompanyDraft } from './companyTools'
 import { dutyAction, type RequestDuty } from './companyFinance'
@@ -115,7 +115,7 @@ export async function scheduleTool(d: CompanyDraft, args: Args, signal: AbortSig
   return { ...action, execute: async active => {
     if (JSON.stringify(d.company.staff.find(p => p.id === owner.id)) !== person)
       throw Error('计划参与人已变化。')
-    localStorage.setItem(marker68(c.id), '1')
+    localStorage.setItem(workMarker(c.id), '1')
     return action.execute!(active)
   } }
 }

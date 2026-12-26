@@ -1,21 +1,21 @@
-import type { Event68, Job68, timeline70 } from './harnessClient'
+import type { WorkEvent, WorkJob, workTimeline } from './harnessClient'
 
 type State =
   | 'approval' | 'invalid' | 'running' | 'returned' | 'failed' | 'rejected'
   | 'stopped' | 'uncertain' | 'resolved' | 'unconfirmed'
 
-type Request = Pick<Event68, 'at'> & {
+type Request = Pick<WorkEvent, 'at'> & {
   key: string
   call: string
   owner: string
   name: string
-  audit: NonNullable<Event68['audit']>
+  audit: NonNullable<WorkEvent['audit']>
   state: State
 }
 
 // Only join visible events. A parent and several recipients can share the same
 // call id. The full task is used only to identify an outstanding approval.
-export function toolActivity(group: Job68[], rows: ReturnType<typeof timeline70>) {
+export function toolActivity(group: WorkJob[], rows: ReturnType<typeof workTimeline>) {
   const jobs = new Map(group.map((job) => [job.id, job]))
   const requests = new Map<string, Request>()
   let incomplete = false

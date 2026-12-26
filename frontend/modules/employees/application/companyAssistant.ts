@@ -12,7 +12,7 @@ import type { RequestDuty } from './companyFinance'
 import type { ModelCall } from '../../platform/application/workspace'
 import { identity } from '../../platform/application/duty'
 import { currentModel, gateway } from './pi'
-import { imported69, marker68, restrictWork } from '../hooks/harnessClient'
+import { importedGrants, workMarker, restrictWork } from '../hooks/harnessClient'
 import { autonomousTurnLimit } from './executionPolicy'
 
 type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -229,7 +229,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
           if (tools.length && !work.explicitOnly) preview.push(person.name + ' 持续选用 · ' + tools.join('、'))
         }
         if (work.explicitOnly) preview.push('本单不自动带入持续选用的扩展。')
-        const allowed = imported69(draft.company)
+        const allowed = importedGrants(draft.company)
         for (const item of work.extensions ?? []) {
           const s = draft.company.staff.find(p => p.id === item.owner)
           if (!s || !allowed.some(g => g.id === item.id && g.owners.includes(item.owner)))
@@ -386,7 +386,7 @@ export function managementPorts(read: () => Company, write: ManagementPorts['wri
     read, write, current, decide, models: model.models, storage: localStorage,
     routes: model.routes, defaultModel: model.model,
     sync: async c => {
-      if (localStorage.getItem(marker68(company))) await restrictWork(c)
+      if (localStorage.getItem(workMarker(company))) await restrictWork(c)
     },
     dispatch: (c, work, signal) => {
       const basis = managementRevision(c)

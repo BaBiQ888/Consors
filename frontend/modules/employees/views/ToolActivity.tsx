@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Job68, timeline70 } from '../hooks/harnessClient'
+import type { WorkJob, workTimeline } from '../hooks/harnessClient'
 import { toolActivity } from '../hooks/toolActivity'
 
 const states = {
@@ -38,8 +38,8 @@ export function ToolActivity({
   toolName,
   stamp,
 }: {
-  group: Job68[]
-  rows: ReturnType<typeof timeline70>
+  group: WorkJob[]
+  rows: ReturnType<typeof workTimeline>
   names: (id: string) => string
   toolName: (name: string) => string
   stamp: (at: number) => string

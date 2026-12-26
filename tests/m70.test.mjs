@@ -405,7 +405,7 @@ test('M70 · 两份工作单使用同三名员工连续委派、讨论、查证�
 })
 
 test('M70 · 同毫秒多级协作按各自的调用关联还原先后，不修改原始记录', async () => {
-  const { timeline70 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+  const { workTimeline } = await load('frontend/modules/employees/hooks/harnessClient.ts')
   const s = company()
   const [parent] = s.tasks
   sendMessage(s, parent, request('b', 'shared'), stamp)
@@ -417,7 +417,7 @@ test('M70 · 同毫秒多级协作按各自的调用关联还原先后，不修�
   finish(child, '多级复核完成')
   deliverReply(s, child, stamp)
   const snapshot = structuredClone(s)
-  const messages = timeline70([...s.tasks].reverse())
+  const messages = workTimeline([...s.tasks].reverse())
     .filter((e) => e.call === 'shared')
     .map((e) => [e.owner, e.type])
   assert.deepEqual(messages, [

@@ -6,7 +6,7 @@ import { invalidateWork, listenForWork } from '../hooks/useWorkStatus'
 import { EntryConsent } from './EntryConsent'
 import { EntryActions } from './EntryActions'
 import { EntryFeedback } from './EntryFeedback'
-import { phases68, workLabel } from '../hooks/harnessClient'
+import { phaseLabels, workLabel } from '../hooks/harnessClient'
 import { wakeElapsed } from './WakeControl'
 import {
   EntryContext,
@@ -291,7 +291,7 @@ function EntryBody(props: Props & { scope: string }) {
               {attention && (
                 <p>
                   {c.staff.find((p) => p.id === attention.owner)?.name || attention.owner} ·{' '}
-                  {phases68[attention.phase]}
+                  {phaseLabels[attention.phase]}
                 </p>
               )}
               {wake && (

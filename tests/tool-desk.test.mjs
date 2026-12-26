@@ -6,7 +6,7 @@ import { load } from './load.mjs'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 
-const { timeline70 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+const { workTimeline } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 const { toolActivity } = await load('frontend/modules/employees/hooks/toolActivity.ts')
 const { key55, example55 } = await load('frontend/modules/tools/application/plugins.ts')
 const people = [
@@ -40,7 +40,7 @@ const success = (call, info = {}) => record('tool', call, {
   args: { text: '原始工具参数' },
   audit: { ...external, code: 'OK', bytes: 12, truncated: false, ...info },
 })
-const activity = (group) => toolActivity(group, timeline70(group))
+const activity = (group) => toolActivity(group, workTimeline(group))
 
 test('M83 工具用量只计可见请求，按任务和调用号去重，旧记录不补造数据', () => {
   const old = record('tool', 'old')

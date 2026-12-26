@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { load } from './load.mjs'
 import { wait } from './browser-fixture.mjs'
 
-const { person68 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+const { orderPerson } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 
 export async function editOrder(ui, label, text) {
   const input = ui.d.querySelector('.hr-panel [aria-label="' + label + '"]')
@@ -15,7 +15,7 @@ export async function editOrder(ui, label, text) {
 // Earlier workspaces can still contain local deliveries. Seed them through
 // the real in-memory service without adding a rehearsal control to the UI.
 export async function historicalOrder(harness, client, workspace, kind = 'pair') {
-  const employees = workspace.staff.slice(0, kind === 'pair' ? 2 : 3).map(person68)
+  const employees = workspace.staff.slice(0, kind === 'pair' ? 2 : 3).map(orderPerson)
   const scope = { client, company: workspace.id }
   const order = {
     ...scope,

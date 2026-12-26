@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
-import { workLabel, type Board68, type Job68 } from '../hooks/harnessClient'
+import { workLabel, type WorkBoard, type WorkJob } from '../hooks/harnessClient'
 
 const causes = { evidence: '补充证据', reply: '同事回信', approval: '已审批工具的结果' }
 export const wakeElapsed = (ms: number) => ms < 1000 ? ms + ' 毫秒' : (ms / 1000).toFixed(1) + ' 秒'
 
-export function WakeStats({ board }: { board: Board68 }) {
+export function WakeStats({ board }: { board: WorkBoard }) {
   const stats = board.wakeStats
   if (!stats) return null
   const hasWake = board.tasks.some((job) => job.lastWake)
@@ -27,7 +27,7 @@ export function WakeControl({
   busy,
   send,
 }: {
-  job: Job68
+  job: WorkJob
   name: string
   stamp: (at: number) => string
   busy: boolean

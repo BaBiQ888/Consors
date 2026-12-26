@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
-import type { Job68 } from '../hooks/harnessClient'
+import type { WorkJob } from '../hooks/harnessClient'
 
-export function Intervention({ job, busy, send }: { job: Pick<Job68, 'id' | 'pending' | 'phase'>; busy: boolean; send: (cmd: Record<string, unknown>) => void }) {
+export function Intervention({ job, busy, send }: { job: Pick<WorkJob, 'id' | 'pending' | 'phase'>; busy: boolean; send: (cmd: Record<string, unknown>) => void }) {
   const [ok, agree] = useState(false)
   const p = job.pending
   // Never reuse an operator tick after the destination or parameters change,

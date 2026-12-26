@@ -7,7 +7,7 @@ import { topicSource } from '../../collaboration/application/entryNotes'
 import { callHarness } from '../../platform/application/workspace'
 import { remaining } from '../../platform/application/duty'
 import { pluginSelectionIssue } from '../../tools/application/plugins'
-import { acceptedOrder, automaticPairs, imported69, marker68, phases68, type Job68, type Session68 } from '../hooks/harnessClient'
+import { acceptedOrder, automaticPairs, importedGrants, workMarker, phaseLabels, type WorkJob, type SessionView } from '../hooks/harnessClient'
 import { orderInputIssue } from '../../../../shared/contracts/work-order'
 import { clearPending, entryRoster, pendingId, rememberPending, type EntryOrder } from '../hooks/entryConsent'
 import { entryDigest, readEntry, updateEntry } from '../hooks/entryClient'
@@ -23,7 +23,7 @@ export type Prepared = {
   execute?: (signal: AbortSignal) => Promise<string>
   verify?: (signal: AbortSignal) => Promise<void>
 }
-export type Order = Pick<Job68, 'id' | 'owner' | 'phase' | 'origin' | 'team' | 'updated' | 'continuedBy' | 'reworkOf'> &
+export type Order = Pick<WorkJob, 'id' | 'owner' | 'phase' | 'origin' | 'team' | 'updated' | 'continuedBy' | 'reworkOf'> &
   { review?: 'accepted' | 'returned' }
 
 export function findProject(c: Company, title?: string): GoalProject {
@@ -42,7 +42,7 @@ export async function companyOrders(c: Company, signal: AbortSignal) {
   const response = await callHarness(c.id, { op: 'companyOrders' }, signal)
   const rows: Order[] = response?.orders
   if (response?.version !== 1 || !Array.isArray(rows) || rows.length > 32 ||
-      !rows.every(row => row && /^[a-zA-Z0-9_-]{1,64}$/.test(row.id) && Object.hasOwn(phases68, row.phase) &&
+      !rows.every(row => row && /^[a-zA-Z0-9_-]{1,64}$/.test(row.id) && Object.hasOwn(phaseLabels, row.phase) &&
         Array.isArray(row.team) && row.team.includes(row.owner) && (!row.origin || validWorkOrigin(row.origin))))
     throw Error('工作清单未确认，请刷新本机服务。')
   return rows
@@ -52,7 +52,7 @@ export function orderSummary(c: Company, orders: Order[], args: Args) {
   const person = args.name ? byName(c, field(args, 'name')) : undefined
   return orders.filter(item => (!project || item.origin?.id === project.id) && (!person || item.team.includes(person.id)))
     .map(row => ({
-      id: row.id, updated: row.updated, owner: c.staff.find(s => s.id === row.owner)?.name, state: phases68[row.phase],
+      id: row.id, updated: row.updated, owner: c.staff.find(s => s.id === row.owner)?.name, state: phaseLabels[row.phase],
       project: c.goalProjects?.find(p => p.id === row.origin?.id)?.title,
       meeting: c.m16?.meetings.find(m => m.id === row.origin?.id)?.title,
       kind: row.origin?.kind, review: row.review, continuedBy: row.continuedBy, reworkOf: row.reworkOf,
@@ -130,7 +130,7 @@ export async function intervene(c: Company, args: Args, signal: AbortSignal): Pr
   if (!attention || attention.phase !== (resolving ? 'uncertain' : 'approval') || args.evidence)
     throw Error('请核对当前等待项。未知结果不得重新批准。')
   const receipt = await callHarness(c.id, { op: 'entryPending', id, origin }, signal)
-  const pending: Job68['pending'] = receipt?.pending
+  const pending: WorkJob['pending'] = receipt?.pending
   if (!pending?.id || !pending.name || !pending.args || receipt.root !== id ||
       receipt.id !== attention.id || receipt.owner !== attention.owner || receipt.phase !== attention.phase ||
       (!resolving && args.action === 'allow' && (pending.error || !pending.destination)))
@@ -183,7 +183,7 @@ export async function followWork(d: CompanyDraft, args: Args, signal: AbortSigna
 
 async function sessionsFor(c: Company, ids: string[], signal: AbortSignal) {
   const answer = await callHarness(c.id, { op: 'sessions', owners: ids }, signal)
-  const sessions: Session68[] = answer?.sessions
+  const sessions: SessionView[] = answer?.sessions
   if (!Array.isArray(sessions) || new Set(sessions.map(s => s.owner)).size !== sessions.length ||
       sessions.some(s => !ids.includes(s.owner) || (s.preference !== undefined &&
         (typeof s.preference !== 'string' || s.preference.length > 400))))
@@ -211,7 +211,7 @@ export async function orderFor(c: Company, work: Assignment, signal: AbortSignal
   const { origin, scope, source } = await workSource(c, work)
   const sessions = await sessionsFor(c, ids, signal)
   if (sandbox.length) await checkSandbox(c.id, sandbox, signal)
-  const available = scheduled ? [] : imported69(c)
+  const available = scheduled ? [] : importedGrants(c)
   const permissions = work.explicitOnly ? [] : automaticPairs(available)
   for (const { id, owner } of work.extensions ?? []) {
     if (!ids.includes(owner) || !available.some(g => g.id === id && g.owners.includes(owner)))
@@ -247,7 +247,7 @@ export async function dispatchCompanyWork(c: Company, work: Assignment, signal: 
     : { op: 'continue', continuedFrom: follow.id }
   signal.throwIfAborted()
   if (!current() || (work.expires && work.expires <= Date.now())) throw Error('派工授权已变化或过期。')
-  localStorage.setItem(marker68(c.id), '1')
+  localStorage.setItem(workMarker(c.id), '1')
   rememberPending(scope, order.id)
   const command = { ...order, ...action }
   acceptedOrder(command, await callHarness(c.id, command, signal))

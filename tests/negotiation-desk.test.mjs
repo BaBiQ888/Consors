@@ -154,7 +154,7 @@ const initial = [
   event('sent', 2, '接待', 'c', '查接待安排'),
 ]
 test('M74 同毫秒逆序、改派和重复回信按当前版本、调用、分项和员工匹配', async () => {
-  const { workPlan74 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+  const { workPlan } = await load('frontend/modules/employees/hooks/harnessClient.ts')
   const history = [
     ...initial,
     event('reply', 1, '场地', 'c', '旧回复', 'done'),
@@ -164,7 +164,7 @@ test('M74 同毫秒逆序、改派和重复回信按当前版本、调用、分�
     event('reply', 2, '接待', 'c', '重复', 'done'),
   ]
   const original = structuredClone(history)
-  const { versions, current } = workPlan74(history)
+  const { versions, current } = workPlan(history)
   assert.equal(versions.length, 2)
   assert.equal(current.size, 3)
   assert.equal(current.get('日期').answer.text, '周六')

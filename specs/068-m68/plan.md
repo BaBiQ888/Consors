@@ -26,7 +26,7 @@
 
 ## 数据与接口
 
-前端 [harnessClient.ts](../../frontend/modules/employees/hooks/harnessClient.ts) 定义 `Session68`、`Job68` 和 `Board68`。运行时提供 `kick`、`confirm`、`stop`、`close`。根任务及子任务共用轮次上限，每个异步操作持有独立调用编号。
+前端 [harnessClient.ts](../../frontend/modules/employees/hooks/harnessClient.ts) 定义 `SessionView`、`WorkJob` 和 `WorkBoard`。运行时提供 `kick`、`confirm`、`stop`、`close`。根任务及子任务共用轮次上限，每个异步操作持有独立调用编号。
 
 实现分层见[navigation.ts](../../frontend/app/workbench/navigation.ts)、[turns.ts](../../backend/src/modules/employees/domain/turns.ts)、[orders.ts](../../backend/src/modules/employees/domain/orders.ts)、[commands.ts](../../backend/src/modules/employees/application/commands.ts)、[calls.ts](../../backend/src/modules/employees/application/calls.ts)。
 

@@ -8,7 +8,7 @@ import { autonomousTurnLimit } from '../application/executionPolicy'
 import { currentModel, gateway, type ModelInfo } from '../application/pi'
 import { hosted, remaining } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
-import { acceptedOrder, automaticPairs, marker68, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
+import { acceptedOrder, automaticPairs, workMarker, toolSelectionKey, useToolRevision } from '../hooks/harnessClient'
 import { orderInputIssue, unsafeText } from '../../../../shared/contracts/work-order'
 import { useMemoryIndex } from '../hooks/useMemoryIndex'
 import type { ExperienceGrant } from '../hooks/useExperience'
@@ -225,7 +225,7 @@ function Consent(props: Props & { scope: string }) {
         JSON.stringify([current, schedule?.summary, action]) !== consent.signature
       )
         throw Error('员工、模型或工具已变化，请重新核对。')
-      localStorage.setItem(marker68(c.id), '1')
+      localStorage.setItem(workMarker(c.id), '1')
       if (schedule) {
         await schedule.submit(order)
       } else {

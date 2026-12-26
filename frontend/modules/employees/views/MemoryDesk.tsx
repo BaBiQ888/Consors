@@ -10,14 +10,14 @@ import {
 } from '../../../../shared/contracts/memory'
 import { MemoryLayers, memoryLabels } from './MemoryLayers'
 import { proposals } from '../hooks/useExperience'
-import type { Job68 } from '../hooks/harnessClient'
+import type { WorkJob } from '../hooks/harnessClient'
 import { type MemoryChange, type MemoryEntry, useMemoryDesk } from '../hooks/useMemoryDesk'
 
 type Props = {
   company: string
   owner: string
   session: string
-  tasks: Job68[]
+  tasks: WorkJob[]
   busy: boolean
   canWrite?: () => boolean
   onChanged: () => void
@@ -34,7 +34,7 @@ type Draft = {
 const effects =
   '变更会停止依赖旧目录授权的整张工作单，包括同事的分项。已发送的请求和历史输出无法撤回。'
 
-function draftIssue(draft: Draft, entries: MemoryEntry[] | undefined, stale: boolean, source?: Job68) {
+function draftIssue(draft: Draft, entries: MemoryEntry[] | undefined, stale: boolean, source?: WorkJob) {
   if (stale) return '目录已变化。请对照下方最新记录，保留需要的文字，取消草稿后重新填写。'
   if (draft.source && !source) return '原交付已清除或不可见，请取消草稿后重新选择。'
   if (!isMemoryTitle(draft.title) || !isMemoryText(draft.text))

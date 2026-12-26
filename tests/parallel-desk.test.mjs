@@ -142,7 +142,7 @@ const event = (type, peer, text, call = 'shared', outcome) => ({
   outcome,
 })
 test('M73 同毫秒嵌套组、同人多次复核和逆序回信都按发件单、调用和同事配对', async () => {
-  const { timeline70, reviewGroups73 } = await load(
+  const { workTimeline, reviewGroups } = await load(
     'frontend/modules/employees/hooks/harnessClient.ts',
   )
   const root = {
@@ -180,7 +180,7 @@ test('M73 同毫秒嵌套组、同人多次复核和逆序回信都按发件单�
     child('d1', 'd', 'b1', 'b', '问丁'),
   ]
   const original = structuredClone(group)
-  const timeline = timeline70(group)
+  const timeline = workTimeline(group)
   assert.deepEqual(
     timeline.map((r) => r.text),
     [
@@ -201,7 +201,7 @@ test('M73 同毫秒嵌套组、同人多次复核和逆序回信都按发件单�
       '乙再次回复',
     ],
   )
-  const groups = reviewGroups73(timeline)
+  const groups = reviewGroups(timeline)
   assert.equal(new Set(groups.map((g) => g.key)).size, 3)
   assert.deepEqual(
     groups.map((g) => g.requests.map((r) => r.answer?.text)),

@@ -2,7 +2,7 @@ import { createContext } from 'react'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
-import { phases68 } from './harnessClient'
+import { phaseLabels } from './harnessClient'
 
 export const supportsEntries = supportsEntryWork
 export const EntryContext = createContext<{
@@ -48,7 +48,7 @@ export type EntryItem = EntryResult & {
   dissent?: DissentCounts
   wake?: Wake
   lastWake?: LastWake
-  phase: keyof typeof phases68
+  phase: keyof typeof phaseLabels
   next: string
   used: number
   limit: number
@@ -134,7 +134,7 @@ function project(item: EntryItem, source: WorkOrigin, expected?: string): EntryI
     origin.id !== source.id ||
     origin.topic !== source.topic ||
     typeof phase !== 'string' ||
-    !Object.hasOwn(phases68, phase) ||
+    !Object.hasOwn(phaseLabels, phase) ||
     typeof open !== 'boolean' ||
     ![created, updated, used, limit, usage?.input, usage?.output, usage?.unknown].every(count) ||
     limit > 24 ||

@@ -5,11 +5,11 @@ import { load } from './load.mjs'
 import { restrictedRoots } from '../backend/dist/modules/employees/domain/orders.js'
 import { hash } from '../backend/dist/modules/employees/domain/turns.js'
 const { backup, restore, makeCompany } = await load('shared/domain/office/model.ts')
-const { imported69, automaticPairs, person68 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
+const { importedGrants, automaticPairs, orderPerson } = await load('frontend/modules/employees/hooks/harnessClient.ts')
 const { entryRoster } = await load('frontend/modules/employees/hooks/entryConsent.ts')
 const { open55, example55, pluginMarket } = await load('frontend/modules/tools/application/plugins.ts')
 const { planCompanyRequest } = await load('frontend/modules/employees/application/companyAssistant.ts')
-const pairs = c => automaticPairs(imported69(c))
+const pairs = c => automaticPairs(importedGrants(c))
 function order(c, scheduled = false) {
   return entryRoster(c, undefined, c.staff.map(s => s.id), pairs(c), scheduled)
 }
@@ -33,11 +33,11 @@ test('M104 按部门和岗位批量选用，去重，隔离新旧单、周期、
   const snapshot = read()
   assert.throws(() => set({ names: ['甲', '不在岗'] }, ['local:mask'], 'disable'))
   assert.equal(snapshot, read())
-  const state = { employees: read().staff.map(person68),
+  const state = { employees: read().staff.map(orderPerson),
     tasks: [{ id: 'old', phase: 'queued', team: [a.id,b.id], grants: original.grants }] }
   const restrict = () => restrictedRoots(state, {
-    people: read().staff.map(p => ({ id: p.id, hash: hash(person68(p)) })),
-    permits: imported69(read()).map(g => ({ id: g.id, hash: hash(g.item), owners: g.owners })),
+    people: read().staff.map(p => ({ id: p.id, hash: hash(orderPerson(p)) })),
+    permits: importedGrants(read()).map(g => ({ id: g.id, hash: hash(g.item), owners: g.owners })),
   })
   set({ names: ['丙'] }, ['local:table'])
   assert.equal(original.grants.length, 1)
@@ -64,7 +64,7 @@ test('M104 插件持续授权保留在当前公司，停用与复职不重新取
   tool('employee_status', { name: '甲', action: 'suspend' })
   tool('employee_status', { name: '甲', action: 'resume' })
   assert.equal(read().staff[0].id, before)
-  assert.equal(imported69(read()).length, 0)
+  assert.equal(importedGrants(read()).length, 0)
   set({ names: ['甲'] }, ['plugin:' + id])
   assert.equal(order(read()).grants.length, 1)
 })

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { hosted } from '../../platform/application/duty'
 import { callHarness } from '../../platform/application/workspace'
-import type { Session68 } from '../hooks/harnessClient'
+import type { SessionView } from '../hooks/harnessClient'
 import { WorkStatus } from './WorkStatus'
 
 const origins = {
@@ -19,7 +19,7 @@ const origins = {
   harness: '自主派工',
 }
 
-export function SessionSummary({ session }: { session?: Session68 }) {
+export function SessionSummary({ session }: { session?: SessionView }) {
   if (!session) return <span>首次接单时创建会话。</span>
   const kind = session.lastKind
   return (
@@ -61,7 +61,7 @@ function StatusPicker({ c, people }: { c: Company; people: Person[] }) {
   )
 }
 
-function Summaries({ people, rows }: { people: Person[]; rows?: Session68[] }) {
+function Summaries({ people, rows }: { people: Person[]; rows?: SessionView[] }) {
   return (
     <div className="hr-session-list">
       {people.map((person) => (
@@ -78,7 +78,7 @@ function RemoteSummary({ company, people }: { company: string; people: Person[] 
   // The parent keys this request by company and ordered employee IDs. A render
   // caused by editing the form must not restart the same request.
   const [owners] = useState(() => people.map((p) => p.id))
-  const [result, setResult] = useState<Session68[] | 'error'>()
+  const [result, setResult] = useState<SessionView[] | 'error'>()
   useEffect(() => {
     const ctrl = new AbortController()
     const timer = window.setTimeout(() => {
@@ -86,7 +86,7 @@ function RemoteSummary({ company, people }: { company: string; people: Person[] 
       setResult('error')
     }, 10000)
     callHarness(company, { op: 'sessions', owners }, ctrl.signal)
-      .then(({ sessions }: { sessions: Session68[] }) => {
+      .then(({ sessions }: { sessions: SessionView[] }) => {
         if (!ctrl.signal.aborted) setResult(sessions.filter((s) => owners.includes(s.owner)))
       })
       .catch(() => {

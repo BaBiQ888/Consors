@@ -7,7 +7,7 @@ import {
   type ScheduleCommand,
 } from '../../../../shared/domain/employees/operations'
 import type { ModuleProps } from '../../platform/application/workspace'
-import { active68 } from '../hooks/harnessClient'
+import { activeStaff } from '../hooks/harnessClient'
 import { orderLimits } from '../../../../shared/contracts/work-order'
 import { supportsEntries } from '../hooks/entryClient'
 import { EntryConsent, type EntryOrder } from './EntryConsent'
@@ -22,7 +22,7 @@ function NewSchedule({
   close,
   busy,
 }: Pick<Props, 'c'> & { send: Send; close: () => void; busy: boolean }) {
-  const people = active68(c)
+  const people = activeStaff(c)
   const [id] = useState(uid)
   const [review, check] = useState(false)
   const [owner, assign] = useState(people[0]?.id ?? '')
@@ -181,7 +181,7 @@ function Plan({
   send,
 }: Pick<Props, 'c' | 'mutate'> & { plan: AutonomousSchedule; busy: boolean; send: Send }) {
   const [confirm, ask] = useState<'preview' | 'revoke'>()
-  const employee = active68(c).find((s) => s.id === plan.owner)
+  const employee = activeStaff(c).find((s) => s.id === plan.owner)
   const paused = plan.next === null
   const expired = plan.expires <= Date.now()
   const available = !!employee && !plan.locked && !expired && plan.remaining > 0

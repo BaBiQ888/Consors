@@ -152,12 +152,12 @@ test('M83 插件中心依据在职员工设置名单，工作单按人可见，�
       contents: `
         import {createRoot} from 'react-dom/client'
         import Panel from './frontend/modules/tools/views/PluginsPanel'
-        import {imported69} from './frontend/modules/employees/hooks/harnessClient'
+        import {importedGrants} from './frontend/modules/employees/hooks/harnessClient'
         const root = createRoot(document.querySelector('main'))
         const c = {id:'studio', staff:[
           {id:'lin', name:'林', role:'编辑'}, {id:'qiao', name:'乔', role:'复核'},
           {id:'away', name:'张', role:'运营'}], m17:{suspended:['away']}}
-        window.allowed = () => imported69(c).flatMap(g => g.owners)
+        window.allowed = () => importedGrants(c).flatMap(g => g.owners)
         window.end = () => root.unmount()
         root.render(<Panel c={c} canWrite={()=>!window.readOnly} />)
       `,

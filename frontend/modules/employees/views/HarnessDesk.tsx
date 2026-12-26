@@ -40,32 +40,32 @@ import { pluginSelectionIssue } from '../../tools/application/plugins'
 import { remaining } from '../../platform/application/duty'
 import { callHarness, type ModuleProps } from '../../platform/application/workspace'
 import {
-  active68,
+  activeStaff,
   continuationIssue,
   deliveryIssue,
-  finished68,
-  imported69,
-  marker68,
-  person68,
+  workEnded,
+  importedGrants,
+  workMarker,
+  orderPerson,
   receiptFor,
   reworkIssue,
   workAttention,
   workLabel,
-  timeline70,
+  workTimeline,
   automaticPairs,
   toolSelectionKey,
   useToolRevision,
-  reviewGroups73,
-  type Board68,
-  type Job68,
+  reviewGroups,
+  type WorkBoard,
+  type WorkJob,
   type ReworkDraft,
-  type Session68,
+  type SessionView,
 } from '../hooks/harnessClient'
 import { orderInputIssue, orderLimits } from '../../../../shared/contracts/work-order'
 
 const tabs = ['员工会话', '工具授权', '同事协作', '自主派工', '员工后台']
 const teamLimit = 8
-const empty: Board68 = { employees: [], sessions: [], tasks: [] }
+const empty: WorkBoard = { employees: [], sessions: [], tasks: [] }
 const stamp = (at: number) =>
   new Date(at).toLocaleString('zh-CN', {
     month: '2-digit',
@@ -78,7 +78,7 @@ const stamp = (at: number) =>
 const toggle = (xs: string[], v: string) =>
   xs.includes(v) ? xs.filter((x) => x !== v) : xs.concat(v)
 type Action = (data: Record<string, unknown>, next?: () => void) => void
-function saveText(job: Job68) {
+function saveText(job: WorkJob) {
   const url = URL.createObjectURL(new Blob([job.result], { type: 'text/markdown;charset=utf-8' }))
   const a = document.createElement('a')
   a.href = url
@@ -103,10 +103,10 @@ function Memory({
   change,
 }: {
   company: string
-  tasks: Job68[]
+  tasks: WorkJob[]
   onChanged: () => void
   canWrite?: () => boolean
-  session: Session68
+  session: SessionView
   send: Action
   connected: boolean
   busy: boolean
@@ -253,7 +253,7 @@ function ReviewProgress({
   names,
   stopped,
 }: {
-  groups: ReturnType<typeof reviewGroups73>
+  groups: ReturnType<typeof reviewGroups>
   names: (id: string) => string
   stopped: boolean
 }) {
@@ -305,9 +305,9 @@ function History({
   children,
 }: {
   company: string
-  root: Job68
-  state: Job68
-  group: Job68[]
+  root: WorkJob
+  state: WorkJob
+  group: WorkJob[]
   names: (id: string) => string
   busy: boolean
   send: Action
@@ -328,7 +328,7 @@ function History({
     changeSaving(true)
     warnFile('')
     try {
-      const fresh: Board68 = await callHarness(company, { op: 'read' }, controller.signal)
+      const fresh: WorkBoard = await callHarness(company, { op: 'read' }, controller.signal)
       controller.signal.throwIfAborted()
       const job = fresh.tasks.find(row => row.id === root.id && row.root === root.id)
       if (!job || job.phase !== 'done' || job.updated !== root.updated ||
@@ -342,17 +342,17 @@ function History({
       changeSaving(false)
     }
   }
-  const rows = useMemo(() => timeline70(group), [group])
+  const rows = useMemo(() => workTimeline(group), [group])
   const toolName = (name: string) =>
     toolLabels[name] || root.tools?.find((g) => g.tool === name)?.name || name
   const threads = useMemo(() => invitationThreads(group, rows), [group, rows])
   const timeline = rows.filter(
     (e) => !conversation || ['sent', 'received', 'reply', 'invitation', 'answer', 'objection', 'resolution'].includes(e.type),
   )
-  const reviews = reviewGroups73(timeline)
+  const reviews = reviewGroups(timeline)
   const tokens = group.reduce((n, t) => n + t.usage.input + t.usage.output, 0)
   const unknown = group.reduce((n, t) => n + t.usage.unknown, 0)
-  const finished = group.every(finished68)
+  const finished = group.every(workEnded)
   const historical = state.continuedBy || state.review?.decision === 'returned'
   return (
     <section className="ws-stack">
@@ -563,7 +563,7 @@ export function HarnessDesk({
   share,
   module: page = 71,
 }: ModuleProps & { module?: number }) {
-  const [board, show] = useState<Board68>(empty)
+  const [board, show] = useState<WorkBoard>(empty)
   const [writeError, warn] = useState(''),
     [readError, report] = useState(''),
     [busy, working] = useState(false),
@@ -589,7 +589,7 @@ export function HarnessDesk({
     [employee, select] = useState(fromEmployee ? seed.text : '')
   const [consent, grant] = useState('')
   const [id, renew] = useState(uid)
-  const active = active68(c)
+  const active = activeStaff(c)
   const [owner, lead] = useState(leader ?? active[0]?.id ?? '')
   const [team, choose] = useState(() => (owner ? [owner] : []))
   const [permissions, allow] = useState<string[]>([])
@@ -617,21 +617,21 @@ export function HarnessDesk({
   const successor = previous?.continuedBy
     ? roots.find((t) => t.id === previous.continuedBy && t.continuedFrom === previous.id)
     : undefined
-  const unclosed = roots.filter((t) => !finished68(t))
+  const unclosed = roots.filter((t) => !workEnded(t))
   const waiting = useMemo(() => workAttention(board.tasks), [board.tasks])
   const connected = !!duty
   const selectedEmployee = active.find((s) => s.id === (employee || owner)) ?? active[0]
   const rows = connected ? board.sessions : c.employeeSessions
   const sessions = useMemo(() => new Map(rows?.map((s) => [s.owner, s])), [rows])
   const account = selectedEmployee && sessions.get(selectedEmployee.id)
-  let registry: ReturnType<typeof imported69> = []
+  let registry: ReturnType<typeof importedGrants> = []
   let problem = ''
   try {
-    registry = imported69(c, sandbox)
+    registry = importedGrants(c, sandbox)
   } catch {
     problem = '插件目录不可读，请在插件中心检查本机记录。'
   }
-  const employees = active.filter((s) => team.includes(s.id)).map(person68)
+  const employees = active.filter((s) => team.includes(s.id)).map(orderPerson)
   const toolRevision = useToolRevision(c.id)
   const definitions = toolSelectionKey(registry)
   // The same public id can be reused after an upgrade or a rollback. Forget
@@ -758,9 +758,9 @@ export function HarnessDesk({
         timeout = window.setTimeout(() => ctrl.abort(), 10000)
         try {
           const next:
-            | Board68
+            | WorkBoard
             | { unchanged: true; revision: string }
-            | { sessionsOnly: true; revision: string; sessions: Board68['sessions'] } =
+            | { sessionsOnly: true; revision: string; sessions: WorkBoard['sessions'] } =
             await callHarness(
               c.id,
               { op: 'read', ifRevision: revision, sessionChanges: true },
@@ -824,7 +824,7 @@ export function HarnessDesk({
     mark(true)
     renew(uid())
   }
-  function resetFollowUp(job?: Job68, draft?: ReworkDraft) {
+  function resetFollowUp(job?: WorkJob, draft?: ReworkDraft) {
     // A new authorization always starts with the owner alone.
     const person = job?.owner ?? active[0]?.id ?? ''
     link(undefined)
@@ -871,7 +871,7 @@ export function HarnessDesk({
     const checkReceipt = receiptFor(data)
     try {
       if (data.op === 'submit' || data.op === 'continue' || data.op === 'rework')
-        localStorage.setItem(marker68(c.id), '1')
+        localStorage.setItem(workMarker(c.id), '1')
       const result = await callHarness(
         c.id,
         data,
@@ -918,7 +918,7 @@ export function HarnessDesk({
       // A write in another tab can precede delivery of the storage event.
       let latest
       try {
-        latest = toolSelectionKey(imported69(c, sandbox))
+        latest = toolSelectionKey(importedGrants(c, sandbox))
       } catch {
         // The previous directory cannot authorize a run if reading failed.
       }
@@ -949,7 +949,7 @@ export function HarnessDesk({
       navigate?.(72)
     })
   }
-  function followUpActions(root: Job68) {
+  function followUpActions(root: WorkJob) {
     const shared = {
       root,
       tasks: board.tasks,

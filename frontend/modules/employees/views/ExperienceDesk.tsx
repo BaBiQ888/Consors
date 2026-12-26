@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import type { Job68, Session68 } from '../hooks/harnessClient'
+import type { WorkJob, SessionView } from '../hooks/harnessClient'
 import { completedSources, proposals, useExperience, validMethod } from '../hooks/useExperience'
 
-type Scope = { company: string; session: Session68; busy: boolean }
-const origin = (task: Job68) =>
+type Scope = { company: string; session: SessionView; busy: boolean }
+const origin = (task: WorkJob) =>
   (task.parent ? '协作子单' : '工作单') + ' · ' + task.id.slice(-8) + ' · ' + task.goal.slice(0, 56)
 
 export function ExperienceDesk({
@@ -15,7 +15,7 @@ export function ExperienceDesk({
   copy,
   canWrite,
 }: Scope & {
-  tasks: Job68[]
+  tasks: WorkJob[]
   hasDraft: boolean
   copy: (text: string) => void
   canWrite?: () => boolean

@@ -4,7 +4,7 @@ import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import type { ExperienceGrant } from './useExperience'
 import { gateway } from '../application/pi'
 import { callHarness } from '../../platform/application/workspace'
-import { active68, imported69, person68, type Session68 } from './harnessClient'
+import { activeStaff, importedGrants, orderPerson, type SessionView } from './harnessClient'
 
 // Only selected, still eligible people and explicitly checked tool assignments
 // can enter the command. Rebuild on submit because the plugin store is mutable.
@@ -15,9 +15,9 @@ export function entryRoster(
   permissions: string[],
   scheduled: boolean,
 ) {
-  const candidates = active68(c).filter((s) => !members || members.includes(s.id))
+  const candidates = activeStaff(c).filter((s) => !members || members.includes(s.id))
   const people = candidates.filter((s) => selected.includes(s.id))
-  const employees = people.map(person68)
+  const employees = people.map(orderPerson)
   const routes = people.map((s) => {
     const model = gateway(s, 'autonomous')
     const route = model?.routes.find((r) => r.alias === model.model)
@@ -30,7 +30,7 @@ export function entryRoster(
   })
   const tools = scheduled
     ? []
-    : imported69(c).filter((g) => employees.some((e) => g.owners.includes(e.id)))
+    : importedGrants(c).filter((g) => employees.some((e) => g.owners.includes(e.id)))
   const grants = tools.flatMap(({ id, kind, owners, item }) => {
     const chosen = employees.filter(
       (e) => owners.includes(e.id) && permissions.includes(pair(id, e.id)),
@@ -58,7 +58,7 @@ export const pair = (id: string, owner: string) => JSON.stringify([id, owner])
 export const toggle = (list: string[], id: string) =>
   list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
 
-type Choice = { scope: string; sessions?: Session68[]; error?: string }
+type Choice = { scope: string; sessions?: SessionView[]; error?: string }
 
 // Read only the selected employees' existing preferences. A previous roster's
 // data cannot authorize a new selection while its request is pending.
@@ -73,7 +73,7 @@ export function useEntrySessions(company: string, selected: string[], enabled: b
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
     const [, owners] = JSON.parse(scope) as [string, string[]]
     void callHarness(company, { op: 'sessions', owners }, signal)
-      .then(({ sessions }: { sessions: Session68[] }) => {
+      .then(({ sessions }: { sessions: SessionView[] }) => {
         if (controller.signal.aborted) return
         signal.throwIfAborted()
         if (

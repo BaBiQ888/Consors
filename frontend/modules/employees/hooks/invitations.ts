@@ -1,4 +1,4 @@
-import type { Event68, Job68, timeline70 } from './harnessClient'
+import type { WorkEvent, WorkJob, workTimeline } from './harnessClient'
 
 export const decisionLabels = {
   accept: '已接受',
@@ -11,7 +11,7 @@ export const decisionLabels = {
   reassign: '决定改派',
 }
 
-type Received = Pick<Job68, 'phase'> & { accepted: boolean }
+type Received = Pick<WorkJob, 'phase'> & { accepted: boolean }
 export type Invitation = {
   part: string
   peer: string
@@ -20,11 +20,11 @@ export type Invitation = {
   previous?: string
   expires?: number
   received?: Received
-  reply?: Pick<Event68, 'outcome' | 'decision' | 'text'>
+  reply?: Pick<WorkEvent, 'outcome' | 'decision' | 'text'>
   resolution?: { decision: 'adopt' | 'overrule' | 'reassign'; text: string }
 }
 type Round = { version: number; call: string; reason: string; changes: Invitation[] }
-type Thread = Pick<Job68, 'id' | 'owner' | 'phase'> & {
+type Thread = Pick<WorkJob, 'id' | 'owner' | 'phase'> & {
   rounds: Round[]
   current: Map<string, Invitation>
   subject?: string
@@ -33,7 +33,7 @@ type Thread = Pick<Job68, 'id' | 'owner' | 'phase'> & {
 
 // An invitation can originate below a revised M74 plan or another
 // invitation. Keep that branch for audit without presenting it as active.
-function historical(task: Job68, tasks: Map<string, Job68>) {
+function historical(task: WorkJob, tasks: Map<string, WorkJob>) {
   for (let i = 0; task.parent && i < tasks.size; i++) {
     const parent = tasks.get(task.parent)
     if (!parent) break
@@ -57,7 +57,7 @@ function historical(task: Job68, tasks: Map<string, Job68>) {
 
 // The child can show acceptance while work is still in progress. Only its
 // sender's matching, forwarded reply can supply a result or count as done.
-function received(group: Job68[], sender: Job68, sent: Event68) {
+function received(group: WorkJob[], sender: WorkJob, sent: WorkEvent) {
   const child = group.find((task) => {
     const first = task.history[0]
     return (
@@ -90,7 +90,7 @@ function received(group: Job68[], sender: Job68, sent: Event68) {
   return { phase: child.phase, accepted }
 }
 
-export function invitationThreads(group: Job68[], timeline: ReturnType<typeof timeline70>) {
+export function invitationThreads(group: WorkJob[], timeline: ReturnType<typeof workTimeline>) {
   const tasks = new Map(group.map((task) => [task.id, task]))
   const threads = new Map<string, Thread>()
   // Start from the same filtered timeline as the conversation, so a withheld

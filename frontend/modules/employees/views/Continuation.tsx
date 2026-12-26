@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { canContinue, type Job68 } from '../hooks/harnessClient'
+import { canContinue, type WorkJob } from '../hooks/harnessClient'
 
 export function ContinuationActions({
   root,
@@ -11,8 +11,8 @@ export function ContinuationActions({
   pick,
   start,
 }: {
-  root: Job68
-  tasks: Job68[]
+  root: WorkJob
+  tasks: WorkJob[]
   busy: boolean
   available: boolean
   edited: boolean
@@ -80,7 +80,7 @@ export function ContinuationNotice({
   cancel,
   openNext,
 }: {
-  previous?: Job68
+  previous?: WorkJob
   busy: boolean
   empty: boolean
   copy: (text: string) => void

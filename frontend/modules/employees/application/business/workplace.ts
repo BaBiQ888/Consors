@@ -7,7 +7,7 @@ import { record } from '../../../../../shared/contracts/agent-runtime'
 import { callHarness } from '../../../platform/application/workspace'
 import { clearTrace, readTrace } from '../../../quality/application/trace'
 import { chains, measure, phases47, safeReport, select, windows } from '../../../quality/application/traces'
-import { active68, finished68, imported69, phases68, receiptFor, type Board68, type Job68 } from '../../hooks/harnessClient'
+import { activeStaff, workEnded, importedGrants, phaseLabels, receiptFor, type WorkBoard, type WorkJob } from '../../hooks/harnessClient'
 import { completedSources, proposals, validMethod } from '../../hooks/useExperience'
 import { invalidateWork } from '../../hooks/useWorkStatus'
 import { byName } from '../companyTools'
@@ -90,18 +90,18 @@ async function request(ctx: BusinessContext, command: object, signal=ctx.signal)
   if (!record(value)) throw Error('后台回执无效。')
   return value
 }
-async function board(ctx: BusinessContext, command: object = { op:'read' }, signal=ctx.signal): Promise<Board68> {
+async function board(ctx: BusinessContext, command: object = { op:'read' }, signal=ctx.signal): Promise<WorkBoard> {
   const data = await request(ctx,command,signal)
   if (!Array.isArray(data.tasks) || !Array.isArray(data.sessions) || !Array.isArray(data.employees) ||
-      data.tasks.some(j => !j?.id || !j.root || !Object.hasOwn(phases68,j.phase) || !Array.isArray(j.history))) throw Error('员工后台未确认。')
+      data.tasks.some(j => !j?.id || !j.root || !Object.hasOwn(phaseLabels,j.phase) || !Array.isArray(j.history))) throw Error('员工后台未确认。')
   return { tasks:data.tasks, sessions:data.sessions, employees:data.employees }
 }
-function getTask(b: Board68, id: string) {
+function getTask(b: WorkBoard, id: string) {
   const row = b.tasks.find(t=>t.id === id)
   if (!row) throw Error('当前公司不存在这项工作。')
   return row
 }
-function sameJob(a: Job68,b: Job68) {
+function sameJob(a: WorkJob,b: WorkJob) {
   return a.owner === b.owner && a.root === b.root && a.updated === b.updated && a.phase === b.phase &&
     JSON.stringify(a.pending) === JSON.stringify(b.pending) && JSON.stringify(a.tools) === JSON.stringify(b.tools)
 }
@@ -109,7 +109,7 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
   scope:'name 指员工姓名。长期偏好用 preference（operation=set、text），个人记忆用 memory（operation=save、title、text、layer=personal）。经验用 experience，先用 operation=list 取得交付来源，再用 operation=remember、source 和 text 记录',
   actions:{
   summary: action('查员工会话轮次、更新时间及偏好设置状态，不读正文。','name?', async (ctx,a) => {
-    const people = a.name ? [byName(ctx.c,a.name)] : active68(ctx.c)
+    const people = a.name ? [byName(ctx.c,a.name)] : activeStaff(ctx.c)
     const b = await board(ctx)
     return { observation:people.map(s => {
       const row = b.sessions.find(x=>x.owner === s.id)
@@ -208,12 +208,12 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
 const tools: BusinessModule = { id:69, name:'工具授权', actions:{
   available: action('查本单可以单独选用的工具。将返回编号按 姓名=编号 填入 work_assign 的 extensions。','name', ({ c },a) => {
     const s = byName(c,a.name)
-    return { observation:imported69(c).filter(g=>g.owners.includes(s.id)).map(g=>({ id:g.id, automatic:g.automatic.includes(s.id) })) }
+    return { observation:importedGrants(c).filter(g=>g.owners.includes(s.id)).map(g=>({ id:g.id, automatic:g.automatic.includes(s.id) })) }
   }),
   revoke: action('按根单编号和 grant 编号撤销本单工具并停止工作。','id grant', async (ctx,a) => {
     const job = getTask(await board(ctx),a.id)
     const g = job.tools?.find(t=>t.id === a.grant)
-    if (!g || job.parent || finished68(job)) throw Error('本单已结束或授权不存在。')
+    if (!g || job.parent || workEnded(job)) throw Error('本单已结束或授权不存在。')
     return handle(ctx,job,{ op:'revoke', id:a.id, grant:g.id },['撤销本单工具并停止工作 · ' + g.name,job.goal], t=>!t?.tools?.some(tool=>tool.id === g.id))
   }),
 } }
@@ -222,12 +222,12 @@ const peers: BusinessModule = { id:70, name:'同事协作', scope:'用根单编�
     const b = await board(ctx)
     const task = getTask(b,a.id)
     return { observation:b.tasks.filter(t=>t.root === task.root).map(t=>({ id:t.id, parent:t.parent,
-      who:ctx.c.staff.find(s=>s.id===t.owner)?.name, state:phases68[t.phase], steps:t.history.length,
+      who:ctx.c.staff.find(s=>s.id===t.owner)?.name, state:phaseLabels[t.phase], steps:t.history.length,
       recent:t.history.slice(-6).map(e=>e.type) })) }
   }),
 } }
 
-function handle(ctx: BusinessContext, job: Job68, command: object, preview: string[], check: (row?: Job68)=>boolean) {
+function handle(ctx: BusinessContext, job: WorkJob, command: object, preview: string[], check: (row?: WorkJob)=>boolean) {
   return { observation:{ staged:true },preview:[job.id,...preview],execute:async (signal: AbortSignal) => {
     const current = getTask(await board(ctx,undefined,signal),job.id)
     if (!sameJob(job,current)) throw Error('审批对象或工作状态已变化。')
@@ -240,7 +240,7 @@ function handle(ctx: BusinessContext, job: Job68, command: object, preview: stri
 const tasks: BusinessModule = { id:71, name:'自主派工', scope:'按工作单编号 id 用 inspect 核对本单授权、消耗和交稿版本，用 export 下载待验收或已验收交稿。核对或下载无需验收', actions:{
   inspect: action('核对根单或子单实际授权、交稿版本、等待原因类型和模型消耗。','id',async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
-    return { observation:{ id:t.id, root:t.root, state:phases68[t.phase], attempts:t.attempts, limit:t.limit, usage:t.usage,
+    return { observation:{ id:t.id, root:t.root, state:phaseLabels[t.phase], attempts:t.attempts, limit:t.limit, usage:t.usage,
       grants:t.tools?.map(g=>({ id:g.id,name:g.name })), wake:t.wake?.kind, deliveryVersion:t.deliveryVersion, review:t.review?.decision } }
   }),
   export: action('下载指定工单可查看的交稿，未验收版本在文件名中注明。','id',async (ctx,a) => {
@@ -253,7 +253,7 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
   remove: action('清理一份已结束且已核账的根单及其所有分支。','id',async (ctx,a) => {
     const b = await board(ctx)
     const t = getTask(b,a.id)
-    if (t.parent || b.tasks.some(item=>item.root === a.id && !finished68(item))) throw Error('只可清理已结束的根单。')
+    if (t.parent || b.tasks.some(item=>item.root === a.id && !workEnded(item))) throw Error('只可清理已结束的根单。')
     return handle(ctx,t,{ op:'remove', id:t.id, approved:true },['永久移除工单及所有分支',t.goal],item=>!item)
   }),
   wake: action('对实际等待项静默 quiet、恢复 resume、取消 cancel 或按本人提供的 text 补证 evidence。','id mode text?', async (ctx,a) => {
@@ -272,7 +272,7 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
   intervene: action('处理旧后台单或子单。operation 可选 stop 停止、allow 同意、deny 拒绝、resolve 本人已核账后结束且不重发。','id operation',async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
     const cmd = a.operation
-    if (cmd === 'stop' && !finished68(t)) return handle(ctx,t,{ op:'stop',id:t.id },['停止工作',t.goal],row=>!!row && finished68(row))
+    if (cmd === 'stop' && !workEnded(t)) return handle(ctx,t,{ op:'stop',id:t.id },['停止工作',t.goal],row=>!!row && workEnded(row))
     const p = t.pending
     const resolve = cmd === 'resolve'
     if (!p?.id || (resolve ? t.phase !== 'uncertain' : t.phase !== 'approval' || !['allow','deny'].includes(cmd)) ||
@@ -300,7 +300,7 @@ export async function experienceFor(c: Company, requested: { owner:string; id:st
   const owners = requested.map(r=>r.owner)
   if (owners.length !== new Set(owners).size) throw Error('每人每单只能授权一条个人经验。')
   const response = await callHarness(c.id,{ op:'sessions', owners },signal)
-  const sessions: Board68['sessions'] = response?.sessions
+  const sessions: WorkBoard['sessions'] = response?.sessions
   if (!Array.isArray(sessions)) throw Error('员工会话无效。')
   const result: { owner:string; id:string; session:string; name:string; text:string }[] = []
   for (const {owner,id} of requested) {
