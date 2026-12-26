@@ -24,6 +24,7 @@ type Pose = {
   posture: number
   typing: number
   speaking: number
+  spread: number
   attention: number
   gesture: boolean
   meeting: boolean
@@ -171,6 +172,7 @@ export function naturalBody(
     posture: f,
     typing,
     speaking,
+    spread,
     attention,
     gesture,
     meeting,
@@ -223,11 +225,14 @@ export function naturalBody(
         wrist.y -= 0.181 * f * (1 - typing)
       }
       if (s < 0 && speaking > 0)
-        wrist.lerp(vec(-0.37, 1.29, 0.52), 0.48 * speaking * Math.max(0, Math.cos(2.7 * t)))
+        wrist.lerp(
+          vec(-0.37, 1.29, 0.52),
+          Math.max(spread, 0.48 * speaking * Math.max(0, Math.cos(2.7 * t))),
+        )
       if (s > 0 && (gesture || speaking > 0)) {
         wrist.lerp(
           vec(0.356 + 0.052 * Math.sin(3 * t), 1.51 + 0.071 * Math.sin(5 * t), 0.414),
-          gesture ? 1 : speaking,
+          gesture && !speaking ? 1 : speaking,
         )
       }
       const elbow = joint(shoulder, wrist, 0.391 * height, 0.371 * height, vec(0.21 * s, -0.69, -1))
@@ -237,7 +242,7 @@ export function naturalBody(
       l.hand.rotation.set(
         mix(1.39 + 0.49 * swing, 0.121 - 0.072 * tap * typing, f) -
           0.46 * speaking * (s > 0 ? 1 : 0),
-        -0.13 * s,
+        -0.13 * s - 0.42 * spread * s,
         -s * (1 - f) * 1.25,
       )
       l.thumb.position.copy(wrist)

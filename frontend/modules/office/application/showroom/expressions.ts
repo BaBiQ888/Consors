@@ -46,15 +46,23 @@ vec3 portraitColor(vec2 uv){
   if(talk<.001||uv.y<edge.x-.115||uv.y>edge.y+.14)return original;
   float rounded=expressionMotion.z;
   float opening=expressionMotion.y;
-  float mid=mix(edge.x,edge.y,.36);
+  // A broad photographed smile already raises the corners. Ease the
+  // inner line toward the upper lip when bringing the jaw to rest.
+  float smileGap=smoothstep(.022,.083,edge.y-edge.x);
+  float mid=mix(edge.x,edge.y,.36-.17*smileGap*(1.-opening));
   float halfGap=.053*opening*pow(arc,.8+.86*rounded);
   float top=mid-halfGap*.44;
   float bottom=mid+halfGap*1.56;
-  float d=uv.y-mid;
   float edgeFade=smoothstep(.0,.18,arc);
-  float shift=uv.y<mid?edge.x-top-.004*arc:edge.y-bottom+.004*arc;
-  float fade=1.-smoothstep(.025,.123,abs(d));
+  bool upper=uv.y<mid;
+  float shift=upper?edge.x-top-.003*arc:edge.y-bottom+.003*arc;
+  // Translate the vermilion edge at its original scale. Blend back into
+  // skin only beyond it, so a large source smile cannot stretch the lip.
+  float distanceToLip=max(0.,upper?top-uv.y:uv.y-bottom);
+  float fade=1.-smoothstep(.024,upper?.097:.134,distanceToLip);
   vec3 lip=texture2D(map,vec2(uv.x,uv.y+shift*fade)).rgb;
+  float seam=1.-smoothstep(.0006,.0045,abs(uv.y-mid));
+  lip*=1.-.52*seam*arc*(1.-smoothstep(.0,.009,halfGap));
   if(uv.y>top&&uv.y<bottom){
     float v=(uv.y-top)/max(.0001,bottom-top);
     vec3 inner=mix(vec3(.055,.008,.009),vec3(.27,.044,.048),smoothstep(.52,.96,v)*arc);
@@ -63,7 +71,7 @@ vec3 portraitColor(vec2 uv){
     vec3 enamel=vec3(.88,.799,.69)*(.59+.36*arc)*(.85+.13*cos(35.*x));
     vec3 source=texture2D(map,vec2(uv.x,edge.x+min(uv.y-top,(edge.y-edge.x)*.48))).rgb;
     if(edge.y-edge.x>.016&&source.g>.29)enamel=mix(enamel,source,.74);
-    float visible=(1.-smoothstep(ridge-.002,ridge+.002,uv.y-top))*smoothstep(.009,.031,halfGap);
+    float visible=(1.-smoothstep(ridge-.002,ridge+.002,uv.y-top))*smoothstep(.004,.022,halfGap);
     lip=mix(inner,enamel,visible)*(.54+.46*smoothstep(.0,.15,min(v,1.-v)));
   }
   return mix(original,lip,talk*edgeFade);
@@ -94,6 +102,8 @@ export function expressionRig(
     for (let j = 0; j < samples; j++)
       lids.push(new T.Vector2().fromArray(lines, i * bandSize + 2 + j * 2))
   }
+  const centre = lids[2 * samples + 8]
+  const existingSmile = smooth((centre.y - centre.x - 0.018) / 0.055)
   const motion = new T.Vector4()
   const speaking = { value: 0 }
   mesh.material.onBeforeCompile = (shader) => {
@@ -155,7 +165,7 @@ export function expressionRig(
     const m = mesh.morphTargetInfluences!
     m[0] = act.blink
     m[1] = act.brow
-    m[2] = act.smile
+    m[2] = act.smile > 0 ? act.smile * (1 - 0.76 * existingSmile * act.talk) : act.smile
     m[3] = act.open
     m[4] = act.round - 0.4 * act.wide
     const strands = hair.morphTargetInfluences!

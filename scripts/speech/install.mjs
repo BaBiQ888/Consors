@@ -4,8 +4,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 const base =
   'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/'
+const clone =
+  'https://huggingface.co/Hinotsuba/OpenVoice-ONNX-v2/resolve/74104c72661cc678d7ef1b743f05321d1756a5b4/'
 const folder = new URL('./node_modules/.voices/', import.meta.url)
 const assets = {
+  'tone_extract.onnx': 'e91c2cb696e199d2519ed8b62ca6e3c8e42cb99ca13955dd6e188051486e681c',
+  'tone_color.onnx': '896195b84b0cb87a828bb8cab06577e9c024356bc9727b1a8f4174154bc0affa',
   'voice.onnx': 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478',
   'zf_xiaobei.bin': '5dde6e1c9c4f12c8b327bc29c0cee361a23b52b952c04636858ba637ec66e640',
   'zf_xiaoni.bin': '08892b62a39af0a615cd0581238db7e19e44c578e8fa0bfd0e586e93327d9cba',
@@ -18,7 +22,9 @@ const assets = {
 }
 await mkdir(folder, { recursive: true })
 for (const [file, hash] of Object.entries(assets)) {
-  const url = base + (file === 'voice.onnx' ? 'onnx/model_quantized.onnx' : 'voices/' + file)
+  const url = file.startsWith('tone_')
+    ? clone + file
+    : base + (file === 'voice.onnx' ? 'onnx/model_quantized.onnx' : 'voices/' + file)
   console.log('获取本机语音资源', file)
   const result = spawnSync(
     'curl',
@@ -36,11 +42,11 @@ for (const [file, hash] of Object.entries(assets)) {
       '360',
       url,
     ],
-    { maxBuffer: 100 * 1024 * 1024 },
+    { maxBuffer: 168 * 1024 * 1024 },
   )
   if (result.status !== 0) throw Error('下载失败，请检查 curl 和网络连接。')
   if (createHash('sha256').update(result.stdout).digest('hex') !== hash)
     throw Error('资源校验失败。')
   await writeFile(new URL(file, folder), result.stdout)
 }
-console.log('已安装 8 个普通话音色。')
+console.log('已安装 8 个普通话音色和 OpenVoice V2。')

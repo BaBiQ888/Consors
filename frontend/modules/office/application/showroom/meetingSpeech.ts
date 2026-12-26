@@ -10,14 +10,15 @@ type Turn = {
   text: string
   name: string
   voice: number
+  voiceprint?: string
   audible: boolean
   session: number
 }
 const examples = [
-  '早上好，我们来看看今天的安排。',
-  '我先整理资料，下午发给大家。',
-  '好的，我来核对时间和预算。',
-  '那我们明天再碰一次面吧。',
+  '欢迎大家来参加今天的例会！',
+  '下午一起核对预算，可以吗？',
+  '请注意交付时间和延期风险。',
+  '辛苦了，我们明天再碰面。',
 ]
 
 // Only newly observed posts enter this bounded presentation queue. Rehearsals
@@ -54,6 +55,7 @@ export class MeetingSpeech {
       by,
       text: text.slice(0, 400),
       name: employee?.name ?? '',
+      voiceprint: employee?.appearance?.voiceprint,
       voice: voiceFor(employee?.look ?? 0, employee?.appearance?.voice),
       audible,
       session: this.audio.session,
@@ -132,7 +134,7 @@ export class MeetingSpeech {
     if (t.audible && !t.player) {
       t.audible = false
       if (this.audio.read().enabled && t.session === this.audio.session)
-        t.player = this.audio.speak(t.name, t.text, t.voice)
+        t.player = this.audio.speak(t.name, t.text, t.voice, t.voiceprint)
     }
     if (t.player) {
       if (!this.audio.caption(t.player)) {
@@ -148,7 +150,7 @@ export class MeetingSpeech {
         next.session === this.audio.session &&
         arrived(next.by)
       )
-        this.audio.prepare(next.text, next.voice)
+        this.audio.prepare(next.text, next.voice, next.voiceprint)
       return { by: t.by, mouth: t.player.sample(), aligned: true }
     }
     if (t.elapsed >= t.line.duration) {

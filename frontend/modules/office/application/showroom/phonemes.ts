@@ -1,4 +1,5 @@
 import { silence, type Mouth } from './performance'
+import { acoustics, type Mood } from './prosody'
 import { smooth } from '../photo/surface'
 
 export const voices = [
@@ -37,9 +38,14 @@ function target(symbol: string) {
   return closed
 }
 
-// Tone/aspiration extend the preceding articulation. Boundaries remain exact
-// decoder sample offsets. Anticipate the next pose only in the last 30 ms.
-export function alignment(phones: string[], ticks: number[], length: number) {
+// Tone and aspiration extend the preceding articulation. Without audio
+// this is the unmodified decoder clock, also used for compatibility checks.
+export function alignment(
+  phones: string[],
+  ticks: number[],
+  length: number,
+  audio?: { wave: Float32Array; mood: Mood; offset: (i: number) => number },
+) {
   if (
     !Array.isArray(phones) ||
     !Array.isArray(ticks) ||
@@ -68,7 +74,19 @@ export function alignment(phones: string[], ticks: number[], length: number) {
     } else sequence.push({ symbol, start, end: cursor, ...target(symbol) })
   }
   if (cursor !== length || length > 960000) throw Error('音频长度不符')
-  function at(sample: number) {
+  const sound = audio && acoustics(audio.wave, audio.mood)
+  if (audio && sound) {
+    if (audio.wave.length !== length) throw Error('音频长度不符')
+    for (let i = 1; i < sequence.length; i++) {
+      const left = sequence[i - 1],
+        right = sequence[i]
+      const jump = right.pose.open - left.pose.open
+      const expected = audio.offset(right.start)
+      const boundary = sound.edge(expected, Math.abs(jump) > 0.18 ? Math.sign(jump) : 0)
+      left.end = right.start = boundary
+    }
+  }
+  function poseAt(sample: number) {
     const i = sequence.findIndex((p) => sample >= p.start && sample < p.end)
     const current = sequence[i]
     if (!current) return { ...closed, symbol: '' }
@@ -78,8 +96,22 @@ export function alignment(phones: string[], ticks: number[], length: number) {
       1 - (current.end - sample) / Math.min(720, (current.end - current.start) * 0.48),
     )
     if (!mix) return current
-    const blend = (k: keyof Mouth) => current.pose[k] + (next.pose[k] - current.pose[k]) * mix
+    const blend = (k: 'open' | 'round' | 'wide') =>
+      current.pose[k] + (next.pose[k] - current.pose[k]) * mix
     return { ...current, pose: { open: blend('open'), round: blend('round'), wide: blend('wide') } }
+  }
+  function at(sample: number) {
+    const phone = poseAt(sample)
+    if (!sound || sample < 0 || sample >= length) return phone
+    const { gate, level, cue } = sound.frame(sample)
+    const { open, round, wide } = phone.pose
+    const pose: Mouth = {
+      open: open * gate * (0.72 + 0.28 * level),
+      wide: wide * gate,
+      round: round * gate,
+      cue,
+    }
+    return { ...phone, pose }
   }
   return { at, sequence }
 }
@@ -93,7 +125,7 @@ export function phrases(text: string) {
       line = ''
     }
     line += c
-    if (/[。！？!?\n]/.test(c) || (line.length >= 14 && /[，,、；;]/.test(c))) {
+    if (/[。！？!?；;\n]/.test(c) || (line.length >= 14 && /[，,、；;]/.test(c))) {
       parts.push(line)
       line = ''
     }

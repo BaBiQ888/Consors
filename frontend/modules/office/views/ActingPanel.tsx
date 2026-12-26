@@ -12,7 +12,15 @@ import { hasLocalService } from '../../../infrastructure/transport/http'
 import { narrate, type Meter } from '../application/showroom/narration'
 import { voiceFor, voices } from '../application/showroom/phonemes'
 
-export function useActing(active: boolean, look: number, selected?: number) {
+import { VoiceImport } from './VoiceImport'
+import type { Tone } from '../application/voiceStore'
+export function useActing(
+  active: boolean,
+  look: number,
+  selected?: number,
+  voiceprint?: string,
+  draft?: Tone,
+) {
   const tone = voiceFor(look, selected)
   const [meter, mark] = useState<Meter>()
   const [expression, choose] = useState<Expression>('自然')
@@ -55,7 +63,7 @@ export function useActing(active: boolean, look: number, selected?: number) {
   }, [active])
   useEffect(() => {
     stop()
-  }, [tone])
+  }, [tone, voiceprint])
   function play(mode: '员工试听' | '无声预演' | '本机朗读' | '语音文件', file?: File) {
     stop()
     warn('')
@@ -66,7 +74,17 @@ export function useActing(active: boolean, look: number, selected?: number) {
       warn(message)
     }
     try {
-      if (mode === '员工试听') current.current = narrate(text, tone, finish, undefined, mark)
+      if (mode === '员工试听')
+        current.current = narrate(
+          text,
+          tone,
+          finish,
+          undefined,
+          mark,
+          undefined,
+          undefined,
+          draft ?? voiceprint,
+        )
       else if (mode === '语音文件') {
         if (file) source.current = file
         if (!source.current) return
@@ -106,6 +124,8 @@ export function useActing(active: boolean, look: number, selected?: number) {
     direction,
     meter,
     tone,
+    voiceprint,
+    draft,
     selected,
     hasClip: !!source.current,
     pause: (p: boolean) => current.current?.pause(p),
@@ -116,9 +136,11 @@ export type ActingState = ReturnType<typeof useActing>
 export function ActingPanel({
   state: s,
   change,
+  voiceChange,
 }: {
   state: ActingState
   change: (n?: number) => void
+  voiceChange: (tone?: Tone) => void
 }) {
   const local = hasLocalService()
   const input = useRef<HTMLInputElement>(null)
@@ -142,9 +164,13 @@ export function ActingPanel({
       </section>
       <section>
         <h3>
-          员工音色{' '}
+          {s.voiceprint ? '我的音色 · 基础声线' : '员工音色'}{' '}
           <span role="status">
-            {s.playing === '员工试听' ? (s.meter ? '音素同步' : '正在合成…') : s.playing}
+            {s.playing === '员工试听'
+              ? s.meter
+                ? s.meter.mood + ' · 音素同步'
+                : '正在合成…'
+              : s.playing}
           </span>
         </h3>
         <select
@@ -206,11 +232,14 @@ export function ActingPanel({
         )}
         <p>
           {local
-            ? '试听和会议共用员工音色。系统朗读按文字节奏预演。'
+            ? '试听和会议共用音色。选「自然」随台词变换表情。'
             : '员工音色和音素同步需要本机服务。'}
           音色随形象保存。
         </p>
       </section>
+      {local && (
+        <VoiceImport id={s.voiceprint} draft={s.draft} change={voiceChange} stop={s.stop} />
+      )}
       <section>
         <h3>跟随语音</h3>
         <div className="acting-buttons">
@@ -240,7 +269,7 @@ export function ActingPanel({
         <p>播放时按音量和频谱实时调整口型。支持 MP3、WAV 等格式，最大 16 MB。仅在本机播放。</p>
       </section>
       {s.error && <div role="alert">{s.error}</div>}
-      <small>表情、台词和语音仅供预览，不随形象保存。</small>
+      <small>表情、台词和跟随语音仅供预览，不随形象保存。</small>
     </div>
   )
 }

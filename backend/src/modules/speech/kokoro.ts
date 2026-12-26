@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { transcribe } from './mandarin.ts'
 import type { Synthesizer } from './service.ts'
-const base = new URL('../../../../scripts/speech/', import.meta.url)
-const files = new URL('node_modules/.voices/', base)
+export const base = new URL('../../../../scripts/speech/', import.meta.url)
+export const files = new URL('node_modules/.voices/', base)
 const names = [
   'zf_xiaobei',
   'zm_yunjian',
@@ -86,7 +86,7 @@ export function exposeDurations(bytes: Buffer) {
   bytes[pos] = 0x62
   return bytes
 }
-interface Runtime {
+export interface Runtime {
   Tensor: new (
     type: 'int64' | 'float32',
     values: BigInt64Array | Float32Array,
@@ -112,7 +112,7 @@ export async function kokoro(): Promise<Synthesizer> {
     intraOpNumThreads: 3,
     interOpNumThreads: 1,
   })
-  return async (text, voice) => {
+  return async (text, voice, speed) => {
     const line = transcribe(text, (s) => pinyin(s, { toneType: 'num', type: 'array' }))
     if (!line || line.length > 500) throw Error('台词不适用。')
     const phones = ['', ...line, '']
@@ -127,7 +127,7 @@ export async function kokoro(): Promise<Synthesizer> {
     const result = await session.run({
       input_ids: new ort.Tensor('int64', ids, [1, ids.length]),
       style: new ort.Tensor('float32', style, [1, 256]),
-      speed: new ort.Tensor('float32', Float32Array.of(1), [1]),
+      speed: new ort.Tensor('float32', Float32Array.of(speed), [1]),
     })
     const ticks = result[clock]?.data,
       samples = result.waveform?.data

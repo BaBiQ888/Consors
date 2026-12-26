@@ -11,12 +11,17 @@ export class RoomSound {
   private warm?: {
     text: string
     voice: number
+    voiceprint?: string
     controller: AbortController
     clip: Promise<Clip | undefined>
   }
   session = 0
-  prepare(text: string, voice: number) {
-    if (!this.ctx || (this.warm?.text === text && this.warm.voice === voice)) return
+  prepare(text: string, voice: number, voiceprint?: string) {
+    if (
+      !this.ctx ||
+      (this.warm?.text === text && this.warm.voice === voice && this.warm.voiceprint === voiceprint)
+    )
+      return
     this.discard()
     const first = phrases(text)[0]
     if (!first) return
@@ -26,8 +31,9 @@ export class RoomSound {
       first,
       voice,
       AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]),
+      voiceprint,
     ).catch(() => undefined)
-    this.warm = { text, voice, controller, clip }
+    this.warm = { text, voice, voiceprint, controller, clip }
   }
   private discard() {
     this.warm?.controller.abort()
@@ -73,9 +79,12 @@ export class RoomSound {
     this.player = undefined
     if (this.state.name) this.update({ ...idle, enabled: !!this.ctx })
   }
-  speak(name: string, text: string, voice: number) {
+  speak(name: string, text: string, voice: number, voiceprint?: string) {
     if (!this.ctx) return
-    const ready = this.warm?.voice === voice && this.warm.text === text ? this.warm : undefined
+    const ready =
+      this.warm?.voice === voice && this.warm.text === text && this.warm.voiceprint === voiceprint
+        ? this.warm
+        : undefined
     if (ready) this.warm = undefined
     this.stop()
     try {
@@ -84,13 +93,19 @@ export class RoomSound {
         voice,
         (error) => {
           if (player !== this.player) return
-          if (error) this.disable('语音暂不可用，已切回无声动画。')
+          if (error)
+            this.disable(
+              voiceprint
+                ? '请检查本机克隆音色，已切回无声动画。'
+                : '语音暂不可用，已切回无声动画。',
+            )
           else this.stop(true)
         },
         this.ctx,
         undefined,
         ready?.clip,
         () => ready?.controller.abort(),
+        voiceprint,
       )
       this.player = player
       this.update({ ...idle, enabled: true, name, line: '正在合成…' })

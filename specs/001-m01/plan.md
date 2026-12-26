@@ -46,6 +46,8 @@
 
 `addTask` 检查员工占用。实际工作由交付队列写入 `work`，项目面板与工位共享状态。旧存档中缺少 `work` 的任务只读，不占用员工，不参与计时、暂停、返工、验收或发言。保留旧存档字段和兼容入口，`advance` 不再生成进度或回执。
 
+可选的 `appearance.voiceprint` 只允许 32 位小写十六进制随机引用。[本机资源提交](../../frontend/modules/office/application/voiceStore.ts)在员工变更前暂存特征，失败则清掉新键，成功后移除已替换的旧键。新建员工的草稿随表单提交。公司导出和恢复均剥离在职与历史档案中的本机引用，避免从导入文件调用另一人的音色。见[本机复验](../../docs/acceptance/office-voiceprint.md)。
+
 ## 异常与验证
 
 存档损坏或其他页面已改写时停止覆盖。[model.test.mjs](../../tests/model.test.mjs) 覆盖循环汇报、座位冲突与恢复，[interface.test.mjs](../../tests/interface.test.mjs) 验证拖动、刷新、宠物点击和走动中派工。真实设备的光影与触控仍需体验。

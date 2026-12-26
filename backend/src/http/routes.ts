@@ -23,7 +23,7 @@ const definitions = new Map<string, Policy>([
   [api.generate, { limit: standard, audience: 'page' }],
   [api.duty, { limit: commandLimits.duty, audience: 'page' }],
   [api.agentRuntime, { limit: commandLimits.harness + 128, audience: 'page' }],
-  [api.speech, { limit: 2 * KiB, audience: 'page', fallback: '语音合成失败。' }],
+  [api.speech, { limit: MiB, audience: 'page', fallback: '语音合成失败。' }],
   [api.tools, { limit: standard, audience: 'page', fallback: '工具执行失败' }],
   [api.browser, { limit: standard, audience: 'page', fallback: '连接失败，请检查本机设置' }],
   [api.apps, { limit: standard, audience: 'page', fallback: '连接失败，请检查本机设置' }],

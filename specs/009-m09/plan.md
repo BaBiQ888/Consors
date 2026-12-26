@@ -60,9 +60,11 @@
 
 ### 合成语音与逐音素动画 · A22、A23
 
-[本机语音控制器](../../backend/src/modules/speech/controller.ts)只通过本机网关的网页身份接收短句及音色编号，独立站不提供此操作。单次请求 2 KiB、最多 48 个 UTF-16 单元，活动与等待共 4 个，串行推理。30 秒信号在推理前后检查，已进入原生计算时等其返回并丢弃取消结果。无网络合成、磁盘缓存或文本日志。可替换的[语音适配器](../../backend/src/modules/speech/kokoro.ts)核对固定模型摘要后，在内存将已存在的时长张量声明为输出，读取驱动声学解码器的整数帧长。每帧 600 个采样点，长度不匹配直接拒绝。响应包含 24 kHz 单声道 PCM16、音素及帧长，单段不超过 40 秒。
+[本机语音控制器](../../backend/src/modules/speech/controller.ts)只通过本机网关的网页身份接收提取录音特征或合成短句的请求，独立站不提供此操作。单次请求最多 1 MiB，台词最多 48 个 UTF-16 单元，活动与等待共 4 个，串行推理。30 秒信号在推理前后检查，已进入原生计算时等其返回并丢弃取消结果。无网络合成、磁盘缓存或文本日志。可替换的[语音适配器](../../backend/src/modules/speech/kokoro.ts)核对固定模型摘要后，在内存将已存在的时长张量声明为输出，读取驱动声学解码器的整数帧长。每帧 600 个采样点，长度不匹配直接拒绝。响应包含 24 kHz 单声道 PCM16、音素及帧长，单段不超过 40 秒。
 
 [播放链](../../frontend/modules/office/application/showroom/narration.ts)以实际音频输出时间定位采样点，[音素映射](../../frontend/modules/office/application/showroom/phonemes.ts)保留闭唇和停顿，合并声调与送气标记，在其他发音末尾最多提前 30 毫秒过渡。语音和表情用同一渲染时钟采样。按需预取下一段和下一位在场发言人的首句。汇报只使用到场后的既有气泡内容，会议优先。切换公司、隐藏页面和释放场景时清理语音。安装、降级和实测见[声音验收](../../docs/acceptance/office-speech.md)。
+
+[音色转换](../../backend/src/modules/speech/openvoice.ts)与合成共用有界串行队列。用户确认本人录音授权后，浏览器提交 22.05 kHz 的单声道 PCM16。服务按 1024 点周期 Hann 窗、256 步长生成幅度谱，提取 256 维特征，按相同预处理转换合成片段。补齐末帧后按原始时长裁回 24 kHz。[语气规则](../../backend/src/modules/speech/delivery.ts)只控制表现层。前端对轻微音调曲线作反向时间映射，再用[波形分析](../../frontend/modules/office/application/showroom/prosody.ts)微调边界和音量包络，调节头、手和面部动作。见[本机复验](../../docs/acceptance/office-voiceprint.md)。
 
 ## 异常与验证
 

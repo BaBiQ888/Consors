@@ -31,10 +31,10 @@ import { validPreferences } from '../projects/review'
 import { validFileVersions } from '../projects/fileVersions'
 import { isReceipt } from '../platform/work'
 export const storeKey = 'consors:workspaces:v1'
-// A restored company must never resolve another employee's local texture.
+// A restored company must never resolve another employee's local texture or voice.
 function portableStaff(person: Staff) {
-  if (!person.appearance?.portrait) return person
-  const { portrait: _local, ...appearance } = person.appearance
+  if (!person.appearance?.portrait && !person.appearance?.voiceprint) return person
+  const { portrait: _local, voiceprint: _tone, ...appearance } = person.appearance
   return { ...person, appearance }
 }
 export function backup(c: Company) {
@@ -110,7 +110,7 @@ export function restore(raw: string, existing: Company[]): Company {
     if (a.kind === 'desk' && !/^D[1-9]\d{0,3}$/.test(a.id)) return fail()
   }
   if (new Set(c.staff.map((y) => y.seat)).size !== c.staff.length) return fail()
-  if (new Set(c.staff.map(s => s.pluginIdentity ?? s.id)).size !== c.staff.length) return fail()
+  if (new Set(c.staff.map((s) => s.pluginIdentity ?? s.id)).size !== c.staff.length) return fail()
   for (const e of c.staff) {
     if (
       (e.pluginIdentity !== undefined && !id(e.pluginIdentity)) ||
@@ -142,7 +142,8 @@ export function restore(raw: string, existing: Company[]): Company {
   for (const t of c.tasks) {
     const owners = !t.work || ['done', 'stopped', 'failed'].includes(t.state) ? archive : c
     if (
-      !str(t.title, 160) || !validFileVersions(t) ||
+      !str(t.title, 160) ||
+      !validFileVersions(t) ||
       !owners.staff.some((e) => e?.id === t.owner) ||
       !(
         t.work
@@ -178,7 +179,8 @@ export function restore(raw: string, existing: Company[]): Company {
   // Validate optional modules before assigning the backup a new identity.
   try {
     if (
-      !validHiring(c) || !validEmployeeSessions(c) ||
+      !validHiring(c) ||
+      !validEmployeeSessions(c) ||
       !validPendingSpeeches(c) ||
       (c.portfolio !== undefined && !validPortfolio(c.portfolio)) ||
       (c.m25 !== undefined && !validM25(c.m25, c)) ||
@@ -214,7 +216,11 @@ export function restore(raw: string, existing: Company[]): Company {
   // A restored company has a new identity and cannot act on another firm’s contracts.
   delete c.hiring
   for (const person of c.staff) delete person.pluginIdentity
-  for (const person of archive.staff) if (person.appearance) delete person.appearance.portrait
+  for (const person of archive.staff)
+    if (person.appearance) {
+      delete person.appearance.portrait
+      delete person.appearance.voiceprint
+    }
   for (const grant of c.m14?.installed ?? []) delete grant.automatic
   delete c.m23
   delete c.m34

@@ -1,3 +1,4 @@
+import { localAsset } from '../localAsset'
 import { validAppearance, appearanceFor } from '../../../../../shared/domain/office/appearance'
 import { columns, rows, textureWidth, textureHeight, type Surface } from './surface'
 
@@ -28,36 +29,8 @@ function validSurface(id: string, s: Surface) {
   )
 }
 
-// Derived, identifiable surfaces live outside the portable company document.
-// The database has a single primary key and each operation owns its connection.
 function access(id: string, write?: Surface | null) {
-  return new Promise<Surface | undefined>((resolve, reject) => {
-    const open = indexedDB.open('consors-portraits', 1)
-    open.onupgradeneeded = () => open.result.createObjectStore('surfaces')
-    open.onerror = () => reject(open.error)
-    let blocked = false
-    open.onblocked = () => {
-      blocked = true
-      reject(Error('blocked'))
-    }
-    open.onsuccess = () => {
-      const db = open.result
-      try {
-        if (blocked) return
-        const tx = db.transaction('surfaces', write === undefined ? 'readonly' : 'readwrite')
-        const store = tx.objectStore('surfaces')
-        const get = write === undefined ? store.get(id) : undefined
-        if (write === null) store.delete(id)
-        else if (write) store.put(write, id)
-        tx.oncomplete = () => resolve(get?.result)
-        tx.onabort = () => reject(tx.error)
-      } catch (e) {
-        reject(e)
-      } finally {
-        db.close()
-      }
-    }
-  })
+  return localAsset<Surface>('consors-portraits', 'surfaces', id, write)
 }
 export async function readSurface(id: string) {
   try {

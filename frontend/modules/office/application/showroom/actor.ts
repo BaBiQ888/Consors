@@ -203,9 +203,12 @@ export class EmployeeFigure {
     const weight = still ? 1 : 1 - Math.exp(-dt * 9)
     this.attention = mix(this.attention, discussing ? (cues.listen ?? 0) : 0, weight)
     this.accent = mix(this.accent, discussing ? act.open * act.talk : 0, weight)
-    const gesture = discussing
-      ? act.talk * (0.21 + 0.31 * (0.5 + 0.5 * Math.sin(t * 2.7)) + 0.46 * this.accent)
-      : 0
+    const gesture =
+      cues.mouth?.cue || !discussing
+        ? act.reach * (1 - this.typing) * (1 - gait)
+        : act.talk * (0.21 + 0.31 * (0.5 + 0.5 * Math.sin(t * 2.7)) + 0.46 * this.accent)
+    this.head.rotation.z += act.tilt
+    this.head.rotation.x += act.nod
     if (this.realistic) this.realistic.animate(act, t, stride)
     else if (this.head.morphTargetInfluences) {
       const m = this.head.morphTargetInfluences
@@ -225,6 +228,7 @@ export class EmployeeFigure {
       this.torso.rotation.y = 0.112 * this.attention
     } else {
       this.torso.rotation.y = 0
+      this.torso.rotation.x += gesture * 0.045
     }
     if (this.natural) {
       this.natural.pose({
@@ -236,6 +240,7 @@ export class EmployeeFigure {
         posture: f,
         typing: this.typing,
         speaking: gesture,
+        spread: act.spread,
         attention: this.attention,
         gesture: visit === 'brief' || visit === 'chat' || visit === 'coffee',
         meeting: discussing,
@@ -287,7 +292,13 @@ export class EmployeeFigure {
         hand.x += s * 0.062 * f
       }
       if (gesture > 0) {
-        const emphasis = s === 1 ? gesture : gesture * 0.42 * Math.max(0, Math.cos(2.7 * t))
+        const emphasis =
+          s === 1
+            ? gesture
+            : Math.max(
+                act.spread * (1 - gait) * (1 - this.typing),
+                gesture * 0.42 * Math.max(0, Math.cos(2.7 * t)),
+              )
         hand.lerp(
           v(s * (0.39 + 0.067 * Math.sin(t * 4)), 1.54 + 0.08 * Math.sin(t * 5), 0.46),
           emphasis,
@@ -295,7 +306,7 @@ export class EmployeeFigure {
         elbow.y += 0.103 * emphasis
       }
       if (visit === 'brief' || visit === 'chat' || visit === 'coffee') {
-        if (s === 1) hand.set(0.33, 1.343 + 0.136 * Math.sin(3 * t), 0.513)
+        if (s === 1 && !cues.mouth?.cue) hand.set(0.33, 1.343 + 0.136 * Math.sin(3 * t), 0.513)
       }
       connect(l.upper, shoulder, elbow, 0.139 * radius)
       connect(l.lower, elbow, elbow.clone().lerp(hand, 0.654), 0.111 * radius)

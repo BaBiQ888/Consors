@@ -1,8 +1,9 @@
 import { clamp, smooth } from '../photo/surface'
 
+import type { Cue } from './prosody'
 export const expressions = ['自然', '微笑', '专注', '惊讶'] as const
 export type Expression = (typeof expressions)[number]
-export type Mouth = { open: number; round: number; wide: number }
+export type Mouth = { cue?: Cue; open: number; round: number; wide: number }
 export type Direction = {
   expression?: Expression
   mouth?: Mouth
@@ -10,7 +11,16 @@ export type Direction = {
   aligned?: boolean
   listen?: number
 }
-export type Acting = Mouth & { blink: number; brow: number; smile: number; talk: number }
+export type Acting = Mouth & {
+  nod: number
+  tilt: number
+  reach: number
+  spread: number
+  blink: number
+  brow: number
+  smile: number
+  talk: number
+}
 export const silence: Mouth = { open: 0, round: 0, wide: 0 }
 export const demoLine = '大家好，今天一起看看新的办公室。'
 
@@ -68,7 +78,17 @@ export function blinkAt(t: number, seed: number) {
 }
 
 export class Performance {
-  readonly state: Acting = { ...silence, blink: 0, brow: 0, smile: 0, talk: 0 }
+  readonly state: Acting = {
+    ...silence,
+    blink: 0,
+    brow: 0,
+    smile: 0,
+    talk: 0,
+    nod: 0,
+    tilt: 0,
+    reach: 0,
+    spread: 0,
+  }
   private manual = -1
   private start = -1
   constructor(private seed: number) {}
@@ -82,7 +102,16 @@ export class Performance {
   ) {
     const p = this.state
     if (still) {
-      Object.assign(p, silence, { blink: 0, brow: 0, smile: 0, talk: 0 })
+      Object.assign(p, silence, {
+        blink: 0,
+        brow: 0,
+        smile: 0,
+        talk: 0,
+        nod: 0,
+        tilt: 0,
+        reach: 0,
+        spread: 0,
+      })
       return p
     }
     if (direction.blink && direction.blink !== this.manual) {
@@ -92,6 +121,12 @@ export class Performance {
     const { mouth, expression } = direction
     const approach = (from: number, to: number, rate: number) =>
       from + (to - from) * (1 - Math.exp(-dt * rate))
+    const gesture = mouth?.cue
+    const face = !expression || expression === '自然' ? gesture : undefined
+    p.tilt = approach(p.tilt, gesture?.tilt ?? 0, 8)
+    p.nod = approach(p.nod, gesture?.nod ?? 0, 14)
+    p.reach = approach(p.reach, gesture?.reach ?? 0, 10)
+    p.spread = approach(p.spread, gesture?.spread ?? 0, 8)
     const spontaneous = blinkAt(time, this.seed)
     p.blink =
       this.start >= 0 && time - this.start < 0.46
@@ -102,28 +137,32 @@ export class Performance {
     const focus = expression === '专注' || (working && (!expression || expression === '自然'))
     p.brow = approach(
       p.brow,
-      alert
-        ? 1
-        : focus
-          ? -0.53
-          : mouth
-            ? 0.15 + 0.28 * mouth.open
-            : discussing
-              ? 0.105 * Math.sin(time * 3)
-              : 0.046 * Math.sin(time * 1.6),
+      face
+        ? face.brow
+        : alert
+          ? 1
+          : focus
+            ? -0.53
+            : mouth
+              ? 0.15 + 0.28 * mouth.open
+              : discussing
+                ? 0.105 * Math.sin(time * 3)
+                : 0.046 * Math.sin(time * 1.6),
       9,
     )
     p.smile = approach(
       p.smile,
-      expressive
-        ? 1
-        : focus
-          ? -0.38
-          : alert
-            ? -0.19
-            : discussing
-              ? 0.19
-              : 0.08 * Math.sin(time * 1.38),
+      face
+        ? face.smile
+        : expressive
+          ? 1
+          : focus
+            ? -0.38
+            : alert
+              ? -0.19
+              : discussing
+                ? 0.19
+                : 0.08 * Math.sin(time * 1.38),
       8,
     )
     p.talk = approach(p.talk, mouth ? 1 : 0, 18)

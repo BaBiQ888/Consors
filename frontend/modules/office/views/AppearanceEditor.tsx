@@ -32,7 +32,8 @@ import { FaceControls, useFaceControls } from './FaceControls'
 import { PhotoPanel } from './PhotoPanel'
 import { usePhotoFit } from './usePhotoFit'
 import type { Surface } from '../application/photo/surface'
-import { commitSurface, readSurface } from '../application/photo/surfaceStore'
+import { commitAppearance, type Tone } from '../application/voiceStore'
+import { readSurface } from '../application/photo/surfaceStore'
 import { Portrait } from './Portrait'
 
 const tabs = [
@@ -128,11 +129,20 @@ type Props = {
   look: number
   appearance?: Appearance
   cancel: () => void
-  apply: (value: Appearance, surface?: Surface) => boolean
+  apply: (value: Appearance, surface?: Surface, tone?: Tone) => boolean
   pending?: Surface
+  pendingTone?: Tone
   name?: string
 }
-export function AppearanceEditor({ look, appearance, apply, cancel, name, pending }: Props) {
+export function AppearanceEditor({
+  look,
+  appearance,
+  apply,
+  cancel,
+  name,
+  pending,
+  pendingTone,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, select] = useState(0)
   const [initial] = useState(() => appearance ?? appearanceFor(look))
@@ -144,6 +154,9 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
   })
   const value = history[index]
   const photo = usePhotoFit(value)
+  const [tones] = useState(
+    () => new Map<string, Tone>(pendingTone ? [[pendingTone.id, pendingTone]] : []),
+  )
   const [drafts] = useState(() => new Map<string, Surface>(pending ? [[pending.id, pending]] : []))
   const [saving, busy] = useState(false)
   const [problem, warn] = useState('')
@@ -160,8 +173,9 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
     }
   }, [initial, drafts])
   useLayoutEffect(() => {
+    for (const id of tones.keys()) if (!history.some((h) => h.voiceprint === id)) tones.delete(id)
     for (const id of drafts.keys()) if (!history.some((h) => h.portrait === id)) drafts.delete(id)
-  }, [history, drafts])
+  }, [history, drafts, tones])
   function resource(a: Appearance) {
     return a.portrait
       ? photo.surface?.id === a.portrait
@@ -173,26 +187,28 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
     if (saving) return
     warn('')
     const surface = resource(a)
+    const tone = a.voiceprint ? tones.get(a.voiceprint) : undefined
     if (!name) {
-      apply(a, surface)
+      apply(a, surface, tone)
       return
     }
     busy(true)
     try {
-      await commitSurface(
-        initial.portrait,
-        a.portrait,
-        surface,
-        () => !!dialog.current?.open && apply(a),
-      )
+      await commitAppearance(initial, a, surface, tone, () => !!dialog.current?.open && apply(a))
     } catch {
-      warn('无法保存本机写实纹理，请检查浏览器存储空间或使用原有风格。')
+      warn('无法保存本机形象资源，请检查浏览器存储空间。')
     } finally {
       busy(false)
     }
   }
   const fine = useFaceControls(value, initial, change)
-  const acting = useActing(tab === 6 && !fine.active && !photo.active, look, value.voice)
+  const acting = useActing(
+    tab === 6 && !fine.active && !photo.active,
+    look,
+    value.voice,
+    value.voiceprint,
+    value.voiceprint ? tones.get(value.voiceprint) : undefined,
+  )
   const shown = !photo.compare && photo.draft ? photo.draft : fine.shown
   function change(patch: Partial<Appearance>, key = '') {
     fine.showOriginal(false)
@@ -201,6 +217,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
       const { history, index } = current
       const currentValue = history[index]
       const next = { ...currentValue, ...patch }
+      if (!next.voiceprint) delete next.voiceprint
       if (next.voice === undefined) delete next.voice
       if (!next.bodyStyle) delete next.bodyStyle
       if (!next.portrait) delete next.portrait
@@ -426,7 +443,16 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
               ))}
             </div>
             <div className="fitting-scroll" key={tab}>
-              {tab === 6 && <ActingPanel state={acting} change={(voice) => change({ voice })} />}
+              {tab === 6 && (
+                <ActingPanel
+                  state={acting}
+                  voiceChange={(tone) => {
+                    if (tone) tones.set(tone.id, tone)
+                    change({ voiceprint: tone?.id })
+                  }}
+                  change={(voice) => change({ voice })}
+                />
+              )}
               {(tab === 0 || tab === 1) && enter}
               {tab === 0 && value.portrait && (
                 <div className="photo-local">
@@ -541,6 +567,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
                 change({
                   ...initial,
                   voice: initial.voice,
+                  voiceprint: initial.voiceprint,
                   bodyStyle: initial.bodyStyle,
                   portrait: initial.portrait,
                   sculpt: initial.sculpt,

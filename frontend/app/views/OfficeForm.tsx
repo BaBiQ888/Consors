@@ -1,5 +1,5 @@
 import type { Surface } from '../../modules/office/application/photo/surface'
-import { commitSurface } from '../../modules/office/application/photo/surfaceStore'
+import { commitAppearance, type Tone } from '../../modules/office/application/voiceStore'
 import { useState } from 'react'
 import { Palette, ChevronRight } from 'lucide-react'
 import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
@@ -38,6 +38,7 @@ export function OfficeForm({
   | 'template'
 >) {
   const [appearance, setAppearance] = useState(editing?.appearance)
+  const [pendingTone, setTone] = useState<Tone>()
   const [pending, stage] = useState<Surface>()
   const [saving, busy] = useState(false)
   const [problem, warn] = useState('')
@@ -51,14 +52,19 @@ export function OfficeForm({
         const el = event.currentTarget,
           form = new FormData(el)
         const save = () => el.isConnected && !!submit(form, appearance ?? null)
-        if (!pending && !editing?.appearance?.portrait) {
+        if (
+          !pending &&
+          !editing?.appearance?.portrait &&
+          !pendingTone &&
+          !editing?.appearance?.voiceprint
+        ) {
           save()
           return
         }
         busy(true)
         warn('')
-        void commitSurface(editing?.appearance?.portrait, appearance?.portrait, pending, save)
-          .catch(() => warn('无法保存本机写实纹理，请检查浏览器存储空间或使用原有风格。'))
+        void commitAppearance(editing?.appearance, appearance, pending, pendingTone, save)
+          .catch(() => warn('无法保存本机形象资源，请检查浏览器存储空间。'))
           .finally(() => busy(false))
       }}
     >
@@ -99,6 +105,7 @@ export function OfficeForm({
                 onClick={() => {
                   setLook(i)
                   stage(undefined)
+                  setTone(undefined)
                   setAppearance(undefined)
                 }}
               >
@@ -121,7 +128,9 @@ export function OfficeForm({
               appearance={appearance}
               cancel={() => design(false)}
               pending={pending}
-              apply={(draft, surface) => {
+              pendingTone={pendingTone}
+              apply={(draft, surface, tone) => {
+                setTone(tone)
                 stage(surface)
                 setAppearance(draft)
                 design(false)

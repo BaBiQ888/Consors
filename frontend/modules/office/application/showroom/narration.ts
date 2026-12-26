@@ -5,15 +5,28 @@ import { silence } from './performance'
 import { alignment, phrases } from './phonemes'
 import type { Playback } from './voice'
 
-export type Meter = { phone: string; label: string; progress: number }
-export type Clip = { buffer: AudioBuffer; track: ReturnType<typeof alignment>; text: string }
+import { contour, moodFor, type Mood } from './prosody'
+import { readTone, type Tone } from '../voiceStore'
+import { localVoiceHost } from '../voiceImport'
+
+export type Meter = { mood: Mood; phone: string; label: string; progress: number }
+export type Clip = {
+  mood: Mood
+  buffer: AudioBuffer
+  track: ReturnType<typeof alignment>
+  text: string
+}
 export async function synthesize(
   ctx: AudioContext,
   text: string,
   voice: number,
   signal: AbortSignal,
+  profile?: Tone | string,
 ): Promise<Clip> {
-  const response = await post('speech', { text, voice }, signal, '需要本机语音服务。')
+  if (profile && !localVoiceHost()) throw Error('请使用本机地址播放克隆音色。')
+  const embedding = typeof profile === 'string' ? await readTone(profile) : profile?.embedding
+  signal.throwIfAborted()
+  const response = await post('speech', { text, voice, embedding }, signal, '需要本机语音服务。')
   if (!response.ok) throw Error('本机语音服务不可用')
   const data = await boundedJson(response, 2800000, signal)
   if (
@@ -25,14 +38,17 @@ export async function synthesize(
   )
     throw Error('音频格式不符')
   const raw = atob(data.pcm)
-  const track = alignment(data.phones, data.ticks, raw.length / 2)
+  const mood = moodFor(data.mood)
+  if (!raw.length || raw.length % 2 || raw.length > 1920000) throw Error('音频格式不符')
   const buffer = ctx.createBuffer(1, raw.length / 2, 24000)
   const out = buffer.getChannelData(0)
   for (let i = 0; i < out.length; i++) {
     const n = raw.charCodeAt(i * 2) | (raw.charCodeAt(i * 2 + 1) << 8)
     out[i] = ((n << 16) >> 16) / 32768
   }
-  return { track, buffer, text }
+  const offset = contour(out, mood)
+  const track = alignment(data.phones, data.ticks, out.length, { wave: out, mood, offset })
+  return { track, buffer, text, mood }
 }
 
 // One utterance owns at most two buffers. Inference for the next phrase can
@@ -45,6 +61,7 @@ export function narrate(
   notify?: (m: Meter) => void,
   prepared?: Promise<Clip | undefined>,
   cancelPrepared?: () => void,
+  profile?: Tone | string,
 ): Playback & { caption: () => string } {
   const lines = phrases(text)
   if (!lines.length) throw Error('请填写中文台词。')
@@ -60,7 +77,12 @@ export function narrate(
     failed = false,
     last = -1
   const abort = () => {
-    if (!ended) done('语音暂不可用，请检查本机服务或使用系统朗读。')
+    if (!ended)
+      done(
+        profile
+          ? '克隆音色不可用，请检查本机资源或重新上传。'
+          : '语音暂不可用，请检查本机服务或使用系统朗读。',
+      )
   }
   const next = () => {
     if (ended || source) return
@@ -93,8 +115,8 @@ export function narrate(
     const requested = lines[index++]
     const request =
       index === 1 && prepared
-        ? prepared.then((clip) => clip ?? synthesize(ctx, requested, voice, signal))
-        : synthesize(ctx, requested, voice, signal)
+        ? prepared.then((clip) => clip ?? synthesize(ctx, requested, voice, signal, profile))
+        : synthesize(ctx, requested, voice, signal, profile)
     request
       .then((chunk) => {
         if (ended) return
@@ -120,6 +142,7 @@ export function narrate(
       if (notify && current - last >= 0.04) {
         last = current
         notify({
+          mood: clip.mood,
           phone: frame.symbol.trim(),
           label: frame.label,
           progress:
