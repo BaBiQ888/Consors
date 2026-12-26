@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fork, spawn } from 'node:child_process'
+import { execFileSync, fork, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -67,4 +67,26 @@ test('M111 Mac 图形自检与独立网页同时运行，关闭桌面不影响�
   assert.match(result, /attachment consent OK/)
   assert.equal(await page(), token)
   t.diagnostic('Web ' + web + ' / API ' + backend + ' · ' + result.trim())
+})
+
+test('M115 Mac 拒绝发布者不符的更新并清理暂存副本', {
+  skip: process.platform !== 'darwin' || !process.env.CONSORS_TEST_APP, timeout: 45000,
+}, async t => {
+  const cwd = await mkdtemp(join(tmpdir(), 'consors verifier '))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  const app = join(cwd, 'Consors Desktop.app')
+  const archive = join(cwd, 'Office.zip')
+  execFileSync('/usr/bin/ditto', [resolve(process.env.CONSORS_TEST_APP), app])
+  execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, archive])
+  // Use the packaged runtime in a disposable .app, including its real
+  // installation path checks. No notarization request or directory swap.
+  const verify = [
+    "import assert from 'node:assert/strict'",
+    "import { prepare } from './Consors Desktop.app/Contents/Resources/runtime/backend/dist/infrastructure/updates/platform.js'",
+    "const config = { target: 'darwin-arm64', publisher: 'A1B2C3D4E5' }",
+    "assert.throws(() => prepare(config, {}, process.argv[1]),",
+    "  error => error.status === 3 && error.message.includes('/usr/bin/codesign'))",
+  ].join('\n')
+  execFileSync(join(app, 'Contents/MacOS/node'), ['--input-type=module', '-e', verify, archive], { cwd, env: {} })
+  assert.deepEqual((await readdir(cwd)).sort(), ['Consors Desktop.app', 'Office.zip'])
 })

@@ -4359,7 +4359,9 @@
       ],
       "tests": [
         "tests/desktop-updates.test.mjs",
-        "tests/desktop-workspace.test.mjs"
+        "tests/desktop-workspace.test.mjs",
+        "tests/m62.test.mjs",
+        "tests/desktop-mac.test.mjs"
       ],
       "criteria": [
         "A209",

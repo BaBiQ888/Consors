@@ -16,6 +16,8 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 - [tests/desktop-updates.test.mjs](../../tests/desktop-updates.test.mjs)
 - [tests/desktop-workspace.test.mjs](../../tests/desktop-workspace.test.mjs)
+- [tests/m62.test.mjs](../../tests/m62.test.mjs)
+- [tests/desktop-mac.test.mjs](../../tests/desktop-mac.test.mjs)
 
 ## 逐项记录
 

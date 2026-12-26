@@ -22,4 +22,4 @@ Mac 用 ditto 在同卷相邻目录展开，核验 Developer ID、Team ID、应�
 
 ## 异常与验证
 
-签名、清单、备份、磁盘或权限不满足时停止安装。用户可重新检查，已关闭服务时重新打开。发生替换中断时按[恢复说明](../../docs/M115.md)操作。保留原安装介质，避免让旧版写入新版工作区。参见[更新测试](../../tests/desktop-updates.test.mjs)、[工作区回归](../../tests/desktop-workspace.test.mjs)、[Windows 原生自检](../../desktop/windows/verify.ps1)与[验收边界](../../docs/acceptance/M115-M115.md)。
+签名、清单、备份、磁盘或权限不满足时停止安装。用户可重新检查，已关闭服务时重新打开。发生替换中断时按[恢复说明](../../docs/M115.md)操作。保留原安装介质，避免让旧版写入新版工作区。参见[更新测试](../../tests/desktop-updates.test.mjs)、[工作区回归](../../tests/desktop-workspace.test.mjs)、[设置与取消](../../tests/m62.test.mjs)、[Mac 发布者拒绝](../../tests/desktop-mac.test.mjs)、[Windows 原生自检](../../desktop/windows/verify.ps1)与[验收边界](../../docs/acceptance/M115-M115.md)。
