@@ -175,6 +175,24 @@ const native: Record<Exclude<Protocol, 'openai-chat'>, Codec> = {
   'openai-responses': responses, anthropic, gemini, ollama,
 }
 
+// OpenAI Chat request body shared by the platform provider and the default
+// employee decision adapter. Each caller chooses how strictly tools are required.
+export function openAiChatBody(
+  { model, system, input, tools }: { model: string; system: string; input: string; tools: readonly object[] },
+  toolChoice?: 'required' | 'auto',
+) {
+  return {
+    model,
+    stream: false,
+    max_tokens: 4096,
+    ...(toolChoice ? { tools: tools.map((fn) => ({ type: 'function', function: fn })), tool_choice: toolChoice } : {}),
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: input },
+    ],
+  }
+}
+
 export function wire(target: ModelTarget) {
   const { protocol = 'openai-chat', key = '', model } = target
   const codec = protocol === 'openai-chat' ? undefined : native[protocol]

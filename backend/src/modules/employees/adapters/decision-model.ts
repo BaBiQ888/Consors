@@ -1,6 +1,6 @@
 import { record as object } from '../../../../../shared/contracts/agent-runtime.ts'
 import type { DecisionModelAdapter, ModelRequest } from '../model-ports.ts'
-import { wire } from '../../../providers/protocols.ts'
+import { openAiChatBody, wire } from '../../../providers/protocols.ts'
 import { connectionIssue, deadline, readJson } from '../../../providers/response.ts'
 import { connectionHint } from '../../../application/model-provider.ts'
 import { routeFor } from '../../../providers/model-routes.ts'
@@ -13,18 +13,7 @@ const unsent = (reason: string) => Object.assign(Error(reason), { unsent: true }
 export const chatCompletions: DecisionModelAdapter = {
   version: 1,
   encode({ model, system, input, tools }) {
-    return {
-      model,
-      stream: false,
-      max_tokens: 4096,
-      tool_choice: 'auto',
-      parallel_tool_calls: false,
-      tools: tools.map((fn) => ({ type: 'function', function: fn })),
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: input },
-      ],
-    }
+    return { ...openAiChatBody({ model, system, input, tools }, 'auto'), parallel_tool_calls: false }
   },
   decode(data) {
     const meter = object(data) && object(data.usage) ? data.usage : undefined

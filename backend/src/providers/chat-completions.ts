@@ -1,6 +1,6 @@
 // Provider-specific wire format and response validation. Employee authorization
 // and instruction selection are performed by the generation use case.
-import { wire } from './protocols.ts'
+import { openAiChatBody, wire } from './protocols.ts'
 import { connectionIssue, deadline, rejectionHint, readJson } from './response.ts'
 import { revealsCredential } from '../../../shared/contracts/model-protocols.ts'
 
@@ -45,24 +45,10 @@ export async function complete(
     const response = await transport(endpoint, {
       method: 'POST',
       headers: codec.headers,
-      body: JSON.stringify(codec.encode({ system, input, tools }, true) ?? {
-        model,
-        stream: false,
-        max_tokens: 4096,
-        ...(tools.length
-          ? {
-              tools: tools.map((tool) => ({ type: 'function', function: tool })),
-              tool_choice: 'required',
-            }
-          : {}),
-        messages: [
-          { role: 'system', content: system },
-          {
-            role: 'user',
-            content: input,
-          },
-        ],
-      }),
+      body: JSON.stringify(
+        codec.encode({ system, input, tools }, true) ??
+          openAiChatBody({ model, system, input, tools }, tools.length ? 'required' : undefined),
+      ),
       signal: timeout.signal,
       redirect: 'error',
     })
