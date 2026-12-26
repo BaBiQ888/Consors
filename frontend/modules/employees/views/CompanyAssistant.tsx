@@ -5,6 +5,7 @@ import type { Company } from '../../../../shared/domain/office/model'
 import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
 import { planCompanyRequest, type CompanyResult, type Completed, type ManagementPorts, type Proposal } from '../application/companyAssistant'
+import { activeStaff } from '../../../../shared/domain/office/journal'
 
 type Props = {
   c: Company
@@ -22,7 +23,7 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
   const [fileName, setFileName] = useState('')
   const [text, edit] = useState('')
   const [owner, assign] = useState('')
-  const staff = c.staff.filter(s => !c.m17?.suspended.includes(s.id))
+  const staff = activeStaff(c)
   const person = staff.find(s => s.id === owner)
   const [rows, update] = useState<Exchange[]>([])
   const [progress, report] = useState('')

@@ -3,6 +3,7 @@ import type { Company } from '../../../../shared/domain/office/model'
 import { profileOf } from '../../../../shared/domain/employees/agent'
 import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
 import { knowledgeBinding, knowledgeProjects } from '../../employees/application/companyKnowledge'
+import { activeStaff } from '../../../../shared/domain/office/journal'
 
 type Reader = { owner: string; session: string }
 type Source = { id: string; title: string; revision: string; project: string; version: string; readers: number; expires?: number }
@@ -38,7 +39,7 @@ export function ServerLibrary({ c }: { c: Company }) {
   useLayoutEffect(() => () => request.current?.abort(), [])
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
 
-  const staff = c.staff.filter((s) => !c.m17?.suspended.includes(s.id) &&
+  const staff = activeStaff(c).filter((s) =>
     profileOf(s).tools.includes('cite_lines') && profileOf(s).model !== null &&
     catalog?.readers.some((r) => r.owner === s.id))
   const readers = catalog?.readers.filter((r) => owners.includes(r.owner) && staff.some((s) => s.id === r.owner)) ?? []

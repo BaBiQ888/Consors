@@ -35,6 +35,7 @@ import {
 } from '../application/scheduling'
 import type { Company } from '../../../../shared/domain/office/model'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { activeStaff } from '../../../../shared/domain/office/journal'
 
 function displayTime(at: number) {
   return localTime63(at).replace('T', ' ').slice(5)
@@ -54,8 +55,7 @@ function preview63(steps: Step[], limit: number): { schedule?: Schedule63; error
 
 function people63(c: Company, steps: Step[]) {
   const assigned = new Set(steps.map((s) => s.owner))
-  const team = c.staff
-    .filter((s) => !c.m17?.suspended.includes(s.id))
+  const team = activeStaff(c)
     .map((s) => ({ ...status63(c, s), id: s.id, name: s.name, role: s.role }))
   const roster = team.filter((s) => assigned.has(s.id))
   const alerts: string[] = []

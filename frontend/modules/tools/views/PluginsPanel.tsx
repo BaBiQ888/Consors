@@ -137,6 +137,7 @@ function PluginDesk({ c, seed, canWrite, share }: ModuleProps) {
   const [id, select] = useState('')
   const active = center?.entries.find((x) => x.plugin.id === id) ?? center?.entries[0]
   const plugin = active?.plugin
+  // Plugin previews can render before a company has any staff list.
   const roster = (c.staff ?? []).filter((p) => !c.m17?.suspended.includes(p.id))
     .map(p => p.pluginIdentity ? { ...p, id: p.pluginIdentity } : p)
   const [source, write] = useState('')

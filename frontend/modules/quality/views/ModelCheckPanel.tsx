@@ -5,6 +5,7 @@ import { money } from '../../../../shared/domain/organization/finance'
 import { phases, remaining, type Receipt } from '../../platform/application/duty'
 import { gateway } from '../../employees/application/pi'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { activeStaff } from '../../../../shared/domain/office/journal'
 
 function expense(receipt: Receipt) {
   if (!receipt.called) return '未调用'
@@ -38,7 +39,7 @@ function download(records: Receipt[]) {
 // This panel only reads configuration and ledger summaries. The employee's
 // own order form is responsible for reviewing and authorizing actual work.
 export default function ModelCheckPanel({ c, duty, openBudget, openStaff, navigate }: ModuleProps) {
-  const staff = c.staff.filter((person) => !c.m17?.suspended.includes(person.id))
+  const staff = activeStaff(c)
   const [owner, select] = useState(
     () => staff.find((s) => gateway(s, 'draft_markdown'))?.id || staff[0]?.id || '',
   )

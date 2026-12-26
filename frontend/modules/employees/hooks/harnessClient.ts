@@ -12,6 +12,7 @@ import { sandboxConnector, sandboxItems } from '../../../../shared/contracts/san
 import { orderPhaseLabels } from '../../../../shared/contracts/work-status'
 import type { EmployeeSession } from '../../../../shared/domain/office/sessions'
 import { type Company } from '../../../../shared/domain/office/model'
+import { activeStaff } from '../../../../shared/domain/office/journal'
 import { key55, open55 } from '../../tools/application/plugins'
 import { callHarness } from '../../platform/application/workspace'
 import { hosted } from '../../platform/application/duty'
@@ -340,7 +341,7 @@ export function continuationIssue(previous: Job68 | undefined, tasks: Job68[], s
   if (!previous) return '原工作单已清除或当前不可见，请取消续办。'
   return continuationBlocker(previous, tasks) || materialIssue(previous, source)
 }
-export const active68 = (c: Company) => c.staff.filter((s) => !c.m17?.suspended.includes(s.id))
+export const active68 = activeStaff
 export function person68(s: Company['staff'][number]) {
   return { id: s.id, name: s.name, role: s.role, profile: profileOf(s) }
 }
