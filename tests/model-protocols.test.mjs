@@ -4,7 +4,7 @@ import { config } from '../backend/dist/providers/settings.js'
 import { routeFor, publicRoutes } from '../backend/dist/providers/model-routes.js'
 import { ChatCompletionsProvider } from '../backend/dist/providers/chat-completions.js'
 import { runDecisionModel } from '../backend/dist/modules/employees/adapters/decision-model.js'
-import { modelEndpoint, protocols } from '../shared/dist/contracts/model-protocols.js'
+import { modelEndpoint, protocols, revealsCredential } from '../shared/dist/contracts/model-protocols.js'
 
 const key = 'synthetic-credential'
 const base = 'https://proxy.invalid/tenant/v1'
@@ -153,4 +153,13 @@ test('M71 · 拒绝多次调用、截断、拒答和凭据回显，保留用量�
     e => { assert.deepEqual(e.usage, usage); return !e.message.includes(key) })
     assert.equal(calls, 1)
   }
+})
+
+test('M71 · 直连与员工决策共用凭据回显判定，短密钥只按完全相同处理', () => {
+  assert.equal(revealsCredential('前缀 ' + key + ' 后缀', key), true)
+  assert.equal(revealsCredential(JSON.stringify({ text: key }), key), true)
+  assert.equal(revealsCredential('abc', 'abc'), true)
+  assert.equal(revealsCredential('abcd 里含 abc', 'abc'), false)
+  assert.equal(revealsCredential(key, undefined), false)
+  assert.equal(revealsCredential(key, ''), false)
 })

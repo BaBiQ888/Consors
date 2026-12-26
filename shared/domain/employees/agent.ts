@@ -22,6 +22,8 @@ export type Profile = {
 }
 export type Decision = { tool: Tool; parts?: Skill[] }
 export type Autonomy = { tools: Tool[]; decision?: Decision }
+// Profiles saved before the switch existed inherit it from the drafting tool.
+export const chatSwitch = (p: Pick<Profile, 'chat' | 'tools'>) => p.chat ?? p.tools.includes('draft_markdown')
 export const abilities = Object.keys(access) as Ability[]
 export const defaults = (): Profile => ({ model: '', system: '', tools: [...abilities] })
 export function validAgent(p: Profile) {
@@ -68,7 +70,7 @@ export function validateAccess(p: Profile, kind: string, engine: Engine) {
   if (!validAgent(p)) throw Error('无效的 AI 设置')
   if (engine === 'model' && p.model === null) throw Error('此员工仅允许本地处理')
   if (kind === 'chat') {
-    if (!(p.chat ?? p.tools.includes('draft_markdown'))) throw Error('未开启模型聊天权限')
+    if (!chatSwitch(p)) throw Error('未开启模型聊天权限')
     return
   }
   if (kind === 'delegate') {

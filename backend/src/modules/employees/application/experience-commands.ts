@@ -3,7 +3,7 @@ import type { EmployeeStore } from './employee-store.ts'
 import type { PersonalCommand } from './ports.ts'
 import { check, code } from '../domain/orders.ts'
 import { deliveredSource } from '../../../../../shared/contracts/experience.ts'
-import { ended, rootOf, sessionOf } from '../domain/turns.ts'
+import { ended, rootOf, sessionOf, treeAttempts, treeTurnLimit } from '../domain/turns.ts'
 import { validateExperienceText } from '../domain/experience.ts'
 import { hasRecalledExperience } from './experience-tools.ts'
 import { spaceOf } from './sessions.ts'
@@ -65,8 +65,7 @@ export function experienceScope(state: WorkState, task: WorkTask) {
   const root = rootOf(state, task)
   check(root)
   const session = task.session ?? sessionOf(state, task.owner)?.id
-  const used = state.tasks.reduce((n, t) => n + (t.root === task.root ? t.attempts : 0), 0)
-  const remaining = Math.min(root.limit, 24) - used - (task.phase === 'queued' ? 1 : 0)
+  const remaining = treeTurnLimit(root.limit) - treeAttempts(state.tasks, task.root) - (task.phase === 'queued' ? 1 : 0)
   return { allowed: !!selected(root, task, session), remaining }
 }
 

@@ -9,12 +9,17 @@ export const sessionOf = (s: WorkState, id: string) => s.sessions.find((a) => a.
 export const rootOf = (s: WorkState, t: Pick<WorkTask, 'root'>) =>
   find(s, t.root)
 export { orderEnded as ended } from '../../../../../shared/contracts/work-order.ts'
+import { acceptsAutonomousWork, maxWorkTurns } from '../../../../../shared/contracts/work-order.ts'
+export { maxWorkTurns }
+export const treeTurnLimit = (limit: number) => Math.min(limit, maxWorkTurns)
+export const treeAttempts = (tasks: readonly Pick<WorkTask, 'root' | 'attempts'>[], root: string) =>
+  tasks.reduce((n, t) => n + (t.root === root ? t.attempts : 0), 0)
 export function enabled(employee: Employee | undefined, engine: Engine) {
   const profile = employee?.profile
   if (!Array.isArray(profile?.tools)) return false
   return engine === 'local'
     ? profile.tools.includes('build_brief')
-    : engine === 'model' && profile.model !== null && (profile.autonomous ?? profile.tools.includes('draft_markdown'))
+    : engine === 'model' && acceptsAutonomousWork(profile)
 }
 export const granted = (state: WorkState, task: Pick<WorkTask, 'team' | 'owner' | 'engine'>) =>
   task.team.includes(task.owner) && enabled(current(state, task), task.engine)
@@ -71,8 +76,7 @@ export function uncertain(task: WorkTask, hint = '') {
 }
 export function withinBudget(state: WorkState, task: WorkTask, additional = 0) {
   const root = find(state, task.root)
-  const used = state.tasks.reduce((n, t) => n + (t.root === task.root ? t.attempts : 0), 0)
-  return !!root && Number.isSafeInteger(root.limit) && used + additional <= Math.min(root.limit, 24)
+  return !!root && Number.isSafeInteger(root.limit) && treeAttempts(state.tasks, task.root) + additional <= treeTurnLimit(root.limit)
 }
 export function consume(state: WorkState, task: WorkTask) {
   if (!withinBudget(state, task, 1)) return false

@@ -53,3 +53,14 @@ RuntimeController 复用 duty 和 harness 的应用服务。RuntimeKernel 依赖
 ## 本机复验
 
 按入口与会话核对持久化的在途工作，检查未决状态和单次用量，真实外部故障需单独验证。 [验证记录](../../docs/acceptance/local-follow-up.md)
+
+## 跨模块共用的标识与规则
+
+员工、值班和周期计划各自持久化同一批标识，原先每处手写一份算法。现统一如下，算法与输出逐字节不变，已存的会话、账本和周期授权无需迁移：
+
+- 工作空间键（客户端 + 公司）原有 6 处，路由指纹（地址、远端模型、凭据、单价、协议）原有 2 处，现由[运行时标识](../../backend/src/modules/runtime/bindings.ts)提供。桌面备份清点工作空间时也调用同一函数。
+- 整棵工作树最多 24 轮决策的上限原有 5 处公式，现由[工作单契约](../../shared/contracts/work-order.ts)的 `maxWorkTurns` 和员工领域的 `treeTurnLimit`、`treeAttempts` 提供，公司助手的组队上限也读取同一常量。
+- 「可自主接单」原在前后端内联 7 处，规则是有模型且开启自主开关，未单独设置时沿用写稿权限。现由工作单契约的 `acceptsAutonomousWork` 和 `autonomousSwitch` 提供，模型聊天开关沿用同样写法的 `chatSwitch`。员工领域因分层不能引用生成的执行包类型，仍保留一份配置类型，[装配入口](../../backend/src/modules/employees/runtime.ts)用编译期断言保证两份一致。
+- 直连生成和员工决策检查模型输出是否含服务凭据，原先口径不同（一处要求密钥不少于 6 位才按包含判定，另一处只要包含）。现统一用[模型协议契约](../../shared/contracts/model-protocols.ts)的 `revealsCredential`，短于 6 位的密钥只按完全相同判定。
+
+复验：`work-loop`、`experience-tools`、`experience-runtime`、`entry-goals`、`company-capabilities`、`company-team`、`desktop-workspace`、`entry-schedule`、`runtime-duty`、`unified-sessions`、`work-status-duty`、`m68`、`invitation-protocol`、`model-provider`、`model-protocols`、`entry-chat`、`entry-mode`、`loop-parity`、`transport-layers` 各自单独运行。

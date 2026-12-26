@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { validAgent, type Profile } from '../../../generated/worker.js'
 import { record } from '../../../../../shared/contracts/agent-runtime.ts'
+import { acceptsAutonomousWork } from '../../../../../shared/contracts/work-order.ts'
+import { routePin, workspaceKey } from '../../runtime/bindings.ts'
 import { calendar, type AutonomousPlan, type Plan } from '../domain/schedule.ts'
 import type { ResolveRoute, Settings } from '../ports.ts'
 import type { EmployeeHarnessPort } from '../../employees/application/ports.ts'
@@ -21,7 +23,6 @@ const denied = '周期授权或模型配置已变化，请撤销后重新授权�
 const expired = '周期授权已过期，请撤销后重新授权。'
 const pending = '接单结果待核对，未自动重发。'
 const originOf = (id: string, version: string) => ({ kind: 'schedule', id, version })
-const providerPin = (route: ReturnType<ResolveRoute>) => hash([route.endpoint, route.model, route.key, route.prices, ...(route.protocol ? [route.protocol] : [])])
 
 interface AuthorizedOrder {
   approved: true
@@ -90,8 +91,7 @@ function authorization(input: Record<string, unknown>, settings: Settings, route
       field(person.name, 60) &&
       field(person.role, 60) &&
       validAgent(person.profile) &&
-      person.profile.model !== null &&
-      (person.profile.autonomous ?? person.profile.tools.includes('draft_markdown')) &&
+      acceptsAutonomousWork(person.profile) &&
       field(goal, 1200) &&
       field(source, 12000, true) &&
       typeof limit === 'number' && Number.isInteger(limit) &&
@@ -117,7 +117,7 @@ function authorization(input: Record<string, unknown>, settings: Settings, route
   const employee = { id: owner, name: person.name, role: person.role, profile: person.profile }
   return {
     title, time, count, original: order,
-    pin: providerPin(provider),
+    pin: routePin(provider),
     order: {
       approved: true,
       engine: 'model',
@@ -239,13 +239,13 @@ export function openRecurring({
       check(
         'version' in grant && grant.version === version &&
           settings.models.includes(grant.alias) &&
-          providerPin(routeFor(settings, grant.alias)) === grant.pin &&
+          routePin(routeFor(settings, grant.alias)) === grant.pin &&
           hash(preferenceOf(sessions, space, plan.owner)) === grant.preference,
         denied,
       )
       return grant
     }
-    check('order' in grant && digest(grant.client + '|' + grant.company) === space, denied)
+    check('order' in grant && workspaceKey(grant.client, grant.company) === space, denied)
     const { pin, order } = authorization(
       {
         title,

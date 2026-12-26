@@ -16,7 +16,7 @@ import {
 } from './invitations.ts'
 import { invitationState, inviteTTL, validInvitationReply } from './invitation-journal.ts'
 import { dissentAction, dissentTools } from './dissent.ts'
-import { enabled, ended } from '../domain/turns.ts'
+import { enabled, ended, treeTurnLimit } from '../domain/turns.ts'
 import {
   checkRevision,
   nextPlan,
@@ -77,7 +77,7 @@ function batchCapacity(state: RosterState, task: WorkTask, inviting = false) {
     : 0
   return Math.min(
     Math.min(task.limit, maxChildren + 1) - tree.length,
-    Math.floor((Math.min(task.limit, 24) - used - sender - 1 - other) / (inviting ? 2 : 1)),
+    Math.floor((treeTurnLimit(task.limit) - used - sender - 1 - other) / (inviting ? 2 : 1)),
   )
 }
 

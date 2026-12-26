@@ -1,4 +1,5 @@
 import { record as object } from '../../../../../shared/contracts/agent-runtime.ts'
+import { revealsCredential } from '../../../../../shared/contracts/model-protocols.ts'
 import type { Decision, HistoryEntry, ToolDefinition, ToolSchema } from './types.ts'
 
 type Entry = Pick<ToolDefinition, 'name' | 'description' | 'parameters' | 'contract'>
@@ -73,7 +74,7 @@ export function catalog(tools: ToolDefinition[], outcomeVersion?: 1) {
 }
 
 function safeArgs(value: unknown, secret: string | undefined, depth = 0): boolean {
-  if (typeof value === 'string') return !secret || !value.includes(secret)
+  if (typeof value === 'string') return !revealsCredential(value, secret)
   if (depth > 16) return false
   if (typeof value === 'number') return Number.isFinite(value)
   if (value === null || typeof value !== 'object') return true
@@ -81,7 +82,7 @@ function safeArgs(value: unknown, secret: string | undefined, depth = 0): boolea
   return entries.every(
     ([key, v]) =>
       !['__proto__', 'prototype', 'constructor'].includes(key) &&
-      (!secret || !key.includes(secret)) &&
+      !revealsCredential(key, secret) &&
       safeArgs(v, secret, depth + 1),
   )
 }
@@ -102,7 +103,7 @@ export function interpret(
     throw Object.assign(Error(why), { usage })
   }
   if (data?.truncated) fail('本轮输出被截断，未采用不完整的工具调用或稿件。')
-  if (key && typeof data?.content === 'string' && data.content.includes(key))
+  if (typeof data?.content === 'string' && revealsCredential(data.content, key))
     fail('模型结果含服务凭据，已停止处理。')
   const unconfirmed = (message: string): Decision => ({
     action: 'help', text: '员工未确认目标已完成，请核对以下说明。\n' + message.trim(), usage,

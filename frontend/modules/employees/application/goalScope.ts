@@ -1,4 +1,5 @@
 import { profileOf } from '../../../../shared/domain/employees/agent'
+import { acceptsAutonomousWork } from '../../../../shared/contracts/work-order'
 import { supervisors } from '../../../../shared/domain/employees/supervision'
 import type { Company } from '../../../../shared/domain/office/model'
 import { employeeVersion } from './entryActor'
@@ -11,7 +12,7 @@ export function goalScope(c: Company, kind: GoalKind) {
   const people = c.staff.filter((s) => {
     if (c.m17?.suspended.includes(s.id)) return false
     const p = profileOf(s)
-    return p.model !== null && (p.autonomous ?? p.tools.includes('draft_markdown'))
+    return acceptsAutonomousWork(p)
   })
   const leads = kind === 'delegate'
     ? supervisors(c).filter((lead) => people.includes(lead))

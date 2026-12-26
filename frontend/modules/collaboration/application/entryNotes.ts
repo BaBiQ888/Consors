@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/domain/collaboration/meetings'
 import { meeting, roles, type Project } from '../../../../shared/domain/collaboration/project'
 import { profileOf } from '../../../../shared/domain/employees/agent'
+import { acceptsAutonomousWork } from '../../../../shared/contracts/work-order'
 import type { Company } from '../../../../shared/domain/office/model'
 
 type Author = { id: string; name: string; role?: string; dept?: string }
@@ -24,9 +25,7 @@ function eligible(c: Company, roster: Author[]) {
     )
       return []
     const profile = profileOf(person)
-    return profile.model !== null &&
-      profile.tools.includes('meeting') &&
-      (profile.autonomous ?? profile.tools.includes('draft_markdown'))
+    return profile.tools.includes('meeting') && acceptsAutonomousWork(profile)
       ? [id]
       : []
   })

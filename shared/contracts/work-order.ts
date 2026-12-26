@@ -1,3 +1,19 @@
+interface AutonomyProfile {
+  model?: string | null
+  autonomous?: boolean
+  tools: readonly string[]
+}
+// Profiles saved before the switch existed inherit it from the drafting tool.
+export const autonomousSwitch = (profile: AutonomyProfile) =>
+  profile.autonomous ?? profile.tools.includes('draft_markdown')
+// Null forbids model use. An empty or missing model follows the gateway default.
+export const acceptsAutonomousWork = (profile: AutonomyProfile) =>
+  profile.model !== null && autonomousSwitch(profile)
+
+// One work tree, including every delegated branch, shares at most this many
+// model decisions. Orders may ask for fewer, never more.
+export const maxWorkTurns = 24
+
 interface Order {
   id: string
   root: string

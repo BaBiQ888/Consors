@@ -2,6 +2,7 @@
 // and instruction selection are performed by the generation use case.
 import { wire } from './protocols.ts'
 import { connectionIssue, deadline, rejectionHint, readJson } from './response.ts'
+import { revealsCredential } from '../../../shared/contracts/model-protocols.ts'
 
 import {
   connectionHint, ProviderError, type ModelProvider, type ModelTarget, type ModelInput,
@@ -75,8 +76,7 @@ export async function complete(
       input: tokenCount(counts.prompt_tokens),
       output: tokenCount(counts.completion_tokens),
     }
-    const leaksKey = (s: string) => route.key && (s === route.key || (route.key.length >= 6 && s.includes(route.key)))
-    if (typeof body === 'string' && leaksKey(body))
+    if (typeof body === 'string' && revealsCredential(body, route.key))
       throw new ProviderError('模型返回了服务凭据，已丢弃结果。', usage)
     if (choice.finish_reason === 'length')
       throw new ProviderError('模型输出达到上限，内容不完整，请缩短任务后重试。', usage)
@@ -100,7 +100,7 @@ export async function complete(
       } catch {
         throw new ProviderError('模型返回了无效的工具参数。', usage)
       }
-      if (leaksKey(JSON.stringify(args))) throw new ProviderError('模型返回了服务凭据，已丢弃结果。', usage)
+      if (revealsCredential(JSON.stringify(args), route.key)) throw new ProviderError('模型返回了服务凭据，已丢弃结果。', usage)
       return { body: JSON.stringify({ name: tool.name, arguments: args }), usage }
     }
     if (

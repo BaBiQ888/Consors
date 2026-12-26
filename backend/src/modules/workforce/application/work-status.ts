@@ -3,6 +3,7 @@ import type { WorkStatus } from '../domain/receipt.ts'
 import type { StatusQuery } from '../contracts.ts'
 import { check, validId } from './validation.ts'
 import { dutyKinds, dutyPhases } from '../../../../../shared/contracts/work-status.ts'
+import { workspaceKey } from '../../runtime/bindings.ts'
 
 const time = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 const kinds = new Set<string>([...dutyKinds, 'team', 'schedule'])
@@ -39,7 +40,7 @@ export function openWorkStatus(ledger: Pick<Ledger, 'workStatusPage'>, changes: 
         '工作状态游标无效，请刷新。',
       )
     }
-    const space = digest(client + '|' + company)
+    const space = workspaceKey(client, company)
     const revision = digest(
       JSON.stringify([changes.generation, space, changes.revision(space), owner, limit]),
     )

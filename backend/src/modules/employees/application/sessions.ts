@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { workspaceKey } from '../../runtime/bindings.ts'
 import { sessionLimits, SessionQueue, type SessionLimits } from './session-queue.ts'
 import type { EmployeeSession, SessionRepository } from '../domain/session.ts'
 import type { SessionPort } from '../../runtime/kernel.ts'
@@ -10,7 +10,7 @@ export function spaceOf(key: string) {
   if (!Array.isArray(pair) || pair.length !== 2 ||
       typeof pair[0] !== 'string' || typeof pair[1] !== 'string')
     throw Error('员工会话空间无效。')
-  return createHash('sha256').update(pair[0] + '|' + pair[1]).digest('hex')
+  return workspaceKey(pair[0], pair[1])
 }
 
 interface Owner {

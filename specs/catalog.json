@@ -2825,7 +2825,10 @@
         "backend/src/modules/employees/application/calls.ts",
         "backend/src/modules/employees/adapters/models.ts",
         "backend/src/modules/employees/application/recovery.ts",
-        "scripts/backend-types.mjs"
+        "scripts/backend-types.mjs",
+        "backend/src/modules/runtime/bindings.ts",
+        "shared/contracts/work-order.ts",
+        "shared/contracts/model-protocols.ts"
       ],
       "tests": [
         "tests/runtime-gateway.test.mjs",

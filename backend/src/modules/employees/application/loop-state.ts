@@ -1,5 +1,6 @@
 import type { DecisionTask, HistoryEntry, Plan, WorkState } from '../domain/types.ts'
 import type { invitationState } from './invitation-journal.ts'
+import { maxWorkTurns, treeAttempts, treeTurnLimit } from '../domain/turns.ts'
 
 type Counts = ReturnType<typeof counts>
 interface LoopState {
@@ -16,14 +17,9 @@ interface LoopState {
 // Computed after consume(), for the decision copy only. Siblings can spend the
 // shared balance while the model is thinking. Dispatch still checks capacity.
 export function remainingTurns(state: WorkState, task: Pick<DecisionTask, 'root'>) {
-  let used = 0
-  let limit: number | undefined
-  for (const item of state.tasks) {
-    if (item.root !== task.root) continue
-    if (item.id === task.root) limit = item.limit
-    used += item.attempts
-  }
-  if (typeof limit === 'number' && Number.isSafeInteger(limit)) return Math.max(0, Math.min(limit, 24) - used)
+  const limit = state.tasks.find((item) => item.id === task.root)?.limit
+  if (typeof limit === 'number' && Number.isSafeInteger(limit))
+    return Math.max(0, treeTurnLimit(limit) - treeAttempts(state.tasks, task.root))
 }
 
 const observations = new Set(['tool', 'error', 'received', 'reply', 'recovery', 'wake', 'resolution'])
@@ -46,7 +42,7 @@ export function workState(task: DecisionTask, plan?: Plan, invitations?: ReturnT
     remaining < 0 ||
     !Number.isSafeInteger(attempts) ||
     attempts < 1 ||
-    attempts + remaining > 24
+    attempts + remaining > maxWorkTurns
   )
     return
   const type = history.at(-1)?.type

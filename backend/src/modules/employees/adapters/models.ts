@@ -6,7 +6,8 @@ import type {
 } from '../model-ports.ts'
 import { routeFor } from '../../../providers/model-routes.ts'
 import { connectionIssue } from '../../../providers/response.ts'
-import { hash as digest, rootOf, sessionOf } from '../domain/turns.ts'
+import { routePin } from '../../runtime/bindings.ts'
+import { rootOf, sessionOf } from '../domain/turns.ts'
 
 type Settle = ReturnType<DutyPort['beginTurn']>
 const unsent = (message: string) => Object.assign(Error(message), { unsent: true })
@@ -17,7 +18,7 @@ export function routeBinding(settings: ModelSettings, e: Employee) {
   const r = routeFor(settings, alias)
   return {
     publicRoute: { owner: e.id, alias, model: r.model, destination: new URL(r.endpoint).origin },
-    pin: digest([r.endpoint, r.model, r.key, r.prices, ...(r.protocol ? [r.protocol] : [])]),
+    pin: routePin(r),
   }
 }
 

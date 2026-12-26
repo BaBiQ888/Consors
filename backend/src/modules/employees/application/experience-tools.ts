@@ -1,6 +1,7 @@
 import type { DecisionTask, HistoryEntry, ToolCall, ToolDefinition, WorkTask } from '../domain/types.ts'
 import { isExperienceText, validateExperienceText } from '../domain/experience.ts'
 import { check, exact, id, validateToolArguments } from '../domain/schema.ts'
+import { treeTurnLimit } from '../domain/turns.ts'
 
 const propose = 'propose_experience'
 const recall = 'recall_experience'
@@ -24,7 +25,7 @@ export function experienceTools(task: WorkTask, allowed: boolean, remaining?: nu
     !Number.isSafeInteger(task.limit) ||
     !Number.isSafeInteger(task.attempts) ||
     task.attempts < 0 ||
-    Math.min(task.limit, 24) - task.attempts - (task.phase === 'queued' ? 1 : 0) < 1 ||
+    treeTurnLimit(task.limit) - task.attempts - (task.phase === 'queued' ? 1 : 0) < 1 ||
     (remaining !== undefined && (!Number.isSafeInteger(remaining) || remaining < 1))
   )
     return []

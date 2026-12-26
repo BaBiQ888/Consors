@@ -52,3 +52,8 @@ export function modelEndpoint(base: unknown, protocol: Protocol = 'openai-chat',
 
 export const validPrices = (p: unknown): p is [number, number] =>
   Array.isArray(p) && p.length === 2 && p.every((n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100000)
+
+// A model result that repeats the service credential is discarded. Keys shorter
+// than six characters only match exactly, so ordinary text cannot trip the check.
+export const revealsCredential = (text: string, key?: string) =>
+  !!key && (text === key || (key.length >= 6 && text.includes(key)))

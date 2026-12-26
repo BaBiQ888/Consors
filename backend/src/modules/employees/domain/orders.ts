@@ -1,6 +1,6 @@
 import type { Employee, Engine, Experience, Grant, Memory, RootTask, WorkState } from './types.ts'
 import { check, code, text } from './validation.ts'
-import { hash as digest, sessionOf, ended, enabled } from './turns.ts'
+import { hash as digest, sessionOf, ended, enabled, maxWorkTurns } from './turns.ts'
 import { entryBudgetTarget, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
 import { isMemoryToken } from '../../../../../shared/contracts/memory.ts'
 import { exact, object } from './schema.ts'
@@ -70,7 +70,7 @@ export function admit(s: WorkState, d: AdmissionInput, policy: AdmissionPolicy, 
       text(source, 12000, engine === 'model') &&
       typeof limit === 'number' && Number.isSafeInteger(limit) &&
       limit >= 1 &&
-      limit <= 24,
+      limit <= maxWorkTurns,
   )
   const members = roster(employees, engine, validAgent)
   const team = members.map((m) => m.id)

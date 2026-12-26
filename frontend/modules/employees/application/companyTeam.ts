@@ -5,6 +5,7 @@ import type { HiringPolicy } from '../../../../shared/domain/office/hiring'
 import { recruit } from '../../../../shared/domain/office/talent'
 import { uid, type Company } from '../../../../shared/domain/office/model'
 import type { ModelCall } from '../../platform/application/workspace'
+import { maxWorkTurns } from '../../../../shared/contracts/work-order'
 import { byName, expiresAt, field, inspect, type Args, type CompanyDraft } from './companyTools'
 
 export function count(args: Args, key: string, max: number, min = 1) {
@@ -67,7 +68,7 @@ export async function planTeam(d: CompanyDraft, original: Company, args: Args,
       JSON.stringify(rule) !== JSON.stringify(current) || !profileOf(s).tools.includes('plan_team'))
     throw Error('需要一名已获分工权限的在岗主管，新增委托须先确认。')
   const goal = field(args, 'goal')!
-  const limit = count(args, 'limit', 24)
+  const limit = count(args, 'limit', maxWorkTurns)
   const budget = rule && usage(original, rule)
   const check = () => {
     signal.throwIfAborted()

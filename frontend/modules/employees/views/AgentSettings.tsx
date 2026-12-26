@@ -11,11 +11,14 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type { Company, Staff } from '../../../../shared/domain/office/model'
-import { abilities, access, profileOf, defaults, type Profile } from '../../../../shared/domain/employees/agent'
+import { abilities, access, chatSwitch, profileOf, defaults, type Profile } from '../../../../shared/domain/employees/agent'
+import { autonomousSwitch } from '../../../../shared/contracts/work-order'
 import { gateway } from '../application/pi'
 import { imported69, useToolRevision } from '../hooks/harnessClient'
 import { personality, personalities } from '../../../../shared/domain/office/people'
 import Avatar from '../../office/views/Avatar'
+
+const switches = { chat: chatSwitch, autonomous: autonomousSwitch }
 
 const hints = {
   build_brief: '摘录原文，或在主管托管中处理分给自己的摘录',
@@ -33,8 +36,7 @@ const icons = {
 }
 
 function permissionCount(p: Profile) {
-  const legacy = p.tools.includes('draft_markdown')
-  return p.tools.length + Number(p.chat ?? legacy) + Number(p.autonomous ?? legacy)
+  return p.tools.length + Number(chatSwitch(p)) + Number(autonomousSwitch(p))
 }
 
 export function AgentEntry({ staff, open }: { staff: Staff; open: () => void }) {
@@ -169,10 +171,10 @@ export function AgentSettings({
             </small>
           </div>
           {(['chat', 'autonomous'] as const).map((key) => (
-            <label key={key} className={(p[key] ?? p.tools.includes('draft_markdown')) ? 'enabled' : ''}>
+            <label key={key} className={switches[key](p) ? 'enabled' : ''}>
               {key === 'chat' ? <MessagesSquare size={17} /> : <ShieldCheck size={17} />}
               <span>{key === 'chat' ? '模型聊天' : '自主接单'}<small>未单独设置时沿用写稿权限</small></span>
-              <input type="checkbox" checked={p[key] ?? p.tools.includes('draft_markdown')}
+              <input type="checkbox" checked={switches[key](p)}
                 onChange={(ev) => update({ ...p, [key]: ev.target.checked })} />
             </label>
           ))}

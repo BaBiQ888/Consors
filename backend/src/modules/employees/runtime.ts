@@ -6,7 +6,7 @@ import type { EmployeeStore } from './application/employee-store.ts'
 
 // One protected local endpoint for employee work. Models never receive the ledger,
 // grant documents, client identifier, or another assignment's transcript.
-import { validAgent } from '../../generated/worker.js'
+import { validAgent, type Profile } from '../../generated/worker.js'
 import { createSessions } from './application/sessions.ts'
 import { createEmployeeScheduler } from './application/scheduler.ts'
 import {
@@ -39,6 +39,11 @@ import { workStatusReader } from './application/work-status.ts'
 import { employeeCommands } from './application/commands.ts'
 import { board } from './adapters/board.ts'
 import { budgetedDecision, routeBinding } from './adapters/models.ts'
+
+// Domain rules may not import the generated worker, so they keep their own copy
+// of the profile shape. Type checking fails here if the two copies drift apart.
+type SameShape<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+export const profileShapeMatches: SameShape<Profile, Employee['profile']> = true
 
 export interface HarnessOptions {
   path?: string

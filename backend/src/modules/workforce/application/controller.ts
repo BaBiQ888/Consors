@@ -1,6 +1,6 @@
 import { record } from '../../../../../shared/contracts/agent-runtime.ts'
 import { check, validId } from './validation.ts'
-import { digest } from './runtime.ts'
+import { workspaceKey } from '../../runtime/bindings.ts'
 import type { DutyCommands } from './commands.ts'
 
 const amount = (value: unknown): value is number =>
@@ -16,7 +16,7 @@ export class DutyController {
     check(record(data))
     const { client, company, action, id, target, ticket, pending = [], ack = [] } = data
     check(typeof client === 'string' && /^[a-f0-9]{48}$/.test(client) && validId(company))
-    const space = digest(client + '|' + company)
+    const space = workspaceKey(client, company)
     // History is read-only and never participates in delivery or company sync.
     if (data.view === 'history') return this.commands.history(space, data)
     check(ids(pending) && ids(ack))

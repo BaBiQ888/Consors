@@ -3,6 +3,7 @@ import {
   closeSync, copyFileSync, constants, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync,
   readSync, readdirSync, renameSync, rmSync, statfsSync, writeFileSync,
 } from 'node:fs'
+import { workspaceKey } from '../../modules/runtime/bindings.ts'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -130,7 +131,7 @@ export function copySet(root: string, target: string, listing: ReturnType<typeof
 
 // Only inspect unsealed branches after the service has released all databases.
 export function inspectDatabases(root: string, client: string, companies: string[], idle: boolean) {
-  const spaces = new Set(companies.map(company => hash(client + '|' + company)))
+  const spaces = new Set(companies.map(company => workspaceKey(client, company)))
   const busy = '还有运行中的工作或定时计划，请先结束或暂停，再创建或恢复备份。'
   for (const name of databases) {
     const path = join(root, '.consors', name)

@@ -6,6 +6,7 @@ import { DutyCommands } from './commands.ts'
 import { publicTicket, phaseExecutor } from './phase.ts'
 import { preferenceOf, preferenceDigest } from './session-grant.ts'
 import { bindTicket, checkReplay, digest, routeBinding } from './runtime.ts'
+import { workspaceKey } from '../../runtime/bindings.ts'
 import { participants, type execute, type Ticket } from '../../../generated/worker.js'
 import { budgetIssue as overLimit, cost, defaultLimit, type Prices } from '../domain/budget.ts'
 import type { Cycle, Receipt, Usage } from '../domain/receipt.ts'
@@ -149,7 +150,7 @@ export function createDutyService({
   }
   function beginTurn({ client, company, root, target = root, owner, alias, call, bytes }: TurnCharge) {
     check(/^[a-f0-9]{48}$/.test(client) && [company, owner, root, target].every(validId))
-    const space = digest(client + '|' + company)
+    const space = workspaceKey(client, company)
     schedule.checkTurn(space, root, owner, target)
     const id = 'h' + digest(JSON.stringify([root, owner, call])).slice(0, 47)
     check(!one(space, id), '该轮模型请求已登记，请核对账单。')

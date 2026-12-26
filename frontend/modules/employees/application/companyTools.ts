@@ -1,6 +1,7 @@
 import { sandboxConnector } from '../../../../shared/contracts/sandbox'
 import { parseCompanyCall } from '../../../../shared/contracts/company-assistant'
-import { access, abilities, profileOf, validAgent, type Profile } from '../../../../shared/domain/employees/agent'
+import { access, abilities, chatSwitch, profileOf, validAgent, type Profile } from '../../../../shared/domain/employees/agent'
+import { autonomousSwitch } from '../../../../shared/contracts/work-order'
 import { busy } from '../../../../shared/domain/employees/models'
 import { type Company, type Staff } from '../../../../shared/domain/office/model'
 import { depart, freeSeats, reactivate, recruit, transfer } from '../../../../shared/domain/office/talent'
@@ -102,8 +103,8 @@ export function inspect(d: CompanyDraft, s: Staff, models: readonly string[]) {
   ]
   return {
     name: s.name, model: activeModel(profile), enabled: profile.tools,
-    chat: profile.chat ?? profile.tools.includes('draft_markdown'),
-    autonomous: profile.autonomous ?? profile.tools.includes('draft_markdown'),
+    chat: chatSwitch(profile),
+    autonomous: autonomousSwitch(profile),
     extensions, localOnly: profile.model === null,
     modelAvailable: profile.model !== null && (profile.model ? models.includes(profile.model) : !!models.length),
   }
