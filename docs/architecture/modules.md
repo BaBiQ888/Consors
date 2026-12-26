@@ -150,7 +150,7 @@
 | [frontend/modules/employees/application/entryActor.ts](../../frontend/modules/employees/application/entryActor.ts) | 3 / 9 | — |
 | [frontend/modules/employees/application/executionPolicy.ts](../../frontend/modules/employees/application/executionPolicy.ts) | 0 / 4 | [M71](../../specs/071-m71/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/application/goalScope.ts](../../frontend/modules/employees/application/goalScope.ts) | 5 / 3 | [M88](../../specs/088-m88/plan.md) |
-| [frontend/modules/employees/application/pi.ts](../../frontend/modules/employees/application/pi.ts) | 6 / 46 | [M2](../../specs/002-m02/plan.md)、[M30](../../specs/030-m30/plan.md) |
+| [frontend/modules/employees/application/pi.ts](../../frontend/modules/employees/application/pi.ts) | 5 / 46 | [M2](../../specs/002-m02/plan.md)、[M30](../../specs/030-m30/plan.md) |
 | [frontend/modules/employees/application/planning.ts](../../frontend/modules/employees/application/planning.ts) | 10 / 2 | [M43](../../specs/043-m43/plan.md) |
 | [frontend/modules/employees/application/readMaterial.ts](../../frontend/modules/employees/application/readMaterial.ts) | 2 / 4 | [M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/application/tasks.ts](../../frontend/modules/employees/application/tasks.ts) | 11 / 1 | [M2](../../specs/002-m02/plan.md) |
@@ -417,7 +417,7 @@
 | [frontend/infrastructure/transport/employees.ts](../../frontend/infrastructure/transport/employees.ts) | 4 / 3 | [M5](../../specs/005-m05/plan.md)、[M80](../../specs/080-m80/plan.md) |
 | [frontend/infrastructure/transport/execution.ts](../../frontend/infrastructure/transport/execution.ts) | 3 / 5 | [M50](../../specs/050-m50/plan.md) |
 | [frontend/infrastructure/transport/http.ts](../../frontend/infrastructure/transport/http.ts) | 6 / 22 | [M80](../../specs/080-m80/plan.md)、[M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md)、[M111](../../specs/111-m111/plan.md) |
-| [frontend/infrastructure/transport/models.ts](../../frontend/infrastructure/transport/models.ts) | 6 / 3 | [M30](../../specs/030-m30/plan.md)、[M33](../../specs/033-m33/plan.md)、[M80](../../specs/080-m80/plan.md) |
+| [frontend/infrastructure/transport/models.ts](../../frontend/infrastructure/transport/models.ts) | 6 / 2 | [M30](../../specs/030-m30/plan.md)、[M33](../../specs/033-m33/plan.md)、[M80](../../specs/080-m80/plan.md) |
 
 ## 前端 · 宿主与通用逻辑 · 8
 

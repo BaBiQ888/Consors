@@ -45,7 +45,7 @@ flowchart TD
 
 | 入口 | 开放范围 | 上限 |
 | --- | --- | ---: |
-| generate | 本机未装配值班服务 | 160000 字节 |
+| generate | 本机未装配值班服务（兼容入口，见下文） | 160000 字节 |
 | duty、tools、browser、apps、embeddings、recipe、runtime | 本机已装配值班服务 | 160000 字节 |
 | harness | 本机值班且具备自主员工服务 | 1 MiB |
 | desktop | 本机值班 | 2 MiB |
@@ -53,6 +53,14 @@ flowchart TD
 | dynamic、workspace | 本机值班 | 512 KiB |
 | cloud | 已装配同步服务 | 17 MiB |
 | worker、webhook | 对应的同步服务方法可用 | 256 KiB |
+
+## 兼容入口与退役条件
+
+官方入口都会装配值班服务：Web 双进程、组合启动、工具版、桌面端和 Docker 均经 [services](../../backend/src/bootstrap/services.ts) 装配，独立同步站在注册本机命令前返回。所以直连生成 `generate` 在正式运行中不会注册，页面也不再请求它：单文件版的模型任务直接提示改用本机服务或资料摘录，有本机服务时模型任务一律进入值班队列。
+
+保留它只为两类调用方：一是自行组装网关、不传值班服务的嵌入方，经 [actions](../../backend/src/application/actions.ts) 与 [generation](../../backend/src/application/generation.ts) 两个兼容出口引用；二是[网关测试](../../tests/gateway.test.mjs)，用它检验来源、会话、字节上限和上游错误映射。根目录的 [generation.ts](../../backend/src/generation.ts) 与 [actions.ts](../../backend/src/actions.ts) 是装配文件，要引用供应商和工具适配器，按分层规则不能移进 application。
+
+满足以下两条后一并删除直连路由、DirectGenerationService、directGenerator 和两个兼容出口：网关安全用例改用值班路由覆盖同样的来源、会话、上限与错误映射；版本记录提前一个版本说明嵌入方改为传入值班服务。
 
 ## 用例追踪与失败处理
 

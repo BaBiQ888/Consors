@@ -6,7 +6,7 @@ import { activeRef } from '../../../../shared/contracts/runtime/references'
 import { beginEmployeeTurn } from '../../../../shared/domain/office/sessions'
 import { hasLocalService } from '../../../infrastructure/transport/http'
 import { localTurns } from './localSessions'
-import { invoke } from '../../employees/application/pi'
+import { offlineModel } from '../../employees/application/pi'
 export * from '../../../../shared/application/dispatch'
 
 // Only an isolated, in-memory fixture can run before a company is admitted
@@ -101,7 +101,7 @@ export function send(
         if (!started) throw Error('本次授权已失效。')
         return run()
       }),
-    generate: example ? undefined : invoke,
+    generate: example ? undefined : offlineModel,
     step:
       job.kind !== 'private'
         ? undefined

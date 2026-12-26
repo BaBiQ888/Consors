@@ -6,13 +6,15 @@
 
 | 入口 | 接收及返回 | 依赖与边界 |
 | --- | --- | --- |
-| [同步站](../../backend/src/modules/organization/application/station.ts) | 会话、公司存档、协作和企业命令 | 组装数据库与应用服务，验证会话后传入账号，关闭时停止任务计时器 |
-| [企业服务](../../backend/src/modules/organization/application/enterprise.ts) | 企业命令与登录身份 | 组织服务提供当前权限，调度服务报告交付，账本仅接受内部计量。节点与回调各走独立入口 |
-| [组织](../../backend/src/modules/organization/application/tenants.ts) | 组织、邀请、部门与成员 | 以组织版本拒绝陈旧写入，成员变更和失效任务清理共用事务 |
-| [调度](../../backend/src/modules/organization/application/workers.ts) | 派单、节点密钥、领取和交付 | 仅接受预定义文本规则。每个节点同一时刻最多持一份有效租约 |
+| [同步站](../../backend/src/modules/organization/station.ts) | 会话、公司存档、协作和企业命令 | 组装数据库与应用服务，验证会话后传入账号，关闭时停止任务计时器 |
+| [企业服务](../../backend/src/modules/organization/enterprise.ts) | 企业命令与登录身份 | 组织服务提供当前权限，调度服务报告交付，账本仅接受内部计量。节点与回调各走独立入口 |
+| [组织](../../backend/src/modules/organization/tenants.ts) | 组织、邀请、部门与成员 | 以组织版本拒绝陈旧写入，成员变更和失效任务清理共用事务 |
+| [调度](../../backend/src/modules/organization/workers.ts) | 派单、节点密钥、领取和交付 | 仅接受预定义文本规则。每个节点同一时刻最多持一份有效租约 |
 | [订阅](../../backend/src/modules/organization/billing.ts) | 试算、周期用量、结账与回执 | 只有所有者、财务能操作账单。前端无权自报用量或声明付款成功 |
 
 ## 分层依赖
+
+模块根目录的 station、enterprise、tenants、workers、jobs、hub、collaboration 是各子域的装配文件，负责打开数据库并组合应用服务。`application/` 下的同名文件只有一两行，转发这些装配文件，保留给测试和随包脚本的旧导入路径，不含业务逻辑。新代码直接引用模块根目录的装配文件。
 
 - 领域层定义角色能力、组织事件、调度操作、租约判定与套餐规则。纯业务计算无需网络或数据库。
 - 应用层按命令协调用户会话、快照读写、组织成员、任务领取、计费和回调，显式注入时钟、仓储与支付端口。

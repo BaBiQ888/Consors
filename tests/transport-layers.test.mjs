@@ -99,7 +99,7 @@ test('传输边界 · 仅独立同步站不可执行本机命令，离线页不�
   await assert.rejects(employees.callTools({}), /请先启动本机服务/)
   await assert.rejects(employees.callHarness('company', {}), /请先启动本机服务/)
   await assert.rejects(execution.desktopRequest('company', {}), /请从本机服务/)
-  await assert.rejects(models.invoke({}, new AbortController().signal), /单文件版/)
+  await assert.rejects(models.offlineModel({}, new AbortController().signal), /单文件版/)
   assert.equal(calls.length, 0)
   await sync.cloudPost({ action: 'list' })
   assert.equal(calls[0].path, api.cloud)
@@ -225,14 +225,11 @@ test('传输边界 · 仅轮换值班服务凭证时旧模型确认应立即失�
   assert.equal(calls.length, 0)
 })
 
-test('传输边界 · 模型响应先核对正文和用量，错误字段只采信字符串', async (t) => {
-  const { answer } = page(t)
-  const { invoke } = await load('frontend/infrastructure/transport/models.ts')
-  const request = () => invoke({}, new AbortController().signal)
-  answer(async () => Response.json({ body: 'fixture', usage: { input: 5, output: -1 } }))
-  assert.deepEqual(await request(), { body: 'fixture', usage: { input: 5, output: null } })
-  answer(async () => Response.json({ body: 123 }))
-  await assert.rejects(request(), /没有返回正文/)
-  answer(async () => Response.json({ error: { detail: 'fixture' } }, { status: 502 }))
-  await assert.rejects(request(), /模型请求未成功/)
+test('传输边界 · 页面不直接调用模型，单文件版只说明原因且不发请求', async (t) => {
+  const { calls } = page(t)
+  await assert.rejects(models.offlineModel({}, new AbortController().signal), /单文件版/)
+  await assert.rejects(
+    models.runPi({ engine: 'model', prompt: '整理', role: '编辑', name: '模型', signal: new AbortController().signal }),
+  )
+  assert.equal(calls.length, 0)
 })

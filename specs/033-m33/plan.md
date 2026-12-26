@@ -13,7 +13,7 @@
 
 [models.ts](../../shared/domain/employees/models.ts) 的 ModelRoute 仅含别名、模型、目的站和单价。quote 按输入输出分别计价，economical 排除未知报价和指定的失败别名。[model-routes.ts](../../backend/src/providers/model-routes.ts) 使用 readRoutes 解析服务配置，routeFor 查找精确路由，publicRoutes 移除路径与凭据。
 
-实现分层见[generation.ts](../../backend/src/application/generation.ts)、[settings.ts](../../backend/src/providers/settings.ts)、[chat-completions.ts](../../backend/src/providers/chat-completions.ts)。
+实现分层见[generation.ts](../../backend/src/generation.ts)（装配文件，[application/generation.ts](../../backend/src/application/generation.ts) 只是兼容出口）、[settings.ts](../../backend/src/providers/settings.ts)、[chat-completions.ts](../../backend/src/providers/chat-completions.ts)。
 
 ## 协议与本机连接
 
