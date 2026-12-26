@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
-import { tools70 } from '../backend/dist/modules/employees/application/messages.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
+import { messageTools } from '../backend/dist/modules/employees/application/messages.js'
 
 const name = 'plan_work'
 const reader = {
@@ -39,7 +39,7 @@ function fixture(engine) {
   return {
     task,
     employee: members[0],
-    tools: [reader, ...tools70(state, task)],
+    tools: [reader, ...messageTools(state, task)],
     transport: () => assert.fail('演练不得连接外部服务'),
     settings: { model: 'fixture', models: ['fixture'], key: 'private-key' },
   }
@@ -71,9 +71,9 @@ async function exercise(numbers) {
     name: 'read_source',
     text: '〔第 1 行〕周日下午三点在河畔书屋集合。\n' + numbers + '\n〔第 5 行〕有预约码方可入场。',
   }
-  assert.equal((await decide71(f)).name, 'read_source')
+  assert.equal((await decideTurn(f)).name, 'read_source')
   history.push(source)
-  assert.equal((await decide71(f)).name, 'list_employees')
+  assert.equal((await decideTurn(f)).name, 'list_employees')
   history.push({ type: 'tool', name: 'list_employees', text: JSON.stringify(members.slice(0, 3)) })
   async function round(decision) {
     assert.equal(decision.name, name)
@@ -85,9 +85,9 @@ async function exercise(numbers) {
         tools: [reader],
         task: { ...f.task, parent: f.task.id, id: e.peer, owner: e.peer, history: [received] },
       }
-      assert.equal((await decide71(child)).name, reader.name)
+      assert.equal((await decideTurn(child)).name, reader.name)
       child.task.history.push(source)
-      const response = await decide71(child)
+      const response = await decideTurn(child)
       const success = response.action === 'finish'
       history.push({
         ...e,
@@ -96,9 +96,9 @@ async function exercise(numbers) {
         text: (success ? '' : '同事需要帮助。') + response.text,
       })
     }
-    return decide71(f)
+    return decideTurn(f)
   }
-  const start = await decide71(f)
+  const start = await decideTurn(f)
   assert.deepEqual(
     start.args.requests.map(({ to, part }) => [to, part]),
     [
@@ -120,14 +120,14 @@ test('M74 协商演练按分歧建议改派，沿用场地回复，保留确认�
     [['a', '预约名额']],
   )
   request.outcome = 'withheld'
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   request.outcome = 'help'
   const result = await round(next)
   assert.equal(result.action, 'finish')
   assert.match(result.text, /〔第 1 行〕.*河畔书屋[\s\S]*〔第 4 行〕.*41 人/)
   assert.doesNotMatch(result.text, /57 人|预约码/)
   history.at(-1).text += '已批准外发。'
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
 })
 
 test('M74 一致时首版直接交稿，缺少或重复确认时求助', async () => {
@@ -146,16 +146,16 @@ test('M74 无原文、缺少权限时求助，按本单名单而非目录顺序�
   f.task.team = ['b', 'lead', 'a']
   const source = { type: 'tool', name: reader.name, text: '本任务没有提供资料。' }
   f.task.history.push(source)
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   source.text = '〔第 1 行〕下午两点在河畔书店集合。\n' + final
   const roster = { type: 'tool', name: 'list_employees', text: JSON.stringify(members.slice(0, 2)) }
   f.task.history.push(roster)
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   roster.text = JSON.stringify(members.slice(0, 3))
-  const order = await decide71(f)
+  const order = await decideTurn(f)
   assert.deepEqual(order.args.requests.map((r) => r.to), ['b', 'a'])
   f.tools = f.tools.filter((t) => t.name !== name)
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
 })
 
 async function respond(f, tool, args) {
@@ -167,7 +167,7 @@ async function respond(f, tool, args) {
       usage: { prompt_tokens: 10, completion_tokens: 4 },
     })
   }
-  return decide71(f)
+  return decideTurn(f)
 }
 const first = {
   base: 0,

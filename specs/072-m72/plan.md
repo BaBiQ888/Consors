@@ -11,7 +11,7 @@
 
 ## 数据与接口
 
-[open72](../../backend/src/modules/employees/application/recovery.ts) 独占 SQLite 文件，以客户端和公司为联合范围，每次原子替换该范围的会话与任务快照。`charge72` 按任务内调用编号去重，分别累加已知输入和输出，缺失用量单独计次。公司预算另存账本。
+[openEmployeeRepository](../../backend/src/modules/employees/application/recovery.ts) 独占 SQLite 文件，以客户端和公司为联合范围，每次原子替换该范围的会话与任务快照。`recordTurnUsage` 按任务内调用编号去重，分别累加已知输入和输出，缺失用量单独计次。公司预算另存账本。
 
 实现分层见[sqlite.ts](../../backend/src/modules/employees/adapters/sqlite.ts)、[services.ts](../../backend/src/bootstrap/services.ts)。
 

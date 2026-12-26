@@ -7,12 +7,12 @@ import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { startAdapters } from '../backend/dist/modules/tools/local-adapters.js'
 import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import {
-  execute69,
-  preview69,
-  validateArgs69,
-  validateGrants69,
-  toolName69,
-  tools69,
+  executeTool,
+  previewTool,
+  validateToolArguments,
+  validateGrants,
+  grantedToolName,
+  grantedTools,
 } from '../backend/dist/modules/employees/application/tools.js'
 
 const { parseSkill, connectorItem, localCatalog } = await load('shared/domain/tools/skills.ts')
@@ -59,8 +59,8 @@ async function open(t) {
   const { state, task } = make()
   const mcp = grant(connectorItem(ref, tools[0]))
   state.grants.push(mcp)
-  validateGrants69(state.grants, state.employees)
-  const offer = tools69(state, task).find((v) => v.kind === 'mcp')
+  validateGrants(state.grants, state.employees)
+  const offer = grantedTools(state, task).find((v) => v.kind === 'mcp')
   const request = call(offer.name, { text: '- [x] 核对标题\n- [ ] 林夏负责周五提交终稿' })
   return { state, task, mcp, request, env, origin: server.origin }
 }
@@ -68,10 +68,10 @@ async function open(t) {
 test('M69 · 内置工具只读本任务材料、保留空行编号，拒绝替换数据源和越权员工', async () => {
   const { state, task } = make()
   assert.deepEqual(
-    tools69(state, task).map((x) => x.name),
+    grantedTools(state, task).map((x) => x.name),
     ['read_source', 'find', 'sum_lines'],
   )
-  const run = (name, args) => execute69(state, task, call(name, args))
+  const run = (name, args) => executeTool(state, task, call(name, args))
   assert.equal(
     await run('read_source'),
     '〔第 1 行〕产品为耳机。\n〔第 2 行〕\n〔第 3 行〕退款应在 3 天内原路退回。',
@@ -79,7 +79,7 @@ test('M69 · 内置工具只读本任务材料、保留空行编号，拒绝替�
   assert.equal(await run('find', { query: '退款' }), '〔第 3 行〕退款应在 3 天内原路退回。')
   assert.match(await run('find', { query: '专属资料' }), /没有匹配/)
   const counted = { ...task, source: '上午主展厅余位 24 席\n下午创意工坊余位 8 席\n合计 40 席\n价格 3.5 元' }
-  const sum = (lines) => execute69(state, counted, call('sum_lines', { lines }))
+  const sum = (lines) => executeTool(state, counted, call('sum_lines', { lines }))
   assert.equal(await sum([1, 2]), '第 1、2 行合计 32 席。')
   await assert.rejects(sum([1, 3]), /不能重复累计合计行/)
   await assert.rejects(sum([1, 4]), /同单位/)
@@ -96,7 +96,7 @@ test('M69 · 内置工具只读本任务材料、保留空行编号，拒绝替�
   await assert.rejects(run('read_source'), /权限/)
   task.engine = 'local'
   await assert.rejects(
-    execute69(state, task, call('read_source'), { signal: AbortSignal.abort() }),
+    executeTool(state, task, call('read_source'), { signal: AbortSignal.abort() }),
     { name: 'AbortError' },
   )
 })
@@ -108,19 +108,19 @@ test('M69 · 内置文字技能只处理本单目标或资料，拒绝跨单、�
   const mask = local('mask')
   const table = local('table')
   state.grants = [actions, mask, table]
-  const check = (grants) => validateGrants69(grants, state.employees)
+  const check = (grants) => validateGrants(grants, state.employees)
   check(state.grants)
   assert.throws(() => check([local('html')]), /内置工具/)
   assert.throws(() => check([grant({ ...actions.item, about: '其他说明' })]), /内置工具/)
   assert.throws(() => check([grant({ ...actions.item, body: '改写' })]), /内置工具/)
-  const name = toolName69(actions)
-  const tool = tools69(state, task).find((item) => item.name === name)
+  const name = grantedToolName(actions)
+  const tool = grantedTools(state, task).find((item) => item.name === name)
   assert.equal(tool.kind, 'builtin')
   assert.match(tool.description, /会议行动清单/)
-  assert.equal(tools69(state, { ...task, owner: 'b' }).length, 3)
+  assert.equal(grantedTools(state, { ...task, owner: 'b' }).length, 3)
   const text = '周四由阿言提交签到清单，周五林夏确认场地。'
   task.goal = '整理待办：' + text
-  const invoke = (args, opts) => execute69(state, task, call(name, args), opts)
+  const invoke = (args, opts) => executeTool(state, task, call(name, args), opts)
   const result = await invoke({ text })
   assert.equal(result.match(/- \[ \]/g)?.length, 2)
   assert.match(result, /阿言.*第 1 行.*\n.*林夏.*第 1 行/)
@@ -131,12 +131,12 @@ test('M69 · 内置文字技能只处理本单目标或资料，拒绝跨单、�
   await assert.rejects(invoke({}), /必填/)
   assert.equal(await invoke({ text }), result)
   task.source = '姓名\t电话\n夏\t13800000000'
-  assert.match(await execute69(state, task, call(toolName69(mask))), /〔手机号〕/)
-  assert.match(await execute69(state, task, call(toolName69(table))), /\| 姓名 \| 电话 \|/)
+  assert.match(await executeTool(state, task, call(grantedToolName(mask))), /〔手机号〕/)
+  assert.match(await executeTool(state, task, call(grantedToolName(table))), /\| 姓名 \| 电话 \|/)
   await assert.rejects(invoke({ text }, { current: () => ({ ...state, grants: [] }) }), /授权/)
   state.employees[0].profile.tools = ['draft_markdown']
   assert.throws(() => check([actions]), /权限/)
-  assert.equal(tools69(state, task).some((item) => item.name === name), false)
+  assert.equal(grantedTools(state, task).some((item) => item.name === name), false)
   await assert.rejects(invoke({ text }), /授权/)
 })
 
@@ -145,30 +145,30 @@ test('M69 · 运行时新增 M55 和 M14，技能按需加载、工具名稳定�
   const added = grant(structuredClone(plugin), 'plugin')
   const instruction = grant(structuredClone(skill))
   state.grants = [added, instruction]
-  validateGrants69(state.grants, state.employees)
-  const offered = tools69(state, task)
+  validateGrants(state.grants, state.employees)
+  const offered = grantedTools(state, task)
   assert.equal(offered.length, 5)
-  assert.deepEqual(offered, tools69(structuredClone(state), structuredClone(task)))
+  assert.deepEqual(offered, grantedTools(structuredClone(state), structuredClone(task)))
   assert.ok(offered.every((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x.name)))
   assert.doesNotMatch(JSON.stringify(offered), /不允许外发|试听区|另一项目/)
-  const load = call(toolName69(instruction))
-  const filter = call(toolName69(added))
-  assert.equal(await execute69(state, task, load), skill.body)
-  assert.equal(await execute69(state, task, filter), '退款应在 3 天内原路退回。')
+  const load = call(grantedToolName(instruction))
+  const filter = call(grantedToolName(added))
+  assert.equal(await executeTool(state, task, load), skill.body)
+  assert.equal(await executeTool(state, task, filter), '退款应在 3 天内原路退回。')
   const second = { ...task, owner: 'b' }
-  assert.equal(tools69(state, second).length, 3)
-  await assert.rejects(execute69(state, second, filter), /未获授权/)
+  assert.equal(grantedTools(state, second).length, 3)
+  await assert.rejects(executeTool(state, second, filter), /未获授权/)
   added.item.version = '2.0.0'
-  await assert.rejects(execute69(state, task, filter), /已变更/)
-  assert.equal(await execute69(state, task, call(toolName69(added))), '退款应在 3 天内原路退回。')
+  await assert.rejects(executeTool(state, task, filter), /已变更/)
+  assert.equal(await executeTool(state, task, call(grantedToolName(added))), '退款应在 3 天内原路退回。')
   instruction.owners = []
-  await assert.rejects(execute69(state, task, load), /未获授权/)
-  assert.equal(tools69(state, task).length, 4)
+  await assert.rejects(executeTool(state, task, load), /未获授权/)
+  assert.equal(grantedTools(state, task).length, 4)
 })
 
 test('M69 · 拒绝冒充工具、未知员工、插件越权、自检失败、伪造 MCP 服务地址', () => {
   const { state } = make()
-  const valid = (...grants) => validateGrants69(grants, state.employees)
+  const valid = (...grants) => validateGrants(grants, state.employees)
   const a = grant(skill)
   const plug = (p) => grant({ ...plugin, ...p }, 'plugin')
   for (const g of [
@@ -219,7 +219,7 @@ test('M69 · MCP 嵌套参数校验拒绝非法键、未知字段、超长及非
     },
   }
   const good = { id: 1, op: 'read' }
-  validateArgs69(tool, { rows: [{ ...good, note: '🍀' }] })
+  validateToolArguments(tool, { rows: [{ ...good, note: '🍀' }] })
   for (const rows of [
     [],
     [{}],
@@ -230,8 +230,8 @@ test('M69 · MCP 嵌套参数校验拒绝非法键、未知字段、超长及非
     [{ ...good, extra: JSON.parse('{"__proto__":{}}') }],
     [{ ...good, extra: '值'.repeat(8100) }],
   ])
-    assert.throws(() => validateArgs69(tool, { rows }))
-  assert.throws(() => validateArgs69(tool, { rows: [good], url: 'other' }))
+    assert.throws(() => validateToolArguments(tool, { rows }))
+  assert.throws(() => validateToolArguments(tool, { rows: [good], url: 'other' }))
 })
 
 test('M69 · M32 回环 MCP 仅在确认后执行，工具目录、参数与目的地可独立复核', async (t) => {
@@ -242,20 +242,20 @@ test('M69 · M32 回环 MCP 仅在确认后执行，工具目录、参数与目�
     methods.push(JSON.parse(opts.body).method)
     return fetch(url, opts)
   }
-  const run = (body, approved) => execute69(state, task, body, { env, transport, approved })
-  assert.deepEqual(await preview69(state, task, request, { env }), {
+  const run = (body, approved) => executeTool(state, task, body, { env, transport, approved })
+  assert.deepEqual(await previewTool(state, task, request, { env }), {
     origin,
     label: '核对行动项',
     tool: 'review_checklist',
   })
-  assert.ok(!JSON.stringify(tools69(state, task)).includes(mcp.item.key))
+  assert.ok(!JSON.stringify(grantedTools(state, task)).includes(mcp.item.key))
   await assert.rejects(run(request, false), /确认/)
   await assert.rejects(run({ ...request, args: {} }, true), /必填/)
   await assert.rejects(run({ ...request, args: { text: 123 } }, true), /类型/)
   await assert.rejects(run({ ...request, args: { text: 'xx', url: 'other' } }, true), /未知字段/)
   task.pending = structuredClone(request)
   await assert.rejects(run({ ...request, args: { text: '改过的资料' } }, true), /变更/)
-  await assert.rejects(preview69(state, task, request, { env: {} }), /连接配置已变更/)
+  await assert.rejects(previewTool(state, task, request, { env: {} }), /连接配置已变更/)
   assert.deepEqual(methods, [])
   const result = await run(request, true)
   assert.match(result, /未完成 1 项，已完成 1 项，需核对 0 项/)
@@ -275,7 +275,7 @@ test('M69 · 下载工具目录时撤权，阻止后续 MCP tools/call', async (
     if (method === 'tools/list') state.grants.length = 0
     return result
   }
-  await assert.rejects(execute69(state, task, request, { env, transport, approved: true }))
+  await assert.rejects(executeTool(state, task, request, { env, transport, approved: true }))
   assert.deepEqual(methods, ['initialize', 'notifications/initialized', 'tools/list'])
 })
 
@@ -293,7 +293,7 @@ test('M69 · 新快照有权限才继续，切换工单或替换审批回执时�
     if (method === 'tools/list') live.tasks[0].pending.id = 'replacement'
     return result
   }
-  const run = () => execute69(state, task, request, { env, current, transport, approved: true })
+  const run = () => executeTool(state, task, request, { env, current, transport, approved: true })
   live.tasks[0].root = 'another'
   await assert.rejects(run(), /任务或员工/)
   assert.deepEqual(methods, [])
@@ -303,7 +303,7 @@ test('M69 · 新快照有权限才继续，切换工单或替换审批回执时�
   assert.equal(state.tasks[0].pending.id, 'call1')
   live = structuredClone(state)
   assert.match(
-    await execute69(state, task, request, { env, current, approved: true }),
+    await executeTool(state, task, request, { env, current, approved: true }),
     /未完成 1 项/,
   )
 })
@@ -321,8 +321,8 @@ test('M69 · MCP 同名工具按接入点区分，元数据默认值及示例不
   state.grants = ['a', 'b'].map((s) =>
     grant(connectorItem({ id: 'instance' + s, key: s.repeat(64), type: 'mcp' }, spec)),
   )
-  validateGrants69(state.grants, state.employees)
-  const entries = tools69(state, task).filter((x) => x.kind === 'mcp')
+  validateGrants(state.grants, state.employees)
+  const entries = grantedTools(state, task).filter((x) => x.kind === 'mcp')
   assert.equal(entries.length, 2)
   assert.notEqual(entries[0].name, entries[1].name)
   assert.ok(entries.every((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x.name)))

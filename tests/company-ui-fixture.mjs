@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { config, createHandler } from '../backend/dist/http/gateway.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
@@ -11,7 +11,7 @@ import { call } from './work-order-fixture.mjs'
 export async function companyUI(t, c, script, employeeResponse) {
   const scope = { client: 'd'.repeat(48), company: c.id }
   const settings = config({ CONSORS_MODEL: 'test-management' })
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const kernel = createKernel(sessions)
   const seen = []

@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import { setImmediate as tick } from 'node:timers/promises'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { handleTools } from '../backend/dist/modules/tools/registry.js'
-import { toolName69 } from '../backend/dist/modules/employees/application/tools.js'
+import { grantedToolName } from '../backend/dist/modules/employees/application/tools.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { chatCompletions } from '../backend/dist/modules/employees/adapters/decision-model.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 const scope = { client: 'c'.repeat(48), company: 'office' }
 const key = JSON.stringify([scope.client, scope.company])
@@ -49,7 +49,7 @@ function reply(name, args = {}) {
 const finish = (text) => reply('finish', { text })
 
 function fixture(t, { decide, encode, deny, env = {}, rpc, path = ':memory:' }) {
-  const store = open72(path)
+  const store = openEmployeeRepository(path)
   const sessions = createSessions(store.sessionStore)
   const runtime = createKernel(sessions)
   const turns = [], actions = [], receipts = [], debits = [], settlements = []
@@ -298,7 +298,7 @@ test('M80 MCP 发现期间释放决策位置，原尝试版本改变后不发送
     schema: JSON.stringify(inputSchema, null, 2),
   }
   const grant = { kind: 'mcp', id: 'mcp:' + item.id, item, owners: ['lin'] }
-  const name = toolName69(grant)
+  const name = grantedToolName(grant)
   const directory = Promise.withResolvers()
   const methods = []
   const app = fixture(t, {

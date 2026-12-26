@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 const scope = (company) => JSON.stringify(['client', company])
 const origin = { kind: 'private', id: 'brief' }
@@ -39,7 +39,7 @@ function inspect(file, work) {
 }
 
 function stored(file, work) {
-  const store = open72(file)
+  const store = openEmployeeRepository(file)
   try {
     return work(store)
   } finally {
@@ -68,7 +68,7 @@ test('M85 SQLite 旧库迁移中止后保留原文和版本，排除故障再启
     for (const company of ['first', 'second'])
       add.run(scope(company), JSON.stringify(data(company)))
   })
-  assert.throws(() => open72(file), /模拟迁移中断/)
+  assert.throws(() => openEmployeeRepository(file), /模拟迁移中断/)
   inspect(file, (db) => {
     assert.equal(db.prepare('PRAGMA user_version').get().user_version, 0)
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE name LIKE 'employee_%'").get().n, 0)
@@ -95,7 +95,7 @@ test('M85 SQLite 停服备份独立恢复，损坏的正文不能启动，完整
     db.prepare('VACUUM INTO ?').run(backup)
     db.exec('UPDATE employee_work_payloads SET body=zeroblob(length(body))')
   })
-  assert.throws(() => open72(file), /恢复备份/)
+  assert.throws(() => openEmployeeRepository(file), /恢复备份/)
   inspect(backup, (db) => {
     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])

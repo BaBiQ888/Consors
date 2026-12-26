@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { entryCards, readEntry } from '../backend/dist/modules/employees/application/entry.js'
 import { entryIndex, entryQuery } from '../backend/dist/modules/employees/adapters/entry-index.js'
@@ -35,7 +35,7 @@ function fixture(t) {
   })
   return {
     open() {
-      const store = open72(path)
+      const store = openEmployeeRepository(path)
       opened.push(store)
       return store
     },

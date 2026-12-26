@@ -599,5 +599,3 @@ export class EmployeeScheduler implements SchedulerPort {
 export function createEmployeeScheduler(services: SchedulerServices) {
   return new EmployeeScheduler(services)
 }
-
-export { createEmployeeScheduler as create68 }

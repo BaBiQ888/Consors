@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { fixture, settings, key, people, call } from './work-order-fixture.mjs'
 import { priorHelp } from '../backend/dist/modules/employees/domain/continuation.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 const initial = {
   op: 'submit',
@@ -216,7 +216,7 @@ test('M77 重启拒绝丢失、反向不一致或指向自身的续办记录', a
     const data = JSON.parse(snapshot)
     change(data.tasks.find((q) => q.id === updated.id))
     body(JSON.stringify(data))
-    assert.throws(() => open72(f.path), /无效/)
+    assert.throws(() => openEmployeeRepository(f.path), /无效/)
   }
   body(snapshot)
   f.open()

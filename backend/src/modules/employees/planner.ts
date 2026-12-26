@@ -7,5 +7,3 @@ export function decideTurn(input: ChooseInput) {
   const { transport = fetch, modelAdapter } = input
   return planTurn(input, (request) => runDecisionModel({ ...request, transport, modelAdapter }))
 }
-
-export { decideTurn as decide71 }

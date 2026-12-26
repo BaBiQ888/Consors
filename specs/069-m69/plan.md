@@ -11,13 +11,13 @@
 
 ## 数据与接口
 
-[tools.ts](../../backend/src/modules/employees/application/tools.ts) 的 `validateGrants69` 检查授权编号、种类、定义和员工列表。`toolName69` 在工具名中加入定义摘要，`tools69` 按员工过滤。`validateArgs69` 只接受可在本机校验的参数结构，限制深度、字段和字节数。
+[tools.ts](../../backend/src/modules/employees/application/tools.ts) 的 `validateGrants` 检查授权编号、种类、定义和员工列表。`grantedToolName` 在工具名中加入定义摘要，`grantedTools` 按员工过滤。`validateToolArguments` 只接受可在本机校验的参数结构，限制深度、字段和字节数。
 
 实现分层见[schema.ts](../../backend/src/modules/employees/domain/schema.ts)、[mcp.ts](../../backend/src/modules/employees/adapters/mcp.ts)、[m55-sdk.mjs](../../shared/plugins/m55-sdk.mjs)。
 
 ## 关键流程与设计取舍
 
-`preview69` 核对连接配置并返回调用目的地。`execute69` 分派本地插件、技能和工具，MCP 经 [registry.ts](../../backend/src/modules/tools/registry.ts) 准备后再执行。每次发出请求前重查授权、任务归属和参数，防止目录查询期间撤权后继续调用。
+`previewTool` 核对连接配置并返回调用目的地。`executeTool` 分派本地插件、技能和工具，MCP 经 [registry.ts](../../backend/src/modules/tools/registry.ts) 准备后再执行。每次发出请求前重查授权、任务归属和参数，防止目录查询期间撤权后继续调用。
 
 ## 异常与验证
 

@@ -6,7 +6,7 @@
 
 ## 入口与依赖
 
-[M70 通信实现](../../backend/src/modules/employees/application/messages.ts) 通过 `tools70` 向 M71 提供同事查询和三类通信工具。M68 的 [dispatch](../../backend/src/modules/employees/application/scheduler.ts) 在私有副本里调用 `interact70`，由 M72 一起保存发件任务和接收任务。
+[M70 通信实现](../../backend/src/modules/employees/application/messages.ts) 通过 `messageTools` 向 M71 提供同事查询和三类通信工具。M68 的 [dispatch](../../backend/src/modules/employees/application/scheduler.ts) 在私有副本里调用 `sendMessage`，由 M72 一起保存发件任务和接收任务。
 
 ## 数据与接口
 
@@ -16,7 +16,7 @@
 
 ## 关键流程与设计取舍
 
-检查参与资格和祖先链，禁止向自己或等待回复的上级派单，最多转交四次。发件人进入等待状态，接收人入队。`reply70` 核对双方事件、最近请求和任务范围，只有匹配的首次回复能唤醒发件任务。[timeline70](../../frontend/modules/employees/hooks/harnessClient.ts) 根据上级任务和调用编号将子单记录放在对应回复之前，确保同一毫秒内仍先收件后答复。
+检查参与资格和祖先链，禁止向自己或等待回复的上级派单，最多转交四次。发件人进入等待状态，接收人入队。`deliverReply` 核对双方事件、最近请求和任务范围，只有匹配的首次回复能唤醒发件任务。[timeline70](../../frontend/modules/employees/hooks/harnessClient.ts) 根据上级任务和调用编号将子单记录放在对应回复之前，确保同一毫秒内仍先收件后答复。
 
 ## 异常与验证
 

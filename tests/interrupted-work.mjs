@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { charge72 } from '../backend/dist/modules/employees/application/recovery.js'
-import { interact70 } from '../backend/dist/modules/employees/application/messages.js'
+import { recordTurnUsage } from '../backend/dist/modules/employees/application/recovery.js'
+import { sendMessage } from '../backend/dist/modules/employees/application/messages.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { bindWake, claimWake, wakeCommand } from '../backend/dist/modules/employees/application/wake-queue.js'
 import { startWait } from '../backend/dist/modules/employees/application/wake-tools.js'
@@ -40,10 +40,10 @@ function seedWork(store) {
   tools.phase = 'running'
   tools.pending = { id: 'delivery1', name: 'deliver', args: {}, external: true }
   tools.history.push({ type: 'approval', call: 'delivery1', at: now, text: '已确认本次操作' })
-  charge72(tools, 'model1', { input: 12, output: 3 })
+  recordTurnUsage(tools, 'model1', { input: 12, output: 3 })
 
   const parent = start('invite')
-  interact70(state, parent, {
+  sendMessage(state, parent, {
     id: 'invite1', name: 'invite_work', args: { base: 0, reason: '确认开馆日',
       requests: [{ to: team[1], part: '日期', text: '哪天开馆？' }] },
   }, now)
@@ -95,7 +95,7 @@ export function verifyInterruptedWork(store, seed) {
     } else {
       assert.deepEqual(item.receipts, [call])
       assert.deepEqual(item.usage, { input: 0, output: 0, unknown: 1 })
-      assert.equal(charge72(item, call, { input: 99, output: 99 }), false)
+      assert.equal(recordTurnUsage(item, call, { input: 99, output: 99 }), false)
     }
   }
   const before = structuredClone(state)

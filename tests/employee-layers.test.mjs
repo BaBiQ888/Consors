@@ -6,8 +6,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
-import { execute69, tools69 } from '../backend/dist/modules/employees/application/tools.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { executeTool, grantedTools } from '../backend/dist/modules/employees/application/tools.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { startAdapters } from '../backend/dist/modules/tools/local-adapters.js'
 import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import { load } from './load.mjs'
@@ -57,7 +57,7 @@ function app(
 ) {
   const writes = []
   const openStore = (path) => {
-    const store = open72(path)
+    const store = openEmployeeRepository(path)
     return {
       ...store,
       write(k, s) {
@@ -288,7 +288,7 @@ async function expectRevocationBeforeCall(env, item, send) {
   const state = { company: 'store', employees: [person('a')], tasks: [task], grants }
   const call = {
     id: 'next',
-    name: tools69(state, task).find((x) => x.kind === 'mcp').name,
+    name: grantedTools(state, task).find((x) => x.kind === 'mcp').name,
     args: { text: '- [ ] 林夏周五交付' },
   }
   task.pending = { ...call, external: true }
@@ -308,7 +308,7 @@ async function expectRevocationBeforeCall(env, item, send) {
       return result
     }
     await assert.rejects(
-      execute69(state, task, call, { env, transport, current: () => live, approved: true }),
+      executeTool(state, task, call, { env, transport, current: () => live, approved: true }),
     )
     assert.deepEqual(methods, ['initialize', 'notifications/initialized', 'tools/list'])
   }
@@ -318,7 +318,7 @@ test('员工分层 · 外部调用中断且回执号缺失时保留可核对编�
   const dir = mkdtempSync(join(tmpdir(), 'consors-employee-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const path = join(dir, 'work.sqlite')
-  const db = open72(path)
+  const db = openEmployeeRepository(path)
   const order = {
     id: 'remote',
     root: 'remote',
@@ -412,7 +412,7 @@ test('员工分层 · 撤权写入失败时暂停运行时并取消在途调用�
       return pending.promise
     },
     openStore: (path) => {
-      const store = open72(path)
+      const store = openEmployeeRepository(path)
       return {
         ...store,
         write(k, state) {
@@ -438,7 +438,7 @@ test('员工分层 · 撤权写入失败时暂停运行时并取消在途调用�
   pending.resolve(response('绝不能当成交稿'))
   await tick()
   service.close()
-  const restored = open72(path)
+  const restored = openEmployeeRepository(path)
   try {
     const state = restored.read(key)
     assert.equal(state.tasks[0].phase, 'uncertain')

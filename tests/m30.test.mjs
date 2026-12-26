@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { run, html } from './browser-fixture.mjs'
 import { config, createHandler, httpListener } from '../backend/dist/http/gateway.js'
 import {createSessions,spaceOf} from '../backend/dist/modules/employees/application/sessions.js'
-import {open72} from '../backend/dist/modules/employees/application/recovery.js'
+import {openEmployeeRepository} from '../backend/dist/modules/employees/application/recovery.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { load } from './load.mjs'
 
@@ -179,7 +179,7 @@ test('M30 · Pi and SQLite use an HTTP model, require missing evidence then chec
 test('M30 · 固定样例只复用员工身份，单票请求不携带个人偏好、真实资料与其他回执', async t=>{
  const up=await upstream(t)
  const settings=config(up.env)
- const store=open72(':memory:')
+ const store=openEmployeeRepository(':memory:')
  const rows=store.sessionStore
  const sessions=createSessions(rows)
  const space=spaceOf(JSON.stringify([client,approval.company]))

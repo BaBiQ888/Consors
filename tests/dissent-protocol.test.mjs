@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { inspectTeam } from '../backend/dist/modules/employees/application/team-discovery.js'
-import { interact70, reply70, tools70 } from '../backend/dist/modules/employees/application/messages.js'
+import { sendMessage, deliverReply, messageTools } from '../backend/dist/modules/employees/application/messages.js'
 import {
   invitationState, unfinishedInvitations, validInvitations,
 } from '../backend/dist/modules/employees/application/invitation-journal.js'
@@ -21,8 +21,8 @@ const resolve = (overrides) => ({
   id: 'resolve', name: 'resolve_objection',
   args: { part: '日期', peer: 'he', version: 1, decision: 'adopt', reason: '按正式公告更正', ...overrides },
 })
-const send = (state, task, call) => interact70(state, task, call, task.updated + 1)
-const available = (state, task, name) => tools70(state, task).some((tool) => tool.name === name)
+const send = (state, task, call) => sendMessage(state, task, call, task.updated + 1)
+const available = (state, task, name) => messageTools(state, task).some((tool) => tool.name === name)
 
 function office() {
   const team = ['lin', 'he', 'yan']
@@ -48,8 +48,8 @@ function dispute(state, child, version = 1) {
   child.phase = 'help'
   child.result = child.history.at(-1).text
   child.history.push({ type: 'help', text: child.result, at: ++child.updated })
-  assert.ok(reply70(state, child, child.updated))
-  assert.equal(reply70(state, child, child.updated), false)
+  assert.ok(deliverReply(state, child, child.updated))
+  assert.equal(deliverReply(state, child, child.updated), false)
   assert.ok(validInvitations(state))
 }
 
@@ -141,7 +141,7 @@ test('M89 嵌套邀请不得用上级异议绕过下级未决分项', () => {
   send(state, child, object())
   child.phase = 'help'
   child.result = child.history.at(-1).text
-  assert.ok(reply70(state, child, ++child.updated))
+  assert.ok(deliverReply(state, child, ++child.updated))
   assert.ok(validInvitations(state))
   child.history = child.history.filter((e) => e.type !== 'resolution')
   assert.equal(validInvitations(state), false)

@@ -16,7 +16,7 @@ import {
   schemas,
 } from '../backend/dist/infrastructure/storage/config.js'
 import { database, parameters } from '../backend/dist/infrastructure/storage/database.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 function directory(t) {
   const dir = mkdtempSync(join(tmpdir(), 'consors-config-'))
@@ -66,7 +66,7 @@ test('M79.5 SQLite · 旧库基线、未来版本拒绝、关闭后释放资源'
   const db = new DatabaseSync(file)
   db.exec('PRAGMA user_version=4')
   db.close()
-  assert.throws(() => open72(file), /较新/)
+  assert.throws(() => openEmployeeRepository(file), /较新/)
   const read = new DatabaseSync(file)
   assert.equal(read.prepare('PRAGMA user_version').get().user_version, 4)
   read.close()

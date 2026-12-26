@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { config } from '../backend/dist/http/gateway.js'
 import { execute } from '../backend/dist/generated/worker.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const client = 'b'.repeat(48)
@@ -63,7 +63,7 @@ async function until(read) {
   assert.fail('等待团队执行超时')
 }
 function office(t, { transport, perOwner } = {}) {
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore, { perOwner })
   const duty = openDuty({
     path: ':memory:',

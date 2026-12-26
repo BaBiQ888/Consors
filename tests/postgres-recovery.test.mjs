@@ -13,7 +13,7 @@ import { Worker, isMainThread, workerData } from 'node:worker_threads'
 import { connectionOptions, schemas } from '../backend/dist/infrastructure/storage/config.js'
 import { database } from '../backend/dist/infrastructure/storage/database.js'
 import { leaseDatabases } from '../backend/dist/infrastructure/storage/postgres.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { verifyInterruptedWork } from './interrupted-work.mjs'
 
@@ -35,7 +35,7 @@ function target(value) {
 }
 
 function runRepository({ handle, seed }) {
-  verifyRepository(open72(undefined, database(handle)), seed)
+  verifyRepository(openEmployeeRepository(undefined, database(handle)), seed)
 }
 
 // Exercise the exact recovery fixture off-line too. This verifies the journal
@@ -351,9 +351,9 @@ else {
     const dir = await mkdtemp(join(tmpdir(), 'consors-recovery-'))
     try {
       const file = join(dir, 'fixture.sqlite')
-      verifyRepository(open72(file), true)
-      verifyRepository(open72(file), false)
-      verifyRepository(open72(file), false)
+      verifyRepository(openEmployeeRepository(file), true)
+      verifyRepository(openEmployeeRepository(file), false)
+      verifyRepository(openEmployeeRepository(file), false)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

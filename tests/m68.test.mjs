@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
-import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
-import { tools69, execute69, validateArgs69 } from '../backend/dist/modules/employees/application/tools.js'
-import { interact70, reply70, tools70 } from '../backend/dist/modules/employees/application/messages.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
-import { charge72, open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createEmployeeScheduler } from '../backend/dist/modules/employees/application/scheduler.js'
+import { grantedTools, executeTool, validateToolArguments } from '../backend/dist/modules/employees/application/tools.js'
+import { sendMessage, deliverReply, messageTools } from '../backend/dist/modules/employees/application/messages.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
+import { recordTurnUsage, openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 const key = JSON.stringify(['device', 'studio'])
 const other = JSON.stringify(['other-device', 'studio'])
@@ -46,18 +46,18 @@ const get = (s, id) => s.tasks.find((t) => t.id === id)
 const done = (s) => s.tasks.every((t) => t.phase === 'done')
 const used = { input: 7, output: 11 }
 function setup(t, initial, options = {}) {
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   store.write(key, initial)
   const errors = []
-  const scheduler = create68({
+  const scheduler = createEmployeeScheduler({
     store,
-    decide: decide71,
-    tools: (s, j) => [...tools69(s, j), ...tools70()],
-    execute: execute69,
-    interact: interact70,
-    reply: reply70,
-    charge: charge72,
-    validate: validateArgs69,
+    decide: decideTurn,
+    tools: (s, j) => [...grantedTools(s, j), ...messageTools()],
+    execute: executeTool,
+    interact: sendMessage,
+    reply: deliverReply,
+    charge: recordTurnUsage,
+    validate: validateToolArguments,
     onError: (e) => errors.push(e),
     ...options,
   })
@@ -107,7 +107,7 @@ test('M68 · 同人单一会话串行决策，双工具可重叠，另一同事�
         tools.set(j.id, signal)
         external.push([call.id, get(store.read(key), j.id).pending.id])
         await signal.promise
-        return execute69(s, j, call)
+        return executeTool(s, j, call)
       },
     },
   )
@@ -206,7 +206,7 @@ test('M68 · 模型选择不可用工具后重新决策，本地调用错误只�
     },
     execute: async (s, j, c) => {
       if (j.attempts === 2) throw Error('敏感服务端路径及凭据')
-      return execute69(s, j, c)
+      return executeTool(s, j, c)
     },
   })
   kick(key)
@@ -218,7 +218,7 @@ test('M68 · 模型选择不可用工具后重新决策，本地调用错误只�
   assert.doesNotMatch(JSON.stringify(j), /敏感服务端路径及凭据/)
   assert.deepEqual(j.usage, { input: 28, output: 44, unknown: 0 })
   assert.deepEqual(j.receipts, seen)
-  assert.equal(charge72(j, seen[0], used), false)
+  assert.equal(recordTurnUsage(j, seen[0], used), false)
 })
 
 test('M68 · 未发送、已收到无效回复与计费不明分别处理，停服前保留待核账记录', async (t) => {
@@ -391,7 +391,7 @@ test('M68 · 模型决策保留工作单和当前收据，剔除后台字段，�
   const { kick, until } = setup(t, state(order), {
     decide: (input) => {
       decisions.push(input)
-      return decide71({
+      return decideTurn({
         ...input,
         settings: {
           model: 'tester',

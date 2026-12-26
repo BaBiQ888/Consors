@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 import {
   executeRework,
   reworkContext,
@@ -153,7 +153,7 @@ test('M78 先清原单再重启，只有本单授权快照可读，损坏的副�
   assert.equal(changed.tasks.length, 1)
   changed.tasks[0].priorDraft = '另一份交稿'
   body(JSON.stringify(changed))
-  assert.throws(() => open72(f.path), /无效/)
+  assert.throws(() => openEmployeeRepository(f.path), /无效/)
   assert.equal(f.seen.length, 1)
   body(snapshot)
   f.open()
@@ -269,7 +269,7 @@ test('M78 旧稿投影按转义后的历史预算截断，保留后续证据，�
   )
   const snapshot = structuredClone(task)
   let history
-  await decide71({
+  await decideTurn({
     task: { goal: order.goal, ...task, ...reworkContext(task) },
     employee: employees[0],
     tools: [{ name: 'read_source', description: '读取', parameters: { type: 'object' } }],

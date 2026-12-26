@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { consume } from '../backend/dist/modules/employees/domain/turns.js'
 import {
-  interact70,
+  sendMessage,
   planChildId,
-  reply70,
-  tools70,
+  deliverReply,
+  messageTools,
 } from '../backend/dist/modules/employees/application/messages.js'
 import {
   acceptedInvite,
@@ -30,9 +30,9 @@ const answer = (decision = 'accept', version = 1, text = '愿意核对') => ({
   args: { version, decision, text },
 })
 const send = (state, call, task = state.tasks[0], at = task.updated + 1) =>
-  interact70(state, task, call, at)
+  sendMessage(state, task, call, at)
 const descriptor = (state, task = state.tasks[0]) =>
-  tools70(state, task).find((t) => t.name === 'invite_work')
+  messageTools(state, task).find((t) => t.name === 'invite_work')
 
 function office(limit = 24) {
   const team = ['lin', 'he', 'yan', 'lei', 'sun', 'wu']
@@ -74,7 +74,7 @@ function finish(state, child, result, phase = 'done') {
     text: result,
     at: child.updated,
   })
-  assert.equal(reply70(state, child, child.updated), true)
+  assert.equal(deliverReply(state, child, child.updated), true)
 }
 
 test('M82 目录复查成员和剩余轮次，邀请兼容两人工作单，未接受时仅可回应', () => {
@@ -105,7 +105,7 @@ test('M82 目录复查成员和剩余轮次，邀请兼容两人工作单，未�
   assert.equal(child.id, planChildId(state, root, call.id, time.to))
   assert.equal(first.expires - first.at, 120000)
   assert.deepEqual(
-    tools70(state, child).map((t) => t.name),
+    messageTools(state, child).map((t) => t.name),
     ['respond_invite'],
   )
   assert.throws(() => send(state, { id: 'contact', name: 'list_employees', args: {} }, child))
@@ -171,7 +171,7 @@ test('M82 回应只绑定当前邀请，过期、错版、二次回应和撤权�
   assert.deepEqual(state, before)
   child.phase = 'done'
   child.result = '未经接受即交稿'
-  assert.equal(reply70(state, child), false)
+  assert.equal(deliverReply(state, child), false)
   child.phase = 'queued'
   child.result = ''
   send(state, answer(), child, first.expires - 1)
@@ -196,7 +196,7 @@ test('M82 逆序回信、局部改派和迟到回信均按当前项处理，已�
   finish(state, second, alternative, 'help')
   assert.equal(root.history.at(-1).text, alternative)
   assert.equal(root.phase, 'waiting')
-  assert.equal(reply70(state, second), false)
+  assert.equal(deliverReply(state, second), false)
   assert.throws(() => send(state, request([place], 1)))
   send(state, answer(), first)
   finish(state, first, '周五')
@@ -208,7 +208,7 @@ test('M82 逆序回信、局部改派和迟到回信均按当前项处理，已�
   assert.throws(() => send(state, request([place], 0, 'stale')), /版本/)
   const revise = request([time, { ...place, to: 'lei' }], 1)
   send(state, revise)
-  assert.equal(reply70(state, second), false)
+  assert.equal(deliverReply(state, second), false)
   assert.equal(state.tasks.length, 4)
   const replacement = state.tasks[3]
   assert.equal(replacement.owner, 'lei')

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { board } from '../backend/dist/modules/employees/adapters/board.js'
 import { key, settings, people, fixture, replies, call } from './work-order-fixture.mjs'
 
@@ -114,7 +114,7 @@ test('M74 改派后重启只做争议项，保留会话与首版证据，长原�
   assert.ok(copies.every((e) => e.readFromRoot === read.call && !('text' in e)))
   copies[0].readFromRoot = 'wrong'
   snapshot(f.path, JSON.stringify(raw))
-  assert.throws(() => open72(f.path), /员工运行记录无效/)
+  assert.throws(() => openEmployeeRepository(f.path), /员工运行记录无效/)
   snapshot(f.path, saved)
   for (const e of copies) {
     delete e.readFromRoot
@@ -212,7 +212,7 @@ test('M74 恢复拒绝错版、子单互换、篡改结果及被替代的伪回�
     const raw = JSON.parse(body)
     edit(raw.tasks)
     snapshot(f.path, JSON.stringify(raw))
-    assert.throws(() => open72(f.path), /员工运行记录无效/)
+    assert.throws(() => openEmployeeRepository(f.path), /员工运行记录无效/)
   }
   snapshot(f.path, body)
   f.open()

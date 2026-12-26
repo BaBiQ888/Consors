@@ -7,7 +7,7 @@
 
 ## 入口与依赖
 
-[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 收集参与人、资料和路由确认。0.99.0 起新建自主单只走已配置的员工模型，内部上限由[执行策略](../../frontend/modules/employees/application/executionPolicy.ts)提供。固定流程保留在开发验证和旧单兼容入口。[openHarness](../../backend/src/modules/employees/runtime.ts) 复查 M33 模型配置并向公司账本申请额度，M68 调用 [decide71](../../backend/src/modules/employees/application/planner.ts)，传入 M69 和 M70 的可用工具。
+[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 收集参与人、资料和路由确认。0.99.0 起新建自主单只走已配置的员工模型，内部上限由[执行策略](../../frontend/modules/employees/application/executionPolicy.ts)提供。固定流程保留在开发验证和旧单兼容入口。[openHarness](../../backend/src/modules/employees/runtime.ts) 复查 M33 模型配置并向公司账本申请额度，M68 调用 [decideTurn](../../backend/src/modules/employees/application/planner.ts)，传入 M69 和 M70 的可用工具。
 
 ## 数据与接口
 

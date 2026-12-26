@@ -10,7 +10,7 @@ import { execute } from '../backend/dist/generated/worker.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { load } from './load.mjs'
 
 const settings = config({ CONSORS_MODEL: 'fixture' })
@@ -41,7 +41,7 @@ async function until(read) {
   assert.fail('后台未到达预期状态')
 }
 function office(t, options = {}, company = 'office') {
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const space = spaceOf(JSON.stringify([client, company]))
   const base = createKernel(sessions)

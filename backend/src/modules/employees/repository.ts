@@ -169,5 +169,3 @@ export function openEmployeeRepository(
   check(path !== undefined)
   return openSqlite(path, initialize)
 }
-
-export { openEmployeeRepository as open72 }

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { key, people } from './work-order-fixture.mjs'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
-import { interact70, reply70 } from '../backend/dist/modules/employees/application/messages.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
+import { sendMessage, deliverReply } from '../backend/dist/modules/employees/application/messages.js'
 import { childId } from '../backend/dist/modules/employees/application/message-links.js'
 import {
   invitationState,
@@ -27,7 +27,7 @@ const read = {
 
 function invite(state, task, requests, base = 0) {
   const args = { base, requests, reason: '核对开放日安排' }
-  interact70(
+  sendMessage(
     state,
     task,
     { id: 'send-' + task.owner + base, name: 'invite_work', args },
@@ -61,7 +61,7 @@ function office(requests = [location]) {
 
 function answer(state, task, decision) {
   const args = { version: task.history[0].version, decision, text: '确认回应' }
-  interact70(
+  sendMessage(
     state,
     task,
     { id: 'answer-' + task.owner, name: 'respond_invite', args },
@@ -76,7 +76,7 @@ function finish(state, task, result, phase = 'done') {
   task.result = result
   task.updated++
   task.history.push({ type: phase === 'done' ? 'finish' : 'help', text: result, at: task.updated })
-  assert.equal(reply70(state, task, task.updated), true)
+  assert.equal(deliverReply(state, task, task.updated), true)
 }
 
 function revised() {
@@ -95,7 +95,7 @@ function temporary(t, state) {
   const dir = mkdtempSync(join(tmpdir(), 'consors-invitation-'))
   const path = join(dir, 'employee.sqlite')
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const store = open72(path)
+  const store = openEmployeeRepository(path)
   try {
     store.write(key, state)
   } finally {
@@ -127,10 +127,10 @@ test('M82 邀请恢复保留已答分项、改派历史和唯一原文，拒绝�
   assert.ok(!('text' in copy))
   copy.readFromRoot = 'other'
   snapshot(path, raw)
-  assert.throws(() => open72(path), /员工运行记录无效/)
+  assert.throws(() => openEmployeeRepository(path), /员工运行记录无效/)
   copy.readFromRoot = read.call
   snapshot(path, raw)
-  const store = open72(path)
+  const store = openEmployeeRepository(path)
   try {
     const state = store.read(key)
     const [sender, retained, old, current] = state.tasks
@@ -145,7 +145,7 @@ test('M82 邀请恢复保留已答分项、改派历史和唯一原文，拒绝�
     const rows = store.workStatus(key, { limit: 10 }).items
     assert.equal(rows.find((r) => r.id === old.id).status, 'superseded')
     assert.equal(rows.find((r) => r.id === retained.id).status, 'done')
-    assert.equal(reply70(state, old, 100), false)
+    assert.equal(deliverReply(state, old, 100), false)
     answer(state, current, 'accept')
     finish(state, current, '周五')
     assert.equal(unfinishedInvitations(sender), undefined)
@@ -160,7 +160,7 @@ test('M82 邀请恢复保留已答分项、改派历史和唯一原文，拒绝�
 test('M82 快照双向核验邀请请求、回应、版本、权限、时间与结果', (t) => {
   const state = revised()
   const path = temporary(t, state)
-  const store = open72(path)
+  const store = openEmployeeRepository(path)
   try {
     for (const edit of [
       ([root]) => {
@@ -254,7 +254,7 @@ test('M82 接受前模型回执丢失保留人工核对，重启不追加费用�
   })
   const path = temporary(t, state)
   for (let n = 0; n < 2; n++) {
-    const store = open72(path)
+    const store = openEmployeeRepository(path)
     try {
       const restored = store.read(key)
       const [root, child] = restored.tasks
@@ -281,7 +281,7 @@ test('M82 权限失效导致回复未转交，员工状态也不显示具体意�
   reply.outcome = 'withheld'
   delete reply.decision
   reply.text = '成员权限已变化，未转交回复内容。'
-  const db = open72(':memory:')
+  const db = openEmployeeRepository(':memory:')
   t.after(() => db.close())
   db.write(key, state)
   const item = db.workStatus(key, { owner: child.owner, limit: 1 }).items[0]

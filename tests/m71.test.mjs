@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { readRoutes } from '../backend/dist/providers/model-routes.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 
 const makeTool = (name, kind = 'builtin', properties = {}) => ({
   name,
@@ -61,7 +61,7 @@ const content = (text) => ({
   choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: text } }],
 })
 const record = (name, text, args = {}) => ({ type: 'tool', at: 1, name, args, text })
-const send = (f, result) => decide71({ ...f, transport: async () => Response.json(result) })
+const send = (f, result) => decideTurn({ ...f, transport: async () => Response.json(result) })
 
 test('M71 · 本机兼容服务读取员工模型别名、当前工具和同事回复，连续回合按观察结果调整', async (t) => {
   const f = fixture()
@@ -111,7 +111,7 @@ test('M71 · 本机兼容服务读取员工模型别名、当前工具和同事�
   f.employee.profile.model = 'editor-route'
   f.transport = fetch
   const history = f.task.history
-  const action = await decide71(f)
+  const action = await decideTurn(f)
   assert.deepEqual(action, {
     action: 'tool',
     name: tag,
@@ -119,15 +119,15 @@ test('M71 · 本机兼容服务读取员工模型别名、当前工具和同事�
     usage: { input: 88, output: 11 },
   })
   history.push(record(tag, '核对第二行的署名。'))
-  assert.equal((await decide71(f)).name, 'read_source')
+  assert.equal((await decideTurn(f)).name, 'read_source')
   history.push(record('read_source', '〔第 2 行〕暂无署名'))
-  assert.deepEqual(await decide71(f), {
+  assert.deepEqual(await decideTurn(f), {
     action: 'help',
     text: '请补充署名页。',
     usage: { input: 88, output: 11 },
   })
   history[1].text = '〔第 2 行〕作者唐宁'
-  const review = await decide71(f)
+  const review = await decideTurn(f)
   assert.equal(review.name, 'request_review')
   assert.equal(review.args.to, 'reviewer')
   history.push({
@@ -137,7 +137,7 @@ test('M71 · 本机兼容服务读取员工模型别名、当前工具和同事�
     peer: 'reviewer',
     at: 3,
   })
-  const delivery = await decide71(f)
+  const delivery = await decideTurn(f)
   assert.equal(delivery.action, 'finish')
   assert.match(delivery.text, /同事确认/)
   assert.equal(calls.length, 5)
@@ -179,7 +179,7 @@ test('M71 · 撤权后重取工具目录，不再发送撤销工具结果、内�
     req = opt
     return Response.json(response(call('new_mcp', { stock: '示例' })))
   }
-  const answer = await decide71(f)
+  const answer = await decideTurn(f)
   assert.equal(answer.name, 'new_mcp')
   assert.equal(req.redirect, 'error')
   const data = JSON.parse(req.body)
@@ -208,7 +208,7 @@ test('M71 · 长观察记录优先保留最新内容，保留截断提示及合�
     payload = JSON.parse(opt.body)
     return Response.json(content('收到'))
   }
-  await decide71(f)
+  await decideTurn(f)
   const history = JSON.parse(payload.messages[1].content).history
   assert.equal(history.at(-1).text, '最后回复')
   assert.ok(history.every((event) => event.text.isWellFormed()))
@@ -224,10 +224,10 @@ test('M71 · 本地复核演练不联网，跳过不在名单或不可用的员�
     'read_source',
     '〔第 1 行〕周六开放 36 席。\n〔第 2 行〕\n〔第 3 行〕禁止外发。',
   )
-  const first = await decide71(f)
+  const first = await decideTurn(f)
   assert.deepEqual(first, { action: 'tool', name: 'read_source', args: {} })
   f.task.history.push(src)
-  assert.equal((await decide71(f)).name, 'list_employees')
+  assert.equal((await decideTurn(f)).name, 'list_employees')
   f.task.history.push(
     record(
       'list_employees',
@@ -238,19 +238,19 @@ test('M71 · 本地复核演练不联网，跳过不在名单或不可用的员�
       ]),
     ),
   )
-  const review = await decide71(f)
+  const review = await decideTurn(f)
   assert.equal(review.name, 'request_review')
   assert.equal(review.args.to, 'reviewer')
   const child = fixture('local')
   child.task.parent = 'supervisor'
   child.task.history.push(src)
-  const reply = await decide71(child)
+  const reply = await decideTurn(child)
   assert.equal(reply.action, 'finish')
   assert.match(reply.text, /复核摘录/)
   f.task.history.push(record('request_review', '已送达', review.args))
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   f.task.history.push({ type: 'reply', peer: 'reviewer', text: reply.text })
-  const result = await decide71(f)
+  const result = await decideTurn(f)
   assert.equal(result.action, 'finish')
   assert.match(result.text, /本地演练/)
   assert.match(result.text, /〔第 1 行〕周六开放 36 席/)
@@ -262,17 +262,17 @@ test('M71 · 本地复核演练不联网，跳过不在名单或不可用的员�
 
 test('M71 · 无资料、无工具、无同事、失败观察会请求补助，单人可独立交付', async () => {
   const f = fixture('local')
-  assert.equal((await decide71({ ...f, tools: [] })).action, 'help')
+  assert.equal((await decideTurn({ ...f, tools: [] })).action, 'help')
   const empty = record('read_source', '本任务没有提供资料。')
   f.task.history.push(empty)
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   empty.text = '〔第 3 行〕测试内容'
   f.task.history.push(record('list_employees', '[]'))
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   f.task.team = ['editor']
-  assert.equal((await decide71(f)).action, 'finish')
+  assert.equal((await decideTurn(f)).action, 'finish')
   f.task.history.push({ type: 'error', text: '工具失败' })
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
 })
 
 test('M71 · 超范围成员、未授模型权限、目录冲突、取消与禁用均在发请求前拦截', async () => {
@@ -309,7 +309,7 @@ test('M71 · 超范围成员、未授模型权限、目录冲突、取消与禁�
       n++
       return Response.json(content('unexpected'))
     }
-    await assert.rejects(decide71(f), { unsent: true })
+    await assert.rejects(decideTurn(f), { unsent: true })
   }
   assert.equal(n, 0)
 })
@@ -379,14 +379,14 @@ test('M71 · 无有效回执、超长响应、通信失败和取消均不自动�
       count++
       return respond(f)
     }
-    await assert.rejects(decide71(f), (err) => !err.usage && !err.message.includes('private-path'))
+    await assert.rejects(decideTurn(f), (err) => !err.usage && !err.message.includes('private-path'))
     assert.equal(count, 1)
   }
   const f = fixture()
   f.transport = () => {
     throw Object.assign(Error('预算不足'), { unsent: true })
   }
-  await assert.rejects(decide71(f), { unsent: true, message: '预算不足' })
+  await assert.rejects(decideTurn(f), { unsent: true, message: '预算不足' })
 })
 
 test('M71 · 工作单依次加载技能、运行插件、确认本机 MCP 后再交付，同一工具只调用一次', async (t) => {

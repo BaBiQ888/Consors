@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHandler, config } from '../backend/dist/http/gateway.js'
 import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
@@ -28,7 +28,7 @@ async function office(t) {
   const settings = config({ CONSORS_MODEL: 'entry-fixture' })
   const issued = []
   const seen = []
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const kernel = createKernel(sessions)
   const duty = openDuty({

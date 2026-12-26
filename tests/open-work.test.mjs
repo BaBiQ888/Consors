@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { employeeCommands } from '../backend/dist/modules/employees/application/commands.js'
 import { people, key } from './work-order-fixture.mjs'
 
@@ -10,7 +10,7 @@ const submit = { op: 'submit', id: 'book', approved: true, goal: '核对', sourc
 const status = { op: 'status', id: submit.id }
 
 function setup(t) {
-  const db = open72(':memory:')
+  const db = openEmployeeRepository(':memory:')
   t.after(() => db.close())
   let reads = 0, kicks = 0
   const { openWork, request } = employeeCommands({

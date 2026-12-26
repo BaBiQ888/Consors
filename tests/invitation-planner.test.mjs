@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 import { loopIssue } from '../backend/dist/modules/employees/application/loop-state.js'
 import { responseTool } from '../backend/dist/modules/employees/application/invitations.js'
 import { inviteTTL } from '../backend/dist/modules/employees/application/invitation-journal.js'
@@ -45,7 +45,7 @@ function fixture(owner = 'editor') {
 }
 
 function choose(f, name = 'help', args = { text: '需要确认场地。' }) {
-  return decide71({
+  return decideTurn({
     ...f,
     transport: async (_, { body }) => {
       f.payload = JSON.parse(body)

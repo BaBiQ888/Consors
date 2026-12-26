@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { config, createHandler } from '../backend/dist/http/gateway.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
@@ -33,7 +33,7 @@ async function office(t, calls, reply, profile = {}, options = {}) {
   lin.agent = { ...defaults(), system: instruction, ...profile }
   const scope = { client: 'e'.repeat(48), company: team.id }
   const settings = config({ CONSORS_MODEL: 'office-chat-controlled' })
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const kernel = createKernel(sessions)
   const seen = []

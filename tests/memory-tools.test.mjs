@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
 import { budgetedDecision, routeBinding } from '../backend/dist/modules/employees/adapters/models.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 import {
   executeMemory,
   memoryTools,
@@ -289,7 +289,7 @@ test('M79 两条长摘要与材料同用历史预算，未授权时旧回执不�
   const reader = { name: 'read_source', description: '原资料', parameters: { type: 'object' } }
   async function project(memory) {
     let input
-    await decide71({
+    await decideTurn({
       task, memory, tools: [reader], employee: people[0], settings,
       transport: async (_, { body }) => {
         input = JSON.parse(JSON.parse(body).messages.at(-1).content)

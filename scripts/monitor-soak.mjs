@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { setImmediate as tick, setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { RuntimeMonitor } from '../backend/dist/infrastructure/observability/monitor.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { isEntry } from './is-entry.mjs'
@@ -91,7 +91,7 @@ export async function monitorSoak(args = [], { signal, emit = () => {} } = {}) {
   const identities = new Map()
   let store, sessions, started, wall, elapsed, final, batches = 0, gap = false, sampleGap = false
   try {
-    store = open72(path)
+    store = openEmployeeRepository(path)
     sessions = createSessions(store.sessionStore, { maxActive: 2 })
     const kernel = createKernel(sessions, (event) => monitor.record(event))
     started = performance.now()

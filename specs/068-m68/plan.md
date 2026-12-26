@@ -7,7 +7,7 @@
 
 ## 入口与依赖
 
-[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 展示员工会话。[openHarness](../../backend/src/modules/employees/runtime.ts) 将 M69 目录、M70 通信、M71 单步决策和 M72 存储注入 [create68](../../backend/src/modules/employees/application/scheduler.ts)，网页只负责授权和读取进度。
+[HarnessDesk.tsx](../../frontend/modules/employees/views/HarnessDesk.tsx) 展示员工会话。[openHarness](../../backend/src/modules/employees/runtime.ts) 将 M69 目录、M70 通信、M71 单步决策和 M72 存储注入 [createEmployeeScheduler](../../backend/src/modules/employees/application/scheduler.ts)，网页只负责授权和读取进度。
 
 ## 即时聊天与会话归属（0.100.0）
 

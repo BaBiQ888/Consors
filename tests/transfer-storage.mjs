@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { importStorage } from '../scripts/storage-import.mjs'
 import { options, services } from '../backend/dist/bootstrap/services.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 export async function verifyTransfer(db, prefix, serviceDatabase) {
@@ -30,7 +30,7 @@ export async function verifyTransfer(db, prefix, serviceDatabase) {
     }
 
     const employeeFile = join(directory, 'harness.sqlite')
-    const office = open72(employeeFile)
+    const office = openEmployeeRepository(employeeFile)
     const key = JSON.stringify(['testclient', 'sample'])
     const space = spaceOf(key)
     const text = '冷藏样本文字。'.repeat(500)
@@ -79,7 +79,7 @@ export async function verifyTransfer(db, prefix, serviceDatabase) {
     fresh.close()
     // Upgrade the same isolated backup and corrupt a compressed body without
     // changing any row count. The target must remain empty after rejection.
-    const upgraded = open72(employeeFile)
+    const upgraded = openEmployeeRepository(employeeFile)
     try {
       const state = upgraded.read(key)
       assert.equal(state.tasks[0].result, text)
@@ -143,7 +143,7 @@ export async function verifyTransfer(db, prefix, serviceDatabase) {
     // Reconstruct the derived index via normal startup without launching
     // a model, reissuing an action or allocating another session.
     db.exec('SET search_path TO ' + target + 'employees')
-    const restored = open72(undefined, serviceDatabase())
+    const restored = openEmployeeRepository(undefined, serviceDatabase())
     try {
       const current = restored.read(key)
       assert.equal(current.sessions.length, 1)

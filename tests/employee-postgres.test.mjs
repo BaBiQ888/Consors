@@ -1,8 +1,8 @@
 import { employeeCommands } from '../backend/dist/modules/employees/application/commands.js'
 import assert from 'node:assert/strict'
 import { migrateEmployees } from '../backend/dist/modules/employees/adapters/postgres.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
-import { interact70, reply70 } from '../backend/dist/modules/employees/application/messages.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
+import { sendMessage, deliverReply } from '../backend/dist/modules/employees/application/messages.js'
 import { bindWake, wakeCommand } from '../backend/dist/modules/employees/application/wake-queue.js'
 import { startWait } from '../backend/dist/modules/employees/application/wake-tools.js'
 import { auditTool } from '../backend/dist/modules/employees/domain/tool-audit.js'
@@ -79,7 +79,7 @@ export async function verifyEmployee(database) {
   migrateEmployees(database)
   assert.equal(employeeVersion(), 3)
   assert.throws(() => database.migrate('employees', 1, () => {}), /版本/)
-  const store = open72(undefined, database)
+  const store = openEmployeeRepository(undefined, database)
   try {
     assert.deepEqual(store.keys(), [key])
     const first = store.read(key)
@@ -172,7 +172,7 @@ export async function verifyEmployee(database) {
     }))
     const main = task('invite', { team, source: '待核对的稿件。'.repeat(40), limit: 6, origin })
     grant.tasks.push(main)
-    interact70(
+    sendMessage(
       grant,
       main,
       {
@@ -199,7 +199,7 @@ export async function verifyEmployee(database) {
     const child = restored.tasks.find((t) => t.parent === main.id)
     assert.equal(child.source, main.source)
     const text = '建议先查核对函。'
-    interact70(
+    sendMessage(
       restored,
       child,
       {
@@ -210,7 +210,7 @@ export async function verifyEmployee(database) {
       at + 2,
     )
     Object.assign(child, { phase: 'help', result: text })
-    assert.equal(reply70(restored, child, at + 3), true)
+    assert.equal(deliverReply(restored, child, at + 3), true)
     store.write(key, restored)
     assert.equal(lookup().invitations.counter, 1)
     assert.ok(!JSON.stringify(lookup()).includes(text))

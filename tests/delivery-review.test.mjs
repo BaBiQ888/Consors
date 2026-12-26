@@ -5,7 +5,7 @@ import { fixture, key, people } from './work-order-fixture.mjs'
 import {
   acceptDelivery, deliveryVersion, priorDelivery,
 } from '../backend/dist/modules/employees/domain/delivery-review.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 const initial = {
   op: 'submit',
@@ -179,7 +179,7 @@ test('M78 摘要落盘失败回滚新单和决定，损坏的版本链重启即�
     const state = JSON.parse(original)
     corrupt(...state.tasks)
     write(JSON.stringify(state))
-    assert.throws(() => open72(f.path), /无效/)
+    assert.throws(() => openEmployeeRepository(f.path), /无效/)
   }
   write(original)
   f.open()

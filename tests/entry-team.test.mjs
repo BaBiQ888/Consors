@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { config, createHandler } from '../backend/dist/http/gateway.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { html, run, wait } from './browser-fixture.mjs'
@@ -19,7 +19,7 @@ async function hosted(t, panel, decide) {
   const initial = office.firstSave()
   const identity = { company: initial.active, client: 'e'.repeat(48) }
   const settings = config({ CONSORS_MODEL: 'controlled-81' })
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const kernel = createKernel(sessions)
   const duty = openDuty({

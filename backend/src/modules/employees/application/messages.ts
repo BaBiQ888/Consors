@@ -459,5 +459,3 @@ export function deliverReply(state: WorkState, task: WorkTask, now = Date.now())
   parent.updated = at
   return true
 }
-
-export { messageTools as tools70, sendMessage as interact70, deliverReply as reply70 }

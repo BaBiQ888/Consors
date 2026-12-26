@@ -5,7 +5,7 @@ import { setImmediate as tick } from 'node:timers/promises'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { createEmployeeScheduler } from '../backend/dist/modules/employees/application/scheduler.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
-import { charge72, open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { recordTurnUsage, openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 
 const key = JSON.stringify(['local', 'studio'])
 const order = (id) => ({
@@ -19,7 +19,7 @@ const finish = { action: 'finish', text: '周六', usage: { input: 3, output: 2 
 function office(t, options = {}) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 5000 })
   t.mock.method(performance, 'now', () => Date.now())
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore, { maxActive: 1, waitMs: 1000 })
   const runtime = createKernel(sessions)
   const admissions = [], calls = [], errors = []
@@ -42,7 +42,7 @@ function office(t, options = {}) {
       },
     },
     tools: () => [],
-    charge: charge72,
+    charge: recordTurnUsage,
     decide(input) {
       calls.push(input.task.pending.id)
       return options.decide ? options.decide(input) : finish

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { setImmediate as tick } from 'node:timers/promises'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { isEntry } from './is-entry.mjs'
@@ -12,7 +12,7 @@ export async function checkSessions() {
     company = 'fixture',
     key = JSON.stringify([client, company]),
     space = spaceOf(key)
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const service = openHarness({ store, sessions, settings: {}, duty: {} })
   const call = (body) => service.request({ client, company, ...body })

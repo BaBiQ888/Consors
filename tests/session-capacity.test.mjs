@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setImmediate as tick } from 'node:timers/promises'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 
@@ -72,7 +72,7 @@ function app(t, path) {
 
 test('会话容量 · 完整在职与离岗范围可用，新增受限不影响原员工、其他公司和重启', async (t) => {
   const path = fixture(t)
-  const db = open72(path)
+  const db = openEmployeeRepository(path)
   db.write(key, snapshot(max - 1))
   db.close()
   const service = app(t, path)
@@ -105,7 +105,7 @@ test('会话容量 · 完整在职与离岗范围可用，新增受限不影响�
 
 test('会话容量 · 协作子单不能开新会话时答复上级，轮次耗尽也只阻止本人', async (t) => {
   const path = fixture(t)
-  const db = open72(path)
+  const db = openEmployeeRepository(path)
   const state = snapshot(max)
   state.sessions[1].turns = Number.MAX_SAFE_INTEGER
   db.write(key, state)
@@ -173,7 +173,7 @@ test('清除工作单 · 按存量团队保留授权配置，旧编号重启后�
   assert.equal(other.task.phase, 'done')
   await again.call({ op: 'remove', id: 'old', approved: true, company: 'other' })
   again.close()
-  const db = open72(path)
+  const db = openEmployeeRepository(path)
   try {
     assert.equal(db.read(key).removed, undefined)
     assert.ok(db.wasRemoved(key, 'old'))
@@ -187,7 +187,7 @@ test('清除工作单 · 按存量团队保留授权配置，旧编号重启后�
 
 test('0.74 分表旧档 · 防重记录与快照同事务，写入失败不产生虚假已删除记录', (t) => {
   const path = fixture(t)
-  const seed = open72(path)
+  const seed = openEmployeeRepository(path)
   seed.write(key, snapshot(1))
   seed.close()
   const raw = new DatabaseSync(path)
@@ -197,7 +197,7 @@ test('0.74 分表旧档 · 防重记录与快照同事务，写入失败不产�
   raw.exec(`CREATE TRIGGER fail_save BEFORE UPDATE ON m72_state
     WHEN instr(NEW.body, '"failSave"') > 0 BEGIN SELECT RAISE(ABORT,'fail save'); END;`)
   raw.close()
-  const db = open72(path)
+  const db = openEmployeeRepository(path)
   try {
     assert.ok(db.wasRemoved(key, 'past'))
     const state = db.read(key)

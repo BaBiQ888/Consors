@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { blockedPlugins, definePlugin, formatPlugin, parsePlugin } from '../shared/plugins/m55-sdk.mjs'
 import {
-  execute69,
-  toolName69,
-  tools69,
-  validateGrants69,
+  executeTool,
+  grantedToolName,
+  grantedTools,
+  validateGrants,
 } from '../backend/dist/modules/employees/application/tools.js'
 import { load } from './load.mjs'
 
@@ -125,17 +125,17 @@ test('A161 员工不能借同事的依赖，模型决策后撤权与换版阻止
     tasks: [task],
     grants: [tool, grant(base, ['lin'])],
   }
-  assert.throws(() => validateGrants69(state.grants, state.employees), /同一员工/)
-  validateGrants69([grant(review, ['lin']), grant(base, ['lin'])], state.employees)
-  const call = { id: 'once', name: toolName69(tool), args: {} }
-  const visible = (owner) => tools69(state, { ...task, owner }).some((t) => t.name === call.name)
+  assert.throws(() => validateGrants(state.grants, state.employees), /同一员工/)
+  validateGrants([grant(review, ['lin']), grant(base, ['lin'])], state.employees)
+  const call = { id: 'once', name: grantedToolName(tool), args: {} }
+  const visible = (owner) => grantedTools(state, { ...task, owner }).some((t) => t.name === call.name)
   assert.equal(visible('lin'), true)
   assert.equal(visible('he'), false)
-  assert.equal(await execute69(state, task, call, { current: () => state }), '退款在三日内到账。')
+  assert.equal(await executeTool(state, task, call, { current: () => state }), '退款在三日内到账。')
   for (const grants of [[tool], [tool, grant({ ...base, version: '1.0.1' }, roster)]]) {
     const live = { ...state, grants }
-    await assert.rejects(execute69(state, task, call, { current: () => live }), /未获授权/)
-    const output = await execute69(live, task, { ...call, name: 'read_source' })
+    await assert.rejects(executeTool(state, task, call, { current: () => live }), /未获授权/)
+    const output = await executeTool(live, task, { ...call, name: 'read_source' })
     assert.match(output, /退款/)
   }
 })

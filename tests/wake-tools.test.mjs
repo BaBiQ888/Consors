@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { toolDirectory } from '../backend/dist/modules/employees/application/tool-directory.js'
 import { startWait, wakeTools } from '../backend/dist/modules/employees/application/wake-tools.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 import { loopIssue } from '../backend/dist/modules/employees/application/loop-state.js'
 
 const directory = toolDirectory([{ list: wakeTools, interact: startWait }])
@@ -126,7 +126,7 @@ async function decision(text, later = false) {
   if (later) task.history.push({ type: 'tool', name: 'read_source', text: '通知'.repeat(15000) })
   const journal = structuredClone(task.history)
   let payload, input
-  const result = await decide71({
+  const result = await decideTurn({
     task, employee, tools,
     settings: { model: 'fixture', models: ['fixture'] },
     transport: async (_, { body }) => {

@@ -9,7 +9,7 @@ import { config } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { dueRows } from '../backend/dist/modules/workforce/persistence/rows.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
 import { call, people } from './work-order-fixture.mjs'
 
@@ -65,7 +65,7 @@ function office(t, reply = () => call('finish', { text: '周五开放。' }), wr
     store
   const settings = config({ CONSORS_MODEL: 'fixture' })
   function open() {
-    store = open72(join(dir, 'employees.sqlite'))
+    store = openEmployeeRepository(join(dir, 'employees.sqlite'))
     sessions = createSessions(store.sessionStore)
     duty = openDuty({ path, settings, sessions, clock: () => now })
     harness = openHarness({

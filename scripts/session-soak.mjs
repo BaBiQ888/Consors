@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setImmediate as tick, setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { isEntry } from './is-entry.mjs'
 
@@ -137,7 +137,7 @@ export async function sessionSoak(args = [], signal) {
     })
   }
   try {
-    const store = open72(path)
+    const store = openEmployeeRepository(path)
     const sessions = createSessions(store.sessionStore)
     try {
       sample()

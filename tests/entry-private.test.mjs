@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { config, createHandler } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { createSessions } from '../backend/dist/modules/employees/application/sessions.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createKernel } from '../backend/dist/modules/runtime/kernel.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 import { api } from '../shared/dist/contracts/api.js'
@@ -41,7 +41,7 @@ async function hosted(t, initial = office.firstSave()) {
   const company = initial.active
   const seen = []
   const commands = []
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const kernel = createKernel(sessions)
   const duty = openDuty({ path: ':memory:', settings, sessions, kernel, transport: assert.fail })

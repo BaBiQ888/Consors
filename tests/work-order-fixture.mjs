@@ -6,7 +6,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { config } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const scope = { client: 'a'.repeat(48), company: 'venue' }
@@ -28,7 +28,7 @@ function fixture(
   const duty = openDuty({ settings: gateway, path: ':memory:', transport })
   let store, sessions, service
   function open() {
-    store = open72(path)
+    store = openEmployeeRepository(path)
     sessions = createSessions(store.sessionStore)
     service = openHarness({ settings: gateway, modelAdapter, duty, transport, store, sessions, env })
   }

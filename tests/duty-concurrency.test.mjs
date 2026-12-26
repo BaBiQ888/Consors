@@ -9,7 +9,7 @@ import { load } from './load.mjs'
 import { config } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
 import { execute } from '../backend/dist/generated/worker.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 
 const settings = config({ CONSORS_MODEL: 'test' })
@@ -44,7 +44,7 @@ async function disk(t) {
   return join(dir, 'runs.sqlite')
 }
 function office(t, opts = {}, company = 'office') {
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   const sessions = createSessions(store.sessionStore)
   const space = spaceOf(JSON.stringify([client, company]))
   function open() {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { deviceWorkGateway } from '../backend/dist/application/device-work.js'
-import { toolName69 } from '../backend/dist/modules/employees/application/tools.js'
+import { grantedToolName } from '../backend/dist/modules/employees/application/tools.js'
 import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
 import { station } from './goals-org-fixture.mjs'
@@ -25,7 +25,7 @@ export async function deviceStation(t) {
       if (!history.length) return call('wait_for_event',{reason:'核实开放日',timeoutSeconds:120})
       if (history.at(-1).type === 'wake') {
         received.push(history.at(-1).text)
-        return call(toolName69(grant))
+        return call(grantedToolName(grant))
       }
       return call('finish',{text:history.at(-1).text})
     }

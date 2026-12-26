@@ -6,8 +6,8 @@ import { linkSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate as tick } from 'node:timers/promises'
-import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
-import { open72, charge72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { createEmployeeScheduler } from '../backend/dist/modules/employees/application/scheduler.js'
+import { openEmployeeRepository, recordTurnUsage } from '../backend/dist/modules/employees/application/recovery.js'
 
 const a = JSON.stringify(['client-a', 'bookshop'])
 const b = JSON.stringify(['client-b', 'bookshop'])
@@ -23,7 +23,7 @@ function fixture(t) {
   return {
     path,
     open() {
-      const db = open72(path)
+      const db = openEmployeeRepository(path)
       handles.push(db)
       return db
     },
@@ -67,7 +67,7 @@ function company(...tasks) {
 }
 
 test('M72 · 快照按客户端和公司隔离，读写不共享对象，删除不波及其他空间', () => {
-  const db = open72(':memory:')
+  const db = openEmployeeRepository(':memory:')
   try {
     const state = company(task('A', 'queued'))
     db.write(a, state)
@@ -114,22 +114,22 @@ test('M72 · 每次模型回执仅计一次，缺少或异常的用量留待核�
   const { open } = fixture(t)
   const db = open()
   const job = task('A', 'done', 'model')
-  assert.equal(charge72(job, 'r1', { input: 12, output: 6 }), true)
-  assert.equal(charge72(job, 'r1', { input: 100, output: 100 }), false)
-  assert.equal(charge72(job, 'r2', { input: 4, output: null }), true)
-  assert.equal(charge72(job, 'r3'), true)
-  assert.equal(charge72(job, 'r4', { input: -4, output: 2 }), true)
-  assert.equal(charge72(job, 'r5', { input: 0, output: 0 }), true)
-  assert.throws(() => charge72(job, '', { input: 1, output: 1 }))
+  assert.equal(recordTurnUsage(job, 'r1', { input: 12, output: 6 }), true)
+  assert.equal(recordTurnUsage(job, 'r1', { input: 100, output: 100 }), false)
+  assert.equal(recordTurnUsage(job, 'r2', { input: 4, output: null }), true)
+  assert.equal(recordTurnUsage(job, 'r3'), true)
+  assert.equal(recordTurnUsage(job, 'r4', { input: -4, output: 2 }), true)
+  assert.equal(recordTurnUsage(job, 'r5', { input: 0, output: 0 }), true)
+  assert.throws(() => recordTurnUsage(job, '', { input: 1, output: 1 }))
   assert.deepEqual(job.usage, { input: 16, output: 8, unknown: 3 })
   db.write(a, company(job))
   db.close()
   const restored = open().read(a).tasks[0]
   for (const rid of job.receipts)
-    assert.equal(charge72(restored, rid, { input: 1, output: 1 }), false)
+    assert.equal(recordTurnUsage(restored, rid, { input: 1, output: 1 }), false)
   assert.deepEqual(restored, job)
   const other = task('B', 'done', 'model')
-  assert.equal(charge72(other, 'r1', { input: 12, output: 6 }), true)
+  assert.equal(recordTurnUsage(other, 'r1', { input: 12, output: 6 }), true)
 })
 
 test('M72 · 同一时刻仅允许一个服务持有数据库，关闭后可以重新领取', (t) => {
@@ -164,7 +164,7 @@ test('M72 · 子进程意外退出后恢复同一会话，重排纯本地任务�
   }
   const external = data.tasks[3]
   external.pending.external = true
-  charge72(external, 'call-remote', { input: 10, output: 8 })
+  recordTurnUsage(external, 'call-remote', { input: 10, output: 8 })
   const moduleUrl = new URL(
     '../backend/dist/modules/employees/application/recovery.js',
     import.meta.url,
@@ -175,8 +175,8 @@ test('M72 · 子进程意外退出后恢复同一会话，重排纯本地任务�
       '--input-type=module',
       '-e',
       `
-    import { open72 } from ${JSON.stringify(moduleUrl)}
-    const db = open72(process.argv[1])
+    import { openEmployeeRepository } from ${JSON.stringify(moduleUrl)}
+    const db = openEmployeeRepository(process.argv[1])
     db.write(process.argv[2],JSON.parse(process.argv[3]))
     process.kill(process.pid,'SIGKILL')
   `,
@@ -199,7 +199,7 @@ test('M72 · 子进程意外退出后恢复同一会话，重排纯本地任务�
   for (const it of [model, remote]) {
     assert.equal(it.phase, 'uncertain')
     assert.equal(it.pending.id, 'call-' + it.id)
-    assert.equal(charge72(it, it.pending.id, { input: 4, output: 1 }), false)
+    assert.equal(recordTurnUsage(it, it.pending.id, { input: 4, output: 1 }), false)
   }
   assert.deepEqual(model.usage, { input: 0, output: 0, unknown: 1 })
   assert.deepEqual(remote.usage, { input: 10, output: 8, unknown: 0 })
@@ -246,18 +246,18 @@ test('M72 · 拒绝符号链接和硬链接的数据库文件', (t) => {
   const { open, path } = fixture(t)
   open().close()
   symlinkSync(path, path + '-soft')
-  assert.throws(() => open72(path + '-soft'), /独立的普通文件/)
+  assert.throws(() => openEmployeeRepository(path + '-soft'), /独立的普通文件/)
   linkSync(path, path + '-hard')
-  assert.throws(() => open72(path + '-hard'), /独立的普通文件/)
+  assert.throws(() => openEmployeeRepository(path + '-hard'), /独立的普通文件/)
 })
 
 function runtime(store, decide, execute) {
   const failed = []
-  const agent = create68({
+  const agent = createEmployeeScheduler({
     store,
     decide,
     execute,
-    charge: charge72,
+    charge: recordTurnUsage,
     tools: () => [
       { name: 'lookup', kind: 'builtin', description: '摘录', parameters: { type: 'object' } },
       { name: 'remote', kind: 'mcp', description: '外部查询', parameters: { type: 'object' } },

@@ -5,7 +5,7 @@ import {
   experienceTools,
   hasRecalledExperience,
 } from '../backend/dist/modules/employees/application/experience-tools.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 import { validateExperienceText } from '../backend/dist/modules/employees/domain/experience.js'
 
 const recall = 'recall_experience'
@@ -116,7 +116,7 @@ async function decide(task, tools, experienceText, choose) {
   let payload,
     history,
     count = 0
-  const decision = await decide71({
+  const decision = await decideTurn({
     task,
     employee,
     tools,

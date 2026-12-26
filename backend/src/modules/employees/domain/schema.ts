@@ -120,7 +120,6 @@ export function validateToolArguments(tool: { parameters: ToolSchema }, args: un
   check(withinArgumentBudget(args), '工具参数超过 24,000 字节。')
 }
 
-export { validateToolArguments as validateArgs69 }
 
 export function mcpSchema(item: { schema: string }) {
   let result: unknown

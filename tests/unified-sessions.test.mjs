@@ -9,7 +9,7 @@ import { once, getEventListeners } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { services, options } from '../backend/dist/bootstrap/services.js'
 import { createHandler, httpListener } from '../backend/dist/http/gateway.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { createSessions, spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { openHarness } from '../backend/dist/modules/employees/runtime.js'
 
@@ -226,7 +226,7 @@ test('实际双端口 · 私聊暂停时其他员工可以交稿，同员工会�
 })
 
 test('会话队列 · 等待取消、过载、执行中撤销和关闭均释放监听，不提前放行下一轮', async () => {
-  const db = open72(':memory:')
+  const db = openEmployeeRepository(':memory:')
   const lanes = createSessions(db.sessionStore, { maxActive: 2, maxWaiting: 2, perOwner: 1 })
   const gate = Promise.withResolvers()
   try {
@@ -276,7 +276,7 @@ test('旧会话事务迁移 · 保留编号、偏好，脚本防重表有界，�
       JSON.stringify({ company, sessions: [existing], grants: [], employees: [], tasks: [] }),
     )
   legacy.close()
-  const db = open72(path)
+  const db = openEmployeeRepository(path)
   assert.deepEqual(db.read(key).sessions, [existing])
   for (let i = 0; i < 150; i++) db.sessionStore.advance(space, owner, 'reply', 'event' + i)
   assert.equal(db.sessionStore.advance(space, owner, 'reply', 'event149').turns, 162)
@@ -304,14 +304,14 @@ test('旧会话事务迁移 · 保留编号、偏好，脚本防重表有界，�
     }
   }
   inspect(false)
-  const next = open72(path)
+  const next = openEmployeeRepository(path)
   next.remove(key)
   next.close()
   inspect(true)
 })
 
 test('未改变的版本和单人查询不加载工作单，写入立即失效', async (t) => {
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   let reads = 0
   const service = openHarness({
     store: {

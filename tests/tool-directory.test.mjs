@@ -4,7 +4,7 @@ import {
   toolDirectory,
   toolErrorCode,
 } from '../backend/dist/modules/employees/application/tool-directory.js'
-import { execute69, tools69 } from '../backend/dist/modules/employees/application/tools.js'
+import { executeTool, grantedTools } from '../backend/dist/modules/employees/application/tools.js'
 
 const call = (name, args = {}) => ({ id: 'one', name, args })
 const entry = (name, kind = 'builtin') => ({
@@ -39,7 +39,7 @@ async function lookupContract(provider) {
 }
 
 test('M83 目录契约 · 现有 M69 提供方', () =>
-  lookupContract({ list: tools69, execute: execute69 }))
+  lookupContract({ list: grantedTools, execute: executeTool }))
 
 test('M83 目录契约 · 替换为同步提供方仍按本单参数和撤权规则检查', async () => {
   let runs = 0

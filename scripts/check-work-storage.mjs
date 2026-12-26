@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { workStatusQuery } from '../backend/dist/modules/employees/adapters/work-status.js'
 import { readEntry } from '../backend/dist/modules/employees/application/entry.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { workStatusReader } from '../backend/dist/modules/employees/application/work-status.js'
 import { isEntry } from './is-entry.mjs'
@@ -132,7 +132,7 @@ export async function checkWorkStorage() {
   const output = { node: process.version, platform: process.platform, warmup, samples,
     connections, listeners: { before: listeners() }, disk: {}, timings: {} }
   try {
-    const store = open(() => open72(path))
+    const store = open(() => openEmployeeRepository(path))
     try {
       output.disk.empty = disk(path)
       const seed = fixture()

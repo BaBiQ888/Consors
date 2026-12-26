@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { deliveryIssue } from '../backend/dist/modules/employees/domain/decision.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { call, fixture, key, people, settings } from './work-order-fixture.mjs'
 
 const origin = { kind: 'private', id: 'lin', version: 'd'.repeat(64) }
@@ -114,7 +114,7 @@ test('M71 升级前排队单沿用原协议，重启后新订单继续要求声�
   await f.request(submit('older'))
   await f.request(submit('newer'))
   f.close()
-  const db = open72(f.path)
+  const db = openEmployeeRepository(f.path)
   try {
     const state = db.read(key)
     assert.ok(state.tasks.every((task) => task.phase === 'queued' && task.outcomeVersion === 1))

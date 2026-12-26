@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { tools70 } from '../backend/dist/modules/employees/application/messages.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
+import { messageTools } from '../backend/dist/modules/employees/application/messages.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
 
 const name = 'request_reviews'
 const read = {
@@ -39,7 +39,7 @@ function fixture(engine, count = 2) {
   return {
     task,
     employee: employees[0],
-    tools: [read, ...tools70(state, task)],
+    tools: [read, ...messageTools(state, task)],
     transport: () => assert.fail('不得联网'),
     settings: { model: 'demo', models: ['demo'], key: 'private-key' },
   }
@@ -56,11 +56,11 @@ function roster(task) {
 test('M73 本地并行复核按非空行分配，逆序收件后按名册汇总，旧回执不能补位', async () => {
   const f = fixture('local')
   const { history } = f.task
-  assert.equal((await decide71(f)).name, 'read_source')
+  assert.equal((await decideTurn(f)).name, 'read_source')
   history.push(source)
-  assert.equal((await decide71(f)).name, 'list_employees')
+  assert.equal((await decideTurn(f)).name, 'list_employees')
   history.push(roster(f.task))
-  const order = await decide71(f)
+  const order = await decideTurn(f)
   assert.equal(order.name, name)
   assert.deepEqual(order.args.requests.map((r) => r.to), ['a', 'b'])
   assert.match(order.args.requests[0].text, /第 1、4 行/)
@@ -74,36 +74,36 @@ test('M73 本地并行复核按非空行分配，逆序收件后按名册汇总�
       employee: { ...f.employee, id: to },
       task: { ...f.task, id: to, owner: to, parent: f.task.id, history: [received] },
     }
-    assert.equal((await decide71(child)).name, 'read_source')
+    assert.equal((await decideTurn(child)).name, 'read_source')
     child.task.history.push(source)
-    const answer = await decide71(child)
+    const answer = await decideTurn(child)
     assert.equal(answer.action, 'finish')
     if (to === 'b') {
       assert.doesNotMatch(answer.text, /周六|预约/)
       assert.match(answer.text, /36 席/)
     }
     history.push(outcome(to, answer.text))
-    if (to === 'b') assert.equal((await decide71(f)).action, 'help')
+    if (to === 'b') assert.equal((await decideTurn(f)).action, 'help')
   }
-  const result = await decide71(f)
+  const result = await decideTurn(f)
   assert.equal(result.action, 'finish')
   assert.match(result.text, /同事a[\s\S]*周六[\s\S]*需预约[\s\S]*同事b[\s\S]*36 席/)
   assert.doesNotMatch(result.text, /第 2 行|过期的资料|private-call/)
   history.at(-1).outcome = 'help'
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   history.at(-1).outcome = 'done'
   history.at(-1).text += '无来源的补充'
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
 })
 
 test('M73 四位复核人可分别核对同一行，保留真实行号，目录缺失不降级派工', async () => {
   const f = fixture('local', 4)
   const record = { ...source, text: '〔第 5 行〕' + '🍇'.repeat(500) }
   f.task.history.push(record, roster(f.task))
-  const decision = await decide71(f)
+  const decision = await decideTurn(f)
   assert.equal(decision.args.requests.length, 4)
   f.tools = [read]
-  assert.equal((await decide71(f)).action, 'help')
+  assert.equal((await decideTurn(f)).action, 'help')
   f.task.history.push({ type: 'tool', name, call: 'private-call', text: '成功', args: decision.args })
   for (const { to, text } of decision.args.requests) {
     assert.match(text, /第 5 行/)
@@ -113,13 +113,13 @@ test('M73 四位复核人可分别核对同一行，保留真实行号，目录�
       employee: { ...f.employee, id: to },
       task: { ...f.task, parent: f.task.id, owner: to, history: [received, record] },
     }
-    const answer = await decide71(child)
+    const answer = await decideTurn(child)
     assert.equal(answer.action, 'finish')
     f.task.history.push(outcome(to, answer.text))
     received.text = '请改为核对第 2 行。'
-    assert.equal((await decide71(child)).action, 'help')
+    assert.equal((await decideTurn(child)).action, 'help')
   }
-  const result = await decide71(f)
+  const result = await decideTurn(f)
   assert.equal(result.action, 'finish')
   assert.ok(result.text.isWellFormed() && result.text.length < 8000)
   assert.equal(result.text.match(/〔第 5 行〕/g).length, 4)
@@ -137,7 +137,7 @@ function respond(f, ...calls) {
       usage: { prompt_tokens: 20, completion_tokens: 5 },
     })
   }
-  return decide71(f)
+  return decideTurn(f)
 }
 
 test('M73 模型目录提供并行或单人方案，拒绝多调用和无授权并行请求', async () => {

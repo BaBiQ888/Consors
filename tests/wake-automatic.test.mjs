@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
-import { toolName69 } from '../backend/dist/modules/employees/application/tools.js'
+import { grantedToolName } from '../backend/dist/modules/employees/application/tools.js'
 import { handleTools } from '../backend/dist/modules/tools/registry.js'
 import { call, fixture, people, replies, settings } from './work-order-fixture.mjs'
 
@@ -143,7 +143,7 @@ async function approvedCall(t) {
     if (url === settings.endpoint) {
       const { history } = view(body)
       decisions.push(history)
-      if (!history.length) return call(toolName69(grant))
+      if (!history.length) return call(grantedToolName(grant))
       return history.at(-1).text === '预约已登记。'
         ? finish('登记成功。')
         : call('help', { text: '请核对实际登记状态。' })

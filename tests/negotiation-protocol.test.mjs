@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  interact70,
+  sendMessage,
   planChildId,
-  reply70,
-  tools70,
+  deliverReply,
+  messageTools,
 } from '../backend/dist/modules/employees/application/messages.js'
 import { planState } from '../backend/dist/modules/employees/application/plan-work.js'
 import { consume } from '../backend/dist/modules/employees/domain/turns.js'
@@ -45,12 +45,12 @@ function office() {
     ],
   }
 }
-const send = (state, call = draft()) => interact70(state, state.tasks[0], call, 2)
-const tool = (state, task = state.tasks[0]) => tools70(state, task).find((t) => t.name === name)
+const send = (state, call = draft()) => sendMessage(state, state.tasks[0], call, 2)
+const tool = (state, task = state.tasks[0]) => messageTools(state, task).find((t) => t.name === name)
 function finish(state, index, result, phase = 'done') {
   const child = state.tasks[index]
   Object.assign(child, { phase, result, attempts: 1 })
-  assert.equal(reply70(state, child, 2), true)
+  assert.equal(deliverReply(state, child, 2), true)
 }
 
 test('M74 通信 · 仅根单可拆解，工具目录与发送分别核对模式、权限和剩余轮次', () => {
@@ -87,7 +87,7 @@ test('M74 通信 · 仅根单可拆解，工具目录与发送分别核对模式
   const child = state.tasks[1]
   child.negotiation = true
   assert.equal(tool(state, child), undefined)
-  assert.throws(() => interact70(state, child, draft(0, [time, { ...seats, to: 'd' }])))
+  assert.throws(() => sendMessage(state, child, draft(0, [time, { ...seats, to: 'd' }])))
   assert.equal(state.tasks.length, 3)
 })
 
@@ -165,7 +165,7 @@ test('M74 通信 · 逆序求助后仅重派争议项，未改项仍有效，新
   send(state)
   finish(state, 2, '下午两点')
   assert.equal(root.phase, 'waiting')
-  assert.equal(reply70(state, state.tasks[2]), false)
+  assert.equal(deliverReply(state, state.tasks[2]), false)
   assert.equal(planState(root).complete, false)
   assert.throws(() => send(state, draft(1, [seats])))
   finish(state, 1, '名额有冲突，建议核对修订稿', 'help')
@@ -177,7 +177,7 @@ test('M74 通信 · 逆序求助后仅重派争议项，未改项仍有效，新
   assert.throws(() => send(state, draft(0, [seats, time], 'stale')), /版本/)
   send(state, revision)
   assert.equal(state.tasks.length, 4)
-  assert.equal(reply70(state, state.tasks[1]), false)
+  assert.equal(deliverReply(state, state.tasks[1]), false)
   assert.equal(planState(root).parts.get('名额').reply, undefined)
   assert.doesNotMatch(JSON.stringify(state.tasks[3]), /根据反馈|建议核对|时间/)
   finish(state, 3, '36 个')
@@ -251,7 +251,7 @@ test('M74 通信 · 断点恢复核对新旧版本的收发归属，拒绝伪造
   const stale = structuredClone(resumed)
   Object.assign(stale.tasks[3], { phase: 'done', result: '错误内容' })
   stale.tasks[3].history[0].version = 1
-  assert.equal(reply70(stale, stale.tasks[3]), false)
+  assert.equal(deliverReply(stale, stale.tasks[3]), false)
   resumed.employees[1].profile.tools = []
   finish(resumed, 3, '不可转交的内容')
   assert.equal(root.phase, 'queued')

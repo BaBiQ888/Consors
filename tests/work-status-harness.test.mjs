@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { workStatusQuery } from '../backend/dist/modules/employees/adapters/work-status.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { describeWork } from '../backend/dist/modules/employees/domain/work-status.js'
 import { fixture as workOrders, people } from './work-order-fixture.mjs'
@@ -41,7 +41,7 @@ function fixture(t) {
   })
   return {
     open() {
-      const db = open72(path)
+      const db = openEmployeeRepository(path)
       stores.push(db)
       return db
     },

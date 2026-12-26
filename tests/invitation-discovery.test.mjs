@@ -5,7 +5,7 @@ import {
   inspectTeam,
   visibleWork,
 } from '../backend/dist/modules/employees/application/team-discovery.js'
-import { interact70, reply70 } from '../backend/dist/modules/employees/application/messages.js'
+import { sendMessage, deliverReply } from '../backend/dist/modules/employees/application/messages.js'
 
 const call = { name: 'inspect_team', id: 'lookup', args: {} }
 const empty = { active: 0, waiting: 0, done: 0, blocked: 0, stopped: 0 }
@@ -42,7 +42,7 @@ function office(size = 4) {
 const inspect = (state, task = state.tasks[0]) => JSON.parse(inspectTeam(state, task, call))
 function invite(state, base, recipients) {
   const requests = recipients.map(([to, part]) => ({ to, part, text: '内部要求' + part }))
-  interact70(
+  sendMessage(
     state,
     state.tasks[0],
     {
@@ -55,7 +55,7 @@ function invite(state, base, recipients) {
 }
 function answer(state, child, decision) {
   const { version, at } = child.history[0]
-  interact70(
+  sendMessage(
     state,
     child,
     {
@@ -69,7 +69,7 @@ function answer(state, child, decision) {
 function close(state, child, phase, result) {
   child.phase = phase
   child.result = result
-  assert.ok(reply70(state, child, child.updated + 1))
+  assert.ok(deliverReply(state, child, child.updated + 1))
 }
 
 test('M82 发现仅投影本单名单、能力名与状态数，不跨单读取同一员工', () => {
@@ -167,7 +167,7 @@ test('M82 来源和员工共用工作范围，旧分支的下级回信不计入�
   invite(state, 0, [['person1', '甲项']])
   const [root, first] = state.tasks
   answer(state, first, 'accept')
-  interact70(
+  sendMessage(
     state,
     first,
     {
@@ -218,7 +218,7 @@ test('M82 不接受跨范围参数，复用调用编号仍须通过本次身份�
   assert.deepEqual(discoveryTools(state, root), [])
   assert.throws(() => inspect(state))
   root.engine = 'model'
-  interact70(state, root, {
+  sendMessage(state, root, {
     name: 'request_review',
     id: 'ask',
     args: { to: 'person1', text: '复核' },

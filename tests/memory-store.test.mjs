@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { openSqlite } from '../backend/dist/modules/employees/adapters/sqlite.js'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { spaceOf } from '../backend/dist/modules/employees/application/sessions.js'
 import { validMemoryList, validMemoryIndex } from '../shared/dist/contracts/memory.js'
 
@@ -46,7 +46,7 @@ test('M79 升级沿用员工会话，记忆单独存放，清空后重启不能�
       JSON.stringify({ company: 'bookstore', sessions: [employee], tasks: [], employees: [], grants: [] }),
     )
   })
-  const store = open72(path)
+  const store = openEmployeeRepository(path)
   const scope = [space, owner, employee.id]
   let saved
   try {

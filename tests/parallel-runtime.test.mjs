@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { open72 } from '../backend/dist/modules/employees/application/recovery.js'
+import { openEmployeeRepository } from '../backend/dist/modules/employees/application/recovery.js'
 import { key, settings, people, fixture, replies, call } from './work-order-fixture.mjs'
 
 function local(id = 'event', n = 3) {
@@ -162,11 +162,11 @@ test('M73 拒绝跨单原文引用和与发件记录不符的收件记录，修�
   assert.equal(child.sourceFromRoot, 'event')
   child.sourceFromRoot = 'other'
   snapshot(JSON.stringify(original))
-  assert.throws(() => open72(f.path), /员工运行记录无效/)
+  assert.throws(() => openEmployeeRepository(f.path), /员工运行记录无效/)
   child.sourceFromRoot = 'event'
   child.history[0].text = '别的请求'
   snapshot(JSON.stringify(original))
-  assert.throws(() => open72(f.path), /员工运行记录无效/)
+  assert.throws(() => openEmployeeRepository(f.path), /员工运行记录无效/)
   snapshot(body)
   f.open()
   const recovered = await f.read(done)

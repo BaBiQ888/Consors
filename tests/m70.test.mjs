@@ -4,11 +4,11 @@ import { config } from '../backend/dist/http/gateway.js'
 import { fixture, people } from './work-order-fixture.mjs'
 import { load } from './load.mjs'
 import { setTimeout as nextTurn } from 'node:timers/promises'
-import { create68 } from '../backend/dist/modules/employees/application/scheduler.js'
-import { execute69, tools69, validateArgs69 } from '../backend/dist/modules/employees/application/tools.js'
-import { decide71 } from '../backend/dist/modules/employees/application/planner.js'
-import { open72, charge72 } from '../backend/dist/modules/employees/application/recovery.js'
-import { interact70, reply70, tools70 } from '../backend/dist/modules/employees/application/messages.js'
+import { createEmployeeScheduler } from '../backend/dist/modules/employees/application/scheduler.js'
+import { executeTool, grantedTools, validateToolArguments } from '../backend/dist/modules/employees/application/tools.js'
+import { decideTurn } from '../backend/dist/modules/employees/application/planner.js'
+import { openEmployeeRepository, recordTurnUsage } from '../backend/dist/modules/employees/application/recovery.js'
+import { sendMessage, deliverReply, messageTools } from '../backend/dist/modules/employees/application/messages.js'
 
 const stamp = 1700000000000
 const profile = {
@@ -64,7 +64,7 @@ function request(to = 'b', id = 'call-1', name = 'request_review', text = '请�
   return { id, name, args: { to, text } }
 }
 function members(state, task) {
-  return JSON.parse(interact70(state, task, { id: 'roster', name: 'list_employees', args: {} }))
+  return JSON.parse(sendMessage(state, task, { id: 'roster', name: 'list_employees', args: {} }))
 }
 function finish(task, result = '确认开放 36 席。', phase = 'done') {
   task.phase = phase
@@ -72,14 +72,14 @@ function finish(task, result = '确认开放 36 席。', phase = 'done') {
 }
 
 test('M70 · 查阅工具与授权名册不泄露未选人员、模型设置、资料或技能正文', () => {
-  const tools = tools70()
+  const tools = messageTools()
   assert.deepEqual(
     tools.map((t) => t.name),
     ['list_employees', 'request_review', 'delegate_task', 'send_message'],
   )
   assert.ok(tools.every((t) => t.kind === 'team' && t.parameters.additionalProperties === false))
   tools[1].parameters.properties.to.type = 'null'
-  assert.equal(tools70()[1].parameters.properties.to.type, 'string')
+  assert.equal(messageTools()[1].parameters.properties.to.type, 'string')
   const state = company()
   state.employees[2].profile.model = null
   state.employees.reverse()
@@ -110,7 +110,7 @@ test('M70 · 复核、分工、讨论只投递授权原文与明确的请求，�
     const call = request('b', 'first', name)
     parent.pending = call
     const sessions = structuredClone(state.sessions)
-    assert.match(interact70(state, parent, call, stamp + 5), /送达/)
+    assert.match(sendMessage(state, parent, call, stamp + 5), /送达/)
     assert.equal(parent.phase, 'waiting')
     const child = state.tasks[1]
     assert.equal(child.phase, 'queued')
@@ -131,9 +131,9 @@ test('M70 · 复核、分工、讨论只投递授权原文与明确的请求，�
     )
     assert.equal(parent.history.at(-1).peer, 'b')
     assert.equal(child.history[0].peer, 'a')
-    assert.equal(reply70(state, child), false)
+    assert.equal(deliverReply(state, child), false)
     finish(child)
-    assert.equal(reply70(state, child, stamp + 3), true)
+    assert.equal(deliverReply(state, child, stamp + 3), true)
     assert.equal(parent.phase, 'queued')
     assert.deepEqual(parent.history.at(-1), {
       type: 'reply',
@@ -150,30 +150,30 @@ test('M70 · 复核、分工、讨论只投递授权原文与明确的请求，�
 test('M70 · 存档往返后重复投递、重复回复、过期回复都无法覆盖新请求', () => {
   const initial = company()
   const call = request()
-  const receipt = interact70(initial, initial.tasks[0], call)
+  const receipt = sendMessage(initial, initial.tasks[0], call)
   const state = JSON.parse(JSON.stringify(initial))
   const [parent, child] = state.tasks
   const waiting = structuredClone(state)
-  assert.equal(interact70(state, parent, call), receipt)
-  assert.throws(() => interact70(state, parent, request('c')), /其他请求/)
+  assert.equal(sendMessage(state, parent, call), receipt)
+  assert.throws(() => sendMessage(state, parent, request('c')), /其他请求/)
   assert.throws(
-    () => interact70(state, parent, request('b', 'call-1', 'request_review', '另一项请求')),
+    () => sendMessage(state, parent, request('b', 'call-1', 'request_review', '另一项请求')),
     /其他请求/,
   )
   assert.deepEqual(state, waiting)
   finish(child)
-  assert.equal(reply70(state, child), true)
-  assert.equal(reply70(state, child), false)
-  assert.equal(interact70(state, parent, call), receipt)
+  assert.equal(deliverReply(state, child), true)
+  assert.equal(deliverReply(state, child), false)
+  assert.equal(sendMessage(state, parent, call), receipt)
   assert.equal(state.tasks.length, 2)
   assert.equal(parent.phase, 'queued')
-  interact70(state, parent, request('b', 'next'))
+  sendMessage(state, parent, request('b', 'next'))
   const next = state.tasks[2]
-  assert.equal(reply70(state, child), false)
+  assert.equal(deliverReply(state, child), false)
   assert.equal(parent.phase, 'waiting')
   assert.notEqual(child.id, next.id)
   finish(next, '改为 32 席。')
-  assert.equal(reply70(state, next), true)
+  assert.equal(deliverReply(state, next), true)
   assert.deepEqual(
     parent.history.filter((e) => e.type === 'reply').map((e) => e.call),
     ['call-1', 'next'],
@@ -184,16 +184,16 @@ test('M70 · 两个项目使用相同调用编号并向同一同事求助，逆�
   const one = order('one')
   const two = order('two')
   const state = company(one, two)
-  for (const root of [one, two]) interact70(state, root, request())
+  for (const root of [one, two]) sendMessage(state, root, request())
   const [, , first, second] = state.tasks
   assert.notEqual(first.id, second.id)
   assert.equal(first.source, one.source)
   assert.equal(second.source, two.source)
   finish(first, '来自第一单')
   finish(second, '来自第二单')
-  assert.equal(reply70(state, second), true)
+  assert.equal(deliverReply(state, second), true)
   assert.equal(one.phase, 'waiting')
-  assert.equal(reply70(state, first), true)
+  assert.equal(deliverReply(state, first), true)
   assert.equal(one.history.at(-1).text, '来自第一单')
   assert.equal(two.history.at(-1).text, '来自第二单')
   assert.doesNotMatch(JSON.stringify(one), /来自第二单/)
@@ -203,22 +203,22 @@ test('M70 · 多级转交拒绝自派、循环、越级回信和第五跳，逐�
   const state = company(order('one', ['a', 'b', 'c', 'd', 'e', 'f']))
   for (const [i, id] of ['b', 'c', 'd', 'e'].entries()) {
     const task = state.tasks[i]
-    assert.throws(() => interact70(state, task, request('a', 'no')), /上级/)
-    assert.throws(() => interact70(state, task, request(task.owner, 'no')), /自己/)
-    interact70(state, task, request(id, 'call-' + i, 'delegate_task'))
+    assert.throws(() => sendMessage(state, task, request('a', 'no')), /上级/)
+    assert.throws(() => sendMessage(state, task, request(task.owner, 'no')), /自己/)
+    sendMessage(state, task, request(id, 'call-' + i, 'delegate_task'))
     assert.equal(task.phase, 'waiting')
   }
   const last = state.tasks.at(-1)
   assert.ok(members(state, last).every((m) => !m.available))
-  assert.throws(() => interact70(state, last, request('f', 'extra')), /层数/)
+  assert.throws(() => sendMessage(state, last, request('f', 'extra')), /层数/)
   finish(last)
   const original = last.parent
   last.parent = 'one'
-  assert.equal(reply70(state, last), false)
+  assert.equal(deliverReply(state, last), false)
   last.parent = original
   for (let i = 4; i > 0; i--) {
     finish(state.tasks[i])
-    assert.equal(reply70(state, state.tasks[i]), true)
+    assert.equal(deliverReply(state, state.tasks[i]), true)
     assert.equal(state.tasks[i - 1].phase, 'queued')
   }
 })
@@ -240,11 +240,11 @@ test('M70 · 拒绝非团队、已撤销、过量或含私自指定材料的消�
     { id: 'x', name: 'send_message', args: { to: 'b', text: '检查', team: ['a', 'b', 'd'] } },
   ]
   const original = structuredClone(state)
-  for (const call of invalid) assert.throws(() => interact70(state, parent, call))
-  assert.throws(() => interact70(state, structuredClone(parent), request()))
+  for (const call of invalid) assert.throws(() => sendMessage(state, parent, call))
+  assert.throws(() => sendMessage(state, structuredClone(parent), request()))
   assert.deepEqual(state, original)
   parent.limit = 1
-  assert.throws(() => interact70(state, parent, request()), /上限/)
+  assert.throws(() => sendMessage(state, parent, request()), /上限/)
   assert.equal(state.tasks.length, 1)
   state.employees[0].profile.model = null
   assert.throws(() => members(state, parent), /权限/)
@@ -276,13 +276,13 @@ test('M70 · 拒绝过期对象、跨根、变更授权或终止后的回复', (
   ]) {
     const state = company()
     const [parent] = state.tasks
-    interact70(state, parent, request())
+    sendMessage(state, parent, request())
     const child = state.tasks[1]
     finish(child)
-    assert.equal(reply70(state, structuredClone(child)), false)
+    assert.equal(deliverReply(state, structuredClone(child)), false)
     mutate(parent, child)
     const snapshot = structuredClone(state)
-    assert.equal(reply70(state, child), false)
+    assert.equal(deliverReply(state, child), false)
     assert.deepEqual(state, snapshot)
   }
 })
@@ -291,11 +291,11 @@ test('M70 · 同事求助或中止均可唤醒上级，撤权后只反馈授权�
   for (const phase of ['help', 'stopped', 'done']) {
     const state = company()
     const [parent] = state.tasks
-    interact70(state, parent, request())
+    sendMessage(state, parent, request())
     const child = state.tasks[1]
     finish(child, '复核详情', phase)
     if (phase === 'done') state.employees[1].profile.tools = []
-    assert.equal(reply70(state, child), true)
+    assert.equal(deliverReply(state, child), true)
     assert.equal(parent.phase, 'queued')
     const text = parent.history.at(-1).text
     if (phase === 'done') {
@@ -318,7 +318,7 @@ test('M70 · 两份工作单使用同三名员工连续委派、讨论、查证�
     task.attempts = 0
     task.usage = { input: 0, output: 0, unknown: 0 }
   }
-  const store = open72(':memory:')
+  const store = openEmployeeRepository(':memory:')
   store.write(key, state)
   const settings = {
     model: profile.model,
@@ -363,15 +363,15 @@ test('M70 · 两份工作单使用同三名员工连续委派、讨论、查证�
     })
   }
   const errors = []
-  const runtime = create68({
+  const runtime = createEmployeeScheduler({
     store,
-    decide: (opts) => decide71({ ...opts, settings, transport }),
-    tools: (s, task) => [...tools69(s, task), ...tools70()],
-    execute: execute69,
-    validate: validateArgs69,
-    interact: interact70,
-    reply: reply70,
-    charge: charge72,
+    decide: (opts) => decideTurn({ ...opts, settings, transport }),
+    tools: (s, task) => [...grantedTools(s, task), ...messageTools()],
+    execute: executeTool,
+    validate: validateToolArguments,
+    interact: sendMessage,
+    reply: deliverReply,
+    charge: recordTurnUsage,
     onError: (e) => errors.push(e),
   })
   t.after(() => {
@@ -408,14 +408,14 @@ test('M70 · 同毫秒多级协作按各自的调用关联还原先后，不修�
   const { timeline70 } = await load('frontend/modules/employees/hooks/harnessClient.ts')
   const s = company()
   const [parent] = s.tasks
-  interact70(s, parent, request('b', 'shared'), stamp)
+  sendMessage(s, parent, request('b', 'shared'), stamp)
   const child = s.tasks[1]
-  interact70(s, child, request('c', 'shared'), stamp)
+  sendMessage(s, child, request('c', 'shared'), stamp)
   const nested = s.tasks[2]
   finish(nested, '核对完毕')
-  reply70(s, nested, stamp)
+  deliverReply(s, nested, stamp)
   finish(child, '多级复核完成')
-  reply70(s, child, stamp)
+  deliverReply(s, child, stamp)
   const snapshot = structuredClone(s)
   const messages = timeline70([...s.tasks].reverse())
     .filter((e) => e.call === 'shared')
