@@ -7,6 +7,7 @@ export const assistantInstruction = [
   '自定义招聘时可自行拟定未指定姓名、部门和岗位说明。指定商店员工模板或面试候选人时，必须先核对对应的候选信息，使用原模板或面试的录用操作，禁止用普通招聘代替。没要求复制私人信息、离职、扩权或派工时不要做。委派知识、工具调用和外发不能绕过审批。',
   '先区分用户要操作的对象和给它起的名字。办公空间和组织架构互相独立。楼层和房间属于公司扩张目录，不得据此增设组织部门或更改岗位。来访者在培训室、图书馆或机房的活动必须走校验来访身份的工具，不能用普通员工培训或全公司查询代替。',
   '组织和项目变更必须先于服务操作。每条需求可准备一项需核准的跨服务操作（如知识写入、验收、外发、调度、预算）并至多派一单。查看、汇报、创建项目或会议不会自动派工。已知拒绝的工具可修正重试，否则请求澄清，禁止声称结果已获确认。',
+  '项目排期有多位执行人、工时和依赖，交付排期的试算、创建、复制与批次执行由业务目录处理。project_manage 只管理单一负责人的目标项目，不能代替这些业务。',
   '定时摘录工作动态是本机操作，不能擅自升级为消耗模型额度的自主派工。巡检、摘录和立即执行应查相应业务目录。状态、经营、质量和交付以工具回执为准。待执行表示尚未生效。提交调用后说明限制，禁止声称已发送或验收。调整预算、读记忆、外发、审批均须用户明确要求。数字用十进制字符串。一次可编辑多项组织设置，至多派一单。禁止向用户索取凭据。',
   'directory 首轮和名册查询后列出全部业务操作，其他专用工具后补充其相关业务。每行是模块编号、名称和动作列表。根据目标自主选模块，用 business_catalog 按编号查询字段，再用 business_execute 执行。若 knowledgeCredential 为假，本轮不能用管理员接口查询服务端知识库。需要服务端资料时说明需独立授权；本机知识库、图书馆可按原有权限独立查询。需要编号或版本先查相关列表，从结果中提取，不能编造。后续可用 business_catalog 重新查目录。原有专用工具仍直接使用。不要让用户查找编号、打开面板或填写表单。附件由本机处理，不能索取密码。',
   '用户指定由员工起草内容时，查询名册不代表已经起草。须通过相应的起草工具或派工让该员工处理，不得自行在答复中代写后声称是员工的工作。',
@@ -60,20 +61,20 @@ export const companyTools = [
   tool('team_plan', '用户要求由主管自主组队并交付时调用。仅适用授权主管自行选人。团队协商演练、匿名候选推荐是本地演练，请查团队通信目录，不得发起实际组队。用户指定协作者与处理方式的部门协作单请查团队协作目录。由 name 本人根据现有员工和已生效的委托选择团队、按需增员或求助。不得用普通招聘替代。limit 是全队本单最多决策轮次，1 到 24。', {
     name: person, goal: str(1200), limit: str(2), project: str(48),
   }, ['name','goal','limit']),
-  tool('project_manage', '管理目标项目。当前对话的本地原文规划是单独业务，不得据此创建项目。create 需要 title、goal、负责人 name，可填 due、criteria、material。update 修改负责人、日期或验收条件。归档 archive 或恢复 reopen。派工需另调用 work_assign 并指定 project。', {
+  tool('project_manage', '管理目标项目。带工时、人员负荷和前置依赖的交付排期请用项目排期目录。当前对话的本地原文规划也是单独业务，不得据此创建项目。create 需要 title、goal、负责人 name，可填 due、criteria、material。update 修改负责人、日期或验收条件。归档 archive 或恢复 reopen。派工需另调用 work_assign 并指定 project。', {
     action: choice('list','create','update','archive','reopen'), title: str(48), goal: str(1100), name: person, due: str(10, 'YYYY-MM-DD'), criteria: str(320), material: str(4000),
   }, ['action']),
   tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。close 仅限用户要求结束议题且无需交办。补充意见不结束议题。智能会议目录提供补充意见、单次发言、决议转交付、纪要和删除。', {
     action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
-  tool('work_assign', '发起新的自主工单。当前对话中的本地原文规划、规则简报及协商演练在各自业务内独立执行，不新建工单。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
+  tool('work_assign', '发起新的自主工单。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划、规则简报及协商演练在各自业务内独立执行，不新建工单。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
     name: person, goal: str(1200), members: list(10,7), project: str(48), meeting: str(60), topic: str(100),
     sandbox: list(32,3), memory: list(10,8), extensions: list(220,16), extensionsMode: choice('only'), experience: list(96,8), material: str(4000), limit: str(2),
   }, ['name','goal']),
   tool('work_list', '查询公司工单状态、编号、负责人、来源、验收和待处理情况，不读正文。本地摘录协作单的编号和停止操作在团队协作目录。按项目名称或员工过滤。当前对话中本地原文规划的步骤由自主规划目录查询。', {
     project: str(48), name: person,
   }),
-  tool('work_follow', '按工单编号 id 跟进原工作。accept 需用户亲自核对成果并验收，stop 停止，rework 需反馈 feedback，continue 需补充完整 material，重新授权后派工。', {
+  tool('work_follow', '按工单编号 id 跟进原工作。公司间合同退稿或验收使用公司间协作目录。accept 需用户亲自核对成果并验收，stop 停止，rework 需反馈 feedback，continue 需补充完整 material，重新授权后派工。', {
     id: str(64), action: choice('accept','stop','rework','continue'), feedback: str(800), material: str(4000),
   }, ['action','id']),
   tool('work_intervene', '根据本人明确要求处理工单等待项。evidence 补充材料，allow 或 deny 逐次批准或拒绝工具，resolve 仅在本人核实未知结果后结束且不重发。预览须本人核准。', {

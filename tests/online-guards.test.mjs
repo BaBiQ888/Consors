@@ -27,6 +27,9 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   assert.deepEqual(visible('60'),['59','60'])
   assert.deepEqual(visible('61'),['59','61'])
   assert.deepEqual(visible('22'),['22'])
+  assert.deepEqual(visible('63'),['63','64','65'])
+  assert.deepEqual(visible('64'),['63','64'])
+  assert.deepEqual(visible('65'),['63','65'])
   assert.deepEqual(visible('unknown'),[])
   assert.deepEqual(relatedDirectory('41',[]),[])
   assert.equal(unknownActionKey({module:'16', action:'missing'}), unknownActionKey({module:'16', action:'speak'}))
@@ -187,6 +190,19 @@ test('M110 调度的合成材料同时有事实、行动和风险证据', async 
   const text = userInput(entry.goal).goal.split('“')[1].split('”')[0]
   const groups = collect('',{text},true)
   assert.ok(groups.facts.length && groups.actions.length && groups.risks.length)
+})
+
+test('M110 交付排期按日期摘录核对行动，保留事实和受阻原文的类别', async () => {
+  const {collect} = await load('shared/domain/platform/brief.ts')
+  const [entry] = selectRequests('projects:63','63/create','63/create')
+  const text = userInput(entry.goal).goal.split('资料原文是“')[1].split('”')[0]
+  const groups = collect('',{text},true)
+  assert.deepEqual(groups.actions.map(s=>s.value),['林夏周五核对座位。'])
+  assert.deepEqual(groups.facts.map(s=>s.value),['读书会周六在山野书店举行。'])
+  assert.deepEqual(groups.risks.map(s=>s.value),['暴雨可能导致交通延误。'])
+  const blocked=collect('',{text:'周四复核名单受阻。周五检查过材料。'},true)
+  assert.equal(blocked.actions.length,0)
+  assert.equal(blocked.risks.length,1)
 })
 
 test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度相符', async () => {

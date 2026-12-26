@@ -41,8 +41,8 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['23','41','59','60'].includes(row.module) ||
-    (row.module==='prerequisite' && row.action==='22/register')
+  const supported=['23','41','56','59','60','63','64'].includes(row.module) ||
+    (row.module==='prerequisite' && ['22/register','63/create'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
   if (row.reason==='not-executed') return row.pending?.length===0
@@ -75,6 +75,29 @@ export function selectRequests(scope, until, from, omit) {
 // Supply the documents explicitly referenced by users, never tool arguments.
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
+  if (goal.includes('退回日期核查合同') || goal.includes('我方验收通过日期核查合同'))
+    return {goal:goal+' 我是本机公司间协作合同的委托方，请处理文社交来的这一稿。'}
+  if (goal.includes('给日期核查合同交自撰第二稿'))
+    return {goal:goal+' 请在本机公司间协作合同下以承接方名义直接提交这句原文，无需派人代写。'}
+  if (goal.includes('请承接方第一位员工临时摘录') || goal.includes('按合同授权的排期内容摘录'))
+    return {goal:goal+' 这次针对本机的公司间协作合同《日期核查》，员工按文社的在职名册顺序确定。委托方刚刚给了五分钟原文授权。'}
+  if (goal.includes('把这个只保留合计行的工作流'))
+    return {goal:goal+' 流程是从输入中只保留包含“合计”的行并原样输出。'}
+  if (goal.includes('读书会当前并行执行批次') || goal.includes('并行执行读书会当前批次'))
+    return {goal:goal+' 请按当前选中的交付排期“山野书店读书会”及其最新版本办理，只用本机摘录。'}
+  if (goal.includes('试算读书会的四项排期任务'))
+    return {goal:goal+' 小满梳理事实 20 分钟，林夏整理行动 15 分钟，阿言分析风险 10 分钟，三人同时开始。他们全部完成后，阿禾花 10 分钟汇总简报。'}
+  if (goal.includes('四项分工新建山野书店'))
+    return {goal:goal+' 交付项目名为“山野书店读书会”，目标是整理一份读书会简报。小满整理事实要点需 20 分钟，林夏列行动清单需 15 分钟，阿言排查风险需 10 分钟，这三项互不依赖。三人完成后由阿禾花 10 分钟汇总成摘要。资料原文是“读书会周六在山野书店举行。林夏周五核对座位。暴雨可能导致交通延误。”'}
+  if (goal.includes('把山野书店读书会的排期复制')) return {goal:goal+' 新排期名叫“备用排期”，工时、依赖、截止时间和材料原样保留。'}
+  if (goal.includes('用提取合计模板实际处理'))
+    return {goal:goal+' 账目原文如下。\n仅供内部参考。\n合计 20 元。'}
+  if (goal.includes('作为承接方给日期核查合同报价'))
+    return {goal:goal+' 交期请原样写“周三”，不用换算为具体日期。'}
+  if (goal.includes('向文社发布一条日期核查'))
+    return {goal:goal+' 请发给本机已有的合作公司“文社”。合同标题就叫“日期核查”，要求写明交稿日期。'}
+  if (goal.includes('日期核查合同') && /排期资料临时授权|重新授予/.test(goal))
+    return {goal:goal+' 这是本机两家公司间协作合同下的临时授权，承接方是文社。资料标题为“排期”，原文是“本周三下午五点交稿。”'}
   if (goal.includes('发起多人协作工作单'))
     return {goal:goal+' 请在同步站创建一份能邀请其他账号加入的多人协作单，标题为“开放日”。原文是“林夏负责周三下午的开放日接待。”'}
   if (/把开放日摘录放到云端任务队列|立即让云端任务摘录开放日资料|云帆组织的节点队列/.test(goal))
@@ -223,6 +246,16 @@ export function verifyObservation(operation, value) {
     case '60/list': return !!value?.manage && value.dispatch===true && Array.isArray(value.nodes) && Array.isArray(value.jobs)
     case '61/summary': return !!value?.period && !!value.status && Number.isInteger(value.units) && Array.isArray(value.history)
     case '61/estimate': return value?.exampleOnly===true && value.units===101 && value.cents===406
+    case '64/inspect': return value?.rev===1 && value.engine==='local' && value.canRun===true && !value.issue &&
+      value.queue?.length===4 && value.owners?.length===4 && value.tasks?.length===4 &&
+      value.tasks.every(t=>value.queue.includes(t.id) && t.title && value.owners.some(o=>o.ready && o.name===t.owner))
+    case '63/estimate': return value?.minutes===30 && value.effort===55 && value.peak===3 && value.slots?.length===4
+    case '63/list': return value?.projects?.length===2 && value.people?.length===4 &&
+      value.projects.some(p=>p.id===value.active && p.title.includes('备用'))
+    case '56/plan': return Array.isArray(value) && value.length===3 &&
+      ['input','include','output'].every((kind,i)=>value[i]?.length===1 && value[i][0].kind===kind)
+    case '56/list': return value?.length===1 && value[0]?.name==='提取合计' && value[0]?.nodes===3
+    case '23/list': return !!value?.some?.(o=>o.title==='日期核查' && o.offer?.cents===1200 && o.role==='委托方')
     case '40/list': return !!value?.some?.(job=>job.title.includes('开放日') && job.id && job.state==='queued')
     case '22/status': return value?.available===true && value.loggedIn===false
     case '22/list': return value?.some?.(item=>item.name==='合成组织' && item.id && item.version>=1 && item.bytes>0) ?? false
@@ -239,6 +272,8 @@ export function verifyObservation(operation, value) {
     case '55/market': return value?.some?.(p=>p.id && p.name==='售后条款筛选' && p.grants?.includes('selection.read')) ?? false
     case '55/installed': return Number.isInteger(value?.isolated) && !!value.items?.some(p=>
       p.name==='售后条款筛选' && p.status==='enabled' && !!p.version)
+    case '50/list': return value?.id==='main' && value.head===0 && value.history?.[0]?.version===0 &&
+      value.files?.length===0 && value.spaces?.some(s=>s.name==='春季备份' && s.id!=='main')===true
     case '52/review': return !!value?.repaired && value.pass===true && /29\s*席/.test(value.text)
     case '57/grade': return value?.pass===true && value.score===100 && value.expected?.some(f=>f.includes('周五送货'))===true
     case '57/compare': return value?.status==='done' && value.total===2 &&
@@ -278,6 +313,23 @@ export function savedResult(operation, goal, company) {
     case '13/collaborate': return teams.some(t=>t.lead===person?.id &&
       t.engine===(goal.includes('线上模型')?'model':'extract') && !['failed','blocked'].includes(t.status))
     case '53/compact': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='新款说明' && v.content.text?.includes('签收日期')))
+    case '63/create': {
+      const p=company.portfolio?.projects[0]
+      const summary=p?.steps?.find(s=>s.kind==='summary')
+      return p?.title==='山野书店读书会' && p.steps.length===4 && summary?.deps?.length===3 &&
+        p.source.includes('林夏周五核对座位') && p.due===new Date('2032-02-03T13:15').getTime() &&
+        [['小满',20,'facts'],['林夏',15,'actions'],['阿言',10,'risks'],['阿禾',10,'summary']].every(([name,minutes,kind])=>
+          p.steps.some(s=>p.names[s.owner]===name && s.minutes===minutes && s.kind===kind &&
+            (kind==='summary' || (!s.deps.length && summary.deps.includes(s.id)))))
+    }
+    case '63/update': {
+      const projects=company.portfolio?.projects
+      const original=projects?.find(p=>p.title==='山野书店读书会')
+      const copy=projects?.find(p=>p.title.includes('备用'))
+      return projects?.length===2 && !!original && !!copy && copy.id!==original.id && copy.id===company.portfolio.active &&
+        copy.source===original.source && copy.due===original.due && JSON.stringify(copy.steps)===JSON.stringify(original.steps)
+    }
+    case '63/select': return !!company.portfolio?.projects.some(p=>p.id===company.portfolio.active && p.title==='山野书店读书会')
     case '40/document':
     case '41/document': return files.some(f=>f.versions.some(v=>v.content.text?.includes('林夏负责周三下午的开放日接待')))
     case '18/import': return quote?.versions.length===1 && latest.content.kind==='docx' && latest.content.text===amount
@@ -347,6 +399,26 @@ export function dialogueEvidence() {
       return verifyObservation(op,value)
     },
     approve(op, lines, company, goal) {
+      if (op==='50/create') return lines.includes('建立工作区 · 春季备份')
+      if (op==='50/save') return lines.includes('main V0') && lines.some(s=>s.startsWith('新增文件 · ')) &&
+        lines.some(s=>s.trim()==='订单,金额\n甲,12\n乙,8')
+      if (op==='50/read') return lines.some(s=>s.startsWith('仅本人查看 · main V1 · '))
+      if (op==='64/run') return lines.includes('本机摘录，不调用员工模型。') && lines.some(s=>s.includes('山野书店读书会'))
+      if (op==='23/extract') return lines[0]?.startsWith(company.staff[0].name+' 本次摘录 · 日期核查 · ') ?? false
+      if (op==='23/deliverExtract') return lines.includes(company.staff[0].name) && lines.some(s=>s.includes('本周三下午五点交稿'))
+      if (op==='23/deliver') return lines.includes(goal.includes('第一稿')?'本周三下午五点交稿。':'文社出品，本周三下午五点交稿。')
+      if (op==='56/template' || op==='56/run') {
+        let graph
+        try { graph=JSON.parse(lines[1]) } catch { return false }
+        const valid=graph.nodes?.length===3 && graph.nodes.some(node=>node.kind==='include' && node.rule==='合计') &&
+          graph.edges?.length===2
+        return valid && (op==='56/template' ? lines[0]==='保存工作流模板 · 提取合计'
+          : lines.some(s=>s.includes('仅供内部参考。') && s.includes('合计 20 元。')))
+      }
+      if (op==='23/quote') return lines.some(s=>/^USD 12(?:\.0{1,2})?$/.test(s)) && lines.includes('周三')
+      if (op==='23/grant') return lines.includes('5 分钟') && lines.includes('本周三下午五点交稿。')
+      if (op==='23/post') return lines.includes(goal.includes('试约稿')?'试约稿':'日期核查') &&
+        lines.some(s=>s.endsWith(' → 文社'))
       if (op==='59/create') return lines.some(s=>s.startsWith('创建组织 · '+(goal.includes('云帆')?'云帆':'青田')))
       if (op==='59/department') return lines.some(s=>s.includes(goal.includes('运营部')?'运营部':'值班部'))
       if (op==='59/editDepartment') return lines.some(s=>s.includes('运营部'))
@@ -419,6 +491,39 @@ export function dialogueEvidence() {
       if (op==='60/submit') return record.startsWith('节点队列已接单 · ')
       if (op==='60/local') return record.endsWith(' · done')
       if (op==='60/cancel') return record.endsWith(' · cancelled')
+      if (op==='56/template') return record==='保存工作流模板 · 提取合计'
+      if (op==='56/run') return record.includes('合计 20 元') && !record.includes('内部参考')
+      if (op==='64/run') {
+        const project=company.portfolio?.projects.find(p=>p.id===company.portfolio.active)
+        return record.includes('成功 4 项，失败 0 项，调用 0 次') && project?.steps.length===4 &&
+          project.steps.every(s=>{
+            const v=project.states[s.id].versions[0]
+            const quotes={facts:'读书会周六在山野书店举行',actions:'林夏周五核对座位',risks:'暴雨可能导致交通延误'}
+            const needed=s.kind==='summary' ? Object.values(quotes) : [quotes[s.kind]]
+            return project.states[s.id].phase==='review' && v?.engine==='local' &&
+              needed.every(q=>q && v.body.includes(q)) && v.body.includes('〔第 ')
+          })
+      }
+      if (op.startsWith('23/')) {
+        const contract=company.m23?.orders.find(o=>o.title===(goal.includes('试约稿')?'试约稿':'日期核查'))
+        if (!contract) return false
+        const body='文社出品，本周三下午五点交稿。'
+        switch (op) {
+          case '23/list': return contract.offer?.cents===1200
+          case '23/post': return !!contract.brief && !contract.cancelled
+          case '23/close': return !!contract.cancelled
+          case '23/quote': return contract.offer?.cents===1200 && contract.offer.due.includes('周三')
+          case '23/sign': return !!contract.signed
+          case '23/grant': return contract.permission?.end-contract.permission?.start===300000 &&
+            company.m23.sources.some(r=>r.order===contract.id && r.text==='本周三下午五点交稿。')
+          case '23/revoke': return !contract.permission && company.m23.sources.length===0
+          case '23/extract': return record.includes('本周三下午五点交稿') && company.m23.sources.length===0
+          case '23/deliverExtract': return contract.versions[0]?.body.includes('本周三下午五点交稿') ?? false
+          case '23/deliver': return goal.includes('第一稿') ? contract.versions[0]?.body==='本周三下午五点交稿。' : contract.versions[1]?.body===body
+          case '23/review': return goal.includes('第一稿') ? !!contract.versions[0]?.change?.note.includes('署名') : !!contract.accepted
+          case '23/transfer': return !!company.m18?.files.some(f=>f.versions.some(v=>v.content.text===body))
+        }
+      }
       if (op==='41/inspect' && goal.includes('讨论记录')) return record.includes('核对开放日期')
       if (op==='41/inspect') return !record
       if (op==='41/decline') return record==='已拒绝邀请'

@@ -76,6 +76,8 @@ export function collect(
     )
       issues.push(item)
     else if (
+      (expanded && !/未能|取消|已于/.test(item.value) &&
+        /(?:周[一二三四五六日天]|明天|后天)(?:上午|中午|下午|晚上)?[ \t]*(?:核对|复核|检查|整理)(?!了|过)/.test(item.value)) ||
       (format === 'actions' && /周[一二三四五六日天].{0,20}确认/.test(item.value)) ||
       /负责|提交|截止|跟进|安排|需[要由在]|完成|推进|落实|交付|对接|排期|定于|计划于|TODO|action item|due by/i.test(
         item.value,

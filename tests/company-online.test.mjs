@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { isDeepStrictEqual } from 'node:util'
 import { randomBytes, createHash } from 'node:crypto'
 import { mkdtemp, rm, open, realpath, constants } from 'node:fs/promises'
 import { join, resolve, dirname, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { createWorkspace } from '../backend/dist/modules/tools/workspace.js'
 import { createHandler } from '../backend/dist/http/gateway.js'
 import { options, services } from '../backend/dist/bootstrap/services.js'
 import { modelFile } from '../backend/dist/infrastructure/storage/model-connections.js'
@@ -192,7 +194,7 @@ async function setup(t, goals) {
           if (last.status==='error') {
             trace.rejected.push(name)
             const err=last.value?.error ?? ''
-            console.info('拒绝类别', name, ['请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','当前对话的原计划','首次派工','姓名不存在','空闲员工','规则','步骤','请用逗号','只能','请为','请核对','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
+            console.info('拒绝类别', name, ['请提供非空文本','参数对象的 JSON','请填写资料名称','请安排 1','请检查','必须为 1 至','有效的 JSON','请按指定格式','请填写非空','并发数','找不到前置任务','任务编号','预计耗时','请从本公司的交付排期','节点编号','连线','关键词','工作流节点','原文','需提供','请填写非空数组','请选择原文','请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','当前对话的原计划','首次派工','姓名不存在','空闲员工','规则','步骤','请用逗号','只能','请为','请核对','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
           }
           else if(last.value!==undefined) {
             trace.facts.push(name)
@@ -247,6 +249,7 @@ async function setup(t, goals) {
   // Both windows reach the same temporary station, one user request at a time.
   const identities=new WeakMap()
   const guests=new WeakSet()
+  identities.set(ui,client)
   async function newWindow(guest=false) {
     const other=startingCompany([])
     other.name='临时工作室'
@@ -265,7 +268,7 @@ async function setup(t, goals) {
     // Authorize the newly imported company's model before opening it. The
     // connection, request cap and rate limit are shared across both pages.
     if (expected.module==='prerequisite' && expected.action==='25/switch') {
-      const copy=ui.state().companies.find(co=>co.name==='合成组织')
+      const copy=ui.state().companies.find(co=>co.id!==ui.state().active && goal.includes(co.name))
       assert.ok(copy && identities.has(ui))
       duty.request({client:identities.get(ui),company:copy.id,action:'limit',target:'',calls,usd:null})
     }
@@ -295,7 +298,8 @@ async function setup(t, goals) {
       Object.defineProperty(upload, 'files', {value:file ? [file] : [], configurable:true})
       await ui.fill('#company-request',goal)
       await ui.click('发送',box+' button')
-      const end=Date.now()+250000
+      // Allow several genuine turns on slower routes without extending any individual provider deadline.
+      const end=Date.now()+600000
       while(Date.now()<end) {
         await delay(55)
         // Company switching closes the old chat. Require a new active
@@ -306,7 +310,7 @@ async function setup(t, goals) {
           const shown=entered && ui.d.body.textContent.includes(entered)
           if (op!=='25/switch') row.reason='unexpected-switch'
           else if (!shown) continue
-          else if (prerequisite ? target.name!=='合成组织' : target.name!=='青禾' || target.m25?.template!=='software') row.reason='state-mismatch'
+          else if (prerequisite ? !goal.includes(target.name) || !ids.has(target.id) : target.name!=='青禾' || target.m25?.template!=='software') row.reason='state-mismatch'
           else if (!row.confirmations || row.incomplete || !row.http.length || !row.http.every(n=>n===200) ||
               !row.steps.includes(op) || row.steps.at(-1)!=='finish' || !row.facts.includes(op)) row.reason='missing-receipt'
           else {
@@ -365,6 +369,23 @@ async function setup(t, goals) {
           row.response=hash(latest.textContent)
           const record=latest.querySelector('.ca-changes p:last-child')?.textContent ?? ''
           row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
+          if (['50/create','50/list','50/save','50/read'].includes(op)) {
+            const read=createWorkspace({directory:join(dir,'.consors')})
+            const current=await read({client:identities.get(ui),company:ui.company().id,command:{action:'open',id:'main'}})
+            if (op==='50/create') {
+              const space=current.spaces.find(s=>s.name==='春季备份')
+              row.saved=!!space && space.id!=='main' && record==='已创建 春季备份 · '+space.id
+            } else if (op==='50/list') {
+              row.saved=row.verified===true && current.head===0 && current.page.files.length===0 &&
+                current.spaces.some(s=>s.name==='春季备份' && s.id!=='main')
+            } else {
+              const item=current.page.files[0]
+              row.saved=current.head===1 && current.page.files.length===1 && item.kind==='input' &&
+                item.text==='订单,金额\n甲,12\n乙,8\n' && (op==='50/save' ?
+                  record.endsWith(' · main V1') && await file?.text()===item.text :
+                  record.includes('main V1 · '+item.name) && record.includes(item.text.trim()))
+            }
+          }
           if (op.startsWith('55/') && op!=='55/market' && op!=='55/installed')
             row.saved=await checkPlugin(op,ui,record,file,downloads)
           if (op==='18/assign') {
@@ -410,6 +431,17 @@ async function setup(t, goals) {
             const body=await ui.downloads.slice(downloads).at(-1)?.blob.text()
             row.saved=row.downloads===1 && !!body?.includes('林夏负责周三下午的开放日接待') &&
               !!ui.company().m18?.files.some(f=>f.versions.some(v=>v.content.text===body))
+          }
+          if (op.startsWith('23/')) {
+            const [client,provider]=ui.state().companies
+            const rowMatches=!!client?.m23?.orders?.length && !!provider &&
+              isDeepStrictEqual(client.m23.orders,provider.m23?.orders)
+            row.synchronized=rowMatches
+            row.saved=rowMatches && row.saved===true
+            if (op==='23/download') {
+              const contract=await ui.downloads.slice(downloads).at(-1)?.blob.text()
+              row.saved=rowMatches && row.downloads===1 && !!contract?.includes('署名') && contract.includes('文社出品')
+            }
           }
           if (op==='22/export') {
             const item=ui.downloads.slice(downloads).find(f=>f.name==='合成组织.json')
@@ -515,9 +547,31 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (prompts.every(p=>['60','61'].includes(p.module)) && requests.some(op=>op!=='61/estimate'))
     await prerequisite('59/create','给企业账号创建云帆组织')
+  if (prompts.every(p=>p.module==='50')) {
+    if (requests.includes('50/list') && !requests.includes('50/create'))
+      await prerequisite('50/create','请在公司持久工作区中新建一份独立的“春季备份”。')
+    if (requests.includes('50/read') && !requests.includes('50/save'))
+      await prerequisite('50/save','请将这次上传的订单表保存为默认持久工作区的输入文件。')
+  }
+  if (prompts.every(p=>p.module==='64')) {
+    await prerequisite('63/create','请在交付排期中保存“山野书店读书会”，用于整理读书会简报，2032年2月3日13点15分截止。原文是“读书会周六在山野书店举行。林夏周五核对座位。暴雨可能导致交通延误。”小满整理事实要点20分钟，林夏列行动清单15分钟，阿言排查风险10分钟。三项互相独立，都完成后由阿禾花10分钟汇总简报。只办理交付排期。')
+  }
+  if (prompts.every(p=>p.module==='23'))
+    await prerequisite('25/create','用内容行业模板另开一家本机公司，叫文社')
   const results=[]
   for(const {module,action,goal} of prompts) {
     assert.ok(allowed.has(key({module,action})))
+    if (module==='23' && action==='extract' && !requests.includes('23/grant'))
+      await prerequisite('23/grant','把排期资料临时授权给日期核查合同的承接方五分钟')
+    if (module==='23' && action==='review' && goal.includes('第一稿') && !requests.includes('23/deliverExtract')) {
+      // A later delivery check needs two real drafts, not a second grant of the same source.
+      await prerequisite('25/switch','请把当前本机公司切换到“文社”。')
+      await prerequisite('23/deliver','文社作为承接方，给本机公司间协作合同《日期核查》交回自撰第一稿，正文请逐字使用“本周三下午五点交稿。”。')
+    }
+    if (module==='23' && ['quote','extract','deliver'].includes(action))
+      await prerequisite('25/switch','请把当前本机公司切换到“文社”。')
+    if (module==='23' && (action==='review' || action==='list' || (action==='sign' && !requests.includes('23/list'))))
+      await prerequisite('25/switch','请把当前本机公司切换到“合成组织”。')
     if (module==='61' && action==='export') {
       await prerequisite('60/submit','请在我名下的企业组织中找到云帆，在它的分布式调度队列新增一份开放日原文摘录。任务名是“开放日”，原文为“林夏负责周三下午的开放日接待。”')
       await prerequisite('60/local','请先在我的企业账号下找到云帆组织，核对组织的分布式调度队列，让本站执行排在最前面的摘录任务。')

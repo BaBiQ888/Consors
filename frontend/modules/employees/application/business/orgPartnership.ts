@@ -47,7 +47,9 @@ function contract(ctx: BusinessContext, id: string, label: string, details: stri
 }
 
 export const partnerships: BusinessModule = {
-  id: 23, name: '公司间协作', actions: {
+  id: 23, name: '公司间协作',
+  scope: '在已有的本机公司之间发布需求、报价、签约与交付。向现有合作方发布需求用 post，需 partner 公司名、title 和 brief。list 仅可按 title 查合同 id，后续操作都需 id。承接方报价用 amount 美元和 due。委托方 grant 需资料 name、text 或 file、minutes。承接方临时摘录用 extract，按授权摘录并交稿用 deliverExtract，两者 name 都是本公司员工姓名，无需派工。交稿用新稿次 version，自撰稿用 body。委托方 review 需 version 和 decision（accept 或 revise），退回另给 note',
+  actions: {
     list: action('查询本公司合同摘要，可按标题筛选，不读对方公司和稿件正文', 'title?', ({ c }, { title }) => ({
       observation: (c.m23?.orders ?? []).filter(o => !title || o.title.includes(title)).map(o => ({
         id: o.id, title: o.title, role: o.client === c.id ? '委托方' : '承接方', phase: phase(o),

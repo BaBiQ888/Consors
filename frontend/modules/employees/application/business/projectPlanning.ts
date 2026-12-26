@@ -29,14 +29,29 @@ function concurrency(raw = '3') {
   if (raw === '3') return 3
   throw Error('并发数应为 1、2 或 3。')
 }
-function steps(c: Company, input: string): Step[] {
-  return list(json(input)).map((s): Step => {
+// Estimates need resource occupancy and dependencies, not instructions
+// for a future delivery. Full steps remain required for every saved plan.
+type DraftStep = Pick<Step, 'id' | 'owner' | 'minutes' | 'deps'> & Partial<Pick<Step, 'title' | 'kind' | 'prompt'>>
+function timings(c: Company, input: string) {
+  return list(json(input)).map((s): DraftStep => {
     object(s, 'id title owner kind prompt minutes deps')
     const { kind, minutes, deps = [] } = s
-    if ((kind !== 'facts' && kind !== 'actions' && kind !== 'risks' && kind !== 'summary') ||
-      typeof minutes !== 'number' || !Array.isArray(deps)) throw Error('请核对类型、预计分钟数和依赖。')
-    return { id: text(s.id), title: text(s.title), owner: byName(c, text(s.owner)).id,
-      kind, prompt: text(s.prompt), minutes, deps: deps.map(text) }
+    if (typeof s.id !== 'string' || !s.id.trim()) throw Error('请给每项任务一个唯一的文本编号 id。')
+    if (typeof s.owner !== 'string' || !s.owner.trim()) throw Error('请在每项任务的 owner 填写在职员工姓名。')
+    if (Array.isArray(deps) && deps.some(d=>typeof d !== 'string' || !d.trim()))
+      throw Error('deps 只接受前置任务文本编号的数组。')
+    if (kind !== undefined && kind !== 'facts' && kind !== 'actions' && kind !== 'risks' && kind !== 'summary')
+      throw Error('请核对任务类型。')
+    if (typeof minutes !== 'number' || !Array.isArray(deps)) throw Error('请核对预计分钟数和依赖。')
+    const title = s.title === undefined ? undefined : text(s.title)
+    const prompt = s.prompt === undefined ? undefined : text(s.prompt)
+    return { id: text(s.id), owner: byName(c, text(s.owner)).id, minutes, deps: deps.map(text), title, kind, prompt }
+  })
+}
+function steps(c: Company, input: string): Step[] {
+  return timings(c, input).map(({ title, kind, prompt, ...timing }) => {
+    if (!title || !kind || !prompt) throw Error('保存排期需为每项任务提供 title、kind 和 prompt。')
+    return { ...timing, title, kind, prompt }
   })
 }
 function plan(c: Company, a: Record<string, string>, old?: DeliveryProject) {
@@ -48,7 +63,8 @@ function plan(c: Company, a: Record<string, string>, old?: DeliveryProject) {
   validatePlan(c, next)
   return next
 }
-const schema = '材料选 source 正文或 file 本公司办公稿编号或 attachment 附件。due 为本地 YYYY-MM-DDTHH:mm。steps 为 JSON 数组，每项含 id、title、owner 姓名、kind 为 facts/actions/risks/summary、prompt、minutes 数字、deps 前置编号数组。'
+const stepSchema = 'steps 字段为 JSON 数组字符串，每项含 id（1 至 64 位英数字、短横线或下划线）、title、owner 姓名、kind 为 facts/actions/risks/summary、prompt、minutes 数字、deps 前置编号数组。'
+const schema = '材料选 source 正文或 file 本公司办公稿编号或 attachment 附件。due 为本地 YYYY-MM-DDTHH:mm。' + stepSchema
 const summarize = (p: DeliveryProject) => ({ id: p.id, title: p.title, rev: p.rev, due: p.due, started: locked63(p),
   approved: approved(p), steps: p.steps.map(s => ({ id: s.id, title: s.title, owner: p.names[s.owner], kind: s.kind,
     deps: s.deps, minutes: s.minutes, phase: p.states[s.id].phase, version: latest(p, s.id)?.number })) })
@@ -57,13 +73,15 @@ function planPreview(p: DeliveryProject) {
     [step.id, step.title, p.names[step.owner], step.minutes + ' 分钟', '依赖 ' + (step.deps.join('、') || '无'), step.prompt].join(' · '))]
 }
 const planning: BusinessModule = {
-  id: 63, name: '项目排期', actions: {
+  id: 63, name: '项目排期', related: [64,65],
+  scope: '交付项目排期及工期试算，与普通目标项目分开。先查字段说明核对 steps 中的分工、分钟和依赖。estimate 试算只填 parallel 和 steps 数组字符串，每项仅需 id、owner 员工姓名、minutes 整数分钟及 deps 前置编号数组，不保存。create 新建交付排期必填 title、goal、due 本地日期时间、source 原文或 file、steps 数组字符串，保存前核对各步骤字段。list 无参数，提供 id、rev、active 和员工负荷，update 用 id 和 rev，复制另填 copy=yes。select 按 id 选中',
+  actions: {
     list: action('列出交付排期、当前项目、版本、依赖和人员负荷。与目标项目分开。', '', ({ c }) =>
       ({ observation: { active: c.portfolio?.active, projects: c.portfolio?.projects.map(summarize) ?? [],
         people: c.staff.map(s => ({ name: s.name, ...status63(c, s) })) } })),
-    estimate: action('按已有排期 id 或拟定的 steps 试算，parallel 为并发 1–3。' + schema, 'id? steps? parallel?', ({ c }, a) => {
+    estimate: action('按已有排期 id 或拟定的 steps 二选一试算，parallel 为并发 1–3。steps 为 JSON 数组字符串，每项只需 id、owner 员工姓名、minutes 整数分钟、deps 前置编号数组，无前置用空数组。', 'id? steps? parallel?', ({ c }, a) => {
       if (!!a.id === !!a.steps) throw Error('请选择已有排期或提供任务列表。')
-      return { observation: schedule63(a.id ? find(c, a.id).steps : steps(c, a.steps), concurrency(a.parallel)) }
+      return { observation: schedule63(a.id ? find(c, a.id).steps : timings(c, a.steps), concurrency(a.parallel)) }
     }),
     create: action('新建交付排期，含目标和此次授权原文。' + schema, 'title goal source? file? due steps', async (ctx, a) => {
       const { c, draft } = ctx
@@ -90,12 +108,16 @@ const planning: BusinessModule = {
 }
 
 const execution: BusinessModule = {
-  id: 64, name: '并行执行', actions: {
-    inspect: action('核对当前批次人员、余量和限制。engine 为 local 本机摘录或 model 计费。', 'id engine parallel?', ({ c }, a) => {
+  id: 64, name: '并行执行', related: [63],
+  scope: '交付排期的批次。项目排期 list 提供当前 id 和 rev。inspect 用 id 与 engine，run 另需 rev。本机摘录用 local，员工模型用 model',
+  actions: {
+    inspect: action('核对当前批次的所有未交稿任务、依赖、人员和限制。canRun 表示本批能否执行，issue 为空表示未发现阻碍。engine 为 local 本机摘录或 model 计费。', 'id engine parallel?', ({ c }, a) => {
       const p = active(c, a.id)
       if (a.engine !== 'local' && a.engine !== 'model') throw Error('无效执行方式。')
       const q = preview64(c, p, a.engine, concurrency(a.parallel))
-      return { observation: { rev: p.rev, queue: q.queue.map(s => s.id), left: q.left, issue: q.error,
+      return { observation: { id: p.id, title: p.title, rev: p.rev, engine: a.engine, queue: q.queue.map(s => s.id),
+        tasks: q.queue.map(s => ({ id: s.id, title: s.title, owner: p.names[s.owner], deps: s.deps })),
+        left: q.left, issue: q.error, canRun: !q.error && q.queue.length > 0,
         checkPrevious: retry64(p), owners: q.owners.map(o => ({ name: o.name, ready: !!o.signature })) } }
     }),
     run: action('确认后按当前排期执行未完成项。engine 为 local 或 model，parallel 为 1–3。未知费用需本人已核账，明确要求重试才填 retry=yes。', 'id rev engine parallel? retry?', ({ c, ports }, a) => {
@@ -139,7 +161,9 @@ const execution: BusinessModule = {
 }
 
 const approval: BusinessModule = {
-  id: 65, name: '版本审批', actions: {
+  id: 65, name: '版本审批', related: [63],
+  scope: '交付排期稿件。项目排期 list 查排期 id 与任务编号 step，inspect 查看稿件，decide 还要稿次 version 和决定 decision',
+  actions: {
     inspect: action('核查指定任务版本、引用、相对上一稿的差异行数、审批阻碍和下游影响。detail=yes 按要求仅向本人显示全文和行差异。', 'id step version? detail?', ({ c }, a) => {
       const p = find(c, a.id)
       const step = p.steps.find(s => s.id === a.step)

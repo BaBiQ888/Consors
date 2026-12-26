@@ -9,7 +9,7 @@ import { takePluginResult } from './resourcePlugins'
 type Template = { name: string; graph: Graph56 }
 const key = (id: string) => 'consors:m56:templates:v1:' + id
 const lastFailure = new WeakMap<object, { company: string; until: number; result: Result56 }>()
-const schema = 'graph 为 JSON 字符串，对象含 nodes 数组 {id,kind,label?,rule?,limit?,x?,y?} 与 edges 数组 {from,to,port?}。kind 可选 input、gate、include、exclude、check、batch、pass、output。gate 需 yes、no 两支，其他 port=next。'
+const schema = 'graph 为 JSON 字符串，对象含 nodes 数组 {id,kind,label?,rule?,limit?,x?,y?} 与 edges 数组 {from,to,port?}。kind 可选 input、gate、include、exclude、check、batch、pass、output。节点 id 使用 1 至 40 位英数字、下划线或短横线。input 和 output 各一个，include 是保留匹配行，gate、include、exclude、check 的 rule 必填关键词文本。gate 需 yes、no 两支，其他 port=next。坐标和 limit 可省略。'
 function kind(value: unknown): Kind56 {
   switch (value) {
     case 'input': case 'gate': case 'include': case 'exclude': case 'check': case 'batch': case 'pass': case 'output':
@@ -60,10 +60,12 @@ function selected(a: Record<string, string>, raw: string | null) {
   return found.graph
 }
 export const workflow: BusinessModule = {
-  id: 56, name: '可视化工作流', actions: {
+  id: 56, name: '可视化工作流',
+  scope: '自定义流程需传 graph 字符串，内含 nodes、edges 两个数组，先查目录核对结构。plan 校验图，成功返回按并行层分组的二维数组，外层数组长度就是层数，无须再规划。template 用 name 和 graph 保存，list 一次返回本公司全部模板，name 为名称、nodes 为节点数。run 用 template 指定已有模板、name 指定资料名、body 传入资料原文。未指定图或模板会使用售后示例',
+  actions: {
     list: action('查询本机工作流模板及节点数。', '', ({ c, ports }) =>
       ({ observation: templates(ports.storage.getItem(key(c.id))).map(t => ({ name: t.name, nodes: t.graph.nodes.length })) })),
-    plan: action('校验自定义图并计算并行层级。也可指定 template 模板。' + schema, 'graph? template?', ({ c, ports }, a) => {
+    plan: action('校验自定义图并计算并行层级，返回数组每项代表一层。也可指定 template 模板。' + schema, 'graph? template?', ({ c, ports }, a) => {
       const next = selected(a, a.template ? ports.storage.getItem(key(c.id)) : null)
       return { observation: plan56(next).map(stage => stage.map(n => ({ id: n.id, kind: n.kind }))) }
     }),

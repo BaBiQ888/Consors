@@ -96,6 +96,25 @@ test('M64 · the three root assignments precede compilation with original blank 
   await assert.rejects(run64(c, yes), /没有可启动/)
 })
 
+test('M64 · 本机摘录将日期后的核对任务交给行动稿，汇总保留三项依据', async () => {
+  const c = office(p => {
+    p.source = '读书会周六在山野书店举行。林夏周五核对座位。暴雨可能导致交通延误。'
+  })
+  const result = await run64(c, yes)
+  assert.deepEqual([result.status, result.completed, result.failed, result.calls], ['done', 4, 0, 0])
+  const summary = latest(view(c), 'summary')
+  for (const [kind, quote] of Object.entries({
+    facts: '读书会周六在山野书店举行。',
+    actions: '林夏周五核对座位。',
+    risks: '暴雨可能导致交通延误。',
+  })) {
+    const body = latest(view(c), kind).body
+    assert.equal(body, quote + '〔第 1 行〕')
+    assert.ok(summary.body.includes(body))
+  }
+  assert.ok(validPortfolio(c.portfolio))
+})
+
 test('M64 · the first available worker starts a ready successor while an unrelated branch is still active', async () => {
   const c = office((p) => {
     p.steps[2].owner = p.steps[0].owner

@@ -145,8 +145,18 @@ test('业务 M63–M67 排期可试算，须核准后执行，版本审批和导
   const steps = JSON.stringify(plan.steps.map(s => ({ ...s, owner: c.staff.find(w => w.id === s.owner).name })))
   const estimate = await apply(63, 'estimate', { steps, parallel: '3' })
   assert.equal(estimate.minutes, 30)
+  const timing = JSON.stringify(JSON.parse(steps).map(({id,owner,minutes,deps})=>({id,owner,minutes,deps})))
+  assert.deepEqual(await apply(63, 'estimate', { steps: timing, parallel: '3' }), estimate)
+  await assert.rejects(prepare(63, 'create', { title:plan.title, goal:plan.goal, source:plan.source,
+    due:'2032-02-03T13:15', steps:timing }), /title、kind 和 prompt/)
   assert.equal(c.portfolio, undefined)
   const { id } = await apply(63, 'create', { title: plan.title, goal: plan.goal, source: plan.source, due: '2032-02-03T13:15', steps })
+  const batch = await apply(64, 'inspect', { id, engine:'local' })
+  assert.equal(batch.canRun, true)
+  assert.equal(batch.engine, 'local')
+  assert.deepEqual(batch.tasks, plan.steps.map(s => ({
+    id:s.id, title:s.title, owner:c.staff.find(w=>w.id===s.owner).name, deps:s.deps,
+  })))
   const job = await prepare(64, 'run', { id, rev: '1', engine: 'local' })
   assert.equal(c.portfolio.projects[0].events.length, 1)
   ports.current = () => false
@@ -154,6 +164,9 @@ test('业务 M63–M67 排期可试算，须核准后执行，版本审批和导
   ports.current = () => true
   const approved = await prepare(64, 'run', { id, rev: '1', engine: 'local' })
   assert.match(await approved.execute(signal), /成功 4 项/)
+  const empty = await apply(64, 'inspect', { id, engine:'local' })
+  assert.equal(empty.canRun, false)
+  assert.deepEqual(empty.tasks, [])
   const decision = (s, decision = 'approve', args = {}) => apply(65, 'decide', { id, step: s.id, version: '1', decision, ...args })
   await assert.rejects(decision(plan.steps.at(-1)), /依赖/)
   for (const s of plan.steps) await decision(s)

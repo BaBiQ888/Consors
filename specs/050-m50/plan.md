@@ -36,3 +36,7 @@
 [实现](../../backend/src/modules/tools/workspace-store.ts) · [设计与恢复](../../docs/architecture/storage-performance.md) · [storage-performance.test.mjs](../../tests/storage-performance.test.mjs)
 
 [工作区测试](../../tests/m50.test.mjs)可选择本机 Docker 路径。重开后重新核对依赖，从报告字节数验证所选输入，回写仍使用版本检查。见[复验记录](../../docs/acceptance/local-verification.md)。
+
+### 隔离验收
+
+在临时目录用当前客户端和公司身份重新打开工作区数据库，将创建回执的编号同目录核对。默认工作区初始版本为 0，保存合成订单表后必须得到版本 1 和与附件一致的输入原文。查看正文仍限本人确认。数据库读取只做结果比对，模型自行查找工作区编号、当前版本及文件名，验证代码不向对话提供这些参数。

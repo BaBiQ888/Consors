@@ -24,10 +24,12 @@ export type Schedule63 = {
   slots: Slot63[]
 }
 
-function graph63(steps: Step[]) {
+type Timing = Pick<Step, 'id' | 'owner' | 'minutes' | 'deps'> & Partial<Pick<Step, 'title'>>
+
+function graph63(steps: Timing[]) {
   if (!Array.isArray(steps) || !steps.length || steps.length > limits.steps)
     throw Error('请安排 1 至 ' + limits.steps + ' 项任务。')
-  const byId = new Map<string, Step>()
+  const byId = new Map<string, Timing>()
   for (const step of steps) {
     if (!step || !step.id || byId.has(step.id)) throw Error('任务编号缺失或重复。')
     if (!step.owner) throw Error('请为每项任务选择执行人。')
@@ -62,7 +64,7 @@ function graph63(steps: Step[]) {
 // Simulate the execution queue at completion boundaries, in editor order.
 // Model the selected lane and worker as additional precedence edges only for
 // computing slack. Changing resource pressure never changes the execution DAG.
-export function schedule63(steps: Step[], limit = 3): Schedule63 {
+export function schedule63(steps: Timing[], limit = 3): Schedule63 {
   graph63(steps)
   if (!Number.isInteger(limit) || limit < 1 || limit > 3) throw Error('请选择 1 至 3 人并行。')
   const slots: Slot63[] = []
