@@ -12,6 +12,7 @@
 
 - [状态投影](../../backend/src/modules/employees/domain/work-status.ts)仅为结束的员工根单增加可选 delivery，值为 pending、accepted、returned 或 none。[客户端](../../frontend/modules/employees/hooks/useWorkStatus.ts)核对来源、状态与根编号，不接收正文、凭据或验收版本。老服务未提供字段时沿用原单步骤，不能据此发起验收。
 - [工作](../../frontend/modules/employees/views/WorkStatus.tsx)沿用每页 20 项的修订游标与原轮询上限。仅对当页分组。员工头顶小窗从[原入口](../../frontend/modules/employees/views/EntryWork.tsx)读取最近八单，按本人同一根编号及更新时间折叠已呈现的摘要，保留分项、较新摘要和费用。任一读取出错保留提示。统一刷新只触发读取。
+- 从团队名单进入员工小窗后，档案、历史与进度切换时不挂载侧栏。历史先显示本人参与的项目与本地记录，再沿用本人工作状态查询。切换页签不提交工作，派工草稿按员工保留。[档案与历史复验](../../docs/acceptance/office-manager.md#员工档案和历史记录)
 - [成果](../../frontend/app/views/CompanyResults.tsx)把当页根单和当前公司的本地文件交给[文件中心](../../frontend/modules/projects/views/FileCenter.tsx)按时间排序。已归档副本按来源、尝试编号和员工关联，保留文件阅读器与原单入口。其他同名稿件互不合并。翻页替换服务记录，保留筛选和本地文件。不后台扫描全部历史。
 - [助手](../../frontend/modules/employees/views/CompanyAssistant.tsx)在总经理头顶展示选人和输入框，移除首次示例及偏好读写。费用提醒常显，模型接收方和授权说明按需展开。凭据仍在授权栏输入，附件单独选择。普通聊天设置保留原同意范围和清除入口。复制文字到任务草稿须用户主动点击，已填的目标不会被覆盖。
 

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Palette, ChevronRight } from 'lucide-react'
 import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
 import Avatar from '../../modules/office/views/Avatar'
-import { type Dialog } from '../application/routes'
+import type { Dialog, OfficeFormMode } from '../application/routes'
 import M25Templates from '../../modules/office/views/IndustriesTemplates'
 import { ProfileFields } from '../../modules/employees/views/Career'
 import { areaAt } from '../../../shared/domain/office/layout'
@@ -23,13 +23,11 @@ export function OfficeForm({
   setTemplate,
   submit,
   template,
-}: Pick<
+}: { modal: Dialog | 'edit'; editing?: ShellState['e'] } & Pick<
   ShellState,
   | 'c'
-  | 'editing'
   | 'error'
   | 'look'
-  | 'modal'
   | 'occupied'
   | 'prefSeat'
   | 'setLook'
@@ -51,7 +49,7 @@ export function OfficeForm({
         if (saving) return
         const el = event.currentTarget,
           form = new FormData(el)
-        const save = () => el.isConnected && !!submit(form, appearance ?? null)
+        const save = () => el.isConnected && !!submit(modal, form, appearance ?? null)
         if (
           !pending &&
           !editing?.appearance?.portrait &&
@@ -237,8 +235,6 @@ export function OfficeForm({
   )
 }
 
-function isFormDialog(
-  value: Dialog,
-): value is 'remove' | 'department' | 'hire' | 'edit' | 'rename' | 'create' {
+function isFormDialog(value: Dialog | 'edit'): value is OfficeFormMode {
   return ['remove', 'department', 'hire', 'edit', 'rename', 'create'].includes(value)
 }

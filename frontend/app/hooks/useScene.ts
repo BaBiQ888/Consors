@@ -110,12 +110,9 @@ export function useScene({
         toast('员工正在协作，结束后再编辑档案。')
         return
       }
-      staffPage(id, 'profile')
+      staffPage(id, action === 'edit' ? 'edit' : 'profile')
       if (action === 'settings') open('agentSettings')
-      else {
-        setLook(person.look)
-        open('edit')
-      }
+      else setLook(person.look)
     } else if (action === 'task' && page === 'home' && gestures.draft().goal.trim()) {
       gestures.give(id)
     } else {

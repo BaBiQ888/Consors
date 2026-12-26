@@ -1,9 +1,8 @@
-import { useContext, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
 import { supportsEntryWork } from '../../modules/platform/application/workspace'
 import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
 import { changeAppearance } from '../application/formCommands'
-import { useLayoutEffect, useRef, useState } from 'react'
 import { EmployeeWorkStatus } from '../../modules/employees/views/WorkStatusPanel'
 import { StaffChat } from '../../modules/employees/views/StaffChat'
 import { EmployeeAssignment } from './OfficeNote'
@@ -27,6 +26,7 @@ export function EmployeePage({
   staffChat,
   employeeView,
   controls,
+  detail,
   collapsed,
   e,
   enterProject,
@@ -34,15 +34,13 @@ export function EmployeePage({
   mutate,
   open,
   operate,
-  page,
   projects,
   sessionFor,
-  setLook,
   setSelected,
   status,
   showBudget,
   taskPage,
-}: { controls?: ReactNode; collapsed?: boolean } & Pick<
+}: { controls: ReactNode; detail?: ReactNode; collapsed: boolean } & Pick<
   ShellState,
   | 'c'
   | 'current'
@@ -57,10 +55,8 @@ export function EmployeePage({
   | 'mutate'
   | 'open'
   | 'operate'
-  | 'page'
   | 'projects'
   | 'sessionFor'
-  | 'setLook'
   | 'setSelected'
   | 'status'
   | 'showBudget'
@@ -72,15 +68,13 @@ export function EmployeePage({
   const locked =
     e && (!!sessionFor(e.id) || !!current(e.id)?.work?.plan || !!current(e.id)?.work?.delegation)
   const tracking = employeeView === 'status'
-  const profile = employeeView === 'profile'
+  const profile = employeeView === 'profile' || employeeView === 'edit'
   const history = employeeView === 'history'
   const chatting = employeeView === 'chat'
   const working = !chatting && !profile && !history && !tracking
   useLayoutEffect(() => {
     const root = panel.current
     if (!root) return
-    const scroller = root.closest('.scroller, .employee-scroll')
-    if (scroller) scroller.scrollTop = 0
     if (employeeView === 'collaborate') {
       root.querySelector<HTMLSelectElement>('[aria-label="邀请协作同事"]')?.focus()
     }
@@ -104,51 +98,36 @@ export function EmployeePage({
       navigate={operate}
     />
   )
+  if (!e) return null
   return (
-    <>
-      {page === 'employee' && e && (
-        <div ref={panel}>
-          <div className="staff-header">
-            <div className="office-person">
-              <Avatar look={e.look} appearance={e.appearance} size={controls ? 28 : 46} />
-              <div>
-                <h2>{e.name}</h2>
-                <small>{e.role}</small>
-              </div>
-              <Status label={status(e.id)} />
-              {controls}
-            </div>
-            <div role="group" className="staff-views" aria-label="员工互动">
-              <button
-                type="button"
-                aria-pressed={chatting}
-                onClick={() => interaction.choose(e.id, 'chat')}
-              >
-                聊天
-              </button>
-              <button
-                type="button"
-                aria-pressed={working}
-                onClick={() => interaction.choose(e.id, 'task')}
-              >
-                交代工作
-              </button>
-              <button
-                type="button"
-                aria-pressed={tracking}
-                onClick={() => interaction.choose(e.id, 'status')}
-              >
-                进度
-              </button>
-              <button
-                type="button"
-                aria-pressed={profile}
-                onClick={() => interaction.choose(e.id, 'profile')}
-              >
-                档案
-              </button>
-            </div>
+    <div ref={panel}>
+      <div className="staff-header">
+        <div className="office-person">
+          <Avatar look={e.look} appearance={e.appearance} size={28} />
+          <div>
+            <h2 title={e.name}>{e.name}</h2>
+            <small>{e.role}</small>
           </div>
+          <Status label={status(e.id)} />
+          {controls}
+        </div>
+        <div role="group" className="staff-views" aria-label="员工互动">
+          {([
+            ['chat', '聊天', chatting],
+            ['task', '交代工作', working],
+            ['status', '进度', tracking],
+            ['profile', '档案', profile],
+            ['history', '历史', history],
+          ] as const).map(([view, label, active]) => (
+            <button key={view} type="button" aria-pressed={active}
+              onClick={() => interaction.choose(e.id, view)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {detail ?? (
+        <>
           {chatting && !collapsed &&
             (interaction.active(e.id) ? (
               <StaffChat
@@ -181,12 +160,31 @@ export function EmployeePage({
               />
             </div>
           )}
-          {(tracking || history) && !collapsed && duty && !unified && progress()}
+          {tracking && !collapsed && duty && !unified && progress()}
           {profile && (
             <div className="office-more">
-              <button className="custom-look" disabled={locked} onClick={() => design(e.id)}>
-                <Palette /> 自定义形象 <ChevronRight />
-              </button>
+              <dl>
+                {[
+                  ['职位', e.role],
+                  ['部门', e.dept],
+                  ['性格', personalities[personality(e)].name],
+                  ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
+                  ['专属工位', e.seat],
+                ].map(([a, b]) => (
+                  <div key={a}>
+                    <dt>{a}</dt>
+                    <dd>{b}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="pair">
+                <button className="secondary" disabled={locked} onClick={() => interaction.choose(e.id, 'edit')}>
+                  <Pencil /> 编辑档案
+                </button>
+                <button className="custom-look" disabled={locked} onClick={() => design(e.id)}>
+                  <Palette /> 自定义形象
+                </button>
+              </div>
               {designing === e.id && (
                 <AppearanceEditor
                   name={e.name}
@@ -223,47 +221,21 @@ export function EmployeePage({
                 <ChevronRight />
               </button>
               <Career c={c} staff={e} change={mutate} view={taskPage} />
-              <dl>
-                {[
-                  ['部门', e.dept],
-                  ['性格', personalities[personality(e)].name],
-                  ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
-                  ['专属工位', e.seat],
-                ].map(([a, b]) => (
-                  <div key={a}>
-                    <dt>{a}</dt>
-                    <dd>{b}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="pair">
-                <button
-                  className="secondary"
-                  disabled={locked}
-                  onClick={() => {
-                    setLook(e.look)
-                    open('edit')
-                  }}
-                >
-                  <Pencil />
-                  编辑档案
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    go('build')
-                    setSelected(e.seat)
-                  }}
-                >
-                  <Move />
-                  移动工位
-                </button>
-              </div>
+              <button
+                className="secondary wide"
+                onClick={() => {
+                  go('build')
+                  setSelected(e.seat)
+                }}
+              >
+                <Move />
+                移动工位
+              </button>
             </div>
           )}
           {(history || tracking) && (!daily || !duty || hasLocal) && (
             <>
-              <div className="sub divider">
+              <div className="sub divider employee-records">
                 <h3>{duty ? '项目与归档记录' : '任务记录'}</h3>
               </div>
               {projects
@@ -279,13 +251,14 @@ export function EmployeePage({
                   更多任务记录
                 </button>
               )}
-              {!projects.some((p) => participant(p, e.id)) && !related.length && (
+              {!hasLocal && (
                 <p className="description">{duty ? '暂无项目或归档文件。' : '还没有任务记录。'}</p>
               )}
             </>
           )}
-        </div>
+          {history && !collapsed && duty && progress()}
+        </>
       )}
-    </>
+    </div>
   )
 }

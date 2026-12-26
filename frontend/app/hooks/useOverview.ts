@@ -26,7 +26,6 @@ export function useOverview({
   c,
   employee,
   filter,
-  modal,
   now,
   projectId,
   selected,
@@ -37,7 +36,6 @@ export function useOverview({
   | 'c'
   | 'employee'
   | 'filter'
-  | 'modal'
   | 'now'
   | 'projectId'
   | 'selected'
@@ -90,7 +88,6 @@ export function useOverview({
   const taskOwner = t && staffRecord(c, t.owner)
   const former = !!taskOwner && !c.staff.some((s) => s.id === taskOwner.id)
   const cardItem = selected && c.items.find((y) => y.id === selected)
-  const editing = modal === 'edit' ? e : undefined
   const minute = Math.floor(now / 60000)
   const note = useMemo(() => officeLife(c, Date.now()), [c, minute])
   const speaker = note && !deskSignal(c, note.staff) && c.staff.find((v) => v.id === note.staff)
@@ -114,7 +111,6 @@ export function useOverview({
     taskOwner,
     former,
     cardItem,
-    editing,
     note,
     speaker,
   }

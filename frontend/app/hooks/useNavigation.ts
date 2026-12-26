@@ -11,13 +11,13 @@ export type EmployeeView =
   | 'file'
   | 'status'
   | 'profile'
+  | 'edit'
   | 'history'
 export type EmployeeAction =
   | EmployeeView
   | 'preferences'
   | 'relationships'
   | 'settings'
-  | 'edit'
   | 'seat'
 
 export function useNavigation({
@@ -64,7 +64,13 @@ export function useNavigation({
   }>()
   const [employeeView, setEmployeeView] = useState<EmployeeView>('chat')
   const [employeeMinimized, setEmployeeMinimized] = useState(false)
-  const employeePanel = page === 'employee' && employeeView !== 'profile' && employeeView !== 'history'
+  const employeePanel = page === 'employee'
+  const [employeeRecord, setEmployeeRecord] = useState<'task' | 'room'>()
+  function openEmployeeRecord(kind: 'task' | 'room', id: string) {
+    if (kind === 'task') setTask(id)
+    else setProject(id)
+    setEmployeeRecord(kind)
+  }
   const open = (d: Dialog | ManagerMode) => {
     if (d === 'assistant' || d === 'managerChat') {
       if (isBuild) go('home')
@@ -80,6 +86,7 @@ export function useNavigation({
     setModal(null)
   }
   function go(p: Page) {
+    setEmployeeRecord(undefined)
     if (p !== 'build') setDrawing(false)
     setPage(p)
     hide(false)
@@ -103,11 +110,15 @@ export function useNavigation({
     duty?.check(true)
     open('brief')
   }
-  function staffPage(id: string, view: EmployeeView = 'chat') {
-    if (view !== 'profile' && view !== 'history' && innerWidth < 720) {
-      setManagerPanel(previous => previous && { ...previous, minimized: true })
+  function expandEmployee() {
+    if (innerWidth < 720) {
+      setManagerPanel(previous => previous && !previous.minimized ? { ...previous, minimized: true } : previous)
     }
     setEmployeeMinimized(false)
+  }
+  function staffPage(id: string, view: EmployeeView = 'chat') {
+    expandEmployee()
+    if (view === 'edit') setError('')
     setEmployeeView(view)
     setEmployee(id)
     go('employee')
@@ -138,6 +149,7 @@ export function useNavigation({
       collaborate: '找人协作',
       status: '工作进度',
       profile: '员工档案',
+      edit: '编辑档案',
       history: '任务记录',
     }[employeeView],
     task: '任务详情',
@@ -173,6 +185,10 @@ export function useNavigation({
     employee,
     employeeView,
     employeePanel,
+    expandEmployee,
+    employeeRecord,
+    openEmployeeRecord,
+    setEmployeeRecord,
     employeeMinimized,
     setEmployeeMinimized,
     task,

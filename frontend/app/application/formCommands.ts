@@ -7,7 +7,7 @@ import {
   newItem,
   uid,
 } from '../../../shared/domain/office/model'
-import { type Dialog } from './routes'
+import { type OfficeFormMode } from './routes'
 import {
   type Persona,
   type grades,
@@ -36,7 +36,7 @@ export function changeAppearance(x: Company, id: string, value: Appearance) {
 }
 
 type OfficeCommand = {
-  modal: Dialog | null
+  modal: OfficeFormMode
   val: (name: string) => string
   employee: string
   selected: string

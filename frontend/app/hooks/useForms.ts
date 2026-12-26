@@ -1,5 +1,6 @@
 import type { Appearance } from '../../../shared/domain/office/appearance'
 import { applyOfficeCommand, commitOfficeCommand } from '../application/formCommands'
+import type { OfficeFormMode } from '../application/routes'
 import { createFromTemplate } from '../../../shared/domain/office/industries'
 import { log } from '../../../shared/domain/office/model'
 import { type Session } from './useSession'
@@ -16,7 +17,6 @@ export function useForms({
   employee,
   go,
   look,
-  modal,
   mutate,
   remember,
   resetLayout,
@@ -36,7 +36,6 @@ export function useForms({
   | 'employee'
   | 'go'
   | 'look'
-  | 'modal'
   | 'mutate'
   | 'remember'
   | 'resetLayout'
@@ -48,10 +47,10 @@ export function useForms({
   | 'template'
   | 'toast'
 >) {
-  function submit(form: FormData, appearance?: Appearance | null) {
+  function submit(modal: OfficeFormMode, form: FormData, appearance?: Appearance | null) {
     const val = (name: string) => String(form.get(name) || '').trim(),
       name = val('name')
-    if (['create', 'rename', 'department', 'hire', 'edit'].includes(modal || '') && !name) {
+    if (modal !== 'remove' && !name) {
       setError('名称不能为空')
       return
     }
@@ -89,7 +88,7 @@ export function useForms({
             break
           case 'staff':
             resetLayout()
-            staffPage(result.id)
+            staffPage(result.id, modal === 'edit' ? 'profile' : 'chat')
             toast(result.message)
             break
           case 'removed':

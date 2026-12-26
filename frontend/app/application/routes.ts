@@ -10,7 +10,9 @@ export type Page =
   | 'task'
   | 'company'
 export type ManagerMode = 'assistant' | 'managerChat'
+export type OfficeFormMode = 'create' | 'rename' | 'department' | 'hire' | 'edit' | 'remove'
 export type Dialog =
+  | Exclude<OfficeFormMode, 'edit'>
   | 'agentSettings'
   | 'delegate'
   | 'mission'
@@ -21,10 +23,4 @@ export type Dialog =
   | 'stopProject'
   | 'compose'
   | 'reader'
-  | 'create'
-  | 'rename'
-  | 'department'
-  | 'hire'
-  | 'edit'
   | 'help'
-  | 'remove'

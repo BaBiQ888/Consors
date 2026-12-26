@@ -1,11 +1,14 @@
-import { Minus, X } from 'lucide-react'
+import { ArrowLeft, Minus, X } from 'lucide-react'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { HeadPoint } from '../../modules/office/application/office'
 import Avatar from '../../modules/office/views/Avatar'
 import type { ShellState } from '../hooks/useShell'
 import { EmployeePage } from './EmployeePage'
 import { ManagerPanel } from './ManagerPanel'
+import { MeetingPage } from './MeetingPage'
+import { OfficeForm } from './OfficeForm'
 import { SideActions } from './SideActions'
+import { TaskPage } from './TaskPage'
 
 type Card = RefObject<HTMLDivElement | null>
 type Anchor = { box: HTMLElement; x: number; y: number; width: number; start: number }
@@ -35,7 +38,7 @@ function layout(canvas: HTMLCanvasElement, tags: boolean, panels: [Card, HeadPoi
     const height = Math.min(base - top, Math.max(164, space), 460)
     box.style.setProperty('--room', height + 'px')
     box.dataset.side = side
-    box.toggleAttribute('data-tight', height < 260)
+    box.toggleAttribute('data-tight', height < 260 && width >= 320)
     const start = Math.max(left, Math.min(visible ? x - width / 2 : edge - width, edge - width))
     anchors.push({ box, x, y: side === 'above' ? above : side === 'below' ? below : top + 74, width, start })
   }
@@ -69,6 +72,20 @@ function layout(canvas: HTMLCanvasElement, tags: boolean, panels: [Card, HeadPoi
 function EmployeePanel({ state, box, hidden }: { state: ShellState; box: Card; hidden: boolean }) {
   const { e, pins, go, hide, employeeView, employeeMinimized: minimized, setEmployeeMinimized } = state
   const id = e?.id
+  const record = state.employeeRecord
+  const editing = employeeView === 'edit'
+  const scroll = useRef<HTMLDivElement>(null)
+  const returnTo = useRef(0)
+  function openRecord(kind: 'task' | 'room', target: string) {
+    if (!record) returnTo.current = scroll.current?.scrollTop ?? 0
+    state.openEmployeeRecord(kind, target)
+  }
+  const taskPage = (target: string) => openRecord('task', target)
+  const enterProject = (target: string) => openRecord('room', target)
+  function back() {
+    if (editing && id) state.staffPage(id, 'profile')
+    else state.setEmployeeRecord(undefined)
+  }
   function close() {
     go('home')
     hide(true)
@@ -77,35 +94,62 @@ function EmployeePanel({ state, box, hidden }: { state: ShellState; box: Card; h
     if (pin && !pin.hidden) pin.focus({ preventScroll: true })
   }
   useLayoutEffect(() => {
+    returnTo.current = 0
+  }, [employeeView])
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = record ? 0 : returnTo.current
+  }, [employeeView, record])
+  useLayoutEffect(() => {
     if (hidden || (minimized && document.activeElement?.closest('.manager-panel'))) return
-    const target = minimized ? '.employee-restore' : employeeView === 'chat' ? '#employee-message'
+    const target = minimized ? '.employee-restore' : editing ? 'form input[name="name"]'
+      : record ? '.employee-back' : employeeView === 'chat' ? '#employee-message'
       : employeeView === 'task' ? '#employee-goal' : employeeView === 'collaborate' ? 'select' : ''
     const field = (target && box.current?.querySelector<HTMLElement>(target)) ||
       box.current?.querySelector<HTMLElement>('.staff-views [aria-pressed="true"]')
     field?.focus({ preventScroll: true })
-  }, [box, hidden, id, employeeView, minimized])
+  }, [box, hidden, id, employeeView, minimized, record, editing])
   if (!e) return null
+  const returnLabel = employeeView === 'history' ? '历史记录' : state.title
+  const detail = (editing || record) && (
+    <div className="employee-detail">
+      <button type="button" className="link employee-back" onClick={back}>
+        <ArrowLeft size={14} />{editing ? '取消编辑' : '返回' + returnLabel}
+      </button>
+      {editing && <OfficeForm {...state} modal="edit" editing={e} />}
+      {record === 'task' && (state.t ? (
+        <>
+          <TaskPage {...state} page="task" key={state.task} />
+          <SideActions {...state} page="task" />
+        </>
+      ) : <p className="description">找不到这条任务记录。</p>)}
+      {record === 'room' && (state.project || state.c.goalProjects?.some(p => p.id === state.projectId) ? (
+        <MeetingPage {...state} page="room" taskPage={taskPage} enterProject={enterProject} />
+      ) : <p className="description">找不到这条项目记录。</p>)}
+    </div>
+  )
   return (
     <div ref={box} role="dialog" aria-label={e.name + ' · ' + state.title} hidden={hidden}
       className={'head-panel employee-panel' + (minimized ? ' minimized' : '')}
       onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.defaultPrevented) return
+        if (event.target instanceof Element && event.target.closest('dialog')) return
         event.preventDefault()
-        close()
+        if (detail && !minimized) back()
+        else close()
       }}>
       {minimized && (
-        <button type="button" className="employee-restore" onClick={() => state.staffPage(e.id, employeeView)}>
+        <button type="button" className="employee-restore" onClick={state.expandEmployee}>
           <Avatar look={e.look} appearance={e.appearance} size={24} />展开{e.name}
         </button>
       )}
-      <div className="employee-scroll" hidden={minimized}>
-        <EmployeePage {...state} collapsed={minimized} controls={
+      <div ref={scroll} className="employee-scroll" hidden={minimized}>
+        <EmployeePage {...state} taskPage={taskPage} enterProject={enterProject} detail={detail} collapsed={minimized} controls={
           <div className="employee-controls">
             <button type="button" aria-label="收起员工小窗" title="收起" onClick={() => setEmployeeMinimized(true)}><Minus /></button>
             <button type="button" aria-label="关闭员工小窗" title="关闭" onClick={close}><X /></button>
           </div>
         } />
-        <SideActions {...state} />
+        {!detail && <SideActions {...state} taskPage={taskPage} enterProject={enterProject} />}
       </div>
     </div>
   )

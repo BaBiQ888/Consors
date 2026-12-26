@@ -4,7 +4,6 @@ import { CompanyHome, type useHomeAttention } from './CompanyHome'
 import { ArrowLeft, PanelRightClose } from 'lucide-react'
 import { CompaniesPage } from './CompaniesPage'
 import { Dashboard } from './Dashboard'
-import { EmployeePage } from './EmployeePage'
 import { LayoutPage } from './LayoutPage'
 import { LayoutToolbar } from './LayoutToolbar'
 import { MeetingPage } from './MeetingPage'
@@ -21,15 +20,15 @@ const pages = {
   home: Dashboard,
   company: CompaniesPage,
   team: TeamPage,
-  employee: EmployeePage,
   library: ProjectsPage,
   projects: ProjectsPage,
   task: TaskPage,
   build: LayoutPage,
-} satisfies Record<Page, React.ComponentType<ShellState>>
+} satisfies Record<Exclude<Page, 'employee'>, React.ComponentType<ShellState>>
 export function SidePanel(state: ShellState & { homeAttention: ReturnType<typeof useHomeAttention> }) {
   const { title, page, navPage, go, duty, dutyError, c, showBrief, hide, inPlan } = state
   const daily = useContext(DailyView)
+  if (page === 'employee') return null
   const home = daily && page === 'home'
   const library = daily && page === 'library'
   const heading = home ? '办公室' : library ? '成果' : title
@@ -37,7 +36,7 @@ export function SidePanel(state: ShellState & { homeAttention: ReturnType<typeof
   return (
     <aside className="glass" aria-label={heading}>
       <div className="titleline paneltitle">
-        {['employee', 'task', 'company', 'room', 'library'].includes(page) && (
+        {['task', 'company', 'room', 'library'].includes(page) && (
           <button className="icon back" title="返回" aria-label="返回" onClick={() => go(daily ? 'home' : navPage)}>
             <ArrowLeft />
           </button>
@@ -59,7 +58,7 @@ export function SidePanel(state: ShellState & { homeAttention: ReturnType<typeof
       <LayoutToolbar {...state} />
       <div
         className={'scroller ' + (page === 'room' ? 'room-wrapper' : '')}
-        key={JSON.stringify([page, c.id, inPlan, page === 'employee' && state.employee])}
+        key={JSON.stringify([page, c.id, inPlan])}
       >
         {home ? (
           <>

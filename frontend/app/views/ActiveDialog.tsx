@@ -23,7 +23,6 @@ export function ActiveDialog(state: ShellState) {
     rename: '修改公司名称',
     department: '创建部门',
     hire: '招聘员工',
-    edit: '编辑员工',
     help: '办公室指南',
     remove: '移除这件家具？',
   }
@@ -37,7 +36,7 @@ export function ActiveDialog(state: ShellState) {
       ) : modal === 'help' ? (
         <OfficeHelp {...state} />
       ) : (
-        <OfficeForm key={modal + state.editing?.id} {...state} />
+        <OfficeForm key={modal} {...state} modal={modal} />
       )}
     </Modal>
   )

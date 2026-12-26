@@ -311,6 +311,8 @@
 .employee-scroll {
   max-height: calc(var(--room, 350px) - 24px);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd9ca transparent;
   overscroll-behavior: contain;
   scroll-padding-top: 86px;
   padding: 0 2px 2px;
@@ -353,6 +355,84 @@
 }
 .employee-scroll .staff-views button {
   padding: 6px 4px;
+}
+.employee-scroll .office-more {
+  margin: 0;
+  border: 0;
+}
+.employee-scroll .office-more dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+  margin: 0 0 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f2f6ee;
+}
+.employee-scroll .office-more dl div {
+  margin: 0;
+  gap: 6px;
+  font-size: 12px;
+  justify-content: flex-start;
+}
+.employee-scroll .office-more dl div:first-child {
+  grid-column: 1 / -1;
+}
+.employee-scroll .office-more dd {
+  text-align: left;
+}
+.employee-scroll .agent-entry {
+  margin: 8px 0;
+}
+.employee-scroll .agent-entry,
+.employee-scroll .office-more > .pair button {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.employee-scroll .employee-records {
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+}
+.employee-scroll .task-row,
+.employee-scroll .project-card {
+  padding: 8px 10px;
+  gap: 4px;
+  font-size: 13px;
+}
+.employee-scroll .employee-back {
+  padding: 4px;
+  margin: 0 0 6px;
+  border-radius: 8px;
+  outline-offset: -2px;
+}
+.employee-detail form {
+  gap: 10px;
+}
+.employee-detail form label {
+  gap: 4px;
+}
+.employee-detail form :is(input, select) {
+  padding: 7px 9px;
+  min-width: 0;
+}
+.employee-detail .looks {
+  flex-wrap: wrap;
+}
+.employee-detail .looks button {
+  padding: 1px;
+}
+.employee-detail .looks .portrait {
+  width: 34px;
+  height: 34px;
+}
+.employee-detail .meeting-room {
+  height: auto;
+  min-height: 0;
+}
+.employee-detail .room-feed {
+  max-height: 180px;
 }
 .employee-scroll .office-note {
   gap: 7px;
@@ -451,7 +531,7 @@
 }
 .employee-panel[data-tight] .staff-views button {
   font-size: 12px;
-  padding: 6px;
+  padding: 6px 3px;
 }
 .employee-panel[data-tight] .employee-scroll {
   scroll-padding-top: 45px;
