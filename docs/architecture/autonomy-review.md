@@ -91,8 +91,8 @@
 
 | 兼容路径 | 当前调用方 | 退役条件 | 需要处理的存量 |
 | --- | --- | --- | --- |
-| 值班票据：私聊 M2、智能处理 M8、目标派工 M7、主管托管 M11、项目成稿与封面 M3、返工 M4、会议发言 M16、周期摘录 | 原工作台各面板经 [DutyClient](../../frontend/modules/platform/application/duty.ts) 与[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交 | 对应入口都改由 M81 自主工作单承接，其中会议发言要先有逐轮发言的自主形态，封面排版要有独立工具；旧面板入口隐藏一个版本无人反馈 | 浏览器存档里的 `duty.pending/ack`、值班库 runs 表中的历史回执和团队检查点只读保留，费用账本不迁移 |
-| 值班团队 M13/M29 | [团队协作面板](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)的旧团队按钮 | M74 分工与 M82 邀请覆盖"主管限两轮复核、依赖排序"这两种用法，旧按钮下线 | team_runs 中未结束的团队先停止或核账，检查点保留只读 |
+| 值班票据：私聊 M2、智能处理 M8、目标派工 M7、主管托管 M11、资料核查 M6、项目成稿与封面 M3、返工 M4、群聊与会议发言 M3/M16、周期摘录 | 排队提交：交代工作、目标派工、项目拍板、返工经 [DutyClient](../../frontend/modules/platform/application/duty.ts)。交互式请求：[modelFor](../../frontend/modules/platform/application/workspace.ts) 还承载公司助手的规划循环与会议发言、组队、员工闲聊、M64 交付项目、质量评审、模型评测、沙箱与技能运行、会议室讨论 | 按类别分步：① 智能处理 agent 只剩旧选项，可先移出准入；② 私聊、核查、托管、返工的模型档改走自主单前，需接受交稿另存为新文件、不回写原任务、原文引用与「按建议派工」失效；③ 本地摘录类需新增「登记本地轮次」或自主单的本地摘录引擎；④ 成稿要能写回项目正文并接设计师，群聊要有「以员工身份发言」的采用方式，会议要有逐轮发言的自主形态；⑤ 交互式请求改为不经票据的单次计费调用后，才能删除票据执行器。周期摘录要在关页后由服务端执行，保留 | 先停提交、再删结算：浏览器存档 `duty.pending/ack` 清空并过一个版本后，才删对账与恢复。值班库 runs 表历史回执只读保留，`dutyKinds` 保留供历史筛选；自主单共用的预算账本与 beginTurn 不动 |
+| 值班团队 M13/M29 | [团队协作面板](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)的旧团队表单与后台列表、[自主调度 M35](../../frontend/modules/employees/views/SchedulingPanel.tsx) 的团队排程、流程关联（ProceduresPanel）、公司助手的组队与协作控制 | ① 分工 plan_work 支持依赖排序（上游交付自动传给下游）；② 自主单支持本地摘录团队；③ M35 与流程关联改用自主单；④ 公司助手改用 team_plan / work_assign。满足后再删 teams.ts 与模型协作执行器，离线本地协作保留 | 删除前先把 team_runs 建表迁入值班库初始化（否则全新库启动失败），并在启动时逐行清理未结束团队：解除预留，已发出的回执标为待核对、未发出的标为已取消，写一份已停止交付。浏览器中的 `duty.ledger.teams` 会被整体替换，无需迁移；`c.m13.runs` 与带 teamRun 的回执作为历史保留 |
 | M48 页面内决策循环 | **已退役（0.100）** | 自主工作单新增 `sum_lines` 后，工作台面板、公司助手模块和用例已删除；开放日链路改为 49→50→51→52 | 无持久化状态。执行观测保留模块 48 标签以读取历史轨迹 |
 | 直连网关 `generate` | 自行组装网关的嵌入方、网关安全测试 | 见[网关设计](gateway.md#兼容入口与退役条件) | 无 |
 | 旧传输信封（`CONSORS_RUNTIME_ENTRIES=legacy`） | 降级到旧版服务程序时的回退开关，见 [M80](../M80.md) | 不再支持降级到 0.79 及以前的服务程序 | 无 |
