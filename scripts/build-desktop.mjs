@@ -30,7 +30,7 @@ const node = windows && process.env.CONSORS_WINDOWS_NODE ? resolve(process.env.C
 const nodeLicense = await readFile(resolve(dirname(node), windows ? 'LICENSE' : '../LICENSE'))
 const binaryHash = windows ? '93d6b1a22733fb035b19649041c0574b1a890df75ebce9d5e6e1bbe35d12b4a8'
   : '9e759d34d97af8a71b75854d20af297794611155406997f06d796b5e0f6d573b'
-const licenseHash = windows ? 'a5e31f8f0bc640739370293c7e37f8d5e4e687d0e41368e3ab67e13aaae77070'
+const licenseHash = windows ? 'b4c7840e841ab8f14543646bd941d01a459fb0f8ce1249244341b2a63272ca79'
   : '537308465103a306d0e3eecf42632b4ff1b48aaaec044e9fc10a78c81fd00b34'
 if (sha(await readFile(node)) !== binaryHash || sha(nodeLicense) !== licenseHash)
   throw Error('内置运行时或许可与核对版本不一致。请使用对应架构的官方压缩包。')

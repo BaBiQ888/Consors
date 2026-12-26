@@ -26,6 +26,10 @@ Invoke-Package $setup '/S'
 if ((Get-Content $marker) -ne 'M114' -or (Test-Path (Join-Path $root 'previous'))) { throw 'Upgrade failed' }
 Write-Output 'Install, lock refusal and upgrade OK'
 try {
+    if (!(Get-Process explorer -ErrorAction SilentlyContinue)) {
+        Start-Process explorer.exe
+        Start-Sleep -Seconds 3
+    }
     Invoke-Package $office '--self-test'
     Write-Output 'WebView2, tray, hidden work, return to order, save and restore OK'
 } finally {

@@ -54,6 +54,9 @@ test('M114 读回 Windows 安装包、图形程序、加载器和内置服务', 
   const node = await asset('node.exe')
   pe(node, 0x8664, 3)
   assert.equal(hash(node), '93d6b1a22733fb035b19649041c0574b1a890df75ebce9d5e6e1bbe35d12b4a8')
+  const license = (await asset('Node-LICENSE.txt')).toString('utf8').replaceAll('\r\n', '\n')
+  // Windows ships the same root LICENSE as the Mac archive, with CRLF.
+  assert.equal(hash(license), '537308465103a306d0e3eecf42632b4ff1b48aaaec044e9fc10a78c81fd00b34')
   if (app.includes('WebView2Loader.dll')) {
     const loader = await asset('WebView2Loader.dll')
     pe(loader, 0x8664, 3)

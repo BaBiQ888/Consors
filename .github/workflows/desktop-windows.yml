@@ -9,6 +9,8 @@ on:
       - 'desktop/src/windows/**'
       - 'desktop/windows/**'
       - 'scripts/windows-installer.mjs'
+      - 'scripts/build-desktop.mjs'
+      - 'tests/desktop-windows.test.mjs'
 permissions:
   contents: read
 jobs:
@@ -36,8 +38,10 @@ jobs:
           if (!(Test-Path $nsis)) { throw 'NSIS missing' }
           "MAKENSIS=$nsis" >> $env:GITHUB_ENV
       - run: npm.cmd ci --no-fund --no-audit
-      - run: npm.cmd run build:desktop -- --windows
+      - id: desktop
+        run: npm.cmd run build:desktop -- --windows
       - run: npm.cmd run test:module -- tests/desktop-windows.test.mjs
       - run: npm.cmd run test:module -- tests/desktop.test.mjs
       - name: Verify install, upgrade, isolated GUI and uninstall
+        if: "!cancelled() && steps.desktop.outcome == 'success'"
         run: ./desktop/windows/verify.ps1
