@@ -14,7 +14,7 @@ import { identity } from '../../platform/application/duty'
 import { currentModel, gateway } from './pi'
 import { importedGrants, workMarker, restrictWork } from '../hooks/harnessClient'
 import { autonomousTurnLimit } from './executionPolicy'
-import { needsConfirmation, type Reason } from '../../../../shared/application/autonomy'
+import { needsConfirmation, type Effect, type Reason } from '../../../../shared/application/autonomy'
 import { entryBudgetTarget } from '../../../../shared/contracts/work-status'
 import type { ModelRoute } from '../../../../shared/domain/employees/models'
 
@@ -57,6 +57,15 @@ export type Proposal = {
   submit: () => Promise<CompanyResult>
 }
 type Observation = { tool: string; value: unknown; status: 'ok' | 'pending' | 'error' }
+
+// A model call is only automatic when its route and call bound are known, so
+// budget and consent can be checked. A staged row never calls a model itself.
+export function declaredEffects(changes: { effect?: Effect }[], actions: Prepared[]) {
+  return [
+    ...changes.map(row => row.effect === 'spend' ? undefined : row.effect),
+    ...actions.filter(a => a.execute).map(a => a.effect === 'spend' && !a.spend ? undefined : a.effect),
+  ]
+}
 // The directory comes from the registered actions, never from the task text.
 const directory = businessDirectory()
 const stale = '公司、人员、连接或授权已变化，请重新描述需求。'
@@ -271,7 +280,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       // unknown cost, sending outside, deleting, or changing authority. Effects
       // come from the operations' code, never from the model.
       const live = ports.read()
-      const effects = [...draft.changes.map(row => row.effect), ...actions.filter(a => a.execute).map(a => a.effect)]
+      const effects = declaredEffects(draft.changes, actions)
       const reasons = [...unresolved, ...needsConfirmation(live, effects, work && {
         target: budgetTarget, turns: work.limit ?? autonomousTurnLimit, routes, defaultModel: ports.defaultModel })]
       for (const action of actions) {
@@ -368,7 +377,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       check()
       if (next.plan.execute || next.plan.verify || next.plan.preview?.length) {
         if (actions.some(a => a.execute) && next.plan.execute)
-          throw Error('一次只确认一项服务操作，请拆分外发、授权或预算变更。')
+          throw Error('一次只办理一项服务操作，请拆成几次请求。')
         if (next.plan.execute) effect = { operation, key }
         actions.push(next.plan)
       }

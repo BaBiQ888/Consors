@@ -122,6 +122,10 @@ test('按本人要求采纳员工提议写入本人经验，正文只给本人�
   await send('再请小岚复核，这单带上刚才的经验',[
     ['work_assign',{name,goal:'复核版本',experience:[name+'='+stored.id]}],
   ])
+  // Consent is remembered; this fixture's small allowance is the only reason left (M118).
+  await until(()=>view().includes('确认执行'))
+  assert.match(view(), /次调用，额度只剩/)
+  assert.doesNotMatch(view(), /第一次需要你同意/)
   await approve()
   await done()
   await until(()=>employeeCalls.length === 3)

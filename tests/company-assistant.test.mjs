@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { load } from './load.mjs'
 import { companyUI } from './company-ui-fixture.mjs'
 const { makeCompany } = await load('shared/domain/office/model.ts')
-const { planCompanyRequest } = await load('frontend/modules/employees/application/companyAssistant.ts')
+const { planCompanyRequest, declaredEffects } = await load('frontend/modules/employees/application/companyAssistant.ts')
 const answer = (name, args) => JSON.stringify({ name, arguments: args })
 const finish = answer('finish', { message: '请查看实际结果。' })
 const create = answer('employee_create', { name: '小岚', role: '质检员' })
@@ -180,4 +180,48 @@ test('M101 空公司原生工具连续建组、配置、接单和计费，管理
   assert.equal(seen.length, 7)
   const snapshot = await duty.request({ ...scope, action: 'sync' })
   assert.equal(snapshot.jobs.filter(j => j.owner === '_company_assistant' && j.called).length, 7)
+})
+
+function funded(c, calls) {
+  c.duty = { pending: [], ack: [], ledger: {
+    limits: { '': { calls, usd: null } }, totals: { used: 0, held: 0, amount: 0, unknown: 0 }, prices: [1, 2], jobs: [],
+  } }
+}
+test('M118 额度足够、服务商已同意且有单价时派工直接提交；额度不足时说明并可增额', async () => {
+  const c = makeCompany('合成公司', true)
+  const [lead] = c.staff
+  const calls = []
+  const dispatched = []
+  const ports = { ...fixture(async () => calls.shift()), read: () => c,
+    routes: [{ alias: 'demo', model: 'demo', destination: 'api.example.test', prices: [1, 2] }], defaultModel: 'demo',
+    dispatch: async (_, work) => { dispatched.push(work); return 'root-1' } }
+  const order = () => calls.push(answer('work_assign', { name: lead.name, goal: '整理分工表' }), finish)
+  funded(c, 200)
+  c.autonomy = { providers: ['api.example.test'], free: [] }
+  order()
+  const proposal = await plan(ports)
+  assert.deepEqual(proposal.reasons, [])
+  assert.equal(proposal.review, false)
+  assert.ok(proposal.changes.some(line => line.includes('派给 ' + lead.name)))
+  const result = await proposal.submit()
+  assert.equal(result.root, 'root-1')
+  assert.equal(dispatched[0].owner, lead.id)
+
+  funded(c, 10)
+  order()
+  const short = await plan(ports)
+  assert.equal(short.review, true)
+  assert.deepEqual(short.reasons.map(r => [r.kind, r.left, r.raisable]), [['calls', 10, true]])
+  delete c.autonomy
+  funded(c, 200)
+  order()
+  assert.deepEqual((await plan(ports)).reasons.map(r => r.kind), ['consent'])
+})
+
+test('M118 调用模型的操作须带线路才可直接办理，暂存变更不能自称调用模型', () => {
+  const run = async () => ''
+  assert.deepEqual(declaredEffects([{ effect: 'local' }, { effect: 'spend' }, {}], [
+    { execute: run, effect: 'spend' }, { execute: run, effect: 'spend', spend: { turns: 1 } },
+    { execute: run, effect: 'read' }, { effect: 'external', observation: null },
+  ]), ['local', undefined, undefined, undefined, 'spend', 'read'])
 })

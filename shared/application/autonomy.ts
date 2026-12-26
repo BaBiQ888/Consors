@@ -36,6 +36,9 @@ export type Spend = {
 
 export type Reason =
   | { kind: 'external' | 'delete' | 'authority' | 'approval' | 'unknown' | 'ledger' | 'budget' | 'gesture'; text: string }
+  // Not enough model calls left. raisable: the company allowance is what runs
+  // short, so raising it from the card is enough; a project limit is not.
+  | { kind: 'calls'; text: string; needed: number; left: number; raisable: boolean }
   | { kind: 'consent'; text: string; destination: string }
   | { kind: 'price'; text: string; route: string }
 
@@ -76,8 +79,11 @@ function spendReasons(c: Company, spend: Spend): Reason[] {
   const target = spend.target || ''
   const calls = Math.max(1, Math.min(Math.floor(spend.turns) || 1, maxRunCalls))
   const left = remaining(c, target || undefined)
-  if (left < calls)
-    reasons.push({ kind: 'budget', text: '这次最多可能用 ' + calls + ' 次调用，额度只剩 ' + left + ' 次' })
+  if (left < calls) {
+    const raisable = remaining(c) === left
+    reasons.push({ kind: 'calls', needed: calls, left, raisable,
+      text: '这次最多可能用 ' + calls + ' 次调用，' + (raisable ? '' : '项目') + '额度只剩 ' + left + ' 次' })
+  }
   const routes = [...new Map(spend.routes.map((r) => [r.alias, r])).values()]
   for (const destination of new Set(routes.map((r) => r.destination)))
     if (!providers.includes(destination)) {
@@ -126,7 +132,9 @@ function spendReasons(c: Company, spend: Spend): Reason[] {
 }
 
 // Decide whether a prepared step can run without asking. Budget and consent
-// are only checked when the step calls a model. An empty list means it runs.
+// are only checked when the step calls a model, so a caller passes 'spend'
+// only together with its Spend; without one it must pass undefined instead.
+// An empty list means it runs.
 export function needsConfirmation(
   c: Company,
   effects: readonly (Effect | undefined)[],

@@ -64,23 +64,38 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
     warn('没有保存这项设置，请稍后再试。')
     return false
   }
+  // An owner's click. Returns whether the service confirmed the new allowance.
   async function raise(calls: number) {
     const ledger = c.duty?.ledger
     const cap = ledger?.limits['']
-    if (!ledger || !cap) return budget()
+    if (!ledger || !cap) {
+      budget()
+      return false
+    }
     setRaising(true)
     warn('')
     try {
       const request = ports(lifetime.current.signal).request
-      if (!request) return budget()
+      if (!request) {
+        budget()
+        return false
+      }
       const next = Math.min(100000, Math.max(cap.calls, ledger.totals.used + ledger.totals.held) + calls)
-      if (!await request({ action: 'limit', target: '', calls: next, usd: cap.usd }))
-        warn('后台没有确认额度变更，请在详细设置里核对。')
+      if (await request({ action: 'limit', target: '', calls: next, usd: cap.usd })) return true
+      warn('后台没有确认额度变更，请在详细设置里核对。')
     } catch {
       warn('后台没有确认额度变更，请在详细设置里核对。')
     } finally {
       setRaising(false)
     }
+    return false
+  }
+  // Raising covers a company call shortage. A project limit is set in the details.
+  async function raiseFor(plan: Proposal, calls: number) {
+    if (!await raise(calls)) return
+    const next = { ...plan, reasons: plan.reasons.filter(r => r.kind !== 'calls') }
+    if (!next.reasons.length) void send(next)
+    else review(next)
   }
   function markFree(alias: string) {
     if (!proposal || !remember(company => rememberFree(company, alias))) return
@@ -203,6 +218,8 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
               {r.kind === 'price' && <button className="link" type="button" onClick={() => markFree(r.route)}>
                 标为免费或本地
               </button>}
+              {r.kind === 'calls' && r.raisable && raises.map(n => <button key={n} className="link" type="button" disabled={raising}
+                onClick={() => void raiseFor(proposal, n)}>增加 {n} 次</button>)}
             </li>)}
           </ul>
           {proposal.reasons.some(r => r.kind === 'consent') &&

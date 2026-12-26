@@ -33,7 +33,12 @@ test('M118 预算内、已同意服务商且有单价时派工不打断；额度
   const low = company({ calls: 30, used: 10 })
   rememberConsent(low, 'api.example.test')
   const [budget] = needsConfirmation(low, [], spend)
-  assert.equal(budget.kind, 'budget')
+  assert.deepEqual([budget.kind, budget.needed, budget.left, budget.raisable], ['calls', maxRunCalls, 20, true])
+  // A project limit is raised in the details, not from the card.
+  low.duty.ledger.limits.p = { calls: 5, usd: null }
+  const [project] = needsConfirmation(low, [], { ...spend, target: 'p' })
+  assert.deepEqual([project.left, project.raisable], [5, false])
+  assert.match(project.text, /项目额度只剩 5 次/)
   assert.match(budget.text, new RegExp('最多可能用 ' + maxRunCalls + ' 次调用，额度只剩 20 次'))
   assert.deepEqual(needsConfirmation(low, [], { ...spend, turns: 8 }), [])
 
