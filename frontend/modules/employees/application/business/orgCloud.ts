@@ -125,7 +125,9 @@ function inspection(op: 'queue' | 'cancel' | 'status') {
 }
 
 export const cloud: BusinessModule = {
-  id: 22, name: '云端同步', actions: {
+  id: 22, name: '云端同步',
+  scope: '同步站状态与登录情况用 status。本人核验连接码用 station。两者均无参数，连接码仅向本人展示。注册或登录可填设备名 device，凭据只从独立授权栏读取',
+  actions: {
     ...devices,
     status: action('查询同步站可用性和本机快照关联，连接码仅供本人核对', '', ({ c }) => ({
       observation: { available: typeof document !== 'undefined' && cloudToken(), loggedIn: !!currentSession(), linked: readLink(c.id)?.version },

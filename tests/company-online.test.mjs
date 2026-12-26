@@ -191,9 +191,9 @@ async function setup(t, goals) {
   const username='试用'+id().slice(0,7)
   let lastProgram, delivery, branches
   const work=async(command={op:'read'})=>harness.request({client,company,...command})
-  async function waitForDelivery() {
+  async function waitForDelivery(name='林夏',word='周五') {
     const end=Date.now()+140000
-    const employee=ui.company().staff.find(s=>s.name==='林夏')
+    const employee=ui.company().staff.find(s=>s.name===name)
     while (!halted && Date.now()<end) {
       const board=await work()
       const job=board.tasks.find(t=>!t.parent && t.owner===employee?.id)
@@ -201,9 +201,10 @@ async function setup(t, goals) {
       if (job.phase==='done') {
         delivery=job
         branches=board.tasks.filter(t=>t.root===job.id)
-        return !!job.session && !!job.result && job.result.includes('周五')
+        return !!job.session && !!job.result && job.result.includes(word)
       }
       if (['help','failed','cancelled','stopped','approval','uncertain','blocked'].includes(job.phase)) {
+        if (trace) trace.deliveryIssue=job.phase
         console.info('前置交付未完成',job.phase)
         return false
       }
@@ -309,6 +310,14 @@ async function setup(t, goals) {
           row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
           if (op.startsWith('55/') && op!=='55/market' && op!=='55/installed')
             row.saved=await checkPlugin(op,ui,record,file,downloads)
+          if (op==='18/assign') {
+            row.saved=!!latest.querySelector('.link') && row.steps.at(-1)==='finish' &&
+              await waitForDelivery('小满','36') && delivery.source?.includes('本次报价为 36 元。')===true
+          }
+          if (op==='18/export') {
+            const file=ui.downloads.slice(downloads).find(f=>f.name==='账目.md')
+            row.saved=!!file && /\b20\b/.test(await file.blob.text())
+          }
           if (op==='39/draft') {
             row.saved=!!record.trim() && !ui.company().m18?.files.length
             lastProgram=row.saved ? hash(record) : undefined
@@ -352,6 +361,7 @@ async function setup(t, goals) {
           if (delivery && op==='72/remove') row.saved=!(await work()).tasks.some(t=>t.root===delivery.id)
           if(latest.querySelector('.warn')) row.reason='warning'
           else if(row.incomplete || !row.http.length || !row.http.every(n=>n===200)) row.reason='transport'
+          else if(row.deliveryIssue) row.reason='delivery'
           else if(row.steps.at(-1)!=='finish') row.reason='clarification'
           else if(!row.facts.includes(op) || !row.steps.includes(op)) row.reason='not-executed'
           else if(row.pending.some(k=>k!==op)) row.reason='unexpected-write'

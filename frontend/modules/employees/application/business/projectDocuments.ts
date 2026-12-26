@@ -42,7 +42,9 @@ function save(draft: CompanyDraft, doc: Draft, id?: string, base = 0, parent = b
     [doc.source, asText(doc.content)].filter(Boolean), { id: key, version: base + 1, staged: true }, review)
 }
 export const documents: BusinessModule = {
-  id: 18, name: '专业办公', actions: {
+  id: 18, name: '专业办公',
+  scope: '办公文件。import 无参数导入本次附件。按标题查文件编号用 list，唯一可选字段 title。history 按 id 查版本和批注编号。批注无需派工。指定稿件用 id 和 version。comment 需 note 和可选 owner，resolve 需 id、comment、state。replace 需 find 和 replacement。restore 还需当前版 base。指定稿件转本机知识库用 knowledge，另需 owner。把办公原稿交员工须用 assign，必填 id、version、owner、goal，由本机装载原稿。普通派工不带办公原稿。转会议用 meeting，需 title、names、topics。新建表格用 save，kind=xlsx，需 title 和 body（JSON 数组，每张表含 name、rows，单元格为字符串）。返回编号后提交即可。export 需 id、version、format',
+  actions: {
     ...mediaActions,
     print: action('仅将指定办公稿的计算结果或正文送到系统打印对话框，可另存 PDF。', 'id version', ({ c, ports }, a) => {
       const doc = revision(c, a)
@@ -64,8 +66,9 @@ export const documents: BusinessModule = {
       draft.assignment = { owner: byName(c, a.owner).id, goal: a.goal, material }
       return { observation: { staged: true }, preview: ['办公稿 · ' + doc.title + ' V' + a.version] }
     }),
-    list: action('列出本公司办公文件与可复制的任务、项目材料。', '', ({ c }) => ({
-      observation: { files: (c.m18?.files ?? []).map(f => ({ id: f.id, title: f.versions.at(-1)!.title,
+    list: action('列出本公司办公文件与可复制的任务、项目材料。可选 title 按当前标题筛选办公文件，返回所有匹配的编号。', 'title?', ({ c }, a) => ({
+      observation: { files: (c.m18?.files ?? []).filter(f => !a.title || f.versions.at(-1)!.title.includes(a.title))
+        .map(f => ({ id: f.id, title: f.versions.at(-1)!.title,
         version: f.versions.length, kind: f.versions[0].content.kind, unresolved: f.notes.filter(n => !n.resolved).length })),
         materials: materials(c).map(({ id, source }) => ({ id, source })) },
     })),

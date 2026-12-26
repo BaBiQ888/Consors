@@ -33,7 +33,7 @@ async function readPair(ctx: BusinessContext, a: Record<string, string>) {
 }
 
 const quality: BusinessModule = {
-  id: 52, name: '质量评估', actions: {
+  id: 52, name: '质量评估', scope: '简报质量核查和修复用 review，需目标 goal、原文 reference 和待核稿 body，保留原始行和引文。修复后复核填 repair=yes，不用新建文档', actions: {
     review: action('核对本轮提供的原文和稿件。' + sources + 'required 每行一个必核项，repair=yes 按原句尝试一次修复。可指定作者 author 和独立复审员 reviewer，download=yes 本人核准且通过后下载。',
       'goal reference? referenceFile? body? file? required? author? repair? reviewer? download?', async (ctx, a) => {
         const { c, ports } = ctx
@@ -86,7 +86,7 @@ function parseTasks(input: string) {
   return tasks
 }
 const evaluation: BusinessModule = {
-  id: 57, name: 'Agent 评测', actions: {
+  id: 57, name: 'Agent 评测', scope: '按原句评分 grade，需目标 goal、原文 reference、待评稿 body，必保留原句填 expected。compare 比较检索或摘录策略，需 left、right 和 tasks，先查目录核对格式', actions: {
     grade: action('按原文逐句评分。' + sources + 'expected 可填每行一条预期，download=yes 导出脱敏报告。', 'goal reference? referenceFile? body? file? expected? download?', async (ctx, a) => {
       const grade = grade57({ ...await readPair(ctx, a), expected: a.expected?.split('\n') })
       const report = export57(grade)

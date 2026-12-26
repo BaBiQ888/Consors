@@ -41,6 +41,11 @@ test('业务 M18 导入和修改保留原文，批注绑定版本，工作表可
   const { c, ports, apply, prepare } = fixture()
   ports.attachment = new File(['目标金额为 36 元。'], '记录.txt')
   const { id } = await apply(18, 'import')
+  const listed=await apply(18,'list',{title:'记'})
+  assert.deepEqual(listed.files.map(f=>f.id),[id])
+  assert.doesNotMatch(JSON.stringify(listed),/目标金额/)
+  assert.deepEqual((await apply(18,'list',{title:'不存在'})).files,[])
+  assert.deepEqual((await apply(18,'list')).files,listed.files)
   const v1 = { id, version: '1' }
   const owner = c.staff[0].name
   const { comment } = await apply(18, 'comment', { ...v1, owner, note: '核对金额' })

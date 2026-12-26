@@ -34,7 +34,7 @@
 | M15 企业知识库 | 助手 | 本地来源、历史版本、读者、选段、问答与撤回 | list、sources、collect、add、revise、grant、retire、search、excerpts、answer | knowledge_list、knowledge_manage |
 | M16 智能会议 | 助手 | 议题意见、员工计费发言、决议派工、纪要和移除 | comment、speak、assign、minutes、remove | meeting_manage、work_assign |
 | M17 人才管理 | 助手 | 试岗、评分录用、成长、培训与晋升 | interview、onboard、career、train、promote | organization_list、department_create、employee_create、employee_update、employee_status、hiring_policy |
-| M18 专业办公 | 高级 | 编辑办公稿及表格、批注、修订、恢复、转交和打印 | preview、rotate、print、duplicate、assign、list、read、history、import、copy、save、replace、restore、comment、resolve、meeting、knowledge、export | office_deliver |
+| M18 专业办公 | 高级 | 编辑办公稿及表格、批注、修订、恢复、转交和打印 | preview、rotate、print、duplicate、assign、list、read、history、import、copy、save、replace、restore、comment、resolve、meeting、knowledge、export | office_deliver、office_catalog |
 | M19 经营分析 | 助手 | 按周期统计、按凭证关联收支、导出报告 | summary、link、export | finance_entry、budget_manage、business_report |
 | M20 员工生活 | 高级 | 生活日历、生日与喜好、同事互动 | calendar、preferences、interact | — |
 | M21 公司扩张 | 高级 | 楼层、装修、设施、来访及房间服务 | list、add、rename、decorate、fit、remove、visit、leave、train、search、tools | — |

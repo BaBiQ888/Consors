@@ -66,6 +66,15 @@ export function selectRequests(scope, until, from, omit) {
 // Supply the documents explicitly referenced by users, never tool arguments.
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
+  if (goal.includes('修复错误的余位合计'))
+    return {goal:goal+' 目标是核对开放日余位合计。原文为“早场余位 17 席。\n午场余位 12 席。”\n待核稿为“# 开放日简报\n- 要点：余位合计 31 席。〔第 1、2 行〕”'}
+  if (goal.includes('给送货简报') || goal.includes('同一份送货试题'))
+    return {goal:goal+' 试题名称为“送货简报”，目标是保留送货安排，必须包含原句“周五送货。”。原文为“仓库已开门。\n钥匙已归还。\n周五送货。”'+
+      (goal.includes('给送货简报')?' 待评稿为“周五送货。”':'')}
+  if (goal.includes('交给小满，让她核对原报价'))
+    return {goal:goal+' 请她直接交回包含原金额的文字核对结果，不改稿。'}
+  if (goal.includes('新建办公表格《账目》'))
+    return {goal:goal+' 只要一份，工作表名为“收支”，不要另做文稿。'}
   if (goal.includes('真实工作状态列表'))
     return {goal:goal+' 请按实际进度列出当前步骤、原因和接下来可以做什么。'}
   if (goal.includes('个人会话记忆里加一条交稿准则'))
@@ -174,13 +183,22 @@ export function verifyObservation(operation, value) {
     case '19/summary': return !!value?.links?.length
     case '21/tools': return value?.name==='林夏' && Array.isArray(value.enabled) &&
       typeof value.modelAvailable==='boolean'
+    case '22/status': return value?.available===true && value.loggedIn===false
+    case '22/devices': return !!value?.some?.(d=>d.current && d.device==='一号机')
     case '39/run': return value?.usesAttachment===true && value.savesDocument===true
     case '48/candidates': return !!value?.local?.length
     case '51/status': return value?.leads?.some(lead=>lead.pool?.length>0) ?? false
+    case '18/history': return value?.versions?.length===3 && value.versions[2].parent===1 &&
+      !!value.notes?.some(n=>n.assignee==='小满' && n.version===1 && n.resolved)
+    case '18/list': return !!value?.files?.some(f=>f.title==='报价' && f.id) && Array.isArray(value.materials)
     case '68/summary': return value?.some?.(s=>s.name==='林夏' && s.turns>0 && typeof s.preference==='boolean') ?? false
     case '55/market': return value?.some?.(p=>p.id && p.name==='售后条款筛选' && p.grants?.includes('selection.read')) ?? false
     case '55/installed': return Number.isInteger(value?.isolated) && !!value.items?.some(p=>
       p.name==='售后条款筛选' && p.status==='enabled' && !!p.version)
+    case '52/review': return !!value?.repaired && value.pass===true && /29\s*席/.test(value.text)
+    case '57/grade': return value?.pass===true && value.score===100 && value.expected?.some(f=>f.includes('周五送货'))===true
+    case '57/compare': return value?.status==='done' && value.total===2 &&
+      ['match','lead'].every(kind=>value.rows?.some(row=>row.kind===kind && !!row.grade && !row.fault))
     case '53/compact': return value?.staged===true && value.before>0 && value.after>0 && !value.overBudget
     case '54/temporary': return value?.some?.(r=>r.line===1 && r.rank>0) ?? false
     case '54/search': return !!value?.[0]?.doc && value[0].line===1 && value[0].rank===1
@@ -198,6 +216,11 @@ export function verifyObservation(operation, value) {
 
 export function savedResult(operation, goal, company) {
   const person = company.staff.find(s => s.name === '林夏')
+  const files=company.m18?.files ?? []
+  const quote=files.find(f=>f.versions[0]?.title==='报价')
+  const latest=quote?.versions.at(-1)
+  const amount='本次报价为 36 元。'
+  const note=quote?.notes.find(n=>n.assignee==='小满' && n.version===1 && n.note==='核对金额')
   const editions=company.m15?.docs.filter(doc=>doc.name==='新款说明') ?? []
   const original=editions.find(doc=>doc.text==='退货前必须核对签收日期。')
   const revised=editions.find(doc=>!doc.disabled && doc.text==='自签收之日起七天可退货。')
@@ -211,6 +234,20 @@ export function savedResult(operation, goal, company) {
     case '13/collaborate': return teams.some(t=>t.lead===person?.id &&
       t.engine===(goal.includes('线上模型')?'model':'extract') && !['failed','blocked'].includes(t.status))
     case '53/compact': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='新款说明' && v.content.text?.includes('签收日期')))
+    case '18/import': return quote?.versions.length===1 && latest.content.kind==='docx' && latest.content.text===amount
+    case '18/comment': return note?.resolved===false
+    case '18/replace': return quote?.versions.length===2 && latest.content.text===amount.replace('36','28')
+    case '18/resolve': return note?.resolved===true
+    case '18/restore': return quote?.versions.length===3 && latest.parent===1 && latest.content.text===amount &&
+      quote.versions[1].content.text===amount.replace('36','28')
+    case '18/duplicate': return files.some(f=>f.id!==quote?.id && !f.notes.length &&
+      f.versions[0]?.title==='初始报价' && f.versions[0].content.text===amount)
+    case '18/knowledge': return !!company.m15?.docs.some(e=>e.text===amount && e.audience.kind==='employee' &&
+      e.audience.id===company.staff.find(s=>s.name==='小满')?.id)
+    case '18/meeting': return !!company.m16?.meetings.some(m=>m.title==='定价会' && m.issues.some(i=>i.title==='最终金额') &&
+      ['小满','林夏'].every(name=>m.members.some(member=>member.name===name)) && m.evidence.some(e=>e.text.includes(amount)))
+    case '18/save': return files.some(f=>f.versions.some(v=>v.title==='账目' && v.content.kind==='xlsx' &&
+      ['金额','12','8','='].every(part=>JSON.stringify(v.content).includes(part))))
     case '15/add': return original?.audience.kind==='employee' && original.audience.id===person?.id && !original.disabled
     case '15/grant': return original?.audience.kind==='company' && !original.disabled
     case '15/revise': return !!revised && original?.disabled===true && JSON.stringify(original.audience)===JSON.stringify(revised.audience)
@@ -303,6 +340,10 @@ export function dialogueEvidence() {
       return true
     },
     receipt(op, goal, record, company) {
+      if (op==='22/station') return /^同步站连接码 · \S+/.test(record)
+      if (op==='22/register' || op==='22/login') return record.includes('已登录同步站')
+      if (op==='22/logout') return record.includes('已退出同步站')
+      if (op==='18/read') return ['仅本人查看','本次报价为 36 元。','小满','核对金额'].every(part=>record.includes(part))
       if (op==='53/clear') return record.includes('已清空本公司的助手压缩缓存')
       if (op==='54/index') return record.includes('建立企业记忆 · 林夏 · ')
       if (op==='54/extract') return record.includes('仅本人查看 · 林夏') && record.includes('签收日期')
