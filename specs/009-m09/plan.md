@@ -20,7 +20,9 @@
 
 [场景入口](../../frontend/app/hooks/useScene.ts)将公司的实时快照交给[办公室](../../frontend/modules/office/application/office.ts)。WebGL 2 可用时默认使用 Blender 模型，缺少支持时使用软件渲染。员工数量和编辑状态不再决定渲染器。相机、姓名牌、拾取与拖动共用场景坐标。默认和复位视角显示全层，主办公区仍可从导览选择。
 
-[总经理工位](../../frontend/modules/office/application/manager.ts)按 CEO 办公室的局部坐标选择办公桌后方最近的转椅。无椅时在室内找空地，避开地面家具和汇报点。没有足够空间时保留对话入口。隐藏房间或布置时移除人物拾取。人物独立于日常活动队列，随场景释放。[家具与朝向测试](../../tests/office-interior.test.mjs)
+东翼和总经理办公室常驻三维场景，员工位置与导览切换只影响活动和取景。主办公区按布置边界与总经理办公室实际占地的最东端取景。向东扩建时随东翼外移，办公室搬入主区后沿用主区边界。房间、扩建区域和自建分区保留各自的近景。见[常驻与取景复验](../../docs/acceptance/office-manager.md#总经理办公室常驻--m9-a22)。
+
+[总经理工位](../../frontend/modules/office/application/manager.ts)按 CEO 办公室的局部坐标选择办公桌后方最近的转椅。无椅时在室内找空地，避开地面家具和汇报点。没有足够空间时保留对话入口。布置时移除人物拾取，保留房间供编辑。人物独立于日常活动队列，随场景释放。[家具与朝向测试](../../tests/office-interior.test.mjs)
 
 - [Blender 源场景](../../docs/assets/little-sun.blend)为项目原创，无外部贴图或第三方模型。仅改模型时需要 Blender 4.5 LTS。在仓库根目录执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/export-showroom.py`，再执行 `npm run build:frontend`。
 - [导出脚本](../../scripts/export-showroom.py)按父对象和支点拆分家具，在组件内部采样遮蔽，避免搬走桌子后地板残留旧阴影。压缩后的[内嵌数据](../../frontend/modules/office/application/showroom/asset.ts)由[解码器](../../frontend/modules/office/application/showroom/geometry.ts)离线读取。几何、材质由场景共享和释放，沿用 Three.js 与 fflate。

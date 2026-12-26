@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { OrthographicCamera, Vector3 } from 'three'
 import { load } from './load.mjs'
 
 const floor = await load('shared/domain/office/floor.ts')
@@ -47,6 +48,36 @@ function setup(t, c) {
 function near(a, b, e = 0.001) {
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < e, JSON.stringify([a, b]))
 }
+
+test('M9 总经理办公室和东翼常驻，扩建与搬迁后主办公区仍能看到完整房间', async (t) => {
+  const studio = loadStudio()
+  t.after(() => studio.dispose())
+  const scene = interior(studio)
+  const { positionCamera } = await load(app + 'office.ts')
+  const camera = new OrthographicCamera(-9, 9, 8, -8, 0.1, 110)
+  const moved = company('east', 'east')
+  move(moved, 'ceo', 13, 0, 1)
+  for (const c of [company(), company('east', 'south'), moved, company('south')]) {
+    scene.arrange(c.layout)
+    assert.ok(scene.wing.visible && scene.units.get('ceo').visible)
+    const b = floor.bounds(c.layout)
+    assert.equal(scene.wing.position.x, b.right - 7)
+    const room = floor.footprintOf(floor.amenity('ceo', c.layout))
+    near(scene.units.get('ceo').position, room)
+    for (const [width, height] of [[1440, 830], [390, 844]]) {
+      positionCamera(camera, width, height, 0.38, 1, 0, 0, 'all', c.layout, '@main', undefined, 0.505)
+      const center = new Vector3(b.x, 0, b.z).project(camera)
+      if (c === moved) assert.ok(Math.abs(center.x) < 0.001)
+      else assert.ok(center.x < 0)
+      for (const x of [room.x - room.w / 2, room.x + room.w / 2]) {
+        for (const z of [room.z - room.d / 2, room.z + room.d / 2]) {
+          const corner = new Vector3(x, 0, z).project(camera)
+          assert.ok(Math.abs(corner.x) < 1 && Math.abs(corner.y) < 1)
+        }
+      }
+    }
+  }
+})
 
 test('M10 each side independently adds two strips, preserving seat locations and usable corners', () => {
   const start = company(),

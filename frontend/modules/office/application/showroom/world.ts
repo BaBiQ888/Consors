@@ -234,7 +234,6 @@ export function interior(studio: Studio) {
   flatten(fittingsGroup)
   slab(studio, wing, 7, -5.5, 6, 11)
   assemble(studio, wing)('wall', 7, 5.5).scale.x = 6 / 11
-  wing.visible = false
   // Pantries, boards and artwork need support when pulled away from the perimeter.
   function backing(parent: T.Group, x: number, z: number, w: number, h: number) {
     const back = group(parent)

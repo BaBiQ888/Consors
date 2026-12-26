@@ -4,6 +4,7 @@ import {
   amenity,
   angle as fixtureYaw,
   amenities,
+  footprintOf,
   destinations,
   spots,
   directions,
@@ -107,6 +108,19 @@ function pathFrame(path: Point[]): Frame {
     depth: bottom - top + 2.8,
   }
 }
+function areaFrame(id: string, layout?: Layout): Frame | undefined {
+  if (id === '@main') {
+    // Include the manager's room without reserving an empty wing after a move.
+    const b = bounds(layout)
+    const office = footprintOf(amenity('ceo', layout))
+    const right = Math.max(b.right, office.x + office.w / 2)
+    return { x: (b.left + right) / 2, z: b.z, width: right - b.left, depth: b.depth }
+  }
+  const side = directions.find((k) => id === '@' + k)
+  if (side && count(side, layout)) return stripView(side, layout)
+  const a = layout?.areas.find((area) => area.id === id)
+  if (a) return { x: a.x + a.w / 2, z: a.z + a.d / 2, width: a.w + 1, depth: a.d + 1 }
+}
 export function positionCamera(
   camera: T.OrthographicCamera,
   width: number,
@@ -121,12 +135,7 @@ export function positionCamera(
   focus?: Frame,
   elevation = 0.633,
 ) {
-  const a = layout?.areas.find((area) => area.id === areaId)
-  const view =
-    focus ??
-    (a
-      ? { x: a.x + a.w / 2, z: a.z + a.d / 2, width: a.w + 1, depth: a.d + 1 }
-      : roomView(room, layout))
+  const view = focus ?? areaFrame(areaId, layout) ?? roomView(room, layout)
   const center = new T.Vector3(view.x, 1.49, view.z)
   camera.position
     .set(30 * Math.sin(angle), 30 * Math.tan(elevation), 30 * Math.cos(angle))
@@ -246,10 +255,6 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
     panY = T.MathUtils.clamp(panY, -h * 0.47 * zoom, h * 0.47 * zoom)
-    const p = state?.c.layout
-    const side = directions.find((k) => areaId === '@' + k)
-    const frame =
-      areaId === '@main' ? bounds(p) : side && count(side, p) ? stripView(side, p) : undefined
     positionCamera(
       camera,
       w,
@@ -261,7 +266,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       cameraRoom,
       state?.c.layout,
       areaId,
-      focusView ?? frame,
+      focusView,
       studio
         ? state?.build
           ? 0.72
@@ -293,7 +298,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (space) space.front.visible = key !== 'meeting'
     panX = panY = 0
     zoom = 1
-    angle = key === 'all' && (!area || area === '@main') ? (studio ? 0.59 : 0.38) : 0.25
+    angle = key === 'all' && !area ? (studio ? 0.59 : 0.38) : area === '@main' ? 0.38 : 0.25
     if (key === 'meeting' || key === 'tea')
       angle = fixtureYaw(amenity(key, state?.c.layout)) + (key === 'meeting' ? 0.46 : 0.25)
     hooks.room?.(key, areaId)
@@ -676,18 +681,6 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
     motion.step(c, elapsed, dt, still, build)
-    if (space) {
-      const edge = bounds(c.layout).right
-      space.wing.visible =
-        (cameraRoom === 'all' && !areaId) ||
-        cameraRoom === 'ceo' ||
-        cameraRoom === 'wash' ||
-        [...actors.values()].some((a) => a.root.position.x > edge - 0.4)
-      for (const id of ['@ceo', '@wash']) {
-        const unit = units.get(id)!
-        unit.visible = space.wing.visible || unit.position.x < edge
-      }
-    }
     const managerPin = overlay.querySelector<HTMLElement>('[data-pin="manager"]')
     manager.visible = !!station && !build && !!units.get('@ceo')?.visible
     if (managerPin) managerPin.hidden = !manager.visible
