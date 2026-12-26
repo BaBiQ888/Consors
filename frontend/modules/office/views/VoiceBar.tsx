@@ -292,7 +292,7 @@ export function VoiceBar(props: Props) {
             {review || !props.canSubmit
               ? '仅生成草稿'
               : person
-                ? '停顿自动发送，每轮可能计费'
+                ? '停顿后自动发送，每次发送可能计费'
                 : '开口暂停播报，停顿后写入会议'}
           </small>
         </>
