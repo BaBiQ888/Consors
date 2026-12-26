@@ -83,7 +83,7 @@ test('M82 目录复查成员和剩余轮次，邀请兼容两人工作单，未�
   root.team = ['lin', 'he']
   const call = request([time])
   assert.equal(descriptor(state), undefined)
-  assert.throws(() => send(state, call), /轮次/)
+  assert.throws(() => send(state, call), /无法继续拆分/)
   root.limit = 4
   root.engine = 'local'
   assert.equal(descriptor(state), undefined)
@@ -260,7 +260,7 @@ test('M82 嵌套邀请拒绝循环，保留等待中上级的汇总轮次和其�
   // 2 spent, 2 for the other invitation, 1 root join, 1 child invite,
   // 2 for the nested invitation and 1 child join.
   assert.equal(descriptor(state, child), undefined)
-  assert.throws(() => send(state, nested, child), /轮次/)
+  assert.throws(() => send(state, nested, child), /无法继续拆分/)
   for (const task of state.tasks) task.limit = 9
   assert.ok(descriptor(state, child))
   assert.throws(() => send(state, request([{ ...time, to: 'lin' }]), child), /上级/)
