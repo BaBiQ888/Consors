@@ -41,6 +41,7 @@ export function EmployeePage({
   status,
   showBudget,
   taskPage,
+  companyPorts,
 }: { controls: ReactNode; detail?: ReactNode; collapsed: boolean } & Pick<
   ShellState,
   | 'c'
@@ -62,6 +63,7 @@ export function EmployeePage({
   | 'status'
   | 'showBudget'
   | 'taskPage'
+  | 'companyPorts'
 >) {
   const daily = useContext(DailyView)
   const panel = useRef<HTMLDivElement>(null)
@@ -158,6 +160,7 @@ export function EmployeePage({
                 mutate={mutate}
                 privateChat={privateChat}
                 operate={operate}
+                companyPorts={companyPorts}
               />
             </div>
           )}

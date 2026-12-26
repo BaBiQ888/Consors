@@ -2,7 +2,7 @@
 
 # Consors 模块设计总表
 
-119 个里程碑，222 条验收条件。按条件计，本机通过 174 条，部分验证 44 条，未通过 0 条，待开发 4 条。每个模块显示其中进度最低的一项。
+119 个里程碑，222 条验收条件。按条件计，本机通过 174 条，部分验证 45 条，未通过 0 条，待开发 3 条。每个模块显示其中进度最低的一项。
 
 [设计与验收约定](../.specify/memory/constitution.md) · [产品需求文档](../docs/agent-working-prd.md) · [架构决策](../docs/architecture.md) · [代码依赖表](../docs/architecture/modules.md) · [复验清单](../docs/acceptance/README.md) · [机器可读索引](catalog.json)
 

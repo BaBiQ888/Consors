@@ -4545,6 +4545,8 @@
         "shared/application/autonomy.ts",
         "frontend/modules/employees/application/companyAssistant.ts",
         "frontend/modules/employees/views/CompanyAssistant.tsx",
+        "frontend/modules/employees/application/directDispatch.ts",
+        "frontend/modules/employees/views/ConfirmReasons.tsx",
         "frontend/modules/employees/application/business/contracts.ts",
         "frontend/modules/employees/application/companyOrders.ts",
         "frontend/modules/employees/application/business/"
@@ -6528,9 +6530,9 @@
     "A219": {
       "file": "M118-M118.md",
       "id": "M118",
-      "state": "待开发",
-      "proof": "待第二批：头顶小窗一句话派工",
-      "gap": "尚未实现",
+      "state": "部分验证",
+      "proof": "[一键派工](../../tests/entry-private.test.mjs)验证首次服务商、额度与单价确认卡、当场增额和记住，以及之后额度内直接派工、清空草稿",
+      "gap": "聊天里的草稿仍先转入交代工作再一键派出；未在完整应用中截图",
       "scenario": "一句话交代工作",
       "condition": "员工头顶小窗只需一句话和可选附件即可当场派工，聊天里的草稿也能直接派出，不跳转表单"
     },

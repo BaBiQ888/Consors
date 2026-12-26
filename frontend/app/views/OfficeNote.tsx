@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { GripVertical, Paperclip, StickyNote } from 'lucide-react'
 import { remaining } from '../../modules/platform/application/duty'
 import { profileOf, validateAccess } from '../../../shared/domain/employees/agent'
@@ -6,6 +6,11 @@ import { employeeVersion } from '../../modules/employees/application/entryActor'
 import { gateway } from '../../modules/employees/application/pi'
 import { EntryArchive } from '../../modules/employees/views/EntryArchive'
 import { supportsEntryFeedback } from '../../modules/platform/application/workspace'
+import { rememberConsent, rememberFree, type Reason } from '../../../shared/application/autonomy'
+import { checkDispatch, privatePending, raiseAllowance, sendDispatch } from '../../modules/employees/application/directDispatch'
+import type { Assignment } from '../../modules/employees/application/companyTools'
+import { invalidateWork } from '../../modules/employees/hooks/useWorkStatus'
+import { ConfirmReasons } from '../../modules/employees/views/ConfirmReasons'
 import type { ShellState } from '../hooks/useShell'
 
 type NoteProps = Pick<ShellState, 'c' | 'interaction'>
@@ -76,7 +81,16 @@ export function EmployeeAssignment({
   employeeView,
   showBrief,
   otherWork,
-}: NoteProps & { otherWork?: (inline: ReadonlyMap<string, number>) => ReactNode } & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty' | 'employeeView' | 'showBrief'>) {
+  companyPorts,
+}: NoteProps & { otherWork?: (inline: ReadonlyMap<string, number>) => ReactNode } & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty' | 'employeeView' | 'showBrief' | 'companyPorts'>) {
+  // A one-click order. Only the owner's own answers appear on the card.
+  const [pending, setPending] = useState<{ reasons: Reason[]; work: Assignment }>()
+  const [sending, setSending] = useState(false)
+  const [raising, setRaising] = useState(false)
+  const [notice, setNotice] = useState('')
+  const draftKey = e ? JSON.stringify([e.id, interaction.draft(e.id)]) : ''
+  // Editing the draft drops a card built for the previous text.
+  useEffect(() => setPending(undefined), [draftKey])
   if (!e) return null
   const { id } = e
   const version = employeeVersion(c, id, 'private')
@@ -154,6 +168,69 @@ export function EmployeeAssignment({
       />
     </>
   )
+  async function send(confirmed?: { reasons: Reason[]; work: Assignment }) {
+    if (!e || sending) return
+    setSending(true)
+    setNotice('')
+    try {
+      const ports = companyPorts(AbortSignal.timeout(20000))
+      const live = ports.read()
+      const work: Assignment = confirmed?.work ?? {
+        owner: id, goal: goal.trim(), ...(material ? { material: material.text } : {}), ...(partner ? { members: [partner] } : {}),
+      }
+      if (!confirmed) {
+        const reasons = await checkDispatch(live, work)
+        if (reasons.length) {
+          setPending({ reasons, work })
+          return
+        }
+      } else {
+        const destinations = confirmed.reasons.flatMap(r => r.kind === 'consent' ? [r.destination] : [])
+        if (destinations.length && !ports.write(company => destinations.forEach(d => rememberConsent(company, d))))
+          throw Error('没有保存服务商同意，请稍后再试。')
+      }
+      const basis = employeeVersion(live, id, 'private')
+      await sendDispatch(ports.read(), work, () => ports.current() && employeeVersion(ports.read(), id, 'private') === basis)
+      setPending(undefined)
+      interaction.edit(id, { goal: '' })
+      invalidateWork(c.id, true)
+      setNotice('已交给' + e.name + '，进度会显示在下方。')
+    } catch (error) {
+      const unknown = (() => { try { return !!privatePending(c, id) } catch { return false } })()
+      setNotice(unknown ? '接单结果未知，请点「核对派工」核对，不会自动重发。'
+        : error instanceof Error ? error.message : '派工没有完成，请稍后再试。')
+    } finally {
+      setSending(false)
+    }
+  }
+  function answered(next: Reason[]) {
+    if (!pending) return
+    if (next.length) setPending({ ...pending, reasons: next })
+    else void send({ reasons: pending.reasons, work: pending.work })
+  }
+  async function raise(calls: number) {
+    if (!pending) return
+    setRaising(true)
+    try {
+      const ports = companyPorts(AbortSignal.timeout(20000))
+      if (ports.request && await raiseAllowance(ports.read(), ports.request, calls))
+        answered(pending.reasons.filter(r => r.kind !== 'calls'))
+      else setNotice('后台没有确认额度变更，请在公司预算里核对。')
+    } catch {
+      setNotice('后台没有确认额度变更，请在公司预算里核对。')
+    } finally {
+      setRaising(false)
+    }
+  }
+  function markFree(alias: string) {
+    if (!pending) return
+    try {
+      if (!companyPorts(AbortSignal.timeout(20000)).write(company => rememberFree(company, alias))) throw Error()
+      answered(pending.reasons.filter(r => !(r.kind === 'price' && r.route === alias)))
+    } catch {
+      setNotice('没有保存这项设置，请稍后再试。')
+    }
+  }
   let blocked = version ? undefined : '该员工当前不在岗。'
   if (partner && !interaction.active(partner)) blocked = '协作同事已离岗，请重新选择。'
   try {
@@ -198,15 +275,36 @@ export function EmployeeAssignment({
               ) : legacyDelivery)}
               {supported && (
                 <button
-                  className="primary"
-                  disabled={!goal.trim() || !!blocked}
+                  className="link"
+                  title="选择本单工具、记忆或经验后再派"
+                  disabled={!goal.trim() || !!blocked || sending}
                   onClick={() => interaction.setReview(id)}
                 >
                   核对派工
                 </button>
               )}
+              {supported && (
+                <button
+                  className="primary"
+                  disabled={!goal.trim() || !!blocked || sending || !!pending}
+                  onClick={() => void send()}
+                >
+                  {sending ? '正在派工' : '交给' + e.name}
+                </button>
+              )}
             </div>
           )}
+          {pending && (
+            <section className="office-confirm" aria-label="需要你确认">
+              <b>需要你确认</b>
+              <ConfirmReasons reasons={pending.reasons} raising={raising} raise={n => void raise(n)} markFree={markFree} />
+              <div className="line">
+                <button type="button" className="secondary" disabled={sending} onClick={() => setPending(undefined)}>先不派</button>
+                <button type="button" className="primary" disabled={sending || raising} onClick={() => void send(pending)}>确认派工</button>
+              </div>
+            </section>
+          )}
+          {notice && <small role="status">{notice}</small>}
           {supported && blocked && <small role="status">{blocked}</small>}
           {!supported && !choosingPartner && !choosingFile && (
             <small>

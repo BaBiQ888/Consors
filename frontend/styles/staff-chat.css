@@ -539,3 +539,14 @@
 .employee-panel[data-tight] .office-note textarea {
   min-height: 54px;
 }
+.office-confirm {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f4f7f1;
+  font-size: 13px;
+}
+.office-confirm .ca-reasons li {
+  font-size: 12px;
+}

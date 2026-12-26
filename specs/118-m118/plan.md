@@ -10,6 +10,7 @@
 
 - [确认规则](../../shared/application/autonomy.ts)是共享纯函数，前端助手和后续的授权页共用，不依赖界面或服务。
 - [公司助手](../../frontend/modules/employees/application/companyAssistant.ts)在准备好草稿后调用规则，[对话界面](../../frontend/modules/employees/views/CompanyAssistant.tsx)据此直接办理或展示确认卡。
+- [一键派工](../../frontend/modules/employees/application/directDispatch.ts)供员工头顶小窗直接派单，确认卡由[共用组件](../../frontend/modules/employees/views/ConfirmReasons.tsx)呈现。
 - 业务操作的影响登记在各自的处理函数旁：暂存变更经 [change](../../frontend/modules/employees/application/business/contracts.ts)，服务操作经 [Prepared](../../frontend/modules/employees/application/companyOrders.ts) 的 effect 与 spend。
 - 额度来自 M5 的账本快照，单价来自模型线路（M8）。沿用 M101 的工具目录、M110 的精简入口和 M117 的日常界面。
 
@@ -26,6 +27,8 @@
 助手每轮准备完草稿后，汇总暂存变更与服务操作的影响（[逐项登记](../../frontend/modules/employees/application/business/)），派工另按负责人和协作者的模型线路核对额度、服务商同意和单价。没有原因就直接提交；有原因时确认卡列出原因、办理明细和两个按钮。确认即记住其中的服务商同意。无单价的线路可点「标为免费或本地」单独记住，若再无其他原因则直接办理。设了金额上限时无单价必被服务端拒绝，因此不提供该选项。
 
 新公司默认调用额度为 0。可用额度为 0 时，对话里直接给出「增加 100 次」「增加 300 次」和详细设置，以当前上限与已用加预留中的较大值为基数增加。派工按最多 24 次调用预估，公司剩余不足时确认卡上同样给出增额按钮，增额成功且再无其他原因时直接办理；项目额度不足只能在详细设置里调整。这些仍是本人点击的预算修改。暂存变更不能登记为调用模型；服务操作登记为调用模型却没有线路时按需要确认处理。
+
+员工头顶小窗已选定负责人并写好目标，因此不经过助手，直接按与授权表单相同的来源、版本和待核对标记派单，只带员工持续选用的工具，不带记忆或经验。派前用同一规则核对额度、服务商和单价；有待核对的上一单时先提示核对。结果不明时保留待核对标记，提示到「核对派工」核对，不自动重发。
 
 助手每一轮都要调用公司模型。离线单文件版或未配置模型时，招聘、改名、座位等免费操作仍保留直达入口，不强制经过助手。
 

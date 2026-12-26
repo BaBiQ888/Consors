@@ -305,6 +305,46 @@ test('M81 项目写入事务重验项目、编辑、正文、分支和手工验�
   assert.equal(p.review.versions[1].body, document)
 })
 
+test('M118 办公室 · 一键交给员工：首次说明服务商、额度和单价，可当场增额并记住，之后额度内直接派工', async (t) => {
+  const ui = await hosted(t)
+  const [owner, partner] = ui.company().staff
+  const open = async (person, goal) => {
+    await ui.click('查看' + person.name)
+    await ui.click('交代工作', '.staff-views button')
+    await ui.fill('#employee-goal', goal)
+  }
+  await open(owner, '整理开放日通知')
+  await ui.click('交给' + owner.name)
+  const card = () => ui.d.querySelector('.office-confirm')
+  await until(ui, () => !!card())
+  assert.match(card().textContent, /第一次需要你同意/)
+  assert.match(card().textContent, /额度只剩 20 次/)
+  assert.equal(ui.orders().length, 0)
+  assert.equal(ui.seen.length, 0)
+  await ui.click('增加 100 次', '.office-confirm button')
+  await until(ui, () => !!card() && !card().textContent.includes('额度只剩'))
+  assert.match(card().textContent, /没有配置单价/)
+  await ui.click('标为免费或本地', '.office-confirm button')
+  await until(ui, () => !!card() && !card().textContent.includes('没有配置单价'))
+  assert.equal(ui.orders().length, 0)
+  await ui.click('确认派工', '.office-confirm button')
+  await until(ui, () => ui.orders().length === 1)
+  const [order] = ui.orders()
+  assert.deepEqual([order.owner, order.goal, order.origin.kind, order.origin.id, order.approved, order.limit],
+    [owner.id, '整理开放日通知', 'private', owner.id, true, 24])
+  assert.deepEqual(order.grants, [])
+  assert.equal(order.memories, undefined)
+  await until(ui, () => ui.d.querySelector('#employee-goal')?.value === '')
+  assert.equal(ui.company().autonomy.providers.length, 1)
+  assert.deepEqual(ui.company().autonomy.free, ['controlled-81'])
+  // Consent is remembered and the allowance now covers a whole order: no card.
+  await open(partner, '核对开放日场次')
+  await ui.click('交给' + partner.name)
+  await until(ui, () => ui.orders().length === 2)
+  assert.equal(card(), null)
+  assert.equal(ui.orders()[1].owner, partner.id)
+})
+
 test('办公室 · 员工小窗复用私聊来源，邀请同事后重新核权，确认前没有模型请求', async (t) => {
   const ui = await hosted(t)
   const [owner, partner] = ui.company().staff

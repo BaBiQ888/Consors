@@ -7,6 +7,8 @@ import { gateway } from '../application/pi'
 import { planCompanyRequest, type CompanyResult, type Completed, type ManagementPorts, type Proposal } from '../application/companyAssistant'
 import { activeStaff } from '../../../../shared/domain/office/journal'
 import { autonomyOf, forget, rememberConsent, rememberFree } from '../../../../shared/application/autonomy'
+import { raiseAllowance } from '../application/directDispatch'
+import { allowanceSteps, ConfirmReasons } from './ConfirmReasons'
 
 type Props = {
   c: Company
@@ -19,8 +21,6 @@ type Props = {
   ports: (signal: AbortSignal) => ManagementPorts
 }
 type Exchange = { goal: string; result: CompanyResult; details: string[] }
-// One click raises the company allowance by this many model calls.
-const raises = [100, 300]
 
 export function CompanyAssistant({ c, ready, connect, budget, manual, hire, showWork, ports }: Props) {
   const [fileName, setFileName] = useState('')
@@ -66,22 +66,15 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
   }
   // An owner's click. Returns whether the service confirmed the new allowance.
   async function raise(calls: number) {
-    const ledger = c.duty?.ledger
-    const cap = ledger?.limits['']
-    if (!ledger || !cap) {
+    const request = c.duty?.ledger && ports(lifetime.current.signal).request
+    if (!request) {
       budget()
       return false
     }
     setRaising(true)
     warn('')
     try {
-      const request = ports(lifetime.current.signal).request
-      if (!request) {
-        budget()
-        return false
-      }
-      const next = Math.min(100000, Math.max(cap.calls, ledger.totals.used + ledger.totals.held) + calls)
-      if (await request({ action: 'limit', target: '', calls: next, usd: cap.usd })) return true
+      if (await raiseAllowance(c, request, calls)) return true
       warn('后台没有确认额度变更，请在详细设置里核对。')
     } catch {
       warn('后台没有确认额度变更，请在详细设置里核对。')
@@ -212,18 +205,8 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
         ))}
         {proposal && <section className="ca-changes" aria-label="需要你确认">
           <b>需要你确认</b>
-          <ul className="ca-reasons">
-            {proposal.reasons.map((r, i) => <li key={i} data-kind={r.kind}>
-              <span>{r.text}</span>
-              {r.kind === 'price' && <button className="link" type="button" onClick={() => markFree(r.route)}>
-                标为免费或本地
-              </button>}
-              {r.kind === 'calls' && r.raisable && raises.map(n => <button key={n} className="link" type="button" disabled={raising}
-                onClick={() => void raiseFor(proposal, n)}>增加 {n} 次</button>)}
-            </li>)}
-          </ul>
-          {proposal.reasons.some(r => r.kind === 'consent') &&
-            <small>确认后记住该服务商，以后不再问。可在「模型与授权」里撤回。</small>}
+          <ConfirmReasons reasons={proposal.reasons} raising={raising} markFree={markFree}
+            raise={n => void raiseFor(proposal, n)} />
           <details>
             <summary>办理明细 · {proposal.changes.length}</summary>
             {proposal.changes.map((s, i) => <p key={i}>{s}</p>)}
@@ -243,7 +226,7 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
               <b>{c.duty?.ledger?.totals.used ? '调用额度已用完' : '先给公司设一个调用额度'}</b>
               <small>额度内的工作会自动办理，用完再问你。</small>
               <div className="line">
-                {raises.map(n => <button key={n} className="secondary" disabled={raising} onClick={() => void raise(n)}>
+                {allowanceSteps.map(n => <button key={n} className="secondary" disabled={raising} onClick={() => void raise(n)}>
                   增加 {n} 次
                 </button>)}
                 <button className="link" disabled={raising} onClick={budget}>详细设置</button>
