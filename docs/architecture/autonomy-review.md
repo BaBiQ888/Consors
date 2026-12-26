@@ -85,6 +85,21 @@
 
 **脚本发言单独计数。** [项目讨论](../../shared/domain/collaboration/project.ts)与会议本地发言调用 [scriptedSpeech](../../shared/domain/office/sessions.ts)。离线直接登记轮次。连接服务时，先随公司变更保存，再由[发言回执](../../frontend/modules/platform/application/speechReceipts.ts)按发言编号补登，最近 128 个编号按员工去重。只重试登记，不发送发言原文，也不触发模型。群聊已有消息时会话轮次可能仍在等待同步。
 
+## 兼容路径与退役条件
+
+[全局规范](../../agent.md#自主执行与平台边界)要求旧版兼容明确标注和隔离，维护时写清差距和兼容路径。下表列出仍在运行的兼容路径，以及满足哪些条件后可以移除。条件是工程前提，不是排期；移除前仍要在版本记录提前说明，并按模块回归。
+
+| 兼容路径 | 当前调用方 | 退役条件 | 需要处理的存量 |
+| --- | --- | --- | --- |
+| 值班票据：私聊 M2、智能处理 M8、目标派工 M7、主管托管 M11、项目成稿与封面 M3、返工 M4、会议发言 M16、周期摘录 | 原工作台各面板经 [DutyClient](../../frontend/modules/platform/application/duty.ts) 与[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交 | 对应入口都改由 M81 自主工作单承接，其中会议发言要先有逐轮发言的自主形态，封面排版要有独立工具；旧面板入口隐藏一个版本无人反馈 | 浏览器存档里的 `duty.pending/ack`、值班库 runs 表中的历史回执和团队检查点只读保留，费用账本不迁移 |
+| 值班团队 M13/M29 | [团队协作面板](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)的旧团队按钮 | M74 分工与 M82 邀请覆盖"主管限两轮复核、依赖排序"这两种用法，旧按钮下线 | team_runs 中未结束的团队先停止或核账，检查点保留只读 |
+| M48 页面内决策循环 | [模型决策面板](../../frontend/modules/employees/views/DecisionsPanel.tsx)与经营分析 | 同等工具（查找、核算、摘录、补料、交付）进入自主工作单的工具目录，面板改为发起自主单；循环状态只在页面内存，无需迁移 | 无持久化状态，每步回执已在值班账本 |
+| 直连网关 `generate` | 自行组装网关的嵌入方、网关安全测试 | 见[网关设计](gateway.md#兼容入口与退役条件) | 无 |
+| 旧传输信封（`CONSORS_RUNTIME_ENTRIES=legacy`） | 降级到旧版服务程序时的回退开关，见 [M80](../M80.md) | 不再支持降级到 0.79 及以前的服务程序 | 无 |
+| 原 Swift Mac 客户端 M62 | Intel Mac 与"不装 Node 的离线版"用户 | Tauri 桌面版提供 x86_64 构建，或明确停止支持 Intel Mac；Tauri 的离线体验与菜单栏提醒覆盖原功能 | 两者存档独立，按 [M112](../M112.md) 的导入流程迁移 |
+| 前端离线执行 | 单文件版 Consors.html | 不退役。它是离线体验的一部分，只运行本地摘录，模型任务直接提示改用本机服务 | 无 |
+| 带里程碑编号的导出别名（`create68`、`charge72`、`decide71`、`open72`、`tools70`、`interact70`、`reply70`、`*69`） | 只剩测试和维护脚本，生产代码不引用 | 测试和脚本改用业务名称后删除；规范允许保留兼容工厂，优先级低 | 无 |
+
 ## 底层抽查
 
 - **工具响应释放。** 初查[工具网关](../../backend/src/modules/tools/registry.ts)时，非法 MCP 会话标识和错误响应类型会在读取正文前抛错，已有响应流缺少清理。若读取器的取消操作迟迟不返回，等待取消完成还会拖住调用。[专项用例](../../tests/tool-stream-cleanup.test.mjs)用受控响应核对这些分支及停止后不重发。

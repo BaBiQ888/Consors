@@ -46,6 +46,8 @@ npm run test:module -- tests/runtime-kernel.test.mjs
 3. [构建器](../../scripts/backend-types.mjs)以同一份 TypeScript 程序严格检查并生成 ESM。esbuild 将相对引用映射为 `.js`，Node 按 `type: module` 加载。`check:backend` 在内存重新生成普通模块，已构建过的一组产物若有缺失、漂移及手写覆盖都会报错。未构建的干净检出可先做静态检查。打包检查要求全部产物齐备，并复核独立生成的七个包。架构图按源码建索引，`impact` 支持传入源码或对应产物。
 4. 新模块须有正常、拒绝与恢复证据。更新模块 plan.md，执行 npm run specs:sync 与 npm run architecture。按全局规范逐个运行受影响的测试文件。构建或打包调整后执行 npm run check:package。源码包携带类型配置、声明和源码，独立后端包只需要运行文件。
 5. 回退时先停服，恢复前一版源码、依赖锁和调用方。在干净目录执行对应版本的安装与构建步骤后重启。本次不改数据库。
+6. 两种数据库的增删改查语句和行映射只写一份，由[数据库层](../../backend/src/infrastructure/storage/database.ts)换占位符。新建表时建表语句也只写一份，按方言传入差异部分，参照[工作正文](../../backend/src/modules/employees/adapters/work-payloads.ts)和[入口索引](../../backend/src/modules/employees/adapters/entry-index.ts)。已发布的旧表保留两份建表语句：PostgreSQL 的版本链迁移不能改写，只能追加新版本。业务含义（例如哪些状态算进行中）不要分别写进两份 SQL，先在领域层定义常量再拼进语句；作为索引表达式时，改动前后要核对生成的文本，SQLite 的 `INDEXED BY` 对不上已建索引会直接报错。
+7. 跨模块共用的标识（工作空间键、路由指纹）放在[运行时标识](../../backend/src/modules/runtime/bindings.ts)，前后端共用的上限和判断放在 shared/contracts，不要在各模块各写一份算法。
 
 ## 模型适配器
 

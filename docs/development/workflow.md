@@ -20,6 +20,8 @@ make check
 make test FILE=tests/unified-sessions.test.mjs PATTERN='实际双端口'
 ```
 
+根目录的 Consors.html 是构建产物，但仍随源码提交：首页的"下载后双击即可离线体验"和 [Mac 构建](../../scripts/build-mac.mjs)都直接读取它。每次改动网页源码都要重新构建并提交新的 Consors.html，构建结果可复现，提交前确认 `git status` 中它与源码改动成对出现。它目前约占仓库历史体积的六成；若改为只在发布包中提供，需要同时修改首页说明与 Mac 构建，并且不重写已有历史。
+
 ## 专项验收
 
 每次只运行与本次改动相关的一项，避免与其他测试同时运行。下表列的是检查方法，已验证的范围和未覆盖项见[验收清单](../acceptance/README.md)。
