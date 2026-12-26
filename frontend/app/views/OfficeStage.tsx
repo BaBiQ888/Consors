@@ -109,6 +109,7 @@ export function OfficeStage({
   const level = floors.level
   const floor = c.m21?.floors[level - 2]
   const stacked = !isBuild && !inPlan
+  const expandedEmployee = employeePanel && !employeeMinimized ? employee : undefined
   const currentFloor = meetingLevel ? 'meeting' : level
   const top = 1 + (c.m21?.floors.length ?? 0)
   const people = stacked ? c.staff.filter(s => staffLevel(c, s.id) === level) : c.staff
@@ -120,7 +121,7 @@ export function OfficeStage({
         data-pin={'e' + e.id}
         data-office-owner={e.id}
         aria-haspopup="dialog"
-        aria-expanded={employeePanel && employee === e.id && !employeeMinimized}
+        aria-expanded={expandedEmployee === e.id}
         aria-keyshortcuts="ArrowDown Space M"
         aria-description="点击聊天，拖给同事准备协作。长按拖动换座，拖至屏幕顶部进入会议室层，或按 M 选择空座。"
         onKeyDown={ev => {
@@ -323,6 +324,7 @@ export function OfficeStage({
             level,
             page,
             employee,
+            expandedEmployee,
             hidden,
             tags,
             inStudio,
@@ -332,6 +334,7 @@ export function OfficeStage({
             zoom,
           ])}
           c={c}
+          expandedEmployee={expandedEmployee}
           canvas={canvas}
           current={current}
           open={open}

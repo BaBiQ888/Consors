@@ -35,7 +35,7 @@ type Props = Pick<
   | 'inspect'
   | 'current'
   | 'sessionFor'
->
+> & { expandedEmployee?: string }
 
 const conversation = [
   ['chat', '聊天', MessageCircle],
@@ -73,7 +73,9 @@ type Anchor = {
 
 // Sample the projected head once. Chasing a walking employee would move the
 // buttons out from under the pointer. Reopening takes a new sample.
-function useHeadAnchor({ canvas, pins, world, managerPanel, interaction: { tapMenu } }: Props) {
+function useHeadAnchor({
+  canvas, pins, world, managerPanel, expandedEmployee, interaction: { tapMenu },
+}: Props) {
   const menu = useRef<HTMLDivElement>(null)
   const managerOpen = !!managerPanel && !managerPanel.minimized
   const [anchor, show] = useState<Anchor>()
@@ -104,6 +106,7 @@ function useHeadAnchor({ canvas, pins, world, managerPanel, interaction: { tapMe
     function open(id: string, via: Anchor['via'], x: number, y: number) {
       stay()
       if (managerOpen && id === companyManager.id) return close()
+      if (via === 'hover' && id === expandedEmployee) return close()
       if (active?.id === id && via === 'hover') return
       opener = Array.from(badges!.querySelectorAll<HTMLElement>(badgeSelector)).find(
         (el) => badgeId(el) === id,
@@ -221,7 +224,7 @@ function useHeadAnchor({ canvas, pins, world, managerPanel, interaction: { tapMe
       window.removeEventListener('blur', reset)
       window.removeEventListener('resize', reset)
     }
-  }, [canvas, pins, world, tapMenu, managerOpen])
+  }, [canvas, pins, world, tapMenu, managerOpen, expandedEmployee])
   return { anchor, menu }
 }
 
@@ -231,6 +234,7 @@ export function HeadActions(props: Props) {
   const [expanded, expand] = useState<Anchor>()
   const more = !!anchor && expanded === anchor
   const manager = anchor?.id === companyManager.id
+  const replacesEmployee = !!anchor && anchor.id === props.expandedEmployee
   const person = manager ? companyManager : anchor && c.staff.find((s) => s.id === anchor.id)
   const cue = !manager && person ? deskSignal(c, person.id) : undefined
   useLayoutEffect(() => {
@@ -240,14 +244,24 @@ export function HeadActions(props: Props) {
     const w = box.offsetWidth
     const h = box.offsetHeight
     const left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8))
-    const above = top > h + 16 || top >= innerHeight - bottom
+    // Sample the panels only when opening or changing the menu. Keep its
+    // buttons stationary while the pointer travels from the badge.
+    const selector = replacesEmployee ? '.manager-panel' : '.head-panel'
+    const panels = Array.from(box.parentElement?.querySelectorAll(selector) ?? [])
+      .map(panel => panel.getBoundingClientRect())
+    function fits(y: number) {
+      return y >= 8 && y + h <= innerHeight - 8 && !panels.some(panel =>
+        left < panel.right && left + w > panel.left && y < panel.bottom && y + h > panel.top,
+      )
+    }
+    const above = fits(top - h - 8) || (!fits(bottom + 8) && top >= innerHeight - bottom)
     const y = above ? top - h - 8 : bottom + 8
     box.style.left = left + 'px'
     box.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px'
     box.style.setProperty('--tip', Math.max(20, Math.min(x - left, w - 20)) + 'px')
     box.dataset.side = above ? 'above' : 'below'
     if (anchor.via === 'keyboard') box.querySelector<HTMLElement>('[data-action]:enabled')?.focus()
-  }, [anchor, menu, more, cue?.label])
+  }, [anchor, menu, more, cue?.label, replacesEmployee])
   if (!anchor || !person) return null
   const id = person.id
   const available = manager || interaction.active(id)
@@ -259,6 +273,7 @@ export function HeadActions(props: Props) {
       role="dialog"
       aria-label={person.name + '的操作'}
       data-owner={id}
+      data-replaces-employee={replacesEmployee || undefined}
       className="head-actions"
       onPointerEnter={anchor.stay}
       onPointerLeave={anchor.leave}

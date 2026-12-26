@@ -12,6 +12,11 @@
     0 12px 32px #193f322b,
     0 2px 6px #193f3214;
 }
+/* Explicit keyboard or touch shortcuts temporarily replace the same person's
+   panel. Keep it mounted so closing the menu preserves the draft and scroll. */
+.head-actions[data-replaces-employee] ~ .employee-panel {
+  visibility: hidden;
+}
 .head-actions::before {
   content: '';
   width: 12px;
