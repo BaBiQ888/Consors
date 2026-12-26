@@ -1,9 +1,13 @@
 import {
   type Connector, type Definition, type Spec, authorize, connectorItem, fillSkill, inspectRevision,
-  install, localCatalog, parseSkill, plainPage, recordTool, runLocalTool, setGrant, uninstall,
+  install, localCatalog, parseSkill, recordTool, runLocalTool, setGrant, uninstall,
 } from '../../../../../shared/domain/tools/skills'
 import { sandboxConnector } from '../../../../../shared/contracts/sandbox'
 import { callTools } from '../../../platform/application/workspace'
+import {
+  connectorInput, connectorRequest, deliveryPath, prepareConnector, runConnector, skillPrompt, writesDelivery,
+  type ToolDelivery,
+} from '../../../tools/application/toolRun'
 import { byName } from '../companyTools'
 import { currentModel, gateway } from '../pi'
 import { action, change, type BusinessContext, type BusinessModule } from './contracts'
@@ -54,7 +58,7 @@ function fresh(ctx: BusinessContext, target: Connector) {
   return old.definitions
 }
 
-type Delivery = { name: string; group: string; duplicate: boolean; sha256: string }
+type Delivery = ToolDelivery
 type Result = { company: string; owner: string; at: number; item: Definition; text: string; file?: Delivery }
 const results = new WeakMap<object, Result>()
 function recent(ctx: BusinessContext, a: Fields) {
@@ -66,11 +70,6 @@ function recent(ctx: BusinessContext, a: Fields) {
     JSON.stringify(authorize(ctx.c, owner, item.id)) !== JSON.stringify(row.item))
     throw Error('没有该员工和技能在本次对话十分钟内可用的结果。')
   return row
-}
-function delivery(file?: Delivery) {
-  if (!file || !/^[a-f0-9]{24}$/.test(file.group) || !/^[a-f0-9]{32}\.(ics|md)$/.test(file.name) ||
-    !/^[a-f0-9]{64}$/.test(file.sha256) || typeof file.duplicate !== 'boolean') throw Error('未能核对交付文件。')
-  return file
 }
 
 async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
@@ -90,8 +89,8 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
     const prepared = fillSkill(item.body, text)
     if (a.model) {
       const route = gateway(staff, 'draft_markdown')
-      const prompt = item.body.replace('{{input}}', '所附资料')
-      if (!route || prompt.length > 1200) throw Error('请核对员工写稿权限、模型和指令长度。')
+      if (!route) throw Error('请核对员工写稿权限和模型。')
+      const prompt = skillPrompt(item)
       target = route.destination
       review.push('一次计费调用 · ' + route.model + ' · ' + target, staff.role, route.system || '默认系统指令', prompt, text)
       invoke = signal => {
@@ -103,26 +102,20 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
       invoke = async () => prepared
     }
   } else {
-    let input: unknown
-    try { input = item.type === 'web' ? {} : JSON.parse(text) }
-    catch { throw Error('请填写 JSON 对象作为工具参数。') }
-    if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('请输入 JSON 对象参数。')
-    const request = { id: item.connector, key: item.key, owner: staff.id, company: ctx.c.id,
-      tool: item.tool, input, ...(item.type === 'mcp' ? { schema: item.schema } : {}) }
-    const meta = await callTools({ action: 'prepare', ...request }, AbortSignal.any([ctx.signal, AbortSignal.timeout(10000)]))
-    if (!meta?.nonce || !meta.origin || meta.type !== item.type) throw Error('未能核对该连接。')
-    if (archive && meta.adapter !== 'archive') throw Error('请选择已授权的本机归档工具。')
-    target = meta.origin
-    if (meta.adapter === 'calendar' || meta.adapter === 'archive') review.push('将写入本机交付目录，同内容只保留一份。')
-    review.push(target + ' · ' + meta.label + ' · ' + item.tool, item.type === 'web' ? 'GET 网页，不附带资料' : JSON.stringify(input))
+    const input = connectorInput(item, text)
+    const request = connectorRequest(item, staff.id, ctx.c.id, input)
+    const prepared = await prepareConnector(item, request, AbortSignal.any([ctx.signal, AbortSignal.timeout(10000)]))
+    if (archive && prepared.adapter !== 'archive') throw Error('请选择已授权的本机归档工具。')
+    target = prepared.origin
+    if (writesDelivery(prepared.adapter)) review.push('将写入本机交付目录，同内容只保留一份。')
+    review.push(target + ' · ' + prepared.label + ' · ' + item.tool, item.type === 'web' ? 'GET 网页，不附带资料' : JSON.stringify(input))
     invoke = async signal => {
-      const response = await callTools({ action: 'run', ...request, nonce: meta.nonce }, AbortSignal.any([signal, AbortSignal.timeout(25000)]))
-      if (typeof response?.text !== 'string') throw Error('工具回执不完整。')
-      if (meta.adapter === 'calendar' || meta.adapter === 'archive') {
-        file = delivery(response.file)
-        target = '.consors/tool-deliveries/' + file.group + '/' + file.name
+      const response = await runConnector(request, prepared, AbortSignal.any([signal, AbortSignal.timeout(25000)]))
+      if (response.file) {
+        file = response.file
+        target = deliveryPath(file)
       }
-      return response.html ? plainPage(response.text, document) : response.text
+      return response.text
     }
   }
 

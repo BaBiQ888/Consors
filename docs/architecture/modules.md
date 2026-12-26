@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 749 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 750 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 66
 
@@ -79,7 +79,7 @@
 | [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 57 / 4 | [M44](../../specs/044-m44/plan.md)、[M110](../../specs/110-m110/plan.md) |
 | [frontend/app/workbench/useWorkbench.ts](../../frontend/app/workbench/useWorkbench.ts) | 7 / 2 | — |
 
-## 前端 · 业务模块 · 315
+## 前端 · 业务模块 · 316
 
 办公室、员工、协作、项目、平台、知识、工具、组织和质量。
 
@@ -130,7 +130,7 @@
 | [frontend/modules/employees/application/business/resourceMemory.ts](../../frontend/modules/employees/application/business/resourceMemory.ts) | 5 / 1 | — |
 | [frontend/modules/employees/application/business/resourcePlugins.ts](../../frontend/modules/employees/application/business/resourcePlugins.ts) | 4 / 2 | — |
 | [frontend/modules/employees/application/business/resourceResearch.ts](../../frontend/modules/employees/application/business/resourceResearch.ts) | 7 / 1 | — |
-| [frontend/modules/employees/application/business/resourceSkills.ts](../../frontend/modules/employees/application/business/resourceSkills.ts) | 8 / 1 | — |
+| [frontend/modules/employees/application/business/resourceSkills.ts](../../frontend/modules/employees/application/business/resourceSkills.ts) | 9 / 1 | — |
 | [frontend/modules/employees/application/business/resourceSupport.ts](../../frontend/modules/employees/application/business/resourceSupport.ts) | 4 / 20 | — |
 | [frontend/modules/employees/application/business/resources.ts](../../frontend/modules/employees/application/business/resources.ts) | 7 / 1 | [M110](../../specs/110-m110/plan.md) |
 | [frontend/modules/employees/application/business/runtime.ts](../../frontend/modules/employees/application/business/runtime.ts) | 10 / 1 | [M110](../../specs/110-m110/plan.md) |
@@ -330,7 +330,7 @@
 | [frontend/modules/platform/application/storage.ts](../../frontend/modules/platform/application/storage.ts) | 3 / 5 | [M1](../../specs/001-m01/plan.md)、[M28](../../specs/028-m28/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [frontend/modules/platform/application/sync.ts](../../frontend/modules/platform/application/sync.ts) | 4 / 3 | [M31](../../specs/031-m31/plan.md) |
 | [frontend/modules/platform/application/workers.ts](../../frontend/modules/platform/application/workers.ts) | 2 / 2 | — |
-| [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 12 / 115 | [M68](../../specs/068-m68/plan.md)、[M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
+| [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 12 / 116 | [M68](../../specs/068-m68/plan.md)、[M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
 | [frontend/modules/platform/views/Briefing.tsx](../../frontend/modules/platform/views/Briefing.tsx) | 6 / 5 | [M5](../../specs/005-m05/plan.md) |
 | [frontend/modules/platform/views/CloudPanel.tsx](../../frontend/modules/platform/views/CloudPanel.tsx) | 8 / 1 | [M22](../../specs/022-m22/plan.md)、[M31](../../specs/031-m31/plan.md)、[M99](../../specs/099-m99/plan.md) |
 | [frontend/modules/platform/views/CloudRun.tsx](../../frontend/modules/platform/views/CloudRun.tsx) | 1 / 1 | [M22](../../specs/022-m22/plan.md) |
@@ -390,6 +390,7 @@
 | [frontend/modules/tools/application/runtime.ts](../../frontend/modules/tools/application/runtime.ts) | 2 / 6 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/modules/tools/application/sandbox.ts](../../frontend/modules/tools/application/sandbox.ts) | 3 / 2 | [M39](../../specs/039-m39/plan.md) |
 | [frontend/modules/tools/application/software.ts](../../frontend/modules/tools/application/software.ts) | 1 / 1 | — |
+| [frontend/modules/tools/application/toolRun.ts](../../frontend/modules/tools/application/toolRun.ts) | 2 / 2 | [M14](../../specs/014-m14/plan.md) |
 | [frontend/modules/tools/views/BrowserPanel.tsx](../../frontend/modules/tools/views/BrowserPanel.tsx) | 5 / 1 | [M45](../../specs/045-m45/plan.md) |
 | [frontend/modules/tools/views/DynamicBrowserPanel.tsx](../../frontend/modules/tools/views/DynamicBrowserPanel.tsx) | 5 / 1 | [M49](../../specs/049-m49/plan.md) |
 | [frontend/modules/tools/views/DynamicBrowserWindow.tsx](../../frontend/modules/tools/views/DynamicBrowserWindow.tsx) | 4 / 1 | [M49](../../specs/049-m49/plan.md) |
@@ -398,7 +399,7 @@
 | [frontend/modules/tools/views/Recipes.tsx](../../frontend/modules/tools/views/Recipes.tsx) | 6 / 1 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/modules/tools/views/RuntimePanel.tsx](../../frontend/modules/tools/views/RuntimePanel.tsx) | 5 / 1 | [M44](../../specs/044-m44/plan.md) |
 | [frontend/modules/tools/views/SandboxPanel.tsx](../../frontend/modules/tools/views/SandboxPanel.tsx) | 6 / 1 | [M39](../../specs/039-m39/plan.md) |
-| [frontend/modules/tools/views/SkillsPanel.tsx](../../frontend/modules/tools/views/SkillsPanel.tsx) | 3 / 1 | [M14](../../specs/014-m14/plan.md)、[M32](../../specs/032-m32/plan.md)、[M83](../../specs/083-m83/plan.md) |
+| [frontend/modules/tools/views/SkillsPanel.tsx](../../frontend/modules/tools/views/SkillsPanel.tsx) | 4 / 1 | [M14](../../specs/014-m14/plan.md)、[M32](../../specs/032-m32/plan.md)、[M83](../../specs/083-m83/plan.md) |
 | [frontend/modules/tools/views/Workflow.tsx](../../frontend/modules/tools/views/Workflow.tsx) | 2 / 1 | [M48](../../specs/048-m48/plan.md) |
 
 ## 前端 · 传输 · 9
@@ -848,7 +849,7 @@
 | [shared/domain/quality/modelCheck.ts](../../shared/domain/quality/modelCheck.ts) | 5 / 3 | [M30](../../specs/030-m30/plan.md) |
 | [shared/domain/tools/recipe.ts](../../shared/domain/tools/recipe.ts) | 1 / 4 | [M44](../../specs/044-m44/plan.md) |
 | [shared/domain/tools/runtime.ts](../../shared/domain/tools/runtime.ts) | 1 / 2 | [M44](../../specs/044-m44/plan.md) |
-| [shared/domain/tools/skills.ts](../../shared/domain/tools/skills.ts) | 4 / 14 | [M14](../../specs/014-m14/plan.md)、[M24](../../specs/024-m24/plan.md)、[M69](../../specs/069-m69/plan.md)、[M83](../../specs/083-m83/plan.md)、[M103](../../specs/103-m103/plan.md) |
+| [shared/domain/tools/skills.ts](../../shared/domain/tools/skills.ts) | 4 / 15 | [M14](../../specs/014-m14/plan.md)、[M24](../../specs/024-m24/plan.md)、[M69](../../specs/069-m69/plan.md)、[M83](../../specs/083-m83/plan.md)、[M103](../../specs/103-m103/plan.md) |
 
 ## 共享 · 执行 · 4
 

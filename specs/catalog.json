@@ -557,7 +557,8 @@
         "frontend/modules/tools/views/SkillsPanel.tsx",
         "backend/src/modules/tools/local-adapters.ts",
         "shared/domain/tools/skills.ts",
-        "backend/src/modules/tools/registry.ts"
+        "backend/src/modules/tools/registry.ts",
+        "frontend/modules/tools/application/toolRun.ts"
       ],
       "tests": [
         "tests/m14.test.mjs",

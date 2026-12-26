@@ -17,14 +17,12 @@ import { gateway } from '../../employees/application/pi'
 import {
   authorize,
   adapterHelp,
-  type LocalAdapter,
   connectorItem,
   fillSkill,
   inspectRevision,
   install,
   localCatalog,
   parseSkill,
-  plainPage,
   recordTool,
   revisionChanges,
   runLocalTool,
@@ -36,6 +34,17 @@ import {
   type Definition,
   type Spec,
 } from '../../../../shared/domain/tools/skills'
+import {
+  connectorInput,
+  connectorRequest,
+  deliveryPath,
+  prepareConnector,
+  runConnector,
+  skillPrompt,
+  type ConnectorRequest,
+  type PreparedConnector,
+  type ToolDelivery,
+} from '../application/toolRun'
 
 const tags = { local: '内置', web: '网页', app: '应用', mcp: 'MCP', skill: '指令' }
 const icons: Record<string, typeof Wrench> = {
@@ -48,25 +57,14 @@ const icons: Record<string, typeof Wrench> = {
   mcp: Blocks,
   skill: FileText,
 }
-type Request = {
-  id: string
-  key: string
-  owner: string
-  company: string
-  tool: string
-  input: object
-  schema?: string
-}
 type Draft = { id: string; owner: string; input: string }
-type LocalFile = { name: string; group: string; duplicate: boolean; sha256: string }
-const deliveryPath = (file: LocalFile) => '.consors/tool-deliveries/' + file.group + '/' + file.name
+type LocalFile = ToolDelivery
 type Review = {
   target: string
   summary: string
   body: string
-  request?: Request
-  nonce?: string
-  adapter?: LocalAdapter
+  request?: ConnectorRequest
+  prepared?: PreparedConnector
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : '操作未完成')
 
@@ -600,8 +598,7 @@ function Workbench({
       } else if (item.type === 'skill') {
         const prepared = fillSkill(item.body, text)
         if (useModel && info && model) {
-          if (item.body.length > 1200)
-            throw Error('模型指令上限 1,200 字，请缩短指令或改为本地组装')
+          const prompt = skillPrompt(item)
           if (!review) {
             setReview({
               target: info.destination.slice(0, 300),
@@ -612,43 +609,28 @@ function Workbench({
                 '\n系统提示词\n' +
                 (info.system || '默认') +
                 '\n指令\n' +
-                item.body.replace('{{input}}', '所附资料') +
+                prompt +
                 '\n资料\n' +
                 text,
             })
             return
           }
           started = true
-          output = await model(owner, item.body.replace('{{input}}', '所附资料'), text, signal)
+          output = await model(owner, prompt, text, signal)
         } else {
           started = true
           output = prepared
         }
       } else {
-        if (!review) {
-          let input
-          try {
-            input = item.type === 'web' ? {} : JSON.parse(text)
-          } catch {
-            throw Error('请使用 JSON 对象，例如 {"topic":"项目复盘"}')
-          }
-          const request = {
-            id: item.connector,
-            key: item.key,
-            owner,
-            company: c.id,
-            tool: item.tool,
-            input,
-            ...(item.type === 'mcp' ? { schema: item.schema } : {}),
-          }
-          const meta = await callTools({ action: 'prepare', ...request }, signal)
-          if (meta.type !== item.type) throw Error('配置已变更，请重新安装')
+        if (!review?.request || !review.prepared) {
+          const input = connectorInput(item, text)
+          const request = connectorRequest(item, owner, c.id, input)
+          const prepared = await prepareConnector(item, request, signal)
           setReview({
             request,
-            nonce: meta.nonce,
-            adapter: meta.adapter,
-            target: meta.origin,
-            summary: employee.name + ' · ' + meta.label + (item.tool ? ' / ' + item.tool : ''),
+            prepared,
+            target: prepared.origin,
+            summary: employee.name + ' · ' + prepared.label + (item.tool ? ' / ' + item.tool : ''),
             body:
               item.type === 'web'
                 ? 'GET 读取网页，不附加工作资料。'
@@ -657,12 +639,9 @@ function Workbench({
           return
         }
         started = true
-        const response = await callTools(
-          { action: 'run', ...review.request, nonce: review.nonce },
-          signal,
-        )
-        output = response.html ? plainPage(response.text, document) : response.text
-        if (review.adapter === 'calendar' || review.adapter === 'archive') localFile = response.file
+        const response = await runConnector(review.request, review.prepared, signal)
+        output = response.text
+        localFile = response.file
       }
       signal.throwIfAborted()
       if (localFile) {
@@ -766,8 +745,8 @@ function Workbench({
           <small>{review.target}</small>
           <pre>{review.body}</pre>
           <small>
-            {review.adapter
-              ? adapterHelp[review.adapter]
+            {review.prepared?.adapter
+              ? adapterHelp[review.prepared.adapter]
               : '第三方操作可能收费或立即生效。外部工具费用由服务商结算。'}
           </small>
         </div>
