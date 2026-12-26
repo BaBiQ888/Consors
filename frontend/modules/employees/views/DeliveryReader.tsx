@@ -1,10 +1,38 @@
 import { desktopClient } from '../../../infrastructure/transport/desktop'
 import { compareLines } from '../../../../shared/domain/projects/diff'
 import { versionsOf, type FileEdit } from '../../../../shared/domain/projects/fileVersions'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { Check, Download, FileText } from 'lucide-react'
 import type { Task } from '../../../../shared/domain/office/model'
 import { fileName } from '../../../../shared/domain/platform/work'
+import { Article } from '../../projects/views/Article'
+
+const Preview = memo(Article)
+
+export function DeliveryBody({ body, edit, inline }: {
+  body: string
+  edit?: (text: string) => void
+  inline?: boolean
+}) {
+  const [raw, showRaw] = useState(!!edit)
+  return (
+    <div className="delivery-body">
+      <button type="button" className="link" onClick={() => showRaw(!raw)}>
+        {raw ? '预览正文' : edit ? '编辑原文' : '查看原文'}
+      </button>
+      {!raw ? <Preview body={body} /> : inline ? <pre>{body}</pre> : (
+        <textarea
+          value={body}
+          aria-label="Markdown 正文"
+          readOnly={!edit}
+          maxLength={80000}
+          onChange={(ev) => edit?.(ev.target.value)}
+          spellCheck={false}
+        />
+      )}
+    </div>
+  )
+}
 
 export function download(t: Pick<Task, 'title' | 'work'>, body = t.work?.body) {
   if (!body) return
@@ -105,14 +133,7 @@ export function Reader({ task, save, owner, project }: {
         <input aria-label="文件修改说明" maxLength={240} value={note} onChange={(e) => comment(e.target.value)} />
       </label>}
       {dirty && <button className="link" onClick={() => { setBody(row.body); comment('') }}>放弃本次编辑</button>}
-      <textarea
-        value={body}
-        aria-label="Markdown 正文"
-        readOnly={!editable}
-        maxLength={80000}
-        onChange={(ev) => setBody(ev.target.value)}
-        spellCheck={false}
-      />
+      <DeliveryBody key={String(editable)} body={body} edit={editable ? setBody : undefined} />
       <div className="pair">
         <button className="secondary" disabled={!body.trim()} onClick={() => download(task, body)}>
           <Download />

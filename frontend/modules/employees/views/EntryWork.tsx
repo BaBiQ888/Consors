@@ -6,6 +6,7 @@ import { invalidateWork, listenForWork } from '../hooks/useWorkStatus'
 import { EntryConsent } from './EntryConsent'
 import { EntryActions } from './EntryActions'
 import { EntryFeedback } from './EntryFeedback'
+import { DeliveryBody } from './DeliveryReader'
 import { phaseLabels, workLabel } from '../hooks/harnessClient'
 import { wakeElapsed } from './WakeControl'
 import {
@@ -318,7 +319,9 @@ function EntryBody(props: Props & { scope: string }) {
                 <EntryActions key={JSON.stringify([id, attention, item.updated, deliveryVersion])}
                   {...{ c, item, members, refresh, notify }} />
               )}
-              {item.result && <div className="entry-result">{item.result}</div>}
+              {item.result && (props.office && origin.kind === 'team' && deliveryVersion
+                ? <DeliveryBody body={item.result} inline />
+                : <div className="entry-result">{item.result}</div>)}
               {item.truncated && phase === 'done' && <small>请到员工后台核对完整交稿。</small>}
               {!item.origin.version && <small>原转派单，请在员工后台处理。</small>}
               {deliveryVersion && !review && (

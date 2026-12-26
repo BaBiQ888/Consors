@@ -210,6 +210,23 @@ summary {
 .room-wrapper {
   padding-bottom: var(--inner);
 }
+.goal-project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.goal-project .entry-body article summary span,
+.goal-project .entry-result,
+.goal-project .delivery-body .article-preview {
+  max-height: none;
+  overflow: visible;
+}
+.goal-project .entry-body article details[open] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.goal-project .entry-tools > .ws-stack {
+  min-width: 0;
+}
 .meeting-room {
   display: flex;
   flex-direction: column;
@@ -383,8 +400,15 @@ summary {
   .app:has(.room-wrapper) {
     --panel: clamp(343px, 27vw, 415px);
   }
+  .app:has(.goal-project) {
+    --panel: min(44vw, 680px, 100vw - 520px);
+    --side: calc(var(--panel) + var(--pad) * 1.8);
+  }
 }
 @media (min-width: 801px) and (max-width: 923px) {
+  .app:has(.goal-project) {
+    --panel: min(46vw, 100vw - 420px);
+  }
   nav button {
     width: 60px;
   }

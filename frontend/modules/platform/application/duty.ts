@@ -17,6 +17,13 @@ export { hasLocalService as hosted } from '../../../infrastructure/transport/htt
 type Ledger = NonNullable<Duty['ledger']>
 type Batch = Parameters<typeof reconcile>[1]
 
+// An actual charge, including zero, settles only the cost of this call.
+export function uncertainCallCost(receipt: Receipt) {
+  if (receipt.status !== 'uncertain' || receipt.called == null) return
+  const checked = receipt.actual != null
+  return { checked, label: checked ? '费用已核对，执行结果未知' : '费用待核对' }
+}
+
 // Only this company receives the delivery. Its old ledger is read-only until
 // reconcile replaces it, so neither it nor any sibling company needs copying.
 function draftCompany(source: Save, company: string) {

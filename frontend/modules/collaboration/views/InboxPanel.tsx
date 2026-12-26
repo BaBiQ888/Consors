@@ -13,7 +13,7 @@ import {
 import { stamp } from '../../../../shared/domain/employees/operations'
 import { cloudToken, currentSession } from '../../platform/application/cloud'
 import { select, type Entry, type Filter } from '../application/inbox'
-import { mark, refresh, useInbox } from './InboxBell'
+import { AttentionSync, mark, refresh, useInbox } from './InboxBell'
 import type { ModuleProps } from '../../platform/application/workspace'
 
 const pageSize = 50
@@ -37,7 +37,7 @@ const icons = { action: Clock3, warning: CircleAlert, info: MailOpen }
 
 export default function M42Panel(props: ModuleProps) {
   const { c, notify, navigate } = props
-  const { items, attention, account, loading, issue, supported, enabled, toggle, temporary } = useInbox(c)
+  const { items, attention, attentionNotice, account, loading, issue, supported, enabled, toggle, temporary } = useInbox(c)
   const [filter, setFilter] = useState<Filter>('all')
   const [origin, setOrigin] = useState<'all' | 'company' | 'account'>('all')
   const [limit, setLimit] = useState(pageSize)
@@ -86,7 +86,7 @@ export default function M42Panel(props: ModuleProps) {
         <div className="ws-row">
           <h3 aria-live="polite">
             <Inbox size={20} />
-            {unread ? unread + ' 条未读' : '暂无未读消息'}
+            {unread ? unread + ' 条未读' : attentionNotice ? '消息中心' : '暂无未读消息'}
           </h3>
           {account && (
             <button className="ws-btn" onClick={() => void refresh()} disabled={loading}>
@@ -130,9 +130,7 @@ export default function M42Panel(props: ModuleProps) {
               : '本浏览器暂不支持系统提醒。'}
           </p>
           {issue && <p role="alert">{issue}</p>}
-          {attention?.error && (
-            <p role="alert">{attention.error}<button className="link" onClick={attention.refresh}>重新同步</button></p>
-          )}
+          <AttentionSync />
           {attention?.page?.nextCursor && (
             <button className="link" onClick={() => navigate?.(76)}>还有更多待办，查看全部工作状态</button>
           )}
@@ -177,9 +175,11 @@ export default function M42Panel(props: ModuleProps) {
                 : '离线版不提供账号消息'
               : loading && origin !== 'company'
                 ? '正在读取账号消息…'
-                : !items.length
-                  ? '暂无消息'
-                  : '没有符合筛选条件的消息'}
+                : origin !== 'account' && attentionNotice
+                  ? attentionNotice
+                  : !items.length
+                    ? '暂无消息'
+                    : '没有符合筛选条件的消息'}
           </strong>
           {origin !== 'account' && (
             <p className="ws-muted">员工提交成果、需要补资料或等待额度时，会在这里提示。</p>

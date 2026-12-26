@@ -3,7 +3,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { briefPage, historyPage, type HistoryPage } from '../application/briefing'
 import { ArrowUpRight, ChevronRight, NotebookTabs, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
-import { phases, kinds, remaining, type Command, type Receipt } from '../application/duty'
+import {
+  phases,
+  kinds,
+  remaining,
+  uncertainCallCost,
+  type Command,
+  type Receipt,
+} from '../application/duty'
 import { stages, cases } from '../../../../shared/domain/collaboration/project'
 import { gateway } from '../../employees/application/pi'
 
@@ -430,6 +437,7 @@ export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst, bud
       )}
       {jobs.map((r) => {
         const onlyDesigner = !!person && r.designer === person && r.owner !== person
+        const billing = costs && !onlyDesigner ? uncertainCallCost(r) : undefined
         const showBill =
           costs &&
           r.called &&
@@ -452,7 +460,9 @@ export function DutyPanel({ c, error, now, command, jump, mark, budgetFirst, bud
                     ? '等 ' + r.team.length + ' 人'
                     : ''}
               </b>
-              <small className={'duty-phase ' + r.status}>{r.status === 'done' ? '调用完成' : phases[r.status]}</small>
+              <small className={'duty-phase ' + r.status}>
+                {r.status === 'done' ? '调用完成' : billing?.label ?? phases[r.status]}
+              </small>
             </div>
             {targets.some((t) => t.id === r.target) ? (
               <button className="link" onClick={() => jump(r.target)}>

@@ -81,6 +81,52 @@ export type EventHooks = {
   zoom: (n: number) => void
   room?: (room: Room, area: string) => void
 }
+
+type Nameplate = { el: HTMLElement; x: number; y: number }
+
+// Keep the lower row close to its owners. Try a small sideways shift before
+// stacking labels, with space for the pointer below each pill.
+function placeNameplates(pins: Nameplate[], w: number, h: number) {
+  const sized = pins.map((p) => ({ ...p, width: p.el.offsetWidth, height: p.el.offsetHeight }))
+  const placed: { left: number; right: number; top: number; bottom: number }[] = []
+  for (const { el, x, y, width, height } of sized.sort((a, b) => b.y - a.y)) {
+    let cx = x, bottom = y + 13 // .pin translates its bottom 13px below the anchor
+    if (width && height && x >= 0 && x <= w && y >= 0 && y <= h) {
+      const half = width / 2
+      cx = T.MathUtils.clamp(x, half, w - half)
+      bottom = Math.max(height, bottom)
+      const overlaps = (center: number, edge: number) => placed.find((p) =>
+        center + half + 4 > p.left && center - half - 4 < p.right &&
+        edge + 6 > p.top && edge - height - 6 < p.bottom,
+      )
+      let hit = overlaps(cx, bottom)
+      while (hit) {
+        const sides = [Math.floor(hit.left - half - 4), Math.ceil(hit.right + half + 4)]
+        const side = sides.find((v) =>
+          Math.abs(v - x) <= half - 6 && v >= half && v <= w - half && !overlaps(v, bottom),
+        )
+        if (side !== undefined) {
+          cx = side
+          break
+        }
+        if (hit.top < height + 6) {
+          // Near the top edge, try the next free row below the cluster.
+          let below = y + 13
+          while ((hit = overlaps(cx, below))) below = Math.ceil(hit.bottom + height + 6)
+          if (below <= h + 13) bottom = below
+          break
+        }
+        bottom = Math.floor(hit.top - 6)
+        hit = overlaps(cx, bottom)
+      }
+      placed.push({ left: cx - half, right: cx + half, top: bottom - height, bottom })
+    }
+    el.style.left = cx + 'px'
+    el.style.top = bottom - 13 + 'px'
+    el.style.setProperty('--tip-offset', x - cx + 'px')
+  }
+}
+
 function setPeriod(
   scene: T.Scene,
   period: Period,
@@ -827,14 +873,18 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       }
     }
   }
-  function label(key: string, position: T.Vector3, yd: number) {
-    const el = overlay.querySelector<HTMLElement>('[data-pin="' + key + '"]')
-    if (!el) return
+  function project(position: T.Vector3, yd: number) {
     const xy = position.clone()
     xy.y += yd
     xy.project(camera)
-    el.style.left = ((xy.x + 1) * w) / 2 + 'px'
-    el.style.top = ((1 - xy.y) * h) / 2 + 'px'
+    return { x: ((xy.x + 1) * w) / 2, y: ((1 - xy.y) * h) / 2 }
+  }
+  function label(key: string, position: T.Vector3, yd: number) {
+    const el = overlay.querySelector<HTMLElement>('[data-pin="' + key + '"]')
+    if (!el) return
+    const { x, y } = project(position, yd)
+    el.style.left = x + 'px'
+    el.style.top = y + 'px'
   }
   function tick(time: number) {
     raf = requestAnimationFrame(tick)
@@ -894,6 +944,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       managerSimple?.pose(still ? 0 : elapsed, false, station.seated, false)
       label('manager', manager.position, managerHeight())
     } else entities.delete(manager)
+    const pins: Nameplate[] = []
     for (const [id, a] of actors) {
       const inRoom = a.meetingSeat >= 0
       if (a.figure) {
@@ -909,10 +960,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         }
       }
       const height = employeeHeight(a.figure)
-      if (!inRoom || a.path.length) label('e' + id, a.root.position, height)
       const pin = overlay.querySelector<HTMLElement>('[data-pin="e' + id + '"]')
-      if (pin) pin.hidden = inRoom && !a.path.length
+      if (pin) {
+        pin.hidden = inRoom && !a.path.length
+        if (!pin.hidden) pins.push({ el: pin, ...project(a.root.position, height) })
+      }
     }
+    placeNameplates(pins, w, h)
     const bubble = overlay.querySelector<HTMLElement>('[data-pin="smalltalk"]')
     if (bubble) {
       const trip = [...actors.values()].find((a) => a.trip?.kind === 'brief')?.trip

@@ -22,7 +22,7 @@ async function until(ui, condition) {
   assert.fail(ui.d.querySelector('[data-entry-kind]')?.textContent.slice(-450) || '入口未显示')
 }
 
-async function office(t) {
+async function office(t, delivery = citation) {
   const initial = firstSave()
   const identity = { company: initial.active, client: 'c'.repeat(48) }
   const settings = config({ CONSORS_MODEL: 'entry-fixture' })
@@ -51,7 +51,7 @@ async function office(t) {
       seen.push(input)
       if (!input.history.length) return call('read_source')
       if (input.history.some((e) => e.text?.includes('周五开放')))
-        return call('finish', { text: citation })
+        return call('finish', { text: delivery })
       return call('help', { text: '请提供确认后的开放时间。' })
     },
   })
@@ -294,7 +294,8 @@ test('M81 · 议题已变更或已拍板时拒绝写回，CEO 意见仍有限额
 })
 
 test('M3 · 默认目标项目只保存目标，明确授权后从原项目验收和找回文件', async (t) => {
-  const ui = await office(t)
+  const body = '## 开放安排\n\n日期 | 场次\n:--- | ---:\n周五 | 上午\\|下午\n\n' + citation
+  const ui = await office(t, body)
   await ui.click('会议', 'nav button')
   ui.d.querySelector('.project-entry').click()
   await wait()
@@ -317,6 +318,7 @@ test('M3 · 默认目标项目只保存目标，明确授权后从原项目验�
   const command = await submit(ui, 'team', title + '\n' + goal, owner)
   assert.equal(command.origin.id, record.id)
   assert.deepEqual(ui.company().goalProjects[0].files, [])
+  assert.equal(ui.d.querySelector('[data-entry-order] td')?.textContent, '周五')
   await ui.click('另存到文件中心')
   await until(ui, () => ui.company().goalProjects[0].files.length === 1)
   assert.deepEqual(ui.company().goalProjects[0].files, [command.id])
@@ -327,6 +329,14 @@ test('M3 · 默认目标项目只保存目标，明确授权后从原项目验�
   await ui.click('打开项目' + title)
   assert.ok(ui.d.querySelector('aside').textContent.includes(copy.tasks[0].title))
   await until(ui, () => ui.d.querySelector('[data-entry-order]')?.textContent.includes(citation))
+  await ui.click('打开文件', 'aside button')
+  const reader = ui.d.querySelector('dialog[aria-label="交付文件"]')
+  assert.equal(reader.querySelector('h3')?.textContent, '开放安排')
+  assert.equal(reader.querySelector('td:last-child')?.textContent, '上午|下午')
+  await ui.click('查看原文', 'dialog button')
+  assert.equal(reader.querySelector('[aria-label="Markdown 正文"]').value, body)
+  await ui.click('下载 Markdown', 'dialog button')
+  assert.equal(await ui.downloads.at(-1).blob.text(), body)
   assert.equal(ui.issued.length, 1)
 })
 

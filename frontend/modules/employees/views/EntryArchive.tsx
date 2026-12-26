@@ -8,7 +8,10 @@ import { Reader } from './DeliveryReader'
 import { EntryWork, type EntryResult } from './EntryWork'
 
 type Props = Omit<ComponentProps<typeof EntryWork>, 'applied' | 'onApply' | 'applyLabel' | 'archiveControl'> &
-  Pick<ModuleProps, 'mutate'> & { verifyCurrent?: (live: Company) => boolean }
+  Pick<ModuleProps, 'mutate'> & {
+    verifyCurrent?: (live: Company) => boolean
+    openFile?: (id: string) => void
+  }
 
 // An accepted autonomous draft is copied into the file centre only when
 // requested. No role assignment, M13 checklist or second bill is inferred.
@@ -22,11 +25,12 @@ function archived(c: Company, item: EntryResult) {
   )
 }
 
-function ArchiveControl({ c, item, disabled, save }: {
+function ArchiveControl({ c, item, disabled, save, openFile }: {
   c: Company
   item: EntryResult
   disabled: boolean
   save: (title: string) => void
+  openFile?: (id: string) => void
 }) {
   const task = archived(c, item)
   const [name, rename] = useState(() => deliveryTitle(
@@ -37,7 +41,8 @@ function ArchiveControl({ c, item, disabled, save }: {
     return (
       <div className="ws-stack">
         <small>已采用 · {fileName(task.title)}</small>
-        <button type="button" className="link" aria-expanded={open} onClick={() => show(!open)}>
+        <button type="button" className="link" aria-expanded={openFile ? undefined : open}
+          onClick={() => openFile ? openFile(task.id) : show(!open)}>
           {open ? '收起文件' : '打开文件'}
         </button>
         {open && <Reader task={task} />}
@@ -68,7 +73,7 @@ function ArchiveControl({ c, item, disabled, save }: {
   )
 }
 
-export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
+export function EntryArchive({ mutate, verifyCurrent, openFile, ...props }: Props) {
   const { c, origin } = props
   function save(item: EntryResult, name?: string) {
     const ok = mutate((live) => {
@@ -149,7 +154,7 @@ export function EntryArchive({ mutate, verifyCurrent, ...props }: Props) {
       onApply={save}
       applied={(item) => !!archived(c, item)}
       archiveControl={(item, disabled, saveFile) => (
-        <ArchiveControl key={item.id} c={c} item={item} disabled={disabled} save={saveFile} />
+        <ArchiveControl key={item.id} c={c} item={item} disabled={disabled} save={saveFile} openFile={openFile} />
       )}
     />
   )

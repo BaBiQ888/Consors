@@ -1,6 +1,7 @@
 import { useContext, useEffect } from 'react'
 import { AttentionContext } from '../../modules/employees/hooks/useWorkStatus'
 import { workNotices } from '../../modules/collaboration/application/inbox'
+import { AttentionSync } from '../../modules/collaboration/views/InboxBell'
 import Avatar from '../../modules/office/views/Avatar'
 import { taskLabel } from '../views/display'
 import { ChevronRight } from 'lucide-react'
@@ -30,9 +31,10 @@ export function WorkbenchHome({
             全部工作状态 <ChevronRight size={15} />
           </button>
         </div>
-        {inbox?.error ? (
-          <p role="alert">{inbox.error}<button className="link" onClick={inbox.refresh}>重新同步</button></p>
-        ) : !total && <p>{inbox?.pending ? '正在核对待办…' : '暂无待验收或异常的办公室任务。'}</p>}
+        <AttentionSync />
+        {!inbox?.error && !total && (
+          <p>{inbox?.pending ? '正在核对待办…' : '暂无待验收或异常的办公室任务。'}</p>
+        )}
         {orders.slice(0, 3).map(({ destination, id, title, detail }) => destination.kind === 'work' && (
           <button className="ws-attention" key={id}
             onClick={() => change(72, { name: '工作单编号', text: '', workRoot: destination.id })}>

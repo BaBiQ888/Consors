@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { html, run, wait } from './browser-fixture.mjs'
 import { config, gatewayPage, createHandler } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
+import { dutyPhaseLabels } from '../shared/dist/contracts/work-status.js'
 
 const client = 'c'.repeat(48)
 async function until(read) {
@@ -123,6 +124,52 @@ test('M5 历史查询撤销过期请求，处理空页、失效游标、旧服�
   closed.resolve(Response.json({ jobs: [job], nextCursor: null }))
   await wait()
   assert.equal(ui.rows().length, 0)
+})
+
+test('M5 预算与用量区分费用核对状态，保留未知的执行结果与原回执', async (t) => {
+  const receipt = {
+    kind: 'private', target: 'task', owner: 'editor', engine: 'model', name: '模型',
+    created: 100, called: 101, updated: 102, status: 'uncertain', message: '请先核对回执，未自动重发。',
+  }
+  const jobs = [
+    { ...receipt, id: 'unknown' },
+    { ...receipt, id: 'estimated', estimate: 50000 },
+    { ...receipt, id: 'zero', actual: 0, estimate: 20000 },
+    { ...receipt, id: 'paid', actual: 250000 },
+    { ...receipt, id: 'uncalled', called: undefined },
+    { ...receipt, id: 'complete', status: 'done', actual: 0, message: undefined },
+  ]
+  const actions = []
+  const ui = await office(t, (data) => {
+    if (data.action) actions.push(data.action)
+    if (data.action === 'sync' && !data.view)
+      return Response.json({
+        jobs, prices: null, version: 'test',
+        limits: { '': { calls: 50, usd: null } },
+        totals: { used: 5, held: 0, amount: 300000, unknown: 1 },
+      })
+  })
+  await until(() => ui.rows().length === jobs.length)
+  const phases = () => ui.rows().map((row) => row.querySelector('.duty-phase').textContent)
+  const original = ui.company().duty.ledger.jobs
+  const brief = phases()
+  assert.equal(brief[3], dutyPhaseLabels.uncertain)
+  await ui.click('预算与用量')
+  assert.deepEqual(phases(), [
+    '费用待核对', '费用待核对', '费用已核对，执行结果未知', '费用已核对，执行结果未知',
+    dutyPhaseLabels.uncertain, '调用完成',
+  ])
+  assert.match(ui.d.querySelector('.duty-totals').textContent, /5 次.*\$0\.25.*\$0\.05.*1 笔/)
+  assert.match(ui.rows()[2].textContent, /账单 \$0\.00/)
+  assert.match(ui.rows()[3].textContent, /账单 \$0\.25/)
+  assert.deepEqual(ui.all('.duty-row input[name="bill"]').map((field) => field.value), [
+    '', '', '0', '0.25', '0',
+  ])
+  for (const row of ui.rows().slice(0, 4)) assert.match(row.textContent, /未自动重发/)
+  await ui.click('工作简报')
+  assert.deepEqual(phases(), brief)
+  assert.deepEqual(ui.company().duty.ledger.jobs, original)
+  assert.deepEqual([...new Set(actions)], ['sync'])
 })
 
 test('M5 简报仅挂载一页回执，原有额度优先和全账本费用统计均保留', async (t) => {

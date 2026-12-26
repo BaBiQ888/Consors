@@ -160,6 +160,8 @@ test('M81 私聊原地派工与采用，智能处理和核查按各自证据求�
   const [saved] = ui.company().tasks
   assert.equal(saved.title, '开放通知')
   await ui.click('打开文件', '.entry-work button')
+  assert.equal(receipt().querySelector('.reader h2')?.textContent, '已复核的通知')
+  await ui.click('查看原文', '.reader button')
   assert.equal(receipt().querySelector('.reader textarea').value, document)
   assert.equal(receipt().querySelector('.reader textarea').readOnly, true)
   await ui.click('下载 Markdown', '.entry-work button')

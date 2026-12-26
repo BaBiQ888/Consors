@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AttentionContext } from '../../employees/hooks/useWorkStatus'
 import { Bell } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
@@ -248,6 +248,9 @@ export function useInbox(c: Company) {
   const active = account && account === owner
   const attention = useContext(AttentionContext)
   const orders = attention?.page?.items
+  const attentionNotice = attention?.pending && (!attention.page || attention.error)
+    ? '正在同步工作待办…'
+    : attention?.error ? '工作待办未更新' : ''
   const local = useMemo(() => [...companyNotices(c), ...workNotices(c, orders ?? [])], [c, orders])
   const items = useMemo(
     () => entries([...local, ...(active ? remote : [])], markers),
@@ -256,6 +259,7 @@ export function useInbox(c: Company) {
   return {
     items,
     attention,
+    attentionNotice,
     account,
     loading: !!active && !!request,
     issue: active ? issue : '',
@@ -270,6 +274,31 @@ export function useInbox(c: Company) {
   }
 }
 
+export function AttentionSync() {
+  const attention = useContext(AttentionContext)
+  const [retried, retry] = useState(false)
+  const error = attention?.error
+  useEffect(() => {
+    if (!retried || error) return
+    const timer = window.setTimeout(() => retry(false), 5000)
+    return () => window.clearTimeout(timer)
+  }, [retried, error])
+  if (!attention) return null
+  if (!error) return retried && <p role="status">工作待办已同步。</p>
+  return (
+    <p role={attention.pending ? 'status' : 'alert'}>
+      {attention.pending ? '正在同步工作待办…' : (
+        <>
+          {retried ? '重新同步失败。' : '工作待办同步失败。'}{error}
+          {attention.page && '当前显示上次同步的待办。'}
+        </>
+      )}
+      <button type="button" className="link" disabled={attention.pending}
+        onClick={() => { retry(true); attention.refresh() }}>重新同步</button>
+    </p>
+  )
+}
+
 export default function M42Bell({
   c,
   open,
@@ -279,12 +308,13 @@ export default function M42Bell({
   open: () => void
   compact?: boolean
 }) {
-  const { items } = useInbox(c)
+  const { items, attentionNotice } = useInbox(c)
   const unread = items.filter((i) => !i.read).length
   useEffect(() => {
     if (!compact) alertNew(c.id, items)
   }, [c.id, items, compact])
-  const label = '打开消息中心，' + unread + ' 条未读'
+  const label = ['打开消息中心', (unread || !attentionNotice) && unread + ' 条未读', attentionNotice]
+    .filter(Boolean).join('，')
   return (
     <button
       type="button"

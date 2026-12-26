@@ -120,8 +120,8 @@ export function GoalProjects({ c, open }: Pick<ModuleProps, 'c'> & { open: (id: 
 }
 
 export function GoalProjectRoom({
-  c, p, mutate, openBudget, openTask,
-}: ProjectProps & Pick<ModuleProps, 'openTask' | 'openBudget'> & { p: GoalProject }) {
+  c, p, mutate, openBudget, openTask, openFile,
+}: ProjectProps & Pick<ModuleProps, 'openTask' | 'openBudget'> & { p: GoalProject; openFile: (id: string) => void }) {
   const [assigning, assign] = useState(!p.files.length)
   const [limit, more] = useState(6)
   const room = c.m21?.projectRooms?.find(r => r.project === p.id)
@@ -134,7 +134,7 @@ export function GoalProjectRoom({
   const enabled = !archived && members.includes(p.owner)
   const limitSet = c.duty?.ledger?.limits[p.id]
   return (
-    <section className="work-form" aria-label="目标项目">
+    <section className="work-form goal-project" aria-label="目标项目">
       <h3>{p.title}</h3>
       {room && <small>{room.name} · {room.members.length} 人项目组</small>}
       <small>{staffRecord(c, p.owner)?.name}负责</small>
@@ -173,6 +173,7 @@ export function GoalProjectRoom({
           <EntryArchive
             c={c}
             mutate={mutate}
+            openFile={openFile}
             origin={{ kind: 'team', id: p.id }}
             versionKey={key}
             verifyCurrent={(live) => live.goalProjects?.some((row) => row.id === p.id && goalProjectVersion(row) === key) ?? false}

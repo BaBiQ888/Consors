@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { workOrigins } from '../../../../shared/contracts/work-status'
 import type { Company } from '../../../../shared/domain/office/model'
-import { hosted } from '../../platform/application/duty'
+import { hosted, uncertainCallCost } from '../../platform/application/duty'
 import { invalidateWork, useWorkStatus, type WorkItem } from '../hooks/useWorkStatus'
 
 export type DailyStatus = {
@@ -53,7 +53,7 @@ function section(row: WorkItem) {
 function StatusPage({ c, owner, onOpen, onDuty, daily }: Props) {
   const { page, pending, error, polling, refresh, next } = useWorkStatus(c.id, owner)
   const tasks = new Set(c.tasks.map((t) => t.id))
-  const records = new Set(c.duty?.ledger?.jobs?.map((j) => j.id))
+  const records = new Map(c.duty?.ledger?.jobs?.map((j) => [j.id, j]))
   // A synchronous exchange and an internal model turn have no task to reopen.
   // Keep their accounting records available in the budget panel.
   const visible = page?.items.filter((row) => !(
@@ -116,9 +116,13 @@ function StatusPage({ c, owner, onOpen, onDuty, daily }: Props) {
               // The service knows whether a delivery is still awaiting review.
               // Keep the terminal state for paging, but show its actual step.
               const delivery = row.source === 'harness' && row.id === row.root && row.state === 'done'
+              const receipt =
+                row.source === 'duty' && row.state === 'uncertain' ? records.get(row.id) : undefined
+              const billing =
+                receipt && receipt.owner === row.owner ? uncertainCallCost(receipt) : undefined
               // The API also serves SDK clients. The office shows the next action,
               // not the scheduler's internal execution counters.
-              const detail = [!delivery && row.step, row.source === 'duty' && row.progress]
+              const detail = [!delivery && !billing && row.step, row.source === 'duty' && row.progress]
                 .filter(Boolean)
                 .join(' · ')
               return (
@@ -132,7 +136,7 @@ function StatusPage({ c, owner, onOpen, onDuty, daily }: Props) {
                         ? row.step
                         : row.state === 'history' && row.id === row.root
                           ? '历史工作单'
-                          : labels[row.state]}
+                          : billing?.label ?? labels[row.state]}
                     </span>
                   </div>
                   {!daily && <details className="hr-meta">
@@ -154,7 +158,7 @@ function StatusPage({ c, owner, onOpen, onDuty, daily }: Props) {
                     )}
                   </details>}
                   {detail && <p>{detail}</p>}
-                  {row.reason && <p>{row.reason}</p>}
+                  {!billing?.checked && row.reason && <p>{row.reason}</p>}
                   {row.next && (!daily || (!row.delivery && title === '需要你处理') || row.reason) && <p className="hr-status-next">下一步 · {row.next}</p>}
                   <div className="hr-between">
                     <time className="hr-meta" dateTime={at.toISOString()}>

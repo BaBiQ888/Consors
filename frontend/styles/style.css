@@ -316,7 +316,7 @@ canvas {
   top: calc(100% - 1px);
   border: 5px solid transparent;
   border-top-color: #fffff8f7;
-  left: calc(50% - 5px);
+  left: clamp(2px, 50% - 5px + var(--tip-offset, 0px), 100% - 12px);
 }
 .pin:hover,
 .pin.chosen,

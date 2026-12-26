@@ -226,7 +226,7 @@ export function useWorkStatus(company: string, owner?: string, attention = false
         if (!controller.signal.aborted)
           fail(
             attention && e instanceof Error && e.message.includes('工作状态筛选')
-              ? '请重启本机后端以同步工作待办。'
+              ? '本机服务未接受待办筛选。请核对前后端版本，若刚更新过，请重启本机后端后再试。'
               : e instanceof Error && e.message === invalid
                 ? invalid
                 : request.cursor
@@ -256,7 +256,10 @@ export function useWorkStatus(company: string, owner?: string, attention = false
     pending,
     error,
     polling,
-    refresh: () => read({ page: 1 }),
+    refresh: () => {
+      setPending(true)
+      read({ page: 1 })
+    },
     next: () => {
       if (page?.nextCursor && !error && !pending)
         read({ page: page.page + 1, cursor: page.nextCursor, revision: page.revision })

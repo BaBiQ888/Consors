@@ -40,7 +40,7 @@ async function until(check) {
   }
   assert.fail('工作状态未到预期')
 }
-async function uiFor(t, reply) {
+async function uiFor(t, reply, { entries = false, jobs } = {}) {
   const calls = []
   const ops = []
   const settings = config({}, true)
@@ -48,10 +48,15 @@ async function uiFor(t, reply) {
   t.after(() => duty.close())
   const ui = await run(t, undefined, {
     client,
-    html: gatewayPage(html, settings, true),
+    html: gatewayPage(html, settings, true, false, false, entries),
     async fetch(url, opts) {
       const body = JSON.parse(opts.body)
-      if (url === '/api/duty') return Response.json(duty.request(body))
+      if (url === '/api/duty') {
+        assert.equal(body.action, 'sync')
+        const snapshot = duty.request(body)
+        if (jobs && snapshot.jobs) snapshot.jobs = jobs
+        return Response.json(snapshot)
+      }
       assert.equal(url, '/api/harness')
       ops.push(body.op)
       if (body.op === 'sessions') return Response.json({ sessions: [] })
@@ -74,6 +79,91 @@ async function uiFor(t, reply) {
   }
   return { ...ui, open, choose, calls, ops }
 }
+
+test('M76 工作待办重新同步时区分等待、再次失败和成功，失败不能显示为空', async (t) => {
+  const failed = () => Response.json({ error: '请核对工作状态筛选、版本和页大小。' }, { status: 400 })
+  let respond = failed
+  const ui = await uiFor(t, () => respond(), { entries: true })
+  await ui.click('经营工作台')
+  const overview = () => ui.d.querySelector('.ws-overview').textContent
+  await until(() => overview().includes('重新同步') && !ui.btn('重新同步', '.ws-overview button').disabled)
+  assert.doesNotMatch(overview(), /暂无待验收/)
+  let release
+  respond = () => new Promise((resolve) => { release = resolve })
+  await ui.click('重新同步', '.ws-overview button')
+  await until(() => release)
+  assert.match(overview(), /正在同步工作待办/)
+  assert.doesNotMatch(overview(), /重启|暂无待验收/)
+  assert.equal(ui.btn('重新同步', '.ws-overview button').disabled, true)
+  release(failed())
+  await until(() => overview().includes('重新同步失败'))
+  assert.match(overview(), /筛选/)
+  respond = () => page([])
+  await ui.click('重新同步', '.ws-overview button')
+  await until(() => overview().includes('工作待办已同步'))
+  assert.match(overview(), /暂无待验收/)
+  assert.doesNotMatch(overview(), /失败|重启/)
+  assert.ok(ui.calls.every(({ body }) => body.attention && !body.owner))
+  assert.ok(ui.ops.every((op) => op === 'workStatus'))
+})
+
+test('M42 消息中心待办失联时不宣告空列表，重试成功才恢复未读数', async (t) => {
+  let failed = false
+  const ui = await uiFor(t, () => failed ? new Response(null, { status: 503 }) : page([]), { entries: true })
+  await ui.click('经营工作台')
+  await until(() => ui.d.querySelector('.ws-overview')?.textContent.includes('暂无待验收'))
+  failed = true
+  await ui.click('消息中心', '.ws-menu button')
+  const panel = () => ui.d.querySelector('.m42')?.textContent ?? ''
+  const bell = () => ui.d.querySelector('header .m42-bell').getAttribute('aria-label')
+  await until(() => panel().includes('当前显示上次同步的待办'))
+  assert.doesNotMatch(panel(), /暂无消息|暂无未读消息|没有符合筛选条件的消息/)
+  assert.doesNotMatch(bell(), /0 条未读/)
+  await ui.choose('消息来源', 'account')
+  assert.match(panel(), /账号消息/)
+  await ui.choose('消息来源', 'company')
+  assert.doesNotMatch(panel(), /暂无消息/)
+  failed = false
+  await ui.click('重新同步', '.m42 button')
+  await until(() => panel().includes('工作待办已同步'))
+  assert.match(panel(), /暂无消息/)
+  assert.match(bell(), /0 条未读/)
+  assert.ok(ui.ops.every((op) => op === 'workStatus'))
+})
+
+test('M76 工作状态区分费用待核对与已核对，零元也算已核对，执行结果仍未知', async (t) => {
+  const receipt = {
+    owner: 'writer', kind: 'private', target: 'task1', status: 'uncertain',
+    called: 1729999999000, updated: 1730000000000, name: 'model', engine: 'model',
+  }
+  const jobs = [
+    { ...receipt, id: 'pending', estimate: 12345 },
+    { ...receipt, id: 'zero', actual: 0 },
+    { ...receipt, id: 'paid', actual: 98765 },
+    { ...receipt, id: 'other', owner: 'another', actual: 0 },
+    { ...receipt, id: 'uncalled', called: undefined },
+  ]
+  const uncertain = (id) => item('writer', {
+    id, root: id, state: 'uncertain', step: '待核对回执',
+    reason: '外部调用结果或用量不明', next: '先核对服务回执，避免重复执行',
+  })
+  const ui = await uiFor(t, () => page([
+    ...['pending', 'zero', 'paid', 'other', 'uncalled', 'missing'].map(uncertain),
+    { ...uncertain('paid'), source: 'harness', kind: 'harness', label: '自主派工' },
+  ]), { jobs })
+  await ui.open()
+  await until(() => ui.all('.hr-status-list li').length === 7)
+  const rows = ui.all('.hr-status-list li')
+  assert.deepEqual(rows.map((row) => row.querySelector('.hr-tag').textContent), [
+    '费用待核对', '费用已核对，执行结果未知', '费用已核对，执行结果未知',
+    '待核对', '待核对', '待核对', '待核对',
+  ])
+  for (const row of rows) assert.match(row.textContent, /避免重复执行/)
+  for (const row of rows.slice(1, 3)) assert.doesNotMatch(row.textContent, /待核对|用量不明|已完成/)
+  assert.doesNotMatch(status(ui), /12345|98765/)
+  assert.deepEqual(ui.company().duty.ledger.jobs, JSON.parse(JSON.stringify(jobs)))
+  assert.ok(ui.ops.every((op) => op === 'workStatus'))
+})
 
 test('M76 工作状态同号跨来源独立，未变时保留，翻页替换，游标失效只提示重新读取', async (t) => {
   const ui = await uiFor(t, (_, n) => {

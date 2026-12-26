@@ -32,6 +32,30 @@ async function office(t) {
   return { ui, a, b, get, canvas, menu, point, key, select }
 }
 
+test('相邻员工的姓名牌按实际宽度错开，缩短后回到投影点', async (t) => {
+  const { ui } = await office(t)
+  const pins = ui.all('.pin[data-office-owner]')
+  const positions = () => pins.map((el) => [parseFloat(el.style.left), parseFloat(el.style.top)])
+  const initial = positions()
+  let width = 280
+  for (const el of pins) {
+    Object.defineProperties(el, {
+      offsetWidth: { get: () => width },
+      offsetHeight: { value: 28 },
+    })
+  }
+  ui.render(500)
+  const placed = positions()
+  for (const [i, [x, y]] of placed.entries()) {
+    assert.equal(pins[i].hidden, false)
+    for (const [left, top] of placed.slice(i + 1))
+      assert.ok(Math.abs(x - left) >= width || Math.abs(y - top) >= 28)
+  }
+  width = 32
+  ui.render(750)
+  assert.deepEqual(positions(), initial)
+})
+
 test('姓名牌悬停只给出操作，选择聊天才进入对应员工，不会派工', async (t) => {
   const { ui, a, b, get, menu, point, select } = await office(t)
   point(a, 'pointerover')

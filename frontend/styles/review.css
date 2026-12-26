@@ -394,6 +394,7 @@ dialog[aria-label='项目文件'] .modal-inner > .titleline {
   }
 }
 .article-preview {
+  overflow-wrap: anywhere;
   max-height: 43dvh;
   overflow: auto;
   scrollbar-width: thin;
@@ -401,6 +402,43 @@ dialog[aria-label='项目文件'] .modal-inner > .titleline {
   border: 1px solid var(--line);
   padding: 22px 19px 20px 26px;
   border-radius: 14px;
+}
+.delivery-body {
+  min-width: 0;
+}
+.delivery-body > button {
+  margin-block: 8px;
+}
+.reader .delivery-body .article-preview {
+  max-height: min(56dvh, 600px);
+  margin-bottom: 15px;
+}
+.entry-body .delivery-body .article-preview {
+  padding: 12px;
+}
+.delivery-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prose-table {
+  overflow-x: auto;
+  margin-block: 12px;
+}
+.prose-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  line-height: 1.6;
+}
+.prose-table th,
+.prose-table td {
+  min-width: 6em;
+  padding: 7px 10px;
+  border: 1px solid #d7e2d8;
+  vertical-align: top;
+}
+.prose-table th {
+  background: var(--pale);
 }
 .prose-line {
   display: flex;

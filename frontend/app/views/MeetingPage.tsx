@@ -17,6 +17,7 @@ export function MeetingPage({
   project,
   projectId,
   mutate,
+  setTask,
   taskPage,
   projects,
   startProject,
@@ -34,6 +35,7 @@ export function MeetingPage({
   | 'project'
   | 'projectId'
   | 'mutate'
+  | 'setTask'
   | 'taskPage'
   | 'projects'
   | 'startProject'
@@ -42,7 +44,8 @@ export function MeetingPage({
   const goal = page === 'room' && c.goalProjects?.find((p) => p.id === projectId)
   const meetings = c.m16?.meetings ?? []
   if (goal) return (
-    <GoalProjectRoom openBudget={() => showProjectBudget(goal.id)} key={goal.id} p={goal} c={c} mutate={mutate} openTask={taskPage} />
+    <GoalProjectRoom openBudget={() => showProjectBudget(goal.id)} key={goal.id} p={goal} c={c} mutate={mutate} openTask={taskPage}
+      openFile={(id) => { setTask(id); open('reader') }} />
   )
   return (
     <>
