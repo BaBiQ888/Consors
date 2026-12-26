@@ -51,6 +51,7 @@ export function FloorGuide({
   live,
   expand,
   floors,
+  enterRooms,
   countHere,
   c,
   inStudio,
@@ -75,6 +76,7 @@ export function FloorGuide({
   live: boolean
   expand: () => void
   floors: FloorNavigation
+  enterRooms: () => void
   countHere: number
   c: Company
 }) {
@@ -123,10 +125,13 @@ export function FloorGuide({
           <Icon size={16} />
           <span aria-live="polite">
             {levels.length > 1 && floors.level + 'F · '}
-            {area?.name || zone || (room !== 'all' ? rooms[room].name : levels.length > 1 ? levels[floors.level - 1] : '楼层导览')}
+            {area?.name || zone || (room !== 'all' ? rooms[room].name : levels.length > 1 ? levels[floors.level - 1] : '大厅')}
           </span>
           {levels.length > 1 && <small>{countHere} 人</small>}
           <ChevronDown size={14} />
+        </button>
+        <button type="button" onClick={enterRooms} aria-label="进入会议室层">
+          <MessagesSquare size={15} />会议室层
         </button>
         {inStudio && (!concise || demoPhase) && (
           <button

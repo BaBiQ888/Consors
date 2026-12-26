@@ -1,4 +1,5 @@
 import type { Company } from './model'
+import { validProjectRooms, type ProjectRoom } from './projectRooms'
 import { log } from './journal'
 
 export const themes = {
@@ -19,7 +20,7 @@ export type Facility = keyof typeof facilities
 export type Room = { kind: Facility; visitors: string[] }
 export type Floor = { name: string; theme: Theme; rooms: Room[]; residents?: string[] }
 // 1F always belongs to the office editor. The index of an annex is its level minus two.
-export type M21Data = { ground: Theme; floors: Floor[] }
+export type M21Data = { ground: Theme; floors: Floor[]; projectRooms?: ProjectRoom[] }
 export const capacity = 3
 export const maxLevel = 8
 
@@ -44,7 +45,8 @@ const isKind = (v: unknown): v is Facility => typeof v === 'string' && Object.ha
 export function validM21(data: unknown, c: Company) {
   const state = data as M21Data
   if (
-    !shape(state, ['ground', 'floors']) ||
+    !(shape(state, ['ground', 'floors']) || shape(state, ['ground', 'floors', 'projectRooms'])) ||
+    ('projectRooms' in state && (!state.projectRooms || !validProjectRooms(c, state.projectRooms))) ||
     !isTheme(state.ground) ||
     !Array.isArray(state.floors) ||
     state.floors.length >= maxLevel

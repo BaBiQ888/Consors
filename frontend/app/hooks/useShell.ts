@@ -44,21 +44,18 @@ export function useShell(storage: WorkspaceStore) {
     duty,
     ...visible
   } = controls
+  function read() {
+    const { companies, active } = dataRef.current
+    return companies.find(company => company.id === active)!
+  }
   const staffChat = useStaffChat({
     c: controls.c,
     duty,
     dutyError: controls.dutyError,
     canWrite: controls.canWrite,
-    read: () => {
-      const { companies, active } = dataRef.current
-      return companies.find((company) => company.id === active)!
-    },
+    read,
   })
   function companyPorts(signal: AbortSignal) {
-    const read = () => {
-      const { active, companies } = dataRef.current
-      return companies.find(c => c.id === active)!
-    }
     const id = controls.c.id
     const ports = managementPorts(read,
       edit => !!commitCompany(dataRef.current, id, edit, next => save(next, true), Date.now(), true),
@@ -76,7 +73,12 @@ export function useShell(storage: WorkspaceStore) {
     if (duty) ports.request = command => duty.request(id, command)
     return ports
   }
+  function roomSession(signal: AbortSignal) {
+    return { read, canWrite: controls.canWrite,
+      model: duty && modelFor(controls.c.id, read, () => duty.check(true), signal, controls.canWrite) }
+  }
   const actions = {
+    roomSession,
     companyPorts,
     ...projectActions(controls),
     ...employeeActions(controls),

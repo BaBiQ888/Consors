@@ -65,3 +65,7 @@
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
 
 招聘和编辑员工时可选择[常驻楼层](../021-m21/plan.md)。沿用原工位编号，切层不修改员工工作。
+
+## 大厅与会议室层
+
+[场景导航](../../frontend/app/hooks/useNavigation.ts)将会议室层绑定当前公司。大厅保留单聊、选座与普通协作拖放。长按后[场景](../../frontend/app/views/OfficeStage.tsx)同时呈现会议室与空座。松手时重新命中，会议室接收组员，座位接收本机偏好。两者互斥。[交互与回退验证](../../docs/acceptance/project-rooms.md)

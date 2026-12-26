@@ -14,6 +14,7 @@ import { useContext } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
 import { HeadActions } from './HeadActions'
 import { facilities, staffLevel } from '../../../shared/domain/office/expansion'
+import { projectRooms, roomCapacity } from '../../../shared/domain/office/projectRooms'
 import { FloorRail } from '../../modules/office/views/FloorRail'
 import { FloorGuide } from '../../modules/office/views/FloorGuide'
 import { type Staff, decor } from '../../../shared/domain/office/model'
@@ -30,6 +31,8 @@ export function OfficeStage({
   employee,
   employeePanel,
   floors,
+  meetingLevel,
+  switchLevel,
   employeeMinimized,
   enterProject,
   go,
@@ -69,6 +72,8 @@ export function OfficeStage({
   | 'employee'
   | 'employeePanel'
   | 'floors'
+  | 'meetingLevel'
+  | 'switchLevel'
   | 'employeeMinimized'
   | 'enterProject'
   | 'go'
@@ -138,9 +143,21 @@ export function OfficeStage({
   return (
     <>
       <div ref={interaction.ghost} className="office-ghost" hidden />
-      {!isBuild && (
+      {interaction.carried && projectRooms(c).length > 0 && (
+        <div className="room-drops glass" aria-label="拖入会议室加入项目组">
+          <strong><MessagesSquare size={15} />会议室层</strong>
+          {projectRooms(c).map(r => (
+            <span key={r.id} data-room-drop={r.id}
+              aria-disabled={r.members.includes(interaction.carried) || r.members.length >= roomCapacity}>
+              {r.name}<small>{r.members.includes(interaction.carried) ? '已加入' : r.members.length + '/' + roomCapacity}</small>
+            </span>
+          ))}
+        </div>
+      )}
+      {!isBuild && !meetingLevel && (
         <FloorGuide
           key={c.id + level}
+          enterRooms={() => switchLevel(true)}
           room={cameraRoom}
           areas={c.layout?.areas ?? []}
           concise={daily}
@@ -163,6 +180,8 @@ export function OfficeStage({
       <section
         onDrop={interaction.drop}
         onDragOver={interaction.drop}
+        inert={meetingLevel}
+        style={meetingLevel ? { visibility: 'hidden' } : undefined}
         className={inPlan ? 'world planning' : inStudio ? 'world showroom' : 'world'}
         data-level={level}
         data-stack={stacked || undefined}
@@ -290,7 +309,7 @@ export function OfficeStage({
           </span>
         )}
       </section>
-      {!isBuild && !modal && !workspace && !showVersions && (
+      {!meetingLevel && !isBuild && !modal && !workspace && !showVersions && (
         <HeadActions
           key={JSON.stringify([
             c.id,
@@ -318,7 +337,7 @@ export function OfficeStage({
           world={world}
         />
       )}
-      <div className="camera glass" hidden={inPlan}>
+      <div className="camera glass" hidden={inPlan || meetingLevel}>
         <button
           className="icon"
           title="放大"

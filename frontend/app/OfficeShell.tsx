@@ -4,6 +4,7 @@ import { AttentionContext, useWorkStatus } from '../modules/employees/hooks/useW
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
+import { MeetingLevel } from '../modules/office/views/MeetingLevel'
 import { FloorContext } from '../modules/office/views/floorNavigation'
 import { HeadPanels } from './views/HeadPanels'
 import { NavigationBar } from './views/NavigationBar'
@@ -41,7 +42,7 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
   const home = surface.daily && state.page === 'home'
   const quiet = home && opened !== c.id && c.staff.length > 0 && !homeAttention.needsAttention &&
     !state.storageWarning && !state.dutyError
-  const hidden = state.hidden || quiet || state.employeePanel
+  const hidden = state.meetingLevel || state.hidden || quiet || state.employeePanel
   function openHome() {
     expand(c.id)
     state.go('home')
@@ -67,9 +68,12 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
             surface.toggle()
           }} />
           <OfficeStage {...state} hidden={hidden} />
+          {state.meetingLevel && <MeetingLevel key={c.id} {...state}
+            blocked={!!state.modal || !!state.workspace || state.showVersions}
+            openFile={id => { state.setTask(id); state.open('reader') }} />}
           {(state.managerPanel || state.employeePanel) && <HeadPanels key={c.id} state={state} />}
           <NavigationBar {...state} hidden={hidden && !state.employeePanel} openHome={openHome} />
-          {!state.hidden && !state.employeePanel && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
+          {!state.meetingLevel && !state.hidden && !state.employeePanel && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
           <div className={'toast ' + (notice ? 'show' : '')} role="status">
             {notice}
           </div>

@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { joinRoom } from '../../../shared/domain/office/projectRooms'
+import type { Session } from './useSession'
 import type { Navigation } from './useNavigation'
 import type { Material } from '../../../shared/domain/platform/work'
 import { readMaterial } from '../../modules/employees/application/readMaterial'
@@ -16,12 +18,14 @@ const empty: Draft = { goal: '' }
 export function useOfficeInteraction(
   c: Company,
   world: RefObject<ReturnType<typeof office> | null>,
+  mutate: Session['mutate'],
   staffPage: Navigation['staffPage'],
   toast: (message: string) => void,
   scope: string,
   home: boolean,
 ) {
   const [drafts, setDrafts] = useState(new Map<string, Draft>())
+  const [carried, carry] = useState('')
   const [review, setReview] = useState('')
   const gesture = useRef<Gesture | null>(null)
   const tapMenu = useRef<((id: string, event: PointerEvent) => void) | null>(null)
@@ -116,14 +120,32 @@ export function useOfficeInteraction(
     if (e.dataTransfer.files.length !== 1) return toast('一次请拖入一份文本资料。')
     void attach(id, e.dataTransfer.files[0])
   }
+  function dropRoom(e: PointerEvent) {
+    return document.elementFromPoint?.(e.clientX, e.clientY)?.closest<HTMLElement>('[data-room-drop]')
+  }
   function seatHint(g: Gesture, e: PointerEvent) {
     const picker = world.current?.picker
     const hint = ghost.current
-    if (!hint || !picker?.owner) return
-    const seat = g.moved ? picker.move(e) : undefined
+    if (!hint) return
+    const room = g.moved && dropRoom(e)
+    highlighted.current?.removeAttribute('data-receiving')
+    highlighted.current = room || null
+    if (room) {
+      const list = room.parentElement
+      if (e.type === 'pointermove' && list && list.scrollHeight > list.clientHeight) {
+        const bounds = list.getBoundingClientRect()
+        if (e.clientY < bounds.top + 32) list.scrollTop -= 12
+        if (e.clientY > bounds.bottom - 32) list.scrollTop += 12
+      }
+      room.setAttribute('data-receiving', '')
+      if (picker?.owner) picker.move({ clientX: -10000, clientY: -10000 })
+    }
+    const seat = !room && g.moved && picker?.owner ? picker.move(e) : undefined
     const name = latest.current.c.staff.find(p => p.id === g.source)?.name ?? ''
     hint.hidden = false
-    hint.textContent = seat ? name + ' · ' + seat : name + ' · 拖到空座'
+    const action = room ? room.ariaDisabled === 'true' ? '已加入或满员' : '加入项目组'
+      : seat || (latest.current.c.m21?.projectRooms?.length === 0 ? '拖到空座' : '拖到空座或会议室')
+    hint.textContent = name + ' · ' + action
     const x = Math.max(4, Math.min(innerWidth - hint.offsetWidth - 4, e.clientX + 24))
     hint.style.transform = `translate(${x}px, ${Math.max(4, e.clientY - 50)}px)`
   }
@@ -137,7 +159,9 @@ export function useOfficeInteraction(
       g.timer = window.setTimeout(() => {
         if (g !== gesture.current || g.moved) return
         g.seating = true
-        if (world.current?.beginSeating(source)) seatHint(g, e)
+        world.current?.beginSeating(source)
+        carry(source)
+        seatHint(g, e)
       }, 380)
     }
     if (e.target instanceof Element) e.target.setPointerCapture?.(e.pointerId)
@@ -166,6 +190,7 @@ export function useOfficeInteraction(
       lastTarget = ''
       if (gesture.current) suppress.current = true
       clearTimeout(gesture.current?.timer)
+      carry('')
       world.current?.picker.cancel()
       gesture.current = null
       if (ghost.current) ghost.current.hidden = true
@@ -212,7 +237,10 @@ export function useOfficeInteraction(
       if (!g || g.pointer !== e.pointerId) return
       move(e)
       if (g.seating) {
-        if (g.moved) world.current?.picker.finish()
+        const room = g.moved && dropRoom(e)
+        const id = room && room.dataset.roomDrop
+        if (id) mutate(team => joinRoom(team, id, g.source), '已加入会议室项目组')
+        else if (g.moved) world.current?.picker.finish()
         cancel()
         return
       }
@@ -265,6 +293,7 @@ export function useOfficeInteraction(
     }
   }, [c.id, scope, world])
   return {
+    carried,
     tapMenu,
     attach,
     drop,

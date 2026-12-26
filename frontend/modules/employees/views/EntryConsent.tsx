@@ -63,6 +63,10 @@ function Consent(props: Props & { scope: string }) {
   const [attach, include] = useState(!!schedule || !!follow)
   const { officePartner } = props
   function rosterIds() {
+    // A room prepares the draft. Sending still requires this order's consent.
+    const room = origin.kind === 'team' && c.m21?.projectRooms?.find(r => r.project === origin.id)
+    if (room && !schedule && !follow && members && room.members.includes(owner))
+      return [owner, ...room.members.filter(id => id !== owner && members.includes(id))]
     return !schedule && officePartner && officePartner !== owner && members?.includes(officePartner)
       ? [owner, officePartner]
       : [owner]

@@ -29,6 +29,14 @@ export function useNavigation({
 }: Pick<Session, 'c' | 'duty' | 'setError' | 'setModal' | 'setNotice'>) {
   const [page, setPage] = useState<Page>('home'),
     [hidden, hide] = useState(false)
+  const [meetingCompany, setMeetingCompany] = useState('')
+  const meetingLevel = meetingCompany === c.id && page === 'home'
+  function switchLevel(meetings: boolean) {
+    go('home')
+    setManagerPanel(undefined)
+    hide(true)
+    if (meetings) setMeetingCompany(c.id)
+  }
   const [employee, setEmployee] = useState(''),
     [task, setTask] = useState(''),
     [selected, setSelected] = useState('')
@@ -73,6 +81,7 @@ export function useNavigation({
   }
   const open = (d: Dialog | ManagerMode) => {
     if (d === 'assistant' || d === 'managerChat') {
+      setMeetingCompany('')
       if (isBuild) go('home')
       if (employeePanel && innerWidth < 720) setEmployeeMinimized(true)
       setManagerPanel(previous => ({ mode: d, hasAssistant: d === 'assistant' || !!previous?.hasAssistant }))
@@ -86,6 +95,7 @@ export function useNavigation({
     setModal(null)
   }
   function go(p: Page) {
+    setMeetingCompany('')
     setEmployeeRecord(undefined)
     if (p !== 'build') setDrawing(false)
     setPage(p)
@@ -178,6 +188,8 @@ export function useNavigation({
   }
 
   return {
+    meetingLevel,
+    switchLevel,
     page,
     setPage,
     hidden,

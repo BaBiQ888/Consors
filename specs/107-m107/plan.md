@@ -23,3 +23,7 @@ A189 派工由当前项目或议题生成来源版本，变更及归档前核对
 ## 异常与验证
 
 A190 [对话联调](../../tests/company-operations.test.mjs)覆盖跨来源隔离、项目派工、返工验收、创建及撤销周期。[调度回归](../../tests/entry-schedule.test.mjs)验证周期、执行前权限、取消和过期。回退前撤销每周及工作日计划，核对已接单的任务，避免旧版按每天解释。详见[验收记录](../../docs/acceptance/M101-M110.md)。
+
+## 项目组派工
+
+[房间项目入口](../../frontend/modules/office/views/RoomProject.tsx)在同一次存档事务内创建并关联目标项目，也可关联负责人在组内的未归档项目。一个项目同时最多关联一个房间。[项目页](../../frontend/modules/projects/views/GoalProject.tsx)取本组在岗员工与可接单人员的交集。[授权表单](../../frontend/modules/employees/views/EntryConsent.tsx)为新的即时派工预选组内同事，用户可调整。入组、立项和群聊均不授予执行权限，不分配固定角色。历史工作单、周期授权、验收与文件仍使用原项目身份。

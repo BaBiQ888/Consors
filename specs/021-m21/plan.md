@@ -33,3 +33,9 @@ beginFloorVisit 核对在职身份和余位，endFloorVisit 释放席位。登�
 ## 公司助手线上验收
 
 公司扩张的工具说明区分办公空间和组织架构、房间改造和来访活动。来访员工训练、图书馆检索和机房查询沿用房间权限校验。按存档核对主题、房间和访客，普通员工培训不能计为来访培训。[分项结果与限制](../../docs/acceptance/M110-online.md)
+
+## 项目会议室
+
+[会议室规则](../../shared/domain/office/projectRooms.ts)在公司 m21 中按需创建 projectRooms。缺失时只读展示第一会议室，显式空数组表示已删除所有房间。会议室独立于楼层扩建和来访登记。公司内名称和编号唯一，每间最多六名在岗员工，允许跨组。离岗释放全部席位并更新讨论边界。删除房间前核对版本，保留员工和目标项目。
+
+[会议室层](../../frontend/modules/office/views/MeetingLevel.tsx)及[样式](../../frontend/modules/office/styles/meeting-level.css)支持分页、触屏拖入、键盘选择和布置预览。成员、房名、布局、配色、白板、绿植、项目编号与讨论随公司存档保存，当前页面、草稿和拖动状态不写入存档。[会议室验证](../../tests/project-rooms.test.mjs)覆盖备份恢复、空位、重名、离岗、历史隔离、点名、全组回复与派工确认。

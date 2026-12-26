@@ -60,6 +60,7 @@ const styles = [
   'frontend/styles/mission.css',
   'frontend/styles/agent.css',
   'frontend/styles/rooms.css',
+  'frontend/modules/office/styles/meeting-level.css',
   'frontend/styles/build.css',
   'frontend/styles/supervision.css',
   'frontend/styles/workspace.css',

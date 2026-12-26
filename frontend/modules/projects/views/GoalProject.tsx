@@ -124,7 +124,9 @@ export function GoalProjectRoom({
 }: ProjectProps & Pick<ModuleProps, 'openTask' | 'openBudget'> & { p: GoalProject }) {
   const [assigning, assign] = useState(!p.files.length)
   const [limit, more] = useState(6)
-  const { members } = goalScope(c, 'mission')
+  const room = c.m21?.projectRooms?.find(r => r.project === p.id)
+  const eligible = goalScope(c, 'mission').members
+  const members = room ? eligible.filter(id => room.members.includes(id)) : eligible
   const key = goalProjectVersion(p)
   const saved = new Set(p.files)
   const files = saved.size ? c.tasks.filter((t) => t.work && saved.has(t.work.attempt)) : []
@@ -134,6 +136,7 @@ export function GoalProjectRoom({
   return (
     <section className="work-form" aria-label="目标项目">
       <h3>{p.title}</h3>
+      {room && <small>{room.name} · {room.members.length} 人项目组</small>}
       <small>{staffRecord(c, p.owner)?.name}负责</small>
       <p className="description">{p.goal}</p>
       {p.due && <p>截止日期 · <time dateTime={p.due}>{p.due}</time></p>}

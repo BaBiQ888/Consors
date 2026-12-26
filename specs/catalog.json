@@ -392,7 +392,8 @@
         "frontend/modules/office/application/showroom/prosody.ts",
         "backend/src/modules/speech/recognition.ts",
         "frontend/modules/office/application/seats.ts",
-        "frontend/modules/office/application/seatPicker.ts"
+        "frontend/modules/office/application/seatPicker.ts",
+        "frontend/modules/office/application/projectRoomScene.ts"
       ],
       "tests": [
         "tests/office-interior.test.mjs",
@@ -612,7 +613,9 @@
         "frontend/modules/office/application/showroom/motion.ts",
         "frontend/modules/platform/application/speechReceipts.ts",
         "backend/src/modules/workforce/application/duty.ts",
-        "frontend/app/views/MeetingPage.tsx"
+        "frontend/app/views/MeetingPage.tsx",
+        "frontend/modules/office/views/RoomChat.tsx",
+        "frontend/modules/office/application/roomDiscussion.ts"
       ],
       "tests": [
         "tests/m16.test.mjs",
@@ -749,7 +752,7 @@
       "boundary": "主场景逐层显示三维办公室，相邻层虚化。常驻楼层和来访独立，人员身份、工位编号与权限保持不变。",
       "title": "公司扩张",
       "folder": "specs/021-m21/",
-      "scope": "多楼层、主题、培训室、图书馆和机房",
+      "scope": "多楼层、主题、培训室、图书馆、机房和项目会议室",
       "state": "本机通过",
       "files": [
         "shared/domain/office/floor.ts",
@@ -762,11 +765,15 @@
         "frontend/app/views/OfficeStage.tsx",
         "frontend/modules/office/application/floorScene.ts",
         "frontend/modules/office/application/seats.ts",
-        "frontend/modules/office/application/floorPreviews.ts"
+        "frontend/modules/office/application/floorPreviews.ts",
+        "shared/domain/office/projectRooms.ts",
+        "frontend/modules/office/views/MeetingLevel.tsx",
+        "frontend/modules/office/styles/meeting-level.css"
       ],
       "tests": [
         "tests/floor-stack.test.mjs",
-        "tests/m21.test.mjs"
+        "tests/m21.test.mjs",
+        "tests/project-rooms.test.mjs"
       ],
       "criteria": [
         "A40"
@@ -4043,7 +4050,10 @@
         "shared/contracts/agent-runtime.ts",
         "backend/src/modules/employees/application/commands.ts",
         "shared/domain/employees/operations.ts",
-        "backend/src/modules/workforce/application/recurring.ts"
+        "backend/src/modules/workforce/application/recurring.ts",
+        "frontend/modules/office/views/RoomProject.tsx",
+        "frontend/modules/projects/views/GoalProject.tsx",
+        "frontend/modules/employees/views/EntryConsent.tsx"
       ],
       "tests": [
         "tests/company-operations.test.mjs",
@@ -4510,7 +4520,7 @@
       "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。",
       "gap": "触控拖动体验",
       "scenario": "操作办公室",
-      "condition": "能选人、长按拖到高亮空座、移动工位、查看真实工作与只读历史，在项目与工位看到一致状态，刷新后保留布局"
+      "condition": "能点人单聊、长按拖到高亮空座或加入会议室、移动工位、查看真实工作与只读历史，在项目与工位看到一致状态，刷新后保留布局"
     },
     "A03": {
       "file": "M01-M11.md",
@@ -4852,7 +4862,7 @@
       "proof": "[m21.test.mjs](../../tests/m21.test.mjs) 实际生成两套三维场景，潮汐主题改变墙地顶点颜色。来访登记、结束及培训可追溯，停用后席位释放。",
       "gap": "真机 WebGL 显示",
       "scenario": "公司扩张",
-      "condition": "一层主题改变三维场景，楼上来访使用原有座椅，来访和培训可追溯，离岗即时释放座位"
+      "condition": "会议室可增删、命名、布置和拖人组队，群聊与项目按房间隔离，一层主题改变三维场景，楼上来访使用原有座椅，来访和培训可追溯，离岗即时释放座位"
     },
     "A41": {
       "file": "M12-M23.md",

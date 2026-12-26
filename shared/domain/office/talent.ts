@@ -1,3 +1,4 @@
+import { leaveRoom } from './projectRooms'
 import { endFloorVisit, releaseFloor } from './expansion'
 import type { Company, Staff } from './model'
 import { canManage } from './identity'
@@ -324,6 +325,7 @@ export function depart(c: Company, key: string, mode: 'suspend' | 'resign', succ
   c.hiring = c.hiring?.filter(rule => rule.supervisor !== key)
   endFloorVisit(c, s.id)
   releaseFloor(c, s.id)
+  for (const r of c.m21?.projectRooms ?? []) if (r.members.includes(s.id)) leaveRoom(c, r.id, s.id)
   const m = profile(c)
   c.staff = c.staff.filter((p) => p.id !== s.id)
   delete s.agent

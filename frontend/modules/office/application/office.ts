@@ -25,6 +25,8 @@ import { shade } from './shade'
 import { annexFrame, annexInterior, floorScene, roomsAt } from './floorScene'
 import { drawNeighbor } from './floorPreviews'
 import { SeatChoices, type Seat, type Seating } from './seats'
+import { drawRoom } from './projectRoomScene'
+import type { ProjectRoom } from '../../../../shared/domain/office/projectRooms'
 import { SeatPicker } from './seatPicker'
 import { groundTheme, themes, type Floor } from '../../../../shared/domain/office/expansion'
 import { construction } from './layoutArt'
@@ -967,6 +969,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
+    paintRoom(target: HTMLCanvasElement, c: Company, room: ProjectRoom) {
+      if (!state.planning || c.id !== source.id) return
+      drawRoom(canvas, target, (s, cam) => renderer.render(s, cam), c, room, studio)
+    },
     beginSeating,
     picker,
     watchHeads(owner: string | undefined, notify: (manager: HeadPoint, employee?: HeadPoint) => void) {

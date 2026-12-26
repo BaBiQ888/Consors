@@ -13,6 +13,8 @@ import { type Layout } from './useLayout'
 
 export function useScene({
   c,
+  mutate,
+  meetingLevel,
   employee,
   employeeView,
   current,
@@ -42,6 +44,8 @@ export function useScene({
 }: Pick<
   Session & Navigation & Overview & Layout & Assignments,
   | 'c'
+  | 'mutate'
+  | 'meetingLevel'
   | 'employee'
   | 'employeeView'
   | 'current'
@@ -83,6 +87,7 @@ export function useScene({
   const gestures = useOfficeInteraction(
     c,
     world,
+    mutate,
     staffPage,
     toast,
     JSON.stringify([
@@ -90,6 +95,7 @@ export function useScene({
       employee,
       employeeView,
       floors.level,
+      meetingLevel,
       modal,
       !!workspace,
       showVersions,
@@ -196,15 +202,15 @@ export function useScene({
       locked: floors.locked,
       period,
       build: isBuild,
-      planning: inPlan,
+      planning: inPlan || meetingLevel,
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, inPlan, selected, page, employee, floors.level, floors.locked])
+  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
-        evt.defaultPrevented ||
+        meetingLevel || evt.defaultPrevented ||
         (evt.target instanceof Element && evt.target.matches('textarea,input,select')) ||
         modal ||
         showVersions ||
