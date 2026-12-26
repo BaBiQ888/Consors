@@ -9,6 +9,9 @@ import { options, services } from './services.ts'
 import { localHandler } from './handler.ts'
 import { DesktopActivity } from './desktop-activity.ts'
 import { DesktopChannel } from './desktop-channel.ts'
+import { DesktopUpdates } from '../infrastructure/updates/desktop-updates.ts'
+import { channel } from '../infrastructure/updates/manifest.ts'
+import { prepare } from '../infrastructure/updates/platform.ts'
 
 // Only the packaged child changes directory. The browser, cloud station and
 // existing CLI keep their original startup and storage contracts.
@@ -19,8 +22,13 @@ export class DesktopRuntime {
   private busy = false
   private running = 0
 
-  constructor(build: string) {
+  private readonly updates: DesktopUpdates
+
+  constructor(build: string, settings?: string) {
     this.workspace = new DesktopWorkspace(this.root, build)
+    const config = settings ? channel(JSON.parse(settings), process.platform + '-' + process.arch) : undefined
+    requireState(!config || config.version === build)
+    this.updates = new DesktopUpdates(this.root, config, prepare)
   }
 
   private async start(input: Record<string, unknown>) {
@@ -45,6 +53,7 @@ export class DesktopRuntime {
       requireState(resources.canSnapshot && harness && this.workspace.focus)
       const activity = new DesktopActivity(binding.client, harness)
       await activity.baseline(this.workspace.focus)
+      this.updates.start()
       this.live = { activity, channel, close: resources.close, client: binding.client, canSnapshot: resources.canSnapshot }
       return binding
     } catch (error) {
@@ -55,6 +64,24 @@ export class DesktopRuntime {
 
   async run(kind: string, id: string, input: unknown) {
     if (this.busy) throw Error()
+    if (kind === 'update') {
+      requireState(this.live && record(input))
+      if (input.action !== 'install') return this.updates.command(input.action)
+      this.busy = true
+      try {
+        const binding = input.binding
+        requireState(record(binding) && binding.client === this.live.client)
+        this.canStop()
+        return await this.updates.install(async () => {
+          this.canStop()
+          await this.close()
+          this.workspace.maintain({ op: 'backup', id: binding.id, revision: binding.revision })
+        })
+      } catch (error) {
+        return { active: !!this.live, error: error instanceof WorkspaceError ? error.message :
+          '新版校验或升级准备失败。请核对安装位置和磁盘空间，重新检查更新。' }
+      } finally { this.busy = false }
+    }
     if (kind !== 'workspace') {
       if (!this.live) throw Error()
       if (kind === 'activity') {
@@ -88,10 +115,7 @@ export class DesktopRuntime {
           return { ok: true }
         case 'backup':
         case 'restore':
-          requireState(!this.running && !this.live?.channel.pending,
-            '正在收取工作回执，请稍候再试。')
-          requireState(!this.live || this.live.canSnapshot(),
-            '还有运行中的工作或定时计划，请先结束或暂停，再创建或恢复备份。')
+          this.canStop()
           await this.close()
           this.workspace.maintain(input)
           return { ok: true }
@@ -101,6 +125,13 @@ export class DesktopRuntime {
       return { active: !!this.live, error: error instanceof WorkspaceError ? error.message :
         '无法读写本机工作区。请检查空间、文件权限和存档完整性。' }
     } finally { this.busy = false }
+  }
+
+  private canStop() {
+    requireState(!this.running && !this.live?.channel.pending,
+      '正在收取工作回执，请稍候再试。')
+    requireState(!this.live || this.live.canSnapshot(),
+      '还有运行中的工作或定时计划，请先结束或暂停，再创建或恢复备份。')
   }
 
   async close() {

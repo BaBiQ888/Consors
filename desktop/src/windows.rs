@@ -37,6 +37,13 @@ fn report(probe: bool, message: &str) {
     }
 }
 
+pub fn upgrade() -> bool {
+    unsafe {
+        MessageBoxW(tray::owner(), w!("请先保存草稿。升级将备份工作区并重新打开 Consors。有工作运行、定时计划或备份失败时会保留当前版本。继续吗？"),
+          w!("备份并重启 Consors"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES
+    }
+}
+
 pub fn startup_error(probe: bool) {
     report(
         probe,

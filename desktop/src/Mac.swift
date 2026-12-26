@@ -185,6 +185,17 @@ func install(_ test: Bool, _ callback: @escaping @convention(c) (UnsafePointer<C
     office.install()
 }
 
+@_cdecl("office_upgrade")
+func confirmUpgrade() -> Bool {
+    guard !office.testing else { return false }
+    let prompt = NSAlert()
+    prompt.messageText = "备份工作区并安装新版？"
+    prompt.informativeText = "请先保存草稿。升级将退出并重新打开 Consors。若有工作运行、定时计划或备份失败，将保留当前版本。"
+    prompt.addButton(withTitle: "稍后")
+    prompt.addButton(withTitle: "备份并重启")
+    return prompt.runModal() == .alertSecondButtonReturn
+}
+
 @_cdecl("office_confirm")
 func confirm(_ exit: Bool) { office.confirm(exit) }
 

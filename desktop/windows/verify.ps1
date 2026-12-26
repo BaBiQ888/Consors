@@ -26,6 +26,14 @@ New-Item $data -ItemType Directory | Out-Null
 Set-Content $marker 'M114'
 Invoke-Package $setup '/S'
 if (!(Test-Path $office) -or !(Test-Path $key) -or !(Test-Path $shortcut)) { throw 'Incomplete install' }
+$version = (Get-ItemProperty $key).DisplayVersion
+$pe = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
+if ($version -ne "$($pe.FileMajorPart).$($pe.FileMinorPart).$($pe.FileBuildPart).$($pe.FilePrivatePart)") {
+    throw 'Registry and installer versions differ'
+}
+Set-ItemProperty $key DisplayVersion '65535.0.0.1'
+try { Invoke-Package $setup '/S' 8 } finally { Set-ItemProperty $key DisplayVersion $version }
+Write-Output 'Installer version and downgrade refusal OK'
 $guard = [Threading.Mutex]::new($false, 'Local\Consors.Office.Desktop')
 try { Invoke-Package $setup '/S' 2 } finally { $guard.Dispose() }
 Invoke-Package $setup '/S'
@@ -41,6 +49,18 @@ try {
         Start-Process explorer.exe
         Start-Sleep -Seconds 3
     }
+    # Simulate the running host handing over the lock to the downloaded installer.
+    $guard = [Threading.Mutex]::new($false, 'Local\Consors.Office.Desktop')
+    try {
+        $upgrade = Start-Process -PassThru -FilePath $setup -ArgumentList '/S /CONSORSUPDATE'
+        Start-Sleep -Seconds 2
+        if ($upgrade.HasExited) { throw 'Updater did not wait for the old process' }
+    } finally { $guard.Dispose() }
+    if (!$upgrade.WaitForExit(100000) -or $upgrade.ExitCode) { throw 'Update handoff failed' }
+    $launched = Get-Process -Name Consors -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $office }
+    if (!$launched) { throw 'Updater did not launch the installed application' }
+    $launched | Stop-Process -Force -PassThru | Wait-Process -Timeout 20
+    Write-Output 'Updater lock handoff and relaunch OK'
     Invoke-Package $office '--self-test'
     $node = Join-Path $root 'app\node.exe'
     if (Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $node }) {

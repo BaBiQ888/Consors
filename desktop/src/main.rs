@@ -10,6 +10,8 @@ mod windows;
 use windows as native;
 mod service;
 mod system;
+mod update;
+use update::desktop_update;
 #[cfg(any(windows, test))]
 mod windows_rules;
 use service::{Host, Request};
@@ -35,6 +37,7 @@ struct Desktop {
     passed: AtomicBool,
     failed_step: AtomicU8,
     quitting: AtomicBool,
+    updating: AtomicBool,
 }
 
 fn local(url: &tauri::Url) -> bool {
@@ -143,7 +146,8 @@ fn main() {
             office,
             desktop_window,
             save_markdown,
-            desktop_alerts
+            desktop_alerts,
+            desktop_update
         ])
         .setup(move |app| {
             let data = if probe {
@@ -174,8 +178,11 @@ fn main() {
             }
             #[cfg(windows)]
             let profile = data.join("WebView2");
+            let mut host = Host::new(resources()?, data);
+            host.updates = !probe;
             app.manage(Desktop {
-                host: Mutex::new(Host::new(resources()?, data)),
+                host: Mutex::new(host),
+                updating: AtomicBool::new(false),
                 _lock: lock,
                 probe,
                 passed: AtomicBool::new(false),
@@ -247,6 +254,11 @@ fn main() {
                     let _ = fs::remove_dir_all(&host.data);
                 }
             };
+            #[cfg(target_os = "macos")]
+            if state.updating.load(Ordering::Acquire) {
+                let _ = state._lock.unlock();
+                update::relaunch();
+            }
             // On macOS the event loop can return zero even when exit(1) was requested.
             if state.probe && !state.passed.load(Ordering::Acquire) {
                 std::process::exit(state.failed_step.load(Ordering::Acquire).into());

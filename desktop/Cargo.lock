@@ -335,8 +335,10 @@ dependencies = [
 name = "consors-desktop"
 version = "0.100.2"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tokio",

@@ -1,4 +1,4 @@
-import type { DesktopTransport } from '../../frontend/infrastructure/transport/desktop'
+import type { DesktopTransport, UpdateAction, UpdateStatus } from '../../frontend/infrastructure/transport/desktop'
 import type { PublicSession } from '../../shared/contracts/session'
 
 type Invoke = <T>(name: string, args: Record<string, unknown>) => Promise<T>
@@ -20,6 +20,14 @@ export async function workspace<T>(input: object): Promise<T> {
     request: { kind: 'workspace', id: id(), input },
   })
   if (result.error) throw result.active ? new OfficeActive(result.error) : Error(result.error)
+  return result
+}
+
+export async function update(action: UpdateAction, binding?: object): Promise<UpdateStatus> {
+  const result = await call<UpdateStatus & { error?: string; active?: boolean; cancelled?: boolean }>(
+    'desktop_update', { action, binding })
+  if (result.error) throw result.active ? new OfficeActive(result.error) : Error(result.error)
+  if (result.cancelled) throw new OfficeActive('已取消安装。')
   return result
 }
 

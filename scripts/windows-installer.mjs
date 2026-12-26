@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { authenticode } from './desktop-signing.mjs'
 import { join } from 'node:path'
 
 export function ico(png) {
@@ -26,17 +27,20 @@ export async function cleanupList(root, prefix = '') {
   return commands
 }
 
-export async function installer(stage, desktop, version) {
+export async function installer(stage, desktop, version, options) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('版本号不适用于 Windows 安装包。')
   const cleanup = await cleanupList(join(stage, 'Office'))
   await writeFile(join(stage, 'cleanup.nsh'), cleanup.join('\n') + '\n')
   const flag = process.platform === 'win32' ? '/' : '-'
   execFileSync(process.env.MAKENSIS || 'makensis', [
     flag + 'V2', flag + 'NOCD', flag + 'INPUTCHARSET', 'UTF8', flag + 'DVERSION=' + version,
+    flag + 'DBUILD=' + options.build,
+    ...(options.cert ? [flag + 'DCERT=' + options.cert, flag + 'DTIMESTAMP=' + options.timestamp] : []),
     join(desktop, 'windows/installer.nsi'),
   ], { cwd: stage, stdio: 'inherit' })
   await rm(join(stage, 'cleanup.nsh'))
   const name = 'Consors-Setup-x64.exe'
+  authenticode(options, join(stage, name))
   const hash = createHash('sha256').update(await readFile(join(stage, name))).digest('hex')
   await writeFile(join(stage, 'SHA256SUMS.txt'), hash + '  ' + name + '\n')
   console.log('SHA-256', hash)

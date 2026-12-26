@@ -1,6 +1,6 @@
 import { renderPage } from '../../shared/contracts/session'
 import { installDesktopClient } from '../../frontend/infrastructure/transport/desktop'
-import { action, session } from './client'
+import { action, session, update } from './client'
 import { connect, repair, reportResult, status } from './workspace'
 
 const panel = document.getElementById('startup')!
@@ -14,6 +14,28 @@ function failure(reason = '无法连接本机服务。请先保存草稿，重�
   message.textContent = reason
   retry.hidden = false
   if (checking) void action('failed', checkpoint)
+}
+
+// Show one unobtrusive reminder per downloaded version. Only the settings
+// panel can request the native confirmation and pause the workspace.
+async function watchUpdates() {
+  let shown = ''
+  async function refresh() {
+    const status = await update('status').catch(() => undefined)
+    if (status?.phase === 'unavailable') return
+    const version = status?.version + ' (' + status?.nextBuild + ')'
+    if (status?.phase === 'ready' && shown !== version && !document.hidden) {
+      shown = version
+      const notice = document.createElement('button')
+      notice.className = 'desktop-receipt desktop-update'
+      notice.textContent = '新版 ' + version + ' 已下载，查看更新'
+      notice.onclick = () => { notice.remove(); void action('settings') }
+      document.body.append(notice)
+      setTimeout(() => notice.remove(), 15000)
+    }
+    setTimeout(refresh, 30000)
+  }
+  await refresh()
 }
 
 async function boot() {
@@ -57,6 +79,7 @@ async function boot() {
     return
   }
   panel.hidden = true
+  if (!checking) void watchUpdates()
   const result = reportResult()
   if (result) {
     message.textContent = result

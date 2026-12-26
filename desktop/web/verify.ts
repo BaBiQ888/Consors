@@ -10,6 +10,7 @@ import { storeKey } from '../../shared/domain/office/model'
 import { readWorkspace } from '../../frontend/modules/platform/application/storage'
 
 async function verifyAttachment() {
+  if ((await desktopClient?.updates('status'))?.phase !== 'unavailable') throw Error('自检不应联网更新。')
   await action('settings')
   const select = () => document.querySelector<HTMLSelectElement>('select[aria-label="切换经营模块"]')
   for (let i = 0; i < 50 && !select(); i++) await pause()

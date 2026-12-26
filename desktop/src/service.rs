@@ -20,6 +20,7 @@ type Reply = Result<Value, &'static str>;
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
+    Update,
     Activity,
     Workspace,
     Session,
@@ -68,6 +69,7 @@ struct Process {
 
 pub struct Host {
     pub root: PathBuf,
+    pub updates: bool,
     pub data: PathBuf,
     process: Option<Process>,
 }
@@ -141,8 +143,16 @@ impl Request {
         }
     }
 
+    pub fn update(action: &str, binding: Option<Value>) -> Self {
+        Self {
+            kind: Kind::Update,
+            id: Uuid::new_v4().simple().to_string(),
+            input: serde_json::json!({"action":action,"binding":binding}),
+        }
+    }
+
     pub fn internal(&self) -> bool {
-        self.kind == Kind::Activity && self.input["op"] != "resolve"
+        self.kind == Kind::Update || self.kind == Kind::Activity && self.input["op"] != "resolve"
     }
 }
 
@@ -150,6 +160,7 @@ impl Host {
     pub fn new(root: PathBuf, data: PathBuf) -> Self {
         Self {
             root,
+            updates: false,
             data,
             process: None,
         }
@@ -170,7 +181,21 @@ impl Host {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        for name in ["HOME", "TMPDIR", "TEMP", "TMP", "SystemRoot", "USERPROFILE"] {
+        if self.updates {
+            if let Some(config) = option_env!("CONSORS_DESKTOP_UPDATES") {
+                command.env("CONSORS_DESKTOP_UPDATES", config);
+            }
+        }
+        for name in [
+            "HOME",
+            "TMPDIR",
+            "TEMP",
+            "TMP",
+            "SystemRoot",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+        ] {
             if let Some(value) = std::env::var_os(name) {
                 command.env(name, value);
             }
@@ -265,11 +290,13 @@ impl Host {
             calls: worker.calls.clone(),
             seq,
             receiver,
-            timeout: Duration::from_secs(if matches!(kind, Kind::Open | Kind::Workspace) {
-                180
-            } else {
-                30
-            }),
+            timeout: Duration::from_secs(
+                if matches!(kind, Kind::Open | Kind::Workspace | Kind::Update) {
+                    180
+                } else {
+                    30
+                },
+            ),
         })
     }
 

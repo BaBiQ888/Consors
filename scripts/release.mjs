@@ -112,6 +112,7 @@ const extra = [
   'desktop/src/main.rs',
   'desktop/src/service.rs',
   'desktop/src/system.rs',
+  'desktop/src/update.rs',
   'desktop/src/mac.rs',
   'desktop/src/windows.rs',
   'desktop/src/windows/tray.rs',

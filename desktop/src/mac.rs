@@ -17,6 +17,7 @@ extern "C" {
     fn office_status(count: i32, running: i32, token: *const c_char);
     fn office_probe() -> bool;
     fn office_confirm(exit: bool);
+    fn office_upgrade() -> bool;
     fn office_settings(change: bool) -> i32;
     fn office_save(
         name: *const c_char,
@@ -84,6 +85,10 @@ pub fn install(app: &mut App) -> tauri::Result<()> {
 
 pub fn probe() -> bool {
     unsafe { office_probe() }
+}
+
+pub fn upgrade() -> bool {
+    unsafe { office_upgrade() }
 }
 
 pub fn confirm(exit: bool) {

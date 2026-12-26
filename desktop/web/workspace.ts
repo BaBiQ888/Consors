@@ -1,7 +1,7 @@
 import { firstSave, storeKey } from '../../shared/domain/office/model'
 import { readWorkspace } from '../../frontend/modules/platform/application/storage'
-import type { DesktopClient, DesktopWorkspace, RecoverySet } from '../../frontend/infrastructure/transport/desktop'
-import { action, client, OfficeActive, workspace } from './client'
+import type { DesktopClient, DesktopWorkspace, RecoverySet, UpdateAction } from '../../frontend/infrastructure/transport/desktop'
+import { action, client, OfficeActive, update, workspace } from './client'
 
 const clientKey = 'consors:duty:v1'
 const pairKey = 'consors:desktop:pair:v1'
@@ -118,6 +118,20 @@ export class Archive implements DesktopWorkspace {
     this.inspect()
   }
 
+  async updates(action: UpdateAction) {
+    if (action !== 'install') return update(action)
+    await this.flush()
+    this.paused = true
+    try {
+      const { id, revision, client } = this.binding
+      return await update(action, { id, revision, client })
+    } catch (error) {
+      if (error instanceof OfficeActive) this.paused = false
+      else this.fail(error instanceof Error ? error.message : '升级状态未知，请重新打开工作区核对。')
+      throw error
+    }
+  }
+
   async list() {
     return (await status()).sets
   }
@@ -163,6 +177,7 @@ export async function connect(current: Status, fail: (message: string) => void):
   return {
     platform: await action('windows') ? 'windows' : 'mac',
     workspace: archive,
+    updates: action => archive.updates(action),
     identity: () => archive.identity(),
     hide: client.hide,
     alerts: client.alerts,

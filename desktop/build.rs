@@ -72,6 +72,7 @@ fn main() {
         "office",
         "desktop_window",
         "desktop_alerts",
+        "desktop_update",
         "save_markdown",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).unwrap();

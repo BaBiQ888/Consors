@@ -282,7 +282,10 @@ export class DesktopWorkspace {
       rmSync(trash, { recursive: true })
       return
     }
-    requireState(sets.length < maximum || (input.op === 'restore' && (sets.length === maximum || this.status().state === 'damaged')),
+    // A migration keeps the previous workspace. At capacity the new version
+    // needs one verified set before it is safe to remove any old set.
+    const firstAfterUpgrade = input.op === 'backup' && !sets.some(s => s.build === this.build)
+    requireState(sets.length < maximum || firstAfterUpgrade || (input.op === 'restore' && (sets.length === maximum || this.status().state === 'damaged')),
       '备份已达上限，请先移除较早的备份。')
     if (input.op === 'restore') {
       requireState(key(slot) && sets.some(item => item.slot === slot) && slot !== b.slot)

@@ -26,7 +26,20 @@ export interface DesktopTransport {
   request(path: string, body: string, revision: string, signal?: AbortSignal): Promise<Response>
   hide(): Promise<void>
 }
+export type UpdateAction = 'status' | 'enable' | 'disable' | 'check' | 'cancel' | 'install'
+export interface UpdateStatus {
+  phase: 'unavailable' | 'idle' | 'checking' | 'downloading' | 'current' | 'ready' | 'error' | 'installing'
+  automatic: boolean
+  build?: number
+  version?: string
+  nextBuild?: number
+  received?: number
+  size?: number
+  checked?: number
+  result?: 'installed' | 'incomplete'
+}
 export interface DesktopClient extends DesktopTransport {
+  updates(action: UpdateAction): Promise<UpdateStatus>
   readonly platform: 'windows' | 'mac'
   workspace: DesktopWorkspace
   identity(): string

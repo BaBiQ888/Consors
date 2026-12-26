@@ -14,7 +14,7 @@ Consors 自有代码的项目级许可证尚未选定。此页记录随仓库和
 
 ## Mac 桌面试用版
 
-[桌面构建](scripts/build-desktop.mjs)使用 Tauri 2.11.2、tauri-build 2.6.2、Tokio 1.52.3、Serde 1.0.228、serde_json 1.0.149 和 uuid 1.23.1。分别用于 WebView 与构建、异步回执、消息校验和实例标识。由 crates.io 提供，依赖版本、来源和校验值见 [Cargo.lock](desktop/Cargo.lock)。Rust 工具链仅用于开发。本机开发包约 143 MiB，未优化体积。构建时汇总当前架构的包名、版本、许可标识、来源和包根目录中的许可声明到 `Rust-NOTICES.txt`。未附完整许可文本的依赖和再分发条件仍需逐项核对，限本机试用。
+[桌面构建](scripts/build-desktop.mjs)使用 Tauri 2.11.2、tauri-build 2.6.2、Tokio 1.52.3、Serde 1.0.228、serde_json 1.0.149 和 uuid 1.23.1。分别用于 WebView 与构建、异步回执、消息校验和实例标识。由 crates.io 提供，依赖版本、来源和校验值见 [Cargo.lock](desktop/Cargo.lock)。Mac 原子交换应用目录使用 libc 0.2.186，Windows 启动安装器前使用 sha2 0.10.9 复核摘要。二者原已锁定，采用 MIT 或 Apache-2.0 许可。Rust 工具链仅用于开发。本机开发包约 143 MiB，未优化体积。构建时汇总当前架构的包名、版本、许可标识、来源和包根目录中的许可声明到 `Rust-NOTICES.txt`。未附完整许可文本的依赖和再分发条件仍需逐项核对，限本机试用。
 
 内置 [Node.js 24.10.0](https://nodejs.org/dist/v24.10.0/) 的 macOS arm64 二进制，许可及第三方声明保存在 `Node-LICENSE.txt`。[官方清单](https://nodejs.org/dist/v24.10.0/SHASUMS256.txt)中 darwin-arm64.tar.xz 的 SHA-256 为 `0ba4910a69a256798729d5a3a42539d0b72670c052b67519b5f79f246121084a`，本机构建在临时签名前另核对可执行文件和许可的摘要。使用原网页与内置工具的许可声明。正式分发前须检查运行时安全更新，独立重验后才更换锁定版本。
 

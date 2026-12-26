@@ -5,21 +5,30 @@ CRCCheck force
 ManifestDPIAware true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
+!include "WordFunc.nsh"
+!ifdef CERT
+!uninstfinalize 'signtool.exe sign /sha1 ${CERT} /fd SHA256 /tr ${TIMESTAMP} /td SHA256 "%1"' = 0
+!define EDITION "已签名"
+!else
+!define EDITION "本机试用版"
+!endif
 !define PRODUCT "Consors Desktop"
 !define ROOT "$LOCALAPPDATA\Programs\Consors Desktop"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Consors.Office.Desktop"
 !define WEBVIEW "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Name "${PRODUCT}"
 OutFile "Consors-Setup-x64.exe"
-VIProductVersion "${VERSION}.114"
+VIProductVersion "${VERSION}.${BUILD}"
 VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "FileDescription" "Consors Desktop · Windows x64"
-VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}.${BUILD}"
 VIAddVersionKey "LegalCopyright" "Consors contributors"
 Var Lock
+Var Updating
 
 !define MUI_WELCOMEPAGE_TITLE "安装 Consors Desktop"
-!define MUI_WELCOMEPAGE_TEXT "Windows 11 x64 本机试用版 · 仅当前用户$\r$\n$\r$\n升级前请先在「我的公司」备份工作区，保留原安装包，再从系统托盘完全退出。$\r$\n$\r$\n安装和卸载均保留公司、备份和通知偏好。"
+!define MUI_WELCOMEPAGE_TEXT "Windows 11 x64 ${EDITION} · 仅当前用户$\r$\n$\r$\n升级前请先在「我的公司」备份工作区，保留原安装包，再从系统托盘完全退出。$\r$\n$\r$\n安装和卸载均保留公司、备份和通知偏好。"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN
@@ -35,8 +44,19 @@ Var Lock
 !macro Guard
   SetShellVarContext current
   StrCpy $INSTDIR "${ROOT}"
+  StrCpy $2 80
+  waitForExit:
   System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\Consors.Office.Desktop") p.r0 ?e'
   Pop $1
+  ${If} $Updating == 1
+  ${AndIf} $0 != 0
+  ${AndIf} $1 == 183
+  ${AndIf} $2 > 0
+    System::Call 'kernel32::CloseHandle(p r0)'
+    IntOp $2 $2 - 1
+    Sleep 250
+    Goto waitForExit
+  ${EndIf}
   ${If} $0 == 0
   ${OrIf} $1 == 183
     MessageBox MB_ICONSTOP "请从系统托盘完全退出 Consors 并关闭其他安装程序，再重试。" /SD IDOK
@@ -53,7 +73,22 @@ Function .onInit
     SetErrorLevel 3
     Abort
   ${EndIf}
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/CONSORSUPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Updating 1
+  ${EndIf}
   !insertmacro Guard
+  ReadRegStr $0 HKCU "${KEY}" "DisplayVersion"
+  ${If} $0 != ""
+    ${VersionCompare} "$0" "${VERSION}.${BUILD}" $1
+    ${If} $1 == 1
+      MessageBox MB_ICONSTOP "已安装的版本更新。请使用相同或更新的安装包。" /SD IDOK
+      SetErrorLevel 8
+      Abort
+    ${EndIf}
+  ${EndIf}
   SetRegView 32
   ReadRegStr $0 HKLM "${WEBVIEW}" "pv"
   ${If} $0 == ""
@@ -137,7 +172,7 @@ Section
   IfErrors rollback
   CreateShortcut "$SMPROGRAMS\Consors Desktop.lnk" "$INSTDIR\app\Consors.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "${PRODUCT}"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}.${BUILD}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\app\Consors.exe"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR\app"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\app\Uninstall.exe"'
@@ -164,6 +199,9 @@ Section
   SetErrorLevel 5
   Abort
   done:
+  ${If} $Updating == 1
+    Call StartOffice
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"

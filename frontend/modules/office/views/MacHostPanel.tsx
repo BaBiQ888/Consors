@@ -1,4 +1,4 @@
-import { desktopClient, type AlertState, type DesktopClient } from '../../../infrastructure/transport/desktop'
+import { desktopClient, type AlertState, type DesktopClient, type UpdateAction, type UpdateStatus } from '../../../infrastructure/transport/desktop'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ChevronRight, Monitor, Server, ShieldCheck } from 'lucide-react'
 import type { ModuleProps } from '../../platform/application/workspace'
@@ -12,6 +12,80 @@ function localBridge(): Bridge | undefined {
   const host = window as Window & { webkit?: { messageHandlers?: { consors?: Bridge } } }
   const bridge = host.webkit?.messageHandlers?.consors
   return typeof bridge?.postMessage === 'function' ? bridge : undefined
+}
+
+function DesktopUpdates({ client }: { client: DesktopClient }) {
+  const [status, setStatus] = useState<UpdateStatus>()
+  const [busy, setBusy] = useState<UpdateAction>()
+  const [error, warn] = useState('')
+  const pending = useRef(false)
+  const sequence = useRef(0)
+  async function run(action: UpdateAction) {
+    if (pending.current) return
+    const turn = ++sequence.current
+    const change = action !== 'status'
+    if (change) {
+      pending.current = true
+      setBusy(action)
+      warn('')
+    }
+    try {
+      const value = await client.updates(action)
+      if (sequence.current === turn) setStatus(value)
+    } catch (cause) {
+      if (sequence.current === turn) warn(cause instanceof Error ? cause.message : '暂时无法读取更新状态，请稍后重试。')
+    } finally {
+      if (change) {
+        pending.current = false
+        setBusy(undefined)
+      }
+    }
+  }
+  useEffect(() => {
+    void run('status')
+    return () => { sequence.current++ }
+  }, [client])
+  const phase = status?.phase
+  const transfer = phase === 'checking' || phase === 'downloading'
+  useEffect(() => {
+    if (!status || phase === 'unavailable' || phase === 'installing') return
+    const timer = window.setInterval(() => void run('status'), transfer ? 700 : 5000)
+    return () => window.clearInterval(timer)
+  }, [client, phase, transfer])
+  const installing = phase === 'installing' || busy === 'install'
+  const disabled = Boolean(busy) || installing
+  const percent = status?.size ? Math.floor(100 * (status.received || 0) / status.size) : 0
+  return (
+    <section className="ws-card ws-stack">
+      <h4><ShieldCheck size={17} aria-hidden="true" />版本更新{status?.build && ' · 构建 ' + status.build}</h4>
+      {phase === 'unavailable' ? <>
+        <p>此版本未启用在线更新，不会联网检查。</p>
+        <p className="ws-muted">手动升级前，请在「我的公司」创建并核对备份，完全退出后再安装可信来源的新版。保留原应用与备份。</p>
+      </> : status ? <>
+        {status.result && <p>{status.result === 'installed' ? '已升级到当前版本。' : '上次升级未完成，仍在使用当前版本。'}</p>}
+        <p role="status">{installing ? '正在确认安装并准备工作区备份…'
+          : phase === 'ready' ? '已下载 v' + status.version + '（构建 ' + status.nextBuild + '）。请保存草稿并暂停定时计划。'
+          : phase === 'current' ? '已是最新版本。'
+          : phase === 'checking' ? '正在检查签名清单…'
+          : phase === 'downloading' ? '正在下载 v' + status.version + ' · ' + percent + '%'
+          : phase === 'error' ? '更新未完成，请检查网络或磁盘空间。校验失败的新版不会安装。'
+          : '检查时会下载可用的新版，安装前会请你确认。'}</p>
+        <label className="ws-row">
+          <input type="checkbox" checked={status.automatic} disabled={disabled}
+            onChange={e => void run(e.currentTarget.checked ? 'enable' : 'disable')} />
+          启动及每 12 小时自动检查并下载
+        </label>
+        {status.checked && <p className="ws-muted">上次检查 {new Date(status.checked).toLocaleString()}</p>}
+        <div className="ws-row">
+          {phase === 'ready' && <button className="ws-btn" disabled={disabled}
+            onClick={() => void run('install')}>备份并重启更新…</button>}
+          <button className="ws-btn" disabled={disabled}
+            onClick={() => void run(transfer ? 'cancel' : 'check')}>{transfer ? '取消' : '检查并下载'}</button>
+        </div>
+      </> : <button className="ws-btn" onClick={() => void run('status')}>{error ? '重试' : '读取更新状态…'}</button>}
+      {error && <p className="ws-alert" role="alert">{error}</p>}
+    </section>
+  )
 }
 
 function DesktopPanel({ client, version }: { client: DesktopClient; version?: string }) {
@@ -76,11 +150,7 @@ function DesktopPanel({ client, version }: { client: DesktopClient; version?: st
               onClick={() => void refresh(true)}>{on ? '关闭系统通知' : '开启系统通知…'}</button>
           </div>
         </section>
-        <section className="ws-card ws-stack">
-          <h4><ShieldCheck size={17} aria-hidden="true" />手动升级</h4>
-          <p>在「我的公司」中创建并核对工作区备份，完全退出后再安装新版本。</p>
-          <p className="ws-muted">请保留原应用与备份。本机试用版不会自动下载或替换应用。</p>
-        </section>
+        <DesktopUpdates client={client} />
       </div>
       {error && <p className="ws-alert" role="alert">{error}</p>}
     </div>

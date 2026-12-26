@@ -10,6 +10,13 @@ on:
       - 'backend/src/bootstrap/desktop-activity.ts'
       - 'tests/desktop-activity.test.mjs'
       - 'desktop/src/main.rs'
+      - 'desktop/src/update.rs'
+      - 'desktop/src/service.rs'
+      - 'backend/src/infrastructure/updates/**'
+      - 'backend/src/bootstrap/desktop-runtime.ts'
+      - 'scripts/desktop-signing.mjs'
+      - 'scripts/sign-desktop-update.mjs'
+      - 'tests/desktop-updates.test.mjs'
       - 'desktop/src/windows/**'
       - 'desktop/windows/**'
       - 'scripts/windows-installer.mjs'
@@ -44,6 +51,7 @@ jobs:
       - run: npm.cmd ci --no-fund --no-audit
       - id: desktop
         run: npm.cmd run build:desktop -- --windows
+      - run: npm.cmd run test:module -- tests/desktop-updates.test.mjs
       - run: npm.cmd run test:module -- tests/desktop-windows.test.mjs
       - run: npm.cmd run test:module -- tests/desktop.test.mjs
       - run: npm.cmd run test:module -- tests/desktop-activity.test.mjs

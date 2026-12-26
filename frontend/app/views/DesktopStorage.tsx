@@ -57,7 +57,7 @@ export function DesktopStorage({ workspace, count, writable }: {
       <div className="ws-stack">
         <p className="description">
           本机共 {count} 家公司。备份包含员工、项目、工单、费用和工作文件。
-          模型密钥、登录会话、同步站和单独保存的版本不在其中。仅供本机恢复，最多主动创建 12 份。
+          模型密钥、登录会话、同步站和单独保存的版本不在其中。仅供本机恢复，可创建 12 份备份。升级后可额外创建首份新版备份。
         </p>
         {!choice && <>
           <button className="primary wide" disabled={!sets} onClick={() => choose({ op: 'backup' })}>

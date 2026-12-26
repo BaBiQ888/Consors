@@ -31,7 +31,9 @@ async function* frames() {
 }
 
 async function serve(instance: string, build: string) {
-  const runtime = new DesktopRuntime(build)
+  const settings = process.env.CONSORS_DESKTOP_UPDATES
+  delete process.env.CONSORS_DESKTOP_UPDATES
+  const runtime = new DesktopRuntime(build, settings)
   let last = 0
   const active = new Set<Promise<void>>()
   try {
