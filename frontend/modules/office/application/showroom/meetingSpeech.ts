@@ -1,5 +1,6 @@
 import type { Company } from '../../../../../shared/domain/office/model'
 import { meeting } from '../../../../../shared/domain/collaboration/project'
+import { focus } from '../conversation/focus'
 import { script } from './performance'
 import { voiceFor } from './phonemes'
 import { roomSound, type RoomSound } from './roomSound'
@@ -111,11 +112,13 @@ export class MeetingSpeech {
     arrived: (id: string) => boolean,
     still: boolean,
   ) {
-    if (still || !room) {
+    const call = focus()
+    if (still || !room || (call && (call.room !== room || call.hearing))) {
       this.clear()
       return
     }
-    const eligible = (t: Turn) => t.room === room && attendees.includes(t.by)
+    const eligible = (t: Turn) =>
+      t.session === this.audio.session && t.room === room && attendees.includes(t.by)
     if (this.turn && !eligible(this.turn)) {
       if (this.turn.player) this.audio.stop()
       this.turn = undefined

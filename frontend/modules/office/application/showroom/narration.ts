@@ -62,6 +62,7 @@ export function narrate(
   prepared?: Promise<Clip | undefined>,
   cancelPrepared?: () => void,
   profile?: Tone | string,
+  onLine?: (line: string) => void,
 ): Playback & { caption: () => string } {
   const lines = phrases(text)
   if (!lines.length) throw Error('请填写中文台词。')
@@ -106,6 +107,7 @@ export function narrate(
     }
     start = ctx.currentTime + 0.045
     node.start(start)
+    onLine?.(clip.text)
     fetchNext()
   }
   function fetchNext() {

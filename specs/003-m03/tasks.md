@@ -32,6 +32,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A07 项目讨论与决策 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 和 [project.test.mjs](../../tests/project.test.mjs) 验证新会议无台词，留言不代答，仅匹配的模型回执生成发言，同一决策只派一次。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 和 [project.test.mjs](../../tests/project.test.mjs) 验证新会议无台词，留言不代答，仅匹配的模型回执生成发言，同一决策只派一次。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。
 - 验证边界。真实上游回复质量
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)

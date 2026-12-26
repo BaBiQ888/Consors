@@ -18,6 +18,7 @@ import {
   MessagesSquare,
   Plus,
 } from 'lucide-react'
+import { VoiceBar } from '../../office/views/VoiceBar'
 import Avatar from '../../office/views/Avatar'
 import type { Company } from '../../../../shared/domain/office/model'
 import { gateway } from '../../employees/application/pi'
@@ -31,6 +32,7 @@ import {
   cases,
   requiresCase,
   pauseMeeting,
+  interjectProject,
   speak,
   type Question,
   type Project,
@@ -342,6 +344,32 @@ export function ProjectRoom({
             {p.members[p.reply.by].name}正在使用 {p.reply.model} 准备发言…
           </p>
         )
+      )}
+      {isMeeting && tab === '群聊' && (
+        <VoiceBar
+          key={JSON.stringify([c.id, p.id])}
+          company={c.id}
+          room={'project/' + p.id}
+          listeners={roles.map((role) => p.members[role].id)}
+          limit={260}
+          canSubmit={!msg.trim()}
+          replyApproved={!!(!p.reply && !mode.autonomous && useModel && p.stage === 'meeting')}
+          draft={(text) => {
+            if (msg.trim() || p.reply) return false
+            setModel(false)
+            setMsg(text)
+            return true
+          }}
+          submit={async (text) => {
+            const ok = !p.reply && !mode.autonomous && useModel && p.stage === 'meeting'
+              ? ask({ message: text, target, challenge })
+              : change((_c, live) => interjectProject(live, Date.now(), text))
+            if (!ok) throw Error()
+            setModel(false)
+            setChallenge(false)
+            return undefined
+          }}
+        />
       )}
       {isMeeting && !p.reply && tab === '群聊' && (
         <form className="chat-input" onSubmit={send}>

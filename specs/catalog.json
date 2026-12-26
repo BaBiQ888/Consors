@@ -105,6 +105,7 @@
         "frontend/modules/collaboration/views/Meeting.tsx",
         "shared/domain/collaboration/project.ts",
         "frontend/modules/collaboration/application/team.ts",
+        "frontend/modules/office/views/VoiceBar.tsx",
         "frontend/app/hooks/useCompanies.ts",
         "frontend/modules/projects/views/GoalProject.tsx",
         "frontend/app/views/MeetingPage.tsx",
@@ -378,7 +379,8 @@
         "frontend/modules/office/application/showroom/phonemes.ts",
         "backend/src/modules/speech/openvoice.ts",
         "backend/src/modules/speech/delivery.ts",
-        "frontend/modules/office/application/showroom/prosody.ts"
+        "frontend/modules/office/application/showroom/prosody.ts",
+        "backend/src/modules/speech/recognition.ts"
       ],
       "tests": [
         "tests/showroom.test.mjs",
@@ -4477,7 +4479,7 @@
       "file": "M01-M11.md",
       "id": "M3",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [project.test.mjs](../../tests/project.test.mjs) 验证新会议无台词，留言不代答，仅匹配的模型回执生成发言，同一决策只派一次。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [project.test.mjs](../../tests/project.test.mjs) 验证新会议无台词，留言不代答，仅匹配的模型回执生成发言，同一决策只派一次。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
       "gap": "真实上游回复质量",
       "scenario": "项目讨论与决策",
       "condition": "CEO 可留言、点名并授权模型回答。等待和刷新不代发。确认决策后只派发一次后续任务"
@@ -4612,7 +4614,7 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。[四向扩建实测](../../docs/acceptance/office-floor.md)核对旧公司与区域取景。[外观与动作](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。[四向扩建实测](../../docs/acceptance/office-floor.md)核对旧公司与区域取景。[外观与动作](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
       "gap": "其他显卡与触屏真机",
       "scenario": "楼层导览与布局兼容",
       "condition": "一键查看全层及七个区域，保留已存工位与摆件。关闭近景可回到全层，进入布置时复位至可编辑区域"
@@ -4621,7 +4623,7 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。[office-floor.test.mjs](../../tests/office-floor.test.mjs)核对转向后的座位和茶歇。[入座与茶歇](../../docs/acceptance/office-interior.md)。[外观与动作](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。",
+      "proof": "[rooms.test.mjs](../../tests/rooms.test.mjs) 核对茶歇到齐计时和派工中断，汇报只统计本人实际工作。[office-production.test.mjs](../../tests/office-production.test.mjs) 核对成品无茶歇台词。[showroom.test.mjs](../../tests/showroom.test.mjs)核对步态、落座、打字、真实派工和会议中断。[office-floor.test.mjs](../../tests/office-floor.test.mjs)核对转向后的座位和茶歇。[入座与茶歇](../../docs/acceptance/office-interior.md)。[外观与动作](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
       "gap": "无",
       "scenario": "员工活动与中断",
       "condition": "两人茶歇在双方到达后开始，不生成对话。派工和会议优先。到 CEO 办公室汇报时只统计本人负责的任务，生活事件不触发模型请求"
@@ -4729,7 +4731,7 @@
       "file": "M12-M23.md",
       "id": "M16",
       "state": "本机通过",
-      "proof": "[m16.test.mjs](../../tests/m16.test.mjs) 检查按题授权、撤权、暂停、回执和派工去重。[local-sessions.test.mjs](../../tests/local-sessions.test.mjs) 核对按人登记，离线不代答。见[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。",
+      "proof": "[m16.test.mjs](../../tests/m16.test.mjs) 检查按题授权、撤权、暂停、回执和派工去重。[local-sessions.test.mjs](../../tests/local-sessions.test.mjs) 核对按人登记，离线不代答。见[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
       "gap": "真实上游中断后的费用",
       "scenario": "智能会议",
       "condition": "可点名、插话和暂停，按议题授权模型发言，达到执行或预算上限后停止，同一决议只生成一个工作单"
@@ -5197,7 +5199,7 @@
       "file": "M60-M72.md",
       "id": "M68",
       "state": "本机通过",
-      "proof": "[m68.test.mjs](../../tests/m68.test.mjs) 一人两单共用一个会话，决策互斥，两个受控工具同时等待、逆序返回，正文和回执不串单。 2026-12-19 [专项](../../tests/unified-sessions.test.mjs)验证本机双端口的私聊、会议、返工和自主决策串行，其他员工独立交稿。[会话短测](../../docs/acceptance/iteration-076.md)覆盖 8 人、12,288 个轮次及 4,096 次排队取消。",
+      "proof": "[m68.test.mjs](../../tests/m68.test.mjs) 一人两单共用一个会话，决策互斥，两个受控工具同时等待、逆序返回，正文和回执不串单。 2026-12-19 [专项](../../tests/unified-sessions.test.mjs)验证本机双端口的私聊、会议、返工和自主决策串行，其他员工独立交稿。[会话短测](../../docs/acceptance/iteration-076.md)覆盖 8 人、12,288 个轮次及 4,096 次排队取消。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
       "gap": "实际模型提供方并发环境",
       "scenario": "单员工多任务",
       "condition": "同一员工同时收到两项任务，只有一个会话，模型决策不重叠。两项独立工具可并行，逆序返回时结果不串单，受限资料不跨任务泄露"
@@ -5674,7 +5676,7 @@
       "file": "M88-M88.md",
       "id": "M88",
       "state": "本机通过",
-      "proof": "[方式切换](../../tests/entry-mode.test.mjs)与[目标及主管](../../tests/entry-goals.test.mjs)覆盖自主首选、独立授权、人员资格及旧版降级。",
+      "proof": "[方式切换](../../tests/entry-mode.test.mjs)与[目标及主管](../../tests/entry-goals.test.mjs)覆盖自主首选、独立授权、人员资格及旧版降级。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
       "gap": "JSDOM 与受控模型，未实机跨浏览器验证",
       "scenario": "自主优先入口与目标、主管接入",
       "condition": "新服务提供自主执行和明确标注的兼容流程。目标派工和主管托管按负责人核对资格、资料与授权，切换方式不触发派单或模型请求，旧服务和离线入口保持可用"

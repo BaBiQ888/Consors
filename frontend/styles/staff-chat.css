@@ -183,3 +183,127 @@
   margin: 2px 0;
   accent-color: #306f54;
 }
+
+.live-voice {
+  display: grid;
+  gap: 7px;
+  color: #305a4a;
+  font-size: 13px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.live-voice.on {
+  padding: 11px;
+  border-radius: 15px;
+  background: linear-gradient(125deg, #e7f2e8, #f5f8ee);
+  border: 1px solid #d4e4d4;
+}
+.live-voice .voice-buttons,
+.live-voice .voice-buttons label,
+.live-voice .voice-buttons button,
+.live-voice .voice-active strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.live-voice .voice-buttons {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.live-voice .voice-buttons button {
+  margin: 0;
+  justify-content: center;
+  color: #24593f;
+  border: 1px solid #cbdece;
+  background: #f7fbf6;
+  padding: 7px 11px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.live-voice .voice-buttons button.voice-start {
+  background: #eaf3ea;
+  font-weight: 600;
+}
+.live-voice .voice-buttons button:enabled:hover {
+  background: #daeadc;
+}
+.live-voice.on .voice-buttons button:first-child {
+  color: #8d4332;
+  background: #fff6ed;
+  border-color: #ebd5c6;
+}
+.live-voice .voice-buttons label {
+  margin: 0;
+  color: #4b6859;
+  cursor: pointer;
+  font-size: 13px;
+}
+.live-voice .voice-buttons input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #265e49;
+}
+.live-voice small {
+  color: #546e61;
+  font-size: 12px;
+}
+.live-voice svg {
+  width: 15px;
+  height: 15px;
+}
+.live-voice .voice-active {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.live-voice .voice-active > div {
+  min-width: 0;
+  flex: 1;
+}
+.live-voice .voice-active canvas {
+  position: static;
+  pointer-events: none;
+  filter: none;
+  flex: none;
+  width: 83px;
+  height: 90px;
+  background: radial-gradient(ellipse at 50% 10%, #fffbe3, #badac9);
+  border-radius: 12px;
+}
+.live-voice strong i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2d8a66;
+  box-shadow: 0 0 0 3px #d1e9dc;
+}
+.live-voice meter {
+  width: 100%;
+  max-width: 170px;
+  height: 11px;
+  margin: 4px 0;
+  display: block;
+}
+.live-voice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  max-height: 78px;
+  overflow: auto;
+}
+.live-voice .voice-reply {
+  color: #1b4938;
+  padding: 7px 10px;
+  background: #ffffffb8;
+  border-radius: 9px;
+}
+.live-voice textarea {
+  width: 100%;
+  min-height: 64px;
+  border-radius: 9px;
+  border: 1px solid #d4e3d5;
+  padding: 7px 9px;
+  font: inherit;
+}

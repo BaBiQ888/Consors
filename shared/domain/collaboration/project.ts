@@ -300,6 +300,15 @@ export function pauseMeeting(c: Company, p: Project, now: number) {
 }
 function recordQuestion(p: Project, now: number, { message, target, challenge }: Question) {
   if (p.reply) throw Error('请等待这次发言结束')
+  return recordOpinion(p, now, { message, target, challenge })
+}
+
+// A spoken interjection is a note. It never changes the pending receipt,
+// speaker, model authorization or budget of a request already submitted.
+export function interjectProject(p: Project, now: number, message: string) {
+  recordOpinion(p, now, { message, target: 'all', challenge: false })
+}
+function recordOpinion(p: Project, now: number, { message, target, challenge }: Question) {
   if (!meeting(p)) throw Error('会议已经结束')
   if (!message.trim() || message.length > 260) throw Error('请填写 1 到 260 字的消息')
   if (p.posts.filter((m) => m.by === 'CEO').length >= 30)

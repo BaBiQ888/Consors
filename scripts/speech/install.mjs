@@ -6,8 +6,14 @@ const base =
   'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/'
 const clone =
   'https://huggingface.co/Hinotsuba/OpenVoice-ONNX-v2/resolve/74104c72661cc678d7ef1b743f05321d1756a5b4/'
+const listen =
+  'https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30/resolve/a65c41b60ff6b0a4da38b0e64eabf038861c2318/'
 const folder = new URL('./node_modules/.voices/', import.meta.url)
 const assets = {
+  'listen/encoder.int8.onnx': '5ac51e27981bb4dab01bb9be4958453ba50c3b61c063ddda0eab23fd3671aa4f',
+  'listen/decoder.onnx': '06522ad63cec0fdf6809f4e1db9bb4f7d710c34582e3b35db62ac60eccafac7e',
+  'listen/joiner.int8.onnx': 'b34584dc6f561089e1d747fedebb3765f2caa72c927ef54d7ca55e5ae40a814b',
+  'listen/tokens.txt': '6193c7ea1c96d0d9a1e9652789b40d13a8a913b434a5451e93158f5a09fd6652',
   'tone_extract.onnx': 'e91c2cb696e199d2519ed8b62ca6e3c8e42cb99ca13955dd6e188051486e681c',
   'tone_color.onnx': '896195b84b0cb87a828bb8cab06577e9c024356bc9727b1a8f4174154bc0affa',
   'voice.onnx': 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478',
@@ -21,10 +27,13 @@ const assets = {
   'zm_yunyang.bin': '261e2c89470534dbbcb8fd98b8fdc495ec94063d9bb6c8277f7be43cccba3f42',
 }
 await mkdir(folder, { recursive: true })
+await mkdir(new URL('listen/', folder), { recursive: true })
 for (const [file, hash] of Object.entries(assets)) {
-  const url = file.startsWith('tone_')
-    ? clone + file
-    : base + (file === 'voice.onnx' ? 'onnx/model_quantized.onnx' : 'voices/' + file)
+  const url = file.startsWith('listen/')
+    ? listen + file.slice(7)
+    : file.startsWith('tone_')
+      ? clone + file
+      : base + (file === 'voice.onnx' ? 'onnx/model_quantized.onnx' : 'voices/' + file)
   console.log('获取本机语音资源', file)
   const result = spawnSync(
     'curl',
@@ -49,4 +58,4 @@ for (const [file, hash] of Object.entries(assets)) {
     throw Error('资源校验失败。')
   await writeFile(new URL(file, folder), result.stdout)
 }
-console.log('已安装 8 个普通话音色和 OpenVoice V2。')
+console.log('已安装 8 个普通话音色、OpenVoice V2 和流式语音识别。')

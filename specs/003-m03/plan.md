@@ -16,6 +16,10 @@
 
 `startMeeting` 建立空讨论，初始 `round` 为 0。留言只记 CEO 原话。点名授权后按发言人调用模型，`recordReply` 核对待回问题，只把匹配的成功回执写成员工发言。切换公司、等待和重载均不代答或重发。`dispatch` 仅在未决策且无待回发言时建立一对任务。正文提交后，设计师按正文标题排版。
 
+## 麦克风输入与打断
+
+项目选题会群聊复用 [VoiceBar](../../frontend/modules/office/views/VoiceBar.tsx)。转写完成后，仅在当前已选择模型、无待回票据且处于可点名阶段时沿用 ask，其余调用 interjectProject 只记录 CEO 原话。已有点名的归属、计次和回执条件不变。暂停及结束状态沿用原会议约束。见[语音验收](../../docs/acceptance/office-intercom.md)。
+
 ## 异常与验证
 
 占用、重复角色或未授权材料会阻止立项。故事方案需要案例，取消真实案例要求须明确确认。[project.test.mjs](../../tests/project.test.mjs) 覆盖重复决策、恢复封面和取消释放成员，[interface.test.mjs](../../tests/interface.test.mjs) 覆盖会议室入座与决策后下载。

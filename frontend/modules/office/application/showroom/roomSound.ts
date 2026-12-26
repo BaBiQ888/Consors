@@ -73,6 +73,10 @@ export class RoomSound {
     if (ctx) void ctx.close().catch(() => {})
     this.update({ ...idle, error })
   }
+  interrupt() {
+    this.session++
+    this.stop()
+  }
   stop(preserve = false) {
     if (!preserve) this.discard()
     this.player?.dispose()

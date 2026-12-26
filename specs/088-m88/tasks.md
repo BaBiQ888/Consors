@@ -27,7 +27,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A140 自主优先入口与目标、主管接入 · 本机通过
 
-- [x] 核对本机行为。[方式切换](../../tests/entry-mode.test.mjs)与[目标及主管](../../tests/entry-goals.test.mjs)覆盖自主首选、独立授权、人员资格及旧版降级。
+- [x] 核对本机行为。[方式切换](../../tests/entry-mode.test.mjs)与[目标及主管](../../tests/entry-goals.test.mjs)覆盖自主首选、独立授权、人员资格及旧版降级。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。
 - 验证边界。JSDOM 与受控模型，未实机跨浏览器验证
 - [查看原始验收记录](../../docs/acceptance/M88-M88.md)
 

@@ -45,6 +45,10 @@ const vowels: Record<string, string> = {
   ing: 'iŋ',
   iong: 'jʊŋ',
   iu: 'jou',
+  // Standalone you, wei and wen expand to their uncontracted finals.
+  iou: 'jou',
+  uei: 'wei',
+  uen: 'wən',
   o: 'wo',
   ong: 'ʊŋ',
   ou: 'ou',

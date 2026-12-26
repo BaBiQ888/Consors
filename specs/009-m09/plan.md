@@ -66,6 +66,10 @@
 
 [音色转换](../../backend/src/modules/speech/openvoice.ts)与合成共用有界串行队列。用户确认本人录音授权后，浏览器提交 22.05 kHz 的单声道 PCM16。服务按 1024 点周期 Hann 窗、256 步长生成幅度谱，提取 256 维特征，按相同预处理转换合成片段。补齐末帧后按原始时长裁回 24 kHz。[语气规则](../../backend/src/modules/speech/delivery.ts)只控制表现层。前端对轻微音调曲线作反向时间映射，再用[波形分析](../../frontend/modules/office/application/showroom/prosody.ts)微调边界和音量包络，调节头、手和面部动作。见[本机复验](../../docs/acceptance/office-voiceprint.md)。
 
+## 麦克风输入与打断
+
+用户手动开麦，浏览器只允许本机入口。分段门限随底噪和外放状态调整，识别由 [Recognition](../../backend/src/modules/speech/recognition.ts) 管理短时流，Zipformer 适配器校验资源后在本机推断。每句有独立随机标识和连续包号，限制容量、时长与过期时间。仅最终文字能进入原操作。收音、音量、思考及播放时钟只在当前页面生效。开口时中止旧播报，清除预取和待播队列。骨架、眨眼、口型和动作继续由原表现层更新。听者轻微转头和点头，工作、行走与座位状态保持原语义。见[语音验收](../../docs/acceptance/office-intercom.md)。
+
 ## 异常与验证
 
 人数不足或第二个站位被挡时保留原活动。[rooms.test.mjs](../../tests/rooms.test.mjs) 检查往返路线、等待、中断和宠物回应。[interface.test.mjs](../../tests/interface.test.mjs) 验证相机投影和布置复位，显卡渲染效果仍需实机核对。

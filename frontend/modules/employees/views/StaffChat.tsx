@@ -4,6 +4,7 @@ import type { StaffChat as Conversation } from '../hooks/useStaffChat'
 import { EntryContext, type EntryItem } from '../hooks/entryClient'
 import { AttentionContext, listenForWork } from '../hooks/useWorkStatus'
 import { deliveryTitle } from '../application/deliveryTitle'
+import { VoiceBar } from '../../office/views/VoiceBar'
 import { download } from './DeliveryReader'
 
 function useRecentDrafts(chat: Conversation) {
@@ -212,6 +213,25 @@ export function StaffChat({
           <button type="button" className="link" onClick={() => drafts.quote(false)}>取消引用</button>
         </div>
       )}
+      <VoiceBar
+        key={JSON.stringify([chat.company, chat.owner, chat.actor])}
+        company={chat.company}
+        person={chat.person}
+        listeners={[chat.owner]}
+        limit={1200}
+        canSubmit={!unavailable && !pending && !quoted && !chat.text.trim()}
+        draft={(text) => {
+          if (chat.text.trim() || pending) return false
+          chat.edit(text)
+          input.current?.focus()
+          return true
+        }}
+        submit={async (text, signal) => {
+          if (pending || unavailable || quoted || chat.text.trim() || signal.aborted) throw Error()
+          chat.edit(text)
+          return (await chat.send(undefined, signal)) || undefined
+        }}
+      />
       <div className="staff-compose">
         <textarea
           ref={input}

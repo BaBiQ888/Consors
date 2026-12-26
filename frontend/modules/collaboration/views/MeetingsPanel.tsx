@@ -1,3 +1,4 @@
+import { VoiceBar } from '../../office/views/VoiceBar'
 import { useEntryMode } from '../../employees/views/EntryMode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Download, MessageSquareText, Plus } from 'lucide-react'
@@ -351,6 +352,18 @@ function Topic({
       if (controller.current === runner && !runner.signal.aborted) pause()
     }
   }
+  async function spoken(text: string, signal: AbortSignal) {
+    pause()
+    if (!mutate((team) => interject(findMeeting(team, m.id), index, text))) throw Error()
+    setError('')
+    setApproval('')
+    // Only the already authorized per-speaker path may take a response.
+    if (authorized && !mode.autonomous && !blocked && !signal.aborted) {
+      signal.addEventListener('abort', pause, { once: true })
+      try { await speak(false) } finally { signal.removeEventListener('abort', pause) }
+    }
+    return undefined
+  }
   function insert() {
     pause()
     if (mutate((team) => interject(findMeeting(team, m.id), index, comment))) {
@@ -506,6 +519,24 @@ function Topic({
           <p role="alert" className="m16-note">
             {error}
           </p>
+        )}
+        {!d && (
+          <VoiceBar
+            key={JSON.stringify([c.id, m.id, index])}
+            company={c.id}
+            room={'agenda/' + m.id}
+            listeners={m.members.map((s) => s.id)}
+            limit={400}
+            canSubmit={!comment.trim()}
+            interrupt={pause}
+            replyApproved={!!(authorized && !mode.autonomous && !blocked)}
+            draft={(text) => {
+              if (comment.trim()) return false
+              setComment(text)
+              return true
+            }}
+            submit={spoken}
+          />
         )}
         {!d && (
           <div className="ws-row m16-comment">

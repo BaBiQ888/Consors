@@ -36,6 +36,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A87 单员工多任务 · 本机通过
 
-- [x] 核对本机行为。[m68.test.mjs](../../tests/m68.test.mjs) 一人两单共用一个会话，决策互斥，两个受控工具同时等待、逆序返回，正文和回执不串单。 2026-12-19 [专项](../../tests/unified-sessions.test.mjs)验证本机双端口的私聊、会议、返工和自主决策串行，其他员工独立交稿。[会话短测](../../docs/acceptance/iteration-076.md)覆盖 8 人、12,288 个轮次及 4,096 次排队取消。
+- [x] 核对本机行为。[m68.test.mjs](../../tests/m68.test.mjs) 一人两单共用一个会话，决策互斥，两个受控工具同时等待、逆序返回，正文和回执不串单。 2026-12-19 [专项](../../tests/unified-sessions.test.mjs)验证本机双端口的私聊、会议、返工和自主决策串行，其他员工独立交稿。[会话短测](../../docs/acceptance/iteration-076.md)覆盖 8 人、12,288 个轮次及 4,096 次排队取消。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。
 - 验证边界。实际模型提供方并发环境
 - [查看原始验收记录](../../docs/acceptance/M60-M72.md)

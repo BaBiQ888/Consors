@@ -10,6 +10,8 @@ export type Direction = {
   blink?: number
   aligned?: boolean
   listen?: number
+  hearing?: number
+  thinking?: boolean
 }
 export type Acting = Mouth & {
   nod: number
@@ -121,10 +123,17 @@ export class Performance {
     const { mouth, expression } = direction
     const approach = (from: number, to: number, rate: number) =>
       from + (to - from) * (1 - Math.exp(-dt * rate))
+    const hearing = direction.hearing
+    const listening = hearing !== undefined && !mouth
+    const intensity = hearing ?? 0
+    const phase = time + this.seed * 1.17
+    const response = listening
+      ? Math.max(0, Math.sin(phase * 2.5)) ** 6 * (0.044 + 0.097 * intensity)
+      : 0
     const gesture = mouth?.cue
     const face = !expression || expression === '自然' ? gesture : undefined
-    p.tilt = approach(p.tilt, gesture?.tilt ?? 0, 8)
-    p.nod = approach(p.nod, gesture?.nod ?? 0, 14)
+    p.tilt = approach(p.tilt, gesture?.tilt ?? (listening ? 0.052 * Math.sin(phase * 1.24) : 0), 8)
+    p.nod = approach(p.nod, gesture?.nod ?? (direction.thinking ? 0.049 : response), 14)
     p.reach = approach(p.reach, gesture?.reach ?? 0, 10)
     p.spread = approach(p.spread, gesture?.spread ?? 0, 8)
     const spontaneous = blinkAt(time, this.seed)
@@ -137,32 +146,40 @@ export class Performance {
     const focus = expression === '专注' || (working && (!expression || expression === '自然'))
     p.brow = approach(
       p.brow,
-      face
-        ? face.brow
-        : alert
-          ? 1
-          : focus
-            ? -0.53
-            : mouth
-              ? 0.15 + 0.28 * mouth.open
-              : discussing
-                ? 0.105 * Math.sin(time * 3)
-                : 0.046 * Math.sin(time * 1.6),
+      listening
+        ? direction.thinking
+          ? -0.17
+          : 0.082 + 0.28 * intensity
+        : face
+          ? face.brow
+          : alert
+            ? 1
+            : focus
+              ? -0.53
+              : mouth
+                ? 0.15 + 0.28 * mouth.open
+                : discussing
+                  ? 0.105 * Math.sin(time * 3)
+                  : 0.046 * Math.sin(time * 1.6),
       9,
     )
     p.smile = approach(
       p.smile,
-      face
-        ? face.smile
-        : expressive
-          ? 1
-          : focus
-            ? -0.38
-            : alert
-              ? -0.19
-              : discussing
-                ? 0.19
-                : 0.08 * Math.sin(time * 1.38),
+      listening
+        ? direction.thinking
+          ? 0.02
+          : 0.18 + response
+        : face
+          ? face.smile
+          : expressive
+            ? 1
+            : focus
+              ? -0.38
+              : alert
+                ? -0.19
+                : discussing
+                  ? 0.19
+                  : 0.08 * Math.sin(time * 1.38),
       8,
     )
     p.talk = approach(p.talk, mouth ? 1 : 0, 18)

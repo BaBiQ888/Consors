@@ -5,7 +5,7 @@ import { desktopClient } from '../../../infrastructure/transport/desktop'
 import { validTone, type Tone } from './voiceStore'
 
 export function localVoiceHost() {
-  return !!desktopClient || ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+  return !!desktopClient || (typeof location !== 'undefined' && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
 }
 
 export function encodeReference(buffer: AudioBuffer) {

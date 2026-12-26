@@ -6,6 +6,7 @@ import { seatPoint, yaw, route } from '../../../../../shared/domain/office/layou
 import { finished, startVisit, walk, speech, type Trip } from '../life'
 import { person } from '../art'
 import { roomSound } from './roomSound'
+import { directionFor } from '../conversation/focus'
 import { MeetingSpeech } from './meetingSpeech'
 import { EmployeeFigure } from './actor'
 import type { Studio } from './geometry'
@@ -429,11 +430,11 @@ export class StudioMotion {
         attendees.length,
         showing && !roomSound.read().enabled
           ? undefined
-          : {
+          : (directionFor(c.id, id) ?? {
               mouth: turnSpeech?.by === id ? turnSpeech.mouth : undefined,
               aligned: turnSpeech?.aligned,
               listen,
-            },
+            }),
       )
       a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy, direction)
       if (demo) {

@@ -3,6 +3,7 @@
   "private": true,
   "dependencies": {
     "onnxruntime-node": "1.22.0",
-    "pinyin-pro": "3.27.0"
+    "pinyin-pro": "3.27.0",
+    "sherpa-onnx-node": "2.0.4"
   }
 }

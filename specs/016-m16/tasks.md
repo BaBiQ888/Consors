@@ -27,6 +27,6 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A35 智能会议 · 本机通过
 
-- [x] 核对本机行为。[m16.test.mjs](../../tests/m16.test.mjs) 检查按题授权、撤权、暂停、回执和派工去重。[local-sessions.test.mjs](../../tests/local-sessions.test.mjs) 核对按人登记，离线不代答。见[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。
+- [x] 核对本机行为。[m16.test.mjs](../../tests/m16.test.mjs) 检查按题授权、撤权、暂停、回执和派工去重。[local-sessions.test.mjs](../../tests/local-sessions.test.mjs) 核对按人登记，离线不代答。见[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。
 - 验证边界。真实上游中断后的费用
 - [查看原始验收记录](../../docs/acceptance/M12-M23.md)
