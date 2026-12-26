@@ -307,3 +307,155 @@
   padding: 7px 9px;
   font: inherit;
 }
+
+.employee-scroll {
+  max-height: calc(var(--room, 350px) - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 86px;
+  padding: 0 2px 2px;
+  font-size: 14px;
+}
+.employee-scroll .staff-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-bottom: 8px;
+  background: #fffffc;
+}
+.employee-scroll .office-person {
+  gap: 7px;
+  padding: 0 0 8px;
+}
+.employee-scroll .office-person > div:nth-child(2) {
+  min-width: 0;
+}
+.employee-scroll .office-person h2 {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.employee-scroll .office-person small {
+  display: none;
+}
+.employee-controls {
+  display: flex;
+  gap: 3px;
+}
+.employee-controls button {
+  min-height: 28px;
+  border-radius: 10px;
+}
+.employee-scroll .staff-views {
+  margin: 0;
+  padding: 3px;
+}
+.employee-scroll .staff-views button {
+  padding: 6px 4px;
+}
+.employee-scroll .office-note {
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: transparent;
+}
+.employee-scroll .office-note textarea,
+.employee-scroll .office-note select {
+  padding: 6px 8px;
+}
+.employee-scroll .office-note .primary,
+.employee-scroll footer .primary {
+  min-height: 34px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.employee-scroll .office-note label[for='employee-goal'] {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.employee-scroll footer {
+  padding: 8px 0 0;
+  border: none;
+}
+.employee-scroll footer:empty {
+  display: none;
+}
+.employee-restore {
+  max-width: min(52vw, 180px);
+}
+.employee-scroll .office-orders .entry-body > [role='status']:empty,
+.employee-scroll .office-orders:has(> .entry-body > [role='status']:empty:only-child) {
+  display: none;
+}
+.employee-scroll .employee-progress .office-orders,
+.employee-scroll .employee-progress .entry-body {
+  padding: 0;
+  margin: 0;
+}
+.employee-scroll .daily-status .daily-refresh:has(+ div > h3) {
+  float: right;
+  min-height: 24px;
+}
+.employee-scroll .daily-refresh .link {
+  min-height: 24px;
+}
+.employee-scroll .daily-status h3 {
+  margin: 0;
+  line-height: 24px;
+  font-size: 13px;
+}
+.employee-scroll .daily-status .hr-status-list {
+  margin: 5px 0 0;
+  clear: both;
+}
+.employee-scroll .daily-status .hr-status-list > li {
+  padding: 6px 9px;
+}
+.employee-scroll .daily-status .hr-status-list > li > .hr-between:last-child {
+  margin-top: 3px;
+}
+.employee-scroll .daily-status .hr-status-list p {
+  margin: 2px 0;
+}
+.employee-scroll .daily-status .hr-status-list .ws-btn {
+  padding: 4px 9px;
+  min-height: 26px;
+}
+.employee-actions {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.employee-actions .office-attach {
+  gap: 4px;
+}
+.employee-actions details[open] {
+  order: 1;
+  width: 100%;
+}
+.employee-panel[data-tight] .staff-header {
+  display: grid;
+  grid-template-columns: minmax(36px, 1fr) auto auto;
+  gap: 5px;
+  align-items: center;
+}
+.employee-panel[data-tight] .office-person {
+  display: contents;
+}
+.employee-panel[data-tight] .office-person > :is(:first-child, .status) {
+  display: none;
+}
+.employee-panel[data-tight] .employee-controls {
+  order: 1;
+}
+.employee-panel[data-tight] .staff-views button {
+  font-size: 12px;
+  padding: 6px;
+}
+.employee-panel[data-tight] .employee-scroll {
+  scroll-padding-top: 45px;
+}
+.employee-panel[data-tight] .office-note textarea {
+  min-height: 54px;
+}

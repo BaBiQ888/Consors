@@ -13,7 +13,7 @@
 .manager-pin:hover {
   box-shadow: 0 0 0 2px #f5c77e, 0 3px 8px #243f3733;
 }
-.manager-panel {
+.head-panel {
   position: fixed;
   z-index: 5;
   width: min(338px, calc(100vw - 16px));
@@ -25,7 +25,7 @@
   box-shadow: 0 12px 32px #193f3226, 0 2px 6px #193f3214;
   overflow-wrap: anywhere;
 }
-.manager-panel:not([data-side='edge'])::after {
+.head-panel:not([data-side='edge'])::after {
   content: '';
   position: absolute;
   left: calc(var(--tip) - 6px);
@@ -37,15 +37,15 @@
   border-width: 0 1px 1px 0;
   transform: rotate(45deg);
 }
-.manager-panel[data-side='below']::after {
+.head-panel[data-side='below']::after {
   top: -7px;
   transform: rotate(225deg);
 }
-.manager-panel.minimized {
+.head-panel.minimized {
   padding: 4px 9px;
   width: max-content;
 }
-.manager-restore {
+.manager-restore, .employee-restore {
   gap: 6px;
   min-height: 28px;
   font-size: 13px;
@@ -64,14 +64,17 @@
   min-height: 29px;
   border-radius: 10px;
 }
+.employee-controls button,
 .manager-header > button {
   min-width: 28px;
   color: #587566;
 }
+.employee-controls svg,
 .manager-header > button svg {
   width: 16px;
   height: 16px;
 }
+.employee-controls button:hover,
 .manager-header button:hover {
   background: #e7efe6;
 }
@@ -98,18 +101,18 @@
   padding: 2px;
   font-size: 14px;
 }
-.manager-content .staff-chat-log {
+.head-panel .staff-chat-log {
   min-height: 0;
   max-height: min(185px, 23dvh);
 }
-.manager-content .staff-chat-empty {
+.head-panel .staff-chat-empty {
   display: none;
 }
-.manager-content .staff-chat-log:has(.staff-chat-empty),
+.head-panel .staff-chat-log:has(.staff-chat-empty),
 .company-assistant .ca-log:empty {
   display: none;
 }
-.manager-content .staff-chat-note {
+.head-panel .staff-chat-note {
   font-size: 12px;
 }
 .ca-manager select {

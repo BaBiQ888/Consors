@@ -42,7 +42,7 @@ test('办公室 · 拖放便签只准备草稿，取消和冲突不覆盖，按�
   assert.equal(note().value, '写虚构活动通知')
   await drag(ui, grip(), a)
   assert.equal(goal().value, '写虚构活动通知')
-  assert.equal(get('aside .office-more'), null)
+  assert.equal(get('.employee-panel .office-more'), null)
   b.click()
   await wait()
   assert.equal(get('#employee-message').value, '')
@@ -72,7 +72,7 @@ test('办公室 · 拖员工邀请同事，拒绝自身和取消手势，允许�
   const select = ui.d.querySelector('[aria-label="邀请协作同事"]')
   assert.equal(select.value, b.dataset.officeOwner)
   assert.equal(ui.d.querySelector('#employee-goal').value, '')
-  assert.equal(ui.d.querySelector('aside .office-note button'), null)
+  assert.equal(ui.d.querySelector('.employee-panel .office-note button'), null)
   select.value = ''
   select.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
   await wait()

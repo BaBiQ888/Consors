@@ -303,7 +303,7 @@ test('M81 项目写入事务重验项目、编辑、正文、分支和手工验�
   assert.equal(p.review.versions[1].body, document)
 })
 
-test('办公室 · 员工侧栏复用私聊来源，邀请同事后重新核权，确认前没有模型请求', async (t) => {
+test('办公室 · 员工小窗复用私聊来源，邀请同事后重新核权，确认前没有模型请求', async (t) => {
   const ui = await hosted(t)
   const [owner, partner] = ui.company().staff
   const file = { name: '未授权.txt', size: 24, text: async () => '不应自动带入的内容' }
@@ -328,7 +328,7 @@ test('办公室 · 员工侧栏复用私聊来源，邀请同事后重新核权�
   await until(ui, () => check() && !check().disabled)
   assert.equal(invited().checked, true)
   assert.equal(ui.d.querySelector('[aria-label="自主决策上限"]'), null)
-  assert.doesNotMatch(ui.d.querySelector('aside').textContent, /决策上限|轮次|每轮|整单共享|演示任务/)
+  assert.doesNotMatch(ui.d.querySelector('.employee-panel').textContent, /决策上限|轮次|每轮|整单共享|演示任务/)
   assert.equal(ui.d.querySelector('[aria-label="附带本次资料"]').checked, false)
   assert.equal(check().checked, false)
   check().click()
@@ -398,7 +398,7 @@ test('办公室 · 交稿同步待办、定位原单，合并进度保留验收�
   await wait()
   await ui.fill('#employee-goal', '核对活动开放日')
   await ui.click('核对派工')
-  const field = (name) => ui.d.querySelector('aside [aria-label="' + name + '"]')
+  const field = (name) => ui.d.querySelector('.employee-panel [aria-label="' + name + '"]')
   await until(ui, () => field('附带本次资料'))
   field('附带本次资料').click()
   await until(ui, () => field('授权本次自主工作')?.disabled === false)
@@ -417,11 +417,11 @@ test('办公室 · 交稿同步待办、定位原单，合并进度保留验收�
   assert.match(ui.d.querySelector('.ws-body').textContent, /已复核的通知/)
   await ui.click('关闭工作台')
   await ui.click('进度', '.staff-views button')
-  const status = () => ui.d.querySelector('aside .hr-status')?.textContent ?? ''
+  const status = () => ui.d.querySelector('.employee-panel .hr-status')?.textContent ?? ''
   await until(ui, () => status().includes('待验收') && field('确认验收本单'))
   field('确认验收本单').click()
   await wait()
-  await ui.click('验收交稿', 'aside button')
+  await ui.click('验收交稿', '.employee-panel button')
   await until(ui, () => status().includes('已验收'))
   assert.equal(ui.all('.employee-progress [data-entry-order]').length, 1)
   assert.equal(ui.all('.employee-progress .hr-status-list li').length, 0)

@@ -62,9 +62,13 @@ export function useNavigation({
     hasAssistant: boolean
     minimized?: boolean
   }>()
+  const [employeeView, setEmployeeView] = useState<EmployeeView>('chat')
+  const [employeeMinimized, setEmployeeMinimized] = useState(false)
+  const employeePanel = page === 'employee' && employeeView !== 'profile' && employeeView !== 'history'
   const open = (d: Dialog | ManagerMode) => {
     if (d === 'assistant' || d === 'managerChat') {
       if (isBuild) go('home')
+      if (employeePanel && innerWidth < 720) setEmployeeMinimized(true)
       setManagerPanel(previous => ({ mode: d, hasAssistant: d === 'assistant' || !!previous?.hasAssistant }))
       return
     }
@@ -99,8 +103,11 @@ export function useNavigation({
     duty?.check(true)
     open('brief')
   }
-  const [employeeView, setEmployeeView] = useState<EmployeeView>('chat')
   function staffPage(id: string, view: EmployeeView = 'chat') {
+    if (view !== 'profile' && view !== 'history' && innerWidth < 720) {
+      setManagerPanel(previous => previous && { ...previous, minimized: true })
+    }
+    setEmployeeMinimized(false)
     setEmployeeView(view)
     setEmployee(id)
     go('employee')
@@ -165,6 +172,9 @@ export function useNavigation({
     hide,
     employee,
     employeeView,
+    employeePanel,
+    employeeMinimized,
+    setEmployeeMinimized,
     task,
     setTask,
     selected,

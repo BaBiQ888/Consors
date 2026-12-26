@@ -58,6 +58,7 @@ export type WorldState = {
   focus: string
   period?: Period
 }
+export type HeadPoint = { x: number; y: number }
 export type EventHooks = {
   preview?: (phase: string) => void
   beginStaff?: (event: PointerEvent, id: string) => void
@@ -252,16 +253,34 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     preview?: Movable
     invalid?: boolean
   } = null
-  let managerListener: ((x: number, y: number) => void) | undefined
+  let panels: {
+    owner?: string
+    notify: (manager: HeadPoint, employee?: HeadPoint) => void
+  } | undefined
   function managerHeight() {
     return (studio ? 2.62 : 2.39) + (station?.seated ? 0 : 0.34)
   }
-  function projectManager() {
-    if (!managerListener) return
-    const head = manager.position.clone()
-    head.y += managerHeight()
-    head.project(camera)
-    managerListener(station ? (head.x + 1) * w / 2 : -1, (1 - head.y) * h / 2)
+  function employeeHeight(figure?: EmployeeFigure) {
+    return figure ? 2.62 + 0.34 * (1 - figure.posture) : 2.39
+  }
+  const lastHead = new T.Vector3()
+  function projectHeads(cameraChanged = false) {
+    if (!panels) return
+    const actor = panels.owner && actors.get(panels.owner)
+    if (actor) {
+      const { x, y, z } = actor.root.position
+      const top = y + employeeHeight(actor.figure)
+      // Ordinary idle animation does not move the head anchor. Skip layout until it moves.
+      if (!cameraChanged && lastHead.x === x && lastHead.y === top && lastHead.z === z) return
+      lastHead.set(x, top, z)
+    } else if (!cameraChanged) return
+    const project = (position: T.Vector3) => {
+      const p = position.project(camera)
+      return { x: (p.x + 1) * w / 2, y: (1 - p.y) * h / 2 }
+    }
+    const managerHead = manager.position.clone()
+    managerHead.y += managerHeight()
+    panels.notify(station ? project(managerHead) : { x: -1, y: 0 }, actor ? project(lastHead.clone()) : undefined)
   }
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
@@ -288,7 +307,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
               : 0.505
         : undefined,
     )
-    projectManager()
+    projectHeads(true)
   }
   function size() {
     const bounds = canvas.getBoundingClientRect()
@@ -696,6 +715,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
     motion.step(c, elapsed, dt, still, build)
+    if (panels?.owner) projectHeads()
     const managerPin = overlay.querySelector<HTMLElement>('[data-pin="manager"]')
     manager.visible = !!station && !build && !!units.get('@ceo')?.visible
     if (managerPin) managerPin.hidden = !manager.visible
@@ -719,7 +739,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           a.root.position.set(p.x, 0.16, p.z)
         }
       }
-      const height = a.figure ? 2.62 + 0.34 * (1 - a.figure.posture) : 2.39
+      const height = employeeHeight(a.figure)
       if (!inRoom || a.path.length) label('e' + id, a.root.position, height)
       const pin = overlay.querySelector<HTMLElement>('[data-pin="e' + id + '"]')
       if (pin) pin.hidden = inRoom && !a.path.length
@@ -769,10 +789,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
-    watchManager(listener: (x: number, y: number) => void) {
-      managerListener = listener
-      projectManager()
-      return () => { managerListener = undefined }
+    watchHeads(owner: string | undefined, notify: (manager: HeadPoint, employee?: HeadPoint) => void) {
+      panels = { owner, notify }
+      projectHeads(true)
+      return () => { panels = undefined }
     },
     update,
     personAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
@@ -787,6 +807,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     control,
     play,
     dispose() {
+      panels = undefined
       document.removeEventListener('visibilitychange',visibility)
       motion.suspend()
       roomSound.disable()

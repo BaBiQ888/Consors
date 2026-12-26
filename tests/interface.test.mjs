@@ -51,7 +51,7 @@ test('historical tasks remain read-only after reload and never reserve an employ
   const expected = JSON.stringify(c.tasks)
   let ui = await run(t, state)
   await ui.click('查看阿言')
-  assert.doesNotMatch(ui.d.querySelector('aside').textContent, /查看当前任务|暂停任务|演示任务/)
+  assert.doesNotMatch(ui.d.querySelector('.employee-panel').textContent, /查看当前任务|暂停任务|演示任务/)
   assert.doesNotMatch(ui.btn('查看阿言').textContent, /工作中|待验收/)
   await ui.advance(60000)
   ui = await run(t, ui.state())

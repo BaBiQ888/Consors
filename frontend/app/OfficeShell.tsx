@@ -4,7 +4,7 @@ import { AttentionContext, useWorkStatus } from '../modules/employees/hooks/useW
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
-import { ManagerPanel } from './views/ManagerPanel'
+import { HeadPanels } from './views/HeadPanels'
 import { NavigationBar } from './views/NavigationBar'
 import { OfficeStage } from './views/OfficeStage'
 import { Operations } from './Operations'
@@ -40,7 +40,7 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
   const home = surface.daily && state.page === 'home'
   const quiet = home && opened !== c.id && c.staff.length > 0 && !homeAttention.needsAttention &&
     !state.storageWarning && !state.dutyError
-  const hidden = state.hidden || quiet
+  const hidden = state.hidden || quiet || state.employeePanel
   function openHome() {
     expand(c.id)
     state.go('home')
@@ -66,9 +66,9 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
             surface.toggle()
           }} />
           <OfficeStage {...state} hidden={hidden} />
-          {state.managerPanel && <ManagerPanel key={c.id} state={state} panel={state.managerPanel} />}
-          <NavigationBar {...state} hidden={hidden} openHome={openHome} />
-          {!state.hidden && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
+          {(state.managerPanel || state.employeePanel) && <HeadPanels key={c.id} state={state} />}
+          <NavigationBar {...state} hidden={hidden && !state.employeePanel} openHome={openHome} />
+          {!state.hidden && !state.employeePanel && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
           <div className={'toast ' + (notice ? 'show' : '')} role="status">
             {notice}
           </div>

@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
 import { supportsEntryWork } from '../../modules/platform/application/workspace'
 import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
@@ -26,6 +26,8 @@ export function EmployeePage({
   privateChat,
   staffChat,
   employeeView,
+  controls,
+  collapsed,
   e,
   enterProject,
   go,
@@ -40,7 +42,7 @@ export function EmployeePage({
   status,
   showBudget,
   taskPage,
-}: Pick<
+}: { controls?: ReactNode; collapsed?: boolean } & Pick<
   ShellState,
   | 'c'
   | 'current'
@@ -77,7 +79,7 @@ export function EmployeePage({
   useLayoutEffect(() => {
     const root = panel.current
     if (!root) return
-    const scroller = root.closest('.scroller')
+    const scroller = root.closest('.scroller, .employee-scroll')
     if (scroller) scroller.scrollTop = 0
     if (employeeView === 'collaborate') {
       root.querySelector<HTMLSelectElement>('[aria-label="邀请协作同事"]')?.focus()
@@ -106,45 +108,48 @@ export function EmployeePage({
     <>
       {page === 'employee' && e && (
         <div ref={panel}>
-          <div className="office-person">
-            <Avatar look={e.look} appearance={e.appearance} size={46} />
-            <div>
-              <h2>{e.name}</h2>
-              <small>{e.role}</small>
+          <div className="staff-header">
+            <div className="office-person">
+              <Avatar look={e.look} appearance={e.appearance} size={controls ? 28 : 46} />
+              <div>
+                <h2>{e.name}</h2>
+                <small>{e.role}</small>
+              </div>
+              <Status label={status(e.id)} />
+              {controls}
             </div>
-            <Status label={status(e.id)} />
+            <div role="group" className="staff-views" aria-label="员工互动">
+              <button
+                type="button"
+                aria-pressed={chatting}
+                onClick={() => interaction.choose(e.id, 'chat')}
+              >
+                聊天
+              </button>
+              <button
+                type="button"
+                aria-pressed={working}
+                onClick={() => interaction.choose(e.id, 'task')}
+              >
+                交代工作
+              </button>
+              <button
+                type="button"
+                aria-pressed={tracking}
+                onClick={() => interaction.choose(e.id, 'status')}
+              >
+                进度
+              </button>
+              <button
+                type="button"
+                aria-pressed={profile}
+                onClick={() => interaction.choose(e.id, 'profile')}
+              >
+                档案
+              </button>
+            </div>
           </div>
-          <div role="group" className="staff-views" aria-label="员工互动">
-            <button
-              type="button"
-              aria-pressed={chatting}
-              onClick={() => interaction.choose(e.id, 'chat')}
-            >
-              聊天
-            </button>
-            <button
-              type="button"
-              aria-pressed={working}
-              onClick={() => interaction.choose(e.id, 'task')}
-            >
-              交代工作
-            </button>
-            <button
-              type="button"
-              aria-pressed={tracking}
-              onClick={() => interaction.choose(e.id, 'status')}
-            >
-              进度
-            </button>
-            <button
-              type="button"
-              aria-pressed={profile}
-              onClick={() => interaction.choose(e.id, 'profile')}
-            >
-              档案
-            </button>
-          </div>
-          {chatting &&
+          {chatting && !collapsed &&
             (interaction.active(e.id) ? (
               <StaffChat
                 chat={staffChat(e)}
@@ -160,7 +165,7 @@ export function EmployeePage({
             ) : (
               <p className="description">员工当前不在岗，仍可查看进度与档案。</p>
             ))}
-          {(working || tracking) && (
+          {(working || (tracking && !collapsed)) && (
             <div className={unified ? 'hr-status employee-progress' : undefined}>
               <EmployeeAssignment
                 otherWork={unified ? progress : undefined}
@@ -176,7 +181,7 @@ export function EmployeePage({
               />
             </div>
           )}
-          {(tracking || history) && duty && !unified && progress()}
+          {(tracking || history) && !collapsed && duty && !unified && progress()}
           {profile && (
             <div className="office-more">
               <button className="custom-look" disabled={locked} onClick={() => design(e.id)}>

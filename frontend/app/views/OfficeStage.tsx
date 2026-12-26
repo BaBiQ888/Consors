@@ -26,6 +26,8 @@ export function OfficeStage({
   canvas,
   current,
   employee,
+  employeePanel,
+  employeeMinimized,
   enterProject,
   go,
   hidden,
@@ -63,6 +65,8 @@ export function OfficeStage({
   | 'canvas'
   | 'current'
   | 'employee'
+  | 'employeePanel'
+  | 'employeeMinimized'
   | 'enterProject'
   | 'go'
   | 'hidden'
@@ -101,6 +105,7 @@ export function OfficeStage({
         data-pin={'e' + e.id}
         data-office-owner={e.id}
         aria-haspopup="dialog"
+        aria-expanded={employeePanel && employee === e.id && !employeeMinimized}
         aria-keyshortcuts="ArrowDown Space"
         aria-description="悬停或按向下键查看操作。点击聊天，拖给同事准备协作。"
         onPointerDown={(ev) => interaction.begin(ev.nativeEvent, e.id)}

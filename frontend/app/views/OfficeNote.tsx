@@ -89,7 +89,7 @@ export function EmployeeAssignment({
   const choosingPartner = employeeView === 'collaborate' && !partner
   const choosingFile = employeeView === 'file' && !material
   const legacyDelivery = (
-    <button className={supported ? 'link' : 'primary wide'} onClick={() => privateChat(id)}>
+    <button className={supported ? 'link' : 'primary'} onClick={() => privateChat(id)}>
       私聊交付
     </button>
   )
@@ -103,9 +103,9 @@ export function EmployeeAssignment({
       </button>
     </div>
   ) : (
-    <label className="office-attach">
+    <label className="office-attach" title="也可拖文件给员工">
       <Paperclip size={14} />
-      {choosingFile ? '选择 TXT 或 Markdown 文件' : '添加资料，也可拖文件给小人'}
+      {choosingFile ? '选择 TXT 或 Markdown 文件' : '添加资料'}
       <input
         type="file"
         aria-label="添加便签资料"
@@ -146,7 +146,7 @@ export function EmployeeAssignment({
       <label htmlFor="employee-goal">{partner ? '协作目标' : '交给' + e.name + '的事'}</label>
       <textarea
         id="employee-goal"
-        rows={3}
+        rows={2}
         maxLength={1200}
         placeholder="说说目标、要求和希望拿到的结果…"
         value={goal}
@@ -184,11 +184,12 @@ export function EmployeeAssignment({
           {!choosingPartner && !choosingFile && (
             <>
               {employeeView !== 'collaborate' && roster}
-              {attachment}
+              {material && attachment}
             </>
           )}
           {!choosingPartner && !choosingFile && (
-            <div className="note-line">
+            <div className="note-line employee-actions">
+              {!material && attachment}
               {!partner && (supported ? (
                 <details>
                   <summary>更多交付方式</summary>
