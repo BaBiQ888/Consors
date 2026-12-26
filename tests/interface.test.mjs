@@ -7,7 +7,8 @@ import { html, run, wait } from './browser-fixture.mjs'
 import { config, gatewayPage, createHandler } from '../backend/dist/http/gateway.js'
 test('create a blank company, set up staff, edit and switch without mixing data', async (t) => {
   const { d, click, val, company, all } = await run(t)
-  assert.equal(all('.pin').length, 4)
+  assert.equal(all('.pin[data-office-owner]').length, 4)
+  assert.equal(all('.manager-pin').length, 1)
   await click('创建公司')
   val('name', '早安科技')
   all('.templates button')[1].click()
@@ -124,6 +125,15 @@ test('3D ray picks, dragging the desktop, panning, and pet reactions use the act
     }
     await wait()
   }
+  await ui.click('姓名标签')
+  assert.equal(ui.all('.manager-pin').length, 0)
+  await gesture(point(10.33, 1.6, -4.05))
+  assert.ok(ui.d.querySelector('.ca-manager'))
+  await ui.click('关闭', 'dialog button')
+  await gesture(point(10.33, 1.05, -3))
+  assert.ok(ui.d.querySelector('.ca-manager'))
+  await ui.click('关闭', 'dialog button')
+  await ui.click('姓名标签')
   await gesture(point(-2, 1.65, 1.94))
   assert.equal(ui.d.querySelector('.office-person h2')?.textContent, '阿言')
   await gesture(point(4.42, 0.59, 3.15))
@@ -131,6 +141,7 @@ test('3D ray picks, dragging the desktop, panning, and pet reactions use the act
   await gesture(point(-4.23, 0.53, 4.02))
   assert.match(ui.d.querySelector('.toast').textContent, /橘子/)
   await ui.click('布置', 'nav button')
+  assert.equal(ui.all('.manager-pin').length, 0)
   await gesture(point(-2, 0.99, -0.2), point(-1.5, 0.99, -0.2))
   assert.equal(ui.company().items[0].x, -1.5)
   await ui.click('完成布置')
@@ -1637,7 +1648,13 @@ test('M9 company switching clears visits and gives blank companies actionable fe
   await ui.click('楼层导览')
   await ui.click('请员工汇报')
   assert.match(ui.d.querySelector('.toast').textContent, /没有空闲员工/)
-  assert.equal(ui.all('.pin').length, 0)
+  assert.equal(ui.all('.pin[data-office-owner]').length, 0)
+  assert.equal(ui.all('.manager-pin').length, 1)
+  await ui.click('找总经理安排工作', '.pins button')
+  assert.match(ui.d.querySelector('.ca-manager').textContent, /东岸工作室/)
+  assert.equal(ui.d.querySelector('.ca-manager select'), null)
+  await ui.click('招聘第一位员工')
+  assert.ok(ui.d.querySelector('dialog input[name=name]'))
 })
 
 async function openPlanner(t, init) {

@@ -6,6 +6,7 @@ import { type ShellState } from '../hooks/useShell'
 
 export function EmployeeDialog({
   assignTo,
+  composeGoal,
   interaction,
   page,
   briefingCommand,
@@ -31,6 +32,7 @@ export function EmployeeDialog({
 }: Pick<
   ShellState,
   | 'assignTo'
+  | 'composeGoal'
   | 'interaction'
   | 'page'
   | 'briefingCommand'
@@ -55,7 +57,8 @@ export function EmployeeDialog({
   | 't'
 >) {
   const note =
-    page === 'employee' && e?.id === assignTo && !retryId ? interaction.draft(assignTo) : undefined
+    composeGoal === undefined && page === 'employee' && e?.id === assignTo && !retryId
+      ? interaction.draft(assignTo) : undefined
   return (
     <>
       {modal === 'agentSettings' ? (
@@ -89,7 +92,7 @@ export function EmployeeDialog({
           company={c}
           mutate={mutate}
           owner={assignTo}
-          initialGoal={note?.goal}
+          initialGoal={composeGoal ?? note?.goal}
           retry={c.tasks.find((y) => y.id === retryId)}
           pending={sending ?? note?.material}
           send={(input) => {

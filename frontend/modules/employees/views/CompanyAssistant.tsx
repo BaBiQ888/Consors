@@ -4,6 +4,8 @@ import { ArrowUp, Paperclip, Settings2, Square } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
+import Avatar from '../../office/views/Avatar'
+import { managerAppearance } from '../../office/application/manager'
 import { planCompanyRequest, type CompanyResult, type Completed, type ManagementPorts, type Proposal } from '../application/companyAssistant'
 
 type Props = {
@@ -11,6 +13,8 @@ type Props = {
   ready: boolean
   connect: () => void
   budget: () => void
+  manual?: (owner: string, goal: string) => void
+  hire?: () => void
   showWork: (id: string) => void
   ports: (signal: AbortSignal) => ManagementPorts
 }
@@ -25,7 +29,7 @@ function showExample() {
   }
 }
 
-export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }: Props) {
+export function CompanyAssistant({ c, ready, connect, budget, manual, hire, showWork, ports }: Props) {
   const [first] = useState(showExample)
   const [fileName, setFileName] = useState('')
   useLayoutEffect(() => {
@@ -36,6 +40,9 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
     }
   }, [])
   const [text, edit] = useState('')
+  const [owner, assign] = useState('')
+  const staff = c.staff.filter(s => !c.m17?.suspended.includes(s.id))
+  const person = staff.find(s => s.id === owner)
   const [rows, update] = useState<Exchange[]>([])
   const [progress, report] = useState('')
   const [warning, warn] = useState('')
@@ -61,6 +68,11 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
   const model = gateway()
   const available = !!model && ready && remaining(c) > 0
   const busy = !!progress
+  const handoff = !available && !proposal && staff.length > 0 && manual
+  const example = !staff.length
+    ? '成立售后部，招一名售后质检员小岚，给她开启文档脱敏。'
+    : handoff ? '从会议纪要中整理行动清单，列出负责人和截止日期。'
+      : (person ? '' : '请安排合适的同事，') + '为周五的新品发布会准备一份筹备清单，列出负责人和截止时间。'
   useLayoutEffect(() => {
     if (lifetime.current.signal.aborted) lifetime.current = new AbortController()
     return () => { active.current?.abort(); lifetime.current.abort() }
@@ -87,7 +99,8 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
     report(approved ? '正在提交' : '正在理解需求')
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240000)])
-      const prepare = () => planCompanyRequest({ ...ports(signal),
+      const goal = person ? person.name + '负责 · ' + text.trim() : text.trim()
+      const prepare = () => planCompanyRequest({ ...ports(signal), assignmentOwner: owner || undefined,
         session: lifetime.current, lifetime: lifetime.current.signal,
         inbox: () => ({ ...latest.current, mark, refresh, toggle: latest.current.toggleWithReceipt }),
         modelKey: () => modelKey.current?.value.trim() ?? '',
@@ -107,7 +120,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
         }
         const result = await plan.submit()
         if (controller.signal.aborted) return
-        update(prev => [...prev.slice(-7), { goal: text.trim(), result }])
+        update(prev => [...prev.slice(-7), { goal, result }])
         if (result.warning || !plan.followUp) break
         completed.current.push(plan.followUp)
         report('已收到回执，正在核对下一步')
@@ -115,6 +128,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
       }
       if (controller.signal.aborted) return
       clearInputs()
+      assign('')
       edit('')
     } catch (err) {
       if (controller.signal.aborted) return
@@ -131,12 +145,30 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
   }, [busy, proposal, warning, rows])
   return (
     <div className="company-assistant">
+      <div className="ca-manager">
+        <Avatar look={1} appearance={managerAppearance} size={46} />
+        <div>
+          <strong>总经理</strong>
+          <small>{c.name} · {staff.length ? staff.length + ' 人在岗' : '等待组建团队'}</small>
+        </div>
+        {staff.length > 0 ? (
+          <label>
+            负责人
+            <select aria-label="指定负责人" value={owner} disabled={busy || !!proposal}
+              onChange={e => assign(e.target.value)}>
+              <option value="">{available ? '由总经理安排' : '选择员工'}</option>
+              {owner && !person && <option value={owner} disabled>已离岗，请重选</option>}
+              {staff.map(s => <option key={s.id} value={s.id}>{s.name} · {s.role}</option>)}
+            </select>
+          </label>
+        ) : hire && <button className="link" disabled={busy || !!proposal} onClick={hire}>招聘第一位员工</button>}
+      </div>
       <div className="ca-log" ref={log} role="log" aria-label="公司助手对话">
         {!rows.length && !text && <details className="ca-example" open={first}>
           <summary>试试这样说</summary>
           <button type="button" disabled={busy || !!proposal}
-            onClick={() => edit('成立售后部，招一名售后质检员小岚，给她开启文档脱敏。')}>
-            成立售后部，招一名售后质检员小岚，给她开启文档脱敏。
+            onClick={() => edit(example)}>
+            {example}
           </button>
         </details>}
         {rows.map(({ goal, result }, index) => (
@@ -171,19 +203,25 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
       )}
       <form onSubmit={e => { e.preventDefault(); void send() }}>
         <textarea id="company-request" aria-label="描述公司需求" rows={3} maxLength={1200}
-          placeholder="想让团队做什么？" value={text} disabled={busy || !!proposal}
+          placeholder={person ? '想让' + person.name + '交付什么？' : handoff ? '选择负责人，写下工作要求。'
+            : staff.length ? '告诉我目标，我来安排人选和分工。' : '告诉我需要组建怎样的团队。'}
+          value={text} disabled={busy || !!proposal}
           onChange={e => edit(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (available && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               void send()
             }
           }} />
         {busy ? <button type="button" className="secondary" onClick={stop}><Square size={14} />停止</button>
-          : <button type="submit" className="primary" disabled={!available || !text.trim() || !!proposal}>
+          : handoff ? <button type="button" className="primary" disabled={!person || !!fileName}
+              onClick={() => person && handoff(person.id, text.trim())}>填写交付单</button>
+          : <button type="submit" className="primary" disabled={!available || !text.trim() || !!proposal || (!!owner && !person)}>
             <ArrowUp size={16} />发送
           </button>}
       </form>
+      {handoff && !busy && <small>{fileName ? '请先移除附件，手动交付时重新选择资料。'
+        : '手动交付只带入工作要求。下一步可添加资料、核对授权。'}</small>}
       {model && <div className="ca-options">
         <div className="ca-file">
           <button className="link" type="button" disabled={busy || !!proposal}

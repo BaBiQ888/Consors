@@ -14,6 +14,7 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/office-interior.test.mjs](../../tests/office-interior.test.mjs)
 - [tests/showroom.test.mjs](../../tests/showroom.test.mjs)
 - [tests/office-floor.test.mjs](../../tests/office-floor.test.mjs)
 - [tests/rooms.test.mjs](../../tests/rooms.test.mjs)

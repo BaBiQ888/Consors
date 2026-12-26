@@ -11,6 +11,48 @@ const nav = 'nav[aria-label="主导航"] button'
 const home = ['办公室', '对话', '工作', '成果']
 const labels = ui => ui.all(nav).map(button => button.textContent.trim())
 
+test('M110 总经理手动交付只带入本次要求，员工原稿保留，切换公司清空人选', async t => {
+  const a = makeCompany('合成工作室', true)
+  const b = makeCompany('另一家公司', true)
+  const ui = await run(t, { active: a.id, companies: [a, b] })
+  const lead = a.staff[2]
+  const owner = '.ca-manager select'
+  const request = '列出周五的行动项'
+  await ui.click('查看' + lead.name)
+  await ui.click('交代工作', '.staff-views button')
+  await ui.fill('#employee-goal', '保留原有草稿')
+  await ui.click('找总经理安排工作', '.pins button')
+  assert.equal(ui.d.activeElement.id, 'company-request')
+  assert.equal(ui.btn('填写交付单').disabled, true)
+  await ui.fill(owner, lead.id)
+  await ui.fill('#company-request', request)
+  await ui.click('填写交付单')
+  assert.equal(ui.d.querySelector('[aria-label="私聊员工"]').value, lead.id)
+  assert.equal(ui.d.querySelector('[aria-label="工作要求"]').value, request)
+  assert.equal(ui.d.querySelector('[aria-label="参考资料"]').value, '')
+  assert.equal(ui.d.querySelector('.grant input').checked, false)
+  assert.equal(ui.company().tasks.length, 0)
+  await ui.fill('[aria-label="参考资料"]', '周五由小林准备活动清单。周六由小秋布置会场。')
+  ui.d.querySelector('.grant input').click()
+  await wait()
+  await ui.click('发送并执行')
+  await wait()
+  assert.equal(ui.company().tasks[0].owner, lead.id)
+  assert.equal(ui.company().tasks[0].state, 'review')
+  await ui.click('查看' + lead.name)
+  assert.equal(ui.d.querySelector('#employee-goal').value, '保留原有草稿')
+  ui.d.querySelector('.brand').click()
+  await wait()
+  ui.all('.company')[1].click()
+  await wait()
+  await ui.click('对话', nav)
+  assert.match(ui.d.querySelector('.ca-manager').textContent, /另一家公司/)
+  assert.equal(ui.d.querySelector(owner).value, '')
+  assert.equal(ui.d.querySelector('#company-request').value, '')
+  assert.deepEqual(ui.all(owner + ' option').map(o => o.value), ['', ...b.staff.map(s => s.id)])
+  assert.equal(ui.company().tasks.length, 0)
+})
+
 test('M110 空公司仅展示四个日常入口，离线可回退，键盘关闭高级管理', async t => {
   const c = makeCompany('合成工作室', false)
   const ui = await run(t, { active: c.id, companies: [c] })

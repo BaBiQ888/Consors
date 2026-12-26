@@ -143,6 +143,7 @@ export function useScene({
     message: toast,
     activity: (id, text) => setActs((v) => ({ ...v, [id]: text })),
     pick(s) {
+      if (s.kind === 'manager' && !isBuild && s.id === c.id) open('assistant')
       if (s.kind === 'staff') interaction.visit(s.id)
       if (s.kind === 'item') {
         const staff = occupied(s.id)

@@ -1,5 +1,7 @@
 import { Building2, ChevronRight, Plus, UserRoundPlus } from 'lucide-react'
 import { DepartmentPreference } from '../../modules/platform/views/Preferences'
+import Avatar from '../../modules/office/views/Avatar'
+import { managerAppearance } from '../../modules/office/application/manager'
 import { StaffRow } from './Rows'
 import { empty } from './display'
 import { type ShellState } from '../hooks/useShell'
@@ -28,6 +30,14 @@ export function TeamPage({
     <>
       {page === 'team' && (
         <>
+          <button className="row" onClick={() => open('assistant')} aria-haspopup="dialog">
+            <Avatar look={1} appearance={managerAppearance} />
+            <div className="row-text">
+              <strong>总经理</strong>
+              <small>公司助手 · 安排工作与跟进交付</small>
+            </div>
+            <ChevronRight size={15} className="faint" />
+          </button>
           <button className="link shelf-link" onClick={() => operate(17)}>
             <UserRoundPlus />
             人才管理

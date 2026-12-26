@@ -18,6 +18,8 @@ import { loadStudio } from './showroom/geometry'
 import { interior, furniture, companionModel } from './showroom/world'
 import {roomSound} from './showroom/roomSound'
 import { StudioMotion } from './showroom/motion'
+import { EmployeeFigure } from './showroom/actor'
+import { managerAppearance, managerStation, onManagerDesk } from './manager'
 import { shade } from './shade'
 import { groundTheme } from '../../../../shared/domain/office/expansion'
 import { construction } from './layoutArt'
@@ -42,11 +44,11 @@ import { companion, speech, startVisit } from './life'
 import { periodAt, illumination, deskSignal, type Period } from './studio'
 import { meeting } from '../../../../shared/domain/collaboration/project'
 import * as T from 'three'
-import { architecture, disposeArt, free, furnishing, pet, postMarker } from './art'
+import { architecture, disposeArt, free, furnishing, person, pet, postMarker } from './art'
 import { footprint, type Point, type Company } from '../../../../shared/domain/office/model'
 import { software } from '../../tools/application/software'
 
-export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor'; id: string }
+export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager'; id: string }
 export type WorldState = {
   planning?: boolean
   c: Company
@@ -162,7 +164,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     camera = new T.OrthographicCamera(-9, 9, 8, -8, 0.1, 110)
   const ray = new T.Raycaster(),
     pointer = new T.Vector2(),
-    floor = new T.Plane(new T.Vector3(0, 1, 0), 0)
+    floor = new T.Plane(new T.Vector3(0, 1, 0), 0),
+    desktop = new T.Plane(floor.normal, -1.05)
   let state: WorldState,
     w = 0,
     h = 0,
@@ -194,6 +197,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     },
   )
   const actors = motion.actors
+  const managerFigure = studio && new EmployeeFigure(studio, 1, managerAppearance)
+  const managerSimple = !studio ? person(1, managerAppearance) : undefined
+  const manager = managerFigure?.root ?? managerSimple!.root
+  let station: ReturnType<typeof managerStation>
+  scene.add(manager)
   function visibility(){
     if(document.hidden){motion.suspend();roomSound.disable()}
   }
@@ -276,7 +284,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   resize.observe(canvas)
   size()
   function home() {
-    view('all', studio && !state?.build ? '@main' : '')
+    view('all')
   }
   function view(key: Room, area = '') {
     focusView = undefined
@@ -346,6 +354,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           hit = { kind: 'item', id: hit.id === '0' ? '@cat' : '@dog' }
         if (state.build && hit.kind === 'staff')
           hit = { kind: 'item', id: actors.get(hit.id)!.seat }
+      } else if (!state.build && manager.visible) {
+        const top = ray.ray.intersectPlane(desktop, new T.Vector3())
+        if (top && onManagerDesk(top, state.c.layout)) hit = { kind: 'manager', id: state.c.id }
       }
     }
     return { hit, point }
@@ -453,6 +464,15 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const period = s.period ?? periodAt('auto', new Date().getHours())
     const theme = groundTheme(s.c)
     const layout = s.c.layout
+    if (changed || !had || had.c.layout !== layout) {
+      entities.delete(manager)
+      station = managerStation(layout)
+      if (station) {
+        manager.position.set(station.x, studio ? 0.047 : 0, station.z)
+        manager.rotation.y = station.yaw
+        managerFigure?.pose(0, 0, 0, station.seated, false, true)
+      }
+    }
     const b = bounds(layout)
     const resized = !had || JSON.stringify(b) !== JSON.stringify(bounds(had.c.layout))
     if (studio && space) {
@@ -492,6 +512,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (preview && 'facility' in preview && preview.id === a.id) position(unit, preview, 0.16)
       else if (!space) position(unit, a)
       if (s.build) entities.set(unit, { kind: 'item', id: a.id })
+    }
+    if (s.build) {
+      manager.visible = false
+      entities.delete(manager)
     }
     const key = (JSON.stringify(layout) ?? '') + (theme?.floor ?? '')
     if (key !== layoutKey) {
@@ -664,6 +688,15 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         unit.visible = space.wing.visible || unit.position.x < edge
       }
     }
+    const managerPin = overlay.querySelector<HTMLElement>('[data-pin="manager"]')
+    manager.visible = !!station && !build && !!units.get('@ceo')?.visible
+    if (managerPin) managerPin.hidden = !manager.visible
+    if (manager.visible && station) {
+      if (!entities.has(manager)) entities.set(manager, { kind: 'manager', id: c.id })
+      managerFigure?.pose(dt, elapsed, 0, station.seated, false, still)
+      managerSimple?.pose(still ? 0 : elapsed, false, station.seated, false)
+      label('manager', manager.position, (studio ? 2.62 : 2.39) + (station.seated ? 0 : 0.34))
+    } else entities.delete(manager)
     for (const [id, a] of actors) {
       const inRoom = a.meetingSeat >= 0
       if (a.figure) {
@@ -758,6 +791,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         if (!studio && o instanceof T.DirectionalLight) o.shadow.dispose()
       })
       free(scene)
+      managerFigure?.dispose()
       for (const actor of actors.values()) actor.figure?.dispose()
       studio?.dispose()
       disposeArt()

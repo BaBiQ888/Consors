@@ -52,6 +52,7 @@ export function useAssignments({
     [assignTo, setAssignTo] = useState(''),
     [prefSeat, setPrefSeat] = useState('')
   const [suggestion, setSuggestion] = useState<Task>()
+  const [composeGoal, setComposeGoal] = useState<string>()
   const [retryId, setRetryId] = useState('')
   function startProject() {
     if (live && !supportsEntryFeedback()) enterProject(live.id)
@@ -99,12 +100,13 @@ export function useAssignments({
     setRetryId(retry)
     open('mission')
   }
-  function privateChat(id?: string, retry = '') {
+  function privateChat(id?: string, retry = '', initialGoal?: string) {
     if (!c.staff.length) {
       hire()
       return
     }
     setRetryId(retry)
+    setComposeGoal(initialGoal)
     setAssignTo(
       id ||
         c.staff.find((s) => s.role === '内容编辑' && !current(s.id) && !sessionFor(s.id))?.id ||
@@ -153,6 +155,7 @@ export function useAssignments({
     template,
     setTemplate,
     assignTo,
+    composeGoal,
     prefSeat,
     suggestion,
     retryId,

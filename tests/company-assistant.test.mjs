@@ -25,6 +25,68 @@ function fixture(decide) {
 function plan(ports, signal = new AbortController().signal) {
   return planCompanyRequest(ports, '安排一名质检员', [], signal, () => {})
 }
+test('M101 总经理在确认前拦截改派、空单、跨公司人选和过期授权', async () => {
+  const c = makeCompany('合成公司', true)
+  const [lead, other] = c.staff
+  const order = s => answer('work_assign', { name: s.name, goal: '整理分工表' })
+  const calls = []
+  const owners = []
+  const ports = { ...fixture(async owner => {
+    owners.push(owner)
+    return calls.shift()
+  }), read: () => c, assignmentOwner: lead.id }
+  await assert.rejects(plan({ ...ports, assignmentOwner: makeCompany('另一家公司', true).staff[0].id }), /不在岗/)
+  calls.push(answer('team_plan', { name: other.name, goal: '安排分工', limit: '4' }), finish)
+  await assert.rejects(plan(ports), /不能改派/)
+  assert.deepEqual(owners, ['_company_assistant', '_company_assistant'])
+  calls.push(order(other), finish)
+  await assert.rejects(plan(ports), /不能改派/)
+  calls.push(finish)
+  await assert.rejects(plan(ports), /未能按指定负责人/)
+  calls.push(order(lead), finish)
+  const proposal = await plan(ports)
+  assert.ok(proposal.review)
+  lead.agent = { model: null, system: '', tools: [] }
+  await assert.rejects(proposal.submit(), /变化/)
+  assert.equal(c.tasks.length, 0)
+})
+
+test('M101 M107 总经理按指定负责人纠正分工，确认后团队沿用原员工身份接单', async t => {
+  const c = makeCompany('合成工作室', true)
+  const [, lead, peer] = c.staff
+  const goal = '整理发布会分工'
+  const script = [
+    ['work_assign', { name: peer.name, goal }],
+    ['work_assign', { name: lead.name, members: [peer.name], goal }],
+    ['finish', { message: '分工已拟好。' }],
+  ]
+  const { ui, seen, harness, scope, employeeCalls, until } = await companyUI(t, c, script)
+  await ui.click('关闭', 'dialog button')
+  await ui.click('找总经理安排工作', '.pins button')
+  const owner = ui.d.querySelector('.ca-manager select')
+  assert.equal(owner.value, '')
+  await ui.fill(owner, lead.id)
+  await ui.fill('#company-request', goal)
+  await ui.click('发送', '.company-assistant button')
+  await until(() => ui.d.querySelector('.company-assistant')?.textContent.includes('确认执行'))
+  assert.equal(owner.disabled, true)
+  assert.match(JSON.stringify(seen[0].messages), /requiredAssignment/)
+  assert.match(JSON.stringify(seen[1].messages), /不能改派/)
+  const summary = ui.d.querySelector('.ca-changes').textContent
+  assert.ok(summary.includes('派给 ' + lead.name))
+  assert.ok(summary.includes('协作员工 · ' + peer.name))
+  assert.equal(employeeCalls.length, 0)
+  const orders = async () => (await harness.request({ ...scope, op: 'companyOrders' })).orders
+  assert.equal((await orders()).length, 0)
+  await ui.click('确认执行')
+  await until(() => ui.d.querySelector('.company-assistant')?.textContent.includes('已接单'))
+  assert.equal(owner.value, '')
+  const rows = await orders()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].owner, lead.id)
+  assert.deepEqual(new Set(rows[0].team), new Set([lead.id, peer.id]))
+  assert.equal(ui.company().staff.length, 4)
+})
 test('M101 同一目标按最新观察决定是否招聘，不重复提交', async () => {
   const ports = fixture(async (_, goal, source) => {
     const context = JSON.parse(source)

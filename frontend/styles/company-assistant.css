@@ -1,3 +1,42 @@
+.pin.manager-pin {
+  background: #214e49;
+  color: #fff9e5;
+}
+.pin.manager-pin:after {
+  border-top-color: #214e49;
+}
+.manager-pin .lucide {
+  width: 14px;
+  height: 14px;
+  color: #ffd685;
+}
+.manager-pin:hover {
+  box-shadow: 0 0 0 2px #f5c77e, 0 3px 8px #243f3733;
+}
+.ca-manager {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ca-manager > div {
+  display: grid;
+  flex: 1 1 120px;
+  gap: 3px;
+}
+.ca-manager label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  width: 100%;
+}
+.ca-manager select {
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+}
 .company-assistant {
   display: grid;
   gap: 14px;

@@ -35,6 +35,8 @@ export function ActiveDialog(state: ShellState) {
       {modal === 'assistant' ? (
         <CompanyAssistant key={state.c.id} c={state.c}
           ready={!!state.duty && !state.dutyError && !!state.c.duty?.ledger && !state.storageWarning}
+          manual={state.storageWarning ? undefined : (owner, goal) => state.privateChat(owner, '', goal)}
+          hire={state.storageWarning ? undefined : () => state.hire()}
           ports={state.companyPorts}
           connect={() => { close(); state.operate(33) }}
           budget={state.showBudget}

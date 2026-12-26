@@ -1,6 +1,8 @@
 import { useContext, useState } from 'react'
 import type { Company } from '../../../shared/domain/office/model'
-import { ArrowUpRight, Bot, ChevronRight } from 'lucide-react'
+import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import Avatar from '../../modules/office/views/Avatar'
+import { managerAppearance } from '../../modules/office/application/manager'
 import { companyAlerts } from '../../modules/employees/application/companyFinance'
 import { workNotices } from '../../modules/collaboration/application/inbox'
 import { AttentionContext } from '../../modules/employees/hooks/useWorkStatus'
@@ -63,8 +65,8 @@ export function CompanyHome({
         </>
       )}
       <button className="company-ask" aria-label="公司助手" onClick={() => open('assistant')}>
-        <Bot size={19} />
-        <strong>{c.staff.length ? '交代新工作' : '请助手组建团队'}</strong>
+        <Avatar look={1} appearance={managerAppearance} size={36} />
+        <strong>{c.staff.length ? '找总经理安排工作' : '请总经理组建团队'}</strong>
         <ArrowUpRight size={18} />
       </button>
       {c.staff.length > 0 && (

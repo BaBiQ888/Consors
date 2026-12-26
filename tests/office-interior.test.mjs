@@ -17,6 +17,7 @@ const { seating } = await load(office + 'seating.ts')
 const { loadStudio } = await load(app + 'geometry.ts')
 const { interior } = await load(app + 'world.ts')
 const { StudioMotion } = await load(app + 'motion.ts')
+const { managerStation, onManagerDesk } = await load('frontend/modules/office/application/manager.ts')
 const { toDesk, meetingChair } = await load(app + 'routes.ts')
 const { roles } = await load('shared/domain/collaboration/project.ts')
 const company = () => makeCompany('室内布局验证', true)
@@ -58,6 +59,28 @@ function tea() {
     q.kind === 'coffee' ? { ...q, x: 2.31 } : q.kind === 'fridge' ? { ...q, x: -0.56 } : q,
   )
 }
+test('M9 总经理使用独立转椅，跟随房间和家具旋转，无椅时避开家具与汇报点', () => {
+  const room = resizeFloor(emptyLayout, 'east', 1)
+  const desk = { id: 'a', kind: 'executive', x: 0, z: 0, rotation: 1 }
+  const chair = { id: 'b', kind: 'swivel', x: 1.05, z: 0, rotation: 1 }
+  const other = { ...chair, id: 'c', x: -2, z: -1 }
+  for (const rotation of [0, 1, 2, 3]) {
+    const layout = place(room, { ...amenity('ceo', room), rotation })
+    const seated = furnish(layout, 'ceo', [desk, other, chair])
+    const position = managerStation(seated)
+    assert.equal(position.seated, true)
+    near(position, localToWorld('ceo', chair, seated))
+    assert.equal(position.yaw, -(rotation + 1) * Math.PI / 2)
+    assert.ok(onManagerDesk(localToWorld('ceo', desk, seated), seated))
+    assert.ok(!onManagerDesk(position, seated))
+    const standing = furnish(layout, 'ceo', [desk])
+    const spot = managerStation(standing)
+    assert.equal(spot.seated, false)
+    assert.ok(!onManagerDesk(spot, standing))
+    const [visitor] = spots('brief', standing)
+    assert.ok(Math.hypot(spot.x - visitor.x, spot.z - visitor.z) >= 1.1)
+  }
+})
 test('M10 all editable suites round trip, legacy defaults and independent resets preserve the floor', () => {
   const c = company(),
     original = backup(c)

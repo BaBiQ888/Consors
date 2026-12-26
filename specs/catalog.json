@@ -17,6 +17,8 @@
       "files": [
         "frontend/app/hooks/useShell.ts",
         "frontend/modules/office/application/office.ts",
+        "frontend/app/hooks/useScene.ts",
+        "frontend/app/views/OfficeStage.tsx",
         "shared/domain/office/model.ts",
         "frontend/modules/platform/application/storage.ts",
         "frontend/app/OfficeShell.tsx",
@@ -347,6 +349,7 @@
         "shared/domain/office/rooms.ts",
         "frontend/modules/office/application/life.ts",
         "frontend/app/hooks/useScene.ts",
+        "frontend/modules/office/application/manager.ts",
         "scripts/export-showroom.py",
         "frontend/modules/office/application/showroom/asset.ts",
         "frontend/modules/office/application/showroom/geometry.ts",
@@ -383,6 +386,7 @@
         "backend/src/modules/speech/recognition.ts"
       ],
       "tests": [
+        "tests/office-interior.test.mjs",
         "tests/showroom.test.mjs",
         "tests/office-floor.test.mjs",
         "tests/rooms.test.mjs",

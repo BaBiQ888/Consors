@@ -1,4 +1,5 @@
 import {
+  BriefcaseBusiness,
   FileText,
   Heart,
   Maximize,
@@ -37,6 +38,7 @@ export function OfficeStage({
   live,
   modal,
   occupied,
+  open,
   operate,
   page,
   pins,
@@ -72,6 +74,7 @@ export function OfficeStage({
   | 'live'
   | 'modal'
   | 'occupied'
+  | 'open'
   | 'operate'
   | 'page'
   | 'pins'
@@ -164,6 +167,20 @@ export function OfficeStage({
               </button>
             ))}
           {tags && !isBuild && c.staff.map(pin)}
+          {tags && !isBuild && (
+            <button
+              type="button"
+              className="pin manager-pin"
+              data-pin="manager"
+              aria-label="找总经理安排工作"
+              aria-haspopup="dialog"
+              title="找总经理安排工作"
+              onClick={() => open('assistant')}
+            >
+              <BriefcaseBusiness size={14} />
+              总经理
+            </button>
+          )}
           {tags && !isBuild && cameraRoom === 'ceo' && (
             <span className="scene-line" data-pin="smalltalk" hidden />
           )}

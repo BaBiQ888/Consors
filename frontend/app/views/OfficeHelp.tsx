@@ -20,7 +20,7 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
       <div className="guide">
         <p>
           <LayoutGrid />
-          在「对话」描述你想做的事。助手可以招聘、分工和派工。到「工作」核对进度、异常和授权，到「成果」查看交稿与文件。
+          点右侧办公室的「总经理」或底部「对话」，写下目标。可以指定负责人，也可以让总经理选人。核对分工和授权后点「确认执行」，再到「工作」查看进度。
           要使用原工作台，点右上角「…」进入高级管理。切换到完整界面后，可点右上角「切换到精简界面」返回。
         </p>
         <p>
@@ -54,11 +54,6 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         <p>
           <Building2 />
           左上角切换或重命名公司。创建公司时可选五种行业团队，或从空白公司开始。
-        </p>
-        <p>
-          <MousePointer2 />
-          在「对话」描述你想做的事。助手可以招聘、分工和派工。到「工作」核对进度、异常和授权，到「成果」查看交稿与文件。
-          要使用原工作台，点右上角「…」进入高级管理。切换到完整界面后，可点右上角「切换到精简界面」返回。
         </p>
         <p>
           <MousePointer2 />

@@ -25,6 +25,8 @@ export type ManagementPorts = {
   models: string[]
   routes?: import('../../../../shared/domain/employees/models').ModelRoute[]
   defaultModel?: string
+  // The user can bind the lead for this request only. Never infer it from a name in chat.
+  assignmentOwner?: string
   sync: (company: Company) => Promise<void>
   attachment?: File
   session?: object
@@ -121,9 +123,19 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
   signal: AbortSignal, report: (message: string) => void, completed: Completed[] = []): Promise<Proposal> {
   if (!goal.trim() || goal.length > 1200) throw Error('请描述 1 至 1,200 字的需求。')
   const original = ports.read()
+  const requested = original.staff.find(s => s.id === ports.assignmentOwner)
+  if (ports.assignmentOwner && (!requested || original.m17?.suspended.includes(requested.id)))
+    throw Error('指定的负责人已不在岗，请重新选择。')
+  function checkOwner(owner: string) {
+    if (requested && owner !== requested.id)
+      throw Error('请按指定的负责人安排工作，不能改派其他员工。')
+  }
   const own = new Set<string>()
-  const planning = { ...ports, decide: ((owner, prompt, source, active, kind, target) =>
-    ports.decide(owner, prompt, source, active, kind, target, undefined, id => own.add(id))) satisfies ModelCall }
+  const planning = { ...ports, decide: ((owner, prompt, source, active, kind, target) => {
+    // Team planning can call the supervisor before an assignment exists.
+    if (kind === 'staffing') checkOwner(owner)
+    return ports.decide(owner, prompt, source, active, kind, target, undefined, id => own.add(id))
+  }) satisfies ModelCall }
   const revision = managementRevision(original)
   const before = ports.storage.getItem(key55(original.id))
   const check = () => {
@@ -153,6 +165,9 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       priorTool && !priorTool.startsWith('business_') ? businessDirectory(priorTool) : undefined
     const context = () => JSON.stringify({
       company: original.name, completed: completed.map(row => row.operation), models: ports.models, now: new Date(Date.now()).toISOString(),
+      requiredAssignment: requested && {
+        name: requested.name, role: requested.role, constraint: '本次工单由指定员工负责，无法安排时请说明原因并求助。',
+      },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, history: history.slice(-4).map(s => s.slice(0, 600)),
       attachment: ports.attachment ? { bytes: ports.attachment.size, type: ports.attachment.type } : undefined,
       activeTeams: original.duty?.ledger?.teams?.slice(0, 20).map(team => ({
@@ -187,6 +202,8 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       if (followUp && (!effect || work || completed.length >= 5))
         throw Error('只有待核准的单项服务操作能续办，每个需求最多续办五次。本轮未提交。')
       const worker = work && draft.company.staff.find(s => s.id === work.owner)
+      if (requested && worker?.id !== requested.id)
+        throw Error('未能按指定负责人准备工单，未提交变更。请核对工作要求或重新选人。')
       if (work && !worker) throw Error('接单员工已变化，未提交变更。')
       const changes = draft.changes.map(row => row.text)
       const review = draft.changes.some(row => row.sensitive) || !!work || actions.some(a => a.execute)
@@ -195,6 +212,8 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       if (work && worker) {
         const { source } = await workSource(draft.company, work)
         preview.push('派给 ' + worker.name + ' · ' + work.goal + ' · 最多 ' + (work.limit ?? autonomousTurnLimit) + ' 轮')
+        if (work.members?.length)
+          preview.push('协作员工 · ' + work.members.map(id => draft.company.staff.find(s => s.id === id)?.name).join('、'))
         if (work.follow) preview.push('原单 ' + work.follow.id + ' · ' + (work.follow.feedback ?? '补料续办'))
         if (work.project || work.meeting) preview.push([work.project, work.meeting, work.topic].filter(Boolean).join(' · '))
         if (source) preview.push('本单资料 · ' + source)
@@ -311,6 +330,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     lastRead = undefined
     try {
       const next = await prepareAction(draft, call, planning, signal)
+      if (next.draft.assignment) checkOwner(next.draft.assignment.owner)
       if (effect && next.draft.changes.length !== draft.changes.length)
         throw Error('请先安排组织和项目变更，再准备服务操作，以免确认内容失效。')
       check()
