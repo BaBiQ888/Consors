@@ -12,7 +12,7 @@
 
 ## 文档放在哪里
 
-根 README 供第一次接触产品的人阅读。新增说明先查[文档目录](docs/README.md)。操作步骤写入使用指南，设计决策和复验结果归入对应模块。版本变化、阶段交付和重要提交分别更新[版本记录](docs/history/versions.md)、[里程碑](docs/history/milestones.md)和[分类提交索引](docs/history/commits.md)。日常提交在 Git 正文中说明动机、验证范围和回退方式。新增目录需确认源码包包含相关文件。
+根 README 供第一次接触产品的人阅读。新增说明先查[文档目录](docs/README.md)。操作步骤写入使用指南，设计决策和复验结果归入对应模块。版本变化和阶段交付分别更新[版本记录](docs/history/versions.md)和[里程碑](docs/history/milestones.md)。日常提交在 Git 正文中说明动机、验证范围和回退方式。按功能查提交用 `git log --oneline -- <路径>` 或 `git log --oneline --grep=M48`，[分类提交索引](docs/history/commits.md)已冻结，不再更新。新增目录需确认源码包包含相关文件。
 
 ## 在干净目录中运行
 

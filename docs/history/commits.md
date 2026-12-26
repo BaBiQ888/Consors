@@ -1,4 +1,6 @@
-# 按主题查提交
+# 按主题查提交（已冻结）
+
+> 本页于 2026-12-26 冻结，不再随提交更新。查某个功能的提交请用 `git log --oneline -- <路径>`、`git log --oneline --grep=M48`，或打开 GitHub 上对应路径的提交历史。每次提交的动机、验证和回退方式都写在提交正文里。
 
 从功能找到相关提交及其说明。完整时间线和每次改动的差异见 [GitHub 提交历史](https://github.com/BaBiQ888/Consors/commits/main/)。要查某次交付的验证范围，请看[验收清单](../acceptance/README.md)。
 

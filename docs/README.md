@@ -48,7 +48,7 @@
 | --- | --- |
 | 某次更新带来了什么，如何试用 | [版本记录](history/versions.md) |
 | 各阶段交付了什么，有哪些限制 | [里程碑与功能入口](history/milestones.md) |
-| 哪次提交改了这个功能，相关文档在哪里 | [按主题查提交](history/commits.md) |
+| 哪次提交改了这个功能，相关文档在哪里 | `git log --oneline -- <路径>` 或 `git log --oneline --grep=M48`；早期的[按主题查提交](history/commits.md)已冻结 |
 | 聊天、原入口操作、知识管理与文件历史 | [工作台复验](acceptance/office-follow-up.md) |
 | 目标项目交接、预算和派工授权 | [目标项目复验](acceptance/goal-projects.md) |
 | 29 项待验证条件的后续本机复验 | [独立站恢复、办公线程、应用确认与迟到发票](acceptance/deployment-follow-up.md) |

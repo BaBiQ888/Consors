@@ -32,9 +32,11 @@ make test FILE=tests/unified-sessions.test.mjs PATTERN='实际双端口'
 | `make check-delivery` 或 `node scripts/check-delivery.mjs` | 需要 Node.js 22.13 或更高版本。在临时公司完成排期、交稿、退回、重算、审批、验包和回放，无需密钥 |
 | `make check-market` 或 `node scripts/check-market.mjs` | 需要 Node.js 22.13 或更高版本。验证 Office 文件、组织隔离、节点接管、用量与模拟支付回调 |
 | `make check-aftercare` 或 `node scripts/check-aftercare.mjs` | 需要 Node.js 22.13 或更高版本。核验售后原句、插件自检、低预算漏项、错误条件、工作流恢复及本机基准对比 |
-| `make check-workflow` 或 `node scripts/check-workflow.mjs` | 使用内置数据和临时数据库验证汇总、改计划、改派与返工。在 Node 命令后追加 `--browser` 可从独立浏览器实测采集开始。需要 Node.js 22.13 或更新版本 |
+| `make check-workflow` 或 `node scripts/check-workflow.mjs` | 使用内置数据和临时数据库验证采集、汇总、协商与评审四步（M48 页面决策已退役）。在 Node 命令后追加 `--browser` 可从独立浏览器实测采集开始。需要 Node.js 22.13 或更新版本 |
 | `make check-agents` 或 `node scripts/check-agents.mjs` | 用虚构会展材料验证五个模块。需要 Node.js 22.13 或更新版本和 Python 3。自定义程序的 Docker 环境另用 `node backend/dist/modules/tools/runtime.js --self-test` 检查 |
 | `make check-collaboration` 或 `node scripts/check-collaboration.mjs` | 用两个测试账号演练，临时数据库会在结束时清理。无需连接现有站点 |
+
+仓库里有两套按编号分组的验收文档，用途不同，不要合并：根目录 `docs/MXX-MYY-验收.md` 是随运行包分发的试跑步骤，按版本分组，配合上表命令给运行包用户逐步操作；`docs/acceptance/` 下是规格脚本校验的验收证据表，按里程碑分组，记录 A 编号的状态、证据和未覆盖范围。功能变更时更新模块文档和证据表；试跑步骤只在对应流程变化时修改。
 
 ## 重建示例
 
