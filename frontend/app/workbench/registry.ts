@@ -4,7 +4,6 @@ import {
   Blocks,
   BookOpenText,
   Brain,
-  BrainCircuit,
   AppWindowMac as BrowserWindow,
   Building,
   Building2,
@@ -86,7 +85,6 @@ import M44 from '../../modules/tools/views/RuntimePanel'
 import M45 from '../../modules/tools/views/BrowserPanel'
 import M46 from '../../modules/knowledge/views/LearningPanel'
 import M47 from '../../modules/quality/views/TracesPanel'
-import M48 from '../../modules/employees/views/DecisionsPanel'
 import M49 from '../../modules/tools/views/DynamicBrowserPanel'
 import M50 from '../../modules/platform/views/PersistentWorkspacePanel'
 import M51 from '../../modules/collaboration/views/NegotiationPanel'
@@ -144,7 +142,6 @@ export const modules = [
   { id: 45, name: '浏览器助手', Icon: PageIcon, Panel: M45 },
   { id: 46, name: '技能进化', Icon: GitCompareArrows, Panel: M46 },
   { id: 47, name: '执行观测', Icon: TraceIcon, Panel: M47 },
-  { id: 48, name: '模型决策', Icon: BrainCircuit, Panel: M48 },
   { id: 49, name: '动态浏览器', Icon: BrowserWindow, Panel: M49 },
   { id: 50, name: '持久工作区', Icon: FolderKanban, Panel: M50 },
   { id: 51, name: '团队通信', Icon: MessagesSquare, Panel: M51 },

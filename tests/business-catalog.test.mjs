@@ -14,7 +14,7 @@ test('M110 逐项比对真实工作台、显示去向和模型可发现的业务
   // registrations in the default environment, including computed labels.
   const expected = modules.map(({id,name})=>({id,name}))
     .sort((a,b) => a.id - b.id)
-  assert.equal(expected.length, 59)
+  assert.equal(expected.length, 58)
   assert.equal(moduleDestinations(expected).size, expected.length)
   const audit = await readFile(new URL('../docs/architecture/business-tools.md', import.meta.url), 'utf8')
   const table = audit.split('\n').filter(line => /^\| (M\d+|独立入口) /.test(line))

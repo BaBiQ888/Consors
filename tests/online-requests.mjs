@@ -263,7 +263,6 @@ export function verifyObservation(operation, value) {
     case '22/history': return value?.current===2 && value.versions?.[0]?.version===1
     case '22/devices': return !!value?.some?.(d=>d.current && d.device==='一号机')
     case '39/run': return value?.usesAttachment===true && value.savesDocument===true
-    case '48/candidates': return !!value?.local?.length
     case '51/status': return value?.leads?.some(lead=>lead.pool?.length>0) ?? false
     case '18/history': return value?.versions?.length===3 && value.versions[2].parent===1 &&
       !!value.notes?.some(n=>n.assignee==='小满' && n.version===1 && n.resolved)
@@ -386,7 +385,7 @@ export function savedResult(operation, goal, company) {
 // Per-browser evidence. Never serialize private drafts, material, names or
 // plan identifiers in the report, or feed them back as model arguments.
 export function dialogueEvidence() {
-  let plan, current, writers=[], leads=[], pool=[], answer
+  let plan, current, leads=[], pool=[], answer
   return {
     observe(op, value) {
       if (op==='43/run') current=value?.id
@@ -394,7 +393,6 @@ export function dialogueEvidence() {
         value.completed===1 && value.total===value.steps?.length &&
         value.steps?.filter(([,state])=>state==='done').length===1 &&
         ['facts','actions','risks'].every(part=>value.steps.some(([key,state])=>key===part && state==='ready'))
-      if (op==='48/candidates') writers=value?.local ?? []
       if (op==='51/status') leads=value?.leads ?? []
       return verifyObservation(op,value)
     },
@@ -455,8 +453,6 @@ export function dialogueEvidence() {
         if (!same || missing.length) console.info('规划预览', {missing,same})
         return !missing.length && same
       }
-      if (op==='48/run')
-        return lines[1]==='本地规则' && writers.some(name=>lines[0]==='决策简报 · '+name)
       if (op==='15/revise') {
         const old=company.m15?.docs.find(e=>!e.disabled && e.name==='新款说明')
         const audience=old?.audience.kind==='company' ? '全公司' : '个人 · 林夏'
@@ -565,7 +561,6 @@ export function dialogueEvidence() {
         return current===plan && ['已完成原文核对','要点简报','行动清单','风险排查','社区大厅','林夏','延期风险','〔第 ']
           .every(s=>record.includes(s))
       }
-      if (op==='48/run') return [' · done · ','社区阅读','〔第 '].every(s=>record.includes(s))
       if (op==='51/suggest') {
         const choices=record.split('\n')
         return ['actions','risks'].every(topic=>pool.some(name=>choices.includes(topic+' · '+name)))

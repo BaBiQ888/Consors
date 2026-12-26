@@ -208,7 +208,7 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
       const text = [draft.text, extra.trim()].filter(Boolean).join('\n')
       if (!text.trim() || text.length > 12000 || text.split(/\r\n|\r|\n/).length > 300)
         throw Error('请转交 1 至 12000 字、300 行以内的材料。')
-      share(48, draft.name, text, handoffGoal(draft, extra), undefined, link)
+      share(51, draft.name, text, handoffGoal(draft, extra), undefined, link, text)
     } catch (e) {
       warn((e as Error).message)
     }
@@ -540,7 +540,7 @@ function Workspace({ c, seed, share, canWrite }: ModuleProps) {
                 <small className="ws-muted">交接目标 · {handoffGoal(chosen, extra)}</small>
                 <div className="ws-row">
                   <button className="ws-primary" disabled={!chosen.text.trim()} onClick={send}>
-                    转交模型决策
+                    转交团队通信
                     <ArrowRight size={15} />
                   </button>
                   <button className="ws-btn" onClick={() => share(47, '执行链路', chosen.run)}>

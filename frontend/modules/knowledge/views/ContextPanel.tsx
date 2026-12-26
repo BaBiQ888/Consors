@@ -105,7 +105,7 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
       warn(err instanceof Error ? err.message : '压缩失败，请检查原文和预算。')
     }
   }
-  function transfer(target: 48 | 55) {
+  function transfer(target: 55 | 71) {
     if (
       !approved ||
       !visible ||
@@ -305,8 +305,8 @@ function Desk({ c, seed, share, canWrite }: ModuleProps) {
               转交插件中心
               <ArrowRight size={15} />
             </button>
-            <button className="ws-btn" disabled={!approved} onClick={() => transfer(48)}>
-              转交模型决策
+            <button className="ws-btn" disabled={!approved} onClick={() => transfer(71)}>
+              转交自主派工
             </button>
             <button className="ws-btn" onClick={() => share(47, '执行链路', visible.run)}>
               查看执行链路

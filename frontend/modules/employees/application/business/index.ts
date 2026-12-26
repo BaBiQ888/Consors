@@ -21,7 +21,7 @@ const dedicated: Record<number, string[]> = {
   18: ['office_deliver','office_catalog'], 19: ['finance_entry','budget_manage','business_report'],
   33: ['employee_update'], 34: ['work_assign'], 35: ['schedule_manage','work_assign'],
   37: ['office_catalog','office_deliver','office_receipts'],
-  39: ['work_assign','office_catalog'], 43: ['work_assign'], 45: ['office_catalog','work_assign'], 48: ['work_assign'],
+  39: ['work_assign','office_catalog'], 43: ['work_assign'], 45: ['office_catalog','work_assign'],
   49: ['office_catalog','work_assign'], 51: ['team_plan','work_assign'], 55: ['capability_set'],
   58: ['office_catalog','work_assign'], 63: ['project_manage'], 65: ['work_follow'],
   69: ['capability_list','capability_inspect','capability_set'], 70: ['team_plan','work_assign','work_list'],

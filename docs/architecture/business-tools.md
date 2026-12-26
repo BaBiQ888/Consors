@@ -2,11 +2,11 @@
 
 在「对话」描述需求即可，见[使用举例](../guides/company-assistant.md)。下面的编号与动作名供维护和复验。对照基线为 M105–M110 首次交付时的[工作台](../../frontend/app/workbench/registry.ts)和[入口归属](../../frontend/app/workbench/destinations.ts)。
 
-[逐条对话验收](../acceptance/M110-dialogs.md)列出 329 个动作的中文需求、确认次数、页面回执和执行断言。目录选择采用独立模型决定的受控回放，查询与写入通过原业务代码执行。
+[逐条对话验收](../acceptance/M110-dialogs.md)列出 327 个动作的中文需求、确认次数、页面回执和执行断言。目录选择采用独立模型决定的受控回放，查询与写入通过原业务代码执行。
 
 [线上实测进度](../acceptance/M110-online.md)单独记录真实模型调用。公司助手在首轮读取执行器生成的简明目录，再按需查找参数。后续观察区分查询成功、待提交与失败。模型根据当前目标和观察选择下一步，系统决定是否需要确认。没有独立凭据时隐藏服务端知识管理函数，不影响本机图书馆。授权仍在执行端复查。
 
-此前 27 项主要放在高级管理，14 项以服务承接，14 项从助手进入，3 项在工作入口，1 项在连接入口。原分类只说明从哪里打开。逐项检查原操作后，58 项需要补充对话动作，包括已能处理一部分业务的模块。应用交付沿用三个专用工具。合计 59 项，329 个按模块区分的操作，不含表中最后一列的专用工具，不重复计算一个操作的参数选项。
+此前 27 项主要放在高级管理，14 项以服务承接，14 项从助手进入，3 项在工作入口，1 项在连接入口。原分类只说明从哪里打开。逐项检查原操作后，58 项需要补充对话动作，包括已能处理一部分业务的模块。应用交付沿用三个专用工具。合计 58 项，327 个按模块区分的操作。M48 页面决策已退役，决策简报类请求改派自主工单，不含表中最后一列的专用工具，不重复计算一个操作的参数选项。
 
 ## 从目标到回执
 
@@ -60,7 +60,6 @@
 | M45 浏览器助手 | 助手 | 公开页面、导航、查询表单、分页与表格摘录 | sites、open、history、links、forms、next、follow、submit、extract | office_catalog、work_assign |
 | M46 技能进化 | 高级 | 按反馈比较、发布、切换及移除规则版本 | versions、evidence、compare、publish、switch、forget | — |
 | M47 执行观测 | 服务 | 执行统计、脱敏报告与本机清理 | report、export、clear | — |
-| M48 模型决策 | 服务 | 本地规则或模型决策、轮次上限和续办 | candidates、run | work_assign |
 | M49 动态浏览器 | 助手 | 动态页面、控件、专用窗口接收和关闭 | status、open、controls、step、export、sites、window、receive、save、close | office_catalog、work_assign |
 | M50 持久工作区 | 服务 | 工作区文件版本、汇总、程序、隔离运行和派单 | list、read、create、save、remove、erase、restore、summarize、download、assign、environment、program、run | — |
 | M51 团队通信 | 服务 | 协作推荐、本地协商演练、接单、拒绝和补料 | status、suggest、run | team_plan、work_assign |
@@ -93,5 +92,5 @@
 - [知识、网页、技能和插件](business-resources.md)按来源、读者与版本校验。站点访问和运行条件仍由宿主配置。管理员凭据、密码与密钥使用独立字段。
 - [文件、流程和项目](business-projects.md)按文稿和工作版本传递。桌面应用、浏览器、打印机与容器需要相应环境。
 - [经营和会议](../../frontend/modules/employees/application/business/management.ts)、[模型与报价](../../frontend/modules/employees/application/business/connections.ts)、[会话和工作](../../frontend/modules/employees/application/business/workplace.ts)共用原授权和回执。主管选人使用 team_plan。工作派发使用 work_assign。extensionsMode=only 可只带本单指定扩展，不改长期授权。个人经验限同一会话，最终以服务端校验为准。
-- [本地规划、决策和协商](../../frontend/modules/employees/application/business/analysis.ts)保留原有演练用途，进度限当前对话。自主工作仍按真实员工和后台工作状态决定下一步。[代码执行](../../frontend/modules/employees/application/business/runtime.ts)区分虚拟文件和隔离容器，容器预览票据仅可在有效期内使用。
+- [本地规划和协商](../../frontend/modules/employees/application/business/analysis.ts)保留原有演练用途，进度限当前对话。自主工作仍按真实员工和后台工作状态决定下一步。[代码执行](../../frontend/modules/employees/application/business/runtime.ts)区分虚拟文件和隔离容器，容器预览票据仅可在有效期内使用。
 - [目录测试](../../tests/business-catalog.test.mjs)核对编号、名称、专用工具、字段拒绝以及本表动作。[对话测试](../../tests/business-conversation.test.mjs)通过构建页、受控模型与内存服务核对实际落点。其余用例和未验证范围见[复验记录](../acceptance/M101-M110.md)。变更动作后须同步本表。

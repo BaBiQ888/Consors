@@ -20,7 +20,7 @@ export function PanelExtras({
       {active.id >= 53 && active.id <= 57 && (
         <AftercareGuide key={'guide-' + selected.key} id={active.id} seed={selected.seed} />
       )}
-      {active.id >= 48 && active.id <= 52 && <Handoff id={active.id} seed={selected.seed} />}
+      {active.id >= 49 && active.id <= 52 && <Handoff id={active.id} seed={selected.seed} />}
       {active.id === 44 && <Recipes key={'recipe' + selected.key} {...context} />}
       {resume && (active.id === 22 || (active.id === 59 && resume.id === 60)) && (
         <section

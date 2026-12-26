@@ -79,7 +79,7 @@
 | [智能会议 M16](../../frontend/modules/collaboration/views/MeetingsPanel.tsx) → [会议轮次](../../shared/domain/collaboration/meetings.ts) → 交互式模型请求 | 模型发言按本人提交 `reply`。连续发言由会议规则推进，逐轮写回。没有开放选工具、改派或 MCP 的权限。 | 显示发言、议题、剩余额度，允许暂停和插话。 |
 | [项目成稿 M3](../../frontend/modules/collaboration/application/team.ts) 与 [返工 M4](../../frontend/modules/projects/application/revisions.ts) → 票据执行 | 成稿保存正文后交给设计师，封面可单独重试。返工按指定版本和批注交给原编辑，模型修改另行确认。 | [返工表单](../../frontend/modules/projects/views/RevisionForm.tsx)和项目记录保留批注、待处理尝试及版本。 |
 | [交付项目 M64](../../frontend/modules/projects/application/execution.ts) | 按已排好的依赖执行，批次内同人串行。模型分项通过交互式请求入会话，本地摘录由页面或 Worker 计算。 | [执行面板](../../frontend/modules/projects/views/ExecutionPanel.tsx)按分项展示执行、失败和重试。 |
-| [本地规划 M43](../../frontend/modules/employees/application/planning.ts) 与 [模型决策 M48](../../frontend/modules/employees/application/decisions.ts) | M43 按审核后的步骤计算。M48 模型按观察选下一步，每次经值班票据入会话，最多 8 轮，工具限查找、核算、摘录、补料和交付。 | M48 可以暂停并再次授权，续跑依赖页面内存。 |
+| [本地规划 M43](../../frontend/modules/employees/application/planning.ts) | M43 按审核后的步骤计算。原 M48 页面内模型决策已于 0.100 退役，同类工作改由自主工作单承担，核算用 `sum_lines`。 | M43 可以暂停并按原计划续办。 |
 | [周期任务与巡检](../../backend/src/modules/workforce/application/schedule.ts) | 定时或手动触发本地 `extract` 票据，按员工入队。日历触发与异常摘要均由规则决定。 | [调度面板](../../frontend/modules/employees/views/SchedulingPanel.tsx)及值班回执展示计划和执行结果。 |
 | [自主工作单 M68–M76](../../frontend/modules/employees/views/HarnessDesk.tsx) → [运行时](../../backend/src/modules/employees/runtime.ts) → [决策调度](../../backend/src/modules/employees/application/scheduler.ts) | 单人和多人共用有界循环。模型根据本单观察选动作，[工具](../../backend/src/modules/employees/application/tools.ts)按授权提供插件、技能说明和 MCP，[协作](../../backend/src/modules/employees/application/messages.ts)按成员开放。MCP 逐次确认。[个人经验](experience-tools.md)须用户确认并按人授权，是否读取由员工决定。根单与子单共享最多 24 轮。[本地演练](../../backend/src/modules/employees/domain/rehearsal.ts)走预定策略。 | 工作台展示当前阶段、分工版本、回信、求助、审批、核账和停止入口。 |
 
@@ -93,7 +93,7 @@
 | --- | --- | --- | --- |
 | 值班票据：私聊 M2、智能处理 M8、目标派工 M7、主管托管 M11、项目成稿与封面 M3、返工 M4、会议发言 M16、周期摘录 | 原工作台各面板经 [DutyClient](../../frontend/modules/platform/application/duty.ts) 与[交互式模型请求](../../frontend/modules/platform/application/workspace.ts)提交 | 对应入口都改由 M81 自主工作单承接，其中会议发言要先有逐轮发言的自主形态，封面排版要有独立工具；旧面板入口隐藏一个版本无人反馈 | 浏览器存档里的 `duty.pending/ack`、值班库 runs 表中的历史回执和团队检查点只读保留，费用账本不迁移 |
 | 值班团队 M13/M29 | [团队协作面板](../../frontend/modules/collaboration/views/TeamworkPanel.tsx)的旧团队按钮 | M74 分工与 M82 邀请覆盖"主管限两轮复核、依赖排序"这两种用法，旧按钮下线 | team_runs 中未结束的团队先停止或核账，检查点保留只读 |
-| M48 页面内决策循环 | [模型决策面板](../../frontend/modules/employees/views/DecisionsPanel.tsx)与经营分析 | 同等工具（查找、核算、摘录、补料、交付）进入自主工作单的工具目录，面板改为发起自主单；循环状态只在页面内存，无需迁移 | 无持久化状态，每步回执已在值班账本 |
+| M48 页面内决策循环 | **已退役（0.100）** | 自主工作单新增 `sum_lines` 后，工作台面板、公司助手模块和用例已删除；开放日链路改为 49→50→51→52 | 无持久化状态。执行观测保留模块 48 标签以读取历史轨迹 |
 | 直连网关 `generate` | 自行组装网关的嵌入方、网关安全测试 | 见[网关设计](gateway.md#兼容入口与退役条件) | 无 |
 | 旧传输信封（`CONSORS_RUNTIME_ENTRIES=legacy`） | 降级到旧版服务程序时的回退开关，见 [M80](../M80.md) | 不再支持降级到 0.79 及以前的服务程序 | 无 |
 | 原 Swift Mac 客户端 M62 | Intel Mac 与"不装 Node 的离线版"用户 | Tauri 桌面版提供 x86_64 构建，或明确停止支持 Intel Mac；Tauri 的离线体验与菜单栏提醒覆盖原功能 | 两者存档独立，按 [M112](../M112.md) 的导入流程迁移 |

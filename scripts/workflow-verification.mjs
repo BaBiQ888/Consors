@@ -2,7 +2,6 @@
 // Only public, fictional records are used. No model or browser session is configured here.
 import assert from 'node:assert/strict'
 import { makeCompany } from '../shared/domain/office/model.ts'
-import { runDecision, sample } from '../frontend/modules/employees/application/decisions.ts'
 import { demo49 } from '../frontend/modules/tools/application/dynamicBrowser.ts'
 import { sampleNote, sampleGoal, summarize } from '../shared/domain/platform/persistentWorkspace-store.ts'
 import { runTeam51, delivery51, close51 } from '../frontend/modules/collaboration/application/negotiation.ts'
@@ -25,17 +24,8 @@ export async function verifyWorkflow({ csv, persist, log = () => {} } = {}) {
   assert.match(saved, /余位合计 32。/)
   log('M50 · ' + (persist ? '独立数据库保存并重新读取报告，' : '') + '合计 32 席')
   const draft = { name: 'report.md', text: saved + '\n' + sampleNote, goal: sampleGoal }
-  const decision = await runDecision(draft, { approved: true })
-  assert.equal(decision.status, 'done')
-  assert.match(decision.text, /32/)
-  assert.match(decision.text, /小林/)
-  assert.match(decision.text, /延期风险/)
-  const adjustment = await runDecision(sample, { approved: true })
-  assert.equal(adjustment.status, 'done')
-  assert.ok(adjustment.steps.some((s) => s.changed))
-  assert.ok(adjustment.steps.some((s) => s.tool === 'sum'))
-  log('M48 · 本地决策核对数字和行动，另一份分场材料触发计划调整并重新求和')
-  const team = runTeam51(company, { ...draft, text: decision.text, reference: draft.text }, true)
+  // M48 page decisions were retired. The workspace report goes straight to the team.
+  const team = runTeam51(company, { ...draft, reference: draft.text }, true)
   try {
     assert.equal(team.status, 'done')
     for (const action of [

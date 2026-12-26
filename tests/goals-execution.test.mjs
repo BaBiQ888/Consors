@@ -13,7 +13,6 @@ import { load } from './load.mjs'
 
 const { reconcile } = await load('shared/application/duty.ts')
 const { sample: planning } = await load('frontend/modules/employees/application/planning.ts')
-const { sample: decision } = await load('frontend/modules/employees/application/decisions.ts')
 const { sample51 } = await load('frontend/modules/collaboration/application/negotiation.ts')
 
 function setup(t) {
@@ -126,7 +125,7 @@ test('M44 M47 容器边界使用合成回执，原执行轨迹可查询、导出
   assert.equal((await ask(47, 'report', '确认本机执行轨迹是否已经清空。')).observation.total,0)
 })
 
-test('M43 M48 M51 原文规划与续办、本地决策、匿名候选建议及协商', async t=>{
+test('M43 M51 原文规划与续办、匿名候选建议及协商', async t=>{
   const {ask,ports}=setup(t)
   const first=await ask(43, 'candidates', '查询本机原文规划的步骤、候选人和复盘规则。')
   assert.ok(first.observation)
@@ -135,9 +134,6 @@ test('M43 M48 M51 原文规划与续办、本地决策、匿名候选建议及�
   assert.equal(status.observation.id,plan.observation.id)
   const done=await ask(43, 'run', '把刚才的本地原文计划继续执行到完成。',{id:plan.observation.id})
   assert.match(done.receipt,/已完成原文核对/)
-  const [name]=(await ask(48, 'candidates', '列出可做本地规则决策简报的员工。')).observation.local
-  const report=await ask(48, 'run', '用本地规则决策工具，根据这份原文制作决策简报。',{name,engine:'local',goal:decision.goal,text:decision.text})
-  assert.match(report.receipt,/done/)
   const [{lead,pool}]=(await ask(51, 'status', '本地团队协商演练有哪些主管和候选协作人？')).observation.leads
   const team={lead,names:pool.join(','),goal:sample51.goal,text:sample51.text}
   ports.decide=async(_,prompt,source)=>{

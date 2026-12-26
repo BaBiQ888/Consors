@@ -67,7 +67,7 @@ export const companyTools = [
   tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。close 仅限用户要求结束议题且无需交办。补充意见不结束议题。智能会议目录提供补充意见、单次发言、决议转交付、纪要和删除。', {
     action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
-  tool('work_assign', '发起新的自主工单。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划、规则简报及协商演练在各自业务内独立执行，不新建工单。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
+  tool('work_assign', '发起新的自主工单。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
     name: person, goal: str(1200), members: list(10,7), project: str(48), meeting: str(60), topic: str(100),
     sandbox: list(32,3), memory: list(10,8), extensions: list(220,16), extensionsMode: choice('only'), experience: list(96,8), material: str(4000), limit: str(2),
   }, ['name','goal']),

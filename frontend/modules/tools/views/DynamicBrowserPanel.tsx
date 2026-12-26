@@ -192,7 +192,7 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
   }
   function transfer(dest: number) {
     if (!result || job.current || !fresh()) return
-    log(dest === 50 ? '转交工作区' : '转交模型决策')
+    log(dest === 50 ? '转交工作区' : '转交自主派工')
     share(dest, result.name, result.text, result.goal, undefined, run.current)
   }
   function stop() {
@@ -379,8 +379,8 @@ function Workspace({ c, duty, seed, share, canWrite }: ModuleProps) {
                   <Download size={15} />
                   下载 TXT
                 </button>
-                <button className="ws-btn" disabled={!!busy} onClick={() => transfer(48)}>
-                  转交模型决策
+                <button className="ws-btn" disabled={!!busy} onClick={() => transfer(71)}>
+                  转交自主派工
                 </button>
                 <button className="ws-primary" disabled={!!busy} onClick={() => transfer(50)}>
                   <FolderOpen size={15} />

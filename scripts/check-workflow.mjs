@@ -27,7 +27,7 @@ try {
   await checkStorage()
   console.log('✓ 已在临时工作区验证恢复旧版本、拒绝过期写入与公司隔离')
   const result = await verifyWorkflow({ csv, persist, log: (msg) => console.log('✓ ' + msg) })
-  console.log('\n' + result.text + '\n\n开放日验收通过。使用本地决策与评审，演练数据已清理。')
+  console.log('\n' + result.text + '\n\n开放日验收通过。使用本地协商与评审，演练数据已清理。')
 } catch (e) {
   console.error('开放日验收未通过。', e.message)
   process.exitCode = 1

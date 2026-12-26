@@ -1,7 +1,6 @@
 import {
   AppWindowMac,
   FolderKanban,
-  BrainCircuit,
   MessagesSquare,
   ClipboardCheck,
   ArrowRight,
@@ -21,13 +20,7 @@ const stages = [
     id: 50,
     label: '汇总',
     Icon: FolderKanban,
-    hint: '选择需要汇总的数据并保存，核对材料后转交模型决策。',
-  },
-  {
-    id: 48,
-    label: '决策',
-    Icon: BrainCircuit,
-    hint: '核对目标、授权范围和执行方式。完成后转交团队通信。',
+    hint: '选择需要汇总的数据并保存，核对材料后转交团队通信。',
   },
   {
     id: 51,

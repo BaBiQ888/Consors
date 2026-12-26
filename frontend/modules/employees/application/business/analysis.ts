@@ -1,16 +1,14 @@
 import { activeRules } from '../../../../../shared/domain/knowledge/learning'
 import { byName } from '../companyTools'
-import { gateway } from '../pi'
 import { plan, execute, delivery, candidates, labels, supplement, reassign, type Key, type Plan } from '../planning'
-import { runDecision, candidates as writers, type Decision, type Input } from '../decisions'
 import { advice51, advance51, begin51, close51, delivery51, leads51, pool51, suggest51, supplement51, type Input51, type Team51 } from '../../../collaboration/application/negotiation'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { documentCopy, split, live } from './resourceSupport'
-import { flag, positive } from './projectSupport'
+import { flag } from './projectSupport'
 
-// Plan/decision proofs are opaque and short lived in the original domain.
+// Plan proofs are opaque and short lived in the original domain.
 // Keep one per company dialog. Never serialize a user's draft into model history.
-type Work = { company: string; plan?: Plan; decision?: { input: Input; result: Decision; owner: string }; team?: Team51 }
+type Work = { company: string; plan?: Plan; team?: Team51 }
 const sessions = new WeakMap<object, Work>()
 function session({ ports, c }: BusinessContext) {
   const key = ports.session ?? ports
@@ -83,36 +81,6 @@ const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对�
   }),
 } }
 
-const decisions: BusinessModule = { id:48, name:'模型决策', scope:'决策简报，candidates 查询有权限的人选，普通名册不含该权限。run 需 name、engine（本地规则 local 或 model）、goal 和 text', actions: {
-  candidates: action('查询具备决策简报权限的员工和最近状态。local 是本地规则人选，model 是模型人选。','', ctx => {
-    const d = session(ctx).decision?.result
-    return { observation: { local:writers(ctx.c,'local').map(p=>p.name), model:writers(ctx.c,'model').map(p=>p.name),
-      latest:d && { id:d.id, status:d.status, steps:d.steps.map(s=>s.tool), calls:d.calls } } }
-  }),
-  run: action('制作决策简报。首次必须提供有权限的员工 name、处理方式 engine、目标 goal 和完整原文 text。engine 为 model 或本地规则 local。1 至 8 轮。续办仅填 resume 为原决策编号。title 可另存。','name? engine? rounds? goal? text? resume? title?', (ctx,a) => {
-    const { c, ports } = ctx
-    const state = session(ctx)
-    const prev = a.resume ? state.decision : undefined
-    if (a.resume && (!prev || prev.result.id !== a.resume || a.goal || a.text || a.name || a.engine)) throw Error('仅可接续原决策。')
-    const engine = prev?.result.engine ?? a.engine
-    if (engine !== 'local' && engine !== 'model') throw Error('请明确决策方式。')
-    const input = prev?.input ?? { name: '本次资料', goal: a.goal, text: a.text }
-    const owner = prev?.owner ?? byName(c,a.name).id
-    const s = writers(c,engine).find(p => p.id === owner)
-    if (!s || !input.goal || !input.text) throw Error('请核对员工、决策权限和原文。')
-    const rounds = positive(a.rounds ?? '8',8)
-    return { observation:{ staged:true }, preview:['决策简报 · ' + s.name, engine === 'model' ?
-      '最多 ' + rounds + ' 轮 · 可能计费 · ' + gateway(s)?.destination : '本地规则',input.goal,input.text,a.title ?? '仅本次显示'],
-      execute: async signal => {
-        const d = await runDecision(input,{ approved:true, engine, owner, rounds, company:ports.read(), model:ports.decide,
-          signal, read:ports.read, canWrite:ports.current, resume:prev?.result })
-        live(ctx,signal)
-        state.decision = { input, result:d, owner }
-        return d.id + ' · ' + d.status + ' · ' + d.message + '\n' + result(ctx,'决策简报',d.text,d.status === 'done' ? a.title : undefined)
-      } }
-  }),
-} }
-
 function teamInput(ctx: BusinessContext, a: Record<string,string>): Input51 {
   return { name:'本次协商原文', goal:a.goal, text:a.text, reference:a.reference, lead:byName(ctx.c,a.lead).id,
     pool:split(a.names).map(name=>byName(ctx.c,name).id) }
@@ -157,4 +125,4 @@ const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地�
         } }
     }),
 } }
-export const analysis = [planning, decisions, negotiation]
+export const analysis = [planning, negotiation]

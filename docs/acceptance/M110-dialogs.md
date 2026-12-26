@@ -1,10 +1,10 @@
-# 329 项操作的对话验收
+# 327 项操作的对话验收
 
-[使用公司助手](../guides/company-assistant.md) · [59 个入口的去向](../architecture/business-tools.md) · [分阶段验收](M101-M110.md)
+[使用公司助手](../guides/company-assistant.md) · [58 个入口的去向](../architecture/business-tools.md) · [分阶段验收](M101-M110.md)
 
 本页是早期受控验收。实际配置的模型调用次数、工具返回和阻断原因另见[逐项线上记录](M110-online.md)。
 
-本轮覆盖 58 个模块经 `business_execute` 暴露的 329 个不同操作。另一个模块 M37 沿用三个独立应用工具，不计入 329 项。计数单位为模块和动作名的组合，同一动作的不同参数只算一次。365 条不同的中文需求经过 460 次对话提交，分属 41 组用例，全部通过。包括 289 次模拟确认和 171 次直接返回。次数反映这组样例中的账号、权限及数据状态，无法推算任意需求需要确认几次。
+本轮覆盖 57 个模块经 `business_execute` 暴露的 327 个不同操作。另一个模块 M37 沿用三个独立应用工具，不计入 327 项。M48 页面决策已退役，原有两项随之移除。计数单位为模块和动作名的组合，同一动作的不同参数只算一次。363 条不同的中文需求经过 458 次对话提交，分属 41 组用例，全部通过。包括 288 次模拟确认和 170 次直接返回。次数反映这组样例中的账号、权限及数据状态，无法推算任意需求需要确认几次。
 
 ## 能证明什么
 
@@ -186,13 +186,13 @@
 | 128 | M27 部门流程 | `disable` | [停用第二版质检流程，原先的自查记录要保留。](../../tests/goals-projects.test.mjs#L182) | 1 / 1 | 执行记录 |
 | 129 | M27 部门流程 | `attach` | [把质检流程的第一版绑定到刚才那份团队交付工作单上。](../../tests/goals-projects.test.mjs#L172) | 1 / 1 | 执行记录 |
 | 130 | M27 部门流程 | `check` | [将这份工作单自查清单的第二项勾为完成。](../../tests/goals-projects.test.mjs#L174) | 1 / 1 | 执行记录 |
-| 131 | M30 模型验收 | `inspect` | [查看林夏的模型验收、可用额度和调用记录。](../../tests/goals-execution.test.mjs#L50) | 0 / 1 | 查询结果 |
-| 132 | M30 模型验收 | `export` | [把林夏最近十笔模型调用的脱敏回执下载下来。](../../tests/goals-execution.test.mjs#L52) | 1 / 1 | 执行记录 |
-| 133 | M30 模型验收 | `test` | [请为林夏执行一次模型验收，用通知写稿的固定样例。](../../tests/goals-execution.test.mjs#L46) | 1 / 1 | 执行记录 |
-| 134 | M33 模型中心 | `routes` | [估算输入一千、输出两千个词元的调用费用并推荐模型。](../../tests/goals-execution.test.mjs#L81) | 0 / 1 | 查询结果 |
-| 135 | M33 模型中心 | `connections` | [列出本机能管理的模型连接、协议和单价。](../../tests/goals-execution.test.mjs#L72) | 0 / 1 | 查询结果 |
-| 136 | M33 模型中心 | `update` | [把已有演示模型的输入和输出报价改成每百万一美元和三美元。](../../tests/goals-execution.test.mjs#L75) | 1 / 1 | 执行记录 |
-| 137 | M33 模型中心 | `connect` | [为本机新增演示模型连接，用我授权栏里的密钥连接示例代理的默认模型。](../../tests/goals-execution.test.mjs#L69) | 1 / 1 | 执行记录 |
+| 131 | M30 模型验收 | `inspect` | [查看林夏的模型验收、可用额度和调用记录。](../../tests/goals-execution.test.mjs#L49) | 0 / 1 | 查询结果 |
+| 132 | M30 模型验收 | `export` | [把林夏最近十笔模型调用的脱敏回执下载下来。](../../tests/goals-execution.test.mjs#L51) | 1 / 1 | 执行记录 |
+| 133 | M30 模型验收 | `test` | [请为林夏执行一次模型验收，用通知写稿的固定样例。](../../tests/goals-execution.test.mjs#L45) | 1 / 1 | 执行记录 |
+| 134 | M33 模型中心 | `routes` | [估算输入一千、输出两千个词元的调用费用并推荐模型。](../../tests/goals-execution.test.mjs#L80) | 0 / 1 | 查询结果 |
+| 135 | M33 模型中心 | `connections` | [列出本机能管理的模型连接、协议和单价。](../../tests/goals-execution.test.mjs#L71) | 0 / 1 | 查询结果 |
+| 136 | M33 模型中心 | `update` | [把已有演示模型的输入和输出报价改成每百万一美元和三美元。](../../tests/goals-execution.test.mjs#L74) | 1 / 1 | 执行记录 |
+| 137 | M33 模型中心 | `connect` | [为本机新增演示模型连接，用我授权栏里的密钥连接示例代理的默认模型。](../../tests/goals-execution.test.mjs#L68) | 1 / 1 | 执行记录 |
 | 138 | M34 长期记忆 | `search` | [替林夏检索长期记忆里和退货相关的记录。](../../tests/goals-resources.test.mjs#L155) | 0 / 1 | 查询结果 |
 | 139 | M34 长期记忆 | `ledger` | [看林夏的长期记忆台账，包括停用和过期的条目。](../../tests/goals-resources.test.mjs#L163) | 0 / 1 | 查询结果 |
 | 140 | M34 长期记忆 | `read` | [仅向我展示林夏刚保存的长期记忆《新款说明》的全文。](../../tests/goals-resources.test.mjs#L157) | 1 / 1 | 执行记录 |
@@ -215,9 +215,9 @@
 | 157 | M38 混合检索 | `search` | [按刚才的向量排序查看林夏的退货混合检索命中项。](../../tests/goals-resources.test.mjs#L121) | 0 / 1 | 查询结果 |
 | 158 | M38 混合检索 | `extract` | [把混合检索排名第一的退货结果摘引到《售后条款》。](../../tests/goals-resources.test.mjs#L123) | 1 / 1 | 执行记录 |
 | 159 | M38 混合检索 | `embed` | [在混合检索中用本机向量服务为林夏的退货问题排序。](../../tests/goals-resources.test.mjs#L118) | 1 / 1 | 执行记录 |
-| 160 | M39 代码沙箱 | `syntax` | [本地虚拟文件沙箱有哪些语言指令、步数限制和汇总示例？](../../tests/goals-execution.test.mjs#L89) | 0 / 1 | 查询结果 |
-| 161 | M39 代码沙箱 | `draft` | [请林夏先起草本地虚拟文件沙箱的汇总程序，不运行。](../../tests/goals-execution.test.mjs#L92) | 1 / 1 | 执行记录 |
-| 162 | M39 代码沙箱 | `run` | [让林夏把刚起草的程序在虚拟文件沙箱实际运行，把输出保存为摘要。](../../tests/goals-execution.test.mjs#L94) | 1 / 1 | 执行记录 |
+| 160 | M39 代码沙箱 | `syntax` | [本地虚拟文件沙箱有哪些语言指令、步数限制和汇总示例？](../../tests/goals-execution.test.mjs#L88) | 0 / 1 | 查询结果 |
+| 161 | M39 代码沙箱 | `draft` | [请林夏先起草本地虚拟文件沙箱的汇总程序，不运行。](../../tests/goals-execution.test.mjs#L91) | 1 / 1 | 执行记录 |
+| 162 | M39 代码沙箱 | `run` | [让林夏把刚起草的程序在虚拟文件沙箱实际运行，把输出保存为摘要。](../../tests/goals-execution.test.mjs#L93) | 1 / 1 | 执行记录 |
 | 163 | M40 云端任务 | `list` | [查询云端任务列表和开放日工作的状态](../../tests/goals-org.test.mjs#L198) | 0 / 1 | 查询结果 |
 | 164 | M40 云端任务 | `create` | [把开放日摘录放到云端任务队列，一小时后开始](../../tests/goals-org.test.mjs#L197)<br>[立即让云端任务摘录开放日资料，林夏负责周三下午的开放日接待。](../../tests/goals-org.test.mjs#L204) | 2 / 2 | 执行记录 |
 | 165 | M40 云端任务 | `document` | [把已完成的开放日云端任务稿另存为本公司办公文档](../../tests/goals-org.test.mjs#L206) | 1 / 1 | 执行记录 |
@@ -246,11 +246,11 @@
 | 188 | M42 消息中心 | `mark` | [把刚才这条等待补料的消息标成已读。](../../tests/goals-workplace.test.mjs#L103) | 1 / 1 | 执行记录 |
 | 189 | M42 消息中心 | `notify` | [在当前浏览器页面开启系统消息提醒。](../../tests/goals-workplace.test.mjs#L105) | 1 / 1 | 执行记录 |
 | 190 | M42 消息中心 | `sync` | [从当前云端账号刷新一次消息中心。](../../tests/goals-workplace.test.mjs#L107) | 0 / 1 | 查询结果 |
-| 191 | M43 自主规划 | `candidates` | [查询本机原文规划的步骤、候选人和复盘规则。](../../tests/goals-execution.test.mjs#L131) | 0 / 1 | 查询结果 |
-| 192 | M43 自主规划 | `run` | [请把材料按本地原文规划执行一步。](../../tests/goals-execution.test.mjs#L133)<br>[把刚才的本地原文计划继续执行到完成。](../../tests/goals-execution.test.mjs#L136) | 2 / 2 | 执行记录 |
-| 193 | M43 自主规划 | `status` | [查看本次对话里刚才原文规划的进度和补料需求。](../../tests/goals-execution.test.mjs#L134) | 0 / 1 | 查询结果 |
-| 194 | M44 代码运行 | `environment` | [查看隔离容器的 Python 运行环境及可用离线包。](../../tests/goals-execution.test.mjs#L115) | 0 / 1 | 查询结果 |
-| 195 | M44 代码运行 | `run` | [在隔离容器内用 Python 算四加五，结果保存到公司文档。](../../tests/goals-execution.test.mjs#L117) | 1 / 1 | 执行记录 |
+| 191 | M43 自主规划 | `candidates` | [查询本机原文规划的步骤、候选人和复盘规则。](../../tests/goals-execution.test.mjs#L130) | 0 / 1 | 查询结果 |
+| 192 | M43 自主规划 | `run` | [请把材料按本地原文规划执行一步。](../../tests/goals-execution.test.mjs#L132)<br>[把刚才的本地原文计划继续执行到完成。](../../tests/goals-execution.test.mjs#L135) | 2 / 2 | 执行记录 |
+| 193 | M43 自主规划 | `status` | [查看本次对话里刚才原文规划的进度和补料需求。](../../tests/goals-execution.test.mjs#L133) | 0 / 1 | 查询结果 |
+| 194 | M44 代码运行 | `environment` | [查看隔离容器的 Python 运行环境及可用离线包。](../../tests/goals-execution.test.mjs#L114) | 0 / 1 | 查询结果 |
+| 195 | M44 代码运行 | `run` | [在隔离容器内用 Python 算四加五，结果保存到公司文档。](../../tests/goals-execution.test.mjs#L116) | 1 / 1 | 执行记录 |
 | 196 | M45 浏览器助手 | `sites` | [浏览器助手获准访问哪些公开静态站点？](../../tests/goals-browsing.test.mjs#L46) | 0 / 1 | 查询结果 |
 | 197 | M45 浏览器助手 | `open` | [请用静态浏览器访问公开页面 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L47) | 1 / 1 | 执行记录 |
 | 198 | M45 浏览器助手 | `history` | [查看静态浏览器在本次对话留下的网页快照及表格数量。](../../tests/goals-browsing.test.mjs#L49) | 0 / 1 | 查询结果 |
@@ -266,122 +266,120 @@
 | 208 | M46 技能进化 | `publish` | [在全公司发布刚才比较过的第一条分工规则。](../../tests/goals-resources.test.mjs#L175) | 1 / 1 | 执行记录 |
 | 209 | M46 技能进化 | `switch` | [把全公司分工规则切换为停用状态。](../../tests/goals-resources.test.mjs#L179) | 1 / 1 | 执行记录 |
 | 210 | M46 技能进化 | `forget` | [永久删除刚停用的全公司技能进化规则及历史版本。](../../tests/goals-resources.test.mjs#L181) | 1 / 1 | 执行记录 |
-| 211 | M47 执行观测 | `report` | [查询本机执行轨迹的状态、用时与费用统计。](../../tests/goals-execution.test.mjs#L120)<br>[确认本机执行轨迹是否已经清空。](../../tests/goals-execution.test.mjs#L126) | 0 / 2 | 查询结果 |
-| 212 | M47 执行观测 | `export` | [把脱敏的执行链路报告导出到本机。](../../tests/goals-execution.test.mjs#L122) | 1 / 1 | 执行记录 |
-| 213 | M47 执行观测 | `clear` | [清除本公司的本机执行轨迹，保留账本和工作。](../../tests/goals-execution.test.mjs#L124) | 1 / 1 | 执行记录 |
-| 214 | M48 模型决策 | `candidates` | [列出可做本地规则决策简报的员工。](../../tests/goals-execution.test.mjs#L138) | 0 / 1 | 查询结果 |
-| 215 | M48 模型决策 | `run` | [用本地规则决策工具，根据这份原文制作决策简报。](../../tests/goals-execution.test.mjs#L139) | 1 / 1 | 执行记录 |
-| 216 | M49 动态浏览器 | `status` | [动态浏览器的匿名引擎是否可用，有哪些开放的站点？](../../tests/goals-browsing.test.mjs#L71) | 0 / 1 | 查询结果 |
-| 217 | M49 动态浏览器 | `open` | [使用动态浏览器匿名打开 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L74) | 1 / 1 | 执行记录 |
-| 218 | M49 动态浏览器 | `controls` | [匿名动态页面现在有哪些控件可以用？](../../tests/goals-browsing.test.mjs#L75) | 0 / 1 | 查询结果 |
-| 219 | M49 动态浏览器 | `step` | [用动态页面上的搜索框查询展厅。](../../tests/goals-browsing.test.mjs#L77) | 1 / 1 | 执行记录 |
-| 220 | M49 动态浏览器 | `export` | [把匿名动态浏览器摘录导出为办公文档《展厅查询》。](../../tests/goals-browsing.test.mjs#L84) | 1 / 1 | 执行记录 |
-| 221 | M49 动态浏览器 | `sites` | [本人可在哪些可信站点开专用登录窗口？](../../tests/goals-browsing.test.mjs#L86) | 0 / 1 | 查询结果 |
-| 222 | M49 动态浏览器 | `window` | [为 https://catalog.example.org 开启本人专用窗口，登录由我完成。](../../tests/goals-browsing.test.mjs#L87) | 1 / 1 | 执行记录 |
-| 223 | M49 动态浏览器 | `receive` | [先接收我在专用窗口下载的最新 CSV，只给我看。](../../tests/goals-browsing.test.mjs#L91) | 1 / 1 | 执行记录 |
-| 224 | M49 动态浏览器 | `save` | [将专用窗口刚接收的 CSV 存成办公文档《展厅时段》。](../../tests/goals-browsing.test.mjs#L95) | 1 / 1 | 执行记录 |
-| 225 | M49 动态浏览器 | `close` | [关闭动态浏览器的本人专用窗口并清除预览。](../../tests/goals-browsing.test.mjs#L97)<br>[关闭动态浏览器匿名会话。](../../tests/goals-browsing.test.mjs#L99) | 2 / 2 | 执行记录 |
-| 226 | M50 持久工作区 | `list` | [列出公司持久工作区，以及默认工作区的历史版本和文件清单。](../../tests/goals-files.test.mjs#L60) | 0 / 1 | 查询结果 |
-| 227 | M50 持久工作区 | `read` | [在这里给我显示默认工作区里的订单表原文。](../../tests/goals-files.test.mjs#L67) | 1 / 1 | 执行记录 |
-| 228 | M50 持久工作区 | `create` | [为我新建一个叫春季备份的独立持久工作区。](../../tests/goals-files.test.mjs#L58) | 1 / 1 | 执行记录 |
-| 229 | M50 持久工作区 | `save` | [把本次上传的订单表保存为默认持久工作区的输入文件。](../../tests/goals-files.test.mjs#L64) | 1 / 1 | 执行记录 |
-| 230 | M50 持久工作区 | `remove` | [仅从默认工作区移除这份订单表，历史记录先保留。](../../tests/goals-files.test.mjs#L99) | 1 / 1 | 执行记录 |
-| 231 | M50 持久工作区 | `erase` | [永久清空默认工作区，连同全部历史版本一起清除。](../../tests/goals-files.test.mjs#L102) | 1 / 1 | 执行记录 |
-| 232 | M50 持久工作区 | `restore` | [把默认工作区的内容恢复到第一个历史版本。](../../tests/goals-files.test.mjs#L97) | 1 / 1 | 执行记录 |
-| 233 | M50 持久工作区 | `summarize` | [汇总默认工作区的订单表第二列金额，把报告写回工作区。](../../tests/goals-files.test.mjs#L76) | 1 / 1 | 执行记录 |
-| 234 | M50 持久工作区 | `download` | [把持久工作区刚生成的汇总报告下载给我。](../../tests/goals-files.test.mjs#L79) | 1 / 1 | 执行记录 |
-| 235 | M50 持久工作区 | `assign` | [把默认工作区中的订单表交给小满，安排她核对费用。](../../tests/goals-files.test.mjs#L70) | 1 / 1 | 接单编号 |
-| 236 | M50 持久工作区 | `environment` | [帮我看看持久工作区的 Python 隔离运行环境是否可用，有哪些离线包。](../../tests/goals-files.test.mjs#L82) | 0 / 1 | 查询结果 |
-| 237 | M50 持久工作区 | `program` | [在默认工作区保存一份接收订单表、输出完成标记文件的 Python 运行配置，先别执行。](../../tests/goals-files.test.mjs#L84) | 1 / 1 | 执行记录 |
-| 238 | M50 持久工作区 | `run` | [执行默认工作区保存的程序，只把 report.txt 归档到工作区。](../../tests/goals-files.test.mjs#L89) | 1 / 1 | 执行记录 |
-| 239 | M51 团队通信 | `status` | [本地团队协商演练有哪些主管和候选协作人？](../../tests/goals-execution.test.mjs#L141) | 0 / 1 | 查询结果 |
-| 240 | M51 团队通信 | `suggest` | [让主管模型通过匿名候选序号推荐协商人选。](../../tests/goals-execution.test.mjs#L147) | 1 / 1 | 执行记录 |
-| 241 | M51 团队通信 | `run` | [请主管按给出的材料和人选开始本地协商演练，推进至交稿。](../../tests/goals-execution.test.mjs#L149) | 1 / 1 | 执行记录 |
-| 242 | M52 质量评估 | `review` | [对照原文做开放日简报质量核查，修复错误的余位合计后再验一遍。](../../tests/goals-projects.test.mjs#L191) | 0 / 1 | 查询结果 |
-| 243 | M53 上下文引擎 | `compact` | [请给林夏压缩这份退货上下文，预算八十，保存文档《新款说明》。](../../tests/goals-resources.test.mjs#L188) | 1 / 1 | 执行记录 |
-| 244 | M53 上下文引擎 | `clear` | [清空当前公司的上下文压缩缓存。](../../tests/goals-resources.test.mjs#L191) | 1 / 1 | 执行记录 |
-| 245 | M54 企业记忆 | `list` | [列出林夏的企业记忆索引及其状态。](../../tests/goals-resources.test.mjs#L204) | 0 / 1 | 查询结果 |
-| 246 | M54 企业记忆 | `index` | [为林夏的新款说明建立企业记忆索引。](../../tests/goals-resources.test.mjs#L196) | 1 / 1 | 执行记录 |
-| 247 | M54 企业记忆 | `temporary` | [为林夏临时检索这份退货资料，不写入企业记忆索引。](../../tests/goals-resources.test.mjs#L193) | 0 / 1 | 查询结果 |
-| 248 | M54 企业记忆 | `search` | [查林夏的企业记忆索引，哪些行与退货相关？](../../tests/goals-resources.test.mjs#L197) | 0 / 1 | 查询结果 |
-| 249 | M54 企业记忆 | `extract` | [把林夏在企业记忆中召回的第一条退货依据展示给我核对。](../../tests/goals-resources.test.mjs#L200) | 1 / 1 | 执行记录 |
-| 250 | M54 企业记忆 | `retire` | [撤回林夏这份企业记忆的内容，保留索引。](../../tests/goals-resources.test.mjs#L203) | 1 / 1 | 执行记录 |
-| 251 | M55 插件中心 | `market` | [插件市场里有哪些内置插件和所需权限？](../../tests/goals-resources.test.mjs#L268) | 0 / 1 | 查询结果 |
-| 252 | M55 插件中心 | `installed` | [查插件中心当前安装状态、版本及隔离记录数量。](../../tests/goals-resources.test.mjs#L271) | 0 / 1 | 查询结果 |
-| 253 | M55 插件中心 | `install` | [从插件市场安装售后条款筛选插件。](../../tests/goals-resources.test.mjs#L270)<br>[用附上的声明清单更新售后条款筛选插件到新版。](../../tests/goals-resources.test.mjs#L286) | 2 / 2 | 执行记录 |
-| 254 | M55 插件中心 | `rollback` | [将售后条款筛选插件还原到上个可用版本。](../../tests/goals-resources.test.mjs#L288) | 1 / 1 | 执行记录 |
-| 255 | M55 插件中心 | `status` | [停用售后条款筛选插件，保留安装记录。](../../tests/goals-resources.test.mjs#L290) | 1 / 1 | 执行记录 |
-| 256 | M55 插件中心 | `clear` | [清除插件中心的隔离记录，保留正常安装的插件。](../../tests/goals-resources.test.mjs#L292) | 1 / 1 | 执行记录 |
-| 257 | M55 插件中心 | `export` | [请下载售后条款筛选插件的声明文件。](../../tests/goals-resources.test.mjs#L282) | 1 / 1 | 执行记录 |
-| 258 | M55 插件中心 | `run` | [对退货说明运行售后条款筛选插件。](../../tests/goals-resources.test.mjs#L274) | 1 / 1 | 执行记录 |
-| 259 | M56 可视化工作流 | `list` | [看看本机有哪些工作流模板，各自多少个节点。](../../tests/goals-projects.test.mjs#L217) | 0 / 1 | 查询结果 |
-| 260 | M56 可视化工作流 | `plan` | [检查从输入到筛选含合计的行再到输出的工作流，告诉我节点分几层。](../../tests/goals-projects.test.mjs#L212) | 0 / 1 | 查询结果 |
-| 261 | M56 可视化工作流 | `template` | [把这个只保留合计行的工作流保存为本机模板“提取合计”。](../../tests/goals-projects.test.mjs#L215) | 1 / 1 | 执行记录 |
-| 262 | M56 可视化工作流 | `run` | [用提取合计模板实际处理这份账目，返回筛选出的文字。](../../tests/goals-projects.test.mjs#L219) | 1 / 1 | 执行记录 |
-| 263 | M57 Agent 评测 | `grade` | [给送货简报按原句逐句评分，要求必须保留周五送货。](../../tests/goals-projects.test.mjs#L197) | 0 / 1 | 查询结果 |
-| 264 | M57 Agent 评测 | `compare` | [用同一份送货试题比较目标检索和首两句摘录两种策略的表现。](../../tests/goals-projects.test.mjs#L202) | 0 / 1 | 查询结果 |
-| 265 | M58 桌面操作 | `convert` | [请将“本周五完成排期。”转成名为排期的纯文本文件，写入公司桌面交付目录。](../../tests/goals-files.test.mjs#L112) | 1 / 1 | 执行记录 |
-| 266 | M58 桌面操作 | `launch` | [在访达里定位刚写入桌面交付目录的排期文本文件。](../../tests/goals-files.test.mjs#L120) | 1 / 1 | 执行记录 |
-| 267 | M58 桌面操作 | `list` | [只给我看看本公司桌面交付目录中的文件清单和大小。](../../tests/goals-files.test.mjs#L118) | 1 / 1 | 执行记录 |
-| 268 | M58 桌面操作 | `read` | [将桌面交付目录里的排期文本文件读回，另存为办公文档。](../../tests/goals-files.test.mjs#L123) | 1 / 1 | 执行记录 |
-| 269 | M59 企业组织 | `roles` | [查询企业组织的角色和各自权限](../../tests/goals-org.test.mjs#L283) | 0 / 1 | 查询结果 |
-| 270 | M59 企业组织 | `list` | [列出我所属的企业组织和收到的组织邀请](../../tests/goals-org.test.mjs#L286)<br>[查看当前账号的企业组织和权限](../../tests/goals-org.test.mjs#L339) | 0 / 9 | 查询结果 |
-| 271 | M59 企业组织 | `inspect` | [查青田组织的部门、成员和未处理邀请](../../tests/goals-org.test.mjs#L290) | 0 / 18 | 查询结果 |
-| 272 | M59 企业组织 | `select` | [把当前企业组织切换到青田](../../tests/goals-org.test.mjs#L288) | 1 / 1 | 执行记录 |
-| 273 | M59 企业组织 | `create` | [在企业账号下创建青田组织](../../tests/goals-org.test.mjs#L285)<br>[给企业账号创建云帆组织](../../tests/goals-org.test.mjs#L338) | 2 / 2 | 执行记录 |
-| 274 | M59 企业组织 | `department` | [在青田企业组织下增设值班部](../../tests/goals-org.test.mjs#L292) | 1 / 1 | 执行记录 |
-| 275 | M59 企业组织 | `editDepartment` | [把青田组织的值班部改名为运营部](../../tests/goals-org.test.mjs#L294) | 1 / 1 | 执行记录 |
-| 276 | M59 企业组织 | `removeDepartment` | [删除青田组织已经空出的运营部](../../tests/goals-org.test.mjs#L326) | 1 / 1 | 执行记录 |
-| 277 | M59 企业组织 | `invite` | [邀请沙盒乙作为只读成员加入青田企业的运营部](../../tests/goals-org.test.mjs#L297) | 4 / 4 | 执行记录 |
-| 278 | M59 企业组织 | `update` | [将青田组织的沙盒乙调到根级，改任调度员](../../tests/goals-org.test.mjs#L321) | 1 / 1 | 执行记录 |
-| 279 | M59 企业组织 | `revoke` | [把成员沙盒乙移出青田企业组织](../../tests/goals-org.test.mjs#L324) | 1 / 1 | 执行记录 |
-| 280 | M59 企业组织 | `cancel` | [撤销青田企业组织发给沙盒乙的加入邀请](../../tests/goals-org.test.mjs#L302) | 1 / 1 | 执行记录 |
-| 281 | M59 企业组织 | `leave` | [从我加入的青田企业组织退出](../../tests/goals-org.test.mjs#L314) | 1 / 1 | 执行记录 |
-| 282 | M59 企业组织 | `join` | [接受青田企业组织发来的新邀请并加入](../../tests/goals-org.test.mjs#L312)<br>[再次加入邀请我的青田企业组织](../../tests/goals-org.test.mjs#L319) | 2 / 2 | 执行记录 |
-| 283 | M59 企业组织 | `decline` | [拒绝青田企业组织发来的只读成员邀请](../../tests/goals-org.test.mjs#L307) | 1 / 1 | 执行记录 |
-| 284 | M59 企业组织 | `audit` | [把青田企业组织的操作审计记录匿名导出](../../tests/goals-org.test.mjs#L328) | 1 / 1 | 执行记录 |
-| 285 | M60 分布式调度 | `list` | [查云帆分布式调度的执行节点和待派队列](../../tests/goals-org.test.mjs#L340) | 0 / 6 | 查询结果 |
-| 286 | M60 分布式调度 | `register` | [给云帆的分布式调度注册执行节点东站并下载一次性密钥](../../tests/goals-org.test.mjs#L348) | 1 / 1 | 执行记录 |
-| 287 | M60 分布式调度 | `revoke` | [撤销云帆的东站执行节点](../../tests/goals-org.test.mjs#L354) | 1 / 1 | 执行记录 |
-| 288 | M60 分布式调度 | `submit` | [把开放日资料提交到云帆组织的节点队列做原文摘录](../../tests/goals-org.test.mjs#L357)<br>[给组织的分布式调度队列再派一份开放日原句摘录任务](../../tests/goals-org.test.mjs#L360) | 2 / 2 | 执行记录 |
-| 289 | M60 分布式调度 | `cancel` | [取消分布式队列里还没执行的开放日任务](../../tests/goals-org.test.mjs#L358) | 1 / 1 | 执行记录 |
-| 290 | M60 分布式调度 | `local` | [让本站完成执行节点队列最前面的摘录任务](../../tests/goals-org.test.mjs#L362) | 1 / 1 | 执行记录 |
-| 291 | M60 分布式调度 | `download` | [下载执行节点已交付的开放日摘录稿](../../tests/goals-org.test.mjs#L364) | 1 / 1 | 执行记录 |
-| 292 | M61 订阅与计费 | `estimate` | [按示例套餐试算一百零一个单位的订阅费用](../../tests/goals-org.test.mjs#L342) | 0 / 1 | 查询结果 |
-| 293 | M61 订阅与计费 | `summary` | [核对云帆组织当月的订阅状态和用量账单](../../tests/goals-org.test.mjs#L341) | 0 / 5 | 查询结果 |
-| 294 | M61 订阅与计费 | `export` | [下载云帆企业订阅的匿名月用量账单表格](../../tests/goals-org.test.mjs#L370) | 1 / 1 | 执行记录 |
-| 295 | M61 订阅与计费 | `checkout` | [给云帆组织的订阅创建结账链接并打开支付页](../../tests/goals-org.test.mjs#L343) | 1 / 1 | 执行记录 |
-| 296 | M61 订阅与计费 | `sync` | [把云帆订阅本月已确认的超额用量上报给计费平台](../../tests/goals-org.test.mjs#L367) | 1 / 1 | 执行记录 |
-| 297 | M61 订阅与计费 | `cancel` | [把云帆订阅改为到期取消续订](../../tests/goals-org.test.mjs#L372) | 1 / 1 | 执行记录 |
-| 298 | M62 Mac 客户端 | `status` | [检查苹果电脑客户端能否逐次核准原生请求](../../tests/goals-org.test.mjs#L128) | 0 / 1 | 查询结果 |
-| 299 | M62 Mac 客户端 | `notifications` | [开启苹果电脑离线工作台的原生未读提醒](../../tests/goals-org.test.mjs#L130) | 1 / 1 | 执行记录 |
-| 300 | M62 Mac 客户端 | `test` | [请苹果电脑客户端发送一条系统提醒测试](../../tests/goals-org.test.mjs#L131) | 1 / 1 | 执行记录 |
-| 301 | M62 Mac 客户端 | `service` | [连接苹果电脑客户端的本机服务窗口](../../tests/goals-org.test.mjs#L129) | 0 / 1 | 查询结果 |
-| 302 | M62 Mac 客户端 | `update` | [请苹果电脑客户端检查有没有签名更新](../../tests/goals-org.test.mjs#L132) | 1 / 1 | 执行记录 |
-| 303 | M62 Mac 客户端 | `hide` | [将苹果电脑的服务窗口收起到菜单栏](../../tests/goals-org.test.mjs#L133) | 1 / 1 | 执行记录 |
-| 304 | M63 项目排期 | `list` | [列出所有交付排期，告诉我当前选中的是哪个，员工负荷如何。](../../tests/goals-projects.test.mjs#L243) | 0 / 1 | 查询结果 |
-| 305 | M63 项目排期 | `estimate` | [按最多三人并行试算读书会的四项排期任务总工期，先不要保存。](../../tests/goals-projects.test.mjs#L230) | 0 / 1 | 查询结果 |
-| 306 | M63 项目排期 | `create` | [用这份材料和四项分工新建山野书店读书会交付排期，截止到 2032 年 2 月 3 日 13 点 15 分。](../../tests/goals-projects.test.mjs#L233) | 1 / 1 | 执行记录 |
-| 307 | M63 项目排期 | `select` | [把当前交付排期切回原来的山野书店读书会。](../../tests/goals-projects.test.mjs#L247) | 0 / 1 | 执行记录 |
-| 308 | M63 项目排期 | `update` | [把山野书店读书会的排期复制一份作为独立的备用排期。](../../tests/goals-projects.test.mjs#L239) | 1 / 1 | 执行记录 |
-| 309 | M64 并行执行 | `inspect` | [查读书会当前并行执行批次还能跑哪些任务，本机摘录有没有限制。](../../tests/goals-projects.test.mjs#L250) | 0 / 1 | 查询结果 |
-| 310 | M64 并行执行 | `run` | [用本机摘录并行执行读书会当前批次所有未完成任务。](../../tests/goals-projects.test.mjs#L252) | 1 / 1 | 执行记录 |
-| 311 | M65 版本审批 | `inspect` | [核查读书会第一项任务第一稿的引用、版本差异和审批阻碍。](../../tests/goals-projects.test.mjs#L257) | 0 / 1 | 查询结果 |
-| 312 | M65 版本审批 | `decide` | [批准读书会当前待审任务的第一稿，请按前置依赖顺序一稿一稿地核准。](../../tests/goals-projects.test.mjs#L262) | 4 / 4 | 执行记录 |
-| 313 | M66 交付打包 | `verify` | [请核验刚上传的交付压缩包，对照读书会当前批准版本确认一致。](../../tests/goals-projects.test.mjs#L272) | 0 / 1 | 查询结果 |
-| 314 | M66 交付打包 | `pack` | [把读书会已批准的四份稿件打成交付压缩包并下载，不附完整原文。](../../tests/goals-projects.test.mjs#L268) | 1 / 1 | 执行记录 |
-| 315 | M67 项目回放 | `replay` | [按事件顺序回放读书会项目进展，告诉我最后发生了什么。](../../tests/goals-projects.test.mjs#L276) | 0 / 1 | 查询结果 |
-| 316 | M67 项目回放 | `export` | [把读书会项目的脱敏回放统计下载给我。](../../tests/goals-projects.test.mjs#L278) | 1 / 1 | 执行记录 |
-| 317 | M68 员工会话 | `summary` | [查看林夏个人会话的轮次和偏好设置状态。](../../tests/goals-workplace.test.mjs#L55) | 0 / 1 | 查询结果 |
-| 318 | M68 员工会话 | `preference` | [把林夏的长期工作偏好改为先写结论。](../../tests/goals-workplace.test.mjs#L58) | 1 / 1 | 执行记录 |
-| 319 | M68 员工会话 | `memory` | [给林夏的个人会话记忆里加一条交稿准则，日期一律写明年份。](../../tests/goals-workplace.test.mjs#L60) | 1 / 1 | 执行记录 |
-| 320 | M68 员工会话 | `experience` | [把核对清单前要确认版本的做法，作为林夏从刚交付这单获得的个人经验保存。](../../tests/goals-workplace.test.mjs#L64) | 1 / 1 | 执行记录 |
-| 321 | M69 工具授权 | `available` | [林夏这单可以单独选用哪些已授权的扩展工具？](../../tests/goals-workplace.test.mjs#L43) | 0 / 1 | 查询结果 |
-| 322 | M69 工具授权 | `revoke` | [撤销本单核对技能的工具授权并停止原单。](../../tests/goals-workplace.test.mjs#L81) | 1 / 1 | 执行记录 |
-| 323 | M70 同事协作 | `progress` | [看这单的同事协作消息类型和各分支进度。](../../tests/goals-workplace.test.mjs#L51) | 0 / 1 | 查询结果 |
-| 324 | M71 自主派工 | `inspect` | [核对这张自主派工单的授权、消耗和交稿版本。](../../tests/goals-workplace.test.mjs#L49) | 0 / 1 | 查询结果 |
-| 325 | M71 自主派工 | `export` | [下载这个自主工作单的待验收交稿。](../../tests/goals-workplace.test.mjs#L53) | 1 / 1 | 执行记录 |
-| 326 | M72 员工后台 | `remove` | [在员工后台永久移除这份已结束且已核账的工作单及其分支。](../../tests/goals-workplace.test.mjs#L68) | 1 / 1 | 执行记录 |
-| 327 | M72 员工后台 | `wake` | [把后台等待补料的这张工单设为静默等待。](../../tests/goals-workplace.test.mjs#L79) | 1 / 1 | 执行记录 |
-| 328 | M72 员工后台 | `intervene` | [停止员工后台的另一张在途工作单。](../../tests/goals-workplace.test.mjs#L87) | 1 / 1 | 执行记录 |
-| 329 | M76 工作状态 | `list` | [查看林夏的真实工作状态列表。](../../tests/goals-workplace.test.mjs#L47) | 0 / 1 | 查询结果 |
+| 211 | M47 执行观测 | `report` | [查询本机执行轨迹的状态、用时与费用统计。](../../tests/goals-execution.test.mjs#L119)<br>[确认本机执行轨迹是否已经清空。](../../tests/goals-execution.test.mjs#L125) | 0 / 2 | 查询结果 |
+| 212 | M47 执行观测 | `export` | [把脱敏的执行链路报告导出到本机。](../../tests/goals-execution.test.mjs#L121) | 1 / 1 | 执行记录 |
+| 213 | M47 执行观测 | `clear` | [清除本公司的本机执行轨迹，保留账本和工作。](../../tests/goals-execution.test.mjs#L123) | 1 / 1 | 执行记录 |
+| 214 | M49 动态浏览器 | `status` | [动态浏览器的匿名引擎是否可用，有哪些开放的站点？](../../tests/goals-browsing.test.mjs#L71) | 0 / 1 | 查询结果 |
+| 215 | M49 动态浏览器 | `open` | [使用动态浏览器匿名打开 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L74) | 1 / 1 | 执行记录 |
+| 216 | M49 动态浏览器 | `controls` | [匿名动态页面现在有哪些控件可以用？](../../tests/goals-browsing.test.mjs#L75) | 0 / 1 | 查询结果 |
+| 217 | M49 动态浏览器 | `step` | [用动态页面上的搜索框查询展厅。](../../tests/goals-browsing.test.mjs#L77) | 1 / 1 | 执行记录 |
+| 218 | M49 动态浏览器 | `export` | [把匿名动态浏览器摘录导出为办公文档《展厅查询》。](../../tests/goals-browsing.test.mjs#L84) | 1 / 1 | 执行记录 |
+| 219 | M49 动态浏览器 | `sites` | [本人可在哪些可信站点开专用登录窗口？](../../tests/goals-browsing.test.mjs#L86) | 0 / 1 | 查询结果 |
+| 220 | M49 动态浏览器 | `window` | [为 https://catalog.example.org 开启本人专用窗口，登录由我完成。](../../tests/goals-browsing.test.mjs#L87) | 1 / 1 | 执行记录 |
+| 221 | M49 动态浏览器 | `receive` | [先接收我在专用窗口下载的最新 CSV，只给我看。](../../tests/goals-browsing.test.mjs#L91) | 1 / 1 | 执行记录 |
+| 222 | M49 动态浏览器 | `save` | [将专用窗口刚接收的 CSV 存成办公文档《展厅时段》。](../../tests/goals-browsing.test.mjs#L95) | 1 / 1 | 执行记录 |
+| 223 | M49 动态浏览器 | `close` | [关闭动态浏览器的本人专用窗口并清除预览。](../../tests/goals-browsing.test.mjs#L97)<br>[关闭动态浏览器匿名会话。](../../tests/goals-browsing.test.mjs#L99) | 2 / 2 | 执行记录 |
+| 224 | M50 持久工作区 | `list` | [列出公司持久工作区，以及默认工作区的历史版本和文件清单。](../../tests/goals-files.test.mjs#L60) | 0 / 1 | 查询结果 |
+| 225 | M50 持久工作区 | `read` | [在这里给我显示默认工作区里的订单表原文。](../../tests/goals-files.test.mjs#L67) | 1 / 1 | 执行记录 |
+| 226 | M50 持久工作区 | `create` | [为我新建一个叫春季备份的独立持久工作区。](../../tests/goals-files.test.mjs#L58) | 1 / 1 | 执行记录 |
+| 227 | M50 持久工作区 | `save` | [把本次上传的订单表保存为默认持久工作区的输入文件。](../../tests/goals-files.test.mjs#L64) | 1 / 1 | 执行记录 |
+| 228 | M50 持久工作区 | `remove` | [仅从默认工作区移除这份订单表，历史记录先保留。](../../tests/goals-files.test.mjs#L99) | 1 / 1 | 执行记录 |
+| 229 | M50 持久工作区 | `erase` | [永久清空默认工作区，连同全部历史版本一起清除。](../../tests/goals-files.test.mjs#L102) | 1 / 1 | 执行记录 |
+| 230 | M50 持久工作区 | `restore` | [把默认工作区的内容恢复到第一个历史版本。](../../tests/goals-files.test.mjs#L97) | 1 / 1 | 执行记录 |
+| 231 | M50 持久工作区 | `summarize` | [汇总默认工作区的订单表第二列金额，把报告写回工作区。](../../tests/goals-files.test.mjs#L76) | 1 / 1 | 执行记录 |
+| 232 | M50 持久工作区 | `download` | [把持久工作区刚生成的汇总报告下载给我。](../../tests/goals-files.test.mjs#L79) | 1 / 1 | 执行记录 |
+| 233 | M50 持久工作区 | `assign` | [把默认工作区中的订单表交给小满，安排她核对费用。](../../tests/goals-files.test.mjs#L70) | 1 / 1 | 接单编号 |
+| 234 | M50 持久工作区 | `environment` | [帮我看看持久工作区的 Python 隔离运行环境是否可用，有哪些离线包。](../../tests/goals-files.test.mjs#L82) | 0 / 1 | 查询结果 |
+| 235 | M50 持久工作区 | `program` | [在默认工作区保存一份接收订单表、输出完成标记文件的 Python 运行配置，先别执行。](../../tests/goals-files.test.mjs#L84) | 1 / 1 | 执行记录 |
+| 236 | M50 持久工作区 | `run` | [执行默认工作区保存的程序，只把 report.txt 归档到工作区。](../../tests/goals-files.test.mjs#L89) | 1 / 1 | 执行记录 |
+| 237 | M51 团队通信 | `status` | [本地团队协商演练有哪些主管和候选协作人？](../../tests/goals-execution.test.mjs#L137) | 0 / 1 | 查询结果 |
+| 238 | M51 团队通信 | `suggest` | [让主管模型通过匿名候选序号推荐协商人选。](../../tests/goals-execution.test.mjs#L143) | 1 / 1 | 执行记录 |
+| 239 | M51 团队通信 | `run` | [请主管按给出的材料和人选开始本地协商演练，推进至交稿。](../../tests/goals-execution.test.mjs#L145) | 1 / 1 | 执行记录 |
+| 240 | M52 质量评估 | `review` | [对照原文做开放日简报质量核查，修复错误的余位合计后再验一遍。](../../tests/goals-projects.test.mjs#L191) | 0 / 1 | 查询结果 |
+| 241 | M53 上下文引擎 | `compact` | [请给林夏压缩这份退货上下文，预算八十，保存文档《新款说明》。](../../tests/goals-resources.test.mjs#L188) | 1 / 1 | 执行记录 |
+| 242 | M53 上下文引擎 | `clear` | [清空当前公司的上下文压缩缓存。](../../tests/goals-resources.test.mjs#L191) | 1 / 1 | 执行记录 |
+| 243 | M54 企业记忆 | `list` | [列出林夏的企业记忆索引及其状态。](../../tests/goals-resources.test.mjs#L204) | 0 / 1 | 查询结果 |
+| 244 | M54 企业记忆 | `index` | [为林夏的新款说明建立企业记忆索引。](../../tests/goals-resources.test.mjs#L196) | 1 / 1 | 执行记录 |
+| 245 | M54 企业记忆 | `temporary` | [为林夏临时检索这份退货资料，不写入企业记忆索引。](../../tests/goals-resources.test.mjs#L193) | 0 / 1 | 查询结果 |
+| 246 | M54 企业记忆 | `search` | [查林夏的企业记忆索引，哪些行与退货相关？](../../tests/goals-resources.test.mjs#L197) | 0 / 1 | 查询结果 |
+| 247 | M54 企业记忆 | `extract` | [把林夏在企业记忆中召回的第一条退货依据展示给我核对。](../../tests/goals-resources.test.mjs#L200) | 1 / 1 | 执行记录 |
+| 248 | M54 企业记忆 | `retire` | [撤回林夏这份企业记忆的内容，保留索引。](../../tests/goals-resources.test.mjs#L203) | 1 / 1 | 执行记录 |
+| 249 | M55 插件中心 | `market` | [插件市场里有哪些内置插件和所需权限？](../../tests/goals-resources.test.mjs#L268) | 0 / 1 | 查询结果 |
+| 250 | M55 插件中心 | `installed` | [查插件中心当前安装状态、版本及隔离记录数量。](../../tests/goals-resources.test.mjs#L271) | 0 / 1 | 查询结果 |
+| 251 | M55 插件中心 | `install` | [从插件市场安装售后条款筛选插件。](../../tests/goals-resources.test.mjs#L270)<br>[用附上的声明清单更新售后条款筛选插件到新版。](../../tests/goals-resources.test.mjs#L286) | 2 / 2 | 执行记录 |
+| 252 | M55 插件中心 | `rollback` | [将售后条款筛选插件还原到上个可用版本。](../../tests/goals-resources.test.mjs#L288) | 1 / 1 | 执行记录 |
+| 253 | M55 插件中心 | `status` | [停用售后条款筛选插件，保留安装记录。](../../tests/goals-resources.test.mjs#L290) | 1 / 1 | 执行记录 |
+| 254 | M55 插件中心 | `clear` | [清除插件中心的隔离记录，保留正常安装的插件。](../../tests/goals-resources.test.mjs#L292) | 1 / 1 | 执行记录 |
+| 255 | M55 插件中心 | `export` | [请下载售后条款筛选插件的声明文件。](../../tests/goals-resources.test.mjs#L282) | 1 / 1 | 执行记录 |
+| 256 | M55 插件中心 | `run` | [对退货说明运行售后条款筛选插件。](../../tests/goals-resources.test.mjs#L274) | 1 / 1 | 执行记录 |
+| 257 | M56 可视化工作流 | `list` | [看看本机有哪些工作流模板，各自多少个节点。](../../tests/goals-projects.test.mjs#L217) | 0 / 1 | 查询结果 |
+| 258 | M56 可视化工作流 | `plan` | [检查从输入到筛选含合计的行再到输出的工作流，告诉我节点分几层。](../../tests/goals-projects.test.mjs#L212) | 0 / 1 | 查询结果 |
+| 259 | M56 可视化工作流 | `template` | [把这个只保留合计行的工作流保存为本机模板“提取合计”。](../../tests/goals-projects.test.mjs#L215) | 1 / 1 | 执行记录 |
+| 260 | M56 可视化工作流 | `run` | [用提取合计模板实际处理这份账目，返回筛选出的文字。](../../tests/goals-projects.test.mjs#L219) | 1 / 1 | 执行记录 |
+| 261 | M57 Agent 评测 | `grade` | [给送货简报按原句逐句评分，要求必须保留周五送货。](../../tests/goals-projects.test.mjs#L197) | 0 / 1 | 查询结果 |
+| 262 | M57 Agent 评测 | `compare` | [用同一份送货试题比较目标检索和首两句摘录两种策略的表现。](../../tests/goals-projects.test.mjs#L202) | 0 / 1 | 查询结果 |
+| 263 | M58 桌面操作 | `convert` | [请将“本周五完成排期。”转成名为排期的纯文本文件，写入公司桌面交付目录。](../../tests/goals-files.test.mjs#L112) | 1 / 1 | 执行记录 |
+| 264 | M58 桌面操作 | `launch` | [在访达里定位刚写入桌面交付目录的排期文本文件。](../../tests/goals-files.test.mjs#L120) | 1 / 1 | 执行记录 |
+| 265 | M58 桌面操作 | `list` | [只给我看看本公司桌面交付目录中的文件清单和大小。](../../tests/goals-files.test.mjs#L118) | 1 / 1 | 执行记录 |
+| 266 | M58 桌面操作 | `read` | [将桌面交付目录里的排期文本文件读回，另存为办公文档。](../../tests/goals-files.test.mjs#L123) | 1 / 1 | 执行记录 |
+| 267 | M59 企业组织 | `roles` | [查询企业组织的角色和各自权限](../../tests/goals-org.test.mjs#L283) | 0 / 1 | 查询结果 |
+| 268 | M59 企业组织 | `list` | [列出我所属的企业组织和收到的组织邀请](../../tests/goals-org.test.mjs#L286)<br>[查看当前账号的企业组织和权限](../../tests/goals-org.test.mjs#L339) | 0 / 9 | 查询结果 |
+| 269 | M59 企业组织 | `inspect` | [查青田组织的部门、成员和未处理邀请](../../tests/goals-org.test.mjs#L290) | 0 / 18 | 查询结果 |
+| 270 | M59 企业组织 | `select` | [把当前企业组织切换到青田](../../tests/goals-org.test.mjs#L288) | 1 / 1 | 执行记录 |
+| 271 | M59 企业组织 | `create` | [在企业账号下创建青田组织](../../tests/goals-org.test.mjs#L285)<br>[给企业账号创建云帆组织](../../tests/goals-org.test.mjs#L338) | 2 / 2 | 执行记录 |
+| 272 | M59 企业组织 | `department` | [在青田企业组织下增设值班部](../../tests/goals-org.test.mjs#L292) | 1 / 1 | 执行记录 |
+| 273 | M59 企业组织 | `editDepartment` | [把青田组织的值班部改名为运营部](../../tests/goals-org.test.mjs#L294) | 1 / 1 | 执行记录 |
+| 274 | M59 企业组织 | `removeDepartment` | [删除青田组织已经空出的运营部](../../tests/goals-org.test.mjs#L326) | 1 / 1 | 执行记录 |
+| 275 | M59 企业组织 | `invite` | [邀请沙盒乙作为只读成员加入青田企业的运营部](../../tests/goals-org.test.mjs#L297) | 4 / 4 | 执行记录 |
+| 276 | M59 企业组织 | `update` | [将青田组织的沙盒乙调到根级，改任调度员](../../tests/goals-org.test.mjs#L321) | 1 / 1 | 执行记录 |
+| 277 | M59 企业组织 | `revoke` | [把成员沙盒乙移出青田企业组织](../../tests/goals-org.test.mjs#L324) | 1 / 1 | 执行记录 |
+| 278 | M59 企业组织 | `cancel` | [撤销青田企业组织发给沙盒乙的加入邀请](../../tests/goals-org.test.mjs#L302) | 1 / 1 | 执行记录 |
+| 279 | M59 企业组织 | `leave` | [从我加入的青田企业组织退出](../../tests/goals-org.test.mjs#L314) | 1 / 1 | 执行记录 |
+| 280 | M59 企业组织 | `join` | [接受青田企业组织发来的新邀请并加入](../../tests/goals-org.test.mjs#L312)<br>[再次加入邀请我的青田企业组织](../../tests/goals-org.test.mjs#L319) | 2 / 2 | 执行记录 |
+| 281 | M59 企业组织 | `decline` | [拒绝青田企业组织发来的只读成员邀请](../../tests/goals-org.test.mjs#L307) | 1 / 1 | 执行记录 |
+| 282 | M59 企业组织 | `audit` | [把青田企业组织的操作审计记录匿名导出](../../tests/goals-org.test.mjs#L328) | 1 / 1 | 执行记录 |
+| 283 | M60 分布式调度 | `list` | [查云帆分布式调度的执行节点和待派队列](../../tests/goals-org.test.mjs#L340) | 0 / 6 | 查询结果 |
+| 284 | M60 分布式调度 | `register` | [给云帆的分布式调度注册执行节点东站并下载一次性密钥](../../tests/goals-org.test.mjs#L348) | 1 / 1 | 执行记录 |
+| 285 | M60 分布式调度 | `revoke` | [撤销云帆的东站执行节点](../../tests/goals-org.test.mjs#L354) | 1 / 1 | 执行记录 |
+| 286 | M60 分布式调度 | `submit` | [把开放日资料提交到云帆组织的节点队列做原文摘录](../../tests/goals-org.test.mjs#L357)<br>[给组织的分布式调度队列再派一份开放日原句摘录任务](../../tests/goals-org.test.mjs#L360) | 2 / 2 | 执行记录 |
+| 287 | M60 分布式调度 | `cancel` | [取消分布式队列里还没执行的开放日任务](../../tests/goals-org.test.mjs#L358) | 1 / 1 | 执行记录 |
+| 288 | M60 分布式调度 | `local` | [让本站完成执行节点队列最前面的摘录任务](../../tests/goals-org.test.mjs#L362) | 1 / 1 | 执行记录 |
+| 289 | M60 分布式调度 | `download` | [下载执行节点已交付的开放日摘录稿](../../tests/goals-org.test.mjs#L364) | 1 / 1 | 执行记录 |
+| 290 | M61 订阅与计费 | `estimate` | [按示例套餐试算一百零一个单位的订阅费用](../../tests/goals-org.test.mjs#L342) | 0 / 1 | 查询结果 |
+| 291 | M61 订阅与计费 | `summary` | [核对云帆组织当月的订阅状态和用量账单](../../tests/goals-org.test.mjs#L341) | 0 / 5 | 查询结果 |
+| 292 | M61 订阅与计费 | `export` | [下载云帆企业订阅的匿名月用量账单表格](../../tests/goals-org.test.mjs#L370) | 1 / 1 | 执行记录 |
+| 293 | M61 订阅与计费 | `checkout` | [给云帆组织的订阅创建结账链接并打开支付页](../../tests/goals-org.test.mjs#L343) | 1 / 1 | 执行记录 |
+| 294 | M61 订阅与计费 | `sync` | [把云帆订阅本月已确认的超额用量上报给计费平台](../../tests/goals-org.test.mjs#L367) | 1 / 1 | 执行记录 |
+| 295 | M61 订阅与计费 | `cancel` | [把云帆订阅改为到期取消续订](../../tests/goals-org.test.mjs#L372) | 1 / 1 | 执行记录 |
+| 296 | M62 Mac 客户端 | `status` | [检查苹果电脑客户端能否逐次核准原生请求](../../tests/goals-org.test.mjs#L128) | 0 / 1 | 查询结果 |
+| 297 | M62 Mac 客户端 | `notifications` | [开启苹果电脑离线工作台的原生未读提醒](../../tests/goals-org.test.mjs#L130) | 1 / 1 | 执行记录 |
+| 298 | M62 Mac 客户端 | `test` | [请苹果电脑客户端发送一条系统提醒测试](../../tests/goals-org.test.mjs#L131) | 1 / 1 | 执行记录 |
+| 299 | M62 Mac 客户端 | `service` | [连接苹果电脑客户端的本机服务窗口](../../tests/goals-org.test.mjs#L129) | 0 / 1 | 查询结果 |
+| 300 | M62 Mac 客户端 | `update` | [请苹果电脑客户端检查有没有签名更新](../../tests/goals-org.test.mjs#L132) | 1 / 1 | 执行记录 |
+| 301 | M62 Mac 客户端 | `hide` | [将苹果电脑的服务窗口收起到菜单栏](../../tests/goals-org.test.mjs#L133) | 1 / 1 | 执行记录 |
+| 302 | M63 项目排期 | `list` | [列出所有交付排期，告诉我当前选中的是哪个，员工负荷如何。](../../tests/goals-projects.test.mjs#L243) | 0 / 1 | 查询结果 |
+| 303 | M63 项目排期 | `estimate` | [按最多三人并行试算读书会的四项排期任务总工期，先不要保存。](../../tests/goals-projects.test.mjs#L230) | 0 / 1 | 查询结果 |
+| 304 | M63 项目排期 | `create` | [用这份材料和四项分工新建山野书店读书会交付排期，截止到 2032 年 2 月 3 日 13 点 15 分。](../../tests/goals-projects.test.mjs#L233) | 1 / 1 | 执行记录 |
+| 305 | M63 项目排期 | `select` | [把当前交付排期切回原来的山野书店读书会。](../../tests/goals-projects.test.mjs#L247) | 0 / 1 | 执行记录 |
+| 306 | M63 项目排期 | `update` | [把山野书店读书会的排期复制一份作为独立的备用排期。](../../tests/goals-projects.test.mjs#L239) | 1 / 1 | 执行记录 |
+| 307 | M64 并行执行 | `inspect` | [查读书会当前并行执行批次还能跑哪些任务，本机摘录有没有限制。](../../tests/goals-projects.test.mjs#L250) | 0 / 1 | 查询结果 |
+| 308 | M64 并行执行 | `run` | [用本机摘录并行执行读书会当前批次所有未完成任务。](../../tests/goals-projects.test.mjs#L252) | 1 / 1 | 执行记录 |
+| 309 | M65 版本审批 | `inspect` | [核查读书会第一项任务第一稿的引用、版本差异和审批阻碍。](../../tests/goals-projects.test.mjs#L257) | 0 / 1 | 查询结果 |
+| 310 | M65 版本审批 | `decide` | [批准读书会当前待审任务的第一稿，请按前置依赖顺序一稿一稿地核准。](../../tests/goals-projects.test.mjs#L262) | 4 / 4 | 执行记录 |
+| 311 | M66 交付打包 | `verify` | [请核验刚上传的交付压缩包，对照读书会当前批准版本确认一致。](../../tests/goals-projects.test.mjs#L272) | 0 / 1 | 查询结果 |
+| 312 | M66 交付打包 | `pack` | [把读书会已批准的四份稿件打成交付压缩包并下载，不附完整原文。](../../tests/goals-projects.test.mjs#L268) | 1 / 1 | 执行记录 |
+| 313 | M67 项目回放 | `replay` | [按事件顺序回放读书会项目进展，告诉我最后发生了什么。](../../tests/goals-projects.test.mjs#L276) | 0 / 1 | 查询结果 |
+| 314 | M67 项目回放 | `export` | [把读书会项目的脱敏回放统计下载给我。](../../tests/goals-projects.test.mjs#L278) | 1 / 1 | 执行记录 |
+| 315 | M68 员工会话 | `summary` | [查看林夏个人会话的轮次和偏好设置状态。](../../tests/goals-workplace.test.mjs#L55) | 0 / 1 | 查询结果 |
+| 316 | M68 员工会话 | `preference` | [把林夏的长期工作偏好改为先写结论。](../../tests/goals-workplace.test.mjs#L58) | 1 / 1 | 执行记录 |
+| 317 | M68 员工会话 | `memory` | [给林夏的个人会话记忆里加一条交稿准则，日期一律写明年份。](../../tests/goals-workplace.test.mjs#L60) | 1 / 1 | 执行记录 |
+| 318 | M68 员工会话 | `experience` | [把核对清单前要确认版本的做法，作为林夏从刚交付这单获得的个人经验保存。](../../tests/goals-workplace.test.mjs#L64) | 1 / 1 | 执行记录 |
+| 319 | M69 工具授权 | `available` | [林夏这单可以单独选用哪些已授权的扩展工具？](../../tests/goals-workplace.test.mjs#L43) | 0 / 1 | 查询结果 |
+| 320 | M69 工具授权 | `revoke` | [撤销本单核对技能的工具授权并停止原单。](../../tests/goals-workplace.test.mjs#L81) | 1 / 1 | 执行记录 |
+| 321 | M70 同事协作 | `progress` | [看这单的同事协作消息类型和各分支进度。](../../tests/goals-workplace.test.mjs#L51) | 0 / 1 | 查询结果 |
+| 322 | M71 自主派工 | `inspect` | [核对这张自主派工单的授权、消耗和交稿版本。](../../tests/goals-workplace.test.mjs#L49) | 0 / 1 | 查询结果 |
+| 323 | M71 自主派工 | `export` | [下载这个自主工作单的待验收交稿。](../../tests/goals-workplace.test.mjs#L53) | 1 / 1 | 执行记录 |
+| 324 | M72 员工后台 | `remove` | [在员工后台永久移除这份已结束且已核账的工作单及其分支。](../../tests/goals-workplace.test.mjs#L68) | 1 / 1 | 执行记录 |
+| 325 | M72 员工后台 | `wake` | [把后台等待补料的这张工单设为静默等待。](../../tests/goals-workplace.test.mjs#L79) | 1 / 1 | 执行记录 |
+| 326 | M72 员工后台 | `intervene` | [停止员工后台的另一张在途工作单。](../../tests/goals-workplace.test.mjs#L87) | 1 / 1 | 执行记录 |
+| 327 | M76 工作状态 | `list` | [查看林夏的真实工作状态列表。](../../tests/goals-workplace.test.mjs#L47) | 0 / 1 | 查询结果 |

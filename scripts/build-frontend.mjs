@@ -100,7 +100,6 @@ const styles = [
   'frontend/modules/tools/styles/browser.css',
   'frontend/modules/knowledge/styles/learning.css',
   'frontend/modules/quality/styles/traces.css',
-  'frontend/modules/employees/styles/decisions.css',
   'frontend/modules/tools/styles/dynamicBrowser.css',
   'frontend/modules/platform/styles/persistentWorkspace.css',
   'frontend/modules/collaboration/styles/negotiation.css',

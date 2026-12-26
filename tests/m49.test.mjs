@@ -17,7 +17,7 @@ test('M49 · canonical CSV and data-only downloads reject malformed rows and inj
   assert.deepEqual(api.demo49(), {
     name: '开放日场次.csv',
     text: csv,
-    goal: '汇总余位并把已核对的结果交给模型决策。',
+    goal: '汇总余位并把已核对的结果交给团队协商。',
   })
   assert.equal(api.parse49('\ufeff' + csv.replaceAll('\n', '\r\n') + '\r\n'), csv)
   for (const bad of [
@@ -416,29 +416,11 @@ test('M49 · offline starts empty with no simulated session, form or downloads',
   assert.deepEqual(calls, [])
   assert.deepEqual(downloads, [])
 })
-test('M49 · checked CSV can be processed by the decision module', async () => {
-  const { name, text, goal } = api.csv49(api.upload49)
-  const { runDecision } = await load('frontend/modules/employees/application/decisions.ts')
-  const draft = await runDecision({ name, text, goal }, { approved: true })
-  assert.equal(draft.status, 'done')
-  assert.match(draft.text, /场次,展区,余位〔第 1 行〕/)
-  assert.match(draft.text, /09:00,路演厅,16〔第 2 行〕/)
-  assert.match(draft.text, /13:00,体验区,9〔第 3 行〕/)
-  const full = [api.header49, ...Array.from({ length: 30 }, (_, i) => '10:00,展区' + i + ',8')]
-  const first = await runDecision({ name, text: full.join('\n'), goal }, { approved: true, rounds: 1 })
-  assert.equal(first.status, 'paused')
-  assert.equal(first.steps[0].lines.length, 24)
-  const next = await runDecision(
-    { name, text: full.join('\n'), goal },
-    { approved: true, resume: first },
-  )
-  assert.equal(next.status, 'done')
-  assert.equal(next.text.split('\n').length, 31)
-  const invalid = await runDecision(
-    { name, text: api.header49 + '\n10:00,空展区,', goal },
-    { approved: true },
-  )
-  assert.equal(invalid.status, 'blocked')
+test('M49 · checked CSV can be summarized by the workspace', async () => {
+  const { text } = api.csv49(api.upload49)
+  const { summarize } = await load('shared/domain/platform/persistentWorkspace-store.ts')
+  assert.match(summarize(text), /余位合计 25。/)
+  assert.throws(() => summarize(api.header49 + '\n10:00,空展区,'))
 })
 test('M49 · approved site, text download, explicit handoff and session release on company change', async (t) => {
   const session = 'a'.repeat(48)
@@ -474,8 +456,8 @@ test('M49 · approved site, text download, explicit handoff and session release 
   await click('转交工作区')
   assert.deepEqual(Array.from(w.shares[0]).slice(0, 3), [50, '动态页面摘录.txt', '主展厅 10:00'])
   assert.ok(w.shares[0][5])
-  await click('转交模型决策')
-  assert.equal(w.shares[1][0], 48)
+  await click('转交自主派工')
+  assert.equal(w.shares[1][0], 71)
   assert.equal(w.shares[1][2], '主展厅 10:00')
   assert.doesNotMatch(w.localStorage.getItem('consors:trace:v1:alpha'), /主展厅|events\.example/)
   w.mount('other')

@@ -47,7 +47,7 @@ export function csv49(text: string) {
   return {
     name: '开放日场次.csv',
     text: parse49(text),
-    goal: '汇总余位并把已核对的结果交给模型决策。',
+    goal: '汇总余位并把已核对的结果交给团队协商。',
   }
 }
 export function demo49() {

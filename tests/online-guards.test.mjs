@@ -44,7 +44,7 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
     assert.equal(item.scope,businessCatalog(item.module).scope)
     if (item.scope) assert.ok(summaries.find(([id])=>id===item.module)[1].includes(item.scope))
   }
-  assert.equal(entries.length, 329)
+  assert.equal(entries.length, 327)
   assert.deepEqual(keys(entries), keys(catalog))
   assert.deepEqual(keys(prompts), keys(catalog))
   for (const prompt of prompts) {

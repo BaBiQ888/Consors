@@ -1555,20 +1555,22 @@
         "M43",
         "M52"
       ],
-      "story": "一线员工在有限轮次内按新证据选择下一步，不能决定时向负责人说明缺口。",
-      "boundary": "工具越权、材料缺失或数字冲突时不能提交未经核实的结论。",
+      "story": "一线员工在有限轮次内按新证据选择下一步，不能决定时向负责人说明缺口。页面内的决策循环已退役，现由 M71 自主工作单承担，核算由 M69 的按行合计工具完成。",
+      "boundary": "工具越权、材料缺失或数字冲突时不能提交未经核实的结论。历史执行记录仍可追溯。",
       "title": "模型决策",
       "folder": "specs/048-m48/",
-      "scope": "限轮规划、工具选择、观察结果与调整",
+      "scope": "限轮规划、工具选择、观察结果与调整，现由自主工作单承担",
       "state": "本机通过",
       "files": [
-        "frontend/modules/employees/views/DecisionsPanel.tsx",
-        "frontend/modules/tools/application/dynamicBrowser.ts",
-        "shared/domain/employees/agent.ts",
-        "frontend/modules/employees/application/decisions.ts"
+        "backend/src/modules/employees/application/grant-tools.ts",
+        "backend/src/modules/employees/domain/line-sum.ts",
+        "frontend/modules/tools/views/Workflow.tsx",
+        "scripts/workflow-verification.mjs",
+        "frontend/modules/quality/application/trace.ts"
       ],
       "tests": [
-        "tests/m48.test.mjs"
+        "tests/m69.test.mjs",
+        "tests/workflow.test.mjs"
       ],
       "criteria": [
         "A67"
@@ -5122,8 +5124,8 @@
       "file": "M48-M59.md",
       "id": "M48",
       "state": "本机通过",
-      "proof": "[m48.test.mjs](../../tests/m48.test.mjs) 查找未命中后改算 24 + 8，限轮暂停，补料须重新授权。无效工具、简写合计 40 席、单位错误和金额冲突均阻止交付。",
-      "gap": "真实模型选用工具及计费",
+      "proof": "页面决策循环已退役，由 M71 自主工作单承担。[m69.test.mjs](../../tests/m69.test.mjs) 验证按行核算 24 + 8 合计 32 席，合计行、单位不一致、重复和越界行号均拒绝；自主单的限轮、求助补料和交付由 M68–M78 的用例覆盖。",
+      "gap": "合计行与明细冲突的自动检测未移植；真实模型选用工具及计费",
       "scenario": "调整执行计划",
       "condition": "在授权轮数和员工权限内选择工具，按执行结果更新下一步。遇到缺料、数字矛盾或无效工具时停止，补充原文后重新授权"
     },
@@ -6277,7 +6279,7 @@
       "proof": "[精简导航](../../tests/company-surface.test.mjs)验证四个日常入口、离线、键盘和完整模式。[目录校验](../../tests/business-catalog.test.mjs)逐项核对 59 个模块的动作和专用工具。",
       "gap": "保留专用编辑、维护和诊断",
       "scenario": "入口收敛",
-      "condition": "逐项核对 59 个模块的入口、实际执行器、参数校验和权限边界"
+      "condition": "逐项核对 58 个模块的入口、实际执行器、参数校验和权限边界"
     },
     "A196": {
       "file": "M101-M110.md",

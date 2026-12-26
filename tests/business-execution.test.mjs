@@ -5,7 +5,6 @@ import { load } from './load.mjs'
 const { runBusiness } = await load('frontend/modules/employees/application/business/index.ts')
 const { makeCompany } = await load('shared/domain/office/model.ts')
 const { sample: planning } = await load('frontend/modules/employees/application/planning.ts')
-const { sample: decision } = await load('frontend/modules/employees/application/decisions.ts')
 const { sample51 } = await load('frontend/modules/collaboration/application/negotiation.ts')
 function fixture() {
   const c = makeCompany('模拟编辑室',true)
@@ -78,7 +77,7 @@ test('M42、47 隐去远端标题，拒绝标记已有变化的消息，执行�
   assert.deepEqual(marked,[[items,true]])
   assert.equal((await run(47,'report')).observation.total,0)
 })
-test('M43、48、51 本地规划续办、决策和协商复用原执行器，关闭会话后不能串用进度',async () => {
+test('M43、51 本地规划续办和协商复用原执行器，关闭会话后不能串用进度',async () => {
   const { run, signal, ports } = fixture()
   await assert.rejects(run(43,'run',{text:planning.text}),/缺少 goal/)
   await assert.rejects(run(43,'run',{goal:planning.goal}),/缺少 text/)
@@ -88,9 +87,7 @@ test('M43、48、51 本地规划续办、决策和协商复用原执行器，关
   const { id } = (await run(43,'status')).observation
   assert.ok(id)
   assert.match(await (await run(43,'run',{id})).execute(signal), /已完成原文核对/)
-  const [name] = (await run(48,'candidates')).observation.local
-  await (await run(48,'run',{name,engine:'local',goal:decision.goal,text:decision.text})).execute(signal)
-  assert.equal((await run(48,'candidates')).observation.latest.calls,0)
+  await assert.rejects(run(48,'candidates'))
   const [{lead,pool}] = (await run(51,'status')).observation.leads
   await (await run(51,'run',{lead,names:pool.join(','),goal:sample51.goal,text:sample51.text})).execute(signal)
   assert.ok((await run(51,'status')).observation.messages.length)
@@ -119,21 +116,6 @@ test('M43 规划验收核对本次单步、同一计划和续办交付，其他�
   const finish=await run(43,'run',{id:progress.id})
   evidence.observe(key(resume),finish.observation)
   assert.ok(evidence.receipt(key(resume),resume.goal,await finish.execute(signal)))
-})
-
-test('M48 本地规则须核对人选、引文及交付状态',async()=>{
-  const {dialogueEvidence,userInput,selectRequests}=await import('./online-requests.mjs')
-  const {run,signal,c}=fixture()
-  const evidence=dialogueEvidence()
-  const goal=userInput(selectRequests('execution:48',undefined,'48/run')[0].goal).goal
-  const people=(await run(48,'candidates')).observation
-  const brief=await run(48,'run',{name:people.local[0],engine:'local',goal:'根据原文制作决策简报',text:goal.split('“')[1].split('”')[0]})
-  assert.equal(evidence.approve('48/run',brief.preview,c),false)
-  assert.ok(evidence.observe('48/candidates',people))
-  assert.ok(evidence.approve('48/run',brief.preview,c))
-  const delivery=await brief.execute(signal)
-  assert.ok(evidence.receipt('48/run',goal,delivery))
-  assert.equal(evidence.receipt('48/run',goal,delivery.split('\n')[0]),false)
 })
 
 test('M51 主管建议预览核对本轮匿名候选池，本地协商须有带引用的行动和风险',async()=>{

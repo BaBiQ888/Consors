@@ -11,11 +11,11 @@ import { createWorkspace } from '../backend/dist/modules/tools/workspace.js'
 import { verifyWorkflow } from '../backend/dist/generated/workflow-verification.js'
 
 const [m, observe] = await Promise.all(['shared/domain/office/model.ts', 'frontend/modules/quality/application/traces.ts'].map((n) => load(n)))
-test('M48–52 · the release self-check exercises all five modules and rejects an incorrect report', async () => {
+test('M49–52 · the release self-check exercises all four modules and rejects an incorrect report', async () => {
   const messages = []
   const result = await verifyWorkflow({ log: (value) => messages.push(value) })
   assert.equal(result.score, 100)
-  assert.equal(messages.length, 5)
+  assert.equal(messages.length, 4)
   assert.match(result.text, /小林负责/)
   await assert.rejects(verifyWorkflow({ persist: async () => '余位合计 20。' }))
 })
@@ -182,8 +182,6 @@ async function runOpenDay(t, service) {
     '[aria-label="补充交接说明"]',
     '小林负责周四前复核报名表。\n场地消防检查尚未确认，有延期风险。',
   )
-  await press('转交模型决策')
-  await approve('授权本次决策', '开始决策')
   await press('转交团队通信')
   await approve('授权团队通信', '开始协作通信')
   await press('转交质量评估')
@@ -201,7 +199,7 @@ async function runOpenDay(t, service) {
   assert.match(delivery, /小林负责周四前复核报名表/)
   assert.match(delivery, /延期风险/)
   await press('查看执行链路')
-  const expectedModules = service ? [48, 49, 50, 51, 52] : [48, 50, 51, 52]
+  const expectedModules = service ? [49, 50, 51, 52] : [50, 51, 52]
   assert.match(get('.m47-focus')?.textContent ?? '', new RegExp(expectedModules.length + ' 条关联链路'))
   await press('导出脱敏报告')
   const raw = await ui.downloads.at(-1).blob.text()
@@ -213,7 +211,7 @@ async function runOpenDay(t, service) {
   assert.equal(summary.calls, 0)
   assert.deepEqual(traces.map((x) => x.module).sort(), expectedModules)
   let record = traces.find((x) => x.module === 52)
-  for (const expected of service ? [51, 48, 50, 49] : [51, 48, 50]) {
+  for (const expected of service ? [51, 50, 49] : [51, 50]) {
     record = traces.find((x) => x.index === record.parent)
     assert.equal(record?.module, expected)
   }
@@ -230,7 +228,7 @@ async function runOpenDay(t, service) {
     )
   } else assert.deepEqual(calls, [])
 }
-test('M50 → 48 → 51 → 52 · standalone file, collaboration and human sign-off', (t) =>
+test('M50 → 51 → 52 · standalone file, collaboration and human sign-off', (t) =>
   runOpenDay(t, false))
-test('M49 → 50 → 48 → 51 → 52 · service page, SQLite reopen and exact redacted trace order', (t) =>
+test('M49 → 50 → 51 → 52 · service page, SQLite reopen and exact redacted trace order', (t) =>
   runOpenDay(t, true))
