@@ -9,6 +9,8 @@ import {
   RotateCw,
   Tags,
 } from 'lucide-react'
+import { useContext } from 'react'
+import { DailyView } from '../hooks/useCompanySurface'
 import { HeadActions } from './HeadActions'
 import { FloorGuide } from '../../modules/office/views/FloorGuide'
 import { type Staff, decor } from '../../../shared/domain/office/model'
@@ -85,6 +87,7 @@ export function OfficeStage({
   | 'world'
   | 'zoom'
 >) {
+  const daily = useContext(DailyView)
   function pin(e: Staff) {
     const s = status(e.id)
     return (
@@ -119,6 +122,7 @@ export function OfficeStage({
           key={c.id}
           room={cameraRoom}
           areas={c.layout?.areas ?? []}
+          concise={daily}
           inStudio={inStudio}
           layout={c.layout}
           demoPhase={demoPhase}

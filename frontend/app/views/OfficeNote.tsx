@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { GripVertical, Paperclip, StickyNote } from 'lucide-react'
 import { remaining } from '../../modules/platform/application/duty'
 import { profileOf, validateAccess } from '../../../shared/domain/employees/agent'
@@ -74,7 +75,8 @@ export function EmployeeAssignment({
   duty,
   employeeView,
   showBrief,
-}: NoteProps & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty' | 'employeeView' | 'showBrief'>) {
+  otherWork,
+}: NoteProps & { otherWork?: (inline: ReadonlyMap<string, number>) => ReactNode } & Pick<ShellState, 'e' | 'mutate' | 'privateChat' | 'operate' | 'duty' | 'employeeView' | 'showBrief'>) {
   if (!e) return null
   const { id } = e
   const version = employeeVersion(c, id, 'private')
@@ -233,7 +235,7 @@ export function EmployeeAssignment({
         readOnly={!reviewing}
         applyBlocked={!version ? '该员工当前不在岗。' : undefined}
         verifyCurrent={(live) => !!version && employeeVersion(live, id, 'private') === version}
-        office={{ partner, submitted: () => interaction.edit(id, { goal: '' }) }}
+        office={{ partner, otherWork, submitted: () => interaction.edit(id, { goal: '' }) }}
       />
     </>
   )

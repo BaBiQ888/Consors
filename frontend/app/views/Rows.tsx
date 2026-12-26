@@ -8,15 +8,16 @@ import { staffRecord } from '../../../shared/domain/office/journal'
 
 export const StaffRow = ({
   p,
+  compact,
   status,
   staffPage,
-}: Pick<ShellState, 'status' | 'staffPage'> & { p: Staff }) => (
+}: Pick<ShellState, 'status' | 'staffPage'> & { p: Staff; compact?: boolean }) => (
   <button key={p.id} data-office-owner={p.id} className="row" onClick={() => staffPage(p.id)}>
     <Avatar look={p.look} appearance={p.appearance} />
     <div className="row-text">
       <strong>{p.name}</strong>
       <small>
-        {p.role} · {personalities[personality(p)].name}
+        {p.role}{!compact && ' · ' + personalities[personality(p)].name}
       </small>
     </div>
     <Status label={status(p.id)} />

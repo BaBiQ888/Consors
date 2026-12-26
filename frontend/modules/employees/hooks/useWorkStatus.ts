@@ -1,5 +1,5 @@
 import { createContext, useEffect, useState } from 'react'
-import { validWorkOrigin, workStates } from '../../../../shared/contracts/work-status'
+import { validWorkOrigin, workStates, type WorkDelivery } from '../../../../shared/contracts/work-status'
 import { callHarness } from '../../platform/application/workspace'
 
 const limit = 20
@@ -38,6 +38,7 @@ export type WorkItem = {
   target?: string
   progress?: string
   trace?: string
+  delivery?: WorkDelivery
   origin?: { kind: string; id: string }
 }
 type Page = { revision: string; items: WorkItem[]; nextCursor: string | null; page: number }
@@ -61,6 +62,7 @@ function project(row: WorkItem, owner?: string) {
     next,
     updated,
     progress,
+    delivery,
     trace,
     origin,
     target,
@@ -79,6 +81,8 @@ function project(row: WorkItem, owner?: string) {
     (target !== undefined && !validId(target)) ||
     (trace !== undefined && (typeof trace !== 'string' || !/^[a-f0-9]{32}$/.test(trace))) ||
     (progress !== undefined && !validText(progress)) ||
+    (delivery !== undefined && (source !== 'harness' || state !== 'done' || root !== id ||
+      !['pending', 'accepted', 'returned', 'none'].includes(delivery))) ||
     (origin !== undefined && !validWorkOrigin(origin))
   )
     throw Error(invalid)
@@ -95,6 +99,7 @@ function project(row: WorkItem, owner?: string) {
     next,
     updated,
     progress,
+    ...(delivery ? { delivery } : {}),
     ...(trace ? { trace } : {}),
     target,
     origin: origin && { kind: origin.kind, id: origin.id },

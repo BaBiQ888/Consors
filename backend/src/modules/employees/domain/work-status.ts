@@ -1,5 +1,5 @@
 import type { WorkOrigin, WorkTask } from './types.ts'
-import { workOrigins, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
+import { type WorkDelivery, workOrigins, validWorkOrigin } from '../../../../../shared/contracts/work-status.ts'
 import type { RuntimeSource as Source } from '../../../../../shared/contracts/agent-runtime.ts'
 import { code, check } from './validation.ts'
 
@@ -37,6 +37,7 @@ interface WorkItem {
   origin?: WorkOrigin
   progress?: string
   trace?: string
+  delivery?: WorkDelivery
 }
 
 const labels: Record<string, string> = {
@@ -176,6 +177,8 @@ export function describeWork(source: Source, row: WorkRow): WorkItem {
         ? deliveries[row.delivery]
         : undefined
       const [deliveryStep, action] = current ?? ['执行已结束', '到员工后台核对交稿和回执']
+      item.delivery = row.delivery === 'pending' || row.delivery === 'accepted' ||
+        row.delivery === 'returned' ? row.delivery : 'none'
       item.step = deliveryStep
       item.next = action
     } else if (status === 'reported') {

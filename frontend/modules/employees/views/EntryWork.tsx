@@ -32,7 +32,11 @@ type Props = {
   versionKey: string
   blocked?: string
   readOnly?: boolean
-  office?: { partner?: string; submitted: () => void }
+  office?: {
+    partner?: string
+    submitted: () => void
+    otherWork?: (inline: ReadonlyMap<string, number>) => ReactNode
+  }
   onApply?: (item: EntryResult, title?: string) => void
   archiveControl?: (item: EntryResult, disabled: boolean, save: (name: string) => void) => ReactNode
   applied?: (item: EntryResult) => boolean
@@ -197,6 +201,9 @@ function EntryBody(props: Props & { scope: string }) {
       }
     }
   }
+  const otherWork = props.office?.otherWork
+  const inline = new Map(!issue && page ? page.items.map(item =>
+    [item.id, Math.max(item.updated, item.review?.at ?? 0)] as const) : [])
   return (
     <div className="entry-body">
       {!readOnly && (
@@ -222,15 +229,15 @@ function EntryBody(props: Props & { scope: string }) {
           }}
         />
       )}
-      <div className="entry-tools">
+      {!otherWork && (!props.office || origin.kind !== 'private' || issue || !!page?.items.length) && <div className="entry-tools">
         <strong>{props.office ? '工作进度' : '本入口的工作'}</strong>
         <button type="button" className="link" disabled={busy} onClick={refresh}>
           刷新进度
         </button>
-      </div>
+      </div>}
       <div role="status">{issue || notice}</div>
       {!page && !issue && <small>正在读取进度…</small>}
-      {page?.items.length === 0 && <small>暂无本入口的自主工作。</small>}
+      {(!props.office || origin.kind !== 'private') && page?.items.length === 0 && <small>暂无本入口的自主工作。</small>}
       {page?.items.map((item, i) => {
         const { id, phase, review, deliveryVersion, usage, attention, wake, lastWake } = item
         const staff = c.staff.find((s) => s.id === item.owner)
@@ -251,7 +258,8 @@ function EntryBody(props: Props & { scope: string }) {
               <summary>
                 <strong>
                   {staff?.name || item.owner} ·{' '}
-                  {workLabel({ phase, review, continuedBy: item.continuedBy, wake: rootWake })}
+                  {otherWork && deliveryVersion && !review ? '已交稿，待验收'
+                    : workLabel({ phase, review, continuedBy: item.continuedBy, wake: rootWake })}
                 </strong>
                 <span>{item.goal}</span>
               </summary>
@@ -394,6 +402,7 @@ function EntryBody(props: Props & { scope: string }) {
         )
       })}
       {page?.more && <small>显示最近 8 单，历史工作请到员工后台查看。</small>}
+      {otherWork?.(inline)}
     </div>
   )
 }

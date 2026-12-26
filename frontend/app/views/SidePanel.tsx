@@ -1,7 +1,6 @@
 import { useContext } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
-import { CompanyHome } from './CompanyHome'
-import { CompanyResults } from './CompanyResults'
+import { CompanyHome, type useHomeAttention } from './CompanyHome'
 import { ArrowLeft, PanelRightClose } from 'lucide-react'
 import { CompaniesPage } from './CompaniesPage'
 import { Dashboard } from './Dashboard'
@@ -28,7 +27,7 @@ const pages = {
   task: TaskPage,
   build: LayoutPage,
 } satisfies Record<Page, React.ComponentType<ShellState>>
-export function SidePanel(state: ShellState) {
+export function SidePanel(state: ShellState & { homeAttention: ReturnType<typeof useHomeAttention> }) {
   const { title, page, navPage, go, duty, dutyError, c, showBrief, hide, inPlan } = state
   const daily = useContext(DailyView)
   const home = daily && page === 'home'
@@ -64,7 +63,7 @@ export function SidePanel(state: ShellState) {
       >
         {home ? (
           <>
-            <CompanyHome {...state} />
+            <CompanyHome key={c.id} {...state} />
             <details className="company-manual">
               <summary>手动操作</summary>
               <Dashboard {...state} manual />
@@ -72,10 +71,7 @@ export function SidePanel(state: ShellState) {
             </details>
           </>
         ) : (
-          <>
-            {library && duty && <CompanyResults key={c.id} c={c} operate={state.operate} />}
-            <ActivePage {...state} />
-          </>
+          <ActivePage {...state} />
         )}
       </div>
       {!home && !library && <SideActions {...state} />}

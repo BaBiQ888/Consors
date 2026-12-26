@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { mark, refresh, useInbox } from '../../collaboration/views/InboxBell'
-import { ArrowUp, Bot, Square } from 'lucide-react'
+import { ArrowUp, Paperclip, Settings2, Square } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
@@ -16,7 +16,25 @@ type Props = {
 }
 type Exchange = { goal: string; result: CompanyResult }
 
+const hintKey = 'consors:assistant:example:v1'
+function showExample() {
+  try {
+    return localStorage.getItem(hintKey) !== '1'
+  } catch {
+    return false
+  }
+}
+
 export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }: Props) {
+  const [first] = useState(showExample)
+  const [fileName, setFileName] = useState('')
+  useLayoutEffect(() => {
+    try {
+      localStorage.setItem(hintKey, '1')
+    } catch {
+      // The example remains available on demand without preference storage.
+    }
+  }, [])
   const [text, edit] = useState('')
   const [rows, update] = useState<Exchange[]>([])
   const [progress, report] = useState('')
@@ -36,7 +54,8 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
   const invite = useRef<HTMLInputElement>(null)
   function clearInputs() {
     completed.current = []
-    for (const input of [attachment, account, password, invite, modelKey]) if (input.current) input.current.value = ''
+    setFileName('')
+    for (const input of [attachment, account, password, invite, modelKey, secret]) if (input.current) input.current.value = ''
   }
   const secret = useRef<HTMLInputElement>(null)
   const model = gateway()
@@ -113,26 +132,23 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
   return (
     <div className="company-assistant">
       <div className="ca-log" ref={log} role="log" aria-label="公司助手对话">
-        {!rows.length && <section>
-          <Bot size={25} />
-          <h3>想让 {c.name} 做什么？</h3>
-          <p>可以组队、开项目、安排会议、交代工作，也可以查进度、核对费用和交付成果。</p>
+        {!rows.length && !text && <details className="ca-example" open={first}>
+          <summary>试试这样说</summary>
           <button type="button" disabled={busy || !!proposal}
             onClick={() => edit('成立售后部，招一名售后质检员小岚，给她开启文档脱敏。')}>
             成立售后部，招一名售后质检员小岚，给她开启文档脱敏。
           </button>
-        </section>}
+        </details>}
         {rows.map(({ goal, result }, index) => (
           <section key={index}>
             <p className="ca-goal">{goal}</p>
-            {result.records.length > 0 && <div className="ca-changes">
-              <b>执行记录</b>
+            {result.records.length > 0 && <details className="ca-changes">
+              <summary>执行记录 · {result.records.length}</summary>
               {result.records.map((r, i) => <p key={i}>{r}</p>)}
-            </div>}
+            </details>}
             {!!result.root && <button className="link" onClick={() => showWork(result.root!)}>
               已接单 · 查看工作进度
             </button>}
-            {!result.records.length && !result.root && !result.warning && <small>本次未变更公司或派工</small>}
             {result.warning && <p className="warn">{result.warning}</p>}
             {!result.warning && <p>{result.message}</p>}
           </section>
@@ -155,7 +171,7 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
       )}
       <form onSubmit={e => { e.preventDefault(); void send() }}>
         <textarea id="company-request" aria-label="描述公司需求" rows={3} maxLength={1200}
-          placeholder="描述希望完成的事…" value={text} disabled={busy || !!proposal}
+          placeholder="想让团队做什么？" value={text} disabled={busy || !!proposal}
           onChange={e => edit(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -168,22 +184,34 @@ export function CompanyAssistant({ c, ready, connect, budget, showWork, ports }:
             <ArrowUp size={16} />发送
           </button>}
       </form>
-      {model && <details>
-        <summary>附件与连接授权</summary>
-        <label>本次附件<input ref={attachment} type="file" disabled={busy || !!proposal} /></label>
-        <small>助手只收到文件类型和大小。按需授权本机工具处理文件。</small>
-        <label>新模型密钥<input ref={modelKey} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-        <small>仅在本人确认模型服务地址后保存。不会作为对话发给模型。</small>
-        <label>云端账号<input ref={account} autoComplete="off" disabled={busy || !!proposal} /></label>
-        <label>云端密码<input ref={password} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-        <label>注册邀请码<input ref={invite} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-        <small>仅在授权登录或注册时使用。不要在需求中填写这些信息。</small>
-      </details>}
-      {model && <details>
-        <summary>连接本机知识库</summary>
-        <label>管理员凭据<input ref={secret} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-        <small>仅供本次对话连接本机知识服务，不发送给模型。请勿在需求中填写凭据。</small>
-      </details>}
+      {model && <div className="ca-options">
+        <div className="ca-file">
+          <button className="link" type="button" disabled={busy || !!proposal}
+            onClick={() => attachment.current?.click()}><Paperclip size={15} />添加附件</button>
+          <input hidden aria-label="本次附件" ref={attachment} type="file" disabled={busy || !!proposal}
+            onChange={event => setFileName(event.target.files?.[0]?.name ?? '')} />
+          {fileName && <button className="link" disabled={busy || !!proposal} type="button"
+            onClick={() => {
+              if (attachment.current) attachment.current.value = ''
+              setFileName('')
+            }}>移除 {fileName}</button>}
+        </div>
+        {fileName && <small>助手只收到文件类型和大小。处理内容前需授权。</small>}
+        <details>
+          <summary><Settings2 size={15} />连接与授权</summary>
+          <label>新模型密钥<input ref={modelKey} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+          <small>仅在本人确认模型服务地址后保存。不会作为对话发给模型。</small>
+          <label>云端账号<input ref={account} autoComplete="off" disabled={busy || !!proposal} /></label>
+          <label>云端密码<input ref={password} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+          <label>注册邀请码<input ref={invite} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+          <small>仅在授权登录或注册时使用。不要在需求中填写这些信息。</small>
+          <details>
+            <summary>连接本机知识库</summary>
+            <label>管理员凭据<input ref={secret} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+            <small>仅供本次对话连接本机知识服务，不发送给模型。请勿在需求中填写凭据。</small>
+          </details>
+        </details>
+      </div>}
       {model && <small>发送即委托助手按需求管理本公司。{model.model} · {model.destination} 可接收需求、近期对话和相关组织信息，多次调用会计费。敏感操作另行确认。</small>}
     </div>
   )

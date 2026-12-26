@@ -4418,6 +4418,48 @@
         "A213",
         "A214"
       ]
+    },
+    "M117": {
+      "domain": "公司助手与业务工具化",
+      "related": [
+        "M1",
+        "M4",
+        "M76",
+        "M81",
+        "M110",
+        "M111",
+        "M114"
+      ],
+      "story": "我想在 Mac、Windows 和网页直接交代目标，只在需要我决策时看到提醒，并能从交稿找到原工作。",
+      "boundary": "诊断、离线能力与原有授权继续可用。页面只读取和整理已有状态。",
+      "title": "三端日常界面精简",
+      "folder": "specs/117-m117/",
+      "scope": "办公室、对话、工作和成果共用入口，保留完整界面与手动回退",
+      "state": "部分验证",
+      "files": [
+        "frontend/app/main.tsx",
+        "desktop/web/start.ts",
+        "frontend/app/OfficeShell.tsx",
+        "backend/src/modules/employees/domain/work-status.ts",
+        "frontend/modules/employees/hooks/useWorkStatus.ts",
+        "frontend/modules/employees/views/WorkStatus.tsx",
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "frontend/app/views/CompanyResults.tsx",
+        "frontend/modules/projects/views/FileCenter.tsx",
+        "frontend/modules/employees/views/CompanyAssistant.tsx"
+      ],
+      "tests": [
+        "tests/daily-surface.test.mjs",
+        "tests/company-surface.test.mjs",
+        "tests/entry-private.test.mjs",
+        "tests/work-status-desk.test.mjs",
+        "tests/work-status-harness.test.mjs"
+      ],
+      "criteria": [
+        "A215",
+        "A216",
+        "A217"
+      ]
     }
   },
   "evidence": {
@@ -6346,6 +6388,33 @@
       "gap": "待生产服务器 systemd、DNS、证书轮换、真实监控告警和长期运行复验",
       "scenario": "发布维护",
       "condition": "分平台切换、暂停和恢复，保留降级保护，发布中断可重试。支持有效期预警、独立部署及从站外全量读回校验"
+    },
+    "A215": {
+      "file": "M117-M117.md",
+      "id": "M117",
+      "state": "部分验证",
+      "proof": "[日常场景](../../tests/daily-surface.test.mjs)和[旧入口](../../tests/company-surface.test.mjs)验证待办展开、折叠、草稿、四个入口及完整界面切换",
+      "gap": "需复验 Windows 实机缩放、键盘和触控操作",
+      "scenario": "日常办公",
+      "condition": "三端共用四个主入口。无事收起面板，需要介入时展示待办。可找人、展开手动功能、回到完整界面，键盘仍可操作"
+    },
+    "A216": {
+      "file": "M117-M117.md",
+      "id": "M117",
+      "state": "本机通过",
+      "proof": "[原单](../../tests/entry-private.test.mjs)、[交稿状态](../../tests/work-status-harness.test.mjs)及[工作台](../../tests/work-status-desk.test.mjs)验证原地授权、验收、失败恢复和状态边界",
+      "gap": "仅本机服务及受控输入，未调用付费模型",
+      "scenario": "对话与进度",
+      "condition": "发送聊天不派工，复制草稿不覆盖任务或放宽授权。待处理事项优先，保留原单、费用异常和读取失败后的手动恢复"
+    },
+    "A217": {
+      "file": "M117-M117.md",
+      "id": "M117",
+      "state": "本机通过",
+      "proof": "[成果](../../tests/daily-surface.test.mjs)和[归档回访](../../tests/entry-private.test.mjs)验证筛选、分页、归档、原单和空状态",
+      "gap": "不覆盖外部办公软件和跨设备同步",
+      "scenario": "成果与回访",
+      "condition": "同一处找交稿和本地文件。可搜索、筛选、翻页、打开文件和回到原单。分项、费用和明确无稿的执行记录不算交稿"
     }
   }
 }

@@ -7,7 +7,7 @@ const call = (tool, args) => execFileSync(tool, args, { encoding: 'utf8', stdio:
 const fingerprint = /^[0-9A-F]{40}$/
 
 export function signing(windows, signed, env = process.env) {
-  const build = Number(env.CONSORS_DESKTOP_BUILD ?? 116)
+  const build = Number(env.CONSORS_DESKTOP_BUILD ?? 117)
   if (!Number.isInteger(build) || build < 1 || build > 65535) throw Error('无效的桌面构建号。')
   if (!signed) return { build }
   if (process.platform !== (windows ? 'win32' : 'darwin')) throw Error('正式签名须在对应系统执行。')

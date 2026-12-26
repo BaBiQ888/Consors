@@ -1,11 +1,11 @@
-import { CircleHelp, Ellipsis, PanelsTopLeft, PanelTop, Plus } from 'lucide-react'
+import { CircleHelp, Ellipsis, Footprints, PanelsTopLeft, PanelTop, Plus } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ShellState } from '../hooks/useShell'
 import { nav } from './NavigationBar'
 
-type Props = Pick<ShellState, 'go' | 'page' | 'open' | 'operate' | 'setTemplate'> & { toggleView: () => void }
+type Props = Pick<ShellState, 'go' | 'page' | 'open' | 'operate' | 'setTemplate'> & { toggleView: () => void; rehearse?: () => void }
 
-export function AdvancedMenu({ go, page, open, operate, setTemplate, toggleView }: Props) {
+export function AdvancedMenu({ go, page, open, operate, setTemplate, toggleView, rehearse }: Props) {
   const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const container = menu.current!
@@ -40,6 +40,9 @@ export function AdvancedMenu({ go, page, open, operate, setTemplate, toggleView 
           </button>
         ))}
         <button onClick={() => { setTemplate('content'); open('create') }}><Plus />创建公司</button>
+        {rehearse && <button title="只播放动作，不运行任务或调用模型" onClick={rehearse}>
+          <Footprints />动作演示
+        </button>}
         <button onClick={() => open('help')}><CircleHelp />使用指南</button>
         <button onClick={toggleView}><PanelTop />切换到完整界面</button>
       </nav>

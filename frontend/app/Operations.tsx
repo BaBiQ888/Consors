@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import { DailyView } from './hooks/useCompanySurface'
-import { LocalWork } from './workbench/LocalWork'
+import { EmployeeWorkStatus } from '../modules/employees/views/WorkStatusPanel'
+import { hasLocalWork, LocalWork } from './workbench/LocalWork'
 import { ModuleMenu } from './workbench/ModuleMenu'
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
@@ -37,7 +38,8 @@ export function Operations(props: WorkbenchProps) {
   } = controller
   const daily = useContext(DailyView)
   const focused = daily && props.start !== 12 && [42, 72, 76].includes(selected.id)
-  const title = selected.id === 0 ? '工作概览' : focused && active.id === 72 ? '工作单' : active.name
+  const title = selected.id === 0 ? '工作概览' : focused && active.id === 72 ? '工作单' :
+    focused && selected.id === 76 ? '工作' : active.name
   const model = gateway()
   const remote = !duty && !!document.querySelector('meta[name=consors-cloud]')
   function prepare(draft: WorkTransferDraft) {
@@ -161,7 +163,9 @@ export function Operations(props: WorkbenchProps) {
               ) : (
                 <>
                   <PanelExtras {...controller} />
-                  {harness ? (
+                  {focused && selected.id === 76 ? (
+                    <EmployeeWorkStatus {...context} daily={{ hasLocal: hasLocalWork(c) }} />
+                  ) : harness ? (
                     <HarnessDesk key={c.id} module={active.id} {...context} />
                   ) : (
                     <PanelHost key={selected.key} info={active} context={context} read={props.read} />

@@ -42,41 +42,56 @@
   width: 18px;
   height: 18px;
 }
-.company-ask {
-  align-items: stretch;
-  flex-direction: column;
+.daily-home.closed > aside {
+  display: none;
+}
+.daily-home:not(.closed) > aside {
+  bottom: auto;
+  max-height: calc(100dvh - 110px);
+}
+@media (max-width: 800px) {
+  .daily-home:not(.closed) > aside {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    height: auto;
+    max-height: var(--sheet);
+  }
+}
+.company-home .company-ask {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
   width: 100%;
-  gap: 9px;
+  gap: 10px;
   color: #fff;
   background: #205343;
-  border-radius: 20px;
-  padding: 18px 20px;
-  text-align: left;
+  border-radius: 16px;
+  padding: 15px 16px;
+  margin-top: 12px;
 }
-.company-ask:hover {
+.company-home .company-ask:hover {
   background: #184636;
 }
-.company-ask span {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  color: #dcf4c0;
-  font-size: 13px;
+.company-home .company-ask strong {
+  color: inherit;
+  font-size: 16px;
 }
-.company-ask span svg:last-child {
+.company-ask svg:last-child {
   margin-left: auto;
 }
-.company-ask strong {
-  font-size: 19px;
-  line-height: 1.5;
+.company-roster > summary {
+  color: #294b40;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 14px;
+  padding-block: 8px;
 }
 .company-home > .link,
 .company-home > .warn {
   margin-top: 10px;
 }
 .company-manual {
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--line);
 }
 .company-manual > summary {
@@ -114,5 +129,128 @@
 @media (min-width: 881px) and (min-height: 641px) {
   dialog.operations.company-focused {
     width: min(850px, 92vw);
+  }
+}
+
+.daily-status {
+  position: relative;
+  color: #243f35;
+  min-width: 0;
+}
+.daily-status > .hr-between select {
+  width: min(210px, calc(100% - 96px));
+}
+.daily-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 36px;
+  color: #52675e;
+  font-size: 13px;
+}
+.daily-status > .hr-between:has(select) + .hr-status-page .daily-refresh {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.daily-refresh .link {
+  min-height: 34px;
+  min-width: 34px;
+  justify-content: center;
+}
+.daily-status .hr-status-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.daily-status h3 {
+  margin: 18px 0 8px;
+  font-size: 15px;
+}
+.daily-status .hr-status-list > li {
+  padding: 14px 16px;
+  border: 1px solid #dce5db;
+  border-radius: 14px;
+  background: #fff;
+}
+.daily-status .hr-status-list > li > .hr-between {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.daily-status .hr-status-list > li > .hr-between:last-child {
+  margin-top: 8px;
+}
+.employee-progress .daily-status .hr-status-list > li {
+  padding: 10px;
+}
+.employee-progress .entry-work.office-orders {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.employee-progress .hr-status-list .hr-meta {
+  font-size: 12px;
+}
+
+.result-entry .shelf-row {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.result-entry .shelf-row small {
+  overflow-wrap: anywhere;
+}
+.result-entry > .link {
+  margin: 6px 0 0 36px;
+}
+.result-tools {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.result-tools small {
+  flex-basis: 100%;
+}
+.result-tools .link {
+  min-width: 34px;
+  min-height: 34px;
+}
+
+.operations.company-focused .ws-bar h2 {
+  display: block;
+}
+.daily-status:not([data-filtered]):has(.hr-status-page[data-empty]) > .hr-between {
+  display: none;
+}
+.daily-status:not([data-filtered]) .hr-status-page[data-empty] .daily-refresh {
+  position: static;
+}
+.daily-status .hr-status-list > li > .hr-between:first-child strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 881px) {
+  .company-focused .daily-status .hr-status-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: 24px;
+    align-items: center;
+  }
+  .company-focused .daily-status .hr-status-list > li > * {
+    grid-column: 1;
+  }
+  .company-focused .daily-status .hr-status-list > li > .hr-between:first-child {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .company-focused .daily-status .hr-status-list > li > .hr-between:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    margin: 0;
+    flex-direction: column-reverse;
+    align-items: flex-end;
   }
 }

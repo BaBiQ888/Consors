@@ -50,12 +50,14 @@ export function FloorGuide({
   floors,
   inStudio,
   layout,
+  concise,
   demoPhase,
   rehearse,
   previewMeeting,
 }: {
   inStudio: boolean
   layout?: Layout
+  concise?: boolean
   demoPhase: string
   rehearse: () => void
   previewMeeting: () => void
@@ -113,7 +115,7 @@ export function FloorGuide({
           <span>{area?.name ?? (zone || (room === 'all' ? '楼层导览' : rooms[room].name))}</span>
           <ChevronDown size={14} />
         </button>
-        {inStudio && (
+        {inStudio && (!concise || demoPhase) && (
           <button
             type="button"
             className="preview-motion"

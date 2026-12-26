@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { supportsEntryFeedback } from '../modules/platform/application/workspace'
 import { AttentionContext, useWorkStatus } from '../modules/employees/hooks/useWorkStatus'
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
@@ -13,7 +13,8 @@ import { VersionDialog } from './views/VersionDialog'
 import { type WorkspaceStore } from '../modules/platform/application/storage'
 import { DailyView, useCompanySurface } from './hooks/useCompanySurface'
 import { useDesktopNavigation } from './hooks/useDesktopNavigation'
-import { useShell } from './hooks/useShell'
+import { useHomeAttention } from './views/CompanyHome'
+import { useShell, type ShellState } from './hooks/useShell'
 
 // A single company-scoped read feeds the two bells, the overview and the inbox.
 function AttentionProvider({ company, children }: { company: string; children: ReactNode }) {
@@ -24,8 +25,25 @@ function AttentionProvider({ company, children }: { company: string; children: R
 export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
   const state = useShell(storage)
   const surface = useCompanySurface()
+  const office = <OfficeLayout state={state} surface={surface} />
+  return supportsEntryFeedback() ? (
+    <AttentionProvider key={state.c.id} company={state.c.id}>{office}</AttentionProvider>
+  ) : office
+}
+
+function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnType<typeof useCompanySurface> }) {
   const desktopVisit = useDesktopNavigation(state)
-  const { hidden, period, notice, workbench, c } = state
+  const { period, notice, workbench, c } = state
+  const homeAttention = useHomeAttention(c)
+  const [opened, expand] = useState('')
+  const home = surface.daily && state.page === 'home'
+  const quiet = home && opened !== c.id && c.staff.length > 0 && !homeAttention.needsAttention &&
+    !state.storageWarning && !state.dutyError
+  const hidden = state.hidden || quiet
+  function openHome() {
+    expand(c.id)
+    state.go('home')
+  }
   function prepare(draft: WorkTransferDraft) {
     const seed = transferSeed(c, draft)
     if (!seed || workbench || !state.canWrite())
@@ -33,21 +51,22 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
     // Keep the source mounted under the modal. No ticket or draft is changed.
     state.operate(71, seed)
   }
-  const office = (
+  return (
     <WorkEntryProvider
       prepare={workbench ? null : prepare}
       canWrite={() => !workbench && state.canWrite()}
       openWork={(root) => state.operate(72, { name: '工作单编号', text: '', workRoot: root })}
     >
       <DailyView.Provider value={surface.daily}>
-        <main data-period={period} className={'app ' + (hidden ? 'closed' : '')}>
-          <TopBar {...state} toggleView={() => {
+        <main data-period={period} className={'app ' + (hidden ? 'closed' : '') + (home ? ' daily-home' : '')}>
+          <TopBar {...state} hidden={hidden} toggleView={() => {
             state.go('home')
+            expand('')
             surface.toggle()
           }} />
-          <OfficeStage {...state} />
-          <NavigationBar {...state} />
-          {!hidden && <SidePanel {...state} />}
+          <OfficeStage {...state} hidden={hidden} />
+          <NavigationBar {...state} hidden={hidden} openHome={openHome} />
+          {!state.hidden && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
           <div className={'toast ' + (notice ? 'show' : '')} role="status">
             {notice}
           </div>
@@ -59,7 +78,4 @@ export function OfficeShell({ storage }: { storage: WorkspaceStore }) {
       </DailyView.Provider>
     </WorkEntryProvider>
   )
-  return supportsEntryFeedback() ? (
-    <AttentionProvider key={c.id} company={c.id}>{office}</AttentionProvider>
-  ) : office
 }

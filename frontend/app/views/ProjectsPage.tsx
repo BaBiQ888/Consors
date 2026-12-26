@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
 import { ChevronRight, FilePenLine, FileText, UsersRound } from 'lucide-react'
+import { CompanyResults } from './CompanyResults'
 import { FileCenter } from '../../modules/projects/views/FileCenter'
 import { GoalProjects } from '../../modules/projects/views/GoalProject'
 import { MissionEntry } from '../../modules/employees/views/SupervisorPanel'
@@ -12,6 +13,7 @@ import { type ShellState } from '../hooks/useShell'
 export function ProjectsPage({
   c,
   delegate,
+  duty,
   enterProject,
   filter,
   go,
@@ -31,6 +33,7 @@ export function ProjectsPage({
   ShellState,
   | 'c'
   | 'delegate'
+  | 'duty'
   | 'enterProject'
   | 'filter'
   | 'go'
@@ -57,8 +60,10 @@ export function ProjectsPage({
           <ChevronRight />
         </button>
       )}
-      {page === 'library' && (
-        <FileCenter
+      {page === 'library' && (daily && duty ? (
+        <CompanyResults key={c.id} {...{ c, operate, viewProjectFiles, setTask, open }} />
+      ) : (
+        <FileCenter key={c.id} concise={daily}
           c={c}
           open={viewProjectFiles}
           privateFile={(id) => {
@@ -66,7 +71,7 @@ export function ProjectsPage({
             open('reader')
           }}
         />
-      )}
+      ))}
       {page === 'projects' && (
         <>
           <button className="link shelf-link" onClick={() => operate(13)}>

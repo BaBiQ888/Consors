@@ -222,6 +222,7 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
   const before = await f.request(query)
   assert.equal(before.items[0].state, 'done')
   assert.equal(before.items[0].step, '已交稿，待验收')
+  assert.equal(before.items[0].delivery, 'pending')
   assert.match(before.items[0].next, /查看交稿.*验收.*退回/)
   const attention = { op: 'workStatus', attention: true }
   const inbox = await f.request(attention)
@@ -233,7 +234,8 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
     'id', 'kind', 'label', 'next', 'owner', 'progress', 'reason', 'root', 'source', 'state',
     'step', 'updated',
   ]
-  assert.deepEqual(Object.keys(before.items[0]).sort(), fields)
+  const deliveryFields = ['delivery', ...fields]
+  assert.deepEqual(Object.keys(before.items[0]).sort(), deliveryFields)
   const release = f.gate('lin')
   let page
   try {
@@ -254,7 +256,8 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
     assert.match(page.items[0].label, /本地演练.*返工单/)
     assert.doesNotMatch(JSON.stringify(page), /initial|reworkOf|feedback|新馆|旧馆|开馆时间/)
     const past = await f.request({ ...query, cursor: page.nextCursor })
-    assert.deepEqual(Object.keys(past.items[0]).sort(), fields)
+    assert.deepEqual(Object.keys(past.items[0]).sort(), deliveryFields)
+    assert.equal(past.items[0].delivery, 'returned')
     assert.equal(past.more, false)
     assert.equal(past.items[0].root, 'initial')
     assert.equal(past.items[0].state, 'done')
@@ -263,6 +266,7 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
     assert.equal((await f.request({ ...query, ifRevision: page.revision })).unchanged, true)
     const [part] = (await f.request({ ...query, owner: 'he' })).items
     assert.equal(part.root, 'initial')
+    assert.equal(part.delivery, undefined)
     assert.equal(part.step, '已交稿')
     assert.doesNotMatch(JSON.stringify(part), /验收|退回|返工/)
   } finally {
@@ -281,10 +285,11 @@ test('M78 · 退回与验收保留终态分页，清除原单后仍可定位返�
   assert.deepEqual((await f.request(attention)).items, [])
   const approved = await f.request({ ...query, ifRevision: pending.revision })
   const [item] = approved.items
-  assert.deepEqual(Object.keys(item).sort(), fields)
+  assert.deepEqual(Object.keys(item).sort(), deliveryFields)
   assert.equal(item.root, 'replacement')
   assert.equal(item.state, 'done')
   assert.equal(item.step, '已验收')
+  assert.equal(item.delivery, 'accepted')
   assert.match(item.label, /返工单/)
   assert.ok(item.updated >= (await f.request()).tasks[0].review.at)
   assert.doesNotMatch(JSON.stringify(approved), /initial|deliveryVersion|review|新馆|旧馆|开馆时间/)

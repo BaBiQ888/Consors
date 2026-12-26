@@ -389,7 +389,7 @@ test('办公室 · 单模型仅展示估价，工作台预算搜索直接到用�
   assert.equal(ui.seen.length, 0)
 })
 
-test('办公室 · 交稿同步待办、定位原单，验收后同屏两处都更新', async (t) => {
+test('办公室 · 交稿同步待办、定位原单，合并进度保留验收与原单', async (t) => {
   const ui = await hosted(t)
   const file = { name: '资料.txt', size: 24, text: async () => '图书室周五开放。' }
   const drop = new ui.w.Event('drop', { bubbles: true, cancelable: true })
@@ -423,8 +423,20 @@ test('办公室 · 交稿同步待办、定位原单，验收后同屏两处都�
   await wait()
   await ui.click('验收交稿', 'aside button')
   await until(ui, () => status().includes('已验收'))
+  assert.equal(ui.all('.employee-progress [data-entry-order]').length, 1)
+  assert.equal(ui.all('.employee-progress .hr-status-list li').length, 0)
+  assert.ok(ui.btn('查看工作单', '.employee-progress button'))
   assert.doesNotMatch(status(), /待验收/)
   assert.match(ui.d.querySelector('.office-orders').textContent, /已验收/)
+  await ui.fill('[aria-label="交稿文件名"]', '开放日通知')
+  await ui.click('另存到文件中心', '.office-orders button')
+  await until(ui, () => ui.company().tasks.some(t => t.title === '开放日通知'))
+  await ui.click('成果', 'nav[aria-label="主导航"] button')
+  await until(ui, () => ui.d.querySelector('.result-entry .link'))
+  assert.equal(ui.all('.file-center .shelf-row').length, 1)
+  assert.match(ui.d.querySelector('.file-center .shelf-row').textContent, /开放日通知/)
+  await ui.click('查看原工作单', '.file-center button')
+  await until(ui, () => ui.d.querySelector('.ws-body')?.textContent.includes('已复核的通知'))
   assert.equal(ui.ledger().totals.used, 2)
   assert.equal(ui.orders().length, 1)
 })

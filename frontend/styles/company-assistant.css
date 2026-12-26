@@ -28,7 +28,7 @@
   padding: 9px 13px;
 }
 .company-assistant .ca-changes,
-.company-assistant section > button:not(.link) {
+.company-assistant .ca-example button {
   background: #f4f7f1;
   border-radius: 12px;
   text-align: left;
@@ -68,4 +68,33 @@
   .app .topright .assistant-launch { height: 36px; }
   .app > header .brand { min-width: 0; }
   .app > header .brand span { min-width: 0; }
+}
+
+.company-assistant summary {
+  cursor: pointer;
+  color: #315e4d;
+  font-size: 13px;
+  padding-block: 4px;
+}
+.company-assistant .ca-example button {
+  margin-top: 6px;
+}
+.ca-options,
+.ca-options details[open] {
+  display: grid;
+  gap: 8px;
+}
+.ca-options > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ca-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ca-file .link {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

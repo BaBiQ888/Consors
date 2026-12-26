@@ -28,18 +28,19 @@ export function NavigationBar({
   hide,
   live,
   navPage,
+  openHome,
   operate,
   open,
   page,
   pending,
-}: Pick<ShellState, 'go' | 'hidden' | 'hide' | 'live' | 'navPage' | 'operate' | 'open' | 'page' | 'pending'>) {
+}: Pick<ShellState, 'go' | 'hidden' | 'hide' | 'live' | 'navPage' | 'operate' | 'open' | 'page' | 'pending'> & { openHome: () => void }) {
   const daily = useContext(DailyView)
   return (
     <>
       <nav className="glass" aria-label="主导航">
         {daily ? (
           <>
-            <button aria-current={page === 'home' && !hidden ? 'page' : undefined} onClick={() => go('home')}>
+            <button aria-current={page === 'home' ? 'page' : undefined} onClick={openHome}>
               <House />办公室
             </button>
             <button title="公司助手" onClick={() => open('assistant')}><Bot />对话</button>
@@ -82,7 +83,7 @@ export function NavigationBar({
       {hidden && (
         <button
           className="restore glass icon"
-          onClick={() => hide(false)}
+          onClick={() => daily && page === 'home' ? openHome() : hide(false)}
           title="展开侧栏"
           aria-label="展开侧栏"
         >

@@ -123,7 +123,8 @@ test('工作台 · 搜索聊天、文件和任务可直达业务入口，离线�
   ui.d.querySelector('.ws-directory summary').click()
   await ui.fill('.ws-directory input', '文件')
   await ui.click('文件中心', '.ws-directory button')
-  assert.ok(ui.d.querySelector('.file-center [aria-label="搜索文件"]'))
+  assert.match(ui.d.querySelector('.file-center').textContent, /交稿和项目文件/)
+  assert.equal(ui.d.querySelector('.file-center [aria-label="搜索文件"]'), null)
   assert.equal(ui.company().tasks.length, 0)
 })
 

@@ -14,6 +14,8 @@ export const workStates = Object.freeze([
   'failed',
   'stopped',
 ])
+// Optional on older v1 servers. Only a completed root can carry a delivery decision.
+export type WorkDelivery = 'pending' | 'accepted' | 'returned' | 'none'
 export const workOrigins = Object.freeze({
   private: '私聊',
   agent: '智能处理',

@@ -3,10 +3,17 @@ import { GoalProjects } from '../../modules/projects/views/GoalProject'
 import type { ModuleProps } from '../../modules/platform/application/workspace'
 import { TaskRow } from '../views/Rows'
 
+export function hasLocalWork(c: ModuleProps['c']) {
+  return !!c.projects?.length || !!c.goalProjects?.length || c.tasks.some(t => !!t.work)
+}
+
 // The server feed covers employee orders and billing. Local projects and
 // saved work can exist without a server receipt, including in offline copies.
-export function LocalWork({ c, openTask, openProject }: Pick<ModuleProps, 'c' | 'openTask' | 'openProject'>) {
+export function LocalWork({ c, duty, openTask, openProject }: Pick<ModuleProps, 'c' | 'duty' | 'openTask' | 'openProject'>) {
   const [limit, show] = useState(8)
+  if (!hasLocalWork(c)) return duty ? null : (
+    <section className="company-work"><p>还没有工作。可以选一位员工交代任务。</p></section>
+  )
   const projects = c.projects ?? []
   const tasks = c.tasks.filter(t => t.work)
   const total = projects.length + tasks.length
@@ -19,7 +26,6 @@ export function LocalWork({ c, openTask, openProject }: Pick<ModuleProps, 'c' | 
       {tasks.slice(0, Math.max(0, limit - projects.length)).map(t =>
         <TaskRow key={t.id} v={t} c={c} taskPage={openTask} />)}
       {total > limit && <button className="link" onClick={() => show(limit + 8)}>查看更多</button>}
-      {!total && !c.goalProjects?.length && <p className="ws-muted">本公司尚未保存项目或任务。</p>}
     </section>
   )
 }

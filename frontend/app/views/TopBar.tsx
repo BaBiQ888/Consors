@@ -37,6 +37,9 @@ export function TopBar({
   storageWarning,
   viewVersions,
   volatile,
+  inStudio,
+  world,
+  demoPhase,
   toggleView,
 }: Pick<
   ShellState,
@@ -57,6 +60,9 @@ export function TopBar({
   | 'storageWarning'
   | 'viewVersions'
   | 'volatile'
+  | 'inStudio'
+  | 'world'
+  | 'demoPhase'
 > & { toggleView: () => void }) {
   const daily = useContext(DailyView)
   return (
@@ -93,7 +99,8 @@ export function TopBar({
         </button>
         <M42Bell c={c} open={() => operate(42)} />
         {daily ? (
-          <AdvancedMenu {...{ go, page, open, operate, setTemplate, toggleView }} />
+          <AdvancedMenu {...{ go, page, open, operate, setTemplate, toggleView }}
+            rehearse={inStudio && !demoPhase && page !== 'build' ? () => world.current?.control('preview') : undefined} />
         ) : (
           <>
             <button className="primary assistant-launch" aria-label="公司助手" title="公司助手" onClick={() => open('assistant')}>

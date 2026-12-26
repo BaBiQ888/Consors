@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, CircleStop, Info, Trash2 } from 'lucide-react'
+import { ArrowUp, CircleStop, Settings2, Trash2 } from 'lucide-react'
 import type { StaffChat as Conversation } from '../hooks/useStaffChat'
 import { EntryContext, type EntryItem } from '../hooks/entryClient'
 import { AttentionContext, listenForWork } from '../hooks/useWorkStatus'
@@ -85,12 +85,14 @@ export function StaffChat({
   budget,
   settings,
   models,
+  assign,
 }: {
   name: string
   chat: Conversation
   budget: () => void
   settings: () => void
   models: () => void
+  assign?: (goal: string) => void
 }) {
   const { log, pending, unavailable, model } = chat
   const thread = useRef<HTMLDivElement>(null)
@@ -289,16 +291,21 @@ export function StaffChat({
         <small className="staff-chat-note">发送可能产生模型费用。</small>
       )}
       {chat.temporary && <small role="status">浏览器存储不可用，聊天记录可能无法保存或清除。</small>}
-      <label className="staff-chat-note staff-chat-retain">
-        <input type="checkbox" aria-label="在此浏览器保留聊天" disabled={!!pending || !chat.scope}
-          checked={!!chat.retained} onChange={(e) => chat.keep(e.target.checked)} />
-        在此浏览器保留聊天 · 最近 12 组，公共设备请勿开启
-      </label>
+      {assign && !pending && !quoted && chat.text.trim() && (
+        <button type="button" className="link" onClick={() => assign(chat.text.trim())}>
+          用这段话起草任务
+        </button>
+      )}
       <div className="staff-chat-tools">
         <details>
           <summary>
-            <Info size={13} /> 聊天说明
+            <Settings2 size={13} /> 聊天设置{chat.retained && ' · 已保留'}
           </summary>
+          <label className="staff-chat-note staff-chat-retain">
+            <input type="checkbox" aria-label="在此浏览器保留聊天" disabled={!!pending || !chat.scope}
+              checked={!!chat.retained} onChange={(e) => chat.keep(e.target.checked)} />
+            在此浏览器保留聊天 · 最近 12 组，公共设备请勿开启
+          </label>
           <p>
             按 Enter 发送，Shift + Enter
             换行。聊天不派工，不读取便签和文件。普通对话默认仅在此标签页恢复。开启保留会把最近十二组存到本机，重新打开时带入。取消保留会删除本机副本，仅留此页。引用交稿的对话不缓存、不带入下次发送。

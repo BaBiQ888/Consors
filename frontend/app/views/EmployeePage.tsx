@@ -1,3 +1,6 @@
+import { useContext } from 'react'
+import { DailyView } from '../hooks/useCompanySurface'
+import { supportsEntryWork } from '../../modules/platform/application/workspace'
 import { AppearanceEditor } from '../../modules/office/views/AppearanceEditor'
 import { changeAppearance } from '../application/formCommands'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -11,7 +14,7 @@ import { ChevronRight, Heart, MessageCircle, Move, Palette, Pencil } from 'lucid
 import { ProjectCard } from '../../modules/collaboration/views/Meeting'
 import { Status } from './display'
 import { TaskRow } from './Rows'
-import { involved } from '../../../shared/domain/office/people'
+import { involved, personalities, personality } from '../../../shared/domain/office/people'
 import { participant } from '../../../shared/domain/collaboration/project'
 import { type ShellState } from '../hooks/useShell'
 
@@ -61,6 +64,7 @@ export function EmployeePage({
   | 'showBudget'
   | 'taskPage'
 >) {
+  const daily = useContext(DailyView)
   const panel = useRef<HTMLDivElement>(null)
   const [designing, design] = useState('')
   const locked =
@@ -84,6 +88,20 @@ export function EmployeePage({
   }, [employeeView, e?.id])
   const related = (history || tracking) && e ? c.tasks.filter((task) => involved(task, e.id)) : []
   const [count, show] = useState(6)
+  const hasLocal = !!related.length || !!e && projects.some(p => participant(p, e.id))
+  const unified = daily && tracking && duty && supportsEntryWork()
+  const progress = (inline?: ReadonlyMap<string, number>) => e && (
+    <EmployeeWorkStatus
+      c={c}
+      owner={e.id}
+      daily={daily ? { inline, hasLocal } : undefined}
+      openTask={taskPage}
+      openProject={enterProject}
+      openWork={(root) => operate(72, { name: '工作单编号', text: '', workRoot: root })}
+      openBudget={showBudget}
+      navigate={operate}
+    />
+  )
   return (
     <>
       {page === 'employee' && e && (
@@ -130,6 +148,10 @@ export function EmployeePage({
             (interaction.active(e.id) ? (
               <StaffChat
                 chat={staffChat(e)}
+                assign={interaction.draft(e.id).goal ? undefined : (goal) => {
+                  interaction.edit(e.id, { ...interaction.draft(e.id), goal })
+                  interaction.choose(e.id, 'task')
+                }}
                 name={e.name}
                 budget={showBudget}
                 settings={() => interaction.choose(e.id, 'settings')}
@@ -139,29 +161,22 @@ export function EmployeePage({
               <p className="description">员工当前不在岗，仍可查看进度与档案。</p>
             ))}
           {(working || tracking) && (
-            <EmployeeAssignment
-              employeeView={employeeView}
-              showBrief={showBudget}
-              c={c}
-              e={e}
-              interaction={interaction}
-              duty={duty}
-              mutate={mutate}
-              privateChat={privateChat}
-              operate={operate}
-            />
+            <div className={unified ? 'hr-status employee-progress' : undefined}>
+              <EmployeeAssignment
+                otherWork={unified ? progress : undefined}
+                employeeView={employeeView}
+                showBrief={showBudget}
+                c={c}
+                e={e}
+                interaction={interaction}
+                duty={duty}
+                mutate={mutate}
+                privateChat={privateChat}
+                operate={operate}
+              />
+            </div>
           )}
-          {(tracking || history) && duty && (
-            <EmployeeWorkStatus
-              c={c}
-              owner={e.id}
-              openTask={taskPage}
-              openProject={enterProject}
-              openWork={(root) => operate(72, { name: '工作单编号', text: '', workRoot: root })}
-              openBudget={showBudget}
-              navigate={operate}
-            />
-          )}
+          {(tracking || history) && duty && !unified && progress()}
           {profile && (
             <div className="office-more">
               <button className="custom-look" disabled={locked} onClick={() => design(e.id)}>
@@ -206,6 +221,7 @@ export function EmployeePage({
               <dl>
                 {[
                   ['部门', e.dept],
+                  ['性格', personalities[personality(e)].name],
                   ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
                   ['专属工位', e.seat],
                 ].map(([a, b]) => (
@@ -240,7 +256,7 @@ export function EmployeePage({
               </div>
             </div>
           )}
-          {(history || tracking) && (
+          {(history || tracking) && (!daily || !duty || hasLocal) && (
             <>
               <div className="sub divider">
                 <h3>{duty ? '项目与归档记录' : '任务记录'}</h3>
