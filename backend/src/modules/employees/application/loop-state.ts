@@ -88,6 +88,7 @@ const internalErrors = new Set([
   'unavailable',
   'find',
   'read_source',
+  'sum_lines',
   'read_previous_draft',
   'recall_memory',
   'search_knowledge',
@@ -117,6 +118,14 @@ function sameRead(a: HistoryEntry | undefined, b: HistoryEntry | undefined) {
     return false
   // Only the known read-only schemas qualify. No comparison of
   // arbitrary plugin arguments, role names, model output phrases or credentials.
+  if (a.name === 'sum_lines')
+    return (
+      Array.isArray(a.args.lines) &&
+      Array.isArray(b.args.lines) &&
+      a.args.lines.join(',') === b.args.lines.join(',') &&
+      Object.keys(a.args).length === 1 &&
+      Object.keys(b.args).length === 1
+    )
   if (a.name === 'find')
     return (
       typeof a.args.query === 'string' &&

@@ -69,7 +69,7 @@ test('M69 · 内置工具只读本任务材料、保留空行编号，拒绝替�
   const { state, task } = make()
   assert.deepEqual(
     tools69(state, task).map((x) => x.name),
-    ['read_source', 'find'],
+    ['read_source', 'find', 'sum_lines'],
   )
   const run = (name, args) => execute69(state, task, call(name, args))
   assert.equal(
@@ -78,6 +78,13 @@ test('M69 · 内置工具只读本任务材料、保留空行编号，拒绝替�
   )
   assert.equal(await run('find', { query: '退款' }), '〔第 3 行〕退款应在 3 天内原路退回。')
   assert.match(await run('find', { query: '专属资料' }), /没有匹配/)
+  const counted = { ...task, source: '上午主展厅余位 24 席\n下午创意工坊余位 8 席\n合计 40 席\n价格 3.5 元' }
+  const sum = (lines) => execute69(state, counted, call('sum_lines', { lines }))
+  assert.equal(await sum([1, 2]), '第 1、2 行合计 32 席。')
+  await assert.rejects(sum([1, 3]), /不能重复累计合计行/)
+  await assert.rejects(sum([1, 4]), /同单位/)
+  await assert.rejects(sum([1, 1]), /不重复/)
+  await assert.rejects(sum([1, 9]), /存在的行号/)
   await assert.rejects(run('read_source', { id: 'other' }), /未知字段/)
   await assert.rejects(run('find', { query: '  ' }), /文字/)
   await assert.rejects(run('find', { query: 42 }), /类型/)
@@ -110,7 +117,7 @@ test('M69 · 内置文字技能只处理本单目标或资料，拒绝跨单、�
   const tool = tools69(state, task).find((item) => item.name === name)
   assert.equal(tool.kind, 'builtin')
   assert.match(tool.description, /会议行动清单/)
-  assert.equal(tools69(state, { ...task, owner: 'b' }).length, 2)
+  assert.equal(tools69(state, { ...task, owner: 'b' }).length, 3)
   const text = '周四由阿言提交签到清单，周五林夏确认场地。'
   task.goal = '整理待办：' + text
   const invoke = (args, opts) => execute69(state, task, call(name, args), opts)
@@ -140,7 +147,7 @@ test('M69 · 运行时新增 M55 和 M14，技能按需加载、工具名稳定�
   state.grants = [added, instruction]
   validateGrants69(state.grants, state.employees)
   const offered = tools69(state, task)
-  assert.equal(offered.length, 4)
+  assert.equal(offered.length, 5)
   assert.deepEqual(offered, tools69(structuredClone(state), structuredClone(task)))
   assert.ok(offered.every((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x.name)))
   assert.doesNotMatch(JSON.stringify(offered), /不允许外发|试听区|另一项目/)
@@ -149,14 +156,14 @@ test('M69 · 运行时新增 M55 和 M14，技能按需加载、工具名稳定�
   assert.equal(await execute69(state, task, load), skill.body)
   assert.equal(await execute69(state, task, filter), '退款应在 3 天内原路退回。')
   const second = { ...task, owner: 'b' }
-  assert.equal(tools69(state, second).length, 2)
+  assert.equal(tools69(state, second).length, 3)
   await assert.rejects(execute69(state, second, filter), /未获授权/)
   added.item.version = '2.0.0'
   await assert.rejects(execute69(state, task, filter), /已变更/)
   assert.equal(await execute69(state, task, call(toolName69(added))), '退款应在 3 天内原路退回。')
   instruction.owners = []
   await assert.rejects(execute69(state, task, load), /未获授权/)
-  assert.equal(tools69(state, task).length, 3)
+  assert.equal(tools69(state, task).length, 4)
 })
 
 test('M69 · 拒绝冒充工具、未知员工、插件越权、自检失败、伪造 MCP 服务地址', () => {

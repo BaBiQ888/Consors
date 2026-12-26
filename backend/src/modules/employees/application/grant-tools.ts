@@ -17,6 +17,7 @@ import {
   mcpSchema,
   validateToolArguments,
 } from '../domain/schema.ts'
+import { maxSumLines, sumLines } from '../domain/line-sum.ts'
 
 type Scope = WorkState & { grants: Grant[] }
 interface ExecutionOptions extends ToolOptions {
@@ -180,6 +181,19 @@ export function createGrantedTools({
         description: '在本任务原文中逐行查找包含指定文字的原句。',
         parameters: params({ query: { type: 'string', minLength: 1, maxLength: 240 } }),
       },
+      {
+        name: 'sum_lines',
+        kind: 'builtin',
+        description: '按行号把本任务原文中 2 至 24 行同单位的整数相加，由平台计算合计并注明行号。每行只能有一个非负整数。',
+        parameters: params({
+          lines: {
+            type: 'array',
+            minItems: 2,
+            maxItems: maxSumLines,
+            items: { type: 'integer', minimum: 1, maximum: 100000 },
+          },
+        }),
+      },
     ]
     const tools: { tool: ToolDefinition; grant?: Grant }[] = builtins.map((tool) => ({ tool }))
     const allowed = state.grants.filter((g) => g.owners.includes(task.owner))
@@ -239,6 +253,11 @@ export function createGrantedTools({
   ) {
     signal?.throwIfAborted()
     const { tool, grant } = resolve(state, task, call)
+    if (tool.kind === 'builtin' && !grant && tool.name === 'sum_lines') {
+      const lines = call.args.lines
+      check(Array.isArray(lines) && lines.every((n) => typeof n === 'number'), '请提供行号。')
+      return sumLines(task.source, lines)
+    }
     if (tool.kind === 'builtin' && !grant) {
       const query = call.args.query
       check(query === undefined || typeof query === 'string')

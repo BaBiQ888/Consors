@@ -46,3 +46,7 @@
 ## 与 M76 工作状态的关系
 
 状态与来源均不增加能力。只对明确的无副作用内置读取识别重复结果，插件和 MCP 仍走按次检查。见[统一设计](../076-m76/plan.md)、[实现](../../backend/src/modules/employees/application/loop-state.ts)与[复验用例](../../tests/work-loop.test.mjs)。
+
+## 按行核算合计
+
+内置工具新增 `sum_lines`：员工选 2 至 24 个行号，平台把这些行里同单位的非负整数相加，返回"第 a、b 行合计 N 单位"。每行只能有一个整数；小数、带符号或范围的数字、日期、已有的合计行，以及单位不一致的行都会拒绝，不会被静默跳过。合计来自[确定性规则](../../backend/src/modules/employees/domain/line-sum.ts)，模型只负责选行，避免模型自己算错。规则移植自 M48 页面决策的"核算合计"，去掉了与开放日余位、动态浏览器表格的耦合；这是退役 M48 的前置能力。重复以同样行号核算计入无进展保护。复验：`m69`（新增核算用例）、`tool-directory`、`m68`、`runtime-harness`、`work-loop`、`tool-runtime`、`harness`、`m71`、`evaluation-office`、`evaluation-integration`、`evaluation-service`、`route-evaluation`、`parallel-planner`、`experience-tools`、`memory-tools` 各自单独运行。

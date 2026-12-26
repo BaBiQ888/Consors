@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 750 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 751 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 66
 
@@ -477,7 +477,7 @@
 | [backend/src/modules/evaluation/domain/types.ts](../../backend/src/modules/evaluation/domain/types.ts) | 0 / 5 | [M87](../../specs/087-m87/plan.md) |
 | [backend/src/modules/evaluation/route-controller.ts](../../backend/src/modules/evaluation/route-controller.ts) | 7 / 0 | [M94](../../specs/094-m94/plan.md) |
 
-## 后端 · 员工 · 79
+## 后端 · 员工 · 80
 
 成员授权、决策互斥、委派、工具、异步回执及恢复。
 
@@ -509,7 +509,7 @@
 | [backend/src/modules/employees/application/entry.ts](../../backend/src/modules/employees/application/entry.ts) | 12 / 5 | [M81](../../specs/081-m81/plan.md)、[M82](../../specs/082-m82/plan.md)、[M84](../../specs/084-m84/plan.md)、[M85](../../specs/085-m85/plan.md)、[M88](../../specs/088-m88/plan.md)、[M89](../../specs/089-m89/plan.md) |
 | [backend/src/modules/employees/application/experience-commands.ts](../../backend/src/modules/employees/application/experience-commands.ts) | 9 / 2 | [M75](../../specs/075-m75/plan.md) |
 | [backend/src/modules/employees/application/experience-tools.ts](../../backend/src/modules/employees/application/experience-tools.ts) | 4 / 3 | [M75](../../specs/075-m75/plan.md) |
-| [backend/src/modules/employees/application/grant-tools.ts](../../backend/src/modules/employees/application/grant-tools.ts) | 7 / 1 | [M69](../../specs/069-m69/plan.md)、[M95](../../specs/095-m95/plan.md)、[M96](../../specs/096-m96/plan.md) |
+| [backend/src/modules/employees/application/grant-tools.ts](../../backend/src/modules/employees/application/grant-tools.ts) | 8 / 1 | [M69](../../specs/069-m69/plan.md)、[M95](../../specs/095-m95/plan.md)、[M96](../../specs/096-m96/plan.md) |
 | [backend/src/modules/employees/application/invitation-deadlines.ts](../../backend/src/modules/employees/application/invitation-deadlines.ts) | 4 / 1 | [M82](../../specs/082-m82/plan.md) |
 | [backend/src/modules/employees/application/invitation-journal.ts](../../backend/src/modules/employees/application/invitation-journal.ts) | 5 / 10 | [M82](../../specs/082-m82/plan.md)、[M89](../../specs/089-m89/plan.md) |
 | [backend/src/modules/employees/application/invitations.ts](../../backend/src/modules/employees/application/invitations.ts) | 7 / 8 | [M82](../../specs/082-m82/plan.md)、[M89](../../specs/089-m89/plan.md) |
@@ -546,6 +546,7 @@
 | [backend/src/modules/employees/domain/delivery-review.ts](../../backend/src/modules/employees/domain/delivery-review.ts) | 5 / 8 | [M78](../../specs/078-m78/plan.md)、[M86](../../specs/086-m86/plan.md) |
 | [backend/src/modules/employees/domain/dissent-status.ts](../../backend/src/modules/employees/domain/dissent-status.ts) | 1 / 3 | [M89](../../specs/089-m89/plan.md) |
 | [backend/src/modules/employees/domain/experience.ts](../../backend/src/modules/employees/domain/experience.ts) | 2 / 3 | [M75](../../specs/075-m75/plan.md) |
+| [backend/src/modules/employees/domain/line-sum.ts](../../backend/src/modules/employees/domain/line-sum.ts) | 1 / 1 | [M69](../../specs/069-m69/plan.md) |
 | [backend/src/modules/employees/domain/negotiation.ts](../../backend/src/modules/employees/domain/negotiation.ts) | 1 / 1 | [M71](../../specs/071-m71/plan.md)、[M74](../../specs/074-m74/plan.md) |
 | [backend/src/modules/employees/domain/orders.ts](../../backend/src/modules/employees/domain/orders.ts) | 9 / 11 | [M68](../../specs/068-m68/plan.md)、[M71](../../specs/071-m71/plan.md)、[M73](../../specs/073-m73/plan.md)、[M74](../../specs/074-m74/plan.md)、[M75](../../specs/075-m75/plan.md)、[M76](../../specs/076-m76/plan.md)、[M77](../../specs/077-m77/plan.md)、[M78](../../specs/078-m78/plan.md)、[M79](../../specs/079-m79/plan.md)、[M86](../../specs/086-m86/plan.md)、[M88](../../specs/088-m88/plan.md)、[M90](../../specs/090-m90/plan.md) |
 | [backend/src/modules/employees/domain/rehearsal.ts](../../backend/src/modules/employees/domain/rehearsal.ts) | 3 / 1 | [M71](../../specs/071-m71/plan.md)、[M73](../../specs/073-m73/plan.md)、[M74](../../specs/074-m74/plan.md) |
@@ -555,7 +556,7 @@
 | [backend/src/modules/employees/domain/tool-contract.ts](../../backend/src/modules/employees/domain/tool-contract.ts) | 2 / 4 | [M83](../../specs/083-m83/plan.md) |
 | [backend/src/modules/employees/domain/turns.ts](../../backend/src/modules/employees/domain/turns.ts) | 3 / 32 | [M17](../../specs/017-m17/plan.md)、[M68](../../specs/068-m68/plan.md)、[M75](../../specs/075-m75/plan.md)、[M76](../../specs/076-m76/plan.md)、[M77](../../specs/077-m77/plan.md)、[M78](../../specs/078-m78/plan.md)、[M79](../../specs/079-m79/plan.md)、[M83](../../specs/083-m83/plan.md)、[M84](../../specs/084-m84/plan.md) |
 | [backend/src/modules/employees/domain/types.ts](../../backend/src/modules/employees/domain/types.ts) | 3 / 57 | [M89](../../specs/089-m89/plan.md) |
-| [backend/src/modules/employees/domain/validation.ts](../../backend/src/modules/employees/domain/validation.ts) | 1 / 7 | [M68](../../specs/068-m68/plan.md) |
+| [backend/src/modules/employees/domain/validation.ts](../../backend/src/modules/employees/domain/validation.ts) | 1 / 8 | [M68](../../specs/068-m68/plan.md) |
 | [backend/src/modules/employees/domain/work-status.ts](../../backend/src/modules/employees/domain/work-status.ts) | 4 / 5 | [M76](../../specs/076-m76/plan.md)、[M77](../../specs/077-m77/plan.md)、[M78](../../specs/078-m78/plan.md)、[M82](../../specs/082-m82/plan.md)、[M84](../../specs/084-m84/plan.md)、[M86](../../specs/086-m86/plan.md)、[M89](../../specs/089-m89/plan.md)、[M93](../../specs/093-m93/plan.md)、[M117](../../specs/117-m117/plan.md) |
 | [backend/src/modules/employees/model-ports.ts](../../backend/src/modules/employees/model-ports.ts) | 7 / 14 | [M98](../../specs/098-m98/plan.md) |
 | [backend/src/modules/employees/planner.ts](../../backend/src/modules/employees/planner.ts) | 3 / 2 | [M71](../../specs/071-m71/plan.md) |

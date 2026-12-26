@@ -230,6 +230,7 @@ const toolLabels: Record<string, string> = {
   read_source: '读取原文',
   read_previous_draft: '查阅旧稿 · read_previous_draft',
   find: '查找资料',
+  sum_lines: '按行核算合计',
   request_review: '请求复核',
   request_reviews: '多人并行复核',
   plan_work: '协商与动态拆解',

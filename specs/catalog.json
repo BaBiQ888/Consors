@@ -2193,7 +2193,8 @@
         "shared/domain/tools/skills.ts",
         "shared/application/execution.ts",
         "backend/src/modules/employees/application/tool-directory.ts",
-        "backend/src/modules/employees/application/loop-state.ts"
+        "backend/src/modules/employees/application/loop-state.ts",
+        "backend/src/modules/employees/domain/line-sum.ts"
       ],
       "tests": [
         "tests/m69.test.mjs",
