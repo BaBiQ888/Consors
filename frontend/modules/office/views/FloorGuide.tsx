@@ -1,3 +1,6 @@
+import type { Company } from '../../../../shared/domain/office/model'
+import { facilities } from '../../../../shared/domain/office/expansion'
+import type { FloorNavigation } from './floorNavigation'
 import { count, directions, sides } from '../../../../shared/domain/office/floor'
 import type { Area, Layout } from '../../../../shared/domain/office/layout'
 import { roomSound } from '../application/showroom/roomSound'
@@ -48,6 +51,8 @@ export function FloorGuide({
   live,
   expand,
   floors,
+  countHere,
+  c,
   inStudio,
   layout,
   concise,
@@ -69,8 +74,12 @@ export function FloorGuide({
   meeting: () => void
   live: boolean
   expand: () => void
-  floors: number
+  floors: FloorNavigation
+  countHere: number
+  c: Company
 }) {
+  const levels = ['办公室', ...(c.m21?.floors.map(f => f.name) ?? [])]
+  const floor = c.m21?.floors[floors.level - 2]
   const sound = useSyncExternalStore(roomSound.subscribe, roomSound.read)
   const canSpeak = inStudio && hasLocalService()
   const [open, toggle] = useState(false)
@@ -112,7 +121,11 @@ export function FloorGuide({
           onClick={() => toggle(!open)}
         >
           <Icon size={16} />
-          <span>{area?.name ?? (zone || (room === 'all' ? '楼层导览' : rooms[room].name))}</span>
+          <span aria-live="polite">
+            {levels.length > 1 && floors.level + 'F · '}
+            {area?.name || zone || (room !== 'all' ? rooms[room].name : levels.length > 1 ? levels[floors.level - 1] : '楼层导览')}
+          </span>
+          {levels.length > 1 && <small>{countHere} 人</small>}
           <ChevronDown size={14} />
         </button>
         {inStudio && (!concise || demoPhase) && (
@@ -166,80 +179,105 @@ export function FloorGuide({
       )}
       {open && (
         <div className="floor-menu glass" role="group" aria-label="选择房间和活动">
-          <div className="line">
-            <h3>楼层导览</h3>
-            <button
-              className="link"
-              onClick={() => {
-                close()
-                view('meeting')
-                meeting()
-              }}
-            >
-              {live ? '回到会议' : '发起选题会'}
-            </button>
-          </div>
-          <div className="room-grid">
-            {inStudio && (
-              <button
-                type="button"
-                aria-pressed={areaId === '@main'}
-                onClick={() => {
-                  view('all', '@main')
-                  close()
-                }}
-              >
-                <LayoutGrid size={16} />
-                主办公区
-              </button>
-            )}
-            {directions
-              .filter((k) => count(k, layout) > 0)
-              .map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={areaId === '@' + k}
-                  onClick={() => {
-                    view('all', '@' + k)
-                    close()
-                  }}
-                >
-                  <LayoutGrid size={16} />
-                  {sides[k]}区
+          {levels.length > 1 && (
+            <>
+              <h3>切换楼层</h3>
+              <div className="room-grid level-list">
+                {levels.map((name, i) => (
+                  <button key={i} aria-pressed={floors.level === i + 1}
+                    onClick={() => { floors.select(i + 1); close() }}>
+                    <b>{i + 1}F</b><span>{name}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {floor ? (
+            <div className="room-grid">
+              {floor.rooms.map((r, i) => (
+                <button key={i} onClick={() => { close(); floors.manage(i) }}>
+                  {'ABCD'[i]} · {facilities[r.kind].title}
                 </button>
               ))}
-            {(Object.keys(rooms) as Room[]).map((key) => {
-              const Item = icons[key]
-              return (
+            </div>
+          ) : (
+            <>
+              <div className="line">
+                <h3>楼层导览</h3>
                 <button
-                  key={key}
-                  aria-pressed={!areaId && room === key}
+                  className="link"
                   onClick={() => {
-                    view(key)
                     close()
+                    view('meeting')
+                    meeting()
                   }}
                 >
-                  <Item size={16} />
-                  {rooms[key].name}
+                  {live ? '回到会议' : '发起选题会'}
                 </button>
-              )
-            })}
-            {areas.map((a) => (
-              <button
-                key={a.id}
-                title={a.dept || a.name}
-                aria-pressed={a.id === areaId}
-                onClick={() => {
-                  view('all', a.id)
-                  close()
-                }}
-              >
-                <BriefcaseBusiness size={16} />
-                <span>{a.name}</span>
-              </button>
-            ))}
-          </div>
+              </div>
+              <div className="room-grid">
+                {inStudio && (
+                  <button
+                    type="button"
+                    aria-pressed={areaId === '@main'}
+                    onClick={() => {
+                      view('all', '@main')
+                      close()
+                    }}
+                  >
+                    <LayoutGrid size={16} />
+                    主办公区
+                  </button>
+                )}
+                {directions
+                  .filter((k) => count(k, layout) > 0)
+                  .map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={areaId === '@' + k}
+                      onClick={() => {
+                        view('all', '@' + k)
+                        close()
+                      }}
+                    >
+                      <LayoutGrid size={16} />
+                      {sides[k]}区
+                    </button>
+                  ))}
+                {(Object.keys(rooms) as Room[]).map((key) => {
+                  const Item = icons[key]
+                  return (
+                    <button
+                      key={key}
+                      aria-pressed={!areaId && room === key}
+                      onClick={() => {
+                        view(key)
+                        close()
+                      }}
+                    >
+                      <Item size={16} />
+                      {rooms[key].name}
+                    </button>
+                  )
+                })}
+                {areas.map((a) => (
+                  <button
+                    key={a.id}
+                    title={a.dept || a.name}
+                    aria-pressed={a.id === areaId}
+                    onClick={() => {
+                      view('all', a.id)
+                      close()
+                    }}
+                  >
+                    <BriefcaseBusiness size={16} />
+                    <span>{a.name}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <button
             type="button"
             className="ws-floors"
@@ -248,37 +286,41 @@ export function FloorGuide({
               expand()
             }}
           >
-            <FloorMap size={16} />共 {floors} 层 · 管理楼层与装修
+            <FloorMap size={16} />共 {levels.length} 层 · 管理楼层与装修
           </button>
-          <h3>
-            <Footprints size={16} />
-            办公室日常
-          </h3>
-          <small>只邀请空闲员工，不创建任务。</small>
-          <div className="room-grid outings">
-            {inStudio && !live && !demoPhase && (
-              <button
-                onClick={() => {
-                  close()
-                  previewMeeting()
-                }}
-              >
-                <MessagesSquare size={15} />
-                会议演示
-              </button>
-            )}
-            {activities.map((kind) => (
-              <button
-                key={kind}
-                onClick={() => {
-                  visit(kind)
-                  close()
-                }}
-              >
-                {visits[kind].action}
-              </button>
-            ))}
-          </div>
+          {!floor && (
+            <>
+              <h3>
+                <Footprints size={16} />
+                办公室日常
+              </h3>
+              <small>只邀请空闲员工，不创建任务。</small>
+              <div className="room-grid outings">
+                {inStudio && !live && !demoPhase && (
+                  <button
+                    onClick={() => {
+                      close()
+                      previewMeeting()
+                    }}
+                  >
+                    <MessagesSquare size={15} />
+                    会议演示
+                  </button>
+                )}
+                {activities.map((kind) => (
+                  <button
+                    key={kind}
+                    onClick={() => {
+                      visit(kind)
+                      close()
+                    }}
+                  >
+                    {visits[kind].action}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

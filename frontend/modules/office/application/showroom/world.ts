@@ -25,7 +25,7 @@ import {
 
 // The placement origin is the centre of the editable footprint. The seat is
 // 61 cm behind it in the same local space used by offset() and seatPoint().
-function assemble(studio: Studio, parent: T.Object3D) {
+export function assemble(studio: Studio, parent: T.Object3D) {
   return (name: string, x: number, z: number, y = 0, angle = 0, size = 1) => {
     const part = studio.part(name)
     part.position.set(x, y, z)
@@ -81,7 +81,7 @@ export function furniture(studio: Studio, item: Item) {
 }
 
 // Tile the original oak in bays to retain the plank scale on large floors.
-function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, d: number) {
+export function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, d: number) {
   const put = assemble(studio, parent)
   for (const name of ['base', 'floor']) {
     const m = put(name, x, z + (d * 11) / (11 + 44 / 37))

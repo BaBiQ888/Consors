@@ -8,6 +8,7 @@ import type { Dialog, OfficeFormMode } from '../application/routes'
 import M25Templates from '../../modules/office/views/IndustriesTemplates'
 import { ProfileFields } from '../../modules/employees/views/Career'
 import { areaAt } from '../../../shared/domain/office/layout'
+import { workLevel } from '../../../shared/domain/office/expansion'
 import { canManage, lookNames } from '../../../shared/domain/office/model'
 import { type ShellState } from '../hooks/useShell'
 
@@ -181,6 +182,15 @@ export function OfficeForm({
               </select>
             </label>
           </div>
+          {!!c.m21?.floors.length && (
+            <label>
+              常驻楼层
+              <select name="officeLevel" defaultValue={editing ? workLevel(c, editing.id) : 1}>
+                <option value={1}>1F · 办公室</option>
+                {c.m21.floors.map((f, i) => <option key={i} value={i + 2}>{i + 2}F · {f.name}</option>)}
+              </select>
+            </label>
+          )}
           <label>
             专属工位
             <select

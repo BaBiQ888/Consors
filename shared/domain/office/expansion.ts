@@ -17,7 +17,7 @@ export const facilities = {
 export type Theme = keyof typeof themes
 export type Facility = keyof typeof facilities
 export type Room = { kind: Facility; visitors: string[] }
-export type Floor = { name: string; theme: Theme; rooms: Room[] }
+export type Floor = { name: string; theme: Theme; rooms: Room[]; residents?: string[] }
 // 1F always belongs to the office editor. The index of an annex is its level minus two.
 export type M21Data = { ground: Theme; floors: Floor[] }
 export const capacity = 3
@@ -51,14 +51,17 @@ export function validM21(data: unknown, c: Company) {
   )
     return false
   const available = new Set(c.staff.map((staff) => staff.id))
+  const unassigned = new Set(available)
   for (const f of state.floors) {
     if (
-      !shape(f, ['name', 'theme', 'rooms']) ||
+      !(shape(f, ['name', 'theme', 'rooms']) || shape(f, ['name', 'theme', 'rooms', 'residents'])) ||
       !validName(f.name) ||
       !isTheme(f.theme) ||
       !Array.isArray(f.rooms) ||
       f.rooms.length !== 4
     )
+      return false
+    if ('residents' in f && (!Array.isArray(f.residents) || f.residents.some(id => !unassigned.delete(id))))
       return false
     for (const r of f.rooms) {
       if (
@@ -127,6 +130,7 @@ export function removeTop(c: Company, level: number) {
   const floor = annex(c, level)
   if (level !== data(c).floors.length + 1) throw Error('只能关闭最顶层')
   if (floor.rooms.some((r) => r.visitors.length)) throw Error('请先结束本层所有来访')
+  if (floor.residents?.length) throw Error('请先为本层常驻员工更换办公楼层')
   data(c).floors.pop()
   log(c, '已关闭 ' + level + 'F · ' + floor.name)
 }
@@ -143,6 +147,35 @@ export function visiting(c: Company, owner: string) {
     const slot = floor.rooms.findIndex((room) => room.visitors.includes(owner))
     if (slot >= 0) return { level: i + 2, slot }
   }
+}
+
+export function workLevel(c: Company, owner: string) {
+  const i = c.m21?.floors.findIndex(f => f.residents?.includes(owner)) ?? -1
+  return i + 2
+}
+
+export function staffLevel(c: Company, owner: string) {
+  return visiting(c, owner)?.level ?? workLevel(c, owner)
+}
+
+export function releaseFloor(c: Company, owner: string) {
+  const previous = workLevel(c, owner)
+  if (previous === 1) return
+  const old = annex(c, previous)
+  old.residents = old.residents?.filter(id => id !== owner)
+  if (!old.residents?.length) delete old.residents
+}
+
+// A floor assignment does not change the employee's seat id, authority or current visit.
+export function assignFloor(c: Company, owner: string, level: number) {
+  const person = c.staff.find(s => s.id === owner)
+  if (!person) throw Error('请重新选择在职员工')
+  const destination = level === 1 ? undefined : annex(c, level)
+  const previous = workLevel(c, owner)
+  if (previous === level) return
+  releaseFloor(c, owner)
+  if (destination) (destination.residents ??= []).push(owner)
+  log(c, person.name + ' · 常驻楼层调整至 ' + level + 'F')
 }
 
 function logVisit(c: Company, owner: string, level: number, slot: number, action: string) {

@@ -4,6 +4,7 @@ import { AttentionContext, useWorkStatus } from '../modules/employees/hooks/useW
 import { WorkEntryProvider } from './workbench/WorkEntryProvider'
 import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks/workTransfer'
 import { ActiveDialog } from './views/ActiveDialog'
+import { FloorContext } from '../modules/office/views/floorNavigation'
 import { HeadPanels } from './views/HeadPanels'
 import { NavigationBar } from './views/NavigationBar'
 import { OfficeStage } from './views/OfficeStage'
@@ -73,7 +74,11 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
             {notice}
           </div>
 
-          {workbench && <Operations key={c.id + ':' + desktopVisit} {...workbench} />}
+          {workbench && (
+            <FloorContext.Provider value={state.floors}>
+              <Operations key={c.id + ':' + desktopVisit} {...workbench} />
+            </FloorContext.Provider>
+          )}
           <ActiveDialog {...state} />
           <VersionDialog {...state} />
         </main>

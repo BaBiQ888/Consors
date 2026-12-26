@@ -15,6 +15,7 @@ import { Status } from './display'
 import { TaskRow } from './Rows'
 import { involved, personalities, personality } from '../../../shared/domain/office/people'
 import { participant } from '../../../shared/domain/collaboration/project'
+import { workLevel } from '../../../shared/domain/office/expansion'
 import { type ShellState } from '../hooks/useShell'
 
 export function EmployeePage({
@@ -170,6 +171,7 @@ export function EmployeePage({
                   ['性格', personalities[personality(e)].name],
                   ['直属上级', c.staff.find((y) => y.id === e.boss)?.name || 'CEO · 你'],
                   ['专属工位', e.seat],
+                  ...(c.m21?.floors.length ? [['常驻楼层', workLevel(c, e.id) + 'F']] : []),
                 ].map(([a, b]) => (
                   <div key={a}>
                     <dt>{a}</dt>

@@ -1,5 +1,6 @@
 import { selectedAmenity } from '../../../shared/domain/office/floor'
 import { useOfficeInteraction } from './useOfficeInteraction'
+import { useFloors } from './useFloors'
 import { type EventHooks, office } from '../../modules/office/application/office'
 import { type Mode, lightKey, loadLight, periodAt } from '../../modules/office/application/studio'
 import { type Room } from '../../../shared/domain/office/rooms'
@@ -33,6 +34,7 @@ export function useScene({
   setActs,
   setPage,
   setSelected,
+  setWorkspace,
   showVersions,
   staffPage,
   toast,
@@ -61,6 +63,7 @@ export function useScene({
   | 'setActs'
   | 'setPage'
   | 'setSelected'
+  | 'setWorkspace'
   | 'showVersions'
   | 'staffPage'
   | 'toast'
@@ -76,6 +79,7 @@ export function useScene({
   const canvas = useRef<HTMLCanvasElement>(null),
     pins = useRef<HTMLDivElement>(null)
   const world = useRef<ReturnType<typeof office> | null>(null)
+  const floors = useFloors(c, { page, employee, go, hide, operate, setWorkspace })
   const gestures = useOfficeInteraction(
     c,
     world,
@@ -85,6 +89,7 @@ export function useScene({
       page,
       employee,
       employeeView,
+      floors.level,
       modal,
       !!workspace,
       showVersions,
@@ -134,6 +139,7 @@ export function useScene({
   }
   const callbacks = useRef<EventHooks>(null!)
   callbacks.current = {
+    switchFloor: floors.select,
     beginStaff: interaction.begin,
     move,
     zoom: setZoom,
@@ -161,6 +167,7 @@ export function useScene({
   }
   useLayoutEffect(() => {
     const hooks: EventHooks = {
+      switchFloor: n => callbacks.current.switchFloor?.(n),
       beginStaff: (event, id) => callbacks.current.beginStaff?.(event, id),
       pick: (s) => callbacks.current.pick(s),
       move: (i) => callbacks.current.move(i),
@@ -185,13 +192,15 @@ export function useScene({
   useLayoutEffect(() => {
     world.current?.update({
       c,
+      level: floors.level,
+      locked: floors.locked,
       period,
       build: isBuild,
       planning: inPlan,
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, inPlan, selected, page, employee])
+  }, [c, period, isBuild, inPlan, selected, page, employee, floors.level, floors.locked])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
@@ -212,6 +221,13 @@ export function useScene({
         ArrowRight: [1, 0],
       }
       if (inPlan) return
+      if (!isBuild && !floors.locked && c.m21?.floors.length &&
+          (evt.key === 'PageUp' || evt.key === 'PageDown') &&
+          !(evt.target instanceof Element && evt.target.closest('aside, .head-panel, .floor-menu, dialog'))) {
+        evt.preventDefault()
+        floors.select(floors.level + (evt.key === 'PageUp' ? 1 : -1))
+        return
+      }
       const moving = selectedAmenity(selected, c.layout) ?? item
       if (isBuild && moving && dirs[evt.key]) {
         evt.preventDefault()
@@ -228,6 +244,7 @@ export function useScene({
   })
 
   return {
+    floors,
     inStudio,
     demoPhase,
     interaction,

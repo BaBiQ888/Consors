@@ -15,6 +15,7 @@ import {
   personality,
 } from '../../../shared/domain/office/people'
 import { onboard } from '../../../shared/domain/office/talent'
+import { assignFloor } from '../../../shared/domain/office/expansion'
 import { defaults } from '../../../shared/domain/employees/agent'
 import { reserved } from '../../../shared/domain/collaboration/project'
 
@@ -113,6 +114,7 @@ export function applyOfficeCommand(x: Company, command: OfficeCommand): OfficeRe
       x.staff[previous] = person
       log(x, '更新了' + name + '的档案')
     } else onboard(x, person, '')
+    if (val('officeLevel')) assignFloor(x, id, Number(val('officeLevel')))
 
     return {
       kind: 'staff',

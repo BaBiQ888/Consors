@@ -1,4 +1,4 @@
-import { endFloorVisit } from './expansion'
+import { endFloorVisit, releaseFloor } from './expansion'
 import type { Company, Staff } from './model'
 import { canManage } from './identity'
 import { newItem } from './layout'
@@ -323,6 +323,7 @@ export function depart(c: Company, key: string, mode: 'suspend' | 'resign', succ
   revoke(c, s.id)
   c.hiring = c.hiring?.filter(rule => rule.supervisor !== key)
   endFloorVisit(c, s.id)
+  releaseFloor(c, s.id)
   const m = profile(c)
   c.staff = c.staff.filter((p) => p.id !== s.id)
   delete s.agent

@@ -742,7 +742,7 @@
         "M17"
       ],
       "story": "扩张中的公司可以分楼层安排培训、来访和座位，离岗时即时释放原位置。",
-      "boundary": "区分一层三维场景与楼上平面视图，主题变化不迁移员工身份。",
+      "boundary": "主场景逐层显示三维办公室，相邻层虚化。常驻楼层和来访独立，人员身份、工位编号与权限保持不变。",
       "title": "公司扩张",
       "folder": "specs/021-m21/",
       "scope": "多楼层、主题、培训室、图书馆和机房",
@@ -751,9 +751,16 @@
         "shared/domain/office/floor.ts",
         "frontend/modules/office/views/ExpansionPanel.tsx",
         "frontend/modules/office/application/office.ts",
-        "shared/domain/office/expansion.ts"
+        "shared/domain/office/expansion.ts",
+        "frontend/app/hooks/useFloors.ts",
+        "frontend/modules/office/views/FloorGuide.tsx",
+        "frontend/modules/office/views/FloorRail.tsx",
+        "frontend/app/views/OfficeStage.tsx",
+        "frontend/modules/office/application/floorScene.ts",
+        "frontend/modules/office/application/floorPreviews.ts"
       ],
       "tests": [
+        "tests/floor-stack.test.mjs",
         "tests/m21.test.mjs"
       ],
       "criteria": [

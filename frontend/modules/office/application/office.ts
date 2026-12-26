@@ -22,7 +22,9 @@ import { StudioMotion } from './showroom/motion'
 import { EmployeeFigure } from './showroom/actor'
 import { managerAppearance, managerStation, onManagerDesk } from './manager'
 import { shade } from './shade'
-import { groundTheme } from '../../../../shared/domain/office/expansion'
+import { annexFrame, annexInterior, floorScene, roomsAt } from './floorScene'
+import { drawNeighbor } from './floorPreviews'
+import { groundTheme, themes, type Floor } from '../../../../shared/domain/office/expansion'
 import { construction } from './layoutArt'
 import {
   seatPoint,
@@ -52,6 +54,8 @@ import { software } from '../../tools/application/software'
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' | 'managerDesk'; id: string }
 export type WorldState = {
   planning?: boolean
+  level?: number
+  locked?: boolean
   c: Company
   build: boolean
   selected: string
@@ -60,6 +64,7 @@ export type WorldState = {
 }
 export type HeadPoint = { x: number; y: number }
 export type EventHooks = {
+  switchFloor?: (level: number) => void
   preview?: (phase: string) => void
   beginStaff?: (event: PointerEvent, id: string) => void
   pick: (s: Selection) => void
@@ -176,6 +181,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     pointer = new T.Vector2(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0),
     desktop = new T.Plane(floor.normal, -1.05)
+  let level = 1, top = 1, previewKey = '', annexKey = '', previewContent = ''
+  let annex: Floor | undefined, upper: T.Group | undefined, source: Company
+  let wheelTime = -Infinity, wheelDistance = 0, switched = false
   let state: WorldState,
     w = 0,
     h = 0,
@@ -210,7 +218,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   const managerFigure = studio && new EmployeeFigure(studio, 1, managerAppearance)
   const managerSimple = !studio ? person(1, managerAppearance) : undefined
   const manager = managerFigure?.root ?? managerSimple!.root
-  let station: ReturnType<typeof managerStation>
+  let station: ReturnType<typeof managerStation> | undefined
   scene.add(manager)
   function visibility(){
     if(document.hidden){motion.suspend();roomSound.disable()}
@@ -282,6 +290,30 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     managerHead.y += managerHeight()
     panels.notify(station ? project(managerHead) : { x: -1, y: 0 }, actor ? project(lastHead.clone()) : undefined)
   }
+  function stacked() {
+    return top > 1 && !state?.build
+  }
+  function previewFloors() {
+    if (!stacked()) return
+    const key = [w, h, level, angle, state.period].join('/')
+    if (key === previewKey) return
+    previewKey = key
+    const period = state.period ?? 'day'
+    const adjacent = new T.OrthographicCamera(-9, 9, 8, -8, 0.1, 110)
+    for (const step of [1, -1]) {
+      const next = level + step
+      if (next < 1 || next > top) continue
+      const target = canvas.parentElement?.querySelector<HTMLCanvasElement>(step > 0 ? '.floor-preview.above' : '.floor-preview.below')
+      if (!target) continue
+      const f = source.m21?.floors[next - 2]
+      const distance = Math.min(h * 0.55, w * 0.415)
+      target.style.transform = 'translateY(' + (-step * distance) + 'px)'
+      positionCamera(adjacent, w, h, angle, w < h ? 0.88 : 0.74, 0, 0, 'all', source.layout, '',
+        f ? annexFrame(f) : undefined, studio ? 0.505 : undefined)
+      drawNeighbor(canvas, target, other => renderer.render(other, adjacent), source, next, period, studio, space?.root)
+    }
+    studio?.decorate(annex ? themes[annex.theme] : groundTheme(source))
+  }
   function frameCamera() {
     panX = T.MathUtils.clamp(panX, -w * 0.47 * zoom, w * 0.47 * zoom)
     panY = T.MathUtils.clamp(panY, -h * 0.47 * zoom, h * 0.47 * zoom)
@@ -290,13 +322,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       w,
       h,
       angle,
-      zoom,
+      zoom * (stacked() && cameraRoom === 'all' && !areaId ? (w < h ? 0.96 : 0.77) : 1),
       panX,
       panY,
       cameraRoom,
       state?.c.layout,
       areaId,
-      focusView,
+      annex ? annexFrame(annex) : focusView,
       studio
         ? state?.build
           ? 0.72
@@ -337,6 +369,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     frameCamera()
   }
   function control(op: string) {
+    if (annex && (op === 'meeting-preview' || op === 'preview')) return hooks.message('请先回到一层办公室')
     if (op === 'meeting-preview' && studio && !state.build) {
       const result = motion.previewMeeting(state.c)
       if (result?.error) return hooks.message(result.error)
@@ -365,6 +398,21 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function wheel(e: WheelEvent) {
     e.preventDefault()
+    if (stacked() && !state.locked && !e.ctrlKey && !e.metaKey) {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
+      const now = e.timeStamp
+      if (now - wheelTime > 220 || wheelDistance * e.deltaY < 0) {
+        wheelDistance = 0
+        switched = false
+      }
+      wheelTime = now
+      wheelDistance += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1)
+      if (!switched && Math.abs(wheelDistance) >= 42) {
+        switched = true
+        hooks.switchFloor?.(level - Math.sign(wheelDistance))
+      }
+      return
+    }
     const base = zoom
     zoom = T.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.00175), 0.62, 2.6)
     const rect = canvas.getBoundingClientRect()
@@ -432,6 +480,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (!drag.moved && Math.hypot(dx, dy) < 4) return
     drag.moved = true
     canvas.style.cursor = 'grabbing'
+    if (e.pointerType === 'touch' && stacked() && !state.locked && Math.abs(dy) > Math.abs(dx) * 1.25) return
     if (drag.item) {
       const { point } = hitAt(e, false),
         i = drag.item
@@ -462,6 +511,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       }
     }
     if (e.type === 'pointercancel') return
+    const dy = e.clientY - d.y
+    if (e.pointerType === 'touch' && stacked() && !state.locked && Math.abs(dy) > Math.abs(e.clientX - d.x) * 1.25) {
+      panX = d.px
+      panY = d.py
+      frameCamera()
+      if (Math.abs(dy) >= 50) hooks.switchFloor?.(level + Math.sign(dy))
+      if (Math.abs(dy) >= 4) return
+    }
     if (d.preview) hooks.move(d.preview)
     else if (!d.moved) {
       const s = d.hit
@@ -471,6 +528,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function visit(kind: Visit, report?: string) {
     if (state.build) return
+    if (annex) return hooks.message('请先回到一层办公室')
     const result = motion.visit(state.c, kind, '', report)
     if (result.error) {
       hooks.message(result.error)
@@ -496,16 +554,44 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   canvas.addEventListener('pointermove', move)
   canvas.addEventListener('pointerup', up)
   canvas.addEventListener('pointercancel', up)
-  function update(s: WorldState) {
-    const changed = state && state.c.id !== s.c.id
+  function update(input: WorldState) {
+    const old = level
+    const refreshed = source !== input.c
+    source = input.c
+    const wasStacked = stacked()
+    top = 1 + (source.m21?.floors.length ?? 0)
+    level = input.build ? 1 : Math.max(1, Math.min(top, input.level ?? 1))
+    annex = source.m21?.floors[level - 2]
+    const s = { ...input, c: floorScene(source, level) }
+    const changed = !!state && (state.c.id !== s.c.id || old !== level)
+    const nextAnnex = annex ? JSON.stringify(annex) : ''
+    if (nextAnnex !== annexKey) {
+      if (upper) free(upper)
+      upper = annex && annexInterior(annex, studio)
+      if (upper) scene.add(upper)
+      annexKey = nextAnnex
+    }
+    if (!input.build && top > 1 && old !== level && !still) {
+      for (const node of [canvas, overlay]) {
+        node.animate?.([{ translate: '0 ' + (Math.sign(old - level) * 76) + 'px', opacity: 0.45 },
+          { translate: '0 0', opacity: 1 }], { duration: 290, easing: 'cubic-bezier(.16,.7,.22,1)' })
+      }
+    }
+    if (input.build || top === 1) previewKey = ''
+    else if (refreshed) {
+      const content = JSON.stringify([source.m21, source.layout, source.items,
+        source.staff.map(p => [p.id, p.look, p.seat, p.appearance])])
+      if (previewContent !== content) previewKey = ''
+      previewContent = content
+    }
     const had = state
     state = s
     const period = s.period ?? periodAt('auto', new Date().getHours())
-    const theme = groundTheme(s.c)
+    const theme = annex ? themes[annex.theme] : groundTheme(s.c)
     const layout = s.c.layout
     if (changed || !had || had.c.layout !== layout) {
       entities.delete(manager)
-      station = managerStation(layout)
+      station = annex ? undefined : managerStation(layout)
       if (station) {
         manager.position.set(station.x, studio ? 0.047 : 0, station.z)
         manager.rotation.y = station.yaw
@@ -517,7 +603,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (studio && space) {
       studio.illuminate(period)
       studio.decorate(theme)
-      space.arrange(layout)
+      space.arrange(source.layout)
+      space.root.visible = !annex
     } else if (
       resized ||
       JSON.stringify(had?.c.layout?.interiors) !== JSON.stringify(s.c.layout?.interiors) ||
@@ -528,6 +615,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       hour = scene.getObjectByName('hour')
       minute = scene.getObjectByName('minute')
     }
+    const base = scene.getObjectByName('interior')
+    if (base) base.visible = !annex
+    pets.forEach(({ root }, i) => {
+      root.visible = !annex
+      if (annex) entities.delete(root)
+      else entities.set(root, { kind: 'pet', id: String(i) })
+    })
     for (const [id, a] of mail) {
       const signal = deskSignal(s.c, id)
       if (
@@ -552,7 +646,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       else if (!space) position(unit, a)
       if (s.build) entities.set(unit, { kind: 'item', id: a.id })
     }
-    if (s.build) {
+    if (s.build || annex) {
       manager.visible = false
       entities.delete(manager)
     }
@@ -587,7 +681,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       drag = null
       frameCamera()
     }
-    if (changed) {
+    if (changed || wasStacked !== stacked()) {
+      motion.suspend()
       control('reset')
       lastLocation = -1
       drag = null
@@ -642,7 +737,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     // A fresh receipt can send the actual supervisor to the CEO. Never replay
     // old trips on load or move the camera unless the player asks to listen.
-    if (had && !changed && !s.build && !still && had.c !== s.c) {
+    if (had && !changed && !annex && !s.build && !still && had.c !== s.c) {
       // Fast local work can settle in the same React batch as dispatch.
       const prior = new Set(
         had.c.tasks
@@ -699,7 +794,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (!build && (c.projects?.length || c.tasks.some((t) => t.work?.body)))
       facilityLabel('archive', 6.2, -2.12, 2.64)
     if (room) facilityLabel('meeting', -4.13, -3.8, 3.76)
-    if (!build && !still && !motion.playing && elapsed >= nextIdle) {
+    if (annex) roomsAt.forEach(({ x, z }, i) => label('room' + i, new T.Vector3(x, 0, z + 2.7), 1.31))
+    if (!annex && !build && !still && !motion.playing && elapsed >= nextIdle) {
       const pick =
         lastLocation < 0
           ? 0
@@ -755,7 +851,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         label('smalltalk', speaker.root.position, 2.39)
       }
     }
-    pets.forEach((p, i) => {
+    if (!annex) pets.forEach((p, i) => {
       const habit = habits[i]
       const visitor = [...actors.values()].find((a) => a.trip?.kind === habit.type)
       const pose = habit.step(c.items, elapsed, dt, !build && !still, visitor, c.layout)
@@ -784,6 +880,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const ok = !drag?.invalid
       marker.material.color.set(ok ? '#28a37b' : '#ec5a4c')
     }
+    previewFloors()
     renderer.render(scene, camera)
   }
   raf = requestAnimationFrame(tick)

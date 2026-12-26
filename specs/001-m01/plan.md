@@ -59,3 +59,5 @@
 ## 跨层回归
 
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
+
+招聘和编辑员工时可选择[常驻楼层](../021-m21/plan.md)。沿用原工位编号，切层不修改员工工作。

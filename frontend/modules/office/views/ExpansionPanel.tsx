@@ -1,5 +1,6 @@
 import { bounds } from '../../../../shared/domain/office/floor'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { FloorContext } from './floorNavigation'
 import {
   ArrowUpRight,
   BookOpen,
@@ -22,6 +23,7 @@ import { retrieve, cite } from '../../../../shared/domain/knowledge/library'
 import { authorize } from '../../../../shared/domain/tools/skills'
 import {
   addFloor,
+  assignFloor,
   beginFloorVisit,
   capacity,
   decorate,
@@ -33,6 +35,7 @@ import {
   renameFloor,
   themes,
   visiting,
+  workLevel,
   type Facility,
   type Floor,
   type Theme,
@@ -365,7 +368,7 @@ function LevelEdit({
 }) {
   const [name, edit] = useState(floor.name),
     [ask, confirm] = useState(false)
-  const used = floor.rooms.some((r) => r.visitors.length)
+  const used = floor.residents?.length || floor.rooms.some((r) => r.visitors.length)
   return (
     <details className="m21-settings">
       <summary>管理本层</summary>
@@ -387,7 +390,7 @@ function LevelEdit({
       {top && (
         <div className="m21-drop">
           {used ? (
-            <small>要关闭顶层，请先结束本层所有来访。</small>
+            <small>关闭前请先结束来访，并在员工档案中移走本层常驻员工。</small>
           ) : ask ? (
             <>
               <p>将移除 {level}F 的装修和房间配置。培训记录和知识库不受影响。</p>
@@ -412,12 +415,37 @@ function LevelEdit({
   )
 }
 
+function Residents({ c, level, mutate }: Pick<ModuleProps, 'c' | 'mutate'> & { level: number }) {
+  const [chosen, choose] = useState('')
+  const here = c.staff.filter(p => workLevel(c, p.id) === level)
+  const other = c.staff.filter(p => workLevel(c, p.id) !== level)
+  return (
+    <section className="m21-section">
+      <b>常驻员工 · {here.length} 人</b>
+      {!!here.length && <span>{here.map(p => p.name).join('、')}</span>}
+      {!!other.length && (
+        <div className="m21-pair">
+          <select aria-label="选择常驻员工" value={chosen} onChange={e => choose(e.target.value)}>
+            <option value="">选择其他楼层的员工</option>
+            {other.map(p => <option key={p.id} value={p.id}>{p.name} · {workLevel(c, p.id)}F</option>)}
+          </select>
+          <button className="ws-btn" disabled={!other.some(p => p.id === chosen)} onClick={() => {
+            const message = visiting(c, chosen) ? '常驻楼层已调整，来访结束后生效' : '已调入本层'
+            if (mutate(team => assignFloor(team, chosen, level), message)) choose('')
+          }}>调入本层</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export default function M21Panel(props: ModuleProps) {
   const { c, mutate } = props
   const floors = c.m21?.floors ?? []
   const top = floors.length + 1
-  const [active, pick] = useState(top)
-  const [slot, choose] = useState(0)
+  const navigation = useContext(FloorContext)
+  const [active, pick] = useState(navigation?.level ?? top)
+  const [slot, choose] = useState(navigation?.room ?? 0)
   const [current, focus] = useState('')
   const level = Math.min(top, active),
     floor = floors[level - 2]
@@ -463,7 +491,9 @@ export default function M21Panel(props: ModuleProps) {
               <h3>
                 {level}F · {floor?.name ?? '办公室'}
               </h3>
-              <span>{floor ? '点击房间' : '工位示意'}</span>
+              {navigation ? (
+                <button className="ws-btn" onClick={() => navigation.enter(level)}>进入本层</button>
+              ) : <span>{floor ? '点击房间' : '工位示意'}</span>}
             </div>
             <Plan c={c} floor={floor} selected={slot} choose={choose} />
             {floor && (
@@ -493,6 +523,7 @@ export default function M21Panel(props: ModuleProps) {
               </button>
             ))}
           </div>
+          {top > 1 && <Residents key={level} c={c} level={level} mutate={mutate} />}
           {floor && (
             <LevelEdit
               key={level}

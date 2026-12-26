@@ -14,6 +14,7 @@
 node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名.test.mjs
 ```
 
+- [tests/floor-stack.test.mjs](../../tests/floor-stack.test.mjs)
 - [tests/m21.test.mjs](../../tests/m21.test.mjs)
 
 ## 逐项记录

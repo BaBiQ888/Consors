@@ -169,3 +169,95 @@
   margin-right: 10px;
   color: #166742;
 }
+
+/* Only the selected floor participates in hit testing. */
+.world .floor-preview {
+  z-index: -1;
+  pointer-events: none;
+  opacity: .36;
+  filter: blur(clamp(4px, .52vw, 10px)) saturate(.8);
+}
+.floor-rail {
+  position: absolute;
+  top: 50%;
+  right: var(--pad);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 17px;
+  transform: translateY(-50%);
+  max-height: 78%;
+}
+.floor-rail > div {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.floor-rail button {
+  width: 38px;
+  height: 36px;
+  color: var(--green);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.floor-rail > button {
+  flex-shrink: 0;
+  margin-bottom: 4px;
+}
+.floor-rail button:hover {
+  background: #e9f0e6;
+}
+.floor-rail button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.floor-rail button:focus-visible {
+  outline-offset: -3px;
+}
+.floor-switch span, .level-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(38vw, 170px);
+}
+.floor-switch small {
+  font-size: 11px;
+  color: var(--muted);
+}
+@media (max-width: 800px) {
+  .floor-rail {
+    right: 5px;
+    max-height: 96%;
+    padding: 3px;
+  }
+  .floor-rail button {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) and (min-height: 600px) {
+  .floor-rail {
+    top: auto;
+    bottom: 4px;
+    max-height: 33%;
+    transform: none;
+  }
+  .floor-rail > div {
+    grid-auto-rows: 32px;
+  }
+}
+@media (max-width: 690px) {
+  .pin.floor-room {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+  .floor-room span {
+    display: none;
+  }
+}

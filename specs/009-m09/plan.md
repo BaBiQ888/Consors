@@ -83,3 +83,5 @@
 ## 跨层回归
 
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
+
+多层公司按[楼层投影](../021-m21/plan.md)显示当前层员工，主场景的滚轮和空地触屏手势可以切层。单层、固定楼层和布置模式保留滚轮缩放。会议、茶歇、宠物与总经理工位沿用一层场景。

@@ -13,6 +13,8 @@ import {
 import { useContext } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
 import { HeadActions } from './HeadActions'
+import { facilities, staffLevel } from '../../../shared/domain/office/expansion'
+import { FloorRail } from '../../modules/office/views/FloorRail'
 import { FloorGuide } from '../../modules/office/views/FloorGuide'
 import { type Staff, decor } from '../../../shared/domain/office/model'
 import { deskSignal } from '../../modules/office/application/studio'
@@ -27,6 +29,7 @@ export function OfficeStage({
   current,
   employee,
   employeePanel,
+  floors,
   employeeMinimized,
   enterProject,
   go,
@@ -42,7 +45,6 @@ export function OfficeStage({
   managerPanel,
   occupied,
   open,
-  operate,
   page,
   pins,
   projects,
@@ -66,6 +68,7 @@ export function OfficeStage({
   | 'current'
   | 'employee'
   | 'employeePanel'
+  | 'floors'
   | 'employeeMinimized'
   | 'enterProject'
   | 'go'
@@ -81,7 +84,6 @@ export function OfficeStage({
   | 'managerPanel'
   | 'occupied'
   | 'open'
-  | 'operate'
   | 'page'
   | 'pins'
   | 'projects'
@@ -97,6 +99,10 @@ export function OfficeStage({
   | 'zoom'
 >) {
   const daily = useContext(DailyView)
+  const level = floors.level
+  const floor = c.m21?.floors[level - 2]
+  const stacked = !isBuild && !!c.m21?.floors.length
+  const people = stacked ? c.staff.filter(s => staffLevel(c, s.id) === level) : c.staff
   function pin(e: Staff) {
     const s = status(e.id)
     return (
@@ -129,11 +135,11 @@ export function OfficeStage({
       <div ref={interaction.ghost} className="office-ghost" hidden />
       {!isBuild && (
         <FloorGuide
-          key={c.id}
+          key={c.id + level}
           room={cameraRoom}
           areas={c.layout?.areas ?? []}
           concise={daily}
-          inStudio={inStudio}
+          inStudio={inStudio && !floor}
           layout={c.layout}
           demoPhase={demoPhase}
           previewMeeting={() => world.current?.control('meeting-preview')}
@@ -142,8 +148,10 @@ export function OfficeStage({
           view={(key, id) => world.current?.view(key, id)}
           visit={(kind) => world.current?.visit(kind)}
           live={!!live}
-          floors={1 + (c.m21?.floors.length || 0)}
-          expand={() => operate(21)}
+          c={c}
+          floors={floors}
+          countHere={people.length}
+          expand={() => floors.manage()}
           meeting={() => (live ? enterProject(live.id) : go('meeting'))}
         />
       )}
@@ -151,16 +159,27 @@ export function OfficeStage({
         onDrop={interaction.drop}
         onDragOver={interaction.drop}
         className={inPlan ? 'world planning' : inStudio ? 'world showroom' : 'world'}
+        data-level={level}
+        data-stack={stacked || undefined}
         aria-label="三维办公室"
       >
         <canvas
           ref={canvas}
-          aria-label="拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作"
+          aria-label={stacked && !floors.locked
+            ? '滚轮或上下滑动切换楼层，按住 Ctrl 滚轮缩放，点击员工聊天'
+            : '拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作'}
         />
+        {stacked && (
+          <>
+            <canvas className="floor-preview above" aria-hidden="true" hidden={level > c.m21!.floors.length} />
+            <canvas className="floor-preview below" aria-hidden="true" hidden={level === 1} />
+            <FloorRail c={c} floors={floors} />
+          </>
+        )}
         <div ref={board} className="plan-host" />
         <div className="pins" ref={pins}>
           {tags &&
-            !isBuild &&
+            !floor && !isBuild &&
             c.layout?.areas.map((a) => (
               <button
                 key={a.id}
@@ -173,8 +192,15 @@ export function OfficeStage({
                 {a.name}
               </button>
             ))}
-          {tags && !isBuild && c.staff.map(pin)}
-          {tags && !isBuild && (
+          {tags && !isBuild && people.map(pin)}
+          {tags && floor?.rooms.map((r, i) => (
+            <button type="button" key={i} className="pin area-pin floor-room" data-pin={'room' + i}
+              aria-label={'管理房间 ' + 'ABCD'[i] + ' · ' + facilities[r.kind].title}
+              onClick={() => floors.manage(i)}>
+              {'ABCD'[i]}<span>{facilities[r.kind].title}</span>
+            </button>
+          ))}
+          {tags && !isBuild && !floor && (
             <button
               type="button"
               className="pin manager-pin"
@@ -194,7 +220,7 @@ export function OfficeStage({
             <span className="scene-line" data-pin="smalltalk" hidden />
           )}
           {!isBuild &&
-            c.staff.map((e) => {
+            people.map((e) => {
               const cue = deskSignal(c, e.id)
               if (!cue) return null
               const name = e.name + ' · ' + cue.label
@@ -210,7 +236,7 @@ export function OfficeStage({
                 />
               )
             })}
-          {tags && !isBuild && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (
+          {tags && !isBuild && !floor && (projects.length > 0 || c.tasks.some((t) => t.work?.body)) && (
             <button
               className="pin archive-pin"
               aria-label="打开档案柜"
@@ -222,7 +248,7 @@ export function OfficeStage({
               档案柜
             </button>
           )}
-          {tags && live && !isBuild && (
+          {tags && live && !isBuild && !floor && (
             <button
               key={live.id}
               data-pin="meeting"
@@ -233,7 +259,7 @@ export function OfficeStage({
               <MessagesSquare size={14} />4 人 · {live.stage === 'decision' ? '待拍板' : '选题会'}
             </button>
           )}
-          {[0, 1].map((i) => (
+          {!floor && [0, 1].map((i) => (
             <span hidden key={'pet' + i} className="pet-heart" data-pin={'pet' + i}>
               <Heart size={21} fill="#f17b5c" stroke="white" />
             </span>
@@ -263,6 +289,7 @@ export function OfficeStage({
         <HeadActions
           key={JSON.stringify([
             c.id,
+            level,
             page,
             employee,
             hidden,

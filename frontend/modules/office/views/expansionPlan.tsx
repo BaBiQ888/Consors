@@ -5,6 +5,7 @@ import { hues } from '../../../../shared/domain/office/model'
 import { footprint, tones } from '../../../../shared/domain/office/layout'
 import {
   facilities,
+  staffLevel,
   themes,
   type Facility,
   type Floor,
@@ -184,7 +185,7 @@ function ground(c: Company, theme: Theme) {
   const { floor, wall, trim, accent } = themes[theme]
   const { depth, width, left, top, right } = bounds(c.layout)
   const scale = 21 / (depth + width)
-  const staff = new Map(c.staff.map((s) => [s.seat, s]))
+  const staff = new Map(c.staff.filter(s => staffLevel(c, s.id) === 1).map((s) => [s.seat, s]))
   const furniture = c.items.slice().sort((a, b) => a.x + a.z - (b.x + b.z))
   const tiles: ReactNode[] = []
   for (let z = 0; z < depth; z++)
