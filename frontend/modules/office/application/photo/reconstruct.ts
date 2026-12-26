@@ -1,3 +1,4 @@
+import { profiles } from './profiles'
 import type { FaceScan } from './detect'
 import type { PortraitFit } from './fit'
 import {
@@ -246,5 +247,18 @@ export function reconstruct(scan: FaceScan, fit: PortraitFit): Surface {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')
-  return { id, points, pixels, targets, fit, locks: hairProfile(scan, fit, width, height) }
+  const edges = profiles((i) => {
+    const v = (y(i) - top) / height
+    const { r, c } = section(v)
+    return [clamp(0.5 + (x(i) - c) / (2 * r)), clamp(v)]
+  })
+  return {
+    id,
+    profiles: edges,
+    points,
+    pixels,
+    targets,
+    fit,
+    locks: hairProfile(scan, fit, width, height),
+  }
 }

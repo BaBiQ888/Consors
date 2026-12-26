@@ -11,6 +11,7 @@ export type Surface = {
   fit: PortraitFit
   targets: Target[]
   // Rest pose in head-local units. No source photograph, metadata or detector output.
+  profiles?: Float32Array
   points: Float32Array
   pixels: Uint8Array
   locks: { part: number; volume: number; wave: number; lift: number; glint: number }

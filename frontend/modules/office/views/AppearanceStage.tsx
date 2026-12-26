@@ -1,3 +1,4 @@
+import type { ActingState } from './ActingPanel'
 import type { Surface } from '../application/photo/surface'
 import type { PhotoState } from './usePhotoFit'
 import type { FaceControlsState } from './FaceControls'
@@ -27,7 +28,9 @@ export function AppearanceStage({
   fine,
   photo,
   surface,
+  acting,
 }: {
+  acting: ActingState
   surface?: Surface
   look: number
   value: Appearance
@@ -44,16 +47,32 @@ export function AppearanceStage({
   const [angle, rotate] = useState(startAngle)
   const [zoom, scale] = useState(1)
   const [flat, fallback] = useState(false)
-  const detail = fine.active || !!photo
+  const detail = fine.active || !!photo || acting.active
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ origin: Touch; move: (dx: number, dy: number) => void } | null>(null)
-  const state = { surface, look, value, action, paused: paused || dragging, angle, zoom, detail }
+  const state = {
+    direction: acting.direction,
+    surface,
+    look,
+    value,
+    action,
+    paused: paused || dragging,
+    angle,
+    zoom,
+    detail,
+  }
   const focusZoom = 2.38
   function reset() {
     scale(detail ? focusZoom : 1)
     rotate(detail ? 0 : startAngle)
   }
   useEffect(reset, [detail])
+  useEffect(() => {
+    if (acting.active && acting.request) pause(false)
+  }, [acting.request])
+  useEffect(() => {
+    acting.pause(paused || dragging)
+  }, [paused, dragging, acting.playing])
   useEffect(() => {
     if (photo) {
       rotate(photo.camera.angle)
@@ -109,7 +128,18 @@ export function AppearanceStage({
   }, [])
   useEffect(() => {
     renderer.current?.update(state)
-  }, [value, action, paused, angle, zoom, detail, dragging])
+  }, [
+    value,
+    action,
+    paused,
+    angle,
+    zoom,
+    detail,
+    dragging,
+    acting.request,
+    acting.active,
+    acting.playing,
+  ])
   return (
     <div className={detail ? 'fitting-stage sculpt-stage' : 'fitting-stage'}>
       <canvas

@@ -146,7 +146,7 @@ if (desktop) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eef1e9">
 <meta name="consors-version" content="${version}">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; media-src blob:; worker-src blob:">
 <style>${css}</style></head><body><div id="root"></div><script>${code}</script>
 <!-- ${licenses.join('\n').replaceAll('--', '—')} --></body></html>`,
 )

@@ -1,5 +1,7 @@
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import * as T from 'three'
+import { naturalBody, naturalHeadScale } from './anatomy'
+import { Performance, rehearsal, type Direction } from './performance'
 import { portrait } from './portrait'
 import type { Surface } from '../photo/surface'
 import { readSurface } from '../photo/surfaceStore'
@@ -32,6 +34,8 @@ export class EmployeeFigure {
   private readonly costume?: ReturnType<Studio['costume']>
   private readonly build: number
   private readonly height: number
+  private natural?: ReturnType<typeof naturalBody>
+  private performance: Performance
   private realistic?: ReturnType<typeof portrait>
   private extra?: T.Mesh
   private disposed = false
@@ -46,7 +50,9 @@ export class EmployeeFigure {
     previous?: EmployeeFigure,
     draft?: Surface,
     ready?: () => void,
+    seed = look,
   ) {
+    this.performance = previous?.performance ?? new Performance(seed)
     const model = [2, 1, 4, 5, 0, 3][look % 6] ?? 4
     if (previous) {
       this.phase = previous.phase
@@ -104,6 +110,12 @@ export class EmployeeFigure {
       this.root.add(upper, lower, hand, thumb, thigh, shin, shoe, sole)
       return { side, upper, lower, hand, thumb, thigh, shin, shoe, sole }
     })
+    if (a && this.costume && (a.bodyStyle ?? (a.portrait ? 'natural' : 'classic')) === 'natural') {
+      this.natural = naturalBody(a, this.root, this.torso, this.head, this.costume, this.limbs)
+    }
+  }
+  get faceScale() {
+    return this.natural ? naturalHeadScale : 1
   }
 
   get faceAnchor() {
@@ -116,6 +128,7 @@ export class EmployeeFigure {
   }
   dispose() {
     this.disposed = true
+    this.natural?.dispose()
     this.realistic?.dispose()
     this.extra?.geometry.dispose()
     this.root.removeFromParent()
@@ -147,6 +160,7 @@ export class EmployeeFigure {
     visit?: Visit,
     meetingSeat?: number,
     participants = 4,
+    direction?: Direction,
   ) {
     this.bend = still
       ? Number(sit)
@@ -179,10 +193,38 @@ export class EmployeeFigure {
       0.034 * Math.sin(t * 1.89),
     )
     const discussing = !still && meetingSeat !== undefined && !gait
-    const speaking = discussing && Math.floor(time / 2) % participants === meetingSeat
+    const cues = direction ?? {
+      mouth: discussing ? rehearsal(time, meetingSeat, participants) : undefined,
+    }
+    const act = this.performance.step(time, dt, still, working, discussing, cues)
+    const speaking = discussing && act.talk > 0.25
+    if (this.realistic) this.realistic.animate(act, t, stride)
+    else if (this.head.morphTargetInfluences) {
+      const m = this.head.morphTargetInfluences
+      m[0] = act.blink
+      m[1] = act.brow
+      m[2] = act.smile
+      m[3] = act.open
+      m[4] = act.round - 0.35 * act.wide
+    }
     if (discussing) {
       this.head.rotation.x += 0.08 * Math.sin(t * (speaking ? 5 : 2.2)) - 0.08
       this.head.rotation.y += 0.18 * Math.sin(t * 1.7)
+    }
+    if (this.natural) {
+      this.natural.pose({
+        t,
+        stride,
+        phase: this.phase,
+        gait,
+        breath: breathing,
+        posture: f,
+        typing: this.typing,
+        speaking: discussing ? act.talk : 0,
+        gesture: visit === 'brief' || visit === 'chat' || visit === 'coffee',
+        meeting: discussing,
+      })
+      return
     }
     for (const l of this.limbs) {
       const s = l.side

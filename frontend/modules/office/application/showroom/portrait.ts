@@ -10,6 +10,7 @@ import {
   textureWidth,
   type Surface,
 } from '../photo/surface'
+import { expressionRig } from './expressions'
 import { shapeOf } from '../faceShape'
 import { strands } from './strands'
 import { neutral } from '../../../../../shared/domain/office/contour'
@@ -281,7 +282,9 @@ export function portrait(head: T.Mesh, a: Appearance, surface: Surface) {
     }
   }
   sculpt(a.sculpt, a.contour)
+  const animate = expressionRig(mesh, surface, hair)
   return {
+    animate,
     sculpt,
     dispose() {
       texture.dispose()

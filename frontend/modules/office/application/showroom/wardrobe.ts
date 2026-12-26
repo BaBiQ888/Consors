@@ -1,3 +1,4 @@
+import { stylizedRig } from './expressions'
 import { complexion } from './contour'
 import { detailedEyes, laughingMouth, detailedNose } from './details'
 import { smoothFace } from './smoothFace'
@@ -355,6 +356,10 @@ export function tailor(
   }
   const sculpt = bindSculpt(head.geometry, regions, a.face, a.contour)
   sculpt(a.sculpt)
+  if (!a.portrait) {
+    stylizedRig(head.geometry, regions)
+    head.updateMorphTargets()
+  }
   use('neck', a.skin)
   const seam = mix(a.topColor, '#372932', 0.28)
   if (a.top === 'hoodie') {

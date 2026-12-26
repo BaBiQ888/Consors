@@ -5,6 +5,7 @@ import type { Company, Item, Point } from '../../../../../shared/domain/office/m
 import { seatPoint, yaw, route } from '../../../../../shared/domain/office/layout'
 import { finished, startVisit, walk, type Trip } from '../life'
 import { person } from '../art'
+import { MeetingSpeech } from './meetingSpeech'
 import { EmployeeFigure } from './actor'
 import type { Studio } from './geometry'
 import { entrance, spots } from '../../../../../shared/domain/office/floor'
@@ -46,6 +47,7 @@ export class StudioMotion {
   private demonstration?: { ids: string[]; remaining: number }
   private demo?: Rehearsal
   private phase = ''
+  private readonly speech = new MeetingSpeech()
   private turn = 0
   private layoutKey = ''
   constructor(
@@ -65,6 +67,7 @@ export class StudioMotion {
     const key = JSON.stringify([c.id, build, c.layout, c.items])
     const edited = key !== this.layoutKey
     this.layoutKey = key
+    this.speech.sync(c, edited || build)
     // Render a new agenda or contributions, never replay saved minutes on
     // opening a company. Participation alone does not reserve a worker.
     const turns = new Map<string, number>()
@@ -104,7 +107,17 @@ export class StudioMotion {
       const appearance = JSON.stringify(e.appearance)
       if (!a || a.appearance !== appearance) {
         const model = this.studio
-          ? { figure: new EmployeeFigure(this.studio, e.look, e.appearance, a?.figure) }
+          ? {
+              figure: new EmployeeFigure(
+                this.studio,
+                e.look,
+                e.appearance,
+                a?.figure,
+                undefined,
+                undefined,
+                this.actors.size + e.look,
+              ),
+            }
           : { simple: person(e.look, e.appearance) }
         const root = model.figure?.root ?? model.simple!.root
         if (a) {
@@ -278,6 +291,21 @@ export class StudioMotion {
     const attendees = room
       ? roles.map((k) => room.members[k].id)
       : (participants ?? this.demonstration?.ids ?? [])
+    const turnSpeech = this.speech.step(
+      dt,
+      room ? 'project/' + room.id : agenda ? 'agenda/' + agenda.id : undefined,
+      attendees,
+      (id) => {
+        const actor = this.actors.get(id)
+        return (
+          !!actor &&
+          !actor.path.length &&
+          actor.meetingSeat >= 0 &&
+          (!meetingChair(actor.meetingSeat, c.layout).seated || !!actor.figure?.seated)
+        )
+      },
+      still || build,
+    )
     let arrived = false,
       departed = false
     for (const [id, a] of this.actors) {
@@ -359,6 +387,7 @@ export class StudioMotion {
         direction,
         attending && !a.path.length ? seat : undefined,
         attendees.length,
+        showing ? undefined : { mouth: turnSpeech?.by === id ? turnSpeech.mouth : undefined },
       )
       a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy, direction)
       if (demo) {

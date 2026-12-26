@@ -16,6 +16,7 @@ import {
   Undo2,
   X,
   PersonStanding,
+  Drama,
   Pipette,
 } from 'lucide-react'
 import {
@@ -25,6 +26,7 @@ import {
   type Appearance,
   type pigments,
 } from '../../../../shared/domain/office/appearance'
+import { ActingPanel, useActing } from './ActingPanel'
 import { AppearanceStage } from './AppearanceStage'
 import { FaceControls, useFaceControls } from './FaceControls'
 import { PhotoPanel } from './PhotoPanel'
@@ -40,6 +42,7 @@ const tabs = [
   ['配饰', Glasses],
   ['穿搭', Shirt],
   ['体型', PersonStanding],
+  ['表情', Drama],
 ] as const
 type Selection = keyof typeof variants
 type Color = (typeof pigments)[number]
@@ -189,6 +192,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
     }
   }
   const fine = useFaceControls(value, initial, change)
+  const acting = useActing(tab === 6 && !fine.active && !photo.active)
   const shown = !photo.compare && photo.draft ? photo.draft : fine.shown
   function change(patch: Partial<Appearance>, key = '') {
     fine.showOriginal(false)
@@ -197,6 +201,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
       const { history, index } = current
       const currentValue = history[index]
       const next = { ...currentValue, ...patch }
+      if (!next.bodyStyle) delete next.bodyStyle
       if (!next.portrait) delete next.portrait
       if (!next.contour) delete next.contour
       if (!next.sculpt) delete next.sculpt
@@ -398,6 +403,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
       </div>
       <div className="fitting-body">
         <AppearanceStage
+          acting={acting}
           value={shown}
           surface={resource(shown)}
           look={look}
@@ -419,6 +425,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
               ))}
             </div>
             <div className="fitting-scroll" key={tab}>
+              {tab === 6 && <ActingPanel state={acting} />}
               {(tab === 0 || tab === 1) && enter}
               {tab === 0 && value.portrait && (
                 <div className="photo-local">
@@ -473,6 +480,27 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
               )}
               {tab === 5 && (
                 <>
+                  <section>
+                    <h3>身体比例</h3>
+                    <div
+                      className="fitting-options"
+                      role="group"
+                      aria-label="身体比例"
+                      style={{ gridTemplateColumns: '1fr 1fr' }}
+                    >
+                      {(['natural', 'classic'] as const).map((style) => (
+                        <button
+                          key={style}
+                          aria-pressed={
+                            (value.bodyStyle ?? (value.portrait ? 'natural' : 'classic')) === style
+                          }
+                          onClick={() => change({ bodyStyle: style })}
+                        >
+                          {style === 'natural' ? '自然比例' : '原有比例'}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                   {slider('height', '身高')}
                   {slider('build', '胖瘦')}
                   {slider('head', '头部大小')}
@@ -511,6 +539,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
               onClick={() =>
                 change({
                   ...initial,
+                  bodyStyle: initial.bodyStyle,
                   portrait: initial.portrait,
                   sculpt: initial.sculpt,
                   contour: initial.contour,

@@ -1,3 +1,4 @@
+import { rehearsal, type Direction } from './performance'
 import type { Surface } from '../photo/surface'
 import { faceHandle } from './facePicking'
 import * as T from 'three'
@@ -11,6 +12,7 @@ export type PreviewState = {
   look: number
   value: Appearance
   surface?: Surface
+  direction?: () => Direction | undefined
   action: Action
   paused: boolean
   detail: boolean
@@ -120,6 +122,7 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
     const meeting = state.action === '开会',
       working = state.action === '打字'
     const walk = state.action === '走路' && figure.standing
+    const direction = state.direction?.()
     figure.pose(
       step,
       time,
@@ -130,6 +133,9 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
       undefined,
       meeting ? 0 : undefined,
       2,
+      direction && !direction.mouth && meeting
+        ? { ...direction, mouth: rehearsal(time, 0, 2) }
+        : direction,
     )
     chair.visible = seated() || !figure.standing
     desk.visible = meeting || working
@@ -138,17 +144,19 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
     const f = figure.posture
     plinth.scale.set(desk.visible ? 1.53 : 1, 1, desk.visible ? 1.53 : 1)
     stage.rotation.y = state.angle
-    const close = state.detail && state.zoom > 1.45
+    const close = state.zoom > 1.45 && (state.detail || figure.faceScale < 1)
     const span = close
-      ? (Math.max(4.06, (((4.13 * h) / w) * state.value.width) / 100) * state.value.head) /
-        100 /
+      ? ((Math.max(4.06, (((4.13 * h) / w) * state.value.width) / 100) * state.value.head) /
+          100 /
+          state.zoom) *
+        figure.faceScale
+      : Math.max(figure.faceScale < 1 ? 3.47 : 4.06, ((desk.visible ? 3.8 : 2.46) * h) / w) /
         state.zoom
-      : Math.max(4.06, ((desk.visible ? 3.8 : 2.46) * h) / w) / state.zoom
     const center =
       1.384 - f * 0.113 + Math.min(1, Math.max(0, (state.zoom - 1) / 1.1)) * (0.837 - 0.142 * f)
     if (close) {
       figure.faceAnchor.getWorldPosition(focus)
-      focus.y += 0.065
+      focus.y += 0.065 * figure.faceScale
     } else focus.set(0, center, 0)
     camera.position.copy(focus)
     camera.position.y += close ? 0.16 : 1.48

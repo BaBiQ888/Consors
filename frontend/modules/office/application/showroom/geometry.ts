@@ -1,3 +1,5 @@
+import { stylizedRig } from './expressions'
+import type { FaceRange } from './sculpt'
 import { patterns, tailor } from './wardrobe'
 import type { Appearance } from '../../../../../shared/domain/office/appearance'
 import { fittings } from '../../../../../shared/domain/office/fittings'
@@ -142,7 +144,27 @@ export function loadStudio(only?: ReadonlySet<string>) {
   groups.meeting = groups.meeting.filter((v) => !front(v))
   if (!only) Object.assign(groups, pantry(shapes, groups.pantry))
   for (const [key, batch] of Object.entries(groups)) {
-    if (!only || only.has(key)) models.set(key, merge(shapes, batch))
+    if (only && !only.has(key)) continue
+    const geo = merge(shapes, batch)
+    if (/^head[0-5]$/.test(key)) {
+      const regions: FaceRange[] = []
+      let start = 0
+      for (const [shape, [r, g, b]] of batch) {
+        const color = (r << 16) + (g << 8) + b
+        const end = start + shapes[shape][0].length / 6
+        const feature = [0x2b1a1a, 0xfffdf5, 0xfff1d6, 0x22161a].includes(color)
+          ? 'eye'
+          : [0x943e32, 0x923b32, 0xf98872].includes(color)
+            ? 'mouth'
+            : shape === groups.head2[0][0] || shape === groups.head2[2][0]
+              ? 'brow'
+              : undefined
+        if (feature) regions.push({ feature, start, end })
+        start = end
+      }
+      stylizedRig(geo, regions)
+    }
+    models.set(key, geo)
   }
   const surfaces = new T.MeshStandardMaterial({
     vertexColors: true,

@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from 'react'
+import { AudioLines, Eye, FileAudio, Play, Square, Volume2 } from 'lucide-react'
+import {
+  demoLine,
+  expressions,
+  type Direction,
+  type Expression,
+} from '../application/showroom/performance'
+import { recording, recite, type Playback } from '../application/showroom/voice'
+
+export function useActing(active: boolean) {
+  const [expression, choose] = useState<Expression>('自然')
+  const [blink, wink] = useState(0)
+  const [text, edit] = useState(demoLine)
+  const [error, warn] = useState('')
+  const [voice, setVoice] = useState<SpeechSynthesisVoice>()
+  const [playing, describe] = useState('')
+  const [request, run] = useState(0)
+  const current = useRef<Playback>(undefined)
+  const id = useRef(0)
+  const source = useRef<File>(undefined)
+  function stop() {
+    id.current++
+    current.current?.dispose()
+    current.current = undefined
+    describe('')
+  }
+  useEffect(() => {
+    if (!active) return
+    const synth = window.speechSynthesis
+    const scan = () =>
+      setVoice(synth?.getVoices?.().find((v) => v.localService && /^zh[-_](CN|Hans)/i.test(v.lang)))
+    scan()
+    synth?.addEventListener('voiceschanged', scan)
+    return () => {
+      synth?.removeEventListener('voiceschanged', scan)
+      stop()
+      source.current = undefined
+      choose('自然')
+      warn('')
+      edit(demoLine)
+    }
+  }, [active])
+  function play(mode: '无声预演' | '本机朗读' | '语音文件', file?: File) {
+    stop()
+    warn('')
+    const key = id.current
+    const finish = (message = '') => {
+      if (id.current !== key) return
+      stop()
+      warn(message)
+    }
+    try {
+      if (mode === '语音文件') {
+        if (file) source.current = file
+        if (!source.current) return
+        current.current = recording(source.current, finish)
+      } else current.current = recite(text.trim(), mode === '本机朗读' ? voice : undefined, finish)
+      describe(mode)
+      run((n) => n + 1)
+    } catch (e) {
+      finish(
+        e instanceof Error && !(e instanceof DOMException) ? e.message : '此浏览器无法播放语音。',
+      )
+    }
+  }
+  const direction = (): Direction | undefined =>
+    active ? { expression, blink, mouth: current.current?.sample() } : undefined
+  return {
+    active,
+    expression,
+    choose: (m: Expression) => {
+      choose(m)
+      run((n) => n + 1)
+    },
+    text,
+    edit,
+    blink: () => {
+      wink((n) => n + 1)
+      run((n) => n + 1)
+    },
+    request,
+    error,
+    playing,
+    play,
+    voice,
+    stop,
+    direction,
+    hasClip: !!source.current,
+    pause: (p: boolean) => current.current?.pause(p),
+  }
+}
+
+export type ActingState = ReturnType<typeof useActing>
+export function ActingPanel({ state: s }: { state: ActingState }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className="acting-panel">
+      <section>
+        <h3>
+          表情预览{' '}
+          <button onClick={s.blink}>
+            <Eye />
+            眨眼
+          </button>
+        </h3>
+        <div className="fitting-options" role="group" aria-label="预览表情">
+          {expressions.map((m) => (
+            <button key={m} aria-pressed={m === s.expression} onClick={() => s.choose(m)}>
+              {m}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h3>
+          说话口型 <span role="status">{s.playing}</span>
+        </h3>
+        <textarea
+          aria-label="预演台词"
+          maxLength={120}
+          rows={2}
+          value={s.text}
+          onChange={(e) => {
+            s.stop()
+            s.edit(e.target.value)
+          }}
+        />
+        <div className="acting-buttons">
+          <button disabled={!s.text.trim()} onClick={() => s.play('无声预演')}>
+            <Play />
+            无声预演
+          </button>
+          {s.voice && (
+            <button disabled={!s.text.trim()} onClick={() => s.play('本机朗读')}>
+              <Volume2 />
+              本机朗读
+            </button>
+          )}
+          {s.playing && (
+            <button onClick={s.stop}>
+              <Square />
+              停止
+            </button>
+          )}
+        </div>
+        <p>台词按文字节奏预演。办公室会跟随发言人自动调整表情。</p>
+      </section>
+      <section>
+        <h3>跟随语音</h3>
+        <div className="acting-buttons">
+          <button onClick={() => input.current?.click()}>
+            <FileAudio />
+            {s.hasClip ? '更换语音' : '选择语音文件'}
+          </button>
+          {s.hasClip && (
+            <button onClick={() => s.play('语音文件')}>
+              <AudioLines />
+              重播语音
+            </button>
+          )}
+        </div>
+        <input
+          type="file"
+          ref={input}
+          hidden
+          accept="audio/*"
+          aria-label="选择本地语音"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) s.play('语音文件', file)
+            e.target.value = ''
+          }}
+        />
+        <p>播放时按音量和频谱实时调整口型。支持 MP3、WAV 等格式，最大 16 MB。仅在本机播放。</p>
+      </section>
+      {s.error && <div role="alert">{s.error}</div>}
+      <small>表情、台词和语音仅供预览，不随形象保存。</small>
+    </div>
+  )
+}

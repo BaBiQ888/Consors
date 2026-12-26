@@ -50,7 +50,13 @@
 
 [正脸重建](../../frontend/modules/office/application/photo/reconstruct.ts)在既有 Worker 内按 468 点网格的脸缘逐行采样，生成 384 × 448 的 sRGB 纹理，边界渐变到肤色。局部加权平面拟合深度，结合曲面先验补齐稀疏区域，得到 73 × 89 的静止顶点。发缝、侧边宽度、起伏和高光采样驱动[头发曲面](../../frontend/modules/office/application/showroom/strands.ts)。不保存原始坐标或照片。侧面用于融合七个轮廓量，不拼贴侧面像素。
 
-[写实头部](../../frontend/modules/office/application/showroom/portrait.ts)共用员工头部变换和原配饰，局部形变以照片初始参数为基准，每次从静止曲面重算，纹理随网格运动。拾取按五官锚点投影。侧后脑和耳朵由几何补齐，长发随头旋转，无独立动力学。[角色](../../frontend/modules/office/application/showroom/actor.ts)忽略卸载后到达的异步读取，离场释放专有几何、纹理和材质，不释放共享衣饰材质。降级、设备边界和复测见[写实验收](../../docs/acceptance/office-portrait.md)。
+[写实头部](../../frontend/modules/office/application/showroom/portrait.ts)共用员工头部变换和原配饰，局部形变以照片初始参数为基准，每次从静止曲面重算，纹理随网格运动。拾取按五官锚点投影。侧后脑和耳朵由几何补齐，长发随头旋转并叠加发尾摆动。[角色](../../frontend/modules/office/application/showroom/actor.ts)忽略卸载后到达的异步读取，离场释放专有几何、纹理和材质，不释放共享衣饰材质。降级、设备边界和复测见[写实验收](../../docs/acceptance/office-portrait.md)。
+
+### 体型与表情 · A22、A23
+
+[自然比例](../../frontend/modules/office/application/showroom/anatomy.ts)与原比例沿用同一工位、座椅、路线和动作时钟。按姿态求解肘膝关节，衣身和袖口独立造型。写实长发用分层曲面和渐细发束，发根保持在头部，发梢按姿态摆动。无布料或发丝碰撞求解。
+
+[面部动作](../../frontend/modules/office/application/showroom/performance.ts)按员工分别维护眨眼相位和表情权重。共享几何使用每个实例自己的形变权重。写实头部用[眼唇轮廓](../../frontend/modules/office/application/photo/profiles.ts)定位纹理上的上下眼睑与嘴唇，局部着色配合眉、颊和下颌形变。旧资源从锚点估算。语音文件从播放链读取短时能量和频谱。朗读用本地语音事件校正文本时钟，静音预演只读台词。退出面板释放音频节点、对象地址和计时器。详见[验证记录](../../docs/acceptance/office-performance.md)。
 
 ## 异常与验证
 
