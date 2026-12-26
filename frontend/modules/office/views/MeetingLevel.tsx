@@ -9,12 +9,17 @@ import {
 import type { ModuleProps } from '../../platform/application/workspace'
 import type { RoomSession } from '../application/roomDiscussion'
 import type { office } from '../application/office'
+import { FloorRail } from './FloorRail'
+import type { FloorNavigation } from './floorNavigation'
 import Avatar from './Avatar'
 import { RoomChat } from './RoomChat'
 import { RoomProject } from './RoomProject'
 
 type Props = Pick<ModuleProps, 'c' | 'mutate'> & {
   roomSession: RoomSession
+  floors: FloorNavigation
+  carried: string
+  carriedOver: string
   world: RefObject<ReturnType<typeof office> | null>
   showProjectBudget: (id: string) => void
   switchLevel: (meetings: boolean) => void
@@ -82,15 +87,17 @@ function roomAt(x: number, y: number) {
 }
 
 export function MeetingLevel({
-  c, mutate, roomSession, openFile, showProjectBudget, world, switchLevel, blocked,
+  c, mutate, roomSession, openFile, showProjectBudget, world, switchLevel, blocked, floors, carried, carriedOver,
 }: Props) {
   const rooms = projectRooms(c)
   const [selected, select] = useState('')
   const [tab, show] = useState<Tab>('群聊')
   const [design, preview] = useState<RoomDesign>()
   const [creating, create] = useState(false)
-  const [employee, choose] = useState('')
-  const [hover, highlight] = useState('')
+  const [localEmployee, choose] = useState('')
+  const [localHover, highlight] = useState('')
+  const employee = carried || localEmployee
+  const hover = carried ? carriedOver : localHover
   const [drafts, edit] = useState(new Map<string, string>())
   const ghost = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; pointer: number; x: number; y: number; moved: boolean; from?: string } | null>(null)
@@ -99,7 +106,7 @@ export function MeetingLevel({
     color: design.color, board: design.board, plants: design.plants } : room
   const visible = creating && shown ? [...rooms, shown] : rooms.map(r => shown && r.id === shown.id ? shown : r)
   const index = shown ? visible.findIndex(r => r.id === shown.id) : -1
-  const floor = useMeetingFloor(world, c, visible, index, blocked)
+  const floor = useMeetingFloor(world, c, visible, index, blocked || !!carried, floors, !!employee)
   const { view, plan } = floor
   const staff = c.staff.filter(s => !c.m17?.suspended.includes(s.id))
   const picked = staff.find(s => s.id === employee)
@@ -118,7 +125,7 @@ export function MeetingLevel({
     show('群聊')
   }
   function enter(id: string) {
-    if (blocked || creating) return
+    if (blocked || creating || carried) return
     const target = rooms.find(r => r.id === id)
     if (employee) {
       if (target && !target.members.includes(employee) && target.members.length < roomCapacity) add(id, employee)
@@ -149,7 +156,7 @@ export function MeetingLevel({
     }
   })
   function start(e: DragEvent<HTMLButtonElement>, id: string, from?: string) {
-    if (blocked || e.button !== 0 || e.isPrimary === false || drag.current) return
+    if (blocked || carried || e.button !== 0 || e.isPrimary === false || drag.current) return
     drag.current = { id, from, pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
@@ -179,6 +186,7 @@ export function MeetingLevel({
   const styleAt = (p: { x: number; y: number }) => ({ left: p.x, top: p.y })
   function home() { open(''); floor.home() }
   return <section className="meeting-level" aria-label="会议室层" data-inviting={!!employee || undefined}>
+    {!room && <FloorRail c={c} floors={floors} />}
     <div className="meeting-tools">
       <div className="glass">
         <button onClick={() => switchLevel(false)}><House size={16} />大厅</button>

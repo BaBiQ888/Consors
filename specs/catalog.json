@@ -391,10 +391,12 @@
         "backend/src/modules/speech/delivery.ts",
         "frontend/modules/office/application/showroom/prosody.ts",
         "backend/src/modules/speech/recognition.ts",
+        "frontend/modules/office/application/floorStack.ts",
         "frontend/modules/office/application/seats.ts",
         "frontend/modules/office/application/seatPicker.ts",
         "frontend/modules/office/application/projectRoomScene.ts",
-        "frontend/modules/office/application/meetingPlan.ts"
+        "frontend/modules/office/application/meetingPlan.ts",
+        "frontend/modules/office/application/floorPreviews.ts"
       ],
       "tests": [
         "tests/office-interior.test.mjs",
@@ -764,6 +766,7 @@
         "frontend/modules/office/views/FloorGuide.tsx",
         "frontend/modules/office/views/FloorRail.tsx",
         "frontend/app/views/OfficeStage.tsx",
+        "frontend/modules/office/application/floorStack.ts",
         "frontend/modules/office/application/floorScene.ts",
         "frontend/modules/office/application/seats.ts",
         "frontend/modules/office/application/floorPreviews.ts",
@@ -4865,7 +4868,7 @@
       "proof": "[m21.test.mjs](../../tests/m21.test.mjs) 实际生成两套三维场景，潮汐主题改变墙地顶点颜色。来访登记、结束及培训可追溯，停用后席位释放。",
       "gap": "真机 WebGL 显示",
       "scenario": "公司扩张",
-      "condition": "玻璃会议室同层展示，可增删、命名、布置和拖人组队，群聊与项目小窗跟随各自的房间，一层主题改变三维场景，楼上来访使用原有座椅，来访和培训可追溯，离岗即时释放座位"
+      "condition": "大厅和会议室层可滑动切换，员工能长按跨层进组。玻璃会议室同层展示，可增删、命名、布置和拖人组队，群聊与项目小窗跟随各自的房间，一层主题改变三维场景，楼上来访使用原有座椅，来访和培训可追溯，离岗即时释放座位"
     },
     "A41": {
       "file": "M12-M23.md",

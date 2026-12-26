@@ -180,7 +180,7 @@ function populate(root: T.Group, room: ProjectRoom, c: Company, detail: boolean,
 
 // The floor borrows the office renderer while its regular animation is paused.
 // Moving the camera doesn't rebuild furniture or duplicate employee resources.
-export function meetingScene(studio?: Studio) {
+export function meetingScene(studio?: Studio, preview = false) {
   const scene = new T.Scene()
   const light = new T.DirectionalLight(0xfff3e2, 2.15)
   light.position.set(-5, 12, 6)
@@ -223,7 +223,7 @@ export function meetingScene(studio?: Studio) {
       return { i, distance }
     }).sort((a, b) => a.distance - b.distance).slice(0, 8)
     for (const [i, room] of rooms.entries()) {
-      const detail = rooms.length <= 8 || (view.px >= 20 && nearest.some(n => n.i === i))
+      const detail = !preview && (rooms.length <= 8 || (view.px >= 20 && nearest.some(n => n.i === i)))
       const key = JSON.stringify([detail, room.layout, room.color, room.plants, room.board, room.members.map(id => {
         const p = c.staff.find(s => s.id === id)
         return [id, p?.look, p?.appearance]

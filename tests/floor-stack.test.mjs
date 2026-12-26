@@ -43,18 +43,19 @@ test('M21 滚轮按一段手势切一层，固定后改为缩放，触屏与键�
   const { save, c } = sample()
   const { w, d, click } = await run(t, save)
   const canvas = d.querySelector('.world canvas')
-  const level = () => Number(canvas.parentElement.dataset.level)
+  const stage = () => d.querySelector('.meeting-space') ?? canvas
+  const level = () => stage() === canvas ? Number(canvas.parentElement.dataset.level) : 'meeting'
   async function wheel(deltaY, timeStamp, ctrlKey = false) {
     const event = new w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, ctrlKey })
     Object.defineProperty(event, 'timeStamp', { value: timeStamp })
-    canvas.dispatchEvent(event)
+    stage().dispatchEvent(event)
     await wait()
   }
   async function swipe(y, last, end = 'pointerup') {
     for (const [type, clientY] of [['pointerdown', y], ['pointermove', last], [end, last]]) {
       const event = new w.MouseEvent(type, { clientX: 4, clientY, bubbles: true })
       Object.defineProperty(event, 'pointerType', { value: 'touch' })
-      canvas.dispatchEvent(event)
+      stage().dispatchEvent(event)
     }
     await wait()
   }
@@ -65,7 +66,12 @@ test('M21 滚轮按一段手势切一层，固定后改为缩放，触屏与键�
   await wheel(-20, 10)
   assert.equal(level(), 1)
   await wheel(-35, 50)
+  assert.equal(level(), 'meeting')
+  assert.equal(d.querySelectorAll('.floor-preview:not([hidden])').length, 2)
+  assert.equal(d.querySelector('.floor-rail [data-meeting]').getAttribute('aria-pressed'), 'true')
   await wheel(-150, 85)
+  assert.equal(level(), 'meeting')
+  await wheel(-90, 330)
   assert.equal(level(), 2)
   await click('固定当前楼层')
   await wheel(-110, 400)
@@ -86,6 +92,8 @@ test('M21 滚轮按一段手势切一层，固定后改为缩放，触屏与键�
   await swipe(120, 20)
   assert.equal(level(), 2)
   await key('PageDown')
+  assert.equal(level(), 'meeting')
+  await key('PageDown')
   assert.equal(level(), 1)
   await key('PageDown')
   assert.equal(level(), 1)
@@ -95,7 +103,9 @@ test('M21 从楼层导览新增、分配常驻员工、进入楼层、查看本�
   const ui = await run(t)
   const { d, click, all } = ui
   const [person] = ui.company().staff
-  assert.equal(all('.floor-rail, .floor-preview').length, 0)
+  assert.equal(all('.floor-rail [data-meeting], .floor-rail [data-level]').length, 2)
+  assert.equal(all('.floor-preview.above:not([hidden])').length, 1)
+  assert.equal(all('.floor-preview.below:not([hidden])').length, 0)
   await click('楼层导览')
   await click('共 1 层 · 管理楼层与装修')
   await click('新增楼层')
@@ -167,4 +177,66 @@ test('M21 固定楼层随公司恢复，关闭顶层时回到有效楼层并清�
   assert.deepEqual(JSON.parse(ui.w.localStorage.getItem(key)), { level: 2, locked: false })
   await ui.click('管理房间 B · 图书馆')
   assert.equal(ui.d.querySelectorAll('.m21-grid button')[1].getAttribute('aria-pressed'), 'true')
+})
+
+test('M21 未扩建也能上下滑动，固定会议室后滚轮缩放，编辑时不误切楼层', async t => {
+  const ui = await run(t)
+  const { w, d, click, company, all } = ui
+  const storey = () => d.querySelector('.meeting-space')
+  const active = () => storey() ?? d.querySelector('.world canvas')
+  const key = 'consors:floor:v1:' + company().id
+  async function swipe(start, end, last = 'pointerup') {
+    for (const [type, clientY] of [['pointerdown', start], ['pointermove', end], [last, end]]) {
+      const e = new w.MouseEvent(type, { clientX: 10, clientY, bubbles: true })
+      Object.defineProperties(e, { pointerType: { value: 'touch' }, pointerId: { value: 2 } })
+      active().dispatchEvent(e)
+    }
+    await wait()
+  }
+  const wheel = async (deltaY, ctrlKey = false) => {
+    active().dispatchEvent(new w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, ctrlKey }))
+    await wait()
+  }
+  await swipe(40, 130)
+  assert.ok(storey())
+  assert.equal(all('.floor-preview.below:not([hidden])').length, 1)
+  assert.equal(all('.floor-preview.above:not([hidden])').length, 0)
+  await swipe(180, 90, 'pointercancel')
+  await swipe(120, 80)
+  await wheel(90, true)
+  assert.ok(storey())
+  await click('固定当前楼层')
+  assert.deepEqual(JSON.parse(w.localStorage.getItem(key)), { level: 1, locked: true, meetings: true })
+  const zoom = () => d.querySelector('.meeting-zoom small').textContent
+  const before = zoom()
+  await wheel(-100)
+  assert.notEqual(zoom(), before)
+  await swipe(180, 80)
+  assert.ok(storey())
+  await click('取消固定楼层')
+  await click('添加会议室')
+  await wheel(100)
+  assert.ok(d.querySelector('.room-form'))
+  await click('返回会议室层')
+  await swipe(180, 80)
+  assert.equal(storey(), null)
+  await click('切换到会议室层')
+  await wheel(100)
+  assert.equal(storey(), null)
+  assert.equal(company().m21, undefined)
+})
+
+test('M21 重新打开时恢复本公司固定的会议室，手动选择大厅后保留固定', async t => {
+  const save = model.firstSave()
+  const key = 'consors:floor:v1:' + save.companies[0].id
+  const pref = { level: 1, locked: true, meetings: true }
+  const ui = await run(t, save, {
+    html: html.replace('<body>', '<body><script>localStorage.setItem(' +
+      JSON.stringify(key) + ',' + JSON.stringify(JSON.stringify(pref)) + ')</script>'),
+  })
+  assert.ok(ui.d.querySelector('.meeting-space'))
+  assert.equal(ui.btn('取消固定楼层').getAttribute('aria-pressed'), 'true')
+  await ui.click('切换到 1F 办公室')
+  assert.equal(ui.d.querySelector('.meeting-space'), null)
+  assert.deepEqual(JSON.parse(ui.w.localStorage.getItem(key)), { level: 1, locked: true })
 })

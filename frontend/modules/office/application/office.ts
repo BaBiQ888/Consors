@@ -23,7 +23,8 @@ import { EmployeeFigure } from './showroom/actor'
 import { managerAppearance, managerStation, onManagerDesk } from './manager'
 import { shade } from './shade'
 import { annexFrame, annexInterior, floorScene, roomsAt } from './floorScene'
-import { drawNeighbor } from './floorPreviews'
+import { floorIndex, floorWheel, neighbor, verticalSwipe, type Storey } from './floorStack'
+import { drawMeetingNeighbor, drawNeighbor } from './floorPreviews'
 import { SeatChoices, type Seat, type Seating } from './seats'
 import { meetingScene } from './projectRoomScene'
 import type { FloorView, MeetingPlan } from './meetingPlan'
@@ -59,6 +60,7 @@ import { software } from '../../tools/application/software'
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' | 'managerDesk'; id: string }
 export type WorldState = {
   planning?: boolean
+  meetings?: boolean
   level?: number
   locked?: boolean
   c: Company
@@ -69,7 +71,7 @@ export type WorldState = {
 }
 export type HeadPoint = { x: number; y: number }
 export type EventHooks = {
-  switchFloor?: (level: number) => void
+  shiftFloor?: (step: number) => void
   preview?: (phase: string) => void
   beginStaff?: (event: PointerEvent, id: string) => void
   pick: (s: Selection) => void
@@ -188,7 +190,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     desktop = new T.Plane(floor.normal, -1.05)
   let level = 1, top = 1, previewKey = '', annexKey = '', previewContent = ''
   let annex: Floor | undefined, upper: T.Group | undefined, source: Company
-  let wheelTime = -Infinity, wheelDistance = 0, switched = false
+  const wheelStep = floorWheel()
   let state: WorldState,
     w = 0,
     h = 0,
@@ -342,23 +344,27 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     panels.notify(station ? screenPoint(managerHead) : { x: -1, y: 0 }, actor ? screenPoint(lastHead.clone()) : undefined)
   }
   function stacked() {
-    return top > 1 && !state?.build
+    return !state?.build
   }
-  function previewFloors() {
-    if (!stacked()) return
-    const key = [w, h, level, angle, state.period].join('/')
+  function previewFloors(current: Storey = level) {
+    if (!state || !stacked()) return
+    const key = [w, h, current, angle, state.period].join('/')
     if (key === previewKey) return
     previewKey = key
     const period = state.period ?? 'day'
     const adjacent = new T.OrthographicCamera(-9, 9, 8, -8, 0.1, 110)
     for (const step of [1, -1]) {
-      const next = level + step
-      if (next < 1 || next > top) continue
+      const next = neighbor(current, step, top)
+      if (!next) continue
       const target = canvas.parentElement?.querySelector<HTMLCanvasElement>(step > 0 ? '.floor-preview.above' : '.floor-preview.below')
       if (!target) continue
-      const f = source.m21?.floors[next - 2]
       const distance = Math.min(h * 0.55, w * 0.415)
       target.style.transform = 'translateY(' + (-step * distance) + 'px)'
+      if (next === 'meeting') {
+        drawMeetingNeighbor(canvas, target, (scene, camera) => renderer.render(scene, camera), source, w, h, studio)
+        continue
+      }
+      const f = source.m21?.floors[next - 2]
       positionCamera(adjacent, w, h, angle, w < h ? 0.88 : 0.74, 0, 0, 'all', source.layout, '',
         f ? annexFrame(f) : undefined, studio ? 0.505 : undefined)
       drawNeighbor(canvas, target, other => renderer.render(other, adjacent), source, next, period, choices, studio, space?.root)
@@ -456,24 +462,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     hooks.zoom(zoom)
     frameCamera()
   }
+  function scrollFloor(e: WheelEvent) {
+    const step = wheelStep(e, h)
+    if (step) hooks.shiftFloor?.(step)
+  }
   function wheel(e: WheelEvent) {
     e.preventDefault()
-    if (picker.owner) return
-    if (stacked() && !state.locked && !e.ctrlKey && !e.metaKey) {
-      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
-      const now = e.timeStamp
-      if (now - wheelTime > 220 || wheelDistance * e.deltaY < 0) {
-        wheelDistance = 0
-        switched = false
-      }
-      wheelTime = now
-      wheelDistance += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1)
-      if (!switched && Math.abs(wheelDistance) >= 42) {
-        switched = true
-        hooks.switchFloor?.(level - Math.sign(wheelDistance))
-      }
-      return
-    }
+    if (picker.owner || state.planning) return
+    if (stacked() && !state.locked && !e.ctrlKey && !e.metaKey) return scrollFloor(e)
     const base = zoom
     zoom = T.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.00175), 0.62, 2.6)
     const rect = canvas.getBoundingClientRect()
@@ -546,7 +542,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (!drag.moved && Math.hypot(dx, dy) < 4) return
     drag.moved = true
     canvas.style.cursor = 'grabbing'
-    if (e.pointerType === 'touch' && stacked() && !state.locked && Math.abs(dy) > Math.abs(dx) * 1.25) return
+    if (e.pointerType === 'touch' && stacked() && !state.locked && verticalSwipe(dx, dy)) return
     if (drag.item) {
       const { point } = hitAt(e, false),
         i = drag.item
@@ -578,11 +574,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     if (e.type === 'pointercancel') return
     const dy = e.clientY - d.y
-    if (e.pointerType === 'touch' && stacked() && !state.locked && Math.abs(dy) > Math.abs(e.clientX - d.x) * 1.25) {
+    if (e.pointerType === 'touch' && stacked() && !state.locked && verticalSwipe(e.clientX - d.x, dy)) {
       panX = d.px
       panY = d.py
       frameCamera()
-      if (Math.abs(dy) >= 50) hooks.switchFloor?.(level + Math.sign(dy))
+      if (Math.abs(dy) >= 50) hooks.shiftFloor?.(Math.sign(dy))
       if (Math.abs(dy) >= 4) return
     }
     if (d.preview) hooks.move(d.preview)
@@ -621,6 +617,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     hooks.message(i ? '豆包叼来了小球，开心地摇起尾巴' : '橘子蹭了蹭你的手，发出呼噜声')
   }
   canvas.addEventListener('wheel', wheel, { passive: false })
+  overlay.addEventListener('wheel', wheel, { passive: false })
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointermove', move)
   canvas.addEventListener('pointerup', up)
@@ -642,15 +639,22 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (upper) scene.add(upper)
       annexKey = nextAnnex
     }
-    if (!input.build && top > 1 && old !== level && !still) {
-      for (const node of [canvas, overlay]) {
-        node.animate?.([{ translate: '0 ' + (Math.sign(old - level) * 76) + 'px', opacity: 0.45 },
+    const from = floorIndex(state?.meetings ? 'meeting' : old)
+    const to = floorIndex(input.meetings ? 'meeting' : level)
+    if (!input.build && from !== to && !still) {
+      // A carried employee needs stationary drop targets immediately on arrival.
+      const surface = input.meetings
+        ? canvas.closest('.app')?.querySelector('.meeting-level:not([data-inviting]) .meeting-space')
+        : overlay
+      if (surface) for (const node of [canvas, surface]) {
+        node.animate?.([{ translate: '0 ' + (Math.sign(from - to) * 76) + 'px', opacity: 0.45 },
           { translate: '0 0', opacity: 1 }], { duration: 290, easing: 'cubic-bezier(.16,.7,.22,1)' })
       }
     }
-    if (input.build || top === 1) previewKey = ''
+    if (input.build) previewKey = ''
     else if (refreshed) {
-      const content = JSON.stringify([source.m21, source.layout, source.items,
+      const content = JSON.stringify([source.m21?.ground, source.m21?.floors, source.layout, source.items,
+        !input.meetings && source.m21?.projectRooms?.map(r => [r.layout, r.color, r.board, r.plants, r.members]),
         source.staff.map(p => [p.id, p.look, p.seat, p.appearance])])
       if (previewContent !== content) previewKey = ''
       previewContent = content
@@ -785,6 +789,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (drag?.item?.id !== i.id) pieces.get(i.id)!.position.set(i.x, 0, i.z)
     }
     studio?.taskLights(pieces, period, layout)
+    if (redrawMeetings && !previewKey) redrawMeetings()
     if(had&&had.c.id!==s.c.id)roomSound.disable()
     if(s.planning)motion.suspend()
     if (s.build) motion.sync(s.c, true)
@@ -978,11 +983,15 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
+    scrollFloor,
     paintMeetings(c: Company, rooms: readonly ProjectRoom[], plan: MeetingPlan, view: FloorView) {
       if (c.id !== source.id) return
       meetings ??= meetingScene(studio)
       const floor = meetings.update(c, rooms, plan, view)
-      redrawMeetings = () => renderer.render(floor, view.camera)
+      redrawMeetings = () => {
+        previewFloors('meeting')
+        renderer.render(floor, view.camera)
+      }
       redrawMeetings()
     },
     releaseMeetings,
@@ -1014,6 +1023,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       cancelAnimationFrame(raf)
       resize.disconnect()
       canvas.removeEventListener('wheel', wheel)
+      overlay.removeEventListener('wheel', wheel)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up)

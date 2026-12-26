@@ -10,7 +10,7 @@ import type { office } from '../../modules/office/application/office'
 type Draft = { goal: string; partner?: string; material?: Material }
 type Gesture = {
   pointer: number; source: string; x: number; y: number
-  moved: boolean; timer?: number; seating?: boolean
+  moved: boolean; timer?: number; seating?: boolean; destination?: string
 }
 const empty: Draft = { goal: '' }
 
@@ -23,9 +23,11 @@ export function useOfficeInteraction(
   toast: (message: string) => void,
   scope: string,
   home: boolean,
+  meetings: { scope: string; enter: () => void },
 ) {
   const [drafts, setDrafts] = useState(new Map<string, Draft>())
   const [carried, carry] = useState('')
+  const [carriedOver, highlightRoom] = useState('')
   const [review, setReview] = useState('')
   const gesture = useRef<Gesture | null>(null)
   const tapMenu = useRef<((id: string, event: PointerEvent) => void) | null>(null)
@@ -120,17 +122,19 @@ export function useOfficeInteraction(
     if (e.dataTransfer.files.length !== 1) return toast('一次请拖入一份文本资料。')
     void attach(id, e.dataTransfer.files[0])
   }
-  function dropRoom(e: PointerEvent) {
-    return document.elementFromPoint?.(e.clientX, e.clientY)?.closest<HTMLElement>('[data-room-drop]')
+  function dropRoom(e: PointerEvent, g: Gesture) {
+    return document.elementFromPoint?.(e.clientX, e.clientY)
+      ?.closest<HTMLElement>(g.destination ? '[data-project-room]' : '[data-room-drop]')
   }
   function seatHint(g: Gesture, e: PointerEvent) {
     const picker = world.current?.picker
     const hint = ghost.current
     if (!hint) return
-    const room = g.moved && dropRoom(e)
+    const room = g.moved && dropRoom(e, g)
     highlighted.current?.removeAttribute('data-receiving')
-    highlighted.current = room || null
-    if (room) {
+    highlighted.current = !g.destination && room || null
+    if (g.destination) highlightRoom(room && room.dataset.projectRoom || '')
+    else if (room) {
       const list = room.parentElement
       if (e.type === 'pointermove' && list && list.scrollHeight > list.clientHeight) {
         const bounds = list.getBoundingClientRect()
@@ -143,7 +147,7 @@ export function useOfficeInteraction(
     const seat = !room && g.moved && picker?.owner ? picker.move(e) : undefined
     const name = latest.current.c.staff.find(p => p.id === g.source)?.name ?? ''
     hint.hidden = false
-    const action = room ? room.ariaDisabled === 'true' ? '已加入或满员' : '加入项目组'
+    const action = g.destination ? '拖入会议室' : room ? room.ariaDisabled === 'true' ? '已加入或满员' : '加入项目组'
       : seat || (latest.current.c.m21?.projectRooms?.length === 0 ? '拖到空座' : '拖到空座或会议室')
     hint.textContent = name + ' · ' + action
     const x = Math.max(4, Math.min(innerWidth - hint.offsetWidth - 4, e.clientX + 24))
@@ -162,6 +166,9 @@ export function useOfficeInteraction(
         world.current?.beginSeating(source)
         carry(source)
         seatHint(g, e)
+        // The original nameplate becomes inert when the meeting floor opens.
+        // Keep pointer capture on the same persistent element through release.
+        ghost.current?.setPointerCapture?.(g.pointer)
       }, 380)
     }
     if (e.target instanceof Element) e.target.setPointerCapture?.(e.pointerId)
@@ -170,9 +177,9 @@ export function useOfficeInteraction(
     if (!suppress.current || !e.detail) action()
     suppress.current = false
   }
-  const latest = useRef({ c, give, visit, active, toast, scope, draft, review })
+  const latest = useRef({ c, give, visit, active, toast, scope, draft, review, meetings, mutate })
   useLayoutEffect(() => {
-    latest.current = { c, give, visit, active, toast, scope, draft, review }
+    latest.current = { c, give, visit, active, toast, scope, draft, review, meetings, mutate }
   })
   useLayoutEffect(() => {
     setDrafts(new Map())
@@ -183,20 +190,25 @@ export function useOfficeInteraction(
       return new Map([...previous].filter(([id]) => !id || activeIds.has(id)))
     })
   }, [activeIds])
+  function cancel() {
+    if (gesture.current) suppress.current = true
+    clearTimeout(gesture.current?.timer)
+    carry('')
+    highlightRoom('')
+    world.current?.picker.cancel()
+    gesture.current = null
+    if (ghost.current) ghost.current.hidden = true
+    highlighted.current?.removeAttribute('data-receiving')
+    highlighted.current = null
+  }
   useLayoutEffect(() => {
     setReview('')
+    // Only the drag's own transition can carry it across navigation. Opening
+    // another page, modal or company still invalidates the original gesture.
+    if (gesture.current?.destination !== scope) cancel()
+  }, [scope])
+  useLayoutEffect(() => {
     let lastTarget = ''
-    function cancel() {
-      lastTarget = ''
-      if (gesture.current) suppress.current = true
-      clearTimeout(gesture.current?.timer)
-      carry('')
-      world.current?.picker.cancel()
-      gesture.current = null
-      if (ghost.current) ghost.current.hidden = true
-      highlighted.current?.removeAttribute('data-receiving')
-      highlighted.current = null
-    }
     function target(e: PointerEvent) {
       const el = document.elementFromPoint(e.clientX, e.clientY)
       const id = recipient(el, e)
@@ -207,6 +219,12 @@ export function useOfficeInteraction(
       if (!g || e.pointerId !== g.pointer) return
       if (g.seating) {
         if (Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 6) g.moved = true
+        if (!g.destination && g.moved && e.type === 'pointermove' && e.clientY >= 0 &&
+            e.clientY <= 64 && e.clientY < g.y && e.clientX >= 0 && e.clientX <= innerWidth) {
+          g.destination = latest.current.meetings.scope
+          world.current?.picker.cancel()
+          latest.current.meetings.enter()
+        }
         seatHint(g, e)
         return
       }
@@ -237,10 +255,10 @@ export function useOfficeInteraction(
       if (!g || g.pointer !== e.pointerId) return
       move(e)
       if (g.seating) {
-        const room = g.moved && dropRoom(e)
-        const id = room && room.dataset.roomDrop
-        if (id) mutate(team => joinRoom(team, id, g.source), '已加入会议室项目组')
-        else if (g.moved) world.current?.picker.finish()
+        const room = g.moved && dropRoom(e, g)
+        const id = room && (g.destination ? room.dataset.projectRoom : room.dataset.roomDrop)
+        if (id) latest.current.mutate(team => joinRoom(team, id, g.source), '已加入会议室项目组')
+        else if (g.moved && !g.destination) world.current?.picker.finish()
         cancel()
         return
       }
@@ -264,6 +282,8 @@ export function useOfficeInteraction(
       }
     }
     function abort(e: PointerEvent) {
+      if (e.type === 'lostpointercapture' && e.target !== ghost.current &&
+          ghost.current?.hasPointerCapture?.(e.pointerId)) return
       if (gesture.current?.pointer === e.pointerId) cancel()
     }
     function context(e: Event) {
@@ -291,9 +311,10 @@ export function useOfficeInteraction(
       window.removeEventListener('blur', cancel)
       window.removeEventListener('keydown', escape, true)
     }
-  }, [c.id, scope, world])
+  }, [c.id, world])
   return {
     carried,
+    carriedOver,
     tapMenu,
     attach,
     drop,

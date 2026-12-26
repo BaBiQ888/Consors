@@ -427,3 +427,83 @@ test('M9 玻璃分隔与同层视图使用同一套坐标，缩放、窄屏与 6
   }
   for (const r of rooms) assert.equal(new Set(roomSeats(r.layout).map(p => [p.x, p.z].join())).size, 6)
 })
+
+test('M1 长按同一员工沿屏幕顶部跨层，松手按最终命中入组，固定楼层也能主动拖入', async t => {
+  const save = firstSave()
+  const c = save.companies[0]
+  const who = c.staff[0]
+  const ui = await run(t, save)
+  const { d, w, company, click, all } = ui
+  await click('固定当前楼层')
+  const pin = d.querySelector('.pin[data-office-owner="' + who.id + '"]')
+  const ghost = d.querySelector('.office-ghost')
+  let capture
+  ghost.setPointerCapture = id => { capture = id }
+  ghost.hasPointerCapture = id => id === capture
+  pointer(ui, pin, 'pointerdown', 280, 320)
+  await delay(430)
+  assert.ok(d.querySelector('.meeting-edge'))
+  assert.equal(capture, 7)
+  pointer(ui, pin, 'lostpointercapture')
+  pointer(ui, ghost, 'pointermove', 280, 90)
+  await wait()
+  assert.equal(d.querySelector('.meeting-level'), null)
+  pointer(ui, ghost, 'pointermove', 280, 16)
+  await wait()
+  assert.ok(d.querySelector('.meeting-level[data-inviting]'))
+  assert.equal(all('.seat-targets,.room-drops,.meeting-edge,aside').length, 0)
+  assert.equal(all('polygon[data-available]').length, 3)
+  assert.equal(ghost.hidden, false)
+  const polygon = d.querySelector('polygon[data-project-room="firstroom"]')
+  d.elementFromPoint = () => polygon
+  pointer(ui, ghost, 'pointermove', 115, 180)
+  await wait()
+  assert.equal(polygon.hasAttribute('data-receiving'), true)
+  assert.equal(projectRooms(company())[0].members.length, 0)
+  d.elementFromPoint = () => d.querySelector('.meeting-suite[data-project-room="secondroom"] b')
+  pointer(ui, ghost, 'pointerup', 400, 320)
+  await wait()
+  assert.deepEqual(projectRooms(company()).map(r => r.members), [[], [who.id], []])
+  assert.ok(projectRooms(company()).every(r => r.posts.length === 0))
+  assert.equal(all('.meeting-level[data-inviting],[data-receiving],.room-anchor,.employee-panel,aside').length, 0)
+  assert.equal(ghost.hidden, true)
+  assert.deepEqual(company().staff, c.staff)
+  assert.deepEqual(company().tasks, c.tasks)
+  assert.equal(w.sessionStorage.getItem('consors:seats:v1:' + c.id), null)
+  await click('切换到 1F 办公室')
+  assert.equal(ui.btn('取消固定楼层').getAttribute('aria-pressed'), 'true')
+})
+
+test('M1 跨层中取消、松在过道、重复入组或按 Esc 均不落座、不派工、不改项目组', async t => {
+  const save = firstSave()
+  const c = save.companies[0]
+  joinRoom(c, first, c.staff[0].id)
+  const ui = await run(t, save)
+  const { d, w, click, company } = ui
+  const ghost = d.querySelector('.office-ghost')
+  for (const stop of ['pointercancel', 'Escape', 'aisle', 'duplicate']) {
+    const pin = d.querySelector('.pin[data-office-owner="' + c.staff[0].id + '"]')
+    pointer(ui, pin, 'pointerdown', 250, 280)
+    await delay(430)
+    pointer(ui, ghost, 'pointermove', 240, 21)
+    await wait()
+    const over = stop === 'duplicate' ? first : 'secondroom'
+    const target = d.querySelector('polygon[data-project-room="' + over + '"]')
+    assert.ok(target)
+    assert.equal(target.hasAttribute('data-available'), stop !== 'duplicate')
+    d.elementFromPoint = () => target
+    pointer(ui, ghost, 'pointermove', 200, 180)
+    await wait()
+    if (stop === 'Escape') w.dispatchEvent(new w.KeyboardEvent('keydown', { key: stop, cancelable: true }))
+    if (stop === 'pointercancel') pointer(ui, ghost, stop)
+    if (stop === 'aisle') d.elementFromPoint = () => d.querySelector('.meeting-space')
+    pointer(ui, ghost, 'pointerup', 200, 180)
+    await wait()
+    assert.equal(ghost.hidden, true)
+    assert.equal(d.querySelector('[data-receiving],.room-anchor,.seat-targets'), null)
+    assert.deepEqual(company().m21, c.m21)
+    assert.deepEqual(company().tasks, c.tasks)
+    assert.equal(w.sessionStorage.getItem('consors:seats:v1:' + c.id), null)
+    await click('大厅', '.meeting-tools button')
+  }
+})

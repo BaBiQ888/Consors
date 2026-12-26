@@ -69,6 +69,7 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
           }} />
           <OfficeStage {...state} hidden={hidden} />
           {state.meetingLevel && <MeetingLevel key={c.id} {...state}
+            carried={state.interaction.carried} carriedOver={state.interaction.carriedOver}
             blocked={!!state.modal || !!state.workspace || state.showVersions}
             openFile={id => { state.setTask(id); state.open('reader') }} />}
           {(state.managerPanel || state.employeePanel) && <HeadPanels key={c.id} state={state} />}

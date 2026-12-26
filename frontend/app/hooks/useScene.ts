@@ -15,6 +15,7 @@ export function useScene({
   c,
   mutate,
   meetingLevel,
+  switchLevel,
   employee,
   employeeView,
   current,
@@ -46,6 +47,7 @@ export function useScene({
   | 'c'
   | 'mutate'
   | 'meetingLevel'
+  | 'switchLevel'
   | 'employee'
   | 'employeeView'
   | 'current'
@@ -83,27 +85,14 @@ export function useScene({
   const canvas = useRef<HTMLCanvasElement>(null),
     pins = useRef<HTMLDivElement>(null)
   const world = useRef<ReturnType<typeof office> | null>(null)
-  const floors = useFloors(c, { page, employee, go, hide, operate, setWorkspace })
+  const floors = useFloors(c, { page, employee, go, hide, operate, setWorkspace, meetingLevel, switchLevel })
+  const gestureScope = (meetings: boolean) => JSON.stringify([
+    c.id, meetings ? 'home' : page, employee, employeeView, floors.level, meetings,
+    modal, !!workspace, showVersions, isBuild, inPlan, inStudio,
+  ])
   const gestures = useOfficeInteraction(
-    c,
-    world,
-    mutate,
-    staffPage,
-    toast,
-    JSON.stringify([
-      page,
-      employee,
-      employeeView,
-      floors.level,
-      meetingLevel,
-      modal,
-      !!workspace,
-      showVersions,
-      isBuild,
-      inPlan,
-      inStudio,
-    ]),
-    page === 'home',
+    c, world, mutate, staffPage, toast, gestureScope(meetingLevel), page === 'home',
+    { scope: gestureScope(true), enter: floors.showMeetings },
   )
   function choose(id: string, action: EmployeeAction) {
     const person = c.staff.find((s) => s.id === id)
@@ -145,7 +134,7 @@ export function useScene({
   }
   const callbacks = useRef<EventHooks>(null!)
   callbacks.current = {
-    switchFloor: floors.select,
+    shiftFloor: step => { if (!gestures.carried) floors.shift(step) },
     beginStaff: interaction.begin,
     move,
     zoom: setZoom,
@@ -173,7 +162,7 @@ export function useScene({
   }
   useLayoutEffect(() => {
     const hooks: EventHooks = {
-      switchFloor: n => callbacks.current.switchFloor?.(n),
+      shiftFloor: step => callbacks.current.shiftFloor?.(step),
       beginStaff: (event, id) => callbacks.current.beginStaff?.(event, id),
       pick: (s) => callbacks.current.pick(s),
       move: (i) => callbacks.current.move(i),
@@ -203,6 +192,7 @@ export function useScene({
       period,
       build: isBuild,
       planning: inPlan || meetingLevel,
+      meetings: meetingLevel,
       selected,
       focus: page === 'employee' ? employee : '',
     })
@@ -227,11 +217,11 @@ export function useScene({
         ArrowRight: [1, 0],
       }
       if (inPlan) return
-      if (!isBuild && !floors.locked && c.m21?.floors.length &&
+      if (!isBuild && !floors.locked && !interaction.carried &&
           (evt.key === 'PageUp' || evt.key === 'PageDown') &&
           !(evt.target instanceof Element && evt.target.closest('aside, .head-panel, .floor-menu, dialog'))) {
         evt.preventDefault()
-        floors.select(floors.level + (evt.key === 'PageUp' ? 1 : -1))
+        floors.shift(evt.key === 'PageUp' ? 1 : -1)
         return
       }
       const moving = selectedAmenity(selected, c.layout) ?? item

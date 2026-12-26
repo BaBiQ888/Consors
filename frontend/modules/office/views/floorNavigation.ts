@@ -1,6 +1,9 @@
 import { createContext } from 'react'
 
 export type FloorNavigation = {
+  meetings: boolean
+  showMeetings: () => void
+  shift: (step: number) => void
   level: number
   locked: boolean
   toggle: () => void

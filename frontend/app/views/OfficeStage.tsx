@@ -1,4 +1,5 @@
 import {
+  ArrowUp,
   BriefcaseBusiness,
   FileText,
   Heart,
@@ -15,6 +16,7 @@ import { DailyView } from '../hooks/useCompanySurface'
 import { HeadActions } from './HeadActions'
 import { facilities, staffLevel } from '../../../shared/domain/office/expansion'
 import { projectRooms, roomCapacity } from '../../../shared/domain/office/projectRooms'
+import { neighbor } from '../../modules/office/application/floorStack'
 import { FloorRail } from '../../modules/office/views/FloorRail'
 import { FloorGuide } from '../../modules/office/views/FloorGuide'
 import { type Staff, decor } from '../../../shared/domain/office/model'
@@ -106,7 +108,9 @@ export function OfficeStage({
   const daily = useContext(DailyView)
   const level = floors.level
   const floor = c.m21?.floors[level - 2]
-  const stacked = !isBuild && !!c.m21?.floors.length
+  const stacked = !isBuild && !inPlan
+  const currentFloor = meetingLevel ? 'meeting' : level
+  const top = 1 + (c.m21?.floors.length ?? 0)
   const people = stacked ? c.staff.filter(s => staffLevel(c, s.id) === level) : c.staff
   function pin(e: Staff) {
     const s = status(e.id)
@@ -118,7 +122,7 @@ export function OfficeStage({
         aria-haspopup="dialog"
         aria-expanded={employeePanel && employee === e.id && !employeeMinimized}
         aria-keyshortcuts="ArrowDown Space M"
-        aria-description="点击聊天，拖给同事准备协作。长按拖动换座，或按 M 选择空座。"
+        aria-description="点击聊天，拖给同事准备协作。长按拖动换座，拖至屏幕顶部进入会议室层，或按 M 选择空座。"
         onKeyDown={ev => {
           if (ev.key.toLowerCase() !== 'm' || ev.ctrlKey || ev.metaKey || ev.altKey) return
           ev.preventDefault()
@@ -143,7 +147,10 @@ export function OfficeStage({
   return (
     <>
       <div ref={interaction.ghost} className="office-ghost" hidden />
-      {interaction.carried && projectRooms(c).length > 0 && (
+      {interaction.carried && !meetingLevel && (
+        <div className="meeting-edge"><ArrowUp size={16} />拖到顶部进入会议室层</div>
+      )}
+      {interaction.carried && !meetingLevel && projectRooms(c).length > 0 && (
         <div className="room-drops glass" aria-label="拖入会议室加入项目组">
           <strong><MessagesSquare size={15} />会议室层</strong>
           {projectRooms(c).map(r => (
@@ -195,9 +202,9 @@ export function OfficeStage({
         />
         {stacked && (
           <>
-            <canvas className="floor-preview above" aria-hidden="true" hidden={level > c.m21!.floors.length} />
-            <canvas className="floor-preview below" aria-hidden="true" hidden={level === 1} />
-            <FloorRail c={c} floors={floors} />
+            <canvas className="floor-preview above" aria-hidden="true" hidden={!neighbor(currentFloor, 1, top)} />
+            <canvas className="floor-preview below" aria-hidden="true" hidden={!neighbor(currentFloor, -1, top)} />
+            {!meetingLevel && <FloorRail c={c} floors={floors} />}
           </>
         )}
         <div ref={board} className="plan-host" />

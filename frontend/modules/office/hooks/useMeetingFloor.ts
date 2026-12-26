@@ -2,18 +2,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import type { Company } from '../../../../shared/domain/office/model'
 import type { ProjectRoom } from '../../../../shared/domain/office/projectRooms'
 import { floorView, meetingPlan, overview } from '../application/meetingPlan'
+import { verticalSwipe } from '../application/floorStack'
+import type { FloorNavigation } from '../views/floorNavigation'
 import type { office } from '../application/office'
 
 export function useMeetingFloor(
   world: RefObject<ReturnType<typeof office> | null>, c: Company,
-  rooms: readonly ProjectRoom[], selected: number, blocked: boolean,
+  rooms: readonly ProjectRoom[], selected: number, blocked: boolean, floors: FloorNavigation, inviting: boolean,
 ) {
   const stage = useRef<HTMLDivElement>(null)
   const [size, resize] = useState({ width: window.innerWidth, height: window.innerHeight })
   const [lens, position] = useState(overview)
   const plan = useMemo(() => meetingPlan(rooms.length), [rooms.length])
   const view = useMemo(() => floorView(plan, size, lens, plan.bays[selected]), [plan, size, lens, selected])
-  const pan = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
+  const paging = !blocked && !inviting && !floors.locked && selected < 0
+  const pan = useRef<{ id: number; x: number; y: number; moved: boolean; origin: typeof lens } | null>(null)
   const signature = JSON.stringify(rooms.map(r => [r.id, r.layout, r.board, r.plants, r.color, r.members.map(id => {
     const p = c.staff.find(person => person.id === id)
     return [id, p?.look, p?.appearance]
@@ -47,15 +50,28 @@ export function useMeetingFloor(
     function wheel(e: WheelEvent) {
       if (blocked) return
       e.preventDefault()
+      if (paging && !e.ctrlKey && !e.metaKey) return world.current?.scrollFloor(e)
       zoom(Math.exp(-Math.max(-0.22, Math.min(0.22, e.deltaY * 0.002))), e.clientX, e.clientY)
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [size, view.limit, blocked])
+  }, [size, view.limit, blocked, paging, world])
+  useEffect(() => {
+    if (!paging) return
+    function key(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+          (e.target instanceof Element && e.target.closest('input,textarea,select,dialog')) ||
+          (e.key !== 'PageUp' && e.key !== 'PageDown')) return
+      e.preventDefault()
+      floors.shift(e.key === 'PageUp' ? 1 : -1)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [paging, floors])
   function begin(e: PointerEvent<HTMLDivElement>) {
     if (blocked || e.button !== 0 || e.isPrimary === false || pan.current ||
         (e.target as Element).closest('button')) return
-    pan.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    pan.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, origin: lens }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   function move(e: PointerEvent<HTMLDivElement>) {
@@ -63,17 +79,23 @@ export function useMeetingFloor(
     if (!p || p.id !== e.pointerId || blocked) return
     const x = e.clientX - p.x, y = e.clientY - p.y
     if (!p.moved && Math.hypot(x, y) < 5) return
-    p.x = e.clientX
-    p.y = e.clientY
     p.moved = true
-    position(old => ({ ...old, dx: old.dx + x, dy: old.dy + y }))
+    if (paging && e.pointerType === 'touch' && verticalSwipe(x, y)) return
+    const { origin } = p
+    position({ ...origin, dx: origin.dx + x, dy: origin.dy + y })
   }
   function end(e: PointerEvent<HTMLDivElement>) {
-    if (!pan.current || e.pointerId !== pan.current.id) return false
+    const p = pan.current
+    if (!p || e.pointerId !== p.id) return false
     move(e)
-    const tap = !blocked && !pan.current.moved
     pan.current = null
-    return tap
+    const y = e.clientY - p.y
+    if (paging && e.pointerType === 'touch' && verticalSwipe(e.clientX - p.x, y) && p.moved) {
+      position(p.origin)
+      if (Math.abs(y) >= 50) floors.shift(Math.sign(y))
+      return false
+    }
+    return !blocked && !p.moved
   }
   function cancel() { pan.current = null }
   return { stage, view, plan, zoom, percent: Math.round(view.px / view.fit * 100), begin, move, end, cancel,

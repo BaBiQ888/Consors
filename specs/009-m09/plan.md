@@ -84,7 +84,7 @@
 
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
 
-多层公司按[楼层投影](../021-m21/plan.md)显示当前层员工，主场景的滚轮和空地触屏手势可以切层。单层、固定楼层和布置模式保留滚轮缩放。会议、茶歇、宠物与总经理工位沿用一层场景。
+按[楼层投影](../021-m21/plan.md)显示当前层员工。大厅和会议室共享[楼层顺序与手势](../../frontend/modules/office/application/floorStack.ts)。未扩建也可切层。固定、布置和打开房间小窗期间保留滚轮缩放。会议、茶歇、宠物与总经理工位沿用一层场景。
 
 ## 当前楼层的可坐家具
 
@@ -94,4 +94,4 @@
 
 [场景构建](../../frontend/modules/office/application/projectRoomScene.ts)按长桌、围坐或分组三种布局计算六个座椅支点与朝向。成员按入组顺序使用同一支点。[楼层坐标](../../frontend/modules/office/application/meetingPlan.ts)按房间数确定行列和过道，整层共用地板、窗户、后墙与正交相机。玻璃面板独立于实心窗框，软件渲染时保留框架和标线。空余位置用作等候区。
 
-[场景生命周期](../../frontend/modules/office/application/office.ts)复用大厅画布和渲染器，进入时按需创建会议室场景，退出时释放几何体、玻璃材质与员工形象。平移和缩放时复用房间内容。超过八间时，远景采用简化的桌椅和人物，放大到每米至少 20 像素后，离画面中心最近的八间使用完整模型。房间不分配额外动画循环或 WebGL 上下文。
+[场景生命周期](../../frontend/modules/office/application/office.ts)复用大厅画布和渲染器，进入时按需创建会议室场景，退出时释放几何体、玻璃材质与员工形象。平移和缩放时复用房间内容。超过八间时，远景采用简化的桌椅和人物，放大到每米至少 20 像素后，离画面中心最近的八间使用完整模型。房间不分配额外动画循环或 WebGL 上下文。大厅和 2F 的[邻层预览](../../frontend/modules/office/application/floorPreviews.ts)按实际会议室布局绘制简化桌椅和成员。会议室层下方预览大厅，上方预览已有的 2F。跨层带人时跳过平移动画，地面投影可直接接收松手。
