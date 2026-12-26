@@ -261,3 +261,62 @@
     display: none;
   }
 }
+
+/* Temporary seat markers stay readable over glass, shelves and partitions. */
+.world:has(.seat-targets) .pins {
+  opacity: 0.18;
+}
+.world:has(.seat-targets) > canvas {
+  cursor: grabbing !important;
+}
+.seat-targets {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+.seat-targets.keyboard .seat-target {
+  pointer-events: auto;
+}
+.seat-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: var(--seat-size);
+  height: var(--seat-size);
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #fffef3;
+  border-radius: 50%;
+  background: #126049ed;
+  color: #fff;
+  box-shadow: 0 0 0 5px #80efbc59, 0 3px 9px #112f256b;
+}
+.seat-target::before {
+  content: '';
+  width: 60%;
+  height: 60%;
+  background: currentColor;
+  clip-path: polygon(16% 0, 84% 0, 84% 51%, 100% 51%, 100% 70%, 88% 70%, 88% 100%,
+    73% 100%, 73% 70%, 27% 70%, 27% 100%, 12% 100%, 12% 70%, 0 70%, 0 51%, 16% 51%);
+}
+.seat-target[data-target] {
+  z-index: 1;
+  color: #184631;
+  background: #ffdd87;
+  box-shadow: 0 0 0 6px #ffd66c99, 0 3px 9px #112f256b;
+  transform: translate(-50%, -50%) scale(1.24);
+}
+.seat-target[data-target]::before {
+  width: 42%;
+  height: 22%;
+  clip-path: none;
+  background: none;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.world canvas, .pin[data-office-owner] {
+  -webkit-touch-callout: none;
+}
+.seat-target[hidden] { display: none; }

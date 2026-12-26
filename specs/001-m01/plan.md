@@ -8,6 +8,10 @@
 
 [useShell.ts](../../frontend/app/hooks/useShell.ts) 将招聘、换座、任务面板和 [office.ts](../../frontend/modules/office/application/office.ts) 的场景点选接到同一家公司。M9 处理空闲活动，M10 校验家具位置，M2 的实际交付走独立队列。
 
+## 长按换座
+
+[员工手势](../../frontend/app/hooks/useOfficeInteraction.ts)在指针按下后等待 380 毫秒。先移出 6 像素时保留原有协作拖放，先长按时进入选座。释放前重新校验空座。取消、失焦、丢失捕获、切层和卸载均清除计时和标记，抑制随后的点击。名牌按 M 提供键盘入口。[回归用例](../../tests/office-seats.test.mjs)核对两种坐席操作与取消路径。
+
 ## 数据与接口
 
 [办公室](../../frontend/modules/office/application/office.ts)进入时按 WebGL 2 能力选择画面。切换布置、扩建或招聘时沿用当前画布和公司数据。默认全层总览，东侧总经理工位与员工工位同时可见。家具和公共设施共用拖动与键盘操作，公共设施用稳定标识区分于可招聘的工位。无 WebGL 2 的布局编辑与存档兼容见[回归用例](../../tests/showroom.test.mjs)。

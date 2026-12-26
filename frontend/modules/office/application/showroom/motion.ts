@@ -5,6 +5,7 @@ import type { Company, Item, Point } from '../../../../../shared/domain/office/m
 import { seatPoint, yaw, route } from '../../../../../shared/domain/office/layout'
 import { finished, startVisit, walk, speech, type Trip } from '../life'
 import { person } from '../art'
+import type { Seat } from '../seats'
 import { roomSound } from './roomSound'
 import { directionFor } from '../conversation/focus'
 import { MeetingSpeech } from './meetingSpeech'
@@ -19,6 +20,7 @@ type Actor = {
   figure?: EmployeeFigure
   simple?: ReturnType<typeof person>
   seat: string
+  placement?: Seat
   look: number
   appearance?: string
   path: Point[]
@@ -70,7 +72,10 @@ export class StudioMotion {
     if (this.phase !== text) this.preview(text)
     this.phase = text
   }
-  sync(c: Company, build = false) {
+  meetingInUse(c: Company) {
+    return !!(this.demonstration || this.discussion || c.projects?.some(meeting))
+  }
+  sync(c: Company, build = false, occupants?: Map<string, Seat>) {
     const key = JSON.stringify([c.id, build, c.layout, c.items])
     const edited = key !== this.layoutKey
     this.layoutKey = key
@@ -108,9 +113,12 @@ export class StudioMotion {
     }
     for (const e of c.staff) {
       const desk = c.items.find((i) => i.id === e.seat)
-      if (!desk) continue
+      const assigned = occupants?.get(e.id)
+      const placement = assigned?.desk === e.seat ? undefined : assigned
+      if (!desk && !placement) continue
       let a = this.actors.get(e.id)
-      const continuing = !!a && !edited
+      const continuing = !!a && !edited && a.placement?.key === placement?.key
+        && a.placement?.x === placement?.x && a.placement?.z === placement?.z
       const appearance = JSON.stringify(e.appearance)
       if (!a || a.appearance !== appearance) {
         const model = this.studio
@@ -152,10 +160,11 @@ export class StudioMotion {
         }
       }
       if (continuing) continue
-      const p = seatPoint(desk)
-      a.root.position.set(p.x, 0, p.z)
-      a.root.rotation.y = yaw(desk) + (this.studio ? 0 : 0.26)
-      a.target = ''
+      a.placement = placement
+      const p = placement ?? seatPoint(desk!)
+      a.root.position.set(p.x, placement?.lift ?? 0, p.z)
+      a.root.rotation.y = placement?.face ?? yaw(desk!) + (this.studio ? 0 : 0.26)
+      a.target = placement ? 'placed' : ''
       a.path = []
       a.meetingSeat = -1
       a.wait = 0
@@ -225,7 +234,7 @@ export class StudioMotion {
     const ids = [...this.actors]
       .filter(
         ([id, a]) =>
-          !a.target &&
+          (!a.target || a.target === 'placed') &&
           a.figure?.seated &&
           !c.m17?.suspended.includes(id) &&
           !reserved(c, id) &&
@@ -360,6 +369,15 @@ export class StudioMotion {
       if (this.demo?.id === id && (task || reservation || attending)) this.stop(c)
       const demo = this.demo?.id === id ? this.demo : undefined
       const p = a.root.position
+      if (!attending && a.placement && a.target === 'meeting') {
+        const { x, z, lift, face } = a.placement
+        p.set(x, lift, z)
+        a.root.rotation.y = face
+        a.target = 'placed'
+        a.path = []
+        a.meetingSeat = -1
+        a.wait = 0
+      }
       if (attending && a.meetingSeat !== seat) {
         arrived = true
         a.wait = 0
@@ -394,17 +412,18 @@ export class StudioMotion {
             ? face
             : attending
               ? place!.face
-              : yaw(desk) + (a.figure ? 0 : 0.26)
+              : a.placement?.face ?? yaw(desk) + (a.figure ? 0 : 0.26)
       }
       const turn = Math.atan2(Math.sin(face - previous), Math.cos(face - previous))
       const instant = (still && !demo && !showing) || !a.figure
       a.root.rotation.y = instant
         ? face
         : previous + Math.sign(turn) * Math.min(Math.abs(turn), dt * 9.5)
-      if (a.figure) p.y = platformHeight(p, c.layout)
+      if (a.target === 'placed') p.y = a.placement!.lift
+      else if (a.figure) p.y = platformHeight(p, c.layout)
       const sitting =
         (a.wait > 0 && !!a.figure?.seated) ||
-        ((!a.target || !!a.trip?.sofa || place?.seated === true) &&
+        ((!a.target || a.target === 'placed' || !!a.trip?.sofa || place?.seated === true) &&
           !a.path.length &&
           (instant || Math.abs(turn) < 0.21))
       const waiting = a.trip?.kind === 'chat' && !a.trip.until
@@ -423,7 +442,7 @@ export class StudioMotion {
         time,
         Math.hypot(oldX - p.x, oldZ - p.z),
         sitting,
-        (!build && busy && !attending) || rehearsal,
+        (!build && busy && !attending && (!a.placement || !!a.placement.desk)) || rehearsal,
         still && !demo && !showing,
         direction,
         attending && !a.path.length ? seat : undefined,
@@ -436,7 +455,7 @@ export class StudioMotion {
               listen,
             }),
       )
-      a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy, direction)
+      a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy && (!a.placement || !!a.placement.desk), direction)
       if (demo) {
         const phase = sitting
           ? a.figure?.seated

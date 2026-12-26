@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { groundTheme, themes } from '../../../../shared/domain/office/expansion'
-import { seatPoint, yaw } from '../../../../shared/domain/office/layout'
+import { yaw } from '../../../../shared/domain/office/layout'
 import type { Company } from '../../../../shared/domain/office/model'
 import { architecture, free, furnishing, person } from './art'
 import { annexInterior, floorScene } from './floorScene'
 import type { Studio } from './showroom/geometry'
 import { furniture } from './showroom/world'
+import type { SeatChoices } from './seats'
 import type { Period } from './studio'
 
 // The two background layers are stills. Share the active renderer and immutable
@@ -17,6 +18,7 @@ export function drawNeighbor(
   company: Company,
   level: number,
   period: Period,
+  choices: SeatChoices,
   studio?: Studio,
   shell?: T.Group,
 ) {
@@ -40,12 +42,14 @@ export function drawNeighbor(
       fixture.position.set(item.x, 0, item.z)
       fixture.rotation.y = yaw(item)
       scene.add(fixture)
-      const employee = c.staff.find(s => s.seat === item.id)
-      if (!employee) continue
-      const p = seatPoint(item)
+    }
+    const { occupants } = choices.plan(c, level)
+    for (const employee of c.staff) {
+      const p = occupants.get(employee.id)
+      if (!p) continue
       const actor = person(employee.look, employee.appearance)
-      actor.root.position.set(p.x, 0, p.z)
-      actor.root.rotation.y = yaw(item)
+      actor.root.position.set(p.x, p.lift, p.z)
+      actor.root.rotation.y = p.face
       actor.pose(0, false, true, false)
       scene.add(actor.root)
     }

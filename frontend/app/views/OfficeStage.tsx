@@ -112,8 +112,13 @@ export function OfficeStage({
         data-office-owner={e.id}
         aria-haspopup="dialog"
         aria-expanded={employeePanel && employee === e.id && !employeeMinimized}
-        aria-keyshortcuts="ArrowDown Space"
-        aria-description="悬停或按向下键查看操作。点击聊天，拖给同事准备协作。"
+        aria-keyshortcuts="ArrowDown Space M"
+        aria-description="点击聊天，拖给同事准备协作。长按拖动换座，或按 M 选择空座。"
+        onKeyDown={ev => {
+          if (ev.key.toLowerCase() !== 'm' || ev.ctrlKey || ev.metaKey || ev.altKey) return
+          ev.preventDefault()
+          world.current?.beginSeating(e.id, ev.currentTarget)
+        }}
         onPointerDown={(ev) => interaction.begin(ev.nativeEvent, e.id)}
         onClick={(ev) => interaction.click(ev, () => interaction.visit(e.id))}
         className={

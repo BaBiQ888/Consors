@@ -20,9 +20,11 @@ beginFloorVisit 核对在职身份和余位，endFloorVisit 释放席位。登�
 
 [选层状态](../../frontend/app/hooks/useFloors.ts)按公司保存在本机。新增时跟随新楼层，固定后仅响应显式选择。关闭顶层时校正楼号。布置期间临时回到一层，不覆盖选择。[导览](../../frontend/modules/office/views/FloorGuide.tsx)、[楼号栏](../../frontend/modules/office/views/FloorRail.tsx)和管理页的「进入本层」共用选择逻辑。[场景](../../frontend/app/views/OfficeStage.tsx)只挂载本层姓名牌，切层时取消旧的悬停与拖动。
 
-[楼层投影](../../frontend/modules/office/application/floorScene.ts)按来访优先、常驻其次、一层兜底筛选员工。楼上按房间排来访席，前排按每排五个工位扩展。只向渲染器传递临时坐标，共用原编号、外观、工作状态和头顶互动。一层编辑器继续维护原工位。楼层间直接切换，无跨层自动寻路。[邻层预览](../../frontend/modules/office/application/floorPreviews.ts)复用主渲染器，按相机方向、视口、布局、主题、人员及楼层变化重绘。最多两张静帧，长边最多 760 像素，不创建额外 WebGL 上下文，释放临时几何体。预览不参与拾取。
+[楼层投影](../../frontend/modules/office/application/floorScene.ts)按来访优先、常驻其次、一层兜底筛选员工。楼上按[同一份家具坐标](../../frontend/modules/office/application/seats.ts)渲染培训室六把椅子、图书馆两个沙发位和一个软墩、机房三个工位。正式访客直接落座，前排仍按每排五个工位扩展。只向渲染器传递临时坐标，共用原编号、外观、工作状态和头顶互动。一层编辑器继续维护原工位。楼层间直接切换，无跨层自动寻路。[邻层预览](../../frontend/modules/office/application/floorPreviews.ts)复用主渲染器，按相机方向、视口、布局、主题、人员及楼层变化重绘。最多两张静帧，长边最多 760 像素，不创建额外 WebGL 上下文，释放临时几何体。预览不参与拾取。
 
 楼上 Floor 可选 residents，缺失时无常驻员工。同一编号在全楼至多登记一次常驻及一次来访。改变常驻层不会中断来访。调回一层后移除空字段。旧版未识别该字段，回退前按[验证记录](../../docs/acceptance/floor-stack.md)处理。
+
+[主场景](../../frontend/modules/office/application/office.ts)和邻层按公司、楼层、员工、原工位及来访房间读取本机选座偏好。优先恢复有效选择，再排常驻工位和来访座位。新来访或改建需要收回空位时，仅重排冲突员工。公司存档不增加字段，换座不授予来访资格。[换座验证](../../docs/acceptance/office-seats.md)
 
 ## 异常与验证
 

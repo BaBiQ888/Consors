@@ -6,7 +6,10 @@ import type { Company } from '../../../shared/domain/office/model'
 import type { office } from '../../modules/office/application/office'
 
 type Draft = { goal: string; partner?: string; material?: Material }
-type Gesture = { pointer: number; source: string; x: number; y: number; moved: boolean }
+type Gesture = {
+  pointer: number; source: string; x: number; y: number
+  moved: boolean; timer?: number; seating?: boolean
+}
 const empty: Draft = { goal: '' }
 
 // A note is only a draft. Only the existing order form can grant tools or spend budget.
@@ -113,11 +116,30 @@ export function useOfficeInteraction(
     if (e.dataTransfer.files.length !== 1) return toast('一次请拖入一份文本资料。')
     void attach(id, e.dataTransfer.files[0])
   }
+  function seatHint(g: Gesture, e: PointerEvent) {
+    const picker = world.current?.picker
+    const hint = ghost.current
+    if (!hint || !picker?.owner) return
+    const seat = g.moved ? picker.move(e) : undefined
+    const name = latest.current.c.staff.find(p => p.id === g.source)?.name ?? ''
+    hint.hidden = false
+    hint.textContent = seat ? name + ' · ' + seat : name + ' · 拖到空座'
+    const x = Math.max(4, Math.min(innerWidth - hint.offsetWidth - 4, e.clientX + 24))
+    hint.style.transform = `translate(${x}px, ${Math.max(4, e.clientY - 50)}px)`
+  }
   function begin(e: PointerEvent, source = '') {
     if (gesture.current || e.button !== 0 || e.isPrimary === false) return
     if (!source && !draft().goal.trim()) return
     suppress.current = false
-    gesture.current = { pointer: e.pointerId, source, x: e.clientX, y: e.clientY, moved: false }
+    const g: Gesture = { pointer: e.pointerId, source, x: e.clientX, y: e.clientY, moved: false }
+    gesture.current = g
+    if (source) {
+      g.timer = window.setTimeout(() => {
+        if (g !== gesture.current || g.moved) return
+        g.seating = true
+        if (world.current?.beginSeating(source)) seatHint(g, e)
+      }, 380)
+    }
     if (e.target instanceof Element) e.target.setPointerCapture?.(e.pointerId)
   }
   function click(e: React.MouseEvent, action: () => void) {
@@ -143,6 +165,8 @@ export function useOfficeInteraction(
     function cancel() {
       lastTarget = ''
       if (gesture.current) suppress.current = true
+      clearTimeout(gesture.current?.timer)
+      world.current?.picker.cancel()
       gesture.current = null
       if (ghost.current) ghost.current.hidden = true
       highlighted.current?.removeAttribute('data-receiving')
@@ -156,7 +180,13 @@ export function useOfficeInteraction(
     function move(e: PointerEvent) {
       const g = gesture.current
       if (!g || e.pointerId !== g.pointer) return
+      if (g.seating) {
+        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 6) g.moved = true
+        seatHint(g, e)
+        return
+      }
       if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return
+      clearTimeout(g.timer)
       g.moved = true
       const id = target(e)
       const hint = ghost.current
@@ -181,6 +211,11 @@ export function useOfficeInteraction(
       const g = gesture.current
       if (!g || g.pointer !== e.pointerId) return
       move(e)
+      if (g.seating) {
+        if (g.moved) world.current?.picker.finish()
+        cancel()
+        return
+      }
       const id = g.moved ? target(e) : ''
       cancel()
       suppress.current = g.moved
@@ -194,14 +229,23 @@ export function useOfficeInteraction(
       else latest.current.give(id)
     }
     function escape(e: KeyboardEvent) {
-      if (gesture.current && e.key === 'Escape') {
+      if ((gesture.current || world.current?.picker.owner) && e.key === 'Escape') {
         e.stopPropagation()
+        e.preventDefault()
         cancel()
       }
     }
     function abort(e: PointerEvent) {
       if (gesture.current?.pointer === e.pointerId) cancel()
     }
+    function context(e: Event) {
+      if (gesture.current?.source) e.preventDefault()
+    }
+    function hidden() {
+      if (document.hidden) cancel()
+    }
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('contextmenu', context)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', end)
     window.addEventListener('pointercancel', abort)
@@ -210,6 +254,8 @@ export function useOfficeInteraction(
     window.addEventListener('keydown', escape, true)
     return () => {
       cancel()
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('contextmenu', context)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', abort)

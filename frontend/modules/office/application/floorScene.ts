@@ -1,15 +1,13 @@
 import * as T from 'three'
 import type { Company, Item } from '../../../../shared/domain/office/model'
 import { themes, staffLevel, type Floor } from '../../../../shared/domain/office/expansion'
-import { box, flatten, group } from '../../../demos/fixtures'
+import { box, flatten, group, chair } from '../../../demos/fixtures'
 import { furnishing } from './art'
 import { assemble, furniture, slab } from './showroom/world'
 import type { Studio } from './showroom/geometry'
-
-export const roomsAt = [
-  { x: -5, z: -3 }, { x: 5, z: -3 },
-  { x: -5, z: 3 }, { x: 5, z: 3 },
-]
+import { roomFurniture, roomsAt } from './seats'
+import { simpleFitting } from './simpleFitting'
+export { roomsAt } from './seats'
 
 export function annexFrame(floor: Floor) {
   const extra = Math.ceil((floor.residents?.length ?? 0) / 5) * 3.45
@@ -23,13 +21,13 @@ export function floorScene(c: Company, level: number): Company {
   const f = c.m21.floors[level - 2]
   if (!f) return { ...c, staff }
   const items: Item[] = []
-  for (const person of staff) {
-    const slot = f.rooms.findIndex(r => r.visitors.includes(person.id))
-    const i = slot >= 0 ? f.rooms[slot].visitors.indexOf(person.id) : f.residents!.indexOf(person.id)
-    const x = slot >= 0 ? roomsAt[slot].x + (i - (f.rooms[slot].visitors.length - 1) / 2) * 3.05
-      : (i % 5 - (Math.min(5, f.residents!.length - 5 * Math.floor(i / 5)) - 1) / 2) * 3.55
-    const z = slot >= 0 ? roomsAt[slot].z + 0.85 : 7.65 + Math.floor(i / 5) * 3.45
-    items.push({ kind: 'desk', id: person.seat, x, z })
+  for (const [i, id] of (f.residents ?? []).entries()) {
+    const person = c.staff.find(p => p.id === id)
+    if (!person) continue
+    const row = Math.floor(i / 5)
+    const count = Math.min(5, (f.residents?.length ?? 0) - 5 * row)
+    const x = (i % 5 - (count - 1) / 2) * 3.55
+    items.push({ kind: 'desk', id: person.seat, x, z: 7.65 + row * 3.45 })
   }
   return { ...c, staff, items, layout: undefined, projects: [], m16: undefined }
 }
@@ -72,46 +70,48 @@ export function annexInterior(f: Floor, studio?: Studio) {
   }
   for (const [index, room] of f.rooms.entries()) {
     const { x, z } = roomsAt[index]
-    decor('plant', x - 4.15, z - 1.9)
+    if (index < 2 || room.kind !== 'training') decor('plant', x - 4.15, z - 1.9)
     decor('plant', x + 4.16, z - 1.9)
+    for (const part of roomFurniture(f, index)) {
+      if (part.kind === 'chair') {
+        const face = -part.rotation * Math.PI / 2
+        if (studio) assemble(studio, root)(part.rotation ? 'chair4' : 'chair2', part.x, part.z, 0, face)
+        else chair(structure, part.x, part.z, face, part.rotation ? '#809671' : '#e6a555')
+      } else decor(part.kind, part.x, part.z).rotation.y = -part.rotation * Math.PI / 2
+    }
     if (room.kind === 'training') {
-      box(structure, '#ae764c', x, 2.22, z - 2.64, 5.4, 2.5, 0.13, 0.05)
-      box(structure, '#faf4df', x, 2.22, z - 2.53, 5.28, 2.38, 0.1)
+      // In the front rooms, put the board on the side wall so it
+      // doesn't hide the seats and people directly behind it.
+      const board = index < 2
+        ? group(structure, x, 0, z - 2.64)
+        : group(structure, x - 4.35, 0, z, Math.PI / 2)
+      box(board, '#ae764c', 0, 2.22, 0, 5.4, 2.5, 0.13, 0.05)
+      box(board, '#faf4df', 0, 2.22, 0.11, 5.28, 2.38, 0.1)
       for (let i = 0; i < 4; i++) {
-        const left = x - 1.86 + 1.23 * i
-        box(structure, colors.accent, left, 3.08, z - 2.46, 0.93, 0.08, 0.02)
+        const left = -1.86 + 1.23 * i
+        box(board, colors.accent, left, 3.08, 0.18, 0.93, 0.08, 0.02)
         for (let j = 0; j < 1 + (i % 3); j++)
-          box(structure, ['#edaf79', '#e5c34c', '#93bd9a'][(i + j) % 3], left, 2.71 - j * 0.52, z - 2.45, 0.74, 0.42, 0.02)
+          box(board, ['#edaf79', '#e5c34c', '#93bd9a'][(i + j) % 3], left, 2.71 - j * 0.52, 0.19, 0.74, 0.42, 0.02)
       }
-      if (index >= 2) for (const dx of [-2, 2]) box(structure, colors.trim, x + dx, 0.6, z - 2.68, 0.08, 1.2, 0.08)
-      if (!room.visitors.length) {
-        if (studio) {
-          const put = assemble(studio, root)
-          put('conference', x, z + 0.6).scale.set(1.1, 1, 0.8)
-          for (const dx of [-1.4, 0, 1.4]) {
-            put('chair2', x + dx, z - 0.58)
-            put('chair4', x + dx, z + 1.76, 0, Math.PI)
-          }
-        } else decor('desk', x, z + 0.6)
-      }
+      if (index >= 2) for (const dx of [-2, 2]) box(board, colors.trim, dx, 0.6, -0.04, 0.08, 1.2, 0.08)
+      if (studio) assemble(studio, root)('conference', x, z + 0.6).scale.set(1.1, 1, 0.8)
+      else simpleFitting(group(structure, x, 0, z + 0.6), 'conference')
     } else if (room.kind === 'library') {
       for (const dx of [-2.43, 0, 2.43]) decor('shelf', x + dx, z - 2.18)
-      if (!room.visitors.length) {
-        decor('sofa', x, z + 0.06)
-        decor('lamp', x - 2.71, z + 0.22)
-        if (studio) assemble(studio, root)('teaTable', x, z + 1.87)
-      }
+      decor('lamp', x - 2.71, z + 0.22)
+      if (studio) assemble(studio, root)('teaTable', x, z + 1.87)
     } else if (room.kind === 'server') {
       for (let i = -2; i <= 2; i++) {
         const left = x + i * 1.32
-        box(structure, '#456373', left, 1.28, z - 2.08, 1.2, 2.56, 1.13, 0.056)
-        for (let j = 0; j < 7; j++) {
+        const rows = index < 2 ? 7 : 4
+        const height = rows * 0.33 + 0.25
+        box(structure, '#456373', left, height / 2, z - 2.08, 1.2, height, 1.13, 0.056)
+        for (let j = 0; j < rows; j++) {
           const y = 0.32 + j * 0.33
           box(structure, '#193644', left, y, z - 1.5, 1.06, 0.24, 0.04)
           box(structure, j % 4 ? '#70efbe' : '#ffae59', left + 0.36, y, z - 1.47, 0.11, 0.07, 0.02)
         }
       }
-      if (!room.visitors.length) for (const dx of [-1.66, 1.66]) decor('desk', x + dx, z + 0.86)
     } else {
       for (const dx of [-1.5, 0, 1.5]) {
         box(structure, '#d29f6e', x + dx, 0.51, z - 1.84, 1.32, 1.02, 1.01, 0.04)

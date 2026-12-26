@@ -24,6 +24,8 @@ import { managerAppearance, managerStation, onManagerDesk } from './manager'
 import { shade } from './shade'
 import { annexFrame, annexInterior, floorScene, roomsAt } from './floorScene'
 import { drawNeighbor } from './floorPreviews'
+import { SeatChoices, type Seat, type Seating } from './seats'
+import { SeatPicker } from './seatPicker'
 import { groundTheme, themes, type Floor } from '../../../../shared/domain/office/expansion'
 import { construction } from './layoutArt'
 import {
@@ -215,6 +217,52 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     },
   )
   const actors = motion.actors
+  let choices: SeatChoices
+  let seating: Seating
+  let meetingReserved = false
+  const seatScale = () => w / (camera.right - camera.left)
+  const picker = new SeatPicker(canvas,
+    seat => screenPoint(new T.Vector3(seat.x, seat.lift + 0.81, seat.z)),
+    (owner, seat) => {
+      // A visit, meeting or floor edit can change availability while dragging.
+      const target = availableSeats(owner).find(q => q.key === seat.key)
+      if (!target || target.x !== seat.x || target.z !== seat.z)
+        return hooks.message('座位已变化，请重新选择')
+      choices.choose(state.c, level, owner, target)
+      syncSeats()
+      previewKey = ''
+      nextIdle = elapsed + 15
+    })
+  function syncSeats() {
+    meetingReserved = motion.meetingInUse(state.c)
+    seating = choices.plan(state.c, level, meetingReserved)
+    motion.sync(state.c, false, seating.occupants)
+    for (const [id, { root }] of mail) {
+      const seat = seating.occupants.get(id)
+      if (!seat) continue
+      const desk = seat.desk && state.c.items.find(i => i.id === seat.desk)
+      const flag = desk ? offset(desk, 1.23, 0.23)
+        : { x: seat.x + 0.83 * Math.cos(seat.face), z: seat.z - 0.83 * Math.sin(seat.face) }
+      root.position.set(flag.x, 1.97, flag.z)
+    }
+  }
+  function availableSeats(owner: string) {
+    const actor = actors.get(owner)
+    if (!actor || state.build || state.planning || actor.meetingSeat >= 0 || actor.target === 'preview') return []
+    const used = new Set([...seating.occupants.values()].map(s => s.key))
+    const reserved = motion.meetingInUse(state.c)
+    const resting = [...actors.values()].map(a => a.trip?.sofa?.steps.at(-1))
+    return seating.seats.filter(s => !used.has(s.key) && !(reserved && s.meeting) &&
+      !resting.some(p => p && Math.hypot(s.x - p.x, s.z - p.z) < 0.75))
+  }
+  function beginSeating(owner: string, keyboard?: HTMLElement) {
+    const seats = availableSeats(owner)
+    if (!seats.length) {
+      hooks.message((actors.get(owner)?.meetingSeat ?? -1) >= 0 ? '参会结束后可以换座' : '当前没有可用空座')
+      return false
+    }
+    return picker.begin(owner, seats, seatScale(), keyboard)
+  }
   const managerFigure = studio && new EmployeeFigure(studio, 1, managerAppearance)
   const managerSimple = !studio ? person(1, managerAppearance) : undefined
   const manager = managerFigure?.root ?? managerSimple!.root
@@ -272,6 +320,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     return figure ? 2.62 + 0.34 * (1 - figure.posture) : 2.39
   }
   const lastHead = new T.Vector3()
+  function screenPoint(position: T.Vector3) {
+    const p = position.project(camera)
+    return { x: (p.x + 1) * w / 2, y: (1 - p.y) * h / 2 }
+  }
   function projectHeads(cameraChanged = false) {
     if (!panels) return
     const actor = panels.owner && actors.get(panels.owner)
@@ -282,13 +334,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (!cameraChanged && lastHead.x === x && lastHead.y === top && lastHead.z === z) return
       lastHead.set(x, top, z)
     } else if (!cameraChanged) return
-    const project = (position: T.Vector3) => {
-      const p = position.project(camera)
-      return { x: (p.x + 1) * w / 2, y: (1 - p.y) * h / 2 }
-    }
     const managerHead = manager.position.clone()
     managerHead.y += managerHeight()
-    panels.notify(station ? project(managerHead) : { x: -1, y: 0 }, actor ? project(lastHead.clone()) : undefined)
+    panels.notify(station ? screenPoint(managerHead) : { x: -1, y: 0 }, actor ? screenPoint(lastHead.clone()) : undefined)
   }
   function stacked() {
     return top > 1 && !state?.build
@@ -310,7 +358,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       target.style.transform = 'translateY(' + (-step * distance) + 'px)'
       positionCamera(adjacent, w, h, angle, w < h ? 0.88 : 0.74, 0, 0, 'all', source.layout, '',
         f ? annexFrame(f) : undefined, studio ? 0.505 : undefined)
-      drawNeighbor(canvas, target, other => renderer.render(other, adjacent), source, next, period, studio, space?.root)
+      drawNeighbor(canvas, target, other => renderer.render(other, adjacent), source, next, period, choices, studio, space?.root)
     }
     studio?.decorate(annex ? themes[annex.theme] : groundTheme(source))
   }
@@ -329,7 +377,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       state?.c.layout,
       areaId,
       annex ? annexFrame(annex) : focusView,
-      studio
+      annex ? 0.691 : studio
         ? state?.build
           ? 0.72
           : focusView
@@ -340,6 +388,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         : undefined,
     )
     projectHeads(true)
+    picker.layout(seatScale())
   }
   function size() {
     const bounds = canvas.getBoundingClientRect()
@@ -398,6 +447,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function wheel(e: WheelEvent) {
     e.preventDefault()
+    if (picker.owner) return
     if (stacked() && !state.locked && !e.ctrlKey && !e.metaKey) {
       if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
       const now = e.timeStamp
@@ -448,8 +498,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     return { hit, point }
   }
+  function deskOccupant(key: string) {
+    return state.c.staff.find(p => seating.occupants.get(p.id)?.desk === key)
+  }
   function down(e: PointerEvent) {
-    if (e.button !== 0 || drag) return
+    if (e.button !== 0 || drag || e.isPrimary === false) return
+    picker.cancel()
     const { hit, point } = hitAt(e)
     if (hit.kind === 'staff' && !state.build && !state.planning && hooks.beginStaff) {
       hooks.beginStaff(e, hit.id)
@@ -471,6 +525,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
   }
   function move(e: PointerEvent) {
+    if (picker.owner) return
     if (!drag) {
       canvas.style.cursor = hitAt(e).hit.kind === 'floor' ? 'grab' : 'pointer'
       return
@@ -522,6 +577,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (d.preview) hooks.move(d.preview)
     else if (!d.moved) {
       const s = d.hit
+      if (s.kind === 'item' && !state.build) {
+        const occupant = deskOccupant(s.id)
+        if (occupant) return hooks.pick({ kind: 'staff', id: occupant.id })
+        if (annex) return
+      }
       if (s.kind === 'pet') play(s.id)
       else hooks.pick(s)
     }
@@ -585,6 +645,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       previewContent = content
     }
     const had = state
+    if (!had || source.id !== had.c.id) choices = new SeatChoices(source.id)
+    if (changed || input.build || input.planning) picker.cancel()
     state = s
     const period = s.period ?? periodAt('auto', new Date().getHours())
     const theme = annex ? themes[annex.theme] : groundTheme(s.c)
@@ -634,6 +696,14 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         free(a.root)
         mail.delete(id)
       }
+    }
+    if (!s.build) for (const e of s.c.staff) {
+      const signal = deskSignal(s.c, e.id)
+      if (!signal || mail.has(e.id)) continue
+      const root = postMarker(signal.review)
+      root.scale.setScalar(0.85)
+      scene.add(root)
+      mail.set(e.id, { root, review: signal.review })
     }
     for (const unit of units.values()) entities.delete(unit)
     units.clear()
@@ -706,7 +776,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     studio?.taskLights(pieces, period, layout)
     if(had&&had.c.id!==s.c.id)roomSound.disable()
     if(s.planning)motion.suspend()
-    motion.sync(s.c, s.build)
+    if (s.build) motion.sync(s.c, true)
+    else syncSeats()
     for (const piece of pieces.values()) {
       const chair = piece.getObjectByName('swivel')
       if (chair) {
@@ -718,21 +789,6 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (!entities.has(a.root)) {
         if (studio) shade(a.root, 0, 0, 1.34, 1.25)
         pickable(a.root, { kind: 'staff', id })
-      }
-    }
-    for (const e of s.c.staff) {
-      const seat = s.c.items.find((i) => i.id === e.seat)
-      if (!seat) continue
-      if (!s.build) {
-        const signal = deskSignal(s.c, e.id)
-        if (signal && !mail.has(e.id)) {
-          const root = postMarker(signal.review)
-          root.scale.setScalar(0.85)
-          scene.add(root)
-          mail.set(e.id, { root, review: signal.review })
-        }
-        const flag = offset(seat, 1.23, 0.23)
-        mail.get(e.id)?.root.position.set(flag.x, 1.97, flag.z)
       }
     }
     // A fresh receipt can send the actual supervisor to the CEO. Never replay
@@ -795,7 +851,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       facilityLabel('archive', 6.2, -2.12, 2.64)
     if (room) facilityLabel('meeting', -4.13, -3.8, 3.76)
     if (annex) roomsAt.forEach(({ x, z }, i) => label('room' + i, new T.Vector3(x, 0, z + 2.7), 1.31))
-    if (!annex && !build && !still && !motion.playing && elapsed >= nextIdle) {
+    if (!picker.owner && !annex && !build && !still && !motion.playing && elapsed >= nextIdle) {
       const pick =
         lastLocation < 0
           ? 0
@@ -810,6 +866,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       )
       nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
+    if (!build && meetingReserved !== motion.meetingInUse(c)) syncSeats()
     motion.step(c, elapsed, dt, still, build)
     if (panels?.owner) projectHeads()
     const managerPin = overlay.querySelector<HTMLElement>('[data-pin="manager"]')
@@ -824,7 +881,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     for (const [id, a] of actors) {
       const inRoom = a.meetingSeat >= 0
       if (a.figure) {
-        const chair = pieces.get(a.seat)?.getObjectByName('swivel')
+        const chair = pieces.get(a.placement?.desk ?? a.seat)?.getObjectByName('swivel')
         if (chair) {
           const push = 1 - a.figure.posture
           chair.position.set(0.716 * push, 0, -0.61 - push * 0.12)
@@ -881,11 +938,37 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       marker.material.color.set(ok ? '#28a37b' : '#ec5a4c')
     }
     previewFloors()
-    renderer.render(scene, camera)
+    const carried = picker.owner && actors.get(picker.owner)
+    if (!carried || !picker.pointer) {
+      renderer.render(scene, camera)
+      return
+    }
+    // Preview the existing figure for this draw only. Its real pose, route
+    // and position remain untouched when the gesture is cancelled.
+    const root = carried.root
+    const before = root.position.clone(), face = root.rotation.y
+    const seat = picker.current
+    if (seat) {
+      root.position.set(seat.x, seat.lift, seat.z)
+      root.rotation.y = seat.face
+    } else {
+      pointer.set(picker.pointer.x / w * 2 - 1, 1 - picker.pointer.y / h * 2)
+      ray.setFromCamera(pointer, camera)
+      ray.ray.intersectPlane(floor, root.position)
+      root.position.y = 0.22
+    }
+    try {
+      renderer.render(scene, camera)
+    } finally {
+      root.position.copy(before)
+      root.rotation.y = face
+    }
   }
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
+    beginSeating,
+    picker,
     watchHeads(owner: string | undefined, notify: (manager: HeadPoint, employee?: HeadPoint) => void) {
       panels = { owner, notify }
       projectHeads(true)
@@ -896,7 +979,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (state.build || state.planning) return
       const { hit } = hitAt(event)
       if (hit.kind === 'staff' || hit.kind === 'manager') return hit
-      const person = hit.kind === 'item' && state.c.staff.find((p) => p.seat === hit.id)
+      const person = hit.kind === 'item' && deskOccupant(hit.id)
       if (person) return { kind: 'staff' as const, id: person.id }
     },
     view,
@@ -905,6 +988,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     play,
     dispose() {
       panels = undefined
+      picker.cancel()
       document.removeEventListener('visibilitychange',visibility)
       motion.suspend()
       roomSound.disable()

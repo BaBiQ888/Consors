@@ -13,7 +13,7 @@ export type Trip = {
   report?: string
   sofa?: ReturnType<typeof sofaVisit>
 }
-type Traveler = { root: Group; target: string; trip?: Trip; path: Point[] }
+type Traveler = { placement?: Point; root: Group; target: string; trip?: Trip; path: Point[] }
 function available(c: Company, id: string) {
   return !reserved(c, id) && !c.tasks.some((t) => occupiedBy(t, id))
 }
@@ -32,6 +32,9 @@ export function startVisit(
   const task = report && reportTask(c, report)
   if (report && (!task || kind !== 'brief')) return { error: '这份汇报已处理' }
   let sofa = kind === 'read' ? sofaVisit(c.items, c.layout) : undefined
+  const cushion = sofa?.steps.at(-1)
+  if (cushion && [...actors.values()].some(a => a.placement && distance(a.placement, cushion) < 0.7))
+    return { error: '沙发上有人，稍后再约吧' }
   const v = visits[kind],
     targets = spots(kind, c.layout)
   if (!targets.length)

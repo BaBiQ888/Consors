@@ -85,3 +85,7 @@
 - [前端外壳](../../docs/architecture/frontend-shell.md) · [shell-layers.test.mjs](../../tests/shell-layers.test.mjs)
 
 多层公司按[楼层投影](../021-m21/plan.md)显示当前层员工，主场景的滚轮和空地触屏手势可以切层。单层、固定楼层和布置模式保留滚轮缩放。会议、茶歇、宠物与总经理工位沿用一层场景。
+
+## 当前楼层的可坐家具
+
+[座位目录](../../frontend/modules/office/application/seats.ts)依据家具支点、房间旋转与台阶高度给每把椅子和每个沙发座生成稳定标识，避开总经理的转椅。[选座标记](../../frontend/modules/office/application/seatPicker.ts)用当前相机投影座面，拖动期间取半径内最近的空座，键盘可以逐个聚焦。人物预览仅在绘制时临时改变位置，取消后沿用原路线。落座时清理旧路线，保留人物、会话与任务。会议优先，自动阅读避开已占用的沙发座。换回常驻工位后恢复日常走动。[验证与回退](../../docs/acceptance/office-seats.md)
