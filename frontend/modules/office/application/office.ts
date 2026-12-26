@@ -16,6 +16,7 @@ import {
 } from '../../../../shared/domain/office/floor'
 import { loadStudio } from './showroom/geometry'
 import { interior, furniture, companionModel } from './showroom/world'
+import {roomSound} from './showroom/roomSound'
 import { StudioMotion } from './showroom/motion'
 import { shade } from './shade'
 import { groundTheme } from '../../../../shared/domain/office/expansion'
@@ -193,6 +194,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     },
   )
   const actors = motion.actors
+  function visibility(){
+    if(document.hidden){motion.suspend();roomSound.disable()}
+  }
+  document.addEventListener('visibilitychange',visibility)
   const units = new Map<string, T.Group>()
   const pets = [false, true].map((dog) => (studio ? companionModel(studio, dog) : pet(dog)))
   const habits = pets.map((pet, i) => companion(i, pet.root))
@@ -541,6 +546,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (drag?.item?.id !== i.id) pieces.get(i.id)!.position.set(i.x, 0, i.z)
     }
     studio?.taskLights(pieces, period, layout)
+    if(had&&had.c.id!==s.c.id)roomSound.disable()
+    if(s.planning)motion.suspend()
     motion.sync(s.c, s.build)
     for (const piece of pieces.values()) {
       const chair = piece.getObjectByName('swivel')
@@ -604,7 +611,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (!state || state.planning || document.hidden || time - prev < (gl ? 30 : drag ? 100 : 170))
       return
     // The foreground fitting stage has its own WebGL context and clock.
-    if (document.querySelector('dialog.fitting[open]')) return
+    if (document.querySelector('dialog.fitting[open]')) {motion.suspend();return}
     const dt = Math.min(studio ? 0.1 : 0.25, (time - prev) / 1000)
     prev = time
     elapsed += dt
@@ -733,6 +740,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     control,
     play,
     dispose() {
+      document.removeEventListener('visibilitychange',visibility)
+      motion.suspend()
+      roomSound.disable()
       cancelAnimationFrame(raf)
       resize.disconnect()
       canvas.removeEventListener('wheel', wheel)

@@ -24,12 +24,12 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A01 首次进入 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 新建空白公司、部门和两名员工，分配工位并切回四人模板，档案互不影响。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 新建空白公司、部门和两名员工，分配工位并切回四人模板，档案互不影响。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)。
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 
 ### A02 操作办公室 · 本机通过
 
-- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)。
+- [x] 核对本机行为。[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)。
 - 验证边界。触控拖动体验
 - [查看原始验收记录](../../docs/acceptance/M01-M11.md)
 

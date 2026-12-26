@@ -8,7 +8,13 @@ import {
 } from '../application/showroom/performance'
 import { recording, recite, type Playback } from '../application/showroom/voice'
 
-export function useActing(active: boolean) {
+import { hasLocalService } from '../../../infrastructure/transport/http'
+import { narrate, type Meter } from '../application/showroom/narration'
+import { voiceFor, voices } from '../application/showroom/phonemes'
+
+export function useActing(active: boolean, look: number, selected?: number) {
+  const tone = voiceFor(look, selected)
+  const [meter, mark] = useState<Meter>()
   const [expression, choose] = useState<Expression>('自然')
   const [blink, wink] = useState(0)
   const [text, edit] = useState(demoLine)
@@ -23,6 +29,7 @@ export function useActing(active: boolean) {
     id.current++
     current.current?.dispose()
     current.current = undefined
+    mark(undefined)
     describe('')
   }
   useEffect(() => {
@@ -31,8 +38,13 @@ export function useActing(active: boolean) {
     const scan = () =>
       setVoice(synth?.getVoices?.().find((v) => v.localService && /^zh[-_](CN|Hans)/i.test(v.lang)))
     scan()
+    function hide() {
+      if (document.hidden) stop()
+    }
+    document.addEventListener('visibilitychange', hide)
     synth?.addEventListener('voiceschanged', scan)
     return () => {
+      document.removeEventListener('visibilitychange', hide)
       synth?.removeEventListener('voiceschanged', scan)
       stop()
       source.current = undefined
@@ -41,7 +53,10 @@ export function useActing(active: boolean) {
       edit(demoLine)
     }
   }, [active])
-  function play(mode: '无声预演' | '本机朗读' | '语音文件', file?: File) {
+  useEffect(() => {
+    stop()
+  }, [tone])
+  function play(mode: '员工试听' | '无声预演' | '本机朗读' | '语音文件', file?: File) {
     stop()
     warn('')
     const key = id.current
@@ -51,7 +66,8 @@ export function useActing(active: boolean) {
       warn(message)
     }
     try {
-      if (mode === '语音文件') {
+      if (mode === '员工试听') current.current = narrate(text, tone, finish, undefined, mark)
+      else if (mode === '语音文件') {
         if (file) source.current = file
         if (!source.current) return
         current.current = recording(source.current, finish)
@@ -65,7 +81,9 @@ export function useActing(active: boolean) {
     }
   }
   const direction = (): Direction | undefined =>
-    active ? { expression, blink, mouth: current.current?.sample() } : undefined
+    active
+      ? { aligned: playing === '员工试听', expression, blink, mouth: current.current?.sample() }
+      : undefined
   return {
     active,
     expression,
@@ -86,13 +104,23 @@ export function useActing(active: boolean) {
     voice,
     stop,
     direction,
+    meter,
+    tone,
+    selected,
     hasClip: !!source.current,
     pause: (p: boolean) => current.current?.pause(p),
   }
 }
 
 export type ActingState = ReturnType<typeof useActing>
-export function ActingPanel({ state: s }: { state: ActingState }) {
+export function ActingPanel({
+  state: s,
+  change,
+}: {
+  state: ActingState
+  change: (n?: number) => void
+}) {
+  const local = hasLocalService()
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="acting-panel">
@@ -114,8 +142,26 @@ export function ActingPanel({ state: s }: { state: ActingState }) {
       </section>
       <section>
         <h3>
-          说话口型 <span role="status">{s.playing}</span>
+          员工音色{' '}
+          <span role="status">
+            {s.playing === '员工试听' ? (s.meter ? '音素同步' : '正在合成…') : s.playing}
+          </span>
         </h3>
+        <select
+          aria-label="员工音色"
+          value={s.selected ?? 'auto'}
+          onChange={(e) => {
+            s.stop()
+            change(e.target.value === 'auto' ? undefined : Number(e.target.value))
+          }}
+        >
+          <option value="auto">默认 · {voices[s.tone]}</option>
+          {voices.map((name, i) => (
+            <option value={i} key={name}>
+              {name}
+            </option>
+          ))}
+        </select>
         <textarea
           aria-label="预演台词"
           maxLength={120}
@@ -127,6 +173,12 @@ export function ActingPanel({ state: s }: { state: ActingState }) {
           }}
         />
         <div className="acting-buttons">
+          {local && (
+            <button disabled={!s.text.trim()} onClick={() => s.play('员工试听')}>
+              <Volume2 />
+              试听音色
+            </button>
+          )}
           <button disabled={!s.text.trim()} onClick={() => s.play('无声预演')}>
             <Play />
             无声预演
@@ -134,7 +186,7 @@ export function ActingPanel({ state: s }: { state: ActingState }) {
           {s.voice && (
             <button disabled={!s.text.trim()} onClick={() => s.play('本机朗读')}>
               <Volume2 />
-              本机朗读
+              系统朗读
             </button>
           )}
           {s.playing && (
@@ -144,7 +196,20 @@ export function ActingPanel({ state: s }: { state: ActingState }) {
             </button>
           )}
         </div>
-        <p>台词按文字节奏预演。办公室会跟随发言人自动调整表情。</p>
+        {s.meter && (
+          <div className="speech-meter">
+            <progress max={1} value={s.meter.progress} aria-label="播放进度" />
+            <span>
+              {s.meter.phone} {s.meter.label}
+            </span>
+          </div>
+        )}
+        <p>
+          {local
+            ? '试听和会议共用员工音色。系统朗读按文字节奏预演。'
+            : '员工音色和音素同步需要本机服务。'}
+          音色随形象保存。
+        </p>
       </section>
       <section>
         <h3>跟随语音</h3>

@@ -1,7 +1,11 @@
 import { count, directions, sides } from '../../../../shared/domain/office/floor'
 import type { Area, Layout } from '../../../../shared/domain/office/layout'
-import { useState, useRef, useEffect } from 'react'
+import { roomSound } from '../application/showroom/roomSound'
+import { hasLocalService } from '../../../infrastructure/transport/http'
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
 import {
+  Volume2,
+  VolumeX,
   Armchair,
   BookOpen,
   BriefcaseBusiness,
@@ -65,6 +69,8 @@ export function FloorGuide({
   expand: () => void
   floors: number
 }) {
+  const sound = useSyncExternalStore(roomSound.subscribe, roomSound.read)
+  const canSpeak = inStudio && hasLocalService()
   const [open, toggle] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   function close() {
@@ -121,6 +127,22 @@ export function FloorGuide({
             {demoPhase ? '停止演示 · ' + demoPhase : '动作演示'}
           </button>
         )}
+        {canSpeak && (
+          <button
+            type="button"
+            className="room-audio"
+            aria-label="会议与汇报声音"
+            aria-pressed={sound.enabled}
+            title={
+              sound.enabled
+                ? '关闭会议与汇报声音'
+                : '开启后，在本机合成新发言、汇报和会议演示的语音'
+            }
+            onClick={() => (sound.enabled ? roomSound.disable() : roomSound.enable())}
+          >
+            {sound.enabled ? <Volume2 size={16} /> : <VolumeX size={16} />}会议与汇报
+          </button>
+        )}
         {(area || room !== 'all' || side) && (
           <button
             aria-label="返回全层"
@@ -134,6 +156,12 @@ export function FloorGuide({
           </button>
         )}
       </div>
+      {!open && canSpeak && (sound.name || sound.error) && (
+        <div className="room-subtitle glass" role="status">
+          {sound.name && <b>{sound.name}</b>}
+          {sound.error || sound.line}
+        </div>
+      )}
       {open && (
         <div className="floor-menu glass" role="group" aria-label="选择房间和活动">
           <div className="line">
@@ -224,7 +252,7 @@ export function FloorGuide({
             <Footprints size={16} />
             办公室日常
           </h3>
-          <small>只邀请空闲员工，不调用模型。</small>
+          <small>只邀请空闲员工，不创建任务。</small>
           <div className="room-grid outings">
             {inStudio && !live && !demoPhase && (
               <button

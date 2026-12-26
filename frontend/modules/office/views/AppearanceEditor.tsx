@@ -192,7 +192,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
     }
   }
   const fine = useFaceControls(value, initial, change)
-  const acting = useActing(tab === 6 && !fine.active && !photo.active)
+  const acting = useActing(tab === 6 && !fine.active && !photo.active, look, value.voice)
   const shown = !photo.compare && photo.draft ? photo.draft : fine.shown
   function change(patch: Partial<Appearance>, key = '') {
     fine.showOriginal(false)
@@ -201,6 +201,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
       const { history, index } = current
       const currentValue = history[index]
       const next = { ...currentValue, ...patch }
+      if (next.voice === undefined) delete next.voice
       if (!next.bodyStyle) delete next.bodyStyle
       if (!next.portrait) delete next.portrait
       if (!next.contour) delete next.contour
@@ -425,7 +426,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
               ))}
             </div>
             <div className="fitting-scroll" key={tab}>
-              {tab === 6 && <ActingPanel state={acting} />}
+              {tab === 6 && <ActingPanel state={acting} change={(voice) => change({ voice })} />}
               {(tab === 0 || tab === 1) && enter}
               {tab === 0 && value.portrait && (
                 <div className="photo-local">
@@ -539,6 +540,7 @@ export function AppearanceEditor({ look, appearance, apply, cancel, name, pendin
               onClick={() =>
                 change({
                   ...initial,
+                  voice: initial.voice,
                   bodyStyle: initial.bodyStyle,
                   portrait: initial.portrait,
                   sculpt: initial.sculpt,

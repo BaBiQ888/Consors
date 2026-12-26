@@ -20,6 +20,8 @@ remainingSpeakers 只列本轮未发言者，CEO 插话不占员工轮次。按�
 
 办公室[发言显示](../../frontend/modules/office/application/showroom/meetingSpeech.ts)只观察未结束会议的新增发言，按员工标识匹配当前出席者，入座后才显示。初始化不回放记录，离场、换会或中断时清理。手动演示使用预演台词，独立于真实会议。动画不调用模型、不写会议、不改变参会资格或发言顺序。[定向验证](../../docs/acceptance/office-performance.md)
 
+开启扬声器后，新增员工发言按观察顺序进入[播放队列](../../frontend/modules/office/application/showroom/meetingSpeech.ts)。等待最多 12 条，溢出时淘汰最早等待项。到场后按本人音色读前 400 字符，切段不产生新的业务发言。主持人插话、换会、静音或离场时中止，已关闭声音期间的发言不补读。听众依据发言人的三维坐标转头。预演只使用固定示例，不构造业务回执。见[复验记录](../../docs/acceptance/office-speech.md)。
+
 ## 异常与验证
 
 每题最多三轮，每场最多十二次模型请求。已决议题拒绝再次派工。[m16.test.mjs](../../tests/m16.test.mjs) 验证发言顺序、插话、配额、迟到答复与决议恢复。

@@ -10,6 +10,8 @@ function localTools(transport: typeof fetch): Actions {
       (await import('./modules/tools/registry.ts')).handleTools(data, signal, transport),
     browser: async (data, signal) => (await import('./modules/tools/research.ts')).handleBrowser(data, signal),
     apps: async (data, signal) => (await import('./modules/tools/delivery.ts')).handleApps(data, signal, transport),
+    speech: async (data, signal) =>
+      (await import('./modules/speech/controller.ts')).speech(data, signal),
     embeddings: async (data, signal) =>
       (await import('./modules/tools/embeddings.ts')).handleEmbeddings(data, signal, transport),
     runtime: async (data, signal) => (await import('./modules/tools/runtime.ts')).handleRuntime(data, signal),

@@ -147,3 +147,25 @@
     padding: 0 7px;
   }
 }
+
+.floor-switch .room-audio[aria-pressed='true'] {
+  color: #134d32;
+  background: #dcefd9;
+}
+.room-subtitle {
+  width: fit-content;
+  max-width: min(380px, 82vw);
+  margin-top: 8px;
+  padding: 11px 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  border-radius: 14px;
+  background: #fffff6ed;
+  color: #264436;
+  box-shadow: 0 4px 12px #24342612;
+}
+.room-subtitle b {
+  margin-right: 10px;
+  color: #166742;
+}

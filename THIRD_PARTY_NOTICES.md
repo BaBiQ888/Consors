@@ -10,6 +10,8 @@ Consors 自有代码的项目级许可证尚未选定。此页记录随仓库和
 | PostgreSQL 客户端 | [node-postgres](https://github.com/brianc/node-postgres) 的 [pg 8.16.3](https://www.npmjs.com/package/pg/v/8.16.3)，MIT，未修改，npm 发行包解压 88,242 字节，不含依赖 | 按 [锁文件](package-lock.json) 安装，许可保留在各包内。仅 PostgreSQL 模式动态加载，不进入网页。升级后复验连接池、事务、数值和关停 |
 | 后端开发类型 | npm 官方源的 [@types/node 26.1.1](https://www.npmjs.com/package/@types/node/v/26.1.1) 与 [undici-types 8.3.0](https://www.npmjs.com/package/undici-types/v/8.3.0)，均为 MIT | 仅类型检查，解压分别为 2,445,010 与 118,441 字节。保留 npm 包内 LICENSE，锁文件固定来源和完整性。类型由 DefinitelyTyped 和 Undici 维护，版本高于最低 Node 运行版本，新增 API 须另核对 Node 22.13 兼容性。 |
 | 人脸定位和面部网格 | [@mediapipe/face_mesh 0.4.1633559619](https://www.npmjs.com/package/@mediapipe/face_mesh/v/0.4.1633559619) 中两个未修改的 TFLite 文件，共 1,470,928 字节 | [来源和摘要](vendor/mediapipe/README.md)、[Apache 2.0](vendor/mediapipe/LICENSE)、[声明](vendor/mediapipe/NOTICE)，网页内嵌模型及声明 |
+| 可选本机合成语音 | [Kokoro 82M v1.0 ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)，Apache-2.0。量化模型 92,361,116 字节、普通话音色 8 × 522,240 字节。运行时在内存额外输出时长 | [安装来源及 SHA-256](scripts/speech/install.mjs)。安装时获取，仓库和运行包不分发权重。输入编号参考 [Kokoro 配置](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/config.json)，中文音标参考 [Misaki](https://github.com/hexgrad/misaki) |
+| 本机语音可选依赖 | [onnxruntime-node 1.22.0](https://www.npmjs.com/package/onnxruntime-node/v/1.22.0) 与 [pinyin-pro 3.27.0](https://www.npmjs.com/package/pinyin-pro/v/3.27.0) 均为 MIT，npm 解压约 247 MB 和 927 KB | [独立锁文件](scripts/speech/package-lock.json)。按需安装到本机，未修改和打包二进制。传递依赖 boolean 3.2.0 已被作者标记为停止维护，安装时禁用依赖脚本 |
 | Lucide React 图标 | npm 包 lucide-react，含 Feather 来源部分 | 网页内嵌该包的完整许可声明 |
 
 ## Mac 桌面试用版

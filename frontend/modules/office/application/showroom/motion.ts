@@ -3,8 +3,9 @@ import { occupiedBy } from '../../../../../shared/domain/office/people'
 import { visits, type Visit } from '../../../../../shared/domain/office/rooms'
 import type { Company, Item, Point } from '../../../../../shared/domain/office/model'
 import { seatPoint, yaw, route } from '../../../../../shared/domain/office/layout'
-import { finished, startVisit, walk, type Trip } from '../life'
+import { finished, startVisit, walk, speech, type Trip } from '../life'
 import { person } from '../art'
+import { roomSound } from './roomSound'
 import { MeetingSpeech } from './meetingSpeech'
 import { EmployeeFigure } from './actor'
 import type { Studio } from './geometry'
@@ -43,11 +44,16 @@ type Rehearsal = { id: string; wait: number; keys: number }
 export class StudioMotion {
   readonly actors = new Map<string, Actor>()
   private discussion?: { id: string; remaining: number }
+  private briefing?: Trip
   private turns = new Map<string, number>()
   private demonstration?: { ids: string[]; remaining: number }
   private demo?: Rehearsal
   private phase = ''
   private readonly speech = new MeetingSpeech()
+  suspend() {
+    this.speech.clear()
+    roomSound.stop()
+  }
   private turn = 0
   private layoutKey = ''
   constructor(
@@ -163,6 +169,7 @@ export class StudioMotion {
     return result
   }
   private stop(c: Company) {
+    if (this.demonstration) this.suspend()
     this.demonstration = undefined
     const a = this.demo && this.actors.get(this.demo.id)
     if (a?.target === 'preview') back(c, a, c.items.find((i) => i.id === a.seat)!)
@@ -227,6 +234,7 @@ export class StudioMotion {
       .map(([id]) => id)
     if (!ids.length) return { error: '暂时没有空闲员工' }
     this.demonstration = { ids, remaining: 6 }
+    this.speech.demo(c, ids)
     this.announce('前往会议室')
   }
   // Reserve arrival times at the single doorway. Stagger the shorter walks
@@ -255,7 +263,10 @@ export class StudioMotion {
   }
   step(c: Company, time: number, dt: number, still: boolean, build = false) {
     const room = !build && c.projects?.find(meeting)
-    if (this.discussion && (room || build || (this.discussion.remaining -= dt) <= 0))
+    if (
+      this.discussion &&
+      (room || build || (!this.speech.active && (this.discussion.remaining -= dt) <= 0))
+    )
       this.discussion = undefined
     const agenda = this.discussion && c.m16?.meetings.find((m) => m.id === this.discussion?.id)
     const participants = agenda?.members
@@ -269,6 +280,7 @@ export class StudioMotion {
       )
       .slice(0, capacity(c.layout))
     const group = this.demonstration
+    let ready = false
     if (group) {
       const interrupted =
         room ||
@@ -285,26 +297,46 @@ export class StudioMotion {
           (!meetingChair(i, c.layout).seated || a.figure?.seated)
         )
       })
-      if (interrupted || (settled && (group.remaining -= dt) <= 0)) this.stop(c)
+      ready = settled
+      if (this.speech.active) group.remaining = 1.3
+      if (interrupted || (settled && !this.speech.active && (group.remaining -= dt) <= 0))
+        this.stop(c)
       else if (settled) this.announce('围桌讨论')
     }
     const attendees = room
       ? roles.map((k) => room.members[k].id)
       : (participants ?? this.demonstration?.ids ?? [])
+    const trip =
+      !room && !agenda && !group && !build
+        ? [...this.actors.values()].find((a) => a.trip?.kind === 'brief')?.trip
+        : undefined
+    const report = trip && speech(trip, c, time)
+    if (report && this.briefing !== trip) this.speech.briefing(c, report.speaker, report.line)
+    this.briefing = report ? trip : undefined
     const turnSpeech = this.speech.step(
       dt,
-      room ? 'project/' + room.id : agenda ? 'agenda/' + agenda.id : undefined,
-      attendees,
+      room
+        ? 'project/' + room.id
+        : agenda
+          ? 'agenda/' + agenda.id
+          : this.demonstration
+            ? 'demo'
+            : report
+              ? 'brief'
+              : undefined,
+      report ? [report.speaker] : attendees,
       (id) => {
+        if (report) return report.speaker === id
         const actor = this.actors.get(id)
         return (
+          (!this.demonstration || ready) &&
           !!actor &&
           !actor.path.length &&
           actor.meetingSeat >= 0 &&
           (!meetingChair(actor.meetingSeat, c.layout).seated || !!actor.figure?.seated)
         )
       },
-      still || build,
+      (still && !this.demonstration) || build,
     )
     let arrived = false,
       departed = false
@@ -377,6 +409,14 @@ export class StudioMotion {
       const waiting = a.trip?.kind === 'chat' && !a.trip.until
       const direction = a.trip && !a.path.length && !waiting ? a.trip.kind : undefined
       const rehearsal = !!demo && sitting && !!a.figure?.seated
+      const speaker = turnSpeech && this.actors.get(turnSpeech.by)
+      const listen =
+        speaker && speaker !== a && attending
+          ? Math.sin(
+              Math.atan2(speaker.root.position.x - p.x, speaker.root.position.z - p.z) -
+                a.root.rotation.y,
+            )
+          : 0
       a.figure?.pose(
         dt,
         time,
@@ -387,7 +427,13 @@ export class StudioMotion {
         direction,
         attending && !a.path.length ? seat : undefined,
         attendees.length,
-        showing ? undefined : { mouth: turnSpeech?.by === id ? turnSpeech.mouth : undefined },
+        showing && !roomSound.read().enabled
+          ? undefined
+          : {
+              mouth: turnSpeech?.by === id ? turnSpeech.mouth : undefined,
+              aligned: turnSpeech?.aligned,
+              listen,
+            },
       )
       a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy, direction)
       if (demo) {

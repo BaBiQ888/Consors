@@ -3,7 +3,13 @@ import { clamp, smooth } from '../photo/surface'
 export const expressions = ['自然', '微笑', '专注', '惊讶'] as const
 export type Expression = (typeof expressions)[number]
 export type Mouth = { open: number; round: number; wide: number }
-export type Direction = { expression?: Expression; mouth?: Mouth; blink?: number }
+export type Direction = {
+  expression?: Expression
+  mouth?: Mouth
+  blink?: number
+  aligned?: boolean
+  listen?: number
+}
 export type Acting = Mouth & { blink: number; brow: number; smile: number; talk: number }
 export const silence: Mouth = { open: 0, round: 0, wide: 0 }
 export const demoLine = '大家好，今天一起看看新的办公室。'
@@ -121,6 +127,12 @@ export class Performance {
       8,
     )
     p.talk = approach(p.talk, mouth ? 1 : 0, 18)
+    if (direction.aligned && mouth) {
+      p.open = mouth.open
+      p.round = mouth.round
+      p.wide = mouth.wide
+      return p
+    }
     p.open = approach(p.open, mouth?.open ?? (alert ? 0.59 : 0), 36)
     p.round = approach(p.round, mouth?.round ?? (alert ? 0.55 : 0), 27)
     p.wide = approach(p.wide, mouth?.wide ?? 0, 26)

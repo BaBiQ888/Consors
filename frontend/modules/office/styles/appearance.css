@@ -800,3 +800,31 @@ dialog.fitting {
     gap: 0;
   }
 }
+
+.acting-panel select {
+  width: 100%;
+  color: #23473b;
+  background: #f2f6f0;
+  border: 1px solid #d4e0d7;
+  border-radius: 10px;
+  font: inherit;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+}
+.speech-meter {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0;
+  font-size: 13px;
+  color: #295b47;
+}
+.speech-meter progress {
+  flex: 1;
+  accent-color: #255e4b;
+  height: 8px;
+}
+.speech-meter span {
+  min-width: 68px;
+  text-align: right;
+}

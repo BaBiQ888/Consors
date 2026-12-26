@@ -33,6 +33,7 @@ export type Appearance = {
     sculpt?: Sculpt
     contour?: Contour
     portrait?: string
+    voice?: number
     bodyStyle?: 'natural' | 'classic'
   }
 
@@ -44,6 +45,7 @@ export function validAppearance(value: unknown): value is Appearance {
     Array.isArray(value) ||
     Object.keys(value).length !==
       count +
+        Number(Object.hasOwn(value, 'voice')) +
         Number(Object.hasOwn(value, 'bodyStyle')) +
         Number(Object.hasOwn(value, 'portrait')) +
         Number(Object.hasOwn(value, 'sculpt')) +
@@ -52,6 +54,8 @@ export function validAppearance(value: unknown): value is Appearance {
     return false
   const a = value as Record<string, unknown>
   return (
+    (!Object.hasOwn(a, 'voice') ||
+      (typeof a.voice === 'number' && Number.isInteger(a.voice) && a.voice >= 0 && a.voice < 8)) &&
     (!Object.hasOwn(a, 'bodyStyle') || a.bodyStyle === 'classic' || a.bodyStyle === 'natural') &&
     (!Object.hasOwn(a, 'portrait') ||
       (typeof a.portrait === 'string' && /^[a-f0-9]{32}$/.test(a.portrait))) &&

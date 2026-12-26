@@ -41,6 +41,8 @@ export class EmployeeFigure {
   private disposed = false
   private latest?: Pick<Appearance, 'sculpt' | 'contour'>
   private phase = 0
+  private accent = 0
+  private attention = 0
   private typing = 0
   private bend = 1
   constructor(
@@ -198,6 +200,12 @@ export class EmployeeFigure {
     }
     const act = this.performance.step(time, dt, still, working, discussing, cues)
     const speaking = discussing && act.talk > 0.25
+    const weight = still ? 1 : 1 - Math.exp(-dt * 9)
+    this.attention = mix(this.attention, discussing ? (cues.listen ?? 0) : 0, weight)
+    this.accent = mix(this.accent, discussing ? act.open * act.talk : 0, weight)
+    const gesture = discussing
+      ? act.talk * (0.21 + 0.31 * (0.5 + 0.5 * Math.sin(t * 2.7)) + 0.46 * this.accent)
+      : 0
     if (this.realistic) this.realistic.animate(act, t, stride)
     else if (this.head.morphTargetInfluences) {
       const m = this.head.morphTargetInfluences
@@ -208,8 +216,15 @@ export class EmployeeFigure {
       m[4] = act.round - 0.35 * act.wide
     }
     if (discussing) {
-      this.head.rotation.x += 0.08 * Math.sin(t * (speaking ? 5 : 2.2)) - 0.08
-      this.head.rotation.y += 0.18 * Math.sin(t * 1.7)
+      const nod = Math.pow(Math.max(0, Math.sin(t * 1.74)), 8)
+      this.head.rotation.x +=
+        -0.085 + (speaking ? 0.14 * this.accent + 0.032 * Math.sin(t * 4) : 0.092 * nod)
+      this.head.rotation.y += this.attention * 0.53 + 0.12 * Math.sin(t * 1.43)
+      this.head.rotation.z += 0.035 * this.attention
+      this.torso.rotation.x += 0.063 * this.accent
+      this.torso.rotation.y = 0.112 * this.attention
+    } else {
+      this.torso.rotation.y = 0
     }
     if (this.natural) {
       this.natural.pose({
@@ -220,7 +235,8 @@ export class EmployeeFigure {
         breath: breathing,
         posture: f,
         typing: this.typing,
-        speaking: discussing ? act.talk : 0,
+        speaking: gesture,
+        attention: this.attention,
         gesture: visit === 'brief' || visit === 'chat' || visit === 'coffee',
         meeting: discussing,
       })
@@ -270,8 +286,14 @@ export class EmployeeFigure {
         hand.z -= 0.343 * f
         hand.x += s * 0.062 * f
       }
-      if (speaking && s === 1)
-        hand.set(0.39 + 0.065 * Math.sin(t * 4), 1.36 + 0.1 * Math.sin(t * 5), 0.53)
+      if (gesture > 0) {
+        const emphasis = s === 1 ? gesture : gesture * 0.42 * Math.max(0, Math.cos(2.7 * t))
+        hand.lerp(
+          v(s * (0.39 + 0.067 * Math.sin(t * 4)), 1.54 + 0.08 * Math.sin(t * 5), 0.46),
+          emphasis,
+        )
+        elbow.y += 0.103 * emphasis
+      }
       if (visit === 'brief' || visit === 'chat' || visit === 'coffee') {
         if (s === 1) hand.set(0.33, 1.343 + 0.136 * Math.sin(3 * t), 0.513)
       }

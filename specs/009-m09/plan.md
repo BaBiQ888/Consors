@@ -58,6 +58,12 @@
 
 [面部动作](../../frontend/modules/office/application/showroom/performance.ts)按员工分别维护眨眼相位和表情权重。共享几何使用每个实例自己的形变权重。写实头部用[眼唇轮廓](../../frontend/modules/office/application/photo/profiles.ts)定位纹理上的上下眼睑与嘴唇，局部着色配合眉、颊和下颌形变。旧资源从锚点估算。语音文件从播放链读取短时能量和频谱。朗读用本地语音事件校正文本时钟，静音预演只读台词。退出面板释放音频节点、对象地址和计时器。详见[验证记录](../../docs/acceptance/office-performance.md)。
 
+### 合成语音与逐音素动画 · A22、A23
+
+[本机语音控制器](../../backend/src/modules/speech/controller.ts)只通过本机网关的网页身份接收短句及音色编号，独立站不提供此操作。单次请求 2 KiB、最多 48 个 UTF-16 单元，活动与等待共 4 个，串行推理。30 秒信号在推理前后检查，已进入原生计算时等其返回并丢弃取消结果。无网络合成、磁盘缓存或文本日志。可替换的[语音适配器](../../backend/src/modules/speech/kokoro.ts)核对固定模型摘要后，在内存将已存在的时长张量声明为输出，读取驱动声学解码器的整数帧长。每帧 600 个采样点，长度不匹配直接拒绝。响应包含 24 kHz 单声道 PCM16、音素及帧长，单段不超过 40 秒。
+
+[播放链](../../frontend/modules/office/application/showroom/narration.ts)以实际音频输出时间定位采样点，[音素映射](../../frontend/modules/office/application/showroom/phonemes.ts)保留闭唇和停顿，合并声调与送气标记，在其他发音末尾最多提前 30 毫秒过渡。语音和表情用同一渲染时钟采样。按需预取下一段和下一位在场发言人的首句。汇报只使用到场后的既有气泡内容，会议优先。切换公司、隐藏页面和释放场景时清理语音。安装、降级和实测见[声音验收](../../docs/acceptance/office-speech.md)。
+
 ## 异常与验证
 
 人数不足或第二个站位被挡时保留原活动。[rooms.test.mjs](../../tests/rooms.test.mjs) 检查往返路线、等待、中断和宠物回应。[interface.test.mjs](../../tests/interface.test.mjs) 验证相机投影和布置复位，显卡渲染效果仍需实机核对。

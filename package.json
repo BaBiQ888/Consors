@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup:voice": "npm ci --ignore-scripts --prefix scripts/speech --no-audit --no-fund && node scripts/speech/install.mjs",
     "check": "npm run check:types && npm run check:architecture && npm run check:specs && npm run check:map",
     "build": "node scripts/build.mjs",
     "test": "node scripts/test-module.mjs",

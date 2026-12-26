@@ -24,6 +24,7 @@ type Pose = {
   posture: number
   typing: number
   speaking: number
+  attention: number
   gesture: boolean
   meeting: boolean
 }
@@ -170,6 +171,7 @@ export function naturalBody(
     posture: f,
     typing,
     speaking,
+    attention,
     gesture,
     meeting,
   }: Pose) {
@@ -178,7 +180,11 @@ export function naturalBody(
     const hipZ = 0.134 * mid - 0.024 * f
     const shift = 0.031 * stride
     torso.position.set(shift, hipY - 0.66 * height + breath, hipZ)
-    torso.rotation.set(0.105 * mid + 0.052 * typing, 0.061 * stride, -0.016 * stride)
+    torso.rotation.set(
+      0.105 * mid + 0.052 * typing + 0.053 * speaking,
+      0.061 * stride + 0.13 * attention,
+      -0.016 * stride,
+    )
     pelvis.position.set(shift, hipY + 0.015, hipZ)
     pelvis.scale.set(width, 1, radius)
     if (skirt) {
@@ -216,8 +222,13 @@ export function naturalBody(
         wrist.z -= 0.333 * f * (1 - typing)
         wrist.y -= 0.181 * f * (1 - typing)
       }
+      if (s < 0 && speaking > 0)
+        wrist.lerp(vec(-0.37, 1.29, 0.52), 0.48 * speaking * Math.max(0, Math.cos(2.7 * t)))
       if (s > 0 && (gesture || speaking > 0)) {
-        wrist.lerp(vec(0.356, 1.387 + 0.071 * Math.sin(5 * t), 0.414), gesture ? 1 : speaking)
+        wrist.lerp(
+          vec(0.356 + 0.052 * Math.sin(3 * t), 1.51 + 0.071 * Math.sin(5 * t), 0.414),
+          gesture ? 1 : speaking,
+        )
       }
       const elbow = joint(shoulder, wrist, 0.391 * height, 0.371 * height, vec(0.21 * s, -0.69, -1))
       align(l.upper, shoulder, elbow, 0.087 * radius)

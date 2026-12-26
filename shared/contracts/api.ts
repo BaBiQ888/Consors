@@ -11,6 +11,7 @@ export const api = Object.freeze({
   tools: '/api/tools',
   browser: '/api/browser',
   apps: '/api/apps',
+  speech: '/api/speech',
   embeddings: '/api/embeddings',
   runtime: '/api/runtime',
   recipe: '/api/recipe',

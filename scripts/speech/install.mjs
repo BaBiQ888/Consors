@@ -1,0 +1,46 @@
+// Optional, explicit setup only. The running app never downloads voice data.
+import { createHash } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+const base =
+  'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/'
+const folder = new URL('./node_modules/.voices/', import.meta.url)
+const assets = {
+  'voice.onnx': 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478',
+  'zf_xiaobei.bin': '5dde6e1c9c4f12c8b327bc29c0cee361a23b52b952c04636858ba637ec66e640',
+  'zf_xiaoni.bin': '08892b62a39af0a615cd0581238db7e19e44c578e8fa0bfd0e586e93327d9cba',
+  'zf_xiaoxiao.bin': '03adb5d5e3ddd88b047954e974e651cb0a4b524c985057e5d872e962c7be1169',
+  'zf_xiaoyi.bin': 'bc1555c5c486099196ac254bae5e0bb543c121952a3092f50b7d8724f1bc36b3',
+  'zm_yunjian.bin': 'de48a00bdbf3649f07162269a2b6e0513604389bfac8a2e6c75cb34b323ad6fa',
+  'zm_yunxi.bin': '7243892fb4e560d47014090ddf010f8b8b790f3c6b029ff82b2ac06aa4e27c8b',
+  'zm_yunxia.bin': '6b2b8fc15b3df19a368daebe5c581c7fabf433ee5b8a17ffd6b3d723cff8936d',
+  'zm_yunyang.bin': '261e2c89470534dbbcb8fd98b8fdc495ec94063d9bb6c8277f7be43cccba3f42',
+}
+await mkdir(folder, { recursive: true })
+for (const [file, hash] of Object.entries(assets)) {
+  const url = base + (file === 'voice.onnx' ? 'onnx/model_quantized.onnx' : 'voices/' + file)
+  console.log('获取本机语音资源', file)
+  const result = spawnSync(
+    'curl',
+    [
+      '-q',
+      '--fail',
+      '--silent',
+      '--show-error',
+      '--location',
+      '--proto',
+      '=https',
+      '--retry',
+      '2',
+      '--max-time',
+      '360',
+      url,
+    ],
+    { maxBuffer: 100 * 1024 * 1024 },
+  )
+  if (result.status !== 0) throw Error('下载失败，请检查 curl 和网络连接。')
+  if (createHash('sha256').update(result.stdout).digest('hex') !== hash)
+    throw Error('资源校验失败。')
+  await writeFile(new URL(file, folder), result.stdout)
+}
+console.log('已安装 8 个普通话音色。')

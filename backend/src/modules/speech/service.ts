@@ -1,0 +1,57 @@
+export type Synthesizer = (
+  text: string,
+  voice: number,
+) => Promise<{ samples: Float32Array; phones: string[]; ticks: number[] }>
+// The acoustic decoder produces 600 samples per 25 ms alignment frame.
+// Reject drift or a partial decode instead of stretching a guessed timeline.
+export function encode({ samples, phones, ticks }: Awaited<ReturnType<Synthesizer>>) {
+  if (
+    !samples.length ||
+    samples.length > 24_000 * 40 ||
+    phones.length !== ticks.length ||
+    ticks.some((t) => !Number.isSafeInteger(t) || t < 1) ||
+    ticks.reduce((sum, n) => sum + n, 0) * 600 !== samples.length
+  )
+    throw Error('声画时间轴不一致。')
+  const bytes = Buffer.alloc(samples.length * 2)
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i]!
+    if (!Number.isFinite(sample)) throw Error('语音数据无效。')
+    bytes.writeInt16LE(Math.round(Math.max(-1, Math.min(1, sample)) * 32767), i * 2)
+  }
+  return { rate: 24000, pcm: bytes.toString('base64'), phones, ticks }
+}
+export class SpeechService {
+  private pending = 0
+  private queue: Promise<void> = Promise.resolve()
+  private engine?: Promise<Synthesizer>
+  constructor(private create: () => Promise<Synthesizer>) {}
+  async render(text: string, voice: number, signal: AbortSignal) {
+    signal.throwIfAborted()
+    if (this.pending >= 4) throw Error('本机语音繁忙，请稍后再试。')
+    this.pending++
+    const job = this.queue.then(async () => {
+      signal.throwIfAborted()
+      this.engine ??= this.create().catch(() => {
+        this.engine = undefined
+        throw Error('本机语音模型不可用，请检查语音资源。')
+      })
+      const run = await this.engine
+      signal.throwIfAborted()
+      const result = await run(text, voice).catch(() => {
+        throw Error('语音合成失败，请换用简短的中文台词。')
+      })
+      signal.throwIfAborted()
+      return encode(result)
+    })
+    this.queue = job.then(
+      () => {},
+      () => {},
+    )
+    try {
+      return await job
+    } finally {
+      this.pending--
+    }
+  }
+}
