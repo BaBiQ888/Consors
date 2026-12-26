@@ -62,7 +62,8 @@ test('M101 M107 总经理按指定负责人纠正分工，确认后团队沿用�
   ]
   const { ui, seen, harness, scope, employeeCalls, until } = await companyUI(t, c, script)
   await ui.click('关闭', 'dialog button')
-  await ui.click('找总经理安排工作', '.pins button')
+  await ui.click('和总经理聊天', '.pins button')
+  await ui.click('交代工作', '.manager-chat button')
   const owner = ui.d.querySelector('.ca-manager select')
   assert.equal(owner.value, '')
   await ui.fill(owner, lead.id)

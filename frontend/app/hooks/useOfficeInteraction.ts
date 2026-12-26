@@ -70,10 +70,9 @@ export function useOfficeInteraction(
   }
   function recipient(el: Element | null, e: Pick<PointerEvent, 'clientX' | 'clientY'>) {
     const badge = el?.closest<HTMLElement>('[data-office-owner]')
-    return (
-      badge?.dataset.officeOwner ||
-      (el instanceof HTMLCanvasElement ? world.current?.staffAt(e) || '' : '')
-    )
+    if (badge?.dataset.officeOwner) return badge.dataset.officeOwner
+    const person = el instanceof HTMLCanvasElement ? world.current?.personAt(e) : undefined
+    return person?.kind === 'staff' ? person.id : ''
   }
   async function attach(id: string, file: File) {
     if (reading.current) return toast('正在读取另一份资料，请稍后再试。')

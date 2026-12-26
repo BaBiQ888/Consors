@@ -30,3 +30,22 @@ Chrome 使用隔离配置打开本地构建的 [Consors.html](../../Consors.html
 | `npm run test:module -- tests/interface.test.mjs '^3D ray\|^M9 (floor guide\|company switching)'` | 3 项通过。核对场景点选、导览、布置复位和公司切换 |
 
 Chrome 使用 WebGL 2 软件渲染。1440 × 830 下从会议室切回主办公区，点击总经理名牌后焦点进入需求框。390 × 844 与 1680 × 860 下核对名牌和工位入镜。未测试真机触屏、独立显卡性能或全量回归。回退本次常驻修复并重建前端即可恢复旧取景，存档无需迁移。
+
+## 总经理悬停与直接聊天
+
+M1、M9、M68、M88、M101 和 M110 的相关场景。总经理名牌曾经只响应点击，人物命中也被员工名册过滤。旧版运行 `npm run test:module -- tests/head-actions.test.mjs '总经理'`，名牌和隐藏标签后的人物都没有弹出菜单。两项单独复测通过。点桌面中心的投影测试还发现射线会穿过桌面选中腿部。修正遮挡判断后，先用 `npm run test:module -- tests/interface.test.mjs '^3D ray'` 复测通过，再检查公司切换。
+
+Node.js 23.8.0，使用合成公司与内存数据库。执行 `npm run build`，前端调整后运行 `npm run build:frontend`。逐文件复验，文件并发为 1。
+
+| 命令 | 结果 |
+| --- | --- |
+| `npm run test:module -- tests/head-actions.test.mjs` | 8 项通过。名牌和人物、收起与焦点、触摸事件和原有员工操作 |
+| `npm run test:module -- tests/office-chat.test.mjs '总经理\|复用会议会话\|未连接服务\|停止已发出的请求\|零额度'` | 5 项通过。受控模型连续两次回复，使用同一个总经理会话，账本累计两次。无管理工具、员工草稿或个人偏好，无工单 |
+| `npm run test:module -- tests/interface.test.mjs '^3D ray\|^M9 company switching'` | 2 项通过。人物聊天、桌面派工、切换到空白公司 |
+| `npm run test:module -- tests/company-assistant.test.mjs '总经理\|同一目标\|空公司.*\|已有公司.*'` | 4 项通过。原管理工具、指定负责人、确认前后接单与撤权 |
+| `npm run test:module -- tests/company-surface.test.mjs '总经理\|空公司'` | 2 项通过。聊天转手动交付和空公司 |
+| `npm run test:module -- tests/office-interaction.test.mjs '^办公室'` | 4 项通过。员工、文件与便签拖放和取消 |
+
+Chrome 使用隔离配置与 WebGL 2 软件渲染，1366 × 810 下从名牌移入菜单，点击聊天后焦点进入消息框，点「交代工作」切到需求框。人物本体可悬停或点击直接聊天。390 × 844 下核对聊天对话框。未连外部模型，未验证真实费用、真机触屏、语音通话或全量回归。
+
+聊天使用已有仅聊天标记，服务端与前端需要一起更新并重新启动本机服务。旧服务会拒绝总经理聊天，页面保留输入，不自动重发。回退本次提交并重新构建前后端即可恢复原入口，无需迁移存档。已开启的浏览器聊天保留设置可在回退前从聊天设置中清空。

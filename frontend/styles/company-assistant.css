@@ -13,6 +13,16 @@
 .manager-pin:hover {
   box-shadow: 0 0 0 2px #f5c77e, 0 3px 8px #243f3733;
 }
+.manager-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.manager-chat .ca-manager small {
+  color: #53665e;
+  line-height: 1.5;
+}
 .ca-manager {
   display: flex;
   gap: 10px;

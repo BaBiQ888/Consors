@@ -49,7 +49,8 @@ function validate(j: unknown, company: string, settings: Settings): asserts j is
       validId(scope.source),
   )
   if (scope.owner === assistantOwner)
-    check(j.kind === 'private' && j.engine === 'model' && !j.chatOnly && j.omitPreference === true)
+    check(j.kind === 'private' && j.engine === 'model' && j.omitPreference === true &&
+      (!j.chatOnly || !!j.profile))
   check(record(source) && source.id === scope.source && field(source.name, 150) && field(source.text, 30000))
   check(
     field(j.role, 20) && field(j.name, 128) && field(j.prompt, j.engine === 'model' ? 1200 : 3000),
@@ -126,7 +127,7 @@ function allocation(prices: Prices, j: Ticket | TeamStep, preference = '') {
   return cost(prices, {
     input:
       bytes +
-      ('scope' in j && j.scope.owner === assistantOwner ? managementBytes : 0) +
+      ('scope' in j && j.scope.owner === assistantOwner && !j.chatOnly ? managementBytes : 0) +
       ('staffing' in j && j.staffing ? Buffer.byteLength(staffingInstruction + JSON.stringify(staffingTools)) : 0) +
       Buffer.byteLength(j.profile?.system || '') +
       (preference ? Buffer.byteLength(JSON.stringify(preference)) + 256 : 0) +

@@ -17,12 +17,15 @@ import {
   X,
 } from 'lucide-react'
 import { deskSignal } from '../../modules/office/application/studio'
+import { managerAppearance } from '../../modules/office/application/manager'
+import { companyManager } from '../../modules/platform/application/workspace'
 import Avatar from '../../modules/office/views/Avatar'
 import type { ShellState } from '../hooks/useShell'
 
 type Props = Pick<
   ShellState,
   | 'c'
+  | 'open'
   | 'canvas'
   | 'pins'
   | 'world'
@@ -33,9 +36,12 @@ type Props = Pick<
   | 'sessionFor'
 >
 
-const primary = [
+const conversation = [
   ['chat', '聊天', MessageCircle],
   ['task', '交代工作', BriefcaseBusiness],
+] as const
+const primary = [
+  ...conversation,
   ['collaborate', '找人协作', Users],
   ['file', '交资料', Paperclip],
   ['status', '工作进度', ClipboardList],
@@ -96,8 +102,8 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
     function open(id: string, via: Anchor['via'], x: number, y: number) {
       stay()
       if (active?.id === id && via === 'hover') return
-      opener = Array.from(badges!.querySelectorAll<HTMLElement>('[data-office-owner]')).find(
-        (el) => el.dataset.officeOwner === id,
+      opener = Array.from(badges!.querySelectorAll<HTMLElement>(badgeSelector)).find(
+        (el) => badgeId(el) === id,
       )
       const box = opener && !opener.hidden ? opener.getBoundingClientRect() : undefined
       // A meeting or hidden tags may have no visible nameplate.
@@ -119,8 +125,13 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
       }
       show(active)
     }
+    // A manager can be addressed here without becoming a recipient for dropped files or staff.
+    const badgeSelector = '[data-office-owner], [data-pin="manager"]'
     function badge(target: EventTarget | null) {
-      return target instanceof Element ? target.closest<HTMLElement>('[data-office-owner]') : null
+      return target instanceof Element ? target.closest<HTMLElement>(badgeSelector) : null
+    }
+    function badgeId(el: HTMLElement | null) {
+      return el?.dataset.pin === 'manager' ? companyManager.id : el?.dataset.officeOwner
     }
     // A walking badge can move out from under a stationary pointer. Keep its
     // original hit area until the pointer moves away or enters the menu.
@@ -130,7 +141,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
     }
     function enter(e: PointerEvent) {
       if (e.buttons || e.pointerType === 'touch' || (active && active.via !== 'hover')) return
-      const id = badge(e.target)?.dataset.officeOwner
+      const id = badgeId(badge(e.target))
       if (!id) return
       stay()
       intent = window.setTimeout(() => open(id, 'hover', e.clientX, e.clientY), 125)
@@ -146,7 +157,8 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
       if (intent !== undefined) return
       intent = window.setTimeout(() => {
         intent = undefined
-        const id = world.current?.staffAt({ clientX: x, clientY: y })
+        const hit = world.current?.personAt({ clientX: x, clientY: y })
+        const id = hit?.kind === 'manager' ? companyManager.id : hit?.id
         if (id) open(id, 'hover', x, y)
         else if (overOriginalPin(x, y)) stay()
         else leave()
@@ -167,7 +179,7 @@ function useHeadAnchor({ canvas, pins, world, interaction: { tapMenu } }: Props)
         close(true)
         return
       }
-      const id = badge(e.target)?.dataset.officeOwner
+      const id = badgeId(badge(e.target))
       if (id && badges?.contains(e.target as Node) && (e.key === 'ArrowDown' || e.key === ' ')) {
         e.preventDefault()
         open(id, 'keyboard', 0, 0)
@@ -215,8 +227,9 @@ export function HeadActions(props: Props) {
   const { c, current, sessionFor, inspect, interaction, status } = props
   const [expanded, expand] = useState<Anchor>()
   const more = !!anchor && expanded === anchor
-  const person = anchor && c.staff.find((s) => s.id === anchor.id)
-  const cue = person && deskSignal(c, person.id)
+  const manager = anchor?.id === companyManager.id
+  const person = manager ? companyManager : anchor && c.staff.find((s) => s.id === anchor.id)
+  const cue = !manager && person ? deskSignal(c, person.id) : undefined
   useLayoutEffect(() => {
     const box = menu.current
     if (!box || !anchor) return
@@ -234,9 +247,9 @@ export function HeadActions(props: Props) {
   }, [anchor, menu, more, cue?.label])
   if (!anchor || !person) return null
   const id = person.id
-  const available = interaction.active(id)
-  const work = current(id)?.work
-  const editingLocked = !!(sessionFor(id) || work?.plan || work?.delegation)
+  const available = manager || interaction.active(id)
+  const work = manager ? undefined : current(id)?.work
+  const editingLocked = !manager && !!(sessionFor(id) || work?.plan || work?.delegation)
   return (
     <div
       ref={menu}
@@ -248,9 +261,9 @@ export function HeadActions(props: Props) {
       onPointerLeave={anchor.leave}
     >
       <div className="head-actions-label">
-        <Avatar look={person.look} appearance={person.appearance} size={28} />
+        <Avatar look={person.look} appearance={manager ? managerAppearance : person.appearance} size={28} />
         <strong>{person.name}</strong>
-        {cue ? (
+        {manager ? null : cue ? (
           <button
             type="button"
             onClick={() => {
@@ -267,8 +280,8 @@ export function HeadActions(props: Props) {
           <X />
         </button>
       </div>
-      <div className="head-actions-grid">
-        {(more ? secondary : primary).map(([action, label, Icon]) => (
+      <div className={manager ? 'head-actions-grid manager-actions' : 'head-actions-grid'}>
+        {(manager ? conversation : more ? secondary : primary).map(([action, label, Icon]) => (
           <button
             type="button"
             key={action}
@@ -284,7 +297,8 @@ export function HeadActions(props: Props) {
                 return
               }
               anchor.close()
-              interaction.choose(id, action)
+              if (manager) props.open(action === 'chat' ? 'managerChat' : 'assistant')
+              else interaction.choose(id, action)
             }}
           >
             <Icon />

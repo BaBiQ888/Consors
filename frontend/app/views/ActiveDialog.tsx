@@ -1,4 +1,8 @@
 import { CompanyAssistant } from '../../modules/employees/views/CompanyAssistant'
+import { StaffChat } from '../../modules/employees/views/StaffChat'
+import { companyManager } from '../../modules/platform/application/workspace'
+import { managerAppearance } from '../../modules/office/application/manager'
+import Avatar from '../../modules/office/views/Avatar'
 import { EmployeeDialog } from './EmployeeDialog'
 import { Modal } from './display'
 import { OfficeForm } from './OfficeForm'
@@ -11,6 +15,7 @@ export function ActiveDialog(state: ShellState) {
   if (!modal) return null
   const dialogName = {
     assistant: '公司助手',
+    managerChat: '和总经理聊天',
     agentSettings: '员工 AI 设置',
     delegate: '主管托管',
     mission: '目标派工',
@@ -31,8 +36,23 @@ export function ActiveDialog(state: ShellState) {
   }
 
   return (
-    <Modal title={dialogName[modal]} close={close}>
-      {modal === 'assistant' ? (
+    <Modal key={modal === 'managerChat' ? 'managerChat' : 'dialog'} title={dialogName[modal]} close={close}>
+      {modal === 'managerChat' ? (
+        <div className="manager-chat" key={state.c.id}>
+          <div className="ca-manager">
+            <Avatar look={companyManager.look} appearance={managerAppearance} size={42} />
+            <div>
+              <strong>{state.c.name}</strong>
+              <small>聊天不会自动派工。</small>
+            </div>
+            <button type="button" className="secondary" onClick={() => state.open('assistant')}>交代工作</button>
+          </div>
+          <StaffChat name={companyManager.name} chat={state.staffChat({ ...companyManager, appearance: managerAppearance })}
+            budget={state.showBudget}
+            models={() => { close(); state.operate(33) }}
+            settings={() => { close(); state.operate(33) }} />
+        </div>
+      ) : modal === 'assistant' ? (
         <CompanyAssistant key={state.c.id} c={state.c}
           ready={!!state.duty && !state.dutyError && !!state.c.duty?.ledger && !state.storageWarning}
           manual={state.storageWarning ? undefined : (owner, goal) => state.privateChat(owner, '', goal)}

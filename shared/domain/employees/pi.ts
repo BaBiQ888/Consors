@@ -194,7 +194,7 @@ export async function runPi(job: Job, driver: StepDriver = piDriver): Promise<Ou
             ...(job.reply ? { reply: true } : {}),
             ...(job.staffing ? { staffing: true as const } : {}),
             ...(job.chatOnly ? { chatOnly: true as const } : {}),
-            ...(job.scope.owner === assistantOwner ? { management: true as const } : {}),
+            ...(job.scope.owner === assistantOwner && !job.chatOnly ? { management: true as const } : {}),
           },
           signal,
         )

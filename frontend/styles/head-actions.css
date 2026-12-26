@@ -67,6 +67,9 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.head-actions-grid.manager-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .head-actions-grid button {
   border-radius: 12px;
   min-height: 55px;

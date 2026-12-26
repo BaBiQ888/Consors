@@ -172,10 +172,11 @@ export function OfficeStage({
               type="button"
               className="pin manager-pin"
               data-pin="manager"
-              aria-label="找总经理安排工作"
+              aria-label="和总经理聊天"
+              aria-keyshortcuts="ArrowDown Space"
+              aria-description="悬停或按向下键选择聊天、交代工作。点击直接聊天。"
               aria-haspopup="dialog"
-              title="找总经理安排工作"
-              onClick={() => open('assistant')}
+              onClick={() => open('managerChat')}
             >
               <BriefcaseBusiness size={14} />
               总经理
@@ -266,6 +267,7 @@ export function OfficeStage({
           c={c}
           canvas={canvas}
           current={current}
+          open={open}
           inspect={inspect}
           interaction={interaction}
           pins={pins}

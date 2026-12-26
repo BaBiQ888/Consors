@@ -49,7 +49,7 @@ import { architecture, disposeArt, free, furnishing, person, pet, postMarker } f
 import { footprint, type Point, type Company } from '../../../../shared/domain/office/model'
 import { software } from '../../tools/application/software'
 
-export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager'; id: string }
+export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' | 'managerDesk'; id: string }
 export type WorldState = {
   planning?: boolean
   c: Company
@@ -359,9 +359,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
           hit = { kind: 'item', id: hit.id === '0' ? '@cat' : '@dog' }
         if (state.build && hit.kind === 'staff')
           hit = { kind: 'item', id: actors.get(hit.id)!.seat }
-      } else if (!state.build && manager.visible) {
+      }
+      // The desk is not pickable furniture outside build mode. It can still
+      // occlude the seated figure below the work surface.
+      if (!state.build && manager.visible && (!near || (hit.kind === 'manager' && near.point.y < -desktop.constant))) {
         const top = ray.ray.intersectPlane(desktop, new T.Vector3())
-        if (top && onManagerDesk(top, state.c.layout)) hit = { kind: 'manager', id: state.c.id }
+        if (top && onManagerDesk(top, state.c.layout)) hit = { kind: 'managerDesk', id: state.c.id }
       }
     }
     return { hit, point }
@@ -755,11 +758,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   return {
     enhanced: !!studio,
     update,
-    staffAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
-      if (state.build || state.planning) return ''
+    personAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
+      if (state.build || state.planning) return
       const { hit } = hitAt(event)
-      if (hit.kind === 'staff') return hit.id
-      return hit.kind === 'item' ? state.c.staff.find((p) => p.seat === hit.id)?.id : ''
+      if (hit.kind === 'staff' || hit.kind === 'manager') return hit
+      const person = hit.kind === 'item' && state.c.staff.find((p) => p.seat === hit.id)
+      if (person) return { kind: 'staff' as const, id: person.id }
     },
     view,
     visit,

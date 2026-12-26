@@ -237,7 +237,7 @@ export function StaffChat({
       <div className="staff-compose">
         <textarea
           ref={input}
-          id="employee-message"
+          id={chat.manager ? 'manager-message' : 'employee-message'}
           aria-label={'给' + name + '发消息'}
           placeholder={pending ? '等待回复…' : '说点什么…'}
           maxLength={1200}
@@ -312,7 +312,8 @@ export function StaffChat({
           </p>
           {!unavailable && model && (
             <p>
-              发送即同意将本条消息、主动引用的交稿正文、员工姓名、岗位、工作说明、已确认偏好和最近六组普通对话交给{' '}
+              {chat.manager ? '发送即同意将本条消息、总经理身份和最近六组普通对话交给'
+                : '发送即同意将本条消息、主动引用的交稿正文、员工姓名、岗位、工作说明、已确认偏好和最近六组普通对话交给'}{' '}
               {model.model}（{model.destination}）。每次发送只请求一次，停止后仍可能计费。
             </p>
           )}

@@ -122,6 +122,43 @@ async function office(t, calls, reply, profile = {}, options = {}) {
   return { ...ui, lin, session, seen, commands, ledger, board, open, send, log, input }
 }
 
+test('总经理直接聊天沿用公司助手身份，连续回复不带管理工具、员工偏好或派工', async (t) => {
+  const ui = await office(t, 4, async (message) => '讨论一下' + message)
+  await ui.fill('#employee-message', '林夏的私人草稿')
+  const log = () => ui.d.querySelector('.manager-chat .staff-chat-log')?.textContent ?? ''
+  const ask = async (message) => {
+    await ui.fill('#manager-message', message)
+    const send = ui.btn('发送', '.manager-chat button')
+    send.click()
+    send.click()
+    await until(ui, () => log().includes('讨论一下' + message))
+  }
+  await ui.click('和总经理聊天', '.pins button')
+  assert.equal(ui.seen.length, 0)
+  assert.equal(ui.d.querySelector('dialog #company-request'), null)
+  await ask('帮我安排活动')
+  await ui.click('关闭', 'dialog button')
+  assert.equal(ui.input().value, '林夏的私人草稿')
+  await ui.click('和总经理聊天', '.pins button')
+  await ask('先准备什么')
+  assert.equal(ui.seen.length, 2)
+  for (const { request, input, data } of ui.seen) {
+    assert.equal(request.tools, undefined)
+    assert.equal(input.role, '总经理')
+    assert.equal(data.name, '总经理')
+    assert.ok(!JSON.stringify(request).includes(preference))
+    assert.ok(!JSON.stringify(request).includes('林夏的私人草稿'))
+  }
+  assert.deepEqual(ui.seen[1].data.history, [{ message: '帮我安排活动', reply: '讨论一下帮我安排活动' }])
+  const { jobs, totals } = ui.ledger()
+  assert.equal(totals.used, 2)
+  assert.ok(jobs.every(j => j.owner === '_company_assistant' && j.sessionId === jobs[0].sessionId))
+  assert.ok(jobs[0].sessionId && jobs[0].sessionId !== ui.session.id)
+  assert.equal(ui.company().tasks.length, 0)
+  assert.deepEqual((await ui.board({ op: 'read' })).tasks, [])
+  assert.equal(ui.d.querySelector('dialog .staff-chat-drafts'), null)
+})
+
 test('员工聊天 · 零额度时问候与其他消息都保留草稿，不生成回复、不派工或调整预算', async (t) => {
   const ui = await office(t, 0, assert.fail)
   await ui.fill('#employee-message', '你好')

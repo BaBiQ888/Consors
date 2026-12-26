@@ -11,6 +11,7 @@ export type Page =
   | 'company'
 export type Dialog =
   | 'assistant'
+  | 'managerChat'
   | 'agentSettings'
   | 'delegate'
   | 'mission'

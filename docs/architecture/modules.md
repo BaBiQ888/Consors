@@ -33,7 +33,7 @@
 | [frontend/app/hooks/useSession.ts](../../frontend/app/hooks/useSession.ts) | 10 / 12 | — |
 | [frontend/app/hooks/useShell.ts](../../frontend/app/hooks/useShell.ts) | 17 / 28 | [M1](../../specs/001-m01/plan.md) |
 | [frontend/app/main.tsx](../../frontend/app/main.tsx) | 2 / 0 | [M28](../../specs/028-m28/plan.md)、[M111](../../specs/111-m111/plan.md)、[M117](../../specs/117-m117/plan.md) |
-| [frontend/app/views/ActiveDialog.tsx](../../frontend/app/views/ActiveDialog.tsx) | 7 / 1 | — |
+| [frontend/app/views/ActiveDialog.tsx](../../frontend/app/views/ActiveDialog.tsx) | 11 / 1 | — |
 | [frontend/app/views/AdvancedMenu.tsx](../../frontend/app/views/AdvancedMenu.tsx) | 2 / 1 | — |
 | [frontend/app/views/CompaniesPage.tsx](../../frontend/app/views/CompaniesPage.tsx) | 4 / 1 | [M112](../../specs/112-m112/plan.md) |
 | [frontend/app/views/CompanyHome.tsx](../../frontend/app/views/CompanyHome.tsx) | 10 / 2 | [M109](../../specs/109-m109/plan.md)、[M110](../../specs/110-m110/plan.md) |
@@ -42,7 +42,7 @@
 | [frontend/app/views/DesktopStorage.tsx](../../frontend/app/views/DesktopStorage.tsx) | 2 / 1 | [M112](../../specs/112-m112/plan.md) |
 | [frontend/app/views/EmployeeDialog.tsx](../../frontend/app/views/EmployeeDialog.tsx) | 5 / 1 | — |
 | [frontend/app/views/EmployeePage.tsx](../../frontend/app/views/EmployeePage.tsx) | 16 / 1 | — |
-| [frontend/app/views/HeadActions.tsx](../../frontend/app/views/HeadActions.tsx) | 3 / 1 | [M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
+| [frontend/app/views/HeadActions.tsx](../../frontend/app/views/HeadActions.tsx) | 5 / 1 | [M81](../../specs/081-m81/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/app/views/LayoutPage.tsx](../../frontend/app/views/LayoutPage.tsx) | 8 / 1 | [M10](../../specs/010-m10/plan.md) |
 | [frontend/app/views/LayoutToolbar.tsx](../../frontend/app/views/LayoutToolbar.tsx) | 1 / 1 | — |
 | [frontend/app/views/MeetingPage.tsx](../../frontend/app/views/MeetingPage.tsx) | 5 / 1 | [M3](../../specs/003-m03/plan.md)、[M16](../../specs/016-m16/plan.md) |
@@ -194,7 +194,7 @@
 | [frontend/modules/employees/views/PlanningPanel.tsx](../../frontend/modules/employees/views/PlanningPanel.tsx) | 4 / 1 | [M43](../../specs/043-m43/plan.md) |
 | [frontend/modules/employees/views/SchedulingPanel.tsx](../../frontend/modules/employees/views/SchedulingPanel.tsx) | 12 / 1 | [M35](../../specs/035-m35/plan.md) |
 | [frontend/modules/employees/views/SessionNotice.tsx](../../frontend/modules/employees/views/SessionNotice.tsx) | 5 / 5 | [M8](../../specs/008-m08/plan.md)、[M68](../../specs/068-m68/plan.md)、[M76](../../specs/076-m76/plan.md) |
-| [frontend/modules/employees/views/StaffChat.tsx](../../frontend/modules/employees/views/StaffChat.tsx) | 6 / 1 | [M68](../../specs/068-m68/plan.md)、[M88](../../specs/088-m88/plan.md) |
+| [frontend/modules/employees/views/StaffChat.tsx](../../frontend/modules/employees/views/StaffChat.tsx) | 6 / 2 | [M68](../../specs/068-m68/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/views/SupervisorPanel.tsx](../../frontend/modules/employees/views/SupervisorPanel.tsx) | 11 / 4 | [M11](../../specs/011-m11/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/employees/views/ToolActivity.tsx](../../frontend/modules/employees/views/ToolActivity.tsx) | 2 / 1 | [M83](../../specs/083-m83/plan.md) |
 | [frontend/modules/employees/views/WakeControl.tsx](../../frontend/modules/employees/views/WakeControl.tsx) | 1 / 2 | [M84](../../specs/084-m84/plan.md) |
@@ -226,7 +226,7 @@
 | [frontend/modules/office/application/layoutArt.ts](../../frontend/modules/office/application/layoutArt.ts) | 2 / 3 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/life.ts](../../frontend/modules/office/application/life.ts) | 6 / 2 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/localAsset.ts](../../frontend/modules/office/application/localAsset.ts) | 0 / 2 | — |
-| [frontend/modules/office/application/manager.ts](../../frontend/modules/office/application/manager.ts) | 5 / 4 | [M9](../../specs/009-m09/plan.md) |
+| [frontend/modules/office/application/manager.ts](../../frontend/modules/office/application/manager.ts) | 5 / 6 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/office.ts](../../frontend/modules/office/application/office.ts) | 19 / 3 | [M1](../../specs/001-m01/plan.md)、[M9](../../specs/009-m09/plan.md)、[M21](../../specs/021-m21/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/office/application/photo/detect.ts](../../frontend/modules/office/application/photo/detect.ts) | 1 / 5 | — |
 | [frontend/modules/office/application/photo/fit.ts](../../frontend/modules/office/application/photo/fit.ts) | 3 / 4 | [M9](../../specs/009-m09/plan.md) |
@@ -272,7 +272,7 @@
 | [frontend/modules/office/views/ActingPanel.tsx](../../frontend/modules/office/views/ActingPanel.tsx) | 7 / 2 | [M1](../../specs/001-m01/plan.md) |
 | [frontend/modules/office/views/AppearanceEditor.tsx](../../frontend/modules/office/views/AppearanceEditor.tsx) | 10 / 2 | — |
 | [frontend/modules/office/views/AppearanceStage.tsx](../../frontend/modules/office/views/AppearanceStage.tsx) | 7 / 1 | — |
-| [frontend/modules/office/views/Avatar.tsx](../../frontend/modules/office/views/Avatar.tsx) | 3 / 19 | — |
+| [frontend/modules/office/views/Avatar.tsx](../../frontend/modules/office/views/Avatar.tsx) | 3 / 20 | — |
 | [frontend/modules/office/views/Blueprint.tsx](../../frontend/modules/office/views/Blueprint.tsx) | 4 / 1 | [M10](../../specs/010-m10/plan.md) |
 | [frontend/modules/office/views/Builder.tsx](../../frontend/modules/office/views/Builder.tsx) | 7 / 1 | [M10](../../specs/010-m10/plan.md) |
 | [frontend/modules/office/views/ExpansionPanel.tsx](../../frontend/modules/office/views/ExpansionPanel.tsx) | 12 / 1 | [M21](../../specs/021-m21/plan.md) |
@@ -315,7 +315,7 @@
 | [frontend/modules/platform/application/storage.ts](../../frontend/modules/platform/application/storage.ts) | 3 / 5 | [M1](../../specs/001-m01/plan.md)、[M28](../../specs/028-m28/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [frontend/modules/platform/application/sync.ts](../../frontend/modules/platform/application/sync.ts) | 4 / 3 | [M31](../../specs/031-m31/plan.md) |
 | [frontend/modules/platform/application/workers.ts](../../frontend/modules/platform/application/workers.ts) | 2 / 2 | — |
-| [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 12 / 111 | [M68](../../specs/068-m68/plan.md)、[M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
+| [frontend/modules/platform/application/workspace.ts](../../frontend/modules/platform/application/workspace.ts) | 12 / 113 | [M68](../../specs/068-m68/plan.md)、[M101](../../specs/101-m101/plan.md)、[M106](../../specs/106-m106/plan.md) |
 | [frontend/modules/platform/views/Briefing.tsx](../../frontend/modules/platform/views/Briefing.tsx) | 6 / 5 | [M5](../../specs/005-m05/plan.md) |
 | [frontend/modules/platform/views/CloudPanel.tsx](../../frontend/modules/platform/views/CloudPanel.tsx) | 8 / 1 | [M22](../../specs/022-m22/plan.md)、[M31](../../specs/031-m31/plan.md)、[M99](../../specs/099-m99/plan.md) |
 | [frontend/modules/platform/views/CloudRun.tsx](../../frontend/modules/platform/views/CloudRun.tsx) | 1 / 1 | [M22](../../specs/022-m22/plan.md) |
@@ -563,7 +563,7 @@
 | [backend/src/modules/workforce/application/schedule.ts](../../backend/src/modules/workforce/application/schedule.ts) | 7 / 2 | [M12](../../specs/012-m12/plan.md)、[M35](../../specs/035-m35/plan.md)、[M81](../../specs/081-m81/plan.md) |
 | [backend/src/modules/workforce/application/session-grant.ts](../../backend/src/modules/workforce/application/session-grant.ts) | 1 / 4 | — |
 | [backend/src/modules/workforce/application/teams.ts](../../backend/src/modules/workforce/application/teams.ts) | 11 / 2 | [M29](../../specs/029-m29/plan.md)、[M80](../../specs/080-m80/plan.md) |
-| [backend/src/modules/workforce/application/validation.ts](../../backend/src/modules/workforce/application/validation.ts) | 6 / 8 | [M5](../../specs/005-m05/plan.md) |
+| [backend/src/modules/workforce/application/validation.ts](../../backend/src/modules/workforce/application/validation.ts) | 6 / 8 | [M5](../../specs/005-m05/plan.md)、[M68](../../specs/068-m68/plan.md) |
 | [backend/src/modules/workforce/application/work-status.ts](../../backend/src/modules/workforce/application/work-status.ts) | 4 / 1 | [M76](../../specs/076-m76/plan.md) |
 | [backend/src/modules/workforce/contracts.ts](../../backend/src/modules/workforce/contracts.ts) | 2 / 16 | — |
 | [backend/src/modules/workforce/domain/budget.ts](../../backend/src/modules/workforce/domain/budget.ts) | 1 / 8 | [M5](../../specs/005-m05/plan.md) |
@@ -776,7 +776,7 @@
 | [shared/domain/employees/decide.ts](../../shared/domain/employees/decide.ts) | 6 / 2 | [M8](../../specs/008-m08/plan.md) |
 | [shared/domain/employees/models.ts](../../shared/domain/employees/models.ts) | 3 / 7 | [M33](../../specs/033-m33/plan.md) |
 | [shared/domain/employees/operations.ts](../../shared/domain/employees/operations.ts) | 7 / 8 | [M12](../../specs/012-m12/plan.md)、[M81](../../specs/081-m81/plan.md)、[M107](../../specs/107-m107/plan.md) |
-| [shared/domain/employees/pi.ts](../../shared/domain/employees/pi.ts) | 10 / 6 | [M2](../../specs/002-m02/plan.md)、[M6](../../specs/006-m06/plan.md)、[M7](../../specs/007-m07/plan.md)、[M8](../../specs/008-m08/plan.md)、[M30](../../specs/030-m30/plan.md)、[M57](../../specs/057-m57/plan.md) |
+| [shared/domain/employees/pi.ts](../../shared/domain/employees/pi.ts) | 10 / 6 | [M2](../../specs/002-m02/plan.md)、[M6](../../specs/006-m06/plan.md)、[M7](../../specs/007-m07/plan.md)、[M8](../../specs/008-m08/plan.md)、[M30](../../specs/030-m30/plan.md)、[M57](../../specs/057-m57/plan.md)、[M68](../../specs/068-m68/plan.md) |
 | [shared/domain/employees/plan.ts](../../shared/domain/employees/plan.ts) | 3 / 17 | [M7](../../specs/007-m07/plan.md) |
 | [shared/domain/employees/runMission.ts](../../shared/domain/employees/runMission.ts) | 4 / 3 | [M7](../../specs/007-m07/plan.md) |
 | [shared/domain/employees/scheduling.ts](../../shared/domain/employees/scheduling.ts) | 12 / 4 | [M35](../../specs/035-m35/plan.md) |

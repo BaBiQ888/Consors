@@ -1,6 +1,6 @@
 import { assistantOwner } from '../../../../shared/contracts/company-assistant'
 import { interactiveDuty } from '../../../infrastructure/transport/employees'
-import type { Company } from '../../../../shared/domain/office/model'
+import type { Company, Staff } from '../../../../shared/domain/office/model'
 import { uid } from '../../../../shared/domain/office/journal'
 import { profileOf, validateAccess } from '../../../../shared/domain/employees/agent'
 import { gateway } from '../../employees/application/pi'
@@ -62,6 +62,11 @@ export type ModuleProps = {
 export { supportsEntryWork, supportsEntryFeedback } from '../../../infrastructure/transport/http'
 export { callHarness, callTools } from '../../../infrastructure/transport/employees'
 
+// Both modes share the reserved queue identity without adding a roster entry.
+export const companyManager: Staff = {
+  id: assistantOwner, name: '总经理', role: '总经理', dept: '', boss: '', seat: '', look: 1,
+}
+
 // Each interactive turn has a unique execution ID but shares the meeting or
 // project budget. Only the initiating panel can consume its response.
 export function modelFor(
@@ -77,7 +82,7 @@ export function modelFor(
     if (current.id !== company) throw Error('公司已经切换，请重新授权')
     const managing = personId === assistantOwner
     const person = managing
-      ? { id: assistantOwner, name: '公司助手', role: '公司管理助手', dept: '', boss: '', seat: '', look: 0 }
+      ? companyManager
       : current.staff.find((e) => e.id === personId)
     if (!person) throw Error('该员工已离开公司')
     const profile = profileOf(person)
@@ -98,7 +103,7 @@ export function modelFor(
       profile,
       target,
       name: info.model,
-      role: person.role,
+      role: managing && kind !== 'chat' ? '公司管理助手' : person.role,
       scope: { company, owner: personId, task: kind === 'reply' ? id : target, source: source.id },
       source,
       prompt,
