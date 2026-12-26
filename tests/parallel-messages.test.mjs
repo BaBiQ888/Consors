@@ -108,7 +108,7 @@ test('M73 通信 · 无效分支或轮次不足时整组拒绝，禁止私自转
   state.employees[2].profile.model = 'demo'
   parent.limit = 4
   assert.ok(available(state))
-  assert.throws(() => interact70(state, parent, request(3)), /轮次/)
+  assert.throws(() => interact70(state, parent, request(3)), /无法继续拆分/)
   parent.limit = 12
   assert.deepEqual(state, snapshot)
   interact70(state, parent, request())

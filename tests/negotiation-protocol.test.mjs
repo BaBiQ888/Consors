@@ -65,7 +65,7 @@ test('M74 通信 · 仅根单可拆解，工具目录与发送分别核对模式
   root.negotiation = true
   root.limit = 3
   assert.equal(tool(state), undefined)
-  assert.throws(() => send(state), /轮次/)
+  assert.throws(() => send(state), /无法继续拆分/)
   root.limit = 4
   const descriptor = tool(state)
   assert.deepEqual(descriptor.parameters.properties.base.enum, [0])
@@ -76,7 +76,7 @@ test('M74 通信 · 仅根单可拆解，工具目录与发送分别核对模式
   root.pending = draft()
   assert.throws(
     () => send(state, draft(0, [seats, time, { part: '甲', to: 'd', text: '甲' }])),
-    /轮次/,
+    /无法继续拆分/,
   )
   state.employees[2].profile.tools = []
   assert.throws(() => send(state), /权限/)
