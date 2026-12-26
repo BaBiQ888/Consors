@@ -589,6 +589,9 @@ export function HarnessDesk({
     [employee, select] = useState(fromEmployee ? seed.text : '')
   const [consent, grant] = useState('')
   const [id, renew] = useState(uid)
+  // Counts new orders only. Every edit renews the order id for idempotency,
+  // which must not wipe the tools the user has just ticked.
+  const [orderEpoch, nextOrder] = useState(0)
   const active = activeStaff(c)
   const [owner, lead] = useState(leader ?? active[0]?.id ?? '')
   const [team, choose] = useState(() => (owner ? [owner] : []))
@@ -639,7 +642,7 @@ export function HarnessDesk({
   useLayoutEffect(() => {
     allow(automaticPairs(registry))
     grant('')
-  }, [definitions, toolRevision, owner, JSON.stringify(team), id])
+  }, [definitions, toolRevision, owner, JSON.stringify(team), orderEpoch])
   const aliases = employees.map((e) => {
     const staff = c.staff.find((s) => s.id === e.id)
     const info = gateway(staff, 'autonomous')
@@ -839,6 +842,7 @@ export function HarnessDesk({
     grant('')
     mark(!!job)
     renew(uid())
+    nextOrder((n) => n + 1)
     warn('')
   }
   function leaveFollowUp(target: string) {
@@ -940,6 +944,7 @@ export function HarnessDesk({
           setSource('')
         }
         renew(uid())
+        nextOrder((n) => n + 1)
         mark(false)
         grant('')
         allow([])
