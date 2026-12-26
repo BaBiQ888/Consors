@@ -34,6 +34,10 @@ export class DesktopActivity {
 
   async baseline(focus: Focus) {
     if (this.focus?.company === focus.company) return
+    // A commit can switch companies while the previous poll is still paging.
+    // Finish that read before resetting the indices, so it cannot become the
+    // new baseline or overwrite the new company's notification tokens.
+    if (this.reading) await this.reading.catch(() => {})
     this.pending.clear()
     this.notice = null
     this.all = this.attention = undefined

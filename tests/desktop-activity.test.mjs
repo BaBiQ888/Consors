@@ -82,3 +82,28 @@ test('M113 公司、来源和版本隔离，回执变化不重复派工，切换
   assert.deepEqual(await f.resolve(both.notice), { source: 'expired' })
   assert.deepEqual(await f.resolve('invalid'), { source: 'expired' })
 })
+
+test('M114 切换公司时旧轮询仍在读取，新公司的第一次交稿不能被当成旧待办', async () => {
+  let delivered = false
+  const company = name => ({ company: name, receipts: new Set() })
+  const old = company('first'), current = company('second')
+  const service = new DesktopActivity('a'.repeat(48), {
+    request({ company, ifRevision }) {
+      const revision = company + Number(delivered)
+      if (ifRevision === revision) return { version: 1, revision, unchanged: true }
+      const items = company === 'second' && delivered
+        ? [{ source: 'harness', root: 'draft', state: 'done', updated: 1 }] : []
+      return { version: 1, revision, items, more: false, nextCursor: null }
+    },
+  })
+  await service.baseline(old)
+  const polling = service.read(old, { op: 'poll' })
+  await Promise.all([polling, service.baseline(current)])
+  delivered = true
+  const first = await service.read(current, { op: 'poll' })
+  assert.equal(first.count, 1)
+  assert.match(first.notice, /^[a-f0-9-]{36}$/)
+  assert.deepEqual(await service.read(current, { op: 'resolve', company: old.company, token: first.notice }),
+    { source: 'expired' })
+  assert.equal((await service.read(current, { op: 'resolve', company: current.company, token: first.notice })).root, 'draft')
+})

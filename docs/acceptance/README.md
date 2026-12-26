@@ -87,7 +87,7 @@
 | [M113 后台工作与 Mac 交付](../../specs/113-m113/tasks.md) | [A203 关窗与退出](M111-M114.md) | 待复验长时间隐藏、真实休眠、意外退出和未知外部动作 |
 | [M113 后台工作与 Mac 交付](../../specs/113-m113/tasks.md) | [A204 提醒与文件](M111-M114.md) | 真实系统通知的授权、拒绝和点击，Finder 拖放及保存面板的取消、覆盖仍待实测 |
 | [M113 后台工作与 Mac 交付](../../specs/113-m113/tasks.md) | [A205 Mac 安装](M111-M114.md) | 本机临时签名。待依赖再分发复核、Developer ID、时间戳、公证、Intel 与干净设备安装验收 |
-| [M114 Windows 兼容](../../specs/114-m114/tasks.md) | [A206 Windows 安装](M111-M114.md) | Windows 11 实装、缺运行时、签名、升级中断及卸载待测 |
+| [M114 Windows 兼容](../../specs/114-m114/tasks.md) | [A206 Windows 安装](M111-M114.md) | Windows Server 已验证安装、占用拒绝、同版覆盖、卸载和合成文件保留。Windows 11、缺运行时与签名待测 |
 | [M114 Windows 兼容](../../specs/114-m114/tasks.md) | [A207 宿主兼容](M111-M114.md) | Windows 11 输入、托盘、通知、路径和进程退出待测 |
 | [M114 Windows 兼容](../../specs/114-m114/tasks.md) | [A208 业务一致](M111-M114.md) | Windows 11、Mac、Web 三端补料、撤权、原单、费用和验收对照未完成 |
 

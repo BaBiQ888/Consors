@@ -30,14 +30,23 @@ $guard = [Threading.Mutex]::new($false, 'Local\Consors.Office.Desktop')
 try { Invoke-Package $setup '/S' 2 } finally { $guard.Dispose() }
 Invoke-Package $setup '/S'
 if ((Get-Content $marker) -ne 'M114' -or (Test-Path (Join-Path $root 'previous'))) { throw 'Upgrade failed' }
-Write-Output 'Install, lock refusal and upgrade OK'
+# Simulate interruption after the old directory has been moved aside.
+Rename-Item (Join-Path $root 'app') -NewName 'previous'
+Invoke-Package $setup '/S'
+if (!(Test-Path $office) -or (Test-Path (Join-Path $root 'previous')) -or
+    (Get-Content $marker) -ne 'M114') { throw 'Interrupted upgrade recovery failed' }
+Write-Output 'Install, lock refusal, upgrade and interrupted swap recovery OK'
 try {
     if (!(Get-Process explorer -ErrorAction SilentlyContinue)) {
         Start-Process explorer.exe
         Start-Sleep -Seconds 3
     }
     Invoke-Package $office '--self-test'
-    Write-Output 'WebView2, tray, hidden work, return to order, save and restore OK'
+    $node = Join-Path $root 'app\node.exe'
+    if (Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $node }) {
+        throw 'The installed service is still running'
+    }
+    Write-Output 'WebView2, tray, hidden work, return to order, save, restore and service exit OK'
 } finally {
     Invoke-Package (Join-Path $root 'app\Uninstall.exe') '/S'
     # NSIS launches a temporary copy of the uninstaller.
