@@ -73,7 +73,7 @@
 | [frontend/app/workbench/destinations.ts](../../frontend/app/workbench/destinations.ts) | 1 / 1 | [M110](../../specs/110-m110/plan.md) |
 | [frontend/app/workbench/navigation.ts](../../frontend/app/workbench/navigation.ts) | 1 / 1 | [M68](../../specs/068-m68/plan.md) |
 | [frontend/app/workbench/portfolio.ts](../../frontend/app/workbench/portfolio.ts) | 2 / 1 | — |
-| [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 57 / 4 | [M44](../../specs/044-m44/plan.md)、[M110](../../specs/110-m110/plan.md) |
+| [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 58 / 4 | [M44](../../specs/044-m44/plan.md)、[M110](../../specs/110-m110/plan.md) |
 | [frontend/app/workbench/useWorkbench.ts](../../frontend/app/workbench/useWorkbench.ts) | 7 / 2 | — |
 
 ## 前端 · 业务模块 · 282
@@ -374,7 +374,7 @@
 | [frontend/infrastructure/transport/client.ts](../../frontend/infrastructure/transport/client.ts) | 1 / 4 | [M112](../../specs/112-m112/plan.md) |
 | [frontend/infrastructure/transport/cloud.ts](../../frontend/infrastructure/transport/cloud.ts) | 3 / 1 | [M22](../../specs/022-m22/plan.md) |
 | [frontend/infrastructure/transport/connectors.ts](../../frontend/infrastructure/transport/connectors.ts) | 1 / 9 | [M37](../../specs/037-m37/plan.md)、[M97](../../specs/097-m97/plan.md) |
-| [frontend/infrastructure/transport/desktop.ts](../../frontend/infrastructure/transport/desktop.ts) | 0 / 11 | [M111](../../specs/111-m111/plan.md)、[M112](../../specs/112-m112/plan.md)、[M113](../../specs/113-m113/plan.md) |
+| [frontend/infrastructure/transport/desktop.ts](../../frontend/infrastructure/transport/desktop.ts) | 0 / 12 | [M111](../../specs/111-m111/plan.md)、[M112](../../specs/112-m112/plan.md)、[M113](../../specs/113-m113/plan.md) |
 | [frontend/infrastructure/transport/dutyHistory.ts](../../frontend/infrastructure/transport/dutyHistory.ts) | 3 / 1 | [M5](../../specs/005-m05/plan.md)、[M80](../../specs/080-m80/plan.md) |
 | [frontend/infrastructure/transport/employees.ts](../../frontend/infrastructure/transport/employees.ts) | 4 / 3 | [M5](../../specs/005-m05/plan.md)、[M80](../../specs/080-m80/plan.md) |
 | [frontend/infrastructure/transport/execution.ts](../../frontend/infrastructure/transport/execution.ts) | 3 / 5 | [M50](../../specs/050-m50/plan.md) |

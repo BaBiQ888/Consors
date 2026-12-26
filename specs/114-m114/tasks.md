@@ -19,20 +19,20 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ## 逐项记录
 
-### A206 Windows 安装 · 待开发
+### A206 Windows 安装 · 部分验证
 
-- [ ] 核对本机行为。已列入[M114 设计](../../specs/114-m114/plan.md)，暂无实现证据
-- [ ] 继续复验。在 Windows x64 验证运行时、签名安装和卸载
+- [x] 核对本机行为。[Windows 包检查](../../tests/desktop-windows.test.mjs)与解包逐文件核对
+- [ ] 继续复验。Windows 11 实装、缺运行时、签名、升级中断及卸载待测
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)
 
-### A207 宿主兼容 · 待开发
+### A207 宿主兼容 · 部分验证
 
-- [ ] 核对本机行为。已列入[M114 设计](../../specs/114-m114/plan.md)，暂无实现证据
-- [ ] 继续复验。覆盖两端权限拒绝、进程退出及平台专属路径
+- [x] 核对本机行为。[宿主](../../desktop/src/windows.rs)交叉编译，[提醒及文件名](../../desktop/src/windows_rules.rs)规则、本机桌面协议测试通过
+- [ ] 继续复验。Windows 11 输入、托盘、通知、路径和进程退出待测
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)
 
-### A208 业务一致 · 待开发
+### A208 业务一致 · 部分验证
 
-- [ ] 核对本机行为。已列入[M114 设计](../../specs/114-m114/plan.md)，暂无实现证据
-- [ ] 继续复验。分别记录三端实际结果及未覆盖的系统版本
+- [x] 核对本机行为。[图形自检](../../desktop/web/verify.ts)在 Mac 完成合成工单，期间 Web 独立运行
+- [ ] 继续复验。Windows 11、Mac、Web 三端补料、撤权、原单、费用和验收对照未完成
 - [查看原始验收记录](../../docs/acceptance/M111-M114.md)

@@ -11,7 +11,7 @@ struct Summary {
     notice: Option<String>,
 }
 
-fn validated_name(name: &str) -> bool {
+pub(crate) fn validated_name(name: &str) -> bool {
     name.ends_with(".md")
         && name.len() <= 240
         && name.len() > 3
@@ -51,7 +51,7 @@ pub async fn save_markdown(
     {
         return Err("请核对 Markdown 文件名和正文大小。");
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let path = if state.probe {
             Some(state.host.lock().map_err(|_| "无法保存。")?.data.clone())
@@ -59,11 +59,11 @@ pub async fn save_markdown(
             None
         };
         main_thread(&window, move || {
-            crate::mac::save(name, body, path.as_deref())
+            crate::native::save(name, body, path.as_deref())
         })
         .await?
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     Err("当前系统暂不支持原生另存。")
 }
 
@@ -73,9 +73,9 @@ pub async fn desktop_alerts(
     change: bool,
 ) -> Result<&'static str, &'static str> {
     trusted(&window)?;
-    #[cfg(target_os = "macos")]
-    return main_thread(&window, move || crate::mac::settings(change)).await;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos"))]
+    return main_thread(&window, move || crate::native::settings(change)).await;
+    #[cfg(not(any(windows, target_os = "macos")))]
     Ok("unsupported")
 }
 
@@ -95,8 +95,8 @@ pub fn route(app: &AppHandle, action: &str) {
             let _ = window.hide();
             return;
         }
-        #[cfg(target_os = "macos")]
-        "quit" => return crate::mac::confirm(true),
+        #[cfg(any(windows, target_os = "macos"))]
+        "quit" => return crate::native::confirm(true),
         "wake" | "preferences" => {}
         "show" | "settings" | "latest" => {}
         token if uuid::Uuid::parse_str(token).is_ok_and(|id| id.to_string() == token) => {}
@@ -160,8 +160,9 @@ pub fn monitor(app: AppHandle, window: WebviewWindow) {
                     ),
                     None => (-1, 0, String::new()),
                 };
-                #[cfg(target_os = "macos")]
-                let _ = app.run_on_main_thread(move || crate::mac::update(count, running, &token));
+                #[cfg(any(windows, target_os = "macos"))]
+                let _ =
+                    app.run_on_main_thread(move || crate::native::update(count, running, &token));
                 last = next;
             }
         }

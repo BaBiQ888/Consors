@@ -15,6 +15,8 @@ function localBridge(): Bridge | undefined {
 }
 
 function DesktopPanel({ client, version }: { client: DesktopClient; version?: string }) {
+  const windows = client.platform === 'windows'
+  const tray = windows ? '系统托盘' : '菜单栏'
   const [alerts, setAlerts] = useState<AlertState>()
   const [error, warn] = useState('')
   const sequence = useRef(0)
@@ -27,7 +29,7 @@ function DesktopPanel({ client, version }: { client: DesktopClient; version?: st
         warn('')
       }
     } catch {
-      if (turn === sequence.current) warn('无法读取通知权限。菜单栏待办仍可使用。')
+      if (turn === sequence.current) warn('无法读取通知权限。' + tray + '待办仍可使用。')
     }
   }
   useEffect(() => {
@@ -52,11 +54,12 @@ function DesktopPanel({ client, version }: { client: DesktopClient; version?: st
           <h3>Consors 桌面版</h3>
           <span className="ws-kicker">v{version}</span>
         </div>
-        <p>关窗后，从菜单栏的楼宇图标查看当前公司的待办和运行数量，或从程序坞返回办公室。</p>
-        <p className="ws-muted">Mac 保持唤醒时，已接单的工作可能继续计费。草稿和审批需要你亲自处理。完全退出会停止本应用的服务。</p>
+        <p>{windows ? '关窗后，点击任务栏通知区域的楼宇图标返回办公室。右键查看待办、运行数量或完全退出。图标可能在隐藏图标中。'
+          : '关窗后，从菜单栏的楼宇图标查看当前公司的待办和运行数量，或从程序坞返回办公室。'}</p>
+        <p className="ws-muted">{windows ? '电脑' : 'Mac '}保持唤醒时，已接单的工作可能继续计费。草稿和审批需要你亲自处理。完全退出会停止本应用的服务。</p>
         <div className="ws-row">
           <button className="ws-btn" onClick={() => void client.hide().catch(() => warn('无法收起窗口。'))}>
-            收起到菜单栏
+            收起到{tray}
           </button>
         </div>
       </section>
@@ -65,7 +68,8 @@ function DesktopPanel({ client, version }: { client: DesktopClient; version?: st
           <h4><Bell size={17} aria-hidden="true" />系统通知</h4>
           <p role="status">{!alerts ? '正在核对权限…' : alerts === 'asking' ? '等待系统确认…'
             : alerts === 'denied' || alerts === 'error' ? '系统通知不可用。请在系统设置的通知中核对 Consors 权限。'
-            : on ? '已开启。点击通知回到原单。' : alerts === 'unsupported' ? '当前系统暂不支持通知。' : '已关闭。菜单栏和应用内仍保留待办。'}</p>
+            : on ? '已开启。点击通知回到原单。' : alerts === 'unsupported' ? '当前系统暂不支持通知。' : '已关闭。' + tray + '和应用内仍保留待办。'}</p>
+          {windows && <p className="ws-muted">提醒受 Windows 通知设置和「请勿打扰」限制。未收到提醒时，仍可从托盘查看待办。</p>}
           <p className="ws-muted">求助、审批和交稿等变化只发送通用提醒，隐藏公司、员工、文件名和正文。</p>
           <div className="ws-row">
             <button className="ws-btn" disabled={!alerts || alerts === 'asking' || alerts === 'unsupported'}

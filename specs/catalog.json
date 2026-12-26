@@ -4303,10 +4303,16 @@
       "title": "Windows 兼容",
       "folder": "specs/114-m114/",
       "scope": "Windows 打包、系统集成与同一工作场景复验",
-      "state": "待开发",
+      "state": "部分验证",
       "files": [
         "backend/src/start.ts",
-        "scripts/macos-api.mjs"
+        "scripts/macos-api.mjs",
+        "desktop/src/windows.rs",
+        "desktop/src/windows/tray.rs",
+        "desktop/src/windows/delivery.rs",
+        "scripts/build-desktop.mjs",
+        "desktop/windows/installer.nsi",
+        "desktop/windows/verify.ps1"
       ],
       "tests": [
         "tests/transport-layers.test.mjs",
@@ -6168,27 +6174,27 @@
     "A206": {
       "file": "M111-M114.md",
       "id": "M114",
-      "state": "待开发",
-      "proof": "已列入[M114 设计](../../specs/114-m114/plan.md)，暂无实现证据",
-      "gap": "在 Windows x64 验证运行时、签名安装和卸载",
+      "state": "部分验证",
+      "proof": "[Windows 包检查](../../tests/desktop-windows.test.mjs)与解包逐文件核对",
+      "gap": "Windows 11 实装、缺运行时、签名、升级中断及卸载待测",
       "scenario": "Windows 安装",
       "condition": "目标架构干净构建并安装，验证 WebView2 缺失处理、内置运行时、升级回退和卸载保留数据"
     },
     "A207": {
       "file": "M111-M114.md",
       "id": "M114",
-      "state": "待开发",
-      "proof": "已列入[M114 设计](../../specs/114-m114/plan.md)，暂无实现证据",
-      "gap": "覆盖两端权限拒绝、进程退出及平台专属路径",
+      "state": "部分验证",
+      "proof": "[宿主](../../desktop/src/windows.rs)交叉编译，[提醒及文件名](../../desktop/src/windows_rules.rs)规则、本机桌面协议测试通过",
+      "gap": "Windows 11 输入、托盘、通知、路径和进程退出待测",
       "scenario": "宿主兼容",
       "condition": "同一套桌面协议样本在两端通过，实机验证输入、图形、托盘、文件路径、通知和进程回收"
     },
     "A208": {
       "file": "M111-M114.md",
       "id": "M114",
-      "state": "待开发",
-      "proof": "已列入[M114 设计](../../specs/114-m114/plan.md)，暂无实现证据",
-      "gap": "分别记录三端实际结果及未覆盖的系统版本",
+      "state": "部分验证",
+      "proof": "[图形自检](../../desktop/web/verify.ts)在 Mac 完成合成工单，期间 Web 独立运行",
+      "gap": "Windows 11、Mac、Web 三端补料、撤权、原单、费用和验收对照未完成",
       "scenario": "业务一致",
       "condition": "用相同合成材料在 Windows、Mac 和 Web 完成派工、补料、撤权与验收，比对工作状态、范围、版本和费用"
     }

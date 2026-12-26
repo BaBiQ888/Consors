@@ -1,0 +1,38 @@
+# Only run on a disposable GitHub-hosted machine with an unused profile.
+$ErrorActionPreference = 'Stop'
+$root = Join-Path $env:LOCALAPPDATA 'Programs\Consors Desktop'
+$data = Join-Path $env:LOCALAPPDATA 'com.consors.office.desktop'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Consors.Office.Desktop'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Consors Desktop.lnk'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or (Test-Path $root) -or (Test-Path $data) -or
+    (Test-Path $key) -or (Test-Path $shortcut)) { throw 'Expected a clean hosted runner' }
+
+function Invoke-Package([string]$File, [string]$ArgsText, [int]$Expected = 0) {
+    $process = Start-Process -PassThru -FilePath $File -ArgumentList $ArgsText
+    if (!$process.WaitForExit(100000)) { $process.Kill(); throw 'Process timeout' }
+    if ($process.ExitCode -ne $Expected) { throw "Expected $Expected, got $($process.ExitCode) for $File" }
+}
+
+$setup = (Resolve-Path (Join-Path $env:CONSORS_WINDOWS_DIST 'Consors-Setup-x64.exe')).Path
+$office = Join-Path $root 'app\Consors.exe'
+$marker = Join-Path $data 'synthetic.txt'
+New-Item $data -ItemType Directory | Out-Null
+Set-Content $marker 'M114'
+Invoke-Package $setup '/S'
+if (!(Test-Path $office) -or !(Test-Path $key) -or !(Test-Path $shortcut)) { throw 'Incomplete install' }
+$guard = [Threading.Mutex]::new($false, 'Local\Consors.Office.Desktop')
+try { Invoke-Package $setup '/S' 2 } finally { $guard.Dispose() }
+Invoke-Package $setup '/S'
+if ((Get-Content $marker) -ne 'M114' -or (Test-Path (Join-Path $root 'previous'))) { throw 'Upgrade failed' }
+Write-Output 'Install, lock refusal and upgrade OK'
+try {
+    Invoke-Package $office '--self-test'
+    Write-Output 'WebView2, tray, hidden work, return to order, save and restore OK'
+} finally {
+    Invoke-Package (Join-Path $root 'app\Uninstall.exe') '/S'
+    # NSIS launches a temporary copy of the uninstaller.
+    for ($i = 0; $i -lt 100 -and (Test-Path $key); $i++) { Start-Sleep -Milliseconds 100 }
+    if ((Test-Path $office) -or (Test-Path $key) -or (Test-Path $shortcut) -or
+        (Get-Content $marker) -ne 'M114') { throw 'Uninstall or data retention failed' }
+    Write-Output 'Uninstall and retention OK'
+}

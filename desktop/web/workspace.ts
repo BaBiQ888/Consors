@@ -1,7 +1,7 @@
 import { firstSave, storeKey } from '../../shared/domain/office/model'
 import { readWorkspace } from '../../frontend/modules/platform/application/storage'
 import type { DesktopClient, DesktopWorkspace, RecoverySet } from '../../frontend/infrastructure/transport/desktop'
-import { client, OfficeActive, workspace } from './client'
+import { action, client, OfficeActive, workspace } from './client'
 
 const clientKey = 'consors:duty:v1'
 const pairKey = 'consors:desktop:pair:v1'
@@ -161,6 +161,7 @@ export async function connect(current: Status, fail: (message: string) => void):
   install(binding, raw)
   const archive = new Archive(binding, raw, fail)
   return {
+    platform: await action('windows') ? 'windows' : 'mac',
     workspace: archive,
     identity: () => archive.identity(),
     hide: client.hide,

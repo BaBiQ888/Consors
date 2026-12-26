@@ -1,0 +1,43 @@
+name: Windows desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-windows.yml'
+      - 'desktop/src/windows*.rs'
+      - 'desktop/src/windows/**'
+      - 'desktop/windows/**'
+      - 'scripts/windows-installer.mjs'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      CONSORS_WINDOWS_DIST: 'dist/Consors Windows'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Prepare x64 build tools
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP node.zip
+          Invoke-WebRequest https://nodejs.org/dist/v24.10.0/node-v24.10.0-win-x64.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne 'adc1a2d5ca79c92e94f3a58c3ec0efa76bdb488769ba4d4b50990e4c84896060') { throw 'Node checksum' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP 'node-v24.10.0-win-x64' >> $env:GITHUB_PATH
+          $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
+          if (!(Test-Path $nsis)) { choco install nsis --version=3.11 -y --no-progress }
+          if (!(Test-Path $nsis)) { throw 'NSIS missing' }
+          "MAKENSIS=$nsis" >> $env:GITHUB_ENV
+      - run: npm.cmd ci --no-fund --no-audit
+      - run: npm.cmd run build:desktop -- --windows
+      - run: npm.cmd run test:module -- tests/desktop-windows.test.mjs
+      - run: npm.cmd run test:module -- tests/desktop.test.mjs
+      - name: Verify install, upgrade, isolated GUI and uninstall
+        run: ./desktop/windows/verify.ps1

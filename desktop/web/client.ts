@@ -23,7 +23,7 @@ export async function workspace<T>(input: object): Promise<T> {
   return result
 }
 
-export const action = (action: 'ready' | 'hide' | 'show' | 'settings' | 'wake' | 'inbox' | 'passed' | 'failed') =>
+export const action = (action: 'windows' | 'ready' | 'hide' | 'show' | 'settings' | 'wake' | 'inbox' | 'passed' | 'failed') =>
   call<boolean>('desktop_window', { action })
 
 export const session = () => call<PublicSession>('office', {

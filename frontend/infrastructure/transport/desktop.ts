@@ -27,6 +27,7 @@ export interface DesktopTransport {
   hide(): Promise<void>
 }
 export interface DesktopClient extends DesktopTransport {
+  readonly platform: 'windows' | 'mac'
   workspace: DesktopWorkspace
   identity(): string
 }

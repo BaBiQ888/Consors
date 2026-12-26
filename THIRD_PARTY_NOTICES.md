@@ -18,6 +18,12 @@ Consors 自有代码的项目级许可证尚未选定。此页记录随仓库和
 
 内置 [Node.js 24.10.0](https://nodejs.org/dist/v24.10.0/) 的 macOS arm64 二进制，许可及第三方声明保存在 `Node-LICENSE.txt`。[官方清单](https://nodejs.org/dist/v24.10.0/SHASUMS256.txt)中 darwin-arm64.tar.xz 的 SHA-256 为 `0ba4910a69a256798729d5a3a42539d0b72670c052b67519b5f79f246121084a`，本机构建在临时签名前另核对可执行文件和许可的摘要。使用原网页与内置工具的许可声明。正式分发前须检查运行时安全更新，独立重验后才更换锁定版本。
 
+## Windows 桌面试用包
+
+- 内置同版 [Node.js Windows x64 压缩包](https://nodejs.org/dist/v24.10.0/node-v24.10.0-win-x64.zip)中的原始程序和许可，构建时分别验证摘要。安装包内约 86 MiB 来自该运行时。补全锁文件中 esbuild 0.27.2 同版本平台可选包的 npm 摘要，仅用于构建。
+- 直接使用 Cargo 锁内的 [windows-sys 0.61.2](https://crates.io/crates/windows-sys/0.61.2) 调用系统托盘、对话框及作业对象。MIT 或 Apache-2.0，解压源码约 18 MiB，按需编译。通过 [webview2-com-sys 0.38.2](https://crates.io/crates/webview2-com-sys/0.38.2) 使用 WebView2 加载器。GNU 目标附带原始 x64 DLL，160320 字节，MSVC 目标静态链接。Edge WebView2 运行时由系统提供。[微软 SDK 和运行时分发条款](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)需在对外分发前单独复核。
+- [NSIS](https://nsis.sourceforge.io/License) 用于生成当前用户安装器，交叉构建使用 3.13 的 Unicode 引导程序、系统插件和 zlib 压缩。通过 Homebrew 核对工具来源与瓶装包摘要。安装器限本地验证，未发布。Windows 验证任务使用固定提交的 [actions/checkout](https://github.com/actions/checkout) 读取源码，无产物上传。
+
 ## 维护
 
 [构建脚本](scripts/build-meta.mjs)从本机已安装依赖及仓库读取原文，保留现有版权与许可标记。[发布脚本](scripts/release.mjs)校验浏览器子集并随适用包保留相关声明。源码构建依赖见 [package.json](package.json)。更新第三方组件时同步核对来源、固定版本、适配差异、上游声明及校验值，禁止仅为绕过检查改写摘要。

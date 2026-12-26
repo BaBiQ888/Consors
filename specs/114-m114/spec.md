@@ -2,7 +2,7 @@
 
 # M114 Windows 兼容 · 需求规格
 
-[模块总表](../README.md) · [技术设计](plan.md) · [验证任务](tasks.md) · [产品需求](../../docs/agent-working-prd.md)
+[模块总表](../README.md) · [技术设计](plan.md) · [验证任务](tasks.md) · [产品需求](../../docs/agent-working-prd.md) · [使用说明](../../docs/M114.md)
 
 ## 用户场景
 

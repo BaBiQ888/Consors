@@ -57,6 +57,8 @@ struct Pending {
 type Calls = Arc<Mutex<HashMap<u64, Pending>>>;
 
 struct Process {
+    #[cfg(windows)]
+    _job: Option<std::os::windows::io::OwnedHandle>,
     child: Child,
     writer: mpsc::SyncSender<Vec<u8>>,
     calls: Calls,
@@ -179,6 +181,11 @@ impl Host {
             command.creation_flags(0x08000000);
         }
         let mut child = command.spawn()?;
+        #[cfg(windows)]
+        let job = crate::windows::contain(&child).inspect_err(|_| {
+            let _ = child.kill();
+            let _ = child.wait();
+        })?;
         let mut input = child.stdin.take().unwrap();
         let output = child.stdout.take().unwrap();
         let (writer, incoming) = mpsc::sync_channel::<Vec<u8>>(24);
@@ -198,6 +205,8 @@ impl Host {
             }
         });
         Ok(Process {
+            #[cfg(windows)]
+            _job: Some(job),
             child,
             writer,
             calls,
@@ -314,6 +323,8 @@ mod tests {
         let mut host = Host::new(PathBuf::new(), PathBuf::new());
         let (writer, _rx) = mpsc::sync_channel(1);
         host.process = Some(Process {
+            #[cfg(windows)]
+            _job: None,
             child,
             writer,
             calls: Calls::default(),

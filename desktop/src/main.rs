@@ -2,8 +2,16 @@
 
 #[cfg(target_os = "macos")]
 mod mac;
+#[cfg(target_os = "macos")]
+use mac as native;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as native;
 mod service;
 mod system;
+#[cfg(any(windows, test))]
+mod windows_rules;
 use service::{Host, Request};
 use std::{
     fs::{self, File},
@@ -73,22 +81,23 @@ async fn desktop_window(
 ) -> Result<bool, &'static str> {
     trusted(&window)?;
     match action.as_str() {
+        "windows" => return Ok(cfg!(windows)),
         "ready" => return Ok(state.probe),
         "hide" => {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             if state.probe {
-                system::main_thread(&window, || mac::confirm(false)).await?;
+                system::main_thread(&window, || native::confirm(false)).await?;
             } else {
                 window
-                    .run_on_main_thread(|| mac::confirm(false))
+                    .run_on_main_thread(|| native::confirm(false))
                     .map_err(|_| "无法收起窗口。")?;
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             window.hide().map_err(|_| "无法收起窗口。")?;
         }
         "show" | "settings" | "wake" if state.probe => route(window.app_handle(), &action),
-        #[cfg(target_os = "macos")]
-        "inbox" if state.probe => return system::main_thread(&window, mac::probe).await,
+        #[cfg(any(windows, target_os = "macos"))]
+        "inbox" if state.probe => return system::main_thread(&window, native::probe).await,
         "passed" if state.probe => {
             if window.is_visible().unwrap_or(true) {
                 return Err("未隐藏窗口。");
@@ -96,11 +105,11 @@ async fn desktop_window(
             window.show().map_err(|_| "恢复失败。")?;
             state.passed.store(true, Ordering::Release);
             println!("Consors Desktop: WebGL, service, hidden job and restore OK / import preview and copy OK / backup, restore and identity repair OK / menu, pending order and Markdown OK / attachment consent OK");
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             window
-                .run_on_main_thread(|| mac::confirm(true))
+                .run_on_main_thread(|| native::confirm(true))
                 .map_err(|_| "退出失败。")?;
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             window.app_handle().exit(0);
         }
         "failed" if state.probe => window.app_handle().exit(1),
@@ -121,6 +130,8 @@ fn resources() -> std::io::Result<PathBuf> {
 
 fn main() {
     let probe = std::env::args().nth(1).as_deref() == Some("--self-test");
+    #[cfg(windows)]
+    let _instance = windows::preflight(probe);
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             office,
@@ -149,9 +160,14 @@ fn main() {
                 .write(true)
                 .open(data.join("office.lock"))?;
             if lock.try_lock().is_err() {
+                #[cfg(windows)]
+                windows::reopen(probe);
+                #[cfg(not(windows))]
                 eprintln!("此工作区已打开，请从程序坞返回原窗口。");
                 std::process::exit(1);
             }
+            #[cfg(windows)]
+            let profile = data.join("WebView2");
             app.manage(Desktop {
                 host: Mutex::new(Host::new(resources()?, data)),
                 _lock: lock,
@@ -169,8 +185,10 @@ fn main() {
                     .incognito(probe)
                     .disable_drag_drop_handler()
                     .on_navigation(local)
-                    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-                    .build()?;
+                    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+            #[cfg(windows)]
+            let window = window.data_directory(profile);
+            let window = window.build()?;
             if probe {
                 let handle = app.handle().clone();
                 thread::spawn(move || {
@@ -179,34 +197,41 @@ fn main() {
                     handle.exit(1);
                 });
             }
-            #[cfg(target_os = "macos")]
-            mac::install(app)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            native::install(app)?;
             system::monitor(app.handle().clone(), window);
             Ok(())
         })
         .on_window_event(|_window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(windows, target_os = "macos"))]
                 {
                     api.prevent_close();
-                    mac::confirm(false);
+                    native::confirm(false);
                 }
             }
         })
         .build(tauri::generate_context!())
-        .expect("无法打开 Consors 桌面工作台。");
+        .unwrap_or_else(|_| {
+            #[cfg(windows)]
+            windows::startup_error(probe);
+            eprintln!("无法打开 Consors 桌面工作台。");
+            std::process::exit(1);
+        });
     app.run(|handle, event| match event {
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => route(handle, "show"),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         RunEvent::ExitRequested { api, .. } => {
             let state = handle.state::<Desktop>();
             if !state.probe && !state.quitting.load(Ordering::Acquire) {
                 api.prevent_exit();
-                mac::confirm(true);
+                native::confirm(true);
             }
         }
         RunEvent::Exit => {
+            #[cfg(windows)]
+            windows::remove();
             let state = handle.state::<Desktop>();
             state.quitting.store(true, Ordering::Release);
             if let Ok(mut host) = state.host.lock() {
@@ -229,6 +254,13 @@ mod tests {
     use super::*;
     #[test]
     fn only_bundled_main_page() {
+        #[cfg(windows)]
+        for valid in [
+            "http://tauri.localhost/",
+            "http://tauri.localhost/index.html",
+        ] {
+            assert!(local(&valid.parse().unwrap()));
+        }
         #[cfg(target_os = "macos")]
         for valid in [
             "tauri://localhost",
@@ -238,6 +270,8 @@ mod tests {
             assert!(local(&valid.parse().unwrap()));
         }
         for invalid in [
+            "http://tauri.localhost/index.html?x",
+            "http://tauri.localhost.evil/",
             "http://127.0.0.1:4399/",
             "https://localhost/",
             "tauri://localhost/x",

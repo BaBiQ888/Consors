@@ -100,6 +100,7 @@ import M58 from '../../modules/projects/views/DesktopActionsPanel'
 import M59 from '../../modules/organization/views/TenantsPanel'
 import M60 from '../../modules/platform/views/WorkersPanel'
 import M61 from '../../modules/organization/views/BillingPanel'
+import { desktopClient } from '../../infrastructure/transport/desktop'
 import M62 from '../../modules/office/views/MacHostPanel'
 import M63 from '../../modules/projects/views/SchedulingPanel'
 import M64 from '../../modules/projects/views/ExecutionPanel'
@@ -157,7 +158,7 @@ export const modules = [
   { id: 59, name: '企业组织', Icon: Building, Panel: M59 },
   { id: 60, name: '分布式调度', Icon: ServerCog, Panel: M60 },
   { id: 61, name: '订阅与计费', Icon: ReceiptText, Panel: M61 },
-  { id: 62, name: 'Mac 客户端', Icon: Laptop, Panel: M62 },
+  { id: 62, name: desktopClient?.platform === 'windows' ? 'Windows 客户端' : 'Mac 客户端', Icon: Laptop, Panel: M62 },
   { id: 63, name: '项目排期', Icon: CalendarRange, Panel: M63 },
   { id: 64, name: '并行执行', Icon: PlayCircle, Panel: M64 },
   { id: 65, name: '版本审批', Icon: BadgeCheck, Panel: M65 },
