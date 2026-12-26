@@ -23,6 +23,7 @@ import {
   type Strategy57,
   type Task57,
 } from '../application/evaluation'
+import { downloadFile } from '../../../infrastructure/files'
 
 const sides = [0, 1] as const
 const plans = { lead: '本地 · 首两句', match: '本地 · 目标检索' }
@@ -321,11 +322,7 @@ function Desk(props: ModuleProps) {
     if (!value) return
     try {
       const data = JSON.stringify(export57(value, c.duty?.ledger?.jobs), null, 2)
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
-      a.download = 'consors-evaluation.json'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      downloadFile('consors-evaluation.json', data, 'application/json')
     } catch {
       message('下载失败，请检查浏览器权限。')
     }

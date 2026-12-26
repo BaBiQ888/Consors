@@ -9,6 +9,7 @@ import {
   type View,
   type Script,
 } from '../../../../shared/domain/platform/persistentWorkspace-store'
+import { downloadFile } from '../../../infrastructure/files'
 
 // Never promote a CSV header or supplied note into instructions.
 export function handoffGoal(file: TextFile, extra: string) {
@@ -72,10 +73,5 @@ export const starter = (language: Language, inputs: string[]): Script => ({
 })
 
 export function download(file: TextFile) {
-  const href = URL.createObjectURL(new Blob([file.text], { type: 'text/plain;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = href
-  a.download = file.name
-  a.click()
-  window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+  downloadFile(file.name, file.text)
 }

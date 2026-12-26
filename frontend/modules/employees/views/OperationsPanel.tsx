@@ -27,13 +27,10 @@ import {
   type ScheduleBase,
   type ScheduleCommand,
 } from '../../../../shared/domain/employees/operations'
+import { downloadFile } from '../../../infrastructure/files'
 
 function saveMarkdown(name: string, body: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }))
-  link.download = name
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  downloadFile(name, body, 'text/markdown;charset=utf-8')
 }
 
 export default function M12({

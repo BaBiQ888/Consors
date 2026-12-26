@@ -10,17 +10,14 @@ import {
   saveVersion,
   type StorageState,
 } from '../application/storage'
+import { downloadFile } from '../../../infrastructure/files'
 
 function download(snapshot: CloudPreview) {
-  const url = URL.createObjectURL(new Blob([snapshot.raw], { type: 'application/json' }))
-  const el = document.createElement('a')
-  el.href = url
-  el.download =
-    'Consors-' + snapshot.name.replace(/[\\/:*?"<>|]/g, '-') + '-' + Date.now() + '.json'
-  document.body.appendChild(el)
-  el.click()
-  el.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(
+    'Consors-' + snapshot.name.replace(/[\\/:*?"<>|]/g, '-') + '-' + Date.now() + '.json',
+    snapshot.raw,
+    'application/json',
+  )
 }
 
 export default function StoragePanel({

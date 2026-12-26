@@ -1,4 +1,5 @@
 import type { Prepared } from '../companyOrders'
+import { downloadFile } from '../../../../infrastructure/files'
 
 export function positive(raw: string, max = Number.MAX_SAFE_INTEGER) {
   const n = Number(raw)
@@ -28,16 +29,9 @@ export function json(raw: string): unknown {
   try { return JSON.parse(raw) } catch { throw Error('请提供有效的 JSON。') }
 }
 export function download(name: string, body: Uint8Array | string, type = 'text/plain;charset=utf-8') {
-  const a = document.createElement('a')
-  a.download = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
-  const url = URL.createObjectURL(new Blob([typeof body === 'string' ? body : new Uint8Array(body)], { type }))
-  try {
-    a.href = url
-    a.click()
-    return '已请求下载 ' + a.download + '，请核对浏览器下载记录。'
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const safe = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+  downloadFile(safe, typeof body === 'string' ? body : new Uint8Array(body), type)
+  return '已请求下载 ' + safe + '，请核对浏览器下载记录。'
 }
 export function saveText(name: string, body: string, preview: string[], details: object = {}): Prepared {
   return {

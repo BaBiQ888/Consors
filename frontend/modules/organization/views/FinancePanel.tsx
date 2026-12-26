@@ -17,13 +17,10 @@ import {
   type Period,
   type Report,
 } from '../../../../shared/domain/organization/finance'
+import { downloadFile } from '../../../infrastructure/files'
 
 function download(r: Report, company: string) {
-  const a = document.createElement('a')
-  a.download = '经营分析_' + (r.from || '全部') + '_' + r.to + '.csv'
-  a.href = URL.createObjectURL(new Blob([csv(r, company)], { type: 'text/csv;charset=utf-8' }))
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  downloadFile('经营分析_' + (r.from || '全部') + '_' + r.to + '.csv', csv(r, company), 'text/csv;charset=utf-8')
 }
 function Editor({
   r,

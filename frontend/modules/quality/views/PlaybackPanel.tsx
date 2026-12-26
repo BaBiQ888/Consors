@@ -15,6 +15,7 @@ import {
 import { activeProject, type DeliveryProject } from '../../../../shared/domain/projects/deliveryProject'
 import { cause67, duration67, events67, phases67, replay67, report67, type ReplayRow } from '../application/playback'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 type ProjectProps = { project: DeliveryProject; navigate: ModuleProps['navigate'] }
 
@@ -30,15 +31,7 @@ const stamp = new Intl.DateTimeFormat('zh-CN', {
 const authors = { manual: '人工', local: '本地规则', model: '模型' }
 
 function download(project: DeliveryProject) {
-  const url = URL.createObjectURL(new Blob([report67(project)], { type: 'application/json' }))
-  try {
-    const link = document.createElement('a')
-    link.href = url
-    link.download = '项目回放-脱敏复盘.json'
-    link.click()
-  } finally {
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  downloadFile('项目回放-脱敏复盘.json', report67(project), 'application/json')
 }
 
 function Numbers({ summary: s }: { summary: ReturnType<typeof replay67>['summary'] }) {

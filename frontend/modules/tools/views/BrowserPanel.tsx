@@ -25,6 +25,7 @@ import {
   type Output,
   type Link,
 } from '../application/browser'
+import { downloadFile } from '../../../infrastructure/files'
 
 type Visit = { kind: 'read' | 'submit' | 'attachment'; url: string; visited?: string[] }
 type Review = Visit | { kind: 'save'; output: Output }
@@ -274,16 +275,7 @@ function Browser({ c, duty, share, canWrite }: ModuleProps) {
             run.current,
           )
         }
-        const a = document.createElement('a')
-        const href = URL.createObjectURL(
-          new Blob([csv ? '\ufeff' : '', body], {
-            type: csv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8',
-          }),
-        )
-        a.href = href
-        a.download = name
-        a.click()
-        window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+        downloadFile(name, [csv ? '\ufeff' : '', body], csv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8')
         note('已请求下载 ' + name + '，请在浏览器中核对文件。')
         log('请求下载')
       } else void loadRemote(item)

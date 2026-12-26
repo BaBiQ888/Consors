@@ -62,6 +62,7 @@ import {
   type SessionView,
 } from '../hooks/harnessClient'
 import { orderInputIssue, orderLimits } from '../../../../shared/contracts/work-order'
+import { downloadFile } from '../../../infrastructure/files'
 
 const tabs = ['员工会话', '工具授权', '同事协作', '自主派工', '员工后台']
 const teamLimit = 8
@@ -79,15 +80,7 @@ const toggle = (xs: string[], v: string) =>
   xs.includes(v) ? xs.filter((x) => x !== v) : xs.concat(v)
 type Action = (data: Record<string, unknown>, next?: () => void) => void
 function saveText(job: WorkJob) {
-  const url = URL.createObjectURL(new Blob([job.result], { type: 'text/markdown;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'Consors-' + job.id + '.md'
-  try {
-    a.click()
-  } finally {
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  downloadFile('Consors-' + job.id + '.md', job.result, 'text/markdown;charset=utf-8')
 }
 type PreferenceDraft = { previous: string; text: string }
 function Memory({

@@ -1,5 +1,6 @@
 import { cloudRequest, CloudError } from '../../../infrastructure/transport/cloud'
 import { backup, restore, type Company } from '../../../../shared/domain/office/model'
+import { downloadFile } from '../../../infrastructure/files'
 
 export type CloudSession = { session: string; username: string; expires: number }
 export type CloudItem = {
@@ -242,12 +243,5 @@ export function prepareSnapshot(c: Company): CloudPreview {
 
 export function exportSnapshot(c: Company) {
   const snap = prepareSnapshot(c)
-  const url = URL.createObjectURL(new Blob([snap.raw], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'Consors-' + snap.name.replace(/[\\/:*?"<>|]/g, '-') + '-' + Date.now() + '.json'
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile('Consors-' + snap.name.replace(/[\\/:*?"<>|]/g, '-') + '-' + Date.now() + '.json', snap.raw, 'application/json')
 }

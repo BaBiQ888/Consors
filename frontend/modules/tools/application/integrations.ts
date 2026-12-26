@@ -1,4 +1,5 @@
 import { formats58, prepare58, type Prepared58 } from '../../../../shared/domain/projects/desktopActions'
+import { downloadFile } from '../../../infrastructure/files'
 
 export type App = 'mail' | 'calendar' | 'feishu' | 'wecom' | 'github'
   | 'outlook-mail' | 'outlook-event' | 'docx' | 'xlsx'
@@ -155,14 +156,7 @@ export function downloadOffice(prepared: Prepared58) {
 }
 
 function download(blob: Blob, name: string) {
-  const a = document.createElement('a')
-  a.download = name
-  a.href = URL.createObjectURL(blob)
-  try {
-    a.click()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-  }
+  downloadFile(name, blob)
 }
 
 export { appsRequest } from '../../../infrastructure/transport/connectors'

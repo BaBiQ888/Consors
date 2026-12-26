@@ -13,6 +13,7 @@ import {
   usd61,
   hostedURL61,
 } from '../application/billing'
+import { downloadFile } from '../../../infrastructure/files'
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 const labels = { checkout: '创建结账链接', cancel: '到期取消续订', sync: '上报超额用量' }
@@ -138,14 +139,7 @@ function Ledger({ tenant, name }: { tenant: string; name: string }) {
   function download() {
     if (!bill || getTenant() !== tenant) return
     try {
-      const url = URL.createObjectURL(
-        new Blob(['\ufeff' + csv61(bill)], { type: 'text/csv;charset=utf-8' }),
-      )
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'consors-usage-' + bill.period + '.csv'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadFile('consors-usage-' + bill.period + '.csv', '\ufeff' + csv61(bill), 'text/csv;charset=utf-8')
     } catch {
       warn('无法导出，请检查浏览器下载设置。')
     }

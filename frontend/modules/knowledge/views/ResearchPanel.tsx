@@ -15,16 +15,12 @@ import { writeOffice, mimeType } from '../../../../shared/domain/projects/docume
 import { recall } from '../../../../shared/domain/knowledge/memory'
 import { prepare, research, type Product, type Request } from '../application/research'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 function download(file: Draft) {
   const kind = file.content.kind
   const data = writeOffice(file)
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([data], { type: mimeType[kind] }))
-  link.href = url
-  link.download = file.title.replace(/[\\/:*?"<>|]/g, '-') + '.' + kind
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(file.title.replace(/[\\/:*?"<>|]/g, '-') + '.' + kind, data, mimeType[kind])
 }
 
 function Outputs({ item, props, reset }: { item: Product; props: ModuleProps; reset: () => void }) {

@@ -33,6 +33,7 @@ import {
   type Stance,
   type Turn,
 } from '../../../../shared/domain/collaboration/meetings'
+import { downloadFile } from '../../../infrastructure/files'
 
 type RoomProps = ModuleProps & { m: Meeting }
 
@@ -692,12 +693,7 @@ function Room(props: RoomProps & { leave: () => void }) {
   const name = fileName(m.title + ' · 会议纪要')
   const contents = minutes(m)
   function download() {
-    const url = URL.createObjectURL(new Blob([contents], { type: 'text/markdown;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.download = name
-    a.href = url
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    downloadFile(name, contents, 'text/markdown;charset=utf-8')
   }
   function forget() {
     if (

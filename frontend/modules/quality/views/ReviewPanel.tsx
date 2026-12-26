@@ -23,6 +23,7 @@ import {
   type ReviewInput,
   type ReviewResult,
 } from '../application/review'
+import { downloadFile } from '../../../infrastructure/files'
 
 type Flight = { result: ReviewResult; run: string; route: string }
 const blank = { goal: '', text: '', reference: '' }
@@ -185,12 +186,7 @@ function ReviewDesk(props: ModuleProps) {
         record(flight.run, '人工验收', 'done')
         return
       }
-      const a = document.createElement('a')
-      const url = URL.createObjectURL(new Blob([file.text], { type: 'text/plain;charset=utf-8' }))
-      a.href = url
-      a.download = file.name
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadFile(file.name, file.text)
       record(flight.run, '下载交付稿', 'done')
     } catch (e) {
       warn((e as Error).message)

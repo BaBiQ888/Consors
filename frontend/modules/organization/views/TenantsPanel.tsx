@@ -25,6 +25,7 @@ import {
   type Role59,
 } from '../application/tenants'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 type Send = (op: string, fields?: object) => void
 const date = (when: number) => new Date(when).toLocaleString('zh-CN', { hour12: false })
@@ -384,11 +385,7 @@ function Audit({ tenant, refresh }: { tenant: Tenant59; refresh: () => void }) {
       if (controller.signal.aborted || getTenant() !== tenant.id) return
       if (!current.permissions.includes('manage')) return refresh()
       const data = JSON.stringify(report59(current.events), null, 2)
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
-      a.download = 'consors-organization-audit.json'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      downloadFile('consors-organization-audit.json', data, 'application/json')
     } catch (e) {
       if (!controller.signal.aborted) {
         if ((e as { status?: number })?.status === 403) refresh()

@@ -18,18 +18,14 @@ import {
   type Result,
   type VirtualFile,
 } from '../application/sandbox'
+import { downloadFile } from '../../../infrastructure/files'
 
 export default function M39Panel(props: ModuleProps) {
   return <Sandbox key={props.c.id} {...props} />
 }
 
 function save(file: VirtualFile) {
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([file.text], { type: 'text/plain;charset=utf-8' }))
-  link.href = url
-  link.download = file.name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(file.name, file.text)
 }
 
 function Sandbox({ c, seed, share, canWrite, model, duty, openBudget }: ModuleProps) {

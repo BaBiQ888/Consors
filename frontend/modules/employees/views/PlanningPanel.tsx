@@ -26,6 +26,7 @@ import {
   type Plan,
 } from '../application/planning'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 const statusNames = {
   ready: '待执行',
@@ -143,14 +144,7 @@ function Desk(props: ModuleProps) {
       writable()
       const file = delivery(c, p)
       if (target) return share(target, file.name, file.text)
-      const link = document.createElement('a')
-      const url = URL.createObjectURL(
-        new Blob([file.text], { type: 'text/markdown;charset=utf-8' }),
-      )
-      link.href = url
-      link.download = file.name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadFile(file.name, file.text, 'text/markdown;charset=utf-8')
     } catch (e) {
       warn((e as Error).message)
     }

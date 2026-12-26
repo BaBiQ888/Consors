@@ -13,6 +13,7 @@ import {
   type Step56,
 } from '../application/workflow'
 import M56Canvas, { status56 } from './WorkflowCanvas'
+import { downloadFile } from '../../../infrastructure/files'
 
 type Template = { name: string; graph: Graph56 }
 function readTemplates(key: string): Template[] {
@@ -27,12 +28,7 @@ function readTemplates(key: string): Template[] {
   })
 }
 function exportText(text: string) {
-  const a = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-  a.href = url
-  a.download = '工作流结果.txt'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile('工作流结果.txt', text)
 }
 
 export default function M56Panel(props: ModuleProps) {

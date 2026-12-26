@@ -15,6 +15,7 @@ import {
   type Center55,
   type Change55,
 } from '../application/plugins'
+import { downloadFile } from '../../../infrastructure/files'
 
 type Inspection = ReturnType<Center55['inspect']>
 type Permit = ReturnType<Center55['authorize']>
@@ -28,16 +29,7 @@ function load(company: string) {
   }
 }
 function download(name: string, text: string) {
-  const a = document.createElement('a')
-  const url = URL.createObjectURL(
-    new Blob([text], {
-      type: name.endsWith('.json') ? 'application/json' : 'text/plain;charset=utf-8',
-    }),
-  )
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(name, text, name.endsWith('.json') ? 'application/json' : 'text/plain;charset=utf-8')
 }
 
 function Manifest({

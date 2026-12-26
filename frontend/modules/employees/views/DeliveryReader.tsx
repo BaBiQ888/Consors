@@ -6,6 +6,7 @@ import { Check, Download, FileText } from 'lucide-react'
 import type { Task } from '../../../../shared/domain/office/model'
 import { fileName } from '../../../../shared/domain/platform/work'
 import { Article } from '../../projects/views/Article'
+import { downloadFile } from '../../../infrastructure/files'
 
 const Preview = memo(Article)
 
@@ -40,14 +41,7 @@ export function download(t: Pick<Task, 'title' | 'work'>, body = t.work?.body) {
     void desktopClient.saveMarkdown(fileName(t.title), body).catch(() => {})
     return
   }
-  const a = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }))
-  a.href = url
-  a.download = fileName(t.title)
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 15000)
+  downloadFile(fileName(t.title), body, 'text/markdown;charset=utf-8')
 }
 function Changes({ before, after }: { before: string; after: string }) {
   const [limit, more] = useState(60)

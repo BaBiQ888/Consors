@@ -4353,7 +4353,8 @@
         "frontend/modules/employees/views/WorkAttachment.tsx",
         "frontend/modules/employees/views/HarnessDesk.tsx",
         "frontend/modules/employees/views/DeliveryReader.tsx",
-        "scripts/build-desktop.mjs"
+        "scripts/build-desktop.mjs",
+        "frontend/infrastructure/files.ts"
       ],
       "tests": [
         "tests/desktop-activity.test.mjs",

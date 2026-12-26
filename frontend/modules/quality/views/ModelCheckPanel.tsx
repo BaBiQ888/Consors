@@ -6,6 +6,7 @@ import { phases, remaining, type Receipt } from '../../platform/application/duty
 import { gateway } from '../../employees/application/pi'
 import type { ModuleProps } from '../../platform/application/workspace'
 import { activeStaff } from '../../../../shared/domain/office/journal'
+import { downloadFile } from '../../../infrastructure/files'
 
 function expense(receipt: Receipt) {
   if (!receipt.called) return '未调用'
@@ -25,15 +26,7 @@ function download(records: Receipt[]) {
     actual: actual ?? null,
   }))
   const data = JSON.stringify({ units: 'USD × 0.000001', results }, null, 2)
-  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'Consors-模型回执.json'
-  try {
-    a.click()
-  } finally {
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  downloadFile('Consors-模型回执.json', data, 'application/json')
 }
 
 // This panel only reads configuration and ledger summaries. The employee's

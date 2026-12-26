@@ -1,5 +1,6 @@
 // This ESM module is also loaded directly by Node from the portable release.
 import * as site from '../../../../shared/fixtures/browser-site.mjs'
+import { downloadFile } from '../../../infrastructure/files'
 
 export const header49: string = site.head
 const standard: string = site.initial
@@ -64,13 +65,7 @@ export function read49(file: Blob): Promise<string> {
   })
 }
 export function save49(name: string, text: string) {
-  const type = name.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8'
-  const href = URL.createObjectURL(new Blob([text], { type }))
-  const a = document.createElement('a')
-  a.href = href
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(href), 1000)
+  downloadFile(name, text, name.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8')
 }
 
 // The page shown in the offline window runs the same DOM event handlers as

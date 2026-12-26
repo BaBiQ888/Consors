@@ -1,4 +1,5 @@
 import type { Seed } from './workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 export const statusLabels = {
   queued: '排队中',
@@ -65,10 +66,5 @@ export function issue(d: Draft) {
 
 export function download(job: Job) {
   if (!job.body || job.status !== 'done') throw Error('尚无可下载的正文。')
-  const a = document.createElement('a')
-  const url = URL.createObjectURL(new Blob([job.body], { type: 'text/markdown;charset=utf-8' }))
-  a.href = url
-  a.download = '云端任务-' + job.id.slice(-8) + '.md'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile('云端任务-' + job.id.slice(-8) + '.md', job.body, 'text/markdown;charset=utf-8')
 }

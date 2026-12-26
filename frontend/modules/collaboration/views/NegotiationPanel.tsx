@@ -25,6 +25,7 @@ import {
   type Decision51,
 } from '../application/negotiation'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 const stages = {
   offered: '待答复',
@@ -272,11 +273,7 @@ function Desk(props: ModuleProps) {
           file.reference,
           file.authorId,
         )
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(new Blob([file.text], { type: 'text/markdown;charset=utf-8' }))
-      a.download = file.name
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      downloadFile(file.name, file.text, 'text/markdown;charset=utf-8')
     } catch (e) {
       warn(explain(e))
     }

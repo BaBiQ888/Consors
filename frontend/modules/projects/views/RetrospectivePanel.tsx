@@ -22,6 +22,7 @@ import {
   type Recap,
   type Replay,
 } from '../../../../shared/domain/projects/retrospective'
+import { downloadFile } from '../../../infrastructure/files'
 
 const stamp = (ms?: number) =>
   ms === undefined || !Number.isFinite(+new Date(ms))
@@ -126,13 +127,7 @@ function Report({
   const preview = target && transfer(entry, target)
   function download() {
     const page = transfer(entry, 15)
-    const blob = new Blob([page.text + '\n'], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = fileName('复盘-' + entry.name)
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    downloadFile(fileName('复盘-' + entry.name), page.text + '\n', 'text/markdown;charset=utf-8')
   }
   return (
     <section className="ws-card ws-stack m26-record">

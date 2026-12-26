@@ -15,6 +15,7 @@ import {
 } from '../application/desktopActions'
 import { linkTrace, trace } from '../../quality/application/trace'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 type File58 = { name: string; size: number; modified: number }
 type List58 = { folder: string; files: File58[] }
@@ -212,16 +213,8 @@ function Desktop({ c, seed, share, canWrite }: ModuleProps) {
   function download() {
     if (!output) return
     void act('下载文件', async () => {
-      const a = document.createElement('a')
-      const blob = new Blob([new Uint8Array(output.bytes)], { type: formats58[format].mime })
-      a.href = URL.createObjectURL(blob)
-      a.download = output.name
-      try {
-        a.click()
-        tell('已请求浏览器下载，请检查下载列表。')
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-      }
+      downloadFile(output.name, new Uint8Array(output.bytes), formats58[format].mime)
+      tell('已请求浏览器下载，请检查下载列表。')
     })
   }
   function transfer(target: 60 | 63) {

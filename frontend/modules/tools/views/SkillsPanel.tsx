@@ -45,6 +45,7 @@ import {
   type PreparedConnector,
   type ToolDelivery,
 } from '../application/toolRun'
+import { downloadFile } from '../../../infrastructure/files'
 
 const tags = { local: '内置', web: '网页', app: '应用', mcp: 'MCP', skill: '指令' }
 const icons: Record<string, typeof Wrench> = {
@@ -801,20 +802,15 @@ function Workbench({
             <button
               className="ws-btn"
               onClick={() => {
-                const a = document.createElement('a')
-                a.href = URL.createObjectURL(
-                  new Blob([result], {
-                    type: file?.name.endsWith('.ics')
-                      ? 'text/calendar;charset=utf-8'
-                      : file
-                        ? 'text/markdown;charset=utf-8'
-                        : 'text/plain;charset=utf-8',
-                  }),
+                downloadFile(
+                  file?.name ?? 'Consors-' + item.name.replace(/[^a-zA-Z0-9一-龥_-]/g, '_') + '.txt',
+                  result,
+                  file?.name.endsWith('.ics')
+                    ? 'text/calendar;charset=utf-8'
+                    : file
+                      ? 'text/markdown;charset=utf-8'
+                      : 'text/plain;charset=utf-8',
                 )
-                a.download =
-                  file?.name ?? 'Consors-' + item.name.replace(/[^a-zA-Z0-9一-龥_-]/g, '_') + '.txt'
-                a.click()
-                setTimeout(() => URL.revokeObjectURL(a.href), 1000)
               }}
             >
               下载结果

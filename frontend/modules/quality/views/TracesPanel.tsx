@@ -16,19 +16,12 @@ import {
   type Filters,
 } from '../application/traces'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 const absolute = (at: number) => new Date(at).toLocaleString('zh-CN', { hour12: false })
 const count = (n: number) => n.toLocaleString('zh-CN')
 function exportReport(rows: Chain[]) {
-  const url = URL.createObjectURL(new Blob([safeReport(rows)], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = '执行观测-' + new Date().toISOString().slice(0, 10) + '.json'
-  try {
-    a.click()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  downloadFile('执行观测-' + new Date().toISOString().slice(0, 10) + '.json', safeReport(rows), 'application/json')
 }
 
 function Stats({ rows }: { rows: Chain[] }) {

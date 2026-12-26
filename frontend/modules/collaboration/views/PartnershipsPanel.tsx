@@ -29,6 +29,7 @@ import {
   sign,
   type Order,
 } from '../../../../shared/domain/collaboration/partnerships'
+import { downloadFile } from '../../../infrastructure/files'
 
 type Apply = (run: (self: Company, partner: Company) => void, message: string) => boolean
 type ActionProps = { c: Company; o: Order; apply: Apply; live: boolean }
@@ -43,12 +44,7 @@ const when = (time: number) =>
     hour12: false,
   })
 function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName(name)
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(fileName(name), text, 'text/markdown;charset=utf-8')
 }
 
 function NewRequest({

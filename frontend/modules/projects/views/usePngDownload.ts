@@ -1,21 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { downloadFile } from '../../../infrastructure/files'
 
 export function downloadBlob(blob: Blob, name: string) {
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(blob)
-  try {
-    link.href = url
-    link.download = name
-    document.body.appendChild(link)
-    link.click()
-  } catch (err) {
-    URL.revokeObjectURL(url)
-    throw err
-  } finally {
-    link.remove()
-  }
-  // Give the browser a chance to pick up the download. Retain only the URL.
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(name, blob)
 }
 
 // Canvas encoding has no abort API. Only the live preview's own attempt can

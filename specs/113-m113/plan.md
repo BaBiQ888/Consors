@@ -43,3 +43,7 @@ Mac 客户端管理常驻、通知、导航和文件选择。只有已获授权�
 [隔离待办](../../tests/desktop-activity.test.mjs)、[受控模型与管道](../../tests/desktop.test.mjs)、[真实 Mac 窗口](../../tests/desktop-mac.test.mjs)与[两版工作区](../../tests/desktop-workspace.test.mjs)分别验证分页、权限变化、窗口隐藏、文件交付、回退和计量。详见[使用说明](../../docs/M113.md)与[分项结果](../../docs/acceptance/M111-M114.md)。
 
 [工作状态测试](../../tests/work-status-desk.test.mjs)、[现有 Mac 测试](../../tests/m62.test.mjs)和[打包输入检查](../../tests/release-inputs.test.mjs)仅提供已有行为基线。依照[体验样本](../../docs/roadmap/M111-M114.md)复验真实通知、拒绝通知、跨公司跳转、重复事件、长时间隐藏、断网、休眠、退出及恢复。记录测试时长、进程数、订阅数、内存回落、重复通知和重复扣账情况。受控模型、获准的真实模型与签名分发分别取证。
+
+### 网页下载统一入口
+
+网页里约 30 个面板原先各自创建下载链接、各自决定何时回收对象地址（1 到 15 秒不等）。现统一经[下载入口](../../frontend/infrastructure/files.ts)：点击失败立即回收并抛出错误，成功后 1 秒回收。桌面端目前只给交稿阅读接了 Markdown 另存（`saveMarkdown`），其余格式（zip、png、json、csv、ics）在桌面版仍走浏览器下载，能否保存需在 Mac 上验证；后续接桌面另存时只需改这一个函数。

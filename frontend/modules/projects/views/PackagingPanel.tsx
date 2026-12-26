@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/domain/projects/deliveryProject'
 import { maxZip66, pack66, verify66, type Package66 } from '../application/packaging'
 import type { ModuleProps } from '../../platform/application/workspace'
+import { downloadFile } from '../../../infrastructure/files'
 
 const size = (n: number) => n.toLocaleString('zh-CN') + ' 字节'
 const scope = (source: boolean) => (source ? '含完整来源' : '不含来源文件')
@@ -96,16 +97,9 @@ function Packing({
     spent.current = true
     confirm(false)
     let requested = false
-    let url = ''
     try {
       if ((canWrite && !canWrite()) || !approved(p))
         throw Error('公司或审批版本已变化，请刷新后重新预览。')
-      const a = document.createElement('a')
-      url = URL.createObjectURL(
-        new Blob([new Uint8Array(output.bytes)], { type: 'application/zip' }),
-      )
-      a.href = url
-      a.download = output.name
       const { manifest, sha256 } = output
       const note =
         manifest.tasks.length +
@@ -123,7 +117,7 @@ function Packing({
             throw Error('请重新核对审批版本。')
           record(draft, { type: 'export', at: Date.now(), note })
         })
-        a.click()
+        downloadFile(output.name, new Uint8Array(output.bytes), 'application/zip')
         requested = true
       }, '已请求下载，请核对浏览器的下载列表。')
       if (!saved)
@@ -136,7 +130,6 @@ function Packing({
     } catch (e) {
       warn(issue(e))
     } finally {
-      if (url) window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       show(undefined)
     }
   }
