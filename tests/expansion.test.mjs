@@ -62,7 +62,8 @@ test('M20–M24 · existing companies, staff birthday, training, first floor, te
   assert.equal(before.m23.orders[0].offer.cents, 8000)
   assert.equal(before.m23.orders[0].signed, undefined)
   assert.equal(before.staff.length, 5)
-  await click(ui, '一起庆祝', '公司扩张', '登记来访', '确认完成培训', '1F', '潮汐')
+  // The panel opens on the floor the 3D office is showing (a62cc39). Visits happen upstairs.
+  await click(ui, '一起庆祝', '公司扩张', '2F', '登记来访', '确认完成培训', '1F', '潮汐')
   assert.equal(ui.company().m20.memories[0].scene, 'birthday')
   assert.equal(ui.company().m21.ground, 'sea')
   assert.deepEqual(offices.groundTheme(ui.company()), { floor: '#d2e6eb', wall: '#cee0f2' })
