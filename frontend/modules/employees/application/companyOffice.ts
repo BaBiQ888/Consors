@@ -8,12 +8,15 @@ import { runtime } from '../../tools/application/runtime'
 import {
   appsRequest, calendarDraft, downloadDraft, downloadOffice, mailDraft, message, officeDraft, type Draft,
 } from '../../tools/application/integrations'
+import type { Effect } from '../../../../shared/application/autonomy'
 
 type Args = Record<string, string | string[]>
 type ResolveWork = (id: string, signal: AbortSignal) => Promise<Draft & { version: string }>
 type OfficeResult = {
   observation: unknown
   preview?: string[]
+  // Fixed per destination app below; missing means the owner is asked.
+  effect?: Effect
   execute?: (signal: AbortSignal) => Promise<string>
 }
 const local = ['docx', 'xlsx', 'mail', 'calendar']
@@ -122,6 +125,9 @@ async function prepareDelivery(c: Company, args: Args, signal: AbortSignal, reso
   const preview: string[] = []
   let expires = Date.now() + 120000
   let issue: (approval: AbortSignal) => Promise<string>
+  // Local files and drafts are downloads. GitHub only reads issues. Outlook,
+  // Feishu and WeCom submit to an outside service.
+  const effect: Effect = local.includes(app) ? 'local' : github ? 'read' : 'external'
   if (app === 'docx' || app === 'xlsx') {
     const file = officeDraft(draft!, app)
     preview.push('下载到本机 · ' + file.name, text)
@@ -171,8 +177,9 @@ async function prepareDelivery(c: Company, args: Args, signal: AbortSignal, reso
       throw Error(invalid)
   }
   return {
-    observation: { app, staged: true, confirmationRequired: true },
+    observation: { app, staged: true, confirmationRequired: effect !== 'local' && effect !== 'read' },
     preview,
+    effect,
     async execute(approval) {
       if (used) throw Error('本次交付已处理，请先核对记录。')
       used = true

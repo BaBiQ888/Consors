@@ -58,7 +58,7 @@ export const library: BusinessModule = {
       const permit = scope(ctx.c, a)
       const id = remember(ctx.c, { name: a.title, text: source.text, audience: permit, origin: '文件中心' })
       return change(ctx.draft, '收录本机知识 · ' + a.title,
-        [source.name, audience(ctx.c, permit), source.text, '独立资料快照，原稿删除后仍保留。'], { id, staged: true })
+        [source.name, audience(ctx.c, permit), source.text, '独立资料快照，原稿删除后仍保留。'], { id, staged: true }, 'local')
     }),
     add: action('本机收录。' + sourceHint + audienceHint, 'title scope reader? body? file?', async (ctx, a) => {
       const { c, draft } = ctx
@@ -66,25 +66,28 @@ export const library: BusinessModule = {
       const permit = scope(c, a)
       const id = remember(c, { name: a.title, text, audience: permit,
         origin: a.file === 'attachment' ? '本机文件' : a.file ? '文件中心' : '手写笔记' })
-      return change(draft, '收录本机知识 · ' + a.title, [audience(c, permit), text], { id, staged: true })
+      return change(draft, '收录本机知识 · ' + a.title, [audience(c, permit), text], { id, staged: true }, 'local')
     }),
     revise: action('替换原文，停用旧版，沿用授权。' + sourceHint, 'id body? file?', async (ctx, a) => {
       const old = doc(ctx.c, a.id)
       const text = await material(ctx, a)
       const id = updateText(ctx.c, old, text)
-      return change(ctx.draft, '修订本机知识 · ' + old.name, [old.id, audience(ctx.c, old.audience), text], { id, staged: true })
+      // The old version is kept as a disabled entry and keeps its readers.
+      return change(ctx.draft, '修订本机知识 · ' + old.name, [old.id, audience(ctx.c, old.audience), text], { id, staged: true }, 'local')
     }),
     grant: action('变更授权并启用。' + audienceHint, 'id scope reader?', ({ c, draft }, a) => {
       const row = doc(c, a.id)
       const permit = scope(c, a)
       reviseAccess(c, row.id, permit)
-      return change(draft, '授权本机知识 · ' + row.name, [row.id, audience(c, permit), row.text])
+      // Changing who may read existing knowledge is a permission change.
+      return change(draft, '授权本机知识 · ' + row.name, [row.id, audience(c, permit), row.text], undefined, 'authority')
     }),
     retire: action('mode 为 disable 撤权或 forget 永久移除已停用资料。','id mode', ({ c, draft }, a) => {
       if (a.mode !== 'disable' && a.mode !== 'forget') throw Error('请指定撤权或永久移除。')
       const row = doc(c, a.id)
       reviseAccess(c, row.id, a.mode)
-      return change(draft, (a.mode === 'disable' ? '停用' : '永久移除') + '本机知识 · ' + row.name, [row.id])
+      return change(draft, (a.mode === 'disable' ? '停用' : '永久移除') + '本机知识 · ' + row.name, [row.id], undefined,
+        a.mode === 'disable' ? 'local' : 'delete')
     }),
     search: action('按员工名 owner 和原文关键词 query 查本机知识，返回命中位置和序号。标题及读者权限用 list。', 'owner query', ({ c }, a) =>
       ({ observation: positions(retrieve(c, byName(c, a.owner).id, a.query).hits) })),
@@ -107,6 +110,7 @@ export const library: BusinessModule = {
       const indexes = selection(a.ranks, r.hits.length)
       const text = formatEvidence(evidence(ctx.c, r, indexes))
       return { observation: { staged: true }, preview: [a.owner + ' · 一次计费问答 · ' + route.model + ' · ' + route.destination, person.role, route.system || '默认系统指令', a.query, text],
+        effect: 'spend', spend: { route: route.model, turns: 1 },
         execute: async signal => {
           const fresh = live(ctx, signal)
           if (!currentModel(route)) throw Error('模型连接已变化。')
@@ -156,8 +160,10 @@ export const retrieval: BusinessModule = {
       const meta = await embeddingsRequest({ action: 'preview', input: batch.input }, AbortSignal.any([ctx.signal, AbortSignal.timeout(10000)]))
       if (!meta?.nonce || !meta.endpoint || !meta.model || !Number.isSafeInteger(meta.expires))
         throw Error('未收到可核对的向量服务预览。')
+      // The embedding service is restricted to loopback and non-billable; this only ranks.
       return { observation: { staged: true, count: batch.candidates.length },
         preview: [a.owner + ' · ' + meta.model + ' · ' + meta.endpoint, ...batch.input],
+        effect: 'read',
         execute: async signal => {
           if (Date.now() >= meta.expires || !current(live(ctx, signal), batch)) throw Error('授权过期或知识已变化。')
           const response = await embeddingsRequest({ action: 'embed', input: batch.input, nonce: meta.nonce, confirmed: true },

@@ -13,10 +13,11 @@ function install(ctx: BusinessContext, review: Review) {
   const { plugin, mode } = review
   if (mode === '已安装') return { observation: { id: plugin.id, status: mode } }
   review.confirm(true)
+  // Install, update and rollback change the plugin code employees can be granted.
   return change(ctx.draft, mode + '插件 · ' + plugin.name + ' v' + plugin.version,
     [plugin.id, '权限 · ' + plugin.permissions.join('、'), '新版本不继承员工授权。',
       ...(review.previous ? ['原版本 ' + review.previous] : []), JSON.stringify(plugin)],
-    { staged: true, id: plugin.id, version: plugin.version })
+    { staged: true, id: plugin.id, version: plugin.version }, 'authority')
 }
 const results = new WeakMap<object, { company: string; id: string; at: number; transfer: () => string }>()
 export function takePluginResult(ctx: BusinessContext, id: string) {
@@ -58,18 +59,20 @@ export const plugins: BusinessModule = {
       const row = center.entries.find(r => r.plugin.id === a.id)
       if (!row) throw Error('该插件未安装。')
       center.change(a.id, mode)
+      // Disable and revoke only narrow; enable widens; remove uninstalls.
       return change(ctx.draft, ({ disable: '停用', enable: '启用', revoke: '撤权', remove: '卸载' })[mode] +
-        '插件 · ' + row.plugin.name, [a.id, row.plugin.version, row.plugin.permissions.join('、')])
+        '插件 · ' + row.plugin.name, [a.id, row.plugin.version, row.plugin.permissions.join('、')], undefined,
+        ({ disable: 'local', enable: 'authority', revoke: 'local', remove: 'delete' } as const)[mode])
     }),
     clear: action('永久清除本公司插件目录隔离记录，保留正常安装项。','', ctx => {
       const center = shelf(ctx)
       if (!center.isolated) throw Error('没有隔离记录。')
       center.clearIsolated(true)
-      return change(ctx.draft, '永久清除插件隔离记录 · ' + center.isolated + ' 条')
+      return change(ctx.draft, '永久清除插件隔离记录 · ' + center.isolated + ' 条', [], undefined, 'delete')
     }),
     export: action('导出已安装插件的 JSON 声明清单。','id', (ctx, a) => {
       const source = shelf(ctx).exportPlugin(a.id)
-      return { observation: { staged: true }, preview: ['下载插件清单 · ' + a.id], execute: async signal => {
+      return { observation: { staged: true }, preview: ['下载插件清单 · ' + a.id], effect: 'local', execute: async signal => {
         live(ctx, signal)
         const now = openPluginCenter(ctx.c.id, ctx.ports.storage)
         if (now.exportPlugin(a.id) !== source) throw Error('插件版本已变化。')
@@ -83,7 +86,7 @@ export const plugins: BusinessModule = {
       if (!row || row.status !== 'enabled' || row.blocked ||
         (a.download && !row.plugin.permissions.includes('result.download'))) throw Error('需先核对插件状态、依赖和下载权限。')
       return { observation: { staged: true }, preview: ['运行本机插件 · ' + row.plugin.name + ' v' + row.plugin.version,
-        a.download ? '同时下载结果' : '仅本人查看结果', text], execute: async signal => {
+        a.download ? '同时下载结果' : '仅本人查看结果', text], effect: 'local', execute: async signal => {
         live(ctx, signal)
         if (ctx.ports.storage.getItem(pluginStoreKey(ctx.c.id)) !== ctx.draft.shelf) throw Error('插件状态已变化，请重新核对。')
         const run = openPluginCenter(ctx.c.id, ctx.ports.storage).authorize(a.id, text, true)

@@ -5,6 +5,7 @@ import { entryBudgetTarget } from '../../../../shared/contracts/work-status'
 import { count } from './companyTeam'
 import { byName, field, type Args, type CompanyDraft } from './companyTools'
 import { findProject, type Order, type Prepared } from './companyOrders'
+import type { Effect } from '../../../../shared/application/autonomy'
 
 export type RequestDuty = (command: Command) => Promise<boolean>
 
@@ -96,13 +97,15 @@ export function financeEntry(d: CompanyDraft, args: Args) {
     const id = record(c, { kind, amount, note, target: '', day }, true)
     text = day + ' · ' + kinds[kind] + ' ' + money(amount) + ' · ' + note + ' · ' + id
   }
-  d.changes.push({ text, sensitive: true })
+  // Bookkeeping stays with the owner. A void cannot be taken back.
+  d.changes.push({ text, effect: args.action === 'void' ? 'delete' : 'authority' })
   return { staged: text }
 }
 
-export function dutyAction(request: RequestDuty | undefined, command: Command, preview: string[]): Prepared {
+// effect is fixed by each caller. Leaving it out means the owner is asked.
+export function dutyAction(request: RequestDuty | undefined, command: Command, preview: string[], effect?: Effect): Prepared {
   if (!request) throw Error('公司服务未连接。')
-  return { observation: { staged: true }, preview, execute: async signal => {
+  return { observation: { staged: true }, preview, effect, execute: async signal => {
     signal.throwIfAborted()
     if (!await request(command)) throw Error('后台未确认变更，请先核对最新状态。')
     return preview[0]
@@ -122,7 +125,7 @@ export function budgetTool(c: Company, args: Args, request?: RequestDuty): Prepa
     if (raw !== undefined && !usd && raw !== '0') throw Error('请核对美元上限。')
     const action = dutyAction(request, { action: 'limit', target, calls, usd },
       ['调整' + (project ?? '公司') + '累计预算 · ' + calls + ' 次 · ' + (usd === null ? '无金额上限' : money(usd)),
-        '当前调用上限 ' + (current?.calls ?? '未单独设置') + '。等待中的工作仍须按单确认恢复。'])
+        '当前调用上限 ' + (current?.calls ?? '未单独设置') + '。等待中的工作仍须按单确认恢复。'], 'authority')
     return action
   }
   const item = ledger.jobs.find(j => j.id === args.id)
@@ -130,6 +133,7 @@ export function budgetTool(c: Company, args: Args, request?: RequestDuty): Prepa
   if (!item || item.teamRun || (resume ? item.status !== 'budget' || !remaining(c, item.target) :
     !['queued','running','calling','budget'].includes(item.status)))
     throw Error('请检查原单状态、费用、团队授权和可用额度。')
+  // Resuming a job held for budget is a budget decision. Stopping cannot be taken back.
   return dutyAction(request, { action: resume ? 'resume' : 'stop', id: item.id },
-    [(resume ? '继续指定任务' : '停止指定任务') + ' · ' + item.id + ' · ' + item.name])
+    [(resume ? '继续指定任务' : '停止指定任务') + ' · ' + item.id + ' · ' + item.name], resume ? 'authority' : 'delete')
 }

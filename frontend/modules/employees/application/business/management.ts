@@ -10,6 +10,7 @@ import { supervisors, candidates } from '../../../../../shared/domain/employees/
 import { beginTurn, decide, finishTurn, formats, interject, minutes, stances } from '../../../../../shared/domain/collaboration/meetings'
 import { csv, report, record, amountOf, money } from '../../../../../shared/domain/organization/finance'
 import { byName } from '../companyTools'
+import { gateway } from '../pi'
 import { dutyAction } from '../companyFinance'
 import { meetingByTitle } from '../companyOrders'
 import { action, change, type BusinessModule } from './contracts'
@@ -38,8 +39,11 @@ const operations: BusinessModule = { id: 12, name: '自主经营', scope: '晨�
   run: action('按计划编号立即执行一次，计入授权次数和费用。', 'id', ({ c, ports }, a) => {
     const s = c.duty?.ledger?.schedules?.find(s => s.id === a.id)
     if (!s) throw Error('请重新查询计划。')
+    // An autonomous plan calls the models snapshotted at creation, which the
+    // ledger row does not name, so it asks. Other plans are local extracts.
     return dutyAction(ports.request, { action: 'schedule', operation: 'preview', id: s.id, run: uid() },
-      ['立即执行 · ' + s.title + ' · ' + s.id, s.mode === 'autonomous' ? '可能产生费用，消耗一次计划授权。' : '本机摘录'])
+      ['立即执行 · ' + s.title + ' · ' + s.id, s.mode === 'autonomous' ? '可能产生费用，消耗一次计划授权。' : '本机摘录'],
+      s.mode === 'autonomous' ? undefined : 'local')
   }),
   digest: action('创建本地摘录计划。默认按工作动态，指定 text 则按固定材料。cadence 为 daily、weekly 或 workdays。time 为 HH:mm，周日为 0。',
     'name title goal time cadence weekday? text?', ({ c, ports }, a) => {
@@ -52,7 +56,7 @@ const operations: BusinessModule = { id: 12, name: '自主经营', scope: '晨�
       validateAccess(profileOf(s), 'private', 'extract')
       const plan = { title: a.title, time: a.time, cadence, weekday, prompt: a.goal, mode: a.text ? 'text' as const : 'activity' as const }
       return dutyAction(ports.request, { action: 'schedule', operation: 'create', id: uid(),
-        input: extractScheduleInput({ id: s.id, role: s.role, profile: profileOf(s) }, plan, a.text, true) }, ['创建本地摘录计划 · ' + s.name + ' · ' + a.title, cadence + ' ' + (a.weekday ?? '') + ' ' + a.time, a.goal, a.text ?? '本公司工作动态'])
+        input: extractScheduleInput({ id: s.id, role: s.role, profile: profileOf(s) }, plan, a.text, true) }, ['创建本地摘录计划 · ' + s.name + ' · ' + a.title, cadence + ' ' + (a.weekday ?? '') + ' ' + a.time, a.goal, a.text ?? '本公司工作动态'], 'local')
     }),
 } }
 
@@ -69,15 +73,19 @@ const teams: BusinessModule = { id: 13, name: '团队协作', scope: '主管与�
       const pool = a.names.split(/[,，、]/).map(name => byName(c, name.trim()).id)
       const ticket = teamTicket(c, { lead: byName(c, a.lead).id, pool, goal: a.goal,
         source: { name: '本次授权材料', id: uid(), text }, engine: a.engine, allowSkills: flag(a.skills), authorized: true })
+      // A model team sends material to each member's own route, which one spend
+      // bound cannot express, so it asks. A local extract team runs without a model.
       return dutyAction(ports.request, { action: 'team', operation: 'create', ticket },
-        ['提交协作单 · ' + ticket.id, a.lead + ' · ' + a.names, a.engine + (flag(a.skills) ? ' · 允许技能' : ''), a.goal, text])
+        ['提交协作单 · ' + ticket.id, a.lead + ' · ' + a.names, a.engine + (flag(a.skills) ? ' · 允许技能' : ''), a.goal, text],
+        a.engine === 'extract' ? 'local' : undefined)
     }),
   control: action('id 取自 activeTeams 或 roster 的 teams，operation 为 stop 停止或 resume 核准恢复。已结束的协作无法停止。中断时请本人先核账。', 'id operation', ({ c, ports }, a) => {
     const t = c.duty?.ledger?.teams?.find(t => t.id === a.id)
     const operation = a.operation
     if (!t || (operation !== 'resume' && operation !== 'stop')) throw Error('协作单或操作无效。')
+    // Resuming states that the owner checked the bill. Stopping cannot be undone.
     return dutyAction(ports.request, { action: 'team', operation, id: t.id, confirmation: operation === 'resume' ? t.confirmation : undefined },
-      [(operation === 'stop' ? '停止' : '已核对账单，恢复') + '协作 · ' + t.id, t.status])
+      [(operation === 'stop' ? '停止' : '已核对账单，恢复') + '协作 · ' + t.id, t.status], operation === 'resume' ? 'authority' : 'delete')
   }),
 } }
 
@@ -92,7 +100,7 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', scope: '候选人
   onboard: action('按候选人原名录用，保留面试评分、风格，初始仅本地摘录。', 'candidate name role department rating manager?', ({ c, draft }, a) => {
     hire(c, roster.findIndex(r => r.name === a.candidate), { name: a.name, role: a.role, dept: a.department,
       boss: a.manager ? byName(c, a.manager).id : '', seat: freeSeats(c)[0]?.id ?? '', rating: positive(a.rating, 5) })
-    return change(draft, '录用 · ' + a.name + ' · ' + a.role, [a.candidate + ' · ' + a.department + ' · ' + a.rating + '/5'])
+    return change(draft, '录用 · ' + a.name + ' · ' + a.role, [a.candidate + ' · ' + a.department + ' · ' + a.rating + '/5'], undefined, 'local')
   }),
   career: action('核对职级、在岗风格、成长、离职阻断和可用课程。', 'name', ({ c }, a) => {
     const s = byName(c, a.name)
@@ -103,12 +111,13 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', scope: '候选人
     const style = Object.keys(personalities).find((s): s is keyof typeof personalities => s === a.style)
     if (!style) throw Error('课程不存在，请填写课程的英文编号。')
     train(c, byName(c, a.name).id, style)
-    return change(draft, '培训 · ' + a.name + ' · ' + personalities[style].name, [], undefined, false)
+    return change(draft, '培训 · ' + a.name + ' · ' + personalities[style].name, [], undefined, 'local')
   }),
   promote: action('晋升一个职级，不增加其他工具授权。', 'name', ({ c, draft }, a) => {
     const s = byName(c, a.name)
     promote(c, s.id)
-    return change(draft, '晋升 · ' + s.name + ' · ' + grade(s))
+    // There is no demotion, and 主管/总监 grades make the employee eligible to lead and delegate.
+    return change(draft, '晋升 · ' + s.name + ' · ' + grade(s), [], undefined, 'authority')
   }),
 } }
 
@@ -116,7 +125,7 @@ const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题�
   comment: action('按本人原意为指定议题补充意见。', 'title topic note', ({ c, draft }, a) => {
     const m = meetingByTitle(c, a.title)
     interject(m, m.issues.findIndex(i => i.title === a.topic), a.note)
-    return change(draft, '会议意见 · ' + m.title + ' · ' + a.topic, [a.note])
+    return change(draft, '会议意见 · ' + m.title + ' · ' + a.topic, [a.note], undefined, 'local')
   }),
   speak: action('邀请一名参会人员按议题、立场和已有发言调用模型。stance 可选提案、反驳、回应、补充。', 'title topic name? stance?', ({ c, ports }, a) => {
     const m = meetingByTitle(c, a.title)
@@ -126,8 +135,12 @@ const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题�
     const i = m.issues.findIndex(t => t.title === a.topic)
     const turn = beginTurn(structuredClone(c), m.id, i, 'model', who, stance)
     const s = c.staff.find(s => s.id === turn.by)!
+    // One reply call on the speaker's route, billed to the meeting.
+    const route = gateway(s)?.model
     return { observation: { staged: true, speaker: s.name }, preview: ['会议发言 · ' + m.title + ' · ' + s.name,
-      '将向该员工模型提交，消耗一次授权', turn.prompt, turn.source], execute: async active => {
+      '将向该员工模型提交，消耗一次授权', turn.prompt, turn.source],
+      effect: route ? 'spend' : undefined, spend: route ? { route, turns: 1, target: m.id } : undefined,
+      execute: async active => {
       if (!ports.write(next => {
         const now = beginTurn(next, m.id, i, 'model', turn.by, turn.kind)
         if (JSON.stringify(now) !== JSON.stringify(turn)) throw Error('发言范围已变化。')
@@ -144,14 +157,15 @@ const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题�
     if (!format) throw Error('交付格式无效。')
     const id = decide(c, m.id, m.issues.findIndex(t => t.title === a.topic), a.note,
       { owner: byName(c, a.name).id, due: a.due ?? '', format })
-    return change(draft, '决议交付 · ' + m.title + ' · ' + a.name, [a.topic, a.note, format, a.due ?? '期限未指定'], { id })
+    // Same as closing a topic in meeting_manage: it cannot be reopened.
+    return change(draft, '决议交付 · ' + m.title + ' · ' + a.name, [a.topic, a.note, format, a.due ?? '期限未指定'], { id }, 'delete')
   }),
   minutes: action('下载指定会议纪要，材料不转给管理模型。', 'title', ({ c }, a) =>
     saveText(a.title + '.md', minutes(meetingByTitle(c, a.title)), [a.title])),
   remove: action('删除会议，保留已派工作。', 'title', ({ c, draft }, a) => {
     const m = meetingByTitle(c, a.title)
     c.m16!.meetings = c.m16!.meetings.filter(item => item.id !== m.id)
-    return change(draft, '永久移除会议 · ' + m.title, ['保留已派任务'])
+    return change(draft, '永久移除会议 · ' + m.title, ['保留已派任务'], undefined, 'delete')
   }),
 } }
 
@@ -168,7 +182,8 @@ const finance: BusinessModule = { id: 19, name: '经营分析', scope: '收支�
     const amount = amountOf(a.amount)
     if (!report(c, 'all').links.has(a.target)) throw Error('未找到目标，请从经营概览 links 核实工作编号。')
     const id = record(c, { target: a.target, kind, amount, day: a.day, note: a.note }, true)
-    return change(draft, '登记' + (kind === 'income' ? '收入' : '支出') + ' · ' + money(amount), [a.target, a.day, a.note], { id })
+    // Bookkeeping stays with the owner.
+    return change(draft, '登记' + (kind === 'income' ? '收入' : '支出') + ' · ' + money(amount), [a.target, a.day, a.note], { id }, 'authority')
   }),
   export: action('导出经营报告 CSV，period 为 today、week、month 或 all。', 'period?', ({ c }, a) =>
     saveText('经营报告.csv', csv(report(c, period(a.period)), c.name), [c.name, period(a.period)])),
@@ -180,7 +195,7 @@ const scheduling: BusinessModule = { id: 35, name: '自主调度', scope: '巡�
   watch: action('给有本地摘录权限的员工创建异常巡检，每天服务端当地 time 执行。', 'name time', ({ c, ports }, a) => {
     const s = byName(c, a.name)
     if (c.duty?.ledger?.schedules?.some(p => p.mode === 'watch' && p.owner === s.id)) throw Error('已有巡检，请核对原计划。')
-    return dutyAction(ports.request, watchOrder(c, s.id, a.time, uid(), true), [s.name + ' · 每天 ' + a.time + ' 巡检值班异常'])
+    return dutyAction(ports.request, watchOrder(c, s.id, a.time, uid(), true), [s.name + ' · 每天 ' + a.time + ' 巡检值班异常'], 'local')
   }),
   schedule: action('给指定主管创建一单本地摘录调度。用原始材料 text 与目标 goal，或指定 1 至 4 个待办编号 ids，逗号分隔。focus 可选 urgent、due、review。默认仅本部门，跨部门需 cross=yes。', 'name focus? ids? cross? goal? text?', ({ c, draft, ports }, a) => {
     if (!!a.ids === !!a.text || !!a.goal !== !!a.text) throw Error('请指定待办或目标和材料。')
@@ -188,9 +203,9 @@ const scheduling: BusinessModule = { id: 35, name: '自主调度', scope: '巡�
       cross: flag(a.cross), notes: a.text ? { name: '本次调度', goal: a.goal, text: a.text } : undefined }
     const plan = propose(c, input)
     const ticket = authorize(c, input, plan, true)
-    change(draft, '登记调度 · ' + ticket.id)
+    change(draft, '登记调度 · ' + ticket.id, [], undefined, 'local')
     return dutyAction(ports.request, { action: 'team', operation: 'create', ticket },
-      ['本地调度 · ' + a.name + ' · ' + ticket.id, plan.order.goal, plan.order.source.text, input.cross ? '允许跨部门' : '仅本部门'])
+      ['本地调度 · ' + a.name + ' · ' + ticket.id, plan.order.goal, plan.order.source.text, input.cross ? '允许跨部门' : '仅本部门'], 'local')
   }),
 } }
 

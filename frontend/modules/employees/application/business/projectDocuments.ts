@@ -36,10 +36,11 @@ function content(kind: string, body: string): Content {
   }) }
   throw Error('请指定 docx、xlsx 或 pptx。')
 }
-function save(draft: CompanyDraft, doc: Draft, id?: string, base = 0, parent = base, review = true) {
+// Every save appends a version and earlier versions are retained, so it can be restored.
+function save(draft: CompanyDraft, doc: Draft, id?: string, base = 0, parent = base) {
   const key = saveRevision(draft.company, doc, id, base, parent)
   return change(draft, '保存办公文件 · ' + doc.title + ' V' + (base + 1),
-    [doc.source, asText(doc.content)].filter(Boolean), { id: key, version: base + 1, staged: true }, review)
+    [doc.source, asText(doc.content)].filter(Boolean), { id: key, version: base + 1, staged: true }, 'local')
 }
 export const documents: BusinessModule = {
   id: 18, name: '专业办公',
@@ -49,10 +50,10 @@ export const documents: BusinessModule = {
     print: action('仅将指定办公稿的计算结果或正文送到系统打印对话框，可另存 PDF。', 'id version', ({ c, ports }, a) => {
       const doc = revision(c, a)
       const text = asText(doc.content, true)
-      return approval(['打印文字稿 · ' + doc.title + ' V' + a.version, text], async () => {
+      return { ...approval(['打印文字稿 · ' + doc.title + ' V' + a.version, text], async () => {
         if (!ports.current()) throw Error('授权已变化。')
         return printText(doc.title, text)
-      })
+      }, 'local'), gesture: true }
     }),
     duplicate: action('另存所选稿件版本为独立副本，不复制批注。', 'id version title', ({ c, draft }, a) => {
       const doc = revision(c, a)
@@ -100,8 +101,7 @@ export const documents: BusinessModule = {
         if (!!a.id !== !!a.version) throw Error('修改已有文稿须同时指定文件编号和当前版本。')
         const source = a.id ? revision(c, a).source : ''
         const version = a.id ? positive(a.version) : 0
-        // A new draft from the request has no existing material or recipient.
-        return save(draft, { title: a.title, source, content: content(a.kind, a.body) }, a.id, version, version, !!a.id)
+        return save(draft, { title: a.title, source, content: content(a.kind, a.body) }, a.id, version, version)
       }),
     replace: action('按版本在文档、表格或幻灯片全部精确替换指定文字，未指定 replacement 则删除命中文字。', 'id version find replacement?', ({ c, draft }, a) => {
       const doc = structuredClone(revision(c, a))
@@ -125,7 +125,7 @@ export const documents: BusinessModule = {
       const doc = revision(c, a)
       addNote(c, a.id, positive(a.version), a.owner ? byName(c, a.owner).id : '', a.note)
       return change(draft, '批注 · ' + doc.title + ' V' + a.version, [a.owner ?? '本人', a.note],
-        { id: a.id, comment: file(c, a.id).notes[0].id })
+        { id: a.id, comment: file(c, a.id).notes[0].id }, 'local')
     }),
     resolve: action('按批注编号 comment 处理或重开，state 为 done 或 open。', 'id comment state', ({ c, draft }, a) => {
       const f = file(c, a.id)
@@ -134,7 +134,7 @@ export const documents: BusinessModule = {
         throw Error('请核对批注编号和当前状态。')
       toggleNote(c, a.id, item.id)
       return change(draft, (item.resolved ? '重新打开' : '处理') + '批注 · ' + f.versions[item.version - 1].title,
-        ['V' + item.version + ' · ' + item.assignee, item.note])
+        ['V' + item.version + ' · ' + item.assignee, item.note], undefined, 'local')
     }),
     meeting: action('提交当前版本和未解决批注到新会议，names 为逗号分隔的员工姓名，topics 每行一个议题。', 'id version title names topics', ({ c, draft }, a) => {
       const f = file(c, a.id)
@@ -146,7 +146,8 @@ export const documents: BusinessModule = {
       const plan = meetingTool(draft, { action: 'create', title: a.title, names: a.names.split(/[,，、]/).map(n => n.trim()),
         topics: a.topics.split('\n'), material })
       const staged = draft.changes.at(-1)!
-      staged.sensitive = true
+      // Creating the meeting sends nothing out. Each paid speech is checked on its own.
+      staged.effect = 'local'
       staged.preview = doc.title + ' V' + a.version + '\n' + material
       return plan
     }),
@@ -155,7 +156,7 @@ export const documents: BusinessModule = {
       const value = asText(doc.content, true)
       const id = remember(c, { name: doc.title + '.md', text: value, origin: '工作台',
         audience: { kind: 'employee', id: byName(c, a.owner).id } })
-      return change(draft, '收录办公稿 · ' + doc.title + ' V' + a.version + ' · ' + a.owner, [value], { id })
+      return change(draft, '收录办公稿 · ' + doc.title + ' V' + a.version + ' · ' + a.owner, [value], { id }, 'local')
     }),
     export: action('下载指定版本，format 为 office 原格式或 markdown（含工作表计算结果）。', 'id version format', ({ c }, a) => {
       const doc = revision(c, a)
@@ -163,6 +164,7 @@ export const documents: BusinessModule = {
       const md = a.format === 'markdown'
       const filename = doc.title + (md ? '.md' : '.' + doc.content.kind)
       return { observation: { staged: true, filename }, preview: ['下载 · ' + filename + ' V' + a.version, asText(doc.content, md)],
+        effect: 'local',
         execute: async signal => {
           signal.throwIfAborted()
           return md ? download(filename, asText(doc.content, true)) : download(filename, writeOffice(doc), mimeType[doc.content.kind])

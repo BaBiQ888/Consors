@@ -47,6 +47,7 @@ export function backup(c: Company) {
         staff: c.staff.map(portableStaff),
         m17: c.m17 && { ...c.m17, departed: c.m17.departed.map(portableStaff) },
         duty: undefined,
+        autonomy: undefined,
         hiring: undefined,
         employeeSessions: undefined,
         pendingSpeeches: undefined,
@@ -227,6 +228,7 @@ export function restore(raw: string, existing: Company[]): Company {
   delete c.m35
   delete c.m46
   delete c.duty
+  delete c.autonomy
   delete c.employeeSessions
   delete c.pendingSpeeches
   interrupt(c)

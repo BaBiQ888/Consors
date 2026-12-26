@@ -51,7 +51,7 @@ const retrospectives: BusinessModule = {
         const row = delivery(c, a)
         if (row.version !== positive(a.version)) throw Error('当前验收版本已变化。')
         const entry = record(c, row, { name: a.name, note: a.note, steps: a.steps.split('\n').map(s => s.trim()) }, a.previous ?? '')
-        return change(draft, '复盘 · ' + row.title + ' V' + row.version, [a.name, a.note, a.steps], { id: entry.id })
+        return change(draft, '复盘 · ' + row.title + ' V' + row.version, [a.name, a.note, a.steps], { id: entry.id }, 'local')
       }),
     transfer: action('按复盘 id 转交。填 department 保存部门流程，仅含步骤。填 owner 收录本机知识，含改进意见。二选一。', 'id department? owner?', ({ c, draft }, a) => {
       if (!!a.department === !!a.owner) throw Error('请明确唯一转交目标。')
@@ -61,7 +61,7 @@ const retrospectives: BusinessModule = {
         id: remember(c, { ...data, origin: '工作台', audience: { kind: 'employee', id: byName(c, a.owner).id } }),
       }
       return change(draft, (a.department ? '保存部门流程 · ' + a.department : '收录本机知识 · ' + a.owner) +
-        ' · ' + data.name, [data.text], result)
+        ' · ' + data.name, [data.text], result, 'local')
     }),
     export: action('按复盘编号下载改进意见和验收步骤。', 'id', ({ c }, a) => {
       const data = transfer(recap(c, a.id), 15)
@@ -87,18 +87,18 @@ const procedures: BusinessModule = {
     save: action('新建部门流程或填写 id、version 在当前版追加修订。steps 每行一步。', 'department name steps id? version?', ({ c, draft }, a) => {
       if (!!a.id !== !!a.version) throw Error('修订须同时提供流程编号和当前版号。')
       const ref = saveRoutine(c, { dept: a.department, name: a.name, text: a.steps }, a.id ? reference(a) : undefined)
-      return change(draft, '保存流程 · ' + a.department + ' / ' + a.name + ' V' + ref.version, [a.steps], ref)
+      return change(draft, '保存流程 · ' + a.department + ' / ' + a.name + ' V' + ref.version, [a.steps], ref, 'local')
     }),
     disable: action('停用流程，旧单清单不变。', 'id version', ({ c, draft }, a) => {
       const ref = reference(a)
       disableRoutine(c, ref)
       const row = c.m27!.routines.find(r => r.id === ref.id)!
-      return change(draft, '停用流程 · ' + row.dept + ' / ' + row.versions.at(-1)!.name + ' V' + ref.version)
+      return change(draft, '停用流程 · ' + row.dept + ' / ' + row.versions.at(-1)!.name + ' V' + ref.version, [], undefined, 'local')
     }),
     attach: action('将当前流程绑定到同部门主管的本地团队协作交付工作单 task。', 'id version task', ({ c, draft }, a) => {
       const ref = reference(a)
       attachRoutine(c, ref, a.task)
-      return change(draft, '绑定自查清单 · ' + ref.id + ' V' + ref.version + ' · 工作单 ' + a.task)
+      return change(draft, '绑定自查清单 · ' + ref.id + ' V' + ref.version + ' · 工作单 ' + a.task, [], undefined, 'local')
     }),
     check: action('对单份工作单清单勾选或撤销，step 从 1 起，state 为 done 或 open。', 'task step state', ({ c, draft }, a) => {
       if (!['done', 'open'].includes(a.state)) throw Error('请明确自查状态。')
@@ -106,7 +106,7 @@ const procedures: BusinessModule = {
       checkStep(c, a.task, index, a.state === 'done')
       const link = c.m27!.links.find(l => l.task === a.task)!
       const step = c.m27!.routines.find(r => r.id === link.id)!.versions[link.version - 1].steps[index]
-      return change(draft, (a.state === 'done' ? '勾选' : '撤销') + '自查 · ' + a.task + ' · 第 ' + a.step + ' 步', [step])
+      return change(draft, (a.state === 'done' ? '勾选' : '撤销') + '自查 · ' + a.task + ' · 第 ' + a.step + ' 步', [step], undefined, 'local')
     }),
   },
 }

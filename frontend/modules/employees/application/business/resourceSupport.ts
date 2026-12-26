@@ -49,13 +49,13 @@ export function documentCopy(c: Company, title: string, text: string, source: st
 }
 export function copy(ctx: BusinessContext, title: string, text: string, source: string) {
   const id = documentCopy(ctx.c, title, text, source)
-  return change(ctx.draft, source + ' · 新建文档 ' + title, [text, '这是独立副本，原件撤回后仍保留。'], { staged: true, id })
+  return change(ctx.draft, source + ' · 新建文档 ' + title, [text, '这是独立副本，原件撤回后仍保留。'], { staged: true, id }, 'local')
 }
 
 // Preview text is operator-only. Neither the model observation nor company events
 // contain the original or the resulting extract.
 export function show(title: string, body: string, details: object = {}): Prepared {
-  return { observation: { staged: true, ...details }, preview: [title],
+  return { observation: { staged: true, ...details }, preview: [title], effect: 'read',
     execute: async signal => {
       signal.throwIfAborted()
       return title + '\n' + body

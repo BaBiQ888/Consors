@@ -33,7 +33,7 @@ const life: BusinessModule = {
           style: style === 'auto' ? 'auto' as const : style ? key(temperaments, style) : p.style,
           drink: drink ? pick(drinks, drink) : p.drink, corner: corner ? pick(corners, corner) : p.corner }
         saveLife(c, next)
-        return change(draft, name + ' · 更新生活偏好', [next.birthday || '无生日', next.style, next.drink, next.corner])
+        return change(draft, name + ' · 更新生活偏好', [next.birthday || '无生日', next.style, next.drink, next.corner], undefined, 'local')
       }),
     interact: action('按今日场景互动。choice 选 together 或 note，可邀请一位同事 peer', 'name scene choice peer?',
       ({ c, draft }, { name, scene, peer, choice }) => {
@@ -42,7 +42,7 @@ const life: BusinessModule = {
         if (!card) throw Error('今日没有此活动，请重新查询。')
         const memory = interact(c, card, peer ? byName(c, peer).id : '', pick(['together', 'note'] as const, choice), now)
         return { ...change(draft, name + ' · ' + story(card).title + ' · ' + (peer ?? 'CEO') + ' · ' + choice, [],
-          { staged: true, ...reward(memory) }, false), verify: async () => {
+          { staged: true, ...reward(memory) }, 'local'), verify: async () => {
           if (localDay(Date.now()) !== card.day) throw Error('日期已变化，请重新查询。')
         } }
       }),
@@ -68,42 +68,43 @@ const floors: BusinessModule = {
     add: action('启用下一楼层并可指定楼层名 name。无需创建组织部门。', 'name?', ({ c, draft }, { name }) => {
       const level = addFloor(c)
       if (name) renameFloor(c, level, name)
-      return change(draft, '启用 ' + level + 'F ' + (name ?? ''), [], { staged: true, level })
+      return change(draft, '启用 ' + level + 'F ' + (name ?? ''), [], { staged: true, level }, 'local')
     }),
     rename: action('重命名楼层', 'level name', ({ c, draft }, { level, name }) => {
       renameFloor(c, positive(level, 8), name)
-      return change(draft, level + 'F 改名 · ' + name)
+      return change(draft, level + 'F 改名 · ' + name, [], undefined, 'local')
     }),
     decorate: action('分层装修 oak 暖木、tea 茶山、sea 潮汐、rose 陶土', 'level theme', ({ c, draft }, { level, theme }) => {
       decorate(c, positive(level, 8), key(themes, theme))
-      return change(draft, level + 'F 装修 · ' + theme, [], undefined, false)
+      return change(draft, level + 'F 装修 · ' + theme, [], undefined, 'local')
     }),
     fit: action('改变房间用途。level 是二楼及以上的楼层号。room 按位置依次为 A/B/C/D。kind 可选 training 培训室、library 图书馆、server 机房、empty 待规划', 'level room kind', ({ c, draft }, a) => {
       fitRoom(c, positive(a.level, 8), slot(a.room), key(facilities, a.kind))
-      return change(draft, a.level + 'F ' + a.room + ' 用途 · ' + a.kind)
+      return change(draft, a.level + 'F ' + a.room + ' 用途 · ' + a.kind, [], undefined, 'local')
     }),
     remove: action('关闭无访客的顶层', 'level', ({ c, draft }, { level }) => {
       removeTop(c, positive(level, 8))
-      return change(draft, '关闭楼层 ' + level + 'F')
+      // The floor's name, theme and rooms are dropped.
+      return change(draft, '关闭楼层 ' + level + 'F', [], undefined, 'delete')
     }),
     visit: action('登记员工到访。level 是二楼及以上的楼层号，根据 list 中的 kind 与房间用途核对 room，按位置依次为 A/B/C/D。', 'level room name', ({ c, draft }, { level, room, name }) => {
       beginFloorVisit(c, positive(level, 8), slot(room), byName(c, name).id)
-      return change(draft, name + ' 到访 ' + level + 'F ' + room, [], undefined, false)
+      return change(draft, name + ' 到访 ' + level + 'F ' + room, [], undefined, 'local')
     }),
     leave: action('结束来访', 'name', ({ c, draft }, { name }) => {
       const id = byName(c, name).id
       if (!visiting(c, id)) throw Error('员工未在楼上。')
       endFloorVisit(c, id)
-      return change(draft, name + ' 结束楼上来访', [], undefined, false)
+      return change(draft, name + ' 结束楼上来访', [], undefined, 'local')
     }),
     train: action('只为正在培训室的员工培训，style 可选 analyst 分析、careful 谨慎、driver 执行、inventive 创意。房间改造请用 fit。', 'name style', ({ c, draft }, { name, style }) => {
       train(c, visitor(c, name, 'training').id, key(personalities, style))
-      return change(draft, name + ' · 培训 ' + style)
+      return change(draft, name + ' · 培训 ' + style, [], undefined, 'local')
     }),
     search: action('图书馆来访员工按权限检索，正文只给本人核对', 'name query', ({ c }, { name, query }) => {
       const hits = retrieve(c, visitor(c, name, 'library').id, query).hits.slice(0, 2)
       return hits.length ? approval([name + ' · 图书馆检索', ...hits.map(hit => cite(hit) + '\n' + hit.text)],
-        async () => '已核对图书馆摘录 ' + hits.length + ' 条') : { observation: { hits: 0 } }
+        async () => '已核对图书馆摘录 ' + hits.length + ' 条', 'read') : { observation: { hits: 0 } }
     }),
     tools: action('机房来访员工可用模型和工具', 'name', ({ c, draft, ports }, { name }) => ({
       observation: inspect(draft, visitor(c, name, 'server'), ports.models),
@@ -130,14 +131,15 @@ const market: BusinessModule = {
         const seat = a.seat ?? (expand ? '' : freeSeats(c)[0]?.id ?? '')
         reviewTemplate(c, sku).apply(c, true, { name, dept, rating, expand, seat })
         return change(draft, '录用 ' + name + ' · ' + dept + ' · ' + item.role,
-          ['面试评价 ' + rating + '/5', expand ? '向南扩建并增设工位' : seat || '增设工位', '默认不启用模型'])
+          ['面试评价 ' + rating + '/5', expand ? '向南扩建并增设工位' : seat || '增设工位', '默认不启用模型'], undefined, 'local')
       }),
     install: action('预览及安装技能模板，不自动授权', 'sku', ({ c, draft }, a) => {
       const sku = key(products, a.sku)
       const item = products[sku]
       if (item.kind !== 'skill') throw Error('请指定技能模板。')
       reviewTemplate(c, sku).apply(c, true)
-      return change(draft, '安装技能 ' + item.name, [item.body])
+      // Installing a skill widens what employees can be granted.
+      return change(draft, '安装技能 ' + item.name, [item.body], undefined, 'authority')
     }),
   },
 }
@@ -159,6 +161,7 @@ const industry: BusinessModule = {
         return matches[0]
       }
       const id = target().id
+      // No effect: the session then acts as another company. The owner is asked.
       return approval(['从 ' + c.name + ' 切换到 ' + name, '确认后离开本会话，后续请求按新的公司身份执行。'], async () => {
         const next = target()
         if (next.id !== id || !workspace.switchTo?.(next) || workspace.current().active !== id)
@@ -170,6 +173,7 @@ const industry: BusinessModule = {
       currentWorkspace(ports, c.id)
       const id = pick(templateIds, a.template)
       const next = createFromTemplate(a.name, id)
+      // No effect: this adds another company to the save, outside this company's records.
       return approval(['新建公司 · ' + next.name, templateTitle(id), templatePreview(id).summary], async () => {
         appendCompany(ports, c.id, next)
         return '已新建 ' + next.name + '，当前公司未切换。'

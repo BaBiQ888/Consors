@@ -50,7 +50,8 @@ export function hiringPolicy(d: CompanyDraft, args: Args) {
       ' · 最多 ' + seats + ' 人、' + calls + ' 次模型调用 · 截止 ' + until
   }
   c.hiring = rest
-  d.changes.push({ text, sensitive: true })
+  // A hiring mandate lets a supervisor recruit and spend calls on the owner's behalf.
+  d.changes.push({ text, effect: 'authority' })
   return { staged: text }
 }
 
@@ -101,12 +102,13 @@ export async function planTeam(d: CompanyDraft, original: Company, args: Args,
     members.push(recruit(c, hire, { role, dept: s.dept, boss: s.id },
       { model: '', system: '', tools: ['build_brief','cite_lines'], chat: true, autonomous: true }))
     rule.seats--
-    d.changes.push({ text: s.name + ' 申请增员 · ' + hire + ' / ' + role, sensitive: true })
+    // Inside a mandate the owner already granted, with its seat cap.
+    d.changes.push({ text: s.name + ' 申请增员 · ' + hire + ' / ' + role, effect: 'local' })
   }
   if (rule && budget) {
     rule.calls = budget.left - limit - 1
     rule.settled = budget.settled + 1
-    d.changes.push({ text: '主管委托 · 本次扣减 ' + (limit + 1) + ' 次决策上限，剩余 ' + rule.calls })
+    d.changes.push({ text: '主管委托 · 本次扣减 ' + (limit + 1) + ' 次决策上限，剩余 ' + rule.calls, effect: 'local' })
   }
   d.assignment = { owner: s.id, members, goal, limit, project: field(args, 'project'),
     mandate: rule?.id, expires: rule?.expires }

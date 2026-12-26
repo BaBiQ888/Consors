@@ -5,6 +5,7 @@ import { byName } from '../companyTools'
 import { approval, currentWorkspace } from './orgSupport'
 import { positive, saveText } from './projectSupport'
 import { exchangeWith } from '../../../organization/application/expansion'
+import type { Effect } from '../../../../../shared/application/autonomy'
 import { uid, type Company } from '../../../../../shared/domain/office/model'
 import {
   postRequest, quote, sign, closeRequest, grantSource, revokeSource, preview, deliver, review, contractText, phase, type Order,
@@ -17,7 +18,9 @@ function find(c: Company, id: string) {
 }
 
 type Operation = (self: Company, partner: Company, order: Order) => void
-function contract(ctx: BusinessContext, id: string, label: string, details: string[], run: Operation) {
+// Every contract step writes both this company and the partner company.
+// effect is fixed by each caller; leaving it out means the owner is asked.
+function contract(ctx: BusinessContext, id: string, label: string, details: string[], run: Operation, effect?: Effect) {
   const { c, ports } = ctx
   const order = find(c, id)
   const workspace = currentWorkspace(ports, c.id)
@@ -43,7 +46,7 @@ function contract(ctx: BusinessContext, id: string, label: string, details: stri
     if (JSON.stringify(find(ports.read(), id)) !== JSON.stringify(find(next.companies.find(p => p.id === c.id)!, id)))
       throw Error('双边写入未确认，请核对原合同。')
     return label + ' · ' + id
-  })
+  }, effect)
 }
 
 export const partnerships: BusinessModule = {
@@ -73,25 +76,26 @@ export const partnerships: BusinessModule = {
         workspace.save(exchangeWith(workspace.current(), c.id, partner, send))
         find(ports.read(), id)
         return '已发送协作需求 · ' + id
-      })
+      }, 'external')
     }),
     quote: action('承接方报美元价格和交期', 'id amount due', (ctx, a) =>
       contract(ctx, a.id, '提交报价', ['USD ' + a.amount, a.due],
-        (self, peer) => quote(self, peer, a.id, { amount: a.amount, due: a.due }))),
+        (self, peer) => quote(self, peer, a.id, { amount: a.amount, due: a.due }), 'external')),
     sign: action('委托方签约，不触发付款', 'id', (ctx, { id }) =>
-      contract(ctx, id, '签约', ['本机合同，不触发付款'], (self, peer) => sign(self, peer, id))),
+      contract(ctx, id, '签约', ['本机合同，不触发付款'], (self, peer) => sign(self, peer, id), 'external')),
     close: action('撤回或拒绝未签约的需求', 'id', (ctx, { id }) =>
-      contract(ctx, id, '结束需求', [], (self, peer) => closeRequest(self, peer, id))),
+      contract(ctx, id, '结束需求', [], (self, peer) => closeRequest(self, peer, id), 'delete')),
     grant: action('临时授权原文，text 或 file 文件编号或 attachment，minutes 最多 10080 分钟', 'id name text? file? minutes', async (ctx, a) => {
       const text = await material(ctx, { body: a.text, file: a.file }, 12000)
       return contract(ctx, a.id, '授予临时摘录权', [a.name, a.minutes + ' 分钟', text], (self, peer) =>
-        grantSource(self, peer, a.id, { name: a.name, text, minutes: positive(a.minutes, 10080) }))
+        grantSource(self, peer, a.id, { name: a.name, text, minutes: positive(a.minutes, 10080) }), 'authority')
     }),
     revoke: action('撤销合同当前资料授权', 'id', (ctx, { id }) =>
-      contract(ctx, id, '撤销资料授权', [], (self, peer, o) => revokeSource(self, peer, id, o.permission?.id ?? ''))),
+      contract(ctx, id, '撤销资料授权', [], (self, peer, o) => revokeSource(self, peer, id, o.permission?.id ?? ''), 'local')),
     extract: action('承接方按员工授权临时摘录，结果仅向本人返回', 'id name', (ctx, { id, name }) => {
       const owner = byName(ctx.c, name).id
       let result = ''
+      // No effect: reads the partner's granted text but also writes the partner company. The owner is asked.
       const planned = contract(ctx, id, name + ' 本次摘录', [], (self, peer, o) => {
         result = preview(self, peer, id, owner, o.permission?.id ?? '')
       })
@@ -100,7 +104,7 @@ export const partnerships: BusinessModule = {
     deliver: action('承接方提交自撰稿，version 为新稿次，body 或 file 文件编号或 attachment', 'id version body? file?', async (ctx, a) => {
       const body = await material(ctx, a, 8000)
       return contract(ctx, a.id, '提交第 ' + a.version + ' 稿', [body], (self, peer) =>
-        deliver(self, peer, a.id, positive(a.version), { mode: 'manual', body }))
+        deliver(self, peer, a.id, positive(a.version), { mode: 'manual', body }), 'external')
     }),
     deliverExtract: action('按有效授权重新摘录并交稿，可补充说明', 'id version name note?', (ctx, a) => {
       const worker = byName(ctx.c, a.name).id
@@ -111,7 +115,7 @@ export const partnerships: BusinessModule = {
         const body = find(self, a.id).versions.at(-1)!.body
         if (details.length === 1) details.push(body)
         else if (body !== details[1]) throw Error('摘录内容已变化，请重新确认。')
-      })
+      }, 'external')
       return result
     }),
     review: action('委托方验收 accept 或退回 revise，退回必须提供 note', 'id version decision note?', (ctx, a) => {
@@ -119,7 +123,7 @@ export const partnerships: BusinessModule = {
       if (accept ? !!a.note : a.decision !== 'revise' || !a.note) throw Error('请核对决定和退回意见。')
       return contract(ctx, a.id, (accept ? '验收' : '退回') + '第 ' + a.version + ' 稿',
         [find(ctx.c, a.id).versions.at(-1)?.body ?? '', a.note ?? '结束授权'], (self, peer) => review(self, peer,
-          a.id, positive(a.version), accept ? { kind: 'accept' } : { kind: 'revise', note: a.note }))
+          a.id, positive(a.version), accept ? { kind: 'accept' } : { kind: 'revise', note: a.note }), 'external')
     }),
     transfer: action('仅已验收稿，target 为 download 下载、document 办公文档或 knowledge 知识。知识须指定 reader 员工名',
       'id version target reader?', (ctx, a) => {
@@ -131,7 +135,7 @@ export const partnerships: BusinessModule = {
           const id = remember(ctx.c, { name: row.title, text: current.body, origin: '工作台',
             audience: { kind: 'employee', id: employee.id } })
           return change(ctx.draft, '已验收合同稿转为知识 · ' + row.title, ['仅读者 · ' + employee.name, current.body],
-            { staged: true, id })
+            { staged: true, id }, 'local')
         }
         if (a.reader) throw Error('仅知识入库支持指定读者。')
         if (a.target === 'document') return copy(ctx, row.title, current.body, '合同 ' + row.id + ' v' + a.version)

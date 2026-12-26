@@ -9,8 +9,10 @@ import { log } from '../../../../shared/domain/office/journal'
 import { addDepartment } from '../../../../shared/domain/office/departments'
 import { type Definition, allowsTextTool, install, setGrant, staffTextCatalog } from '../../../../shared/domain/tools/skills'
 import { openPluginCenter, type PluginCenter } from '../../tools/application/plugins'
+import type { Effect } from '../../../../shared/application/autonomy'
 
-export type Change = { text: string; sensitive?: boolean; preview?: string }
+// effect is fixed by the operation that staged the row. Missing means ask.
+export type Change = { text: string; effect?: Effect; preview?: string }
 export type Assignment = {
   owner: string; goal: string; members?: string[]; memory?: string[]; sandbox?: string[]
   project?: string; meeting?: string; topic?: string; material?: string; limit?: number
@@ -220,7 +222,8 @@ function capabilities(d: CompanyDraft, args: Args, models: readonly string[]) {
   }
   const verb = action === 'enable' ? '开启' : action === 'grant' ? '分配' : action === 'disable' ? '关闭' : '收回'
   const change = group.map(s => s.name).join('、') + ' · ' + verb + labels.join('、')
-  d.changes.push({ text: change, sensitive })
+  // Granting a non-local tool or plugin widens what the employee may do.
+  d.changes.push({ text: change, effect: sensitive ? 'authority' : 'local' })
   log(c, change.slice(0, 280))
   return { change, affected: group.length }
 }
@@ -245,7 +248,7 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
     case 'department_create':
       if (!dept) throw Error('请提供部门名称。')
       addDepartment(c, dept)
-      d.changes.push({ text: '创建部门 · ' + dept })
+      d.changes.push({ text: '创建部门 · ' + dept, effect: 'local' })
       return { department: dept }
     case 'employee_create': {
       const copy = field(args, 'copyFrom')
@@ -259,7 +262,8 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
       d.changes.push({ text: '招聘 ' + name + ' · ' + department + ' / ' + position +
         (manager ? ' · 上级 ' + manager : '') + (agent.model ? ' · 模型 ' + agent.model : '') +
         (copy ? ' · 复制 ' + copy + ' 的基础权限' : ''),
-        sensitive: !!source || !!agent.model })
+        // Copying another employee's permissions grants tools.
+        effect: source ? 'authority' : 'local' })
       return inspect(d, byName(c, name), models)
     }
     case 'employee_update': {
@@ -273,7 +277,10 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
       const change = '更新 ' + name + ' · ' + [dept, role, manager === '' ? '直属用户' : manager,
         field(args, 'model'), args.instructions !== undefined ? '工作说明' : ''].filter(Boolean).join(' / ')
       log(c, change)
-      d.changes.push({ text: change, sensitive: person.agent.model !== old.model || args.instructions !== undefined,
+      // A model choice is checked for consent when work is sent. Standing
+      // instructions are company records like preferences and memory; any
+      // outside send they lead to is still asked when it happens.
+      d.changes.push({ text: change, effect: 'local',
         preview: args.instructions !== undefined ? person.agent.system || '清除原工作说明' : undefined })
       return inspect(d, person, models)
     }
@@ -290,7 +297,8 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
       }
       const change = (action === 'resume' ? '复职' : action === 'dismiss' ? '离职' : '停用') + ' · ' + name +
         (successor ? '，交接给' + successor : '')
-      d.changes.push({ text: change, sensitive: true })
+      // A dismissed employee cannot be reinstated. Suspend and resume can be undone.
+      d.changes.push({ text: change, effect: action === 'dismiss' ? 'delete' : 'local' })
       return { change }
     }
     case 'capability_list': {
@@ -303,7 +311,7 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
       return capabilities(d, args, models)
     case 'capability_install': {
       const label = installLocal(c, field(args, 'id')!)
-      d.changes.push({ text: '安装 · ' + label })
+      d.changes.push({ text: '安装 · ' + label, effect: 'local' })
       return { installed: label }
     }
     case 'work_assign': {

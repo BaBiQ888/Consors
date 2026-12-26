@@ -6,14 +6,16 @@ import { load } from './load.mjs'
 const { planCompanyRequest } = await load('frontend/modules/employees/application/companyAssistant.ts')
 
 // A model cannot make an unconfirmed operation succeed by finishing optimistically.
-async function submit(ports,module,action,input) {
+// Local actions run without a confirmation (M118), except where the browser needs
+// the owner's click, such as granting notifications. A failure must still surface.
+async function submit(ports,module,action,input,review=true) {
   const replies=[
     {name:'business_execute',arguments:{module,action,input:JSON.stringify(input)}},
     {name:'finish',arguments:{message:'已办理。',next:'continue'}},
   ]
   const plan=await planCompanyRequest({...ports,sync:async()=>{},decide:async()=>JSON.stringify(replies.shift())},
     '请按刚才的要求办理并核对结果。',[],new AbortController().signal,()=>{})
-  assert.equal(plan.review,true)
+  assert.equal(plan.review,review)
   const result=await plan.submit()
   assert.ok(result.warning,'未生效时不能以完成状态继续')
   assert.deepEqual(result.records,[])
@@ -66,7 +68,7 @@ test('M42 临时已读标记和未批准的通知不产生持久成功回执',as
     items:[{id:'n',scope:'a',title:'消息',at:1}],mark:()=>false,enabled:false,
     toggle:async()=>({enabled:false,message:'系统未授权。'}),
   })
-  assert.match(await submit(ports,'42','mark',{ids:'n',state:'read'}),/本页|保存/)
+  assert.match(await submit(ports,'42','mark',{ids:'n',state:'read'},false),/本页|保存/)
   assert.match(await submit(ports,'42','notify',{state:'on'}),/未授权/)
 })
 
@@ -78,6 +80,6 @@ test('M44 容器报告失败时中断续办，不创建文档',async t=>{
       token:'e'.repeat(48),image:'demo',imageId:'sha256:'+'1'.repeat(64),expires:Date.now()+5000,packages:[],
     }:{ok:false,duration:1,stdout:'',stderr:'缺少输入材料',files:[]})
   })
-  assert.match(await submit(ports,'44','run',{language:'python',code:'print(1)',title:'结果'}),/运行异常/)
+  assert.match(await submit(ports,'44','run',{language:'python',code:'print(1)',title:'结果'},false),/运行异常/)
   assert.ok(!c.m18?.files.length)
 })

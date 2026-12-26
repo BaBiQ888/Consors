@@ -9,6 +9,7 @@ import { tenantMatrix, tenantReport, tenantRoles, tenantActions, type TenantInbo
 import { estimateBill, billCsv, hostedCheckoutUrl, formatUsd, type BillingStatement } from '../../../organization/application/billing'
 import { dispatchProblem, dispatchPending, type DispatchJob, type DispatchQueue, type DispatchNode } from '../../../platform/application/workers'
 import { officeDraft, downloadOffice } from '../../../tools/application/integrations'
+import type { Effect } from '../../../../../shared/application/autonomy'
 
 const invalid = '组织回执不一致，请核对账号、组织和原操作。'
 function workspace(ctx: BusinessContext) {
@@ -24,11 +25,11 @@ function workspace(ctx: BusinessContext) {
     verify(signal)
     return result
   }
-  function confirm(preview: string[], execute: (signal: AbortSignal) => Promise<string>) {
+  function confirm(preview: string[], execute: (signal: AbortSignal) => Promise<string>, effect?: Effect) {
     return scope.confirm(preview, async signal => {
       verify(signal)
       return execute(signal)
-    })
+    }, effect)
   }
   async function details(tenant: string, signal = ctx.signal) {
     const row = await request<{ tenant: TenantDetail }>(59, { op: 'get', tenant }, signal)
@@ -50,11 +51,17 @@ function inviteReply(op: 'join' | 'decline') {
       const response = await cloud.request<Response59>(59, { op, invitation }, signal)
       if (op === 'join' ? !response.tenant?.id : response.ok !== true) throw Error(invalid)
       return tenantActions[op] + ' · ' + item.name
-    })
+    }, 'external')
   })
 }
 
 type MemberAction = 'department' | 'editDepartment' | 'removeDepartment' | 'invite' | 'update' | 'cancel' | 'revoke' | 'leave'
+// The organization lives on the sync station and is shared with other accounts.
+const memberEffects: Record<MemberAction, Effect> = {
+  department: 'external', editDepartment: 'external', cancel: 'external',
+  invite: 'authority', update: 'authority',
+  removeDepartment: 'delete', revoke: 'delete', leave: 'delete',
+}
 function memberAction(op: MemberAction, fields = '') {
   return action(tenantActions[op] + (fields.includes('role') ? '，角色 admin/operator/finance/viewer，未指定部门时归属根级' : ''),
     'tenant version ' + fields, async (ctx, { tenant, version, ...params }) => {
@@ -77,7 +84,7 @@ function memberAction(op: MemberAction, fields = '') {
           if (cloud.selected === tenant) setTenant('')
         } else if (result.tenant?.id !== tenant || result.tenant.version <= item.version) throw Error(invalid)
         return label
-      })
+      }, memberEffects[op])
     })
 }
 
@@ -103,7 +110,7 @@ const tenants: BusinessModule = {
         await org.details(tenant, signal)
         setTenant(tenant)
         return '已选择组织 · ' + item.name
-      })
+      }, 'local')
     }),
     create: action('创建组织', 'name', (ctx, { name }) => {
       const org = workspace(ctx)
@@ -111,7 +118,7 @@ const tenants: BusinessModule = {
         const row = await org.request<Response59>(59, { op: 'create', name }, signal)
         if (!row.tenant?.id || row.tenant.role !== 'owner') throw Error(invalid)
         return '已创建组织 · ' + row.tenant.id
-      })
+      }, 'external')
     }),
     department: memberAction('department', 'name parent?'), editDepartment: memberAction('editDepartment', 'id name parent?'),
     removeDepartment: memberAction('removeDepartment', 'id'), invite: memberAction('invite', 'username role department?'),
@@ -125,7 +132,7 @@ const tenants: BusinessModule = {
         const row = await org.details(tenant, signal)
         if (row.version !== item.version || JSON.stringify(row.events) !== JSON.stringify(item.events)) throw Error(invalid)
         return download('组织审计.json', JSON.stringify(tenantReport(row.events), null, 2))
-      })
+      }, 'local')
     }),
   },
 }
@@ -142,12 +149,13 @@ function updateJob(op: 'cancel' | 'local') {
     const item = state.jobs.find(j => j.id === job)
     if (!state.dispatch || !item || !dispatchPending(item) || (op === 'local' && (!state.manage || state.next !== job)))
       throw Error('队首任务或调度权限不符。')
+    // Local processing delivers to the organization and is metered.
     return org.confirm([label, tenant, item.name, job], async signal => {
       const answer = await org.request<{ job: DispatchJob }>(60,
         { tenant, op, job, ...(op === 'local' ? { approved: true } : {}) }, signal)
       if (answer.job?.id !== job || answer.job.status !== (op === 'local' ? 'done' : 'cancelled')) throw Error(invalid)
       return '任务 ' + job + ' · ' + answer.job.status
-    })
+    }, op === 'local' ? 'external' : 'delete')
   })
 }
 
@@ -170,7 +178,7 @@ const workers: BusinessModule = {
         if (response.node?.name !== name.trim() || !/^[a-f0-9]{64}$/.test(response.key)) throw Error(invalid)
         const message = download(filename, response.key)
         return '已注册节点 · ' + response.node.id + '。' + message + '下载失败请撤销节点。'
-      })
+      }, 'authority')
     }),
     revoke: action('撤销节点', 'tenant node', async (ctx, { tenant, node }) => {
       const org = workspace(ctx)
@@ -180,7 +188,7 @@ const workers: BusinessModule = {
       return org.confirm(['撤销节点 · ' + item.name, tenant, node], async signal => {
         if (!(await org.request<{ ok: boolean }>(60, { tenant, node, op: 'revoke' }, signal)).ok) throw Error(invalid)
         return '已撤销节点 · ' + node
-      })
+      }, 'authority')
     }),
     submit: action('派发授权文本，kind 选 seats 两厅核算或 summary 原文摘录。原文 text 或 file 文件编号或 attachment', 'tenant name text? file? goal kind', async (ctx, a) => {
       const org = workspace(ctx)
@@ -194,7 +202,7 @@ const workers: BusinessModule = {
         const result = await org.request<{ job: DispatchJob }>(60, { tenant: a.tenant, op: 'submit', ...input }, signal)
         if (!result.job?.id || result.job.name !== a.name || result.job.kind !== a.kind) throw Error(invalid)
         return '节点队列已接单 · ' + result.job.id
-      })
+      }, 'external')
     }),
     cancel: updateJob('cancel'), local: updateJob('local'),
     download: action('核对并下载节点交稿，可选 md/docx/xlsx', 'tenant job format?', async (ctx, a) => {
@@ -212,7 +220,7 @@ const workers: BusinessModule = {
         if (format === 'md') return download(job.name + '.md', job.text)
         downloadOffice(officeDraft({ title: job.name, body: job.text }, format))
         return '已请求下载交付文件，请核对浏览器下载记录。'
-      })
+      }, 'local')
     }),
   },
 }
@@ -230,6 +238,7 @@ function billingChange(op: 'sync' | 'cancel' | 'checkout') {
     const row = await bill(org, tenant)
     if (row.mode === 'off' || (op === 'sync' && !row.ready)) throw Error('服务未开通或无待上报用量。')
     const { base, included, extra } = row.plan
+    // Payment, usage reporting and subscription changes go to the billing platform.
     return org.confirm([label, tenant + ' · ' + row.mode + ' · v' + row.revision,
       '基础费 ' + formatUsd(base) + '，含 ' + included + ' 单位，超出每单位 ' + formatUsd(extra),
       '本期用量 ' + row.cycleUnits + '，可上报 ' + row.ready + '，估算 ' + formatUsd(row.estimateCents)], async signal => {
@@ -247,7 +256,7 @@ function billingChange(op: 'sync' | 'cancel' | 'checkout') {
       }
       if (!('tenant' in response) || response.tenant !== tenant || op === 'checkout') throw Error(invalid)
       return label + ' · ' + response.status
-    })
+    }, 'external')
   })
 }
 
@@ -272,7 +281,7 @@ const billing: BusinessModule = {
         const fresh = await bill(org, tenant, signal)
         if (fresh.revision !== old.revision || billCsv(fresh) !== billCsv(old)) throw Error(invalid)
         return download('月用量.csv', billCsv(old), 'text/csv;charset=utf-8')
-      })
+      }, 'local')
     }),
     checkout: billingChange('checkout'), sync: billingChange('sync'), cancel: billingChange('cancel'),
   },

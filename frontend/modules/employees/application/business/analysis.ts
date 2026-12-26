@@ -1,5 +1,6 @@
 import { activeRules } from '../../../../../shared/domain/knowledge/learning'
 import { byName } from '../companyTools'
+import { gateway } from '../pi'
 import { plan, execute, delivery, candidates, labels, supplement, reassign, type Key, type Plan } from '../planning'
 import { negotiationAdvice, advanceNegotiation, beginNegotiation, closeNegotiation, negotiationDelivery, negotiationLeads, negotiationPool, suggestNegotiation, supplementNegotiation, type NegotiationInput, type NegotiationTeam } from '../../../collaboration/application/negotiation'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
@@ -61,7 +62,9 @@ const planning: BusinessModule = { id:43, name:'自主规划', scope:'当前对�
       if (!!a.step !== !!a.owner || a.id && a.step) throw Error('首次派工时指定替换的步骤和人选。')
       if (a.step) p = reassign(c,p,stepKey(a.step),byName(c,a.owner).id)
       const steps = p.steps.map(s => ({ key:s.key, name:s.owner.name, state:s.status }))
+      // Local extraction only: Pi runs the extract engine with compose, no model call.
       return { observation:{ staged:true, id:p.id, steps }, preview:['本地原文规划 · ' + p.id, JSON.stringify(steps), p.input.goal, p.input.text, a.extra ?? '', a.title ?? '仅本轮显示'],
+        effect: 'local',
         execute: async signal => {
           const source = a.extra ? supplement(ports.read(),p,a.extra) : p
           const next = await execute(ports.read(),source,true,signal,{ one, read:ports.read,canWrite:ports.current })
@@ -96,7 +99,10 @@ const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地�
     if (ctx.c.staff.some(person=>a.goal.includes(person.name)) || a.goal.includes(a.text))
       throw Error('主管模型只接收匿名分工目标，请从 goal 移除员工姓名和材料原文。')
     const info = negotiationAdvice(ctx.c,input)
+    // One private call on the lead's route.
+    const route = gateway(byName(ctx.c,a.lead))?.model
     return { observation:{ staged:true }, preview:['主管模型建议 · ' + a.lead + ' · 可能计费',info.data],
+      effect: route ? 'spend' : undefined, spend: route ? { route, turns: 1 } : undefined,
       execute: async signal => {
         const choices = await suggestNegotiation(ctx.c,input,ctx.ports.decide,signal,true,ctx.ports.read)
         return Object.entries(choices).map(([k,id]) => k + ' · ' + ctx.c.staff.find(s=>s.id===id)?.name).join('\n')
@@ -113,7 +119,9 @@ const negotiation: BusinessModule = { id:51, name:'团队通信', scope:'本地�
       if (input) negotiationAdvice(ctx.c,input)
       const step = a.step
       if (step && step !== 'accept' && step !== 'decline' && step !== 'auto') throw Error('未知协商动作。')
+      // Deterministic local rehearsal, no model call.
       return { observation:{ staged:true }, preview:['本地协商演练 · ' + (a.run || [a.lead,a.names].join('、')),a.goal,a.text,a.reference,a.extra,step,a.title].filter(Boolean),
+        effect: 'local',
         execute: async signal => {
           const c = live(ctx,signal)
           let t = input ? beginNegotiation(c,input,true) : state.team!

@@ -29,15 +29,19 @@ async function dialog(t, f, employeeResponse) {
   return { ...client, view, send, approve, done }
 }
 
-test('会话查目录、建文稿、培训，放弃无残留，确认后可按原要求接续服务并读回', async t => {
+test('会话查目录、建文稿、培训，整批含需确认项时放弃无残留，本公司内操作直接办理并按原要求接续读回', async t => {
   const f = management()
   f.hire(name)
-  const { ui, send, approve, until, view, done, seen } = await dialog(t, f)
+  const { ui, send, until, view, done, seen } = await dialog(t, f)
   const save = act(18, 'save', { kind: 'docx', title: '排期', body: '请在周五核对交付日期。' })
-  await send('起草排期并设置晨报', [save,act(35,'watch',{name,time:'09:00'})])
+  // Bookkeeping in the same batch needs the owner, so nothing in the batch runs (M118).
+  await send('起草排期，记一笔收入，再设置晨报', [save,
+    ['finance_entry', { action: 'income', amount: '10.00', note: '合成收入' }], act(35,'watch',{name,time:'09:00'})])
   await until(() => view().includes('确认执行'))
+  assert.match(view(), /改动额度、凭据或员工权限/)
   await ui.click('放弃草稿')
   assert.ok(!ui.company().m18?.files.length)
+  assert.ok(!ui.company().m19?.entries.length)
   await send('另起草一份排期提纲',[act(18,'save',{kind:'docx',title:'排期提纲',body:'核对日期。'})])
   await done()
   assert.equal(ui.company().m18.files.length,1)
@@ -47,11 +51,10 @@ test('会话查目录、建文稿、培训，放弃无残留，确认后可按�
     act(12,'digest',{ name, title:'晨报', goal:'摘录每天的工作动态', time:'09:00', cadence:'daily' }),
     next, act(18,'list'), act(12,'daily'),
   ])
-  await until(() => view().includes('确认执行'))
-  assert.equal(ui.company().m18.files.length,1)
-  assert.match(view(), /创建本地摘录计划/)
-  await approve()
+  // Saving, training and a local digest stay inside the company: no confirmation.
   await done()
+  assert.doesNotMatch(view(), /确认执行/)
+  assert.match(view(), /创建本地摘录计划/)
   assert.equal(ui.company().m18.files[0].versions[0].content.text, '请在周五核对交付日期。')
   assert.equal(ui.company().duty.ledger.schedules[0].title, '晨报')
   assert.match(JSON.stringify(seen.at(-1).messages), /business_execute\/12\/digest/)
@@ -83,11 +86,10 @@ test('会话按单授权，核对员工实际工单、分支与状态，分次�
     act(68,'preference',{name,operation:'set',text:'结论放在开头'}), next,
     act(68,'memory',{name,operation:'save',title:'交稿要求',text:'交稿前核对日期。'}),
   ])
-  await approve()
-  await until(() => view().includes('确认执行') && view().includes('交稿要求'))
-  assert.equal((await employee()).preference, '结论放在开头')
-  await approve()
+  // Preference and memory are the company's own records and run directly (M118).
   await done()
+  assert.match(view(), /交稿要求/)
+  assert.equal((await employee()).preference, '结论放在开头')
   const { owner, id: session } = (await employee())
   const memory = await harness.request({ ...scope, op:'memory', owner, session })
   assert.equal(memory.entries[0].title,'交稿要求')
@@ -97,7 +99,7 @@ test('会话按单授权，核对员工实际工单、分支与状态，分次�
   assert.equal((await board()).tasks.length, 0)
 })
 
-test('员工提议在核准后才写入本人经验，另单选用不把正文交给管理模型', async t => {
+test('按本人要求采纳员工提议写入本人经验，正文只给本人看，另单选用不把正文交给管理模型', async t => {
   const f = management()
   f.hire(name)
   const lesson = '每次先对照修订时间再引用版本。'
@@ -113,10 +115,8 @@ test('员工提议在核准后才写入本人经验，另单选用不把正文�
     act(68,'experience',{name,operation:'list'}),
     act(68,'experience',{name,operation:'remember',source:job.id,proposal:'1'}),
   ])
-  await until(()=>view().includes(lesson))
-  assert.deepEqual(await entries(),[])
-  await approve()
   await done()
+  assert.match(view(), new RegExp(lesson))
   const [stored] = await entries()
   assert.equal(stored.kind,'proposal')
   await send('再请小岚复核，这单带上刚才的经验',[

@@ -56,7 +56,8 @@ test('M50 持久工作区按需保存、汇总、派工、运行、恢复与清�
     ] }
   })
   const created = await ask(50, 'create', '为我新建一个叫春季备份的独立持久工作区。', { name: '春季备份' })
-  assert.equal(created.review, true)
+  // A new workspace stays inside the company and runs directly; erasing still asks (M118).
+  assert.equal(created.review, false)
   const spaces = (await ask(50, 'list', '列出公司持久工作区，以及默认工作区的历史版本和文件清单。')).observation
   assert.ok(spaces.spaces.some(s => s.name === '春季备份'))
   assert.equal(spaces.head, 0)

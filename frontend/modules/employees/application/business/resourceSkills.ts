@@ -13,6 +13,8 @@ import { currentModel, gateway } from '../pi'
 import { action, change, type BusinessContext, type BusinessModule } from './contracts'
 import { download } from './projectSupport'
 import { copy, live, material, page, sourceHint, type Fields } from './resourceSupport'
+import type { Prepared } from '../companyOrders'
+import type { Effect } from '../../../../../shared/application/autonomy'
 
 function idOf(c: BusinessContext['c'], item: Definition) {
   if (!('connector' in item)) return item.id
@@ -37,8 +39,9 @@ function installItem(ctx: BusinessContext, item: Definition, previous?: string) 
     review.confirm(ctx.c, true)
   } else install(ctx.c, item)
   const extra = item.type === 'skill' ? item.body : 'schema' in item ? item.schema : ''
+  // Installing a skill, connector or MCP tool widens what employees can be granted.
   return change(ctx.draft, (previous ? '更新技能并清空原授权 · ' : '安装技能 · ') + item.name,
-    [idOf(ctx.c, item), item.about, extra], { id: idOf(ctx.c, item), staged: true })
+    [idOf(ctx.c, item), item.about, extra], { id: idOf(ctx.c, item), staged: true }, 'authority')
 }
 
 // Only retain the last MCP listing obtained after a separate, user-authorized
@@ -82,6 +85,11 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
   let target = '本机'
   let file: Delivery | undefined
   let invoke: (signal: AbortSignal) => Promise<string>
+  // Local tools, local skill assembly and the local adapters (checklist, archive,
+  // calendar into the delivery folder) are local. A web tool only GETs a page.
+  // An MCP tool or an app without a local adapter may do anything, so it asks.
+  let effect: Effect | undefined = 'local'
+  let spend: Prepared['spend']
   if (item.type === 'local') {
     review.push(text)
     invoke = async () => runLocalTool(ctx.c, staff.id, item.id, text, typeof document === 'undefined' ? undefined : document)
@@ -92,6 +100,8 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
       if (!route) throw Error('请核对员工写稿权限和模型。')
       const prompt = skillPrompt(item)
       target = route.destination
+      effect = 'spend'
+      spend = { route: route.model, turns: 1 }
       review.push('一次计费调用 · ' + route.model + ' · ' + target, staff.role, route.system || '默认系统指令', prompt, text)
       invoke = signal => {
         if (!currentModel(route)) throw Error('模型连接已变化。')
@@ -106,6 +116,7 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
     const request = connectorRequest(item, staff.id, ctx.c.id, input)
     const prepared = await prepareConnector(item, request, AbortSignal.any([ctx.signal, AbortSignal.timeout(10000)]))
     if (archive && prepared.adapter !== 'archive') throw Error('请选择已授权的本机归档工具。')
+    effect = item.type === 'web' ? 'read' : item.type === 'app' && prepared.adapter ? 'local' : undefined
     target = prepared.origin
     if (writesDelivery(prepared.adapter)) review.push('将写入本机交付目录，同内容只保留一份。')
     review.push(target + ' · ' + prepared.label + ' · ' + item.tool, item.type === 'web' ? 'GET 网页，不附带资料' : JSON.stringify(input))
@@ -119,7 +130,7 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
     }
   }
 
-  return { observation: { staged: true }, preview: review, execute: async (signal: AbortSignal) => {
+  return { observation: { staged: true }, preview: review, effect, spend, execute: async (signal: AbortSignal) => {
     const signature = JSON.stringify(item)
     function check() {
       const current = authorize(live(ctx, signal), staff.id, item.id)
@@ -189,7 +200,9 @@ export const skills: BusinessModule = {
       const row = (await connectors(ctx)).find(r => r.id === a.connector)
       if (!row) throw Error('连接器不可用。')
       const mcp = row.type === 'mcp'
+      // Lists MCP tools or checks the connection; nothing is installed or sent.
       return { observation: { staged: true }, preview: [mcp ? '请求 MCP 工具清单' : '检查连接', row.label, row.origin],
+        effect: 'read',
         execute: async signal => {
           live(ctx, signal)
           if (mcp) listings.delete(ctx.ports.session ?? ctx.ports.storage)
@@ -212,25 +225,27 @@ export const skills: BusinessModule = {
     rollback: action('恢复技能上一版并收回原有授权。','id', (ctx, a) => {
       const review = inspectRevision(ctx.c, lookup(ctx, a.id).id)
       review.confirm(ctx.c, true)
+      // Reinstates the previous code, like an install.
       return change(ctx.draft, '回退技能并清空授权 · ' + review.after.name, [a.id, ...review.changes,
-        review.after.type === 'skill' ? review.after.body : 'schema' in review.after ? review.after.schema : ''])
+        review.after.type === 'skill' ? review.after.body : 'schema' in review.after ? review.after.schema : ''], undefined, 'authority')
     }),
     uninstall: action('卸载工具并清除授权。','id', (ctx, a) => {
       const item = lookup(ctx, a.id)
       uninstall(ctx.c, item.id)
-      return change(ctx.draft, '卸载技能 · ' + item.name, [a.id])
+      return change(ctx.draft, '卸载技能 · ' + item.name, [a.id], undefined, 'delete')
     }),
     grant: action('按安装目录 id 和员工名授权 allow 或收回 revoke，不新增持续使用权。','id owner mode', (ctx, a) => {
       const item = lookup(ctx, a.id)
       if (a.mode !== 'allow' && a.mode !== 'revoke') throw Error('请指定授权或撤回。')
       setGrant(ctx.c, item.id, byName(ctx.c, a.owner).id, a.mode === 'allow')
-      return change(ctx.draft, (a.mode === 'allow' ? '授权' : '撤回') + ' · ' + item.name + ' · ' + a.owner, [a.id])
+      return change(ctx.draft, (a.mode === 'allow' ? '授权' : '撤回') + ' · ' + item.name + ' · ' + a.owner, [a.id], undefined,
+        a.mode === 'allow' ? 'authority' : 'local')
     }),
     export: action('下载本次对话同一员工最近十分钟的技能结果。提供 title 改为存入独立文档。','owner id title?', (ctx, a) => {
       const row = recent(ctx, a)
       if (a.title) return copy(ctx, a.title, row.text, '技能结果 · ' + a.owner)
       const name = row.file?.name ?? row.item.name + '.txt'
-      return { observation: { staged: true }, preview: ['下载技能结果 · ' + name, row.text], execute: async signal => {
+      return { observation: { staged: true }, preview: ['下载技能结果 · ' + name, row.text], effect: 'local', execute: async signal => {
         live(ctx, signal)
         if (recent(ctx, a) !== row) throw Error('技能结果已变更。')
         return download(name, row.text, row.file?.name.endsWith('.ics') ? 'text/calendar;charset=utf-8' : undefined)

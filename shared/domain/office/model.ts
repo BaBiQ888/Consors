@@ -98,6 +98,8 @@ export type Company = {
   items: Item[]
   tasks: Task[]
   duty?: Duty
+  // Answers the owner gave once for automatic work. See shared/application/autonomy.ts.
+  autonomy?: { providers: string[]; free: string[] }
   projects?: Project[]
   goalProjects?: GoalProject[]
   preferences?: Preference[]

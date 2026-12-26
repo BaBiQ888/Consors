@@ -37,14 +37,14 @@ async function media(ctx: BusinessContext) {
 export const mediaActions = {
   preview: action('仅在本人要求查看时，在浏览器打开本次 PDF 或图片附件，PDF 可从系统预览打印。', '', async ctx => {
     const file = await media(ctx)
-    return approval(['打开所选本机附件 · ' + file.name], async () => {
+    return { ...approval(['打开所选本机附件 · ' + file.name], async () => {
       if (!ctx.ports.current()) throw Error('授权已变化。')
       const url = URL.createObjectURL(file.blob)
       try {
         window.open(url, '_blank', 'noopener,noreferrer')
         return '已请求浏览器预览 · ' + file.name + '，请核对弹窗权限。'
       } finally { setTimeout(() => URL.revokeObjectURL(url), 60000) }
-    })
+    }, 'read'), gesture: true }
   }),
   rotate: action('将选定的本次图片附件顺时针旋转并下载 PNG 副本，angle 可填 0、90、180、270。', 'angle', async (ctx, a) => {
     const file = await media(ctx)
@@ -74,6 +74,6 @@ export const mediaActions = {
         bitmap.close()
         canvas.width = canvas.height = 0
       }
-    })
+    }, 'local')
   }),
 }

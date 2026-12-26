@@ -32,25 +32,28 @@ function cardAction(op: 'view' | 'evidence' | 'approve') {
         const latest = await client(signal).card(handle)
         if ('unchanged' in latest || latest.revision !== revision) throw Error('工单已更新，请再次查询。')
         return [latest.label, latest.progress, latest.reason, latest.next, latest.result].filter(Boolean).join('\n')
-      })
+      }, 'read')
       if (op === 'evidence') {
         if (!wait || wait.expires <= Date.now() || a.text.length > 1200) throw Error('请核对等待项及补料长度。')
+        // Goes through the sync station; the text comes from the assistant's arguments.
         return approval([...preview, wait.reason, '提交补料', a.text], async signal => {
           const result = await client(signal).evidence({ handle, revision, reason: wait.reason, text: a.text })
           check(result, 'accepted')
           return '已提交补料 · ' + a.id
-        })
+        }, 'external')
       }
       const allow = pick(['allow', 'deny'], a.decision) === 'allow'
       if (!pending?.id || !pending.name || !pending.args || (allow && (!pending.destination || pending.error)))
         throw Error('请核对等待审批的调用与目标。')
       const label = (allow ? '批准' : '拒绝') + '本次调用 · ' + pending.owner + ' · ' + pending.name
+      // Allowing releases the held call to its destination; denying is the owner's
+      // approval decision. Both go through the sync station.
       return approval([...preview, label, JSON.stringify(pending.destination ?? pending.error ?? ''), JSON.stringify(pending.args)],
         async signal => {
           const result = await client(signal).confirm(handle, revision, pending.id, allow)
           check(result, 'accepted')
           return label + ' · ' + a.id
-        })
+        }, allow ? 'external' : 'authority')
     })
 }
 
@@ -76,7 +79,7 @@ export const devices = {
       await api.share(source)
       if (!(await api.list()).items.some(row => row.id === id)) throw Error('交接回执不明，请核对原单。')
       return '已分享交接单 · ' + id
-    })
+    }, 'external')
   }),
   unshare: action('撤销交接，不停止原单', 'id', async (ctx, { id }) => {
     const { account, client, locate } = device(ctx)
@@ -84,7 +87,7 @@ export const devices = {
     return approval(['撤销交接 · ' + account.username + ' · ' + id], async signal => {
       check(await client(signal).revoke(handle), 'revoked')
       return '已撤销交接 · ' + id
-    })
+    }, 'local')
   }),
   handoff: cardAction('view'), evidence: cardAction('evidence'), approve: cardAction('approve'),
 }

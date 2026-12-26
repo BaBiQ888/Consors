@@ -14,6 +14,9 @@ import { identity } from '../../platform/application/duty'
 import { currentModel, gateway } from './pi'
 import { importedGrants, workMarker, restrictWork } from '../hooks/harnessClient'
 import { autonomousTurnLimit } from './executionPolicy'
+import { needsConfirmation, type Reason } from '../../../../shared/application/autonomy'
+import { entryBudgetTarget } from '../../../../shared/contracts/work-status'
+import type { ModelRoute } from '../../../../shared/domain/employees/models'
 
 type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export type ManagementPorts = {
@@ -46,7 +49,10 @@ export type CompanyResult = { message: string; records: string[]; root?: string;
 export type Completed = { operation: string; key: string }
 export type Proposal = {
   followUp?: Completed
+  // Everything this run will do, shown on confirmation or kept as the record of an automatic run.
   changes: string[]
+  // Why the owner must decide. Empty means the run is inside the automatic boundary.
+  reasons: Reason[]
   review: boolean
   submit: () => Promise<CompanyResult>
 }
@@ -62,7 +68,7 @@ function guidance(last: Observation | undefined, duplicate: boolean) {
   if (last?.status === 'ok' && last.tool === 'organization_list')
     return '名册只说明人员情况，尚未安排员工工作。需要员工处理时请继续核对相应业务工具。'
   if (last?.status === 'pending')
-    return '本项已经列入待提交清单，不要再办一次。用户如果只要求这一项，请立即选择 finish，系统会展示需要的确认。仅当用户还要求其他不同操作时才继续。'
+    return '本项已经列入待提交清单，不要再办一次。用户如果只要求这一项，请立即选择 finish，系统会按规则直接办理或请用户确认。仅当用户还要求其他不同操作时才继续。'
   if (last?.status === 'ok' && last.value === null)
     return '本次查询没有找到对应记录。请检查必要的前置条件，不能凭空引用尚未创建的记录。'
   if (last?.status === 'ok' && last.tool.startsWith('business_execute/'))
@@ -176,11 +182,12 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       staged: draft.changes.map(r => r.text.slice(0, 180)), work: !!draft.assignment,
       directory: observations.length ? related : directory, observations,
       knowledgeCredential: hasKnowledgeCredential(ports.credential?.()),
+      approvalRule: '是否需要本人确认由系统按每项操作登记的影响决定。工具说明里的核准或确认，指系统需要时会询问，无需你先征求同意或改用 clarify。',
       unresolved: failed.size || undefined,
       repeatedRead: duplicate ? priorTool : undefined,
       canContinue: !!effect && !draft.assignment && completed.length < 5,
       notice: draft.assignment && !failed.size
-        ? '当前草稿已经包含一张待本人确认的工单。单独派工的需求已经准备完毕，请用 finish 提交确认。无需另建项目、重新派工或检查尚未提交的工单。'
+        ? '当前草稿已经包含一张待提交的工单。单独派工的需求已经准备完毕，请用 finish 提交。无需另建项目、重新派工或检查尚未提交的工单。'
         : !observations.length && completed.length
         ? '本次用户请求中的 completed 已取得回执，不能再次办理。请核对是否还有其他独立事项，需要进度时仅查询状态。'
         : guidance(observations.at(-1), duplicate),
@@ -195,7 +202,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     if (call.name === 'finish' || call.name === 'clarify') {
       const message = String(call.args.message)
       if (call.name === 'clarify')
-        return { changes: [], review: false, submit: async () => ({ message, records: [] }) }
+        return { changes: [], reasons: [], review: false, submit: async () => ({ message, records: [] }) }
       if (failed.size) throw Error([...failed.values()].join(' ') + ' 未通过校验，未提交变更。')
       const work = draft.assignment
       const followUp = call.args.next === 'continue'
@@ -206,11 +213,15 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         throw Error('未能按指定负责人准备工单，未提交变更。请核对工作要求或重新选人。')
       if (work && !worker) throw Error('接单员工已变化，未提交变更。')
       const changes = draft.changes.map(row => row.text)
-      const review = draft.changes.some(row => row.sensitive) || !!work || actions.some(a => a.execute)
+      const routes: ModelRoute[] = []
+      const unresolved: Reason[] = []
+      const routeOf = (alias?: string) => ports.routes?.find(r => r.alias === (alias === '@default' ? ports.defaultModel : alias))
+      let budgetTarget: string | undefined
       const preview = draft.changes.flatMap(row => row.preview ? [row.text, row.preview] : [row.text])
       for (const action of actions) preview.push(...(action.preview ?? []))
       if (work && worker) {
-        const { source } = await workSource(draft.company, work)
+        const { source, origin } = await workSource(draft.company, work)
+        budgetTarget = entryBudgetTarget(origin)
         preview.push('派给 ' + worker.name + ' · ' + work.goal + ' · 最多 ' + (work.limit ?? autonomousTurnLimit) + ' 轮')
         if (work.members?.length)
           preview.push('协作员工 · ' + work.members.map(id => draft.company.staff.find(s => s.id === id)?.name).join('、'))
@@ -225,7 +236,10 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
           const alias = info.model === '@default' ? ports.defaultModel : info.model
           const route = ports.routes?.find(r => r.alias === alias)
           const tools = info.extensions.filter(g => g.automatic && g.eligible).map(g => g.id)
-          if (route) preview.push(person.name + ' · 目标、工作说明和偏好将发送至 ' + route.model + ' · ' + route.destination)
+          if (route) {
+            routes.push(route)
+            preview.push(person.name + ' · 目标、工作说明和偏好将发送至 ' + route.model + ' · ' + route.destination)
+          } else unresolved.push({ kind: 'unknown', text: '没有读到 ' + person.name + ' 的模型线路' })
           if (tools.length && !work.explicitOnly) preview.push(person.name + ' 持续选用 · ' + tools.join('、'))
         }
         if (work.explicitOnly) preview.push('本单不自动带入持续选用的扩展。')
@@ -253,6 +267,24 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
         }
       }
       check()
+      // The owner decides only outside the automatic boundary: over budget or
+      // unknown cost, sending outside, deleting, or changing authority. Effects
+      // come from the operations' code, never from the model.
+      const live = ports.read()
+      const effects = [...draft.changes.map(row => row.effect), ...actions.filter(a => a.execute).map(a => a.effect)]
+      const reasons = [...unresolved, ...needsConfirmation(live, effects, work && {
+        target: budgetTarget, turns: work.limit ?? autonomousTurnLimit, routes, defaultModel: ports.defaultModel })]
+      for (const action of actions) {
+        if (!action.execute || !action.spend) continue
+        const route = routeOf(action.spend.route ?? ports.defaultModel)
+        if (!route) reasons.push({ kind: 'unknown', text: '没有读到这项操作的模型线路' })
+        reasons.push(...needsConfirmation(live, [], { target: action.spend.target, turns: action.spend.turns,
+          routes: route ? [route] : [], defaultModel: ports.defaultModel }))
+      }
+      if (actions.some(a => a.execute && a.gesture))
+        reasons.push({ kind: 'gesture', text: '浏览器只允许你亲自点一下才能打开窗口或打印' })
+      const distinct = reasons.filter((r, i) => reasons.findIndex(x => x.kind === r.kind && x.text === r.text) === i)
+      const review = distinct.length > 0
       const verifyMandate = () => {
         if (work?.mandate && (!draft.company.hiring?.some(r => r.id === work.mandate && r.supervisor === work.owner) ||
             !work.expires || work.expires <= Date.now())) throw Error('委托已失效。')
@@ -263,7 +295,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       verifyMandate()
       let used = false
       return {
-        review, changes: preview, followUp: followUp ? effect : undefined,
+        review, reasons: distinct, changes: preview, followUp: followUp ? effect : undefined,
         async submit() {
           if (used) throw Error('本次请求已经处理。')
           used = true
@@ -349,7 +381,7 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
       }
       const observation = next.plan.observation
       if (call.name === 'team_plan' && observation && typeof observation === 'object' && 'help' in observation)
-        return { review: false, changes: [], submit: async () => ({
+        return { review: false, reasons: [], changes: [], submit: async () => ({
           message: String(observation.help), records: [],
         }) }
       draft = next.draft

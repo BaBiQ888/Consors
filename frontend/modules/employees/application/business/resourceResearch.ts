@@ -5,6 +5,7 @@ import { uid } from '../../../../../shared/domain/office/journal'
 import { byName } from '../companyTools'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { copy, live, material, page, selection, sourceHint, split } from './resourceSupport'
+import type { Prepared } from '../companyOrders'
 
 type Snapshot = { id: string; company: string; at: number; page: Page }
 const snapshots = new WeakMap<object, Snapshot[]>()
@@ -26,11 +27,12 @@ async function origins(signal: AbortSignal) {
   if (!Array.isArray(origins) || !origins.every(v => typeof v === 'string')) throw Error('请核对允许访问的站点。')
   return origins
 }
-async function load(ctx: BusinessContext, address: string) {
+async function load(ctx: BusinessContext, address: string): Promise<Prepared> {
   const allowed = await origins(ctx.signal)
   const url = destination(address, allowed)
   if (!url) throw Error('请核对已配置的公开 HTTPS 网址及查询参数。')
-  return { observation: { staged: true }, preview: ['读取公开网页，保留最近六页十分钟', url],
+  // A GET of an allowed public HTTPS page, including its search entry.
+  return { observation: { staged: true }, preview: ['读取公开网页，保留最近六页十分钟', url], effect: 'read',
     execute: async (signal: AbortSignal) => {
       live(ctx, signal)
       const reply = await researchRequest({ action: 'read', url, confirmed: true }, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
@@ -69,6 +71,8 @@ export const web: BusinessModule = {
     collect: action('选取已读网页生成带来源的本机文档。ids 逗号分隔，goal 匹配目标或单页 lines 指定1至8个行号。','ids title goal? lines?', (ctx, a) =>
       copy(ctx, a.title, selected(ctx, a.ids, a.goal, a.lines), '网页来源摘录')),
     clear: action('清空本公司的网页快照。','', ctx => ({ observation: { staged: true }, preview: ['清空网页快照'],
+      // Ten-minute page cache for this conversation, not company records.
+      effect: 'local',
       execute: async signal => {
         live(ctx, signal)
         snapshots.delete(ctx.ports.session ?? ctx.ports.storage)
@@ -90,6 +94,7 @@ export const delivery: BusinessModule = {
         const { memory } = prepare(ctx.c, req)
         return { observation: { staged: true }, preview: ['本机摘录 · 生成待审稿、文档和演示，非模型协作',
           a.owner + ' · ' + a.members, a.title, a.goal, a.seats + ' 人', text, memory],
+          effect: 'local',
           execute: async signal => {
             const c = live(ctx, signal)
             if (prepare(c, req).memory !== memory) throw Error('共享记忆已变化。')

@@ -6,6 +6,7 @@ import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
 import { planCompanyRequest, type CompanyResult, type Completed, type ManagementPorts, type Proposal } from '../application/companyAssistant'
 import { activeStaff } from '../../../../shared/domain/office/journal'
+import { autonomyOf, forget, rememberConsent, rememberFree } from '../../../../shared/application/autonomy'
 
 type Props = {
   c: Company
@@ -17,7 +18,9 @@ type Props = {
   showWork: (id: string) => void
   ports: (signal: AbortSignal) => ManagementPorts
 }
-type Exchange = { goal: string; result: CompanyResult }
+type Exchange = { goal: string; result: CompanyResult; details: string[] }
+// One click raises the company allowance by this many model calls.
+const raises = [100, 300]
 
 export function CompanyAssistant({ c, ready, connect, budget, manual, hire, showWork, ports }: Props) {
   const [fileName, setFileName] = useState('')
@@ -48,8 +51,49 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
   }
   const secret = useRef<HTMLInputElement>(null)
   const model = gateway()
-  const available = !!model && ready && remaining(c) > 0
+  const left = remaining(c)
+  const available = !!model && ready && left > 0
   const busy = !!progress
+  const [raising, setRaising] = useState(false)
+  const remembered = autonomyOf(c)
+  // Owner-only company settings. The model never writes them.
+  function remember(edit: (company: Company) => void) {
+    try {
+      if (ports(lifetime.current.signal).write(edit)) return true
+    } catch { /* Reported below. */ }
+    warn('没有保存这项设置，请稍后再试。')
+    return false
+  }
+  async function raise(calls: number) {
+    const ledger = c.duty?.ledger
+    const cap = ledger?.limits['']
+    if (!ledger || !cap) return budget()
+    setRaising(true)
+    warn('')
+    try {
+      const request = ports(lifetime.current.signal).request
+      if (!request) return budget()
+      const next = Math.min(100000, Math.max(cap.calls, ledger.totals.used + ledger.totals.held) + calls)
+      if (!await request({ action: 'limit', target: '', calls: next, usd: cap.usd }))
+        warn('后台没有确认额度变更，请在详细设置里核对。')
+    } catch {
+      warn('后台没有确认额度变更，请在详细设置里核对。')
+    } finally {
+      setRaising(false)
+    }
+  }
+  function markFree(alias: string) {
+    if (!proposal || !remember(company => rememberFree(company, alias))) return
+    const next = { ...proposal, reasons: proposal.reasons.filter(r => !(r.kind === 'price' && r.route === alias)) }
+    // Nothing left to decide: run it as an automatic step.
+    if (!next.reasons.length) void send(next)
+    else review(next)
+  }
+  function confirm(plan: Proposal) {
+    const destinations = plan.reasons.flatMap(r => r.kind === 'consent' ? [r.destination] : [])
+    if (destinations.length && !remember(company => destinations.forEach(d => rememberConsent(company, d)))) return
+    void send(plan)
+  }
   const handoff = !available && !proposal && staff.length > 0 && manual
   useLayoutEffect(() => {
     if (lifetime.current.signal.aborted) lifetime.current = new AbortController()
@@ -98,7 +142,8 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
         }
         const result = await plan.submit()
         if (controller.signal.aborted) return
-        update(prev => [...prev.slice(-7), { goal, result }])
+        const details = [...new Set([...result.records, ...plan.changes])]
+        update(prev => [...prev.slice(-7), { goal, result, details }])
         if (result.warning || !plan.followUp) break
         completed.current.push(plan.followUp)
         report('已收到回执，正在核对下一步')
@@ -136,12 +181,12 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
         ) : hire && <button className="link" disabled={busy || !!proposal} onClick={hire}>招聘第一位员工</button>}
       </div>
       <div className="ca-log" ref={log} role="log" aria-label="公司助手对话">
-        {rows.map(({ goal, result }, index) => (
+        {rows.map(({ goal, result, details }, index) => (
           <section key={index}>
             <p className="ca-goal">{goal}</p>
-            {result.records.length > 0 && <details className="ca-changes">
-              <summary>执行记录 · {result.records.length}</summary>
-              {result.records.map((r, i) => <p key={i}>{r}</p>)}
+            {details.length > 0 && <details className="ca-record">
+              <summary>办理明细 · {details.length}</summary>
+              {details.map((r, i) => <p key={i}>{r}</p>)}
             </details>}
             {!!result.root && <button className="link" onClick={() => showWork(result.root!)}>
               已接单 · 查看工作进度
@@ -150,12 +195,25 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
             {!result.warning && <p>{result.message}</p>}
           </section>
         ))}
-        {proposal && <section className="ca-changes">
-          <b>请核对本次变更</b>
-          {proposal.changes.map((s, i) => <p key={i}>{s}</p>)}
+        {proposal && <section className="ca-changes" aria-label="需要你确认">
+          <b>需要你确认</b>
+          <ul className="ca-reasons">
+            {proposal.reasons.map((r, i) => <li key={i} data-kind={r.kind}>
+              <span>{r.text}</span>
+              {r.kind === 'price' && <button className="link" type="button" onClick={() => markFree(r.route)}>
+                标为免费或本地
+              </button>}
+            </li>)}
+          </ul>
+          {proposal.reasons.some(r => r.kind === 'consent') &&
+            <small>确认后记住该服务商，以后不再问。可在「模型与授权」里撤回。</small>}
+          <details>
+            <summary>办理明细 · {proposal.changes.length}</summary>
+            {proposal.changes.map((s, i) => <p key={i}>{s}</p>)}
+          </details>
           <div className="line">
             <button className="secondary" onClick={stop}>放弃草稿</button>
-            <button className="primary" onClick={() => void send(proposal)}>确认执行</button>
+            <button className="primary" onClick={() => confirm(proposal)}>确认执行</button>
           </div>
         </section>}
       </div>
@@ -164,7 +222,16 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
       {!available && !proposal && !busy && (
         !ready ? !handoff && <small>请连接本机服务并同步预算。</small>
           : !model ? <button className="link" onClick={connect}>连接公司模型</button>
-            : <button className="link" onClick={budget}>设置公司模型预算</button>
+            : <section className="ca-budget" aria-label="调用额度">
+              <b>{c.duty?.ledger?.totals.used ? '调用额度已用完' : '先给公司设一个调用额度'}</b>
+              <small>额度内的工作会自动办理，用完再问你。</small>
+              <div className="line">
+                {raises.map(n => <button key={n} className="secondary" disabled={raising} onClick={() => void raise(n)}>
+                  增加 {n} 次
+                </button>)}
+                <button className="link" disabled={raising} onClick={budget}>详细设置</button>
+              </div>
+            </section>
       )}
       <form onSubmit={e => { e.preventDefault(); void send() }}>
         <textarea id="company-request" aria-label="描述公司需求" rows={2} maxLength={1200}
@@ -201,7 +268,19 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
         {fileName && <small>助手只收到文件类型和大小。处理内容前需授权。</small>}
         <details>
           <summary title={model.destination}><Settings2 size={14} />模型与授权 · 按量计费</summary>
-          <small>{model.model} · {model.destination} 可接收需求、近期对话和相关组织信息。发送即委托总经理处理，可能多次调用模型，敏感操作另行确认。</small>
+          <small>{model.model} · {model.destination} 可接收需求、近期对话和相关组织信息。发送即委托总经理处理，可能多次调用模型。额度内自动办理；超出额度、费用未知、对外发送、删除或改动权限时先问你。剩余 {left} 次调用。</small>
+          {(remembered.providers.length > 0 || remembered.free.length > 0) && <ul className="ca-remembered" aria-label="已记住的授权">
+            {remembered.providers.map(d => <li key={'p:' + d}>
+              <span>工作资料可发给 {d}</span>
+              <button className="link" type="button" disabled={busy || !!proposal}
+                onClick={() => remember(company => forget(company, { destination: d }))}>撤回</button>
+            </li>)}
+            {remembered.free.map(a => <li key={'f:' + a}>
+              <span>{a} 按免费或本地处理</span>
+              <button className="link" type="button" disabled={busy || !!proposal}
+                onClick={() => remember(company => forget(company, { alias: a }))}>撤回</button>
+            </li>)}
+          </ul>}
           <label>新模型密钥<input ref={modelKey} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
           <small>仅在本人确认模型服务地址后保存。不会作为对话发给模型。</small>
           <label>云端账号<input ref={account} autoComplete="off" disabled={busy || !!proposal} /></label>

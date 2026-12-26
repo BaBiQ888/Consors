@@ -41,7 +41,8 @@ function requestReview(op: Exclude<Command, 'status'>, label: string, target: bo
     if (receipt !== prefix + 'accepted' || station() !== version || signal.aborted)
       throw Error('Mac 操作未确认，请先核对客户端状态和系统授权。')
     return 'Mac 客户端已受理 · ' + label + '。实际结果以客户端为准。'
-  })
+  // Window, reminder and update-check requests stay on this Mac, which asks again itself.
+  }, 'local')
 }
 
 async function invoke(channel: Bridge, op: Command, signal: AbortSignal) {
@@ -80,7 +81,7 @@ function command(op: Exclude<Command, 'status'>, description: string) {
         active.throwIfAborted()
         await client.hide()
         return '已请求收起窗口，请核对系统提示。'
-      })
+      }, 'local')
     }
     const channel = bridge()
     if (!channel) return requestReview(op, label, target)
@@ -94,7 +95,7 @@ function command(op: Exclude<Command, 'status'>, description: string) {
       const result = await invoke(channel, op, active)
       if (op === 'notifications' && result.notifications !== target) throw Error('通知开关未确认，请检查系统授权。')
       return '已向客户端请求 · ' + label
-    })
+    }, 'local')
   })
 }
 

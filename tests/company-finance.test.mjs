@@ -28,8 +28,10 @@ test('M109 项目和员工的已核实金额、估算、未知及退回比例可
   assert.doesNotMatch(JSON.stringify(report), /交付正文禁止|不得公开/)
   const draft = { company: c, changes: [] }
   financeEntry(draft, { action: 'income', amount: '10.90', note: '合成业务' })
-  assert.equal(draft.changes[0].sensitive, true)
+  // Bookkeeping stays with the owner; a void cannot be taken back (M118).
+  assert.equal(draft.changes[0].effect, 'authority')
   financeEntry(draft, { action: 'void', id: c.m19.entries[0].id })
+  assert.equal(draft.changes[1].effect, 'delete')
   assert.equal(reportCompany(c, orders, {}).companyBooks.income, '$0.00')
 })
 

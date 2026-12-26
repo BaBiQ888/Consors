@@ -81,6 +81,7 @@ export const workflow: BusinessModule = {
       if (after.length > 350000) throw Error('模板超过存储上限。')
       const label = (remove ? '删除' : '保存') + '工作流模板 · ' + a.name
       return { observation: { staged: true }, preview: [label, a.graph ?? '本机模板将被删除。'],
+        effect: remove ? 'delete' : 'local',
         execute: async signal => {
           signal.throwIfAborted()
           if (!ports.current() || ports.storage.getItem(slot) !== before) throw Error('模板或授权已变化。')
@@ -105,6 +106,8 @@ export const workflow: BusinessModule = {
         return { observation: { staged: true }, preview: ['运行本机工作流 · ' + source.name, JSON.stringify(next),
           ...(a.plugin ? ['转交插件结果 · ' + a.plugin] : []), source.text,
           ...(grade ? ['转交本机评测 · ' + a.goal] : []), ...(file ? ['下载工作流结果'] : [])],
+          // Deterministic local workflow, no model call.
+          effect: 'local',
           execute: async signal => {
             signal.throwIfAborted()
             const current = () => ports.current() && (!a.plugin || takePluginResult(ctx, a.plugin) === source.text) &&

@@ -46,7 +46,7 @@ test('业务 M20 M21 真实生活记录和来访，活动去重、在用房间�
   assert.equal(read().m20.memories.length, 1)
   const floor = await prepare(21, 'add', { name: '研习部' })
   assert.equal(read().m21, undefined)
-  assert.equal(floor.draft.changes[0].sensitive, true)
+  assert.equal(floor.draft.changes[0].effect, 'local')
   await perform(21, 'add', { name: '研习部' })
   await perform(21, 'decorate', { level: '2', theme: 'sea' })
   await perform(21, 'visit', { level: '2', room: 'A', name })

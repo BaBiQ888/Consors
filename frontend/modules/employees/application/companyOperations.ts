@@ -48,7 +48,8 @@ export async function projectTool(d: CompanyDraft, args: Args, signal: AbortSign
       text = '更新项目 · ' + title + ' · 负责人 ' + c.staff.find(s => s.id === owner)?.name
     }
   }
-  d.changes.push({ text, sensitive: args.action !== 'create', preview: [changes.due, changes.criteria].filter(Boolean).join(' · ') })
+  // Create, update, archive and reopen only change this company's records.
+  d.changes.push({ text, effect: 'local', preview: [changes.due, changes.criteria].filter(Boolean).join(' · ') })
   return { observation: { staged: text }, verify }
 }
 
@@ -77,7 +78,8 @@ export function meetingTool(d: CompanyDraft, args: Args): Prepared {
     decide(c, m.id, i, field(args, 'note')!)
     text = '结束议题 · ' + title + ' · ' + args.topic + ' · ' + args.note
   }
-  d.changes.push({ text, sensitive: args.action === 'close' })
+  // Each paid speech is approved on its own. A closed topic cannot be reopened.
+  d.changes.push({ text, effect: args.action === 'close' ? 'delete' : 'local' })
   return { observation: { staged: text } }
 }
 
@@ -92,7 +94,9 @@ export async function scheduleTool(d: CompanyDraft, args: Args, signal: AbortSig
     if (!plan) throw Error('计划未找到。')
     const op = args.action
     const label = { pause: '暂停', resume: '恢复', revoke: '撤销' }[op]
-    return dutyAction(request, { action: 'schedule', operation: op, id: plan.id }, [label + '计划 · ' + plan.title + ' · ' + plan.id])
+    // Pausing only narrows. Resuming lets unattended model runs start again. Revoking ends the plan for good.
+    return dutyAction(request, { action: 'schedule', operation: op, id: plan.id }, [label + '计划 · ' + plan.title + ' · ' + plan.id],
+      ({ pause: 'local', resume: 'authority', revoke: 'delete' } as const)[op])
   }
   const owner = byName(c, field(args, 'name'))
   const cadence = field(args, 'cadence') ?? 'daily'
@@ -106,6 +110,8 @@ export async function scheduleTool(d: CompanyDraft, args: Args, signal: AbortSig
   const id = uid()
   const { order } = await orderFor(c, { owner: owner.id, goal, material: field(args, 'material'),
     limit: args.limit ? count(args, 'limit', 24) : 24 }, signal, id)
+  // No effect: the plan authorizes up to count × limit unattended model calls
+  // later, which one spend bound cannot express. The owner is asked.
   const action = dutyAction(request, { action: 'schedule', operation: 'create', id,
     input: { mode: 'autonomous', engine: 'model', authorized: true, title, time, count: times, cadence, weekday, order } },
   ['创建计划 · ' + title + ' · ' + owner.name + ' · ' + repetition({ cadence, time, weekday }) + ' · ' + times + ' 次',

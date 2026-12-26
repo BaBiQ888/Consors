@@ -7,6 +7,7 @@ import { currentVersion } from '../../../../shared/domain/projects/review'
 import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
 import { revisionVersion } from '../../projects/application/entryRevision'
 import { entryDigest } from '../hooks/entryClient'
+import type { Effect } from '../../../../shared/application/autonomy'
 
 type Reader = { owner: string; session: string }
 type Item = {
@@ -17,6 +18,7 @@ type Args = Record<string, string | string[]>
 type KnowledgePlan = {
   observation: unknown
   preview?: string[]
+  effect?: Effect
   execute?: (signal: AbortSignal) => Promise<string>
 }
 
@@ -172,8 +174,11 @@ export async function knowledgeTool(c: Company, name: string, args: Args, signal
     }
   } else if (Object.keys(args).length !== 2) throw Error('撤销或删除仅接受资料编号。')
   let used = false
+  // put and grant set which readers' work models may receive the text, under the
+  // operator's admin credential. Revoking all readers only narrows. Delete is permanent.
+  const effect: Effect = action === 'revoke' ? 'local' : action === 'delete' ? 'delete' : 'authority'
   return {
-    observation: { staged: true, id, action }, preview,
+    observation: { staged: true, id, action }, preview, effect,
     async execute(active) {
       if (used) throw Error('知识授权已经处理，请核对目录。')
       used = true

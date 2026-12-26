@@ -6,6 +6,8 @@ import {
 } from '../../../knowledge/application/memoryStore'
 import { hybridExcerpt } from './resourceBooks'
 import { copy, live, material, page, selection, show, sourceHint, type Fields } from './resourceSupport'
+import type { Prepared } from '../companyOrders'
+import type { Effect } from '../../../../../shared/application/autonomy'
 
 function numbers(v: unknown): v is number[] {
   return Array.isArray(v) && v.length > 0 && v.every(n => typeof n === 'number' && Number.isFinite(n))
@@ -34,9 +36,10 @@ function search(ctx: BusinessContext, owner: string, a: Fields, fresh = false) {
   const hits = queryMemoryStore(rows, a.query, a.space && numbers(values) ? { space: a.space, values } : undefined)
   return { rows, hits }
 }
-function write(ctx: BusinessContext, owner: string, book: MemoryRecord[], next: MemoryRecord[], label: string, details: string[]) {
+function write(ctx: BusinessContext, owner: string, book: MemoryRecord[], next: MemoryRecord[], label: string, details: string[],
+  effect: Effect): Prepared {
   return {
-    preview: [label, ...details], observation: { staged: true },
+    preview: [label, ...details], observation: { staged: true }, effect,
     execute: async (signal: AbortSignal) => {
       const c = live(ctx, signal)
       const added = next.find(e => !book.some(old => old.id === e.id))
@@ -63,7 +66,7 @@ export const store: BusinessModule = {
         if (book.some(e => e.data && (!e.data.expires || e.data.expires > Date.now()) &&
           JSON.stringify(e.data.source) === JSON.stringify(source))) throw Error('已存在相同资料，请核对原条目。')
         return write(ctx, owner, book, [...book, row], '建立企业记忆 · ' + a.owner,
-          [a.until ?? '长期有效', JSON.stringify(source), ...(a.space ? [a.space, a.vectors] : [])])
+          [a.until ?? '长期有效', JSON.stringify(source), ...(a.space ? [a.space, a.vectors] : [])], 'local')
       }),
     temporary: action('临时检索，不写入记忆。材料可用 M38 的 query 和 ranks 及可选 embedded=yes，或' + sourceHint +
       'goal 为本次召回目标，提供 hits 指定召回序号给本人核对，budget 可压缩。','owner goal query? ranks? embedded? body? file? hits? budget?', async (ctx, a) => {
@@ -89,6 +92,7 @@ export const store: BusinessModule = {
       const text = packMemoryHits(rows, hits, ids)
       const shown = a.budget ? compact(ctx, owner, a.query, text, a.budget, false).result.text : text
       return { observation: { staged: true, count: ids.length }, preview: ['核对企业记忆 · ' + a.owner, a.query, ...ids],
+        effect: 'read',
         execute: async signal => {
           signal.throwIfAborted()
           const now = search(ctx, owner, a, true)
@@ -103,7 +107,8 @@ export const store: BusinessModule = {
       if (!row || (a.mode !== 'remove' && (a.mode !== 'revoke' || !row.data))) throw Error('请核对记忆编号和操作。')
       const remove = a.mode === 'remove'
       const next = remove ? book.filter(r => r !== row) : book.map(r => r === row ? { ...r, data: null } : r)
-      return write(ctx, owner, book, next, (remove ? '永久删除索引' : '撤回记忆') + ' · ' + a.owner, [a.id])
+      // Both modes discard the stored content: revoke clears it, remove drops the entry.
+      return write(ctx, owner, book, next, (remove ? '永久删除索引' : '撤回记忆') + ' · ' + a.owner, [a.id], 'delete')
     }),
   },
 }
@@ -142,6 +147,8 @@ export const context: BusinessModule = {
       }),
     clear: action('清空当前公司上下文的助手临时缓存。','', ctx => ({
       observation: { staged: true }, preview: ['清空临时缓存 · ' + ctx.c.name],
+      // A rebuildable assistant cache, not company records.
+      effect: 'local',
       execute: async signal => {
         live(ctx, signal)
         cacheFor(ctx).clear(ctx.c.id)

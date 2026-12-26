@@ -2,6 +2,7 @@ import type { Company } from '../../../../../shared/domain/office/model'
 import type { ManagementPorts } from '../companyAssistant'
 import type { Prepared } from '../companyOrders'
 import type { CompanyDraft } from '../companyTools'
+import type { Effect } from '../../../../../shared/application/autonomy'
 
 export type BusinessContext = {
   c: Company
@@ -23,8 +24,10 @@ export function action(description: string, fields: string, run: Handler) {
   return { description, required, optional, run }
 }
 
-export function change(draft: CompanyDraft, text: string, preview: string[] = [], observation?: unknown, sensitive = true): Prepared {
-  draft.changes.push({ text, preview: preview.join('\n'), sensitive })
+// effect is fixed here by the handler, never by the model. Omit it only when
+// the owner should always be asked.
+export function change(draft: CompanyDraft, text: string, preview: string[] = [], observation?: unknown, effect?: Effect): Prepared {
+  draft.changes.push({ text, preview: preview.join('\n'), effect })
   return { observation: observation ?? { staged: text } }
 }
 

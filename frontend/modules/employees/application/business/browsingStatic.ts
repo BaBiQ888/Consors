@@ -4,6 +4,7 @@ import { uid } from '../../../../../shared/domain/office/journal'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { json, positive, saveText } from './projectSupport'
 import { copy, live, page, selection } from './resourceSupport'
+import type { Prepared } from '../companyOrders'
 
 type Snapshot = { id: string; company: string; at: number; view: View; path: string[] }
 const pages = new WeakMap<object, Snapshot[]>()
@@ -26,13 +27,14 @@ async function allowed(ctx: BusinessContext) {
     throw Error('请核对已配置的公开访问站点。')
   return sites
 }
-async function visit(ctx: BusinessContext, raw: string, source?: Snapshot, attachment = false) {
+async function visit(ctx: BusinessContext, raw: string, source?: Snapshot, attachment = false): Promise<Prepared> {
   const sites = await allowed(ctx)
   const url = address(raw, sites)
   if (!url || (source && new URL(url).origin !== new URL(source.view.url).origin))
     throw Error('无效的公开访问目标。')
   if (source && source.path.length >= 6) throw Error('已到达六页上限，请核对现有结果。')
-  return { observation: { staged: true }, preview: [attachment ? '读取文本附件' : '公开网页 GET 请求', url],
+  // A GET of an allowed public page, including its public search form.
+  return { observation: { staged: true }, preview: [attachment ? '读取文本附件' : '公开网页 GET 请求', url], effect: 'read',
     execute: async (signal: AbortSignal) => {
       live(ctx, signal)
       if (source && find(ctx, source.id) !== source) throw Error('来源已过期。')

@@ -14,12 +14,19 @@ import { entryDigest, readEntry, updateEntry } from '../hooks/entryClient'
 import { readWait, sendEvidence, validEvidence } from '../hooks/entryFeedback'
 import { employeeVersion } from './entryActor'
 import { autonomousTurnLimit } from './executionPolicy'
+import type { Effect } from '../../../../shared/application/autonomy'
 import { checkSandbox, sandboxGrants } from './companyOffice'
 import { byName, field, type Args, type Assignment, type CompanyDraft } from './companyTools'
 
 export type Prepared = {
   observation: unknown
   preview?: string[]
+  // What execute does, fixed in code by the handler. Missing means ask.
+  effect?: Effect
+  // For a model call made by execute: the route and call bound to check budget and consent.
+  spend?: { route?: string; turns: number; target?: string }
+  // The browser only opens a window or print dialog from a click, so the owner presses it.
+  gesture?: boolean
   execute?: (signal: AbortSignal) => Promise<string>
   verify?: (signal: AbortSignal) => Promise<void>
 }
@@ -119,6 +126,8 @@ export async function intervene(c: Company, args: Args, signal: AbortSignal): Pr
     if (!validEvidence(text)) throw Error('请提供要补充的证据。')
     const wait = await readWait(c.id, item, signal)
     const event = uid()
+    // No effect: evidence should come from the owner, but this text comes from
+    // the assistant's arguments. The owner is asked.
     return { observation: { id, staged: true }, preview: ['补充资料 · ' + id, wait.reason, text],
       execute: async active => {
         await sendEvidence(c.id, item, wait, event, text, active)
@@ -136,8 +145,12 @@ export async function intervene(c: Company, args: Args, signal: AbortSignal): Pr
       (!resolving && args.action === 'allow' && (pending.error || !pending.destination)))
     throw Error('原操作已变化或没有可核对的目标。')
   const label = (resolving ? '我已核对结果，结束且不重发' : args.action === 'allow' ? '批准本次调用' : '拒绝本次调用') + ' · ' + id
+  // Allowing releases a held call to its destination. Denying is the owner's
+  // approval decision and cannot be taken back. Resolving is the owner's
+  // statement about an uncertain result.
   return { observation: { id, staged: true }, preview: [label, pending.name,
     JSON.stringify(pending.destination ?? pending.error ?? ''), JSON.stringify(pending.args)],
+    effect: args.action === 'allow' && !resolving ? 'external' : 'authority',
     execute: async active => {
       const action = resolving ? { op: 'resolve', approved: true } : { op: 'confirm', allow: args.action === 'allow' }
       const ack = await callHarness(c.id, { ...action, origin, root: id, id: attention.id, call: pending.id }, active)
@@ -156,8 +169,10 @@ export async function followWork(d: CompanyDraft, args: Args, signal: AbortSigna
     if (action === 'accept' ? !version || !!item.review || item.truncated || !result : !item.open)
       throw Error('工作状态不支持本次处理。')
     const text = (action === 'accept' ? '验收交付' : '停止工作') + ' · ' + id
+    // Acceptance cannot be withdrawn and is the owner's call. Stopping cannot be undone.
     return {
       observation: { staged: true, id }, preview: [text, goal, ...(action === 'accept' ? [result] : [])],
+      effect: action === 'accept' ? 'approval' : 'delete',
       execute: async active => {
         await updateEntry(c.id, item, action, active)
         return text

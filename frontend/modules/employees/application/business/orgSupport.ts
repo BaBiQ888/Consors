@@ -1,5 +1,6 @@
 import type { ManagementPorts } from '../companyAssistant'
 import type { Prepared } from '../companyOrders'
+import type { Effect } from '../../../../../shared/application/autonomy'
 import type { Company, Save } from '../../../../../shared/domain/office/model'
 import { attachCompanies } from '../../../organization/application/expansion'
 
@@ -29,9 +30,10 @@ export function appendCompany(ports: ManagementPorts, id: string, company: Compa
     throw Error('新公司保存未确认，请先核对本机存档。')
 }
 
-export function approval(preview: string[], execute: (signal: AbortSignal) => Promise<string>): Prepared {
+// effect is fixed by the caller in code. Leaving it out means the owner is asked.
+export function approval(preview: string[], execute: (signal: AbortSignal) => Promise<string>, effect?: Effect): Prepared {
   let used = false
-  return { preview, observation: { staged: true }, execute: async signal => {
+  return { preview, observation: { staged: true }, effect, execute: async signal => {
     signal.throwIfAborted()
     if (used) throw Error('已处理本次确认，请核对原回执。')
     used = true

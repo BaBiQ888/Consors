@@ -23,7 +23,7 @@ function save(ctx: BusinessContext, a: Fields) {
   return change(draft, (a.id ? '修订' : '保存') + '长期记忆 · ' + a.owner, [
     scope === 'personal' ? '仅限本人' : '全公司可读', a.days === '0' ? '长期有效' : a.days + ' 天',
     source ? JSON.stringify(source.source) : (a.id ?? '新建'), title, text,
-  ], { staged: true, id })
+  ], { staged: true, id }, 'local')
 }
 function suggestion({ c }: BusinessContext, a: Fields) {
   const row = suggestions(c, byName(c, a.owner).id, a.recap)
@@ -67,7 +67,8 @@ export const memories: BusinessModule = {
     ignore: action('忽略候选，不保留原文。','owner candidate recap?', (ctx, a) => {
       const row = suggestion(ctx, a)
       dismiss(ctx.c, row)
-      return change(ctx.draft, '忽略记忆候选 · ' + a.owner, [a.candidate, row.title, row.text])
+      // Hides a suggestion; the accepted work it came from is untouched.
+      return change(ctx.draft, '忽略记忆候选 · ' + a.owner, [a.candidate, row.title, row.text], undefined, 'local')
     }),
     save: action('写入长期记忆，提供 id 则修订并替换旧编号。' + scopeHint,'owner title body scope days id?', save),
     retire: action('mode 为 disable 停用或 forget 遗忘。','owner id mode', ({ c, draft }, a) => {
@@ -76,7 +77,8 @@ export const memories: BusinessModule = {
       const row = c.m34?.entries.find(r => r.owner === owner && r.id === a.id)
       if (!row) throw Error('未找到本人记忆。')
       retire(c, c.id, owner, a.id, a.mode)
-      return change(draft, (a.mode === 'forget' ? '遗忘' : '停用') + '记忆 · ' + a.owner, [a.id, row.title])
+      return change(draft, (a.mode === 'forget' ? '遗忘' : '停用') + '记忆 · ' + a.owner, [a.id, row.title], undefined,
+        a.mode === 'forget' ? 'delete' : 'local')
     }),
     extract: action('选择至多五条共享记忆生成独立文档，ids 逗号分隔。不能转交个人记忆。','owner ids title', (ctx, a) => {
       const owner = byName(ctx.c, a.owner).id
@@ -111,8 +113,9 @@ export const learning: BusinessModule = {
     publish: action('发布已选依据对应规则，keys 用逗号分隔。沿用取证时的 owner 和 feedback。不填 owner 对全公司生效。','keys owner? feedback?', (ctx, a) => {
       const p = proposal(ctx, a)
       activate(ctx.c, p, true)
+      // Rule versions are kept and can be switched back.
       return change(ctx.draft, '发布规则 V' + p.version + ' · ' + (a.owner ?? '全公司'),
-        [p.after.map(k => rules[k]).join('、'), ...p.signals.map(s => s.reason + ' · ' + s.excerpt)])
+        [p.after.map(k => rules[k]).join('、'), ...p.signals.map(s => s.reason + ' · ' + s.excerpt)], undefined, 'local')
     }),
     switch: action('指定版本切换，version=0 停用。不填 owner 对全公司生效。','version owner?', (ctx, a) => {
       const row = track(ctx.c, scope(ctx, a))
@@ -120,13 +123,13 @@ export const learning: BusinessModule = {
       const v = Number(a.version)
       switchVersion(ctx.c, ctx.c.id, row, v, true)
       return change(ctx.draft, '切换规则 · ' + (a.owner ?? '全公司'), [v ? 'V' + v + ' · ' +
-        row.versions[v-1].kinds.map(k => rules[k]).join('、') : '停用'])
+        row.versions[v-1].kinds.map(k => rules[k]).join('、') : '停用'], undefined, 'local')
     }),
     forget: action('永久删除已停用的规则记录。不填 owner 对全公司生效。','owner?', (ctx, a) => {
       const row = track(ctx.c, scope(ctx, a))
       if (!row) throw Error('没有该范围的规则记录。')
       forget(ctx.c, ctx.c.id, row, true)
-      return change(ctx.draft, '删除规则记录 · ' + (a.owner ?? '全公司'), [row.id, row.versions.length + ' 版'])
+      return change(ctx.draft, '删除规则记录 · ' + (a.owner ?? '全公司'), [row.id, row.versions.length + ' 版'], undefined, 'delete')
     }),
   },
 }

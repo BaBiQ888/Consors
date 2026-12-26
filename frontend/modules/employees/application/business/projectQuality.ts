@@ -22,6 +22,7 @@ function permissions(c: Company, name: string, review = false) {
   validateAccess(profile, 'private', 'model')
   return {
     id: person.id,
+    alias: route.model,
     label: person.name + ' · ' + route.model + ' → ' + route.destination,
     signature: JSON.stringify([c.id, person, profile, route.model, route.destination,
       route.routes.find(r => r.alias === route.model), c.duty?.ledger?.limits['']]),
@@ -53,10 +54,15 @@ const quality: BusinessModule = {
         const reviewer = a.reviewer ? permissions(c, a.reviewer, true) : undefined
         if (reviewer && (!input.authorId || reviewer.id === input.authorId || !remaining(c)))
           throw Error('复审时请核对原作者、独立评审员和预算。')
+        // Downloading produces an "accepted" brief that requires the owner's own
+        // acceptance. A review alone makes at most one reviewer call; a local
+        // check calls no model.
         return {
           observation: { ...observation, staged: true },
           preview: ['质量评估 · ' + a.goal, reviewer ? '复审最多调用一次 · ' + reviewer.label : '本机核查',
             input.reference, result.text, ...(file ? ['本人确认此稿，通过后下载。'] : [])],
+          effect: file ? 'approval' : reviewer ? 'spend' : 'local',
+          spend: reviewer ? { route: reviewer.alias, turns: 1 } : undefined,
           execute: async signal => {
             const current = () => ports.current() && (!reviewer ||
               permissions(ports.read(), a.reviewer, true).signature === reviewer.signature)
@@ -119,11 +125,17 @@ const evaluation: BusinessModule = {
         if (remaining(c) < calls) throw Error('预算不足以完成评测。')
         const allowed = () => ports.current() && [...models.entries()].every(([name, route]) =>
           permissions(ports.read(), name).signature === route.signature)
+        // One spend bound holds one route. Two model employees on different
+        // routes cannot be expressed, so that case asks.
+        const aliases = new Set([...models.values()].map(r => r.alias))
+        const [alias] = aliases
         return {
           observation: { staged: true, calls },
           preview: ['评测 · ' + a.left + ' / ' + a.right + ' · 最多调用 ' + calls + ' 次',
             ...[...models.values()].map(r => r.label), ...tasks.map(t => t.goal + '\n' + t.reference),
             ...(file ? ['下载脱敏评测报告'] : [])],
+          effect: aliases.size === 1 ? 'spend' : undefined,
+          spend: aliases.size === 1 ? { route: alias, turns: calls } : undefined,
           execute: async active => {
             const start = Date.now()
             const result = await compareEvaluation(tasks, { approved: true, strategies, allowed, signal: active, model: ports.decide,

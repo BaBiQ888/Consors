@@ -53,6 +53,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
         throw Error('工作区、文件或授权已变化。')
     }
   }
+  // Writes append a version. Removing a file or erasing the workspace deletes.
   function edit(ctx: BusinessContext, a: Args, view: View, operation: Edit, preview: string[]) {
     const verify = recheck(ctx, a, view)
     return approval([view.id + ' V' + view.head, ...preview], async signal => {
@@ -68,7 +69,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
       if (result.id !== view.id || result.head !== view.head + 1) throw Error('工作区写入回执不符。')
       trace(ctx.c.id, { module: 50, step: result.page.action, run, start, end: Date.now(), status: 'done' })
       return result.page.action + ' · ' + result.id + ' V' + result.head
-    })
+    }, operation.action === 'erase' || operation.action === 'remove' ? 'delete' : 'local')
   }
   return { id: 50, name: '持久工作区', actions: {
     list: action('查询公司工作区及历史文件元数据。默认 main，at 可指定历史版。写入时 version 须为当前 head。', 'id? at?', async (ctx, a) =>
@@ -81,7 +82,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
       return approval(['仅本人查看 · ' + label], async signal => {
         await recheck(ctx, a, view)(signal)
         return label + '\n' + (file ? file.text : JSON.stringify(view.page.program, null, 2))
-      })
+      }, 'read')
     }),
     create: action('建立空白持久工作区。', 'name', ({ c, ports }, a) => {
       const id = uid()
@@ -90,7 +91,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
         const result = await send(c.id, { action: 'create', id, name: a.name }, signal)
         if (result.id !== id || result.head !== 0) throw Error('工作区创建回执未确认。')
         return '已创建 ' + a.name + ' · ' + id
-      })
+      }, 'local')
     }),
     save: action('新增或覆盖文本。提供正文 body 和文件名 name，或省略 body 使用本次文本附件。kind 为 input 或 output。', 'id version name? body? kind?', async (ctx, a) => {
       const view = await open(ctx, a)
@@ -137,7 +138,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
       return approval(['下载 ' + f.name + ' V' + view.page.version, f.text], async signal => {
         await recheck(ctx, a, view)(signal)
         return download(f.name, f.text)
-      })
+      }, 'local')
     }),
     assign: action('将明确授权的单份当前文件和目标交给指定员工本人接单。', 'id version name owner goal', async (ctx, a) => {
       const view = await open(ctx, a)
@@ -171,6 +172,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
         const permit = await sandbox<Preview>({ action: 'preview', job }, ctx.signal)
         matchVersions(value, permit.packages)
         const verify = recheck(ctx, a, view)
+        // The container runs with --network=none; outputs append a workspace version.
         return approval(['隔离执行 · ' + view.id + ' V' + view.head + ' · ' + value.language, permit.image,
           JSON.stringify(value.packages), value.code, ...job.files.map(f => f.name + '\n' + f.text),
           ...(capture.length ? ['保存并替换同名产物 · ' + capture.join('、')] : []),
@@ -199,7 +201,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
           signal.throwIfAborted()
           if (output && ctx.ports.current()) note += ' · ' + download(output.name, output.text)
           return note
-        })
+        }, 'local')
       }),
   } }
 }

@@ -36,6 +36,8 @@ export function download(name: string, body: Uint8Array | string, type = 'text/p
 export function saveText(name: string, body: string, preview: string[], details: object = {}): Prepared {
   return {
     observation: { staged: true, ...details }, preview: ['下载 · ' + name, ...preview],
+    // A browser download hands the file to the owner on this machine.
+    effect: 'local',
     execute: async signal => {
       signal.throwIfAborted()
       return download(name, body)

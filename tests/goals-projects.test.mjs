@@ -252,7 +252,8 @@ test('M63–M67 排期、执行、逐稿审批、交付包核验和事件回放'
   const run = await ask(64, 'run', '用本机摘录并行执行读书会当前批次所有未完成任务。', {
     id, rev: String(queue.observation.rev), engine,
   })
-  assert.equal(run.review, true)
+  // The local extract engine calls no model and runs directly (M118).
+  assert.equal(run.review, false)
   assert.match(run.receipt, /成功 4 项/)
   const inspected = await ask(65, 'inspect', '核查读书会第一项任务第一稿的引用、版本差异和审批阻碍。', {
     id, step: example.steps[0].id, version: '1',

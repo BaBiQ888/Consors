@@ -30,7 +30,7 @@ function schedule(scope: Scope, input: Draft) {
     const result = await scope.read<{ job: Job }>({ action: 'jobs', op: 'create', ...input, confirmed: true }, signal)
     if (result.job?.id !== input.id) throw Error(invalid)
     return '云端任务已接单 · ' + input.id
-  })
+  }, 'external')
 }
 function modify(op: 'stop' | 'delete') {
   const label = op === 'stop' ? '停止云端工作' : '删除已结束的云端记录'
@@ -43,7 +43,7 @@ function modify(op: 'stop' | 'delete') {
       if (op === 'stop' ? result.job?.id !== id || result.job.status !== 'stopped' : result.deleted !== true)
         throw Error(invalid)
       return label + ' · ' + id
-    })
+    }, 'delete')
   })
 }
 
@@ -77,13 +77,15 @@ const jobs: BusinessModule = {
         const fresh = await job(scope, id, signal)
         if (!fresh.body || fresh.body !== old.body || fresh.status !== 'done') throw Error(invalid)
         return download('云端任务-' + id + '.md', fresh.body)
-      })
+      }, 'local')
     }),
   },
 }
 
 type Op = keyof typeof activities | 'delete' | 'decline'
 const labels = { ...activities, delete: '删除协作单', decline: '拒绝邀请' }
+// Collaboration orders live on the sync station and are shared with other accounts.
+const memberOps: readonly Op[] = ['invite', 'assign', 'revoke']
 function send(scope: Scope, op: Op, params: object, details: string[], item?: Order) {
   const label = labels[op]
   return scope.confirm([label, ...(item ? [item.title + ' · ' + item.id + ' v' + item.version] : []), ...details],
@@ -99,7 +101,7 @@ function send(scope: Scope, op: Op, params: object, details: string[], item?: Or
       if (!current?.id || !Number.isSafeInteger(current.version) ||
         (item && (current.id !== item.id || current.version !== item.version + 1))) throw Error(invalid)
       return label + ' · ' + current.id + ' v' + current.version
-    })
+    }, op === 'delete' ? 'delete' : memberOps.includes(op) ? 'authority' : 'external')
 }
 
 function invitation(op: 'join' | 'decline') {
@@ -170,7 +172,7 @@ function accepted(mode: 'document' | 'download') {
     return scope.confirm([label + ' · ' + item.title, item.delivery], async signal => {
       await verify(signal)
       return download(item.title + '.md', item.delivery)
-    })
+    }, 'local')
   })
 }
 
@@ -202,7 +204,7 @@ const collaboration: BusinessModule = {
           const draft = fresh.drafts.find(d => d.revision === number)
           if (!draft) throw Error('请核对交付稿次。')
           return label + ' · ' + draft.username + '\n' + draft.body
-        })
+        }, 'read')
       }),
     create: action('发起协作，材料 text 或 file 文件编号或 attachment', 'title goal text? file?', async (ctx, a) => {
       const scope = accountScope(ctx)

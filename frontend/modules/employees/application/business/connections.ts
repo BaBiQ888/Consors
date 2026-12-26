@@ -34,7 +34,8 @@ const checks: BusinessModule = { id: 30, name: '模型验收', actions: {
     const approval = { company: c.id, owner: s.id, profile: profileOf(s), model: info.model, step, authorized: true }
     checkTicket(approval)
     return { observation: { staged: true }, preview: ['模型验收 · ' + a.name + ' · ' + info.model + ' · ' + info.destination,
-      '调用一次，可能计费', cases[step].prompt, cases[step].text], execute: async signal => {
+      '调用一次，可能计费', cases[step].prompt, cases[step].text],
+      effect: 'spend', spend: { route: info.model, turns: 1 }, execute: async signal => {
       if (!currentModel(info)) throw Error('模型已变化。')
       const r = await checkModel(approval, modelCheck(info, identity(), c.id), signal)
       return [r.id, r.status, r.passed ? '通过' : '未通过', r.detail].join(' · ')
@@ -74,6 +75,8 @@ const models: BusinessModule = { id: 33, name: '模型中心', scope: '模型连
     const next = prices(a)
     return { observation: { staged: true }, preview: [({ default:'设为默认', remove:'移除', prices:'修改单价' }[op] ?? op) + ' · ' + row.alias,
       row.model + ' · ' + row.origin, ...(next ? ['输入/输出美元每百万 · ' + next.join(' / ')] : []), '影响本机其他公司，修改后须刷新页面。'],
+      // Default route and prices steer cost for every company on this machine.
+      effect: op === 'remove' ? 'delete' : 'authority',
       execute: active => update({ op, alias: row.alias, version: r.version, ...(next ? { prices: next } : {}) }, active) }
   }),
   connect: action('按本人指定的服务地址及模型新增或替换连接。密钥仅由本人在附件与连接授权输入。protocol 为 openai-chat、openai-responses、anthropic、gemini 或 ollama。',
@@ -89,6 +92,8 @@ const models: BusinessModule = { id: 33, name: '模型中心', scope: '模型连
       return { observation: { staged: true }, preview: [(old ? '替换' : '新增') + '本机模型连接 · ' + a.alias,
         a.protocol + ' · ' + a.model, endpoint, key ? '密钥将用于此目标，请核对完整服务地址。' : '不使用密钥',
         p ? '美元每百万 · ' + p.join(' / ') : '无报价', '影响本机其他公司，修改后须刷新页面。'],
+        // Adds or replaces a model endpoint and its key.
+        effect: 'authority',
         execute: async active => {
           if ((ports.modelKey?.() ?? '') !== key) throw Error('密钥已变化。')
           return update({ op: 'save', version: r.version, replace: !!old, entry }, active)

@@ -1,6 +1,7 @@
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { approval, appendCompany, currentWorkspace, pick } from './orgSupport'
 import { flag, positive, saveText } from './projectSupport'
+import type { Effect } from '../../../../../shared/application/autonomy'
 import { devices } from './orgDevices'
 import { restore } from '../../../../../shared/domain/office/model'
 import { planMerge, type Decisions } from '../../../platform/application/sync'
@@ -28,11 +29,12 @@ export function accountScope(ctx: BusinessContext) {
     verify(signal)
     return response
   }
-  const confirm = (preview: string[], execute: (signal: AbortSignal) => Promise<string>) =>
+  // The sync station is outside the company. Each caller fixes the effect.
+  const confirm = (preview: string[], execute: (signal: AbortSignal) => Promise<string>, effect?: Effect) =>
     approval([origin + ' · ' + account.username, ...preview], async signal => {
       verify(signal)
       return execute(signal)
-    })
+    }, effect)
   return { account, read, verify, confirm }
 }
 
@@ -60,7 +62,7 @@ function auth(op: 'register' | 'login') {
           throw Error(invalid)
         setSession(user)
         return '已登录同步站。'
-      })
+      }, 'external')
     })
 }
 
@@ -84,6 +86,7 @@ function copy(ctx: BusinessContext, scope: Scope, snap: CloudPreview, source: Cl
   keepLink: boolean, details: string[] = []) {
   const { c, ports } = ctx
   const next = restore(snap.raw, currentWorkspace(ports, c.id).current().companies)
+  // No effect: this adds another company to the save from the cloud. The owner is asked.
   return scope.confirm(['从云端 v' + source.version + ' 导入独立副本', description(snap), ...details, '新公司 · ' + next.name],
     async () => {
       appendCompany(ports, c.id, next)
@@ -111,7 +114,7 @@ function inspection(op: 'queue' | 'cancel' | 'status') {
         return scope.confirm(['向本人显示巡检报告 · ' + a.id + ' v' + version], async signal => {
           if ((await run(signal))?.report !== text) throw Error('巡检报告已变化。')
           return text
-        })
+        }, 'read')
       }
       return { observation: { job: job && { version, status: job.status, due: job.due } } }
     }
@@ -120,7 +123,7 @@ function inspection(op: 'queue' | 'cancel' | 'status') {
       const job = await run(signal)
       if (!job || (op === 'cancel' && job.status !== 'cancelled')) throw Error(invalid)
       return summary + ' · ' + job.status
-    })
+    }, op === 'queue' ? 'external' : 'delete')
   })
 }
 
@@ -136,7 +139,7 @@ export const cloud: BusinessModule = {
       const { station } = await cloudPost<{ station: string }>({ action: 'station' }, signal)
       if (typeof station !== 'string' || !station) throw Error(invalid)
       return '同步站连接码 · ' + station
-    })),
+    }, 'read')),
     register: auth('register'), login: auth('login'),
     logout: action('退出当前同步站账号', '', ctx => {
       const scope = accountScope(ctx)
@@ -144,7 +147,7 @@ export const cloud: BusinessModule = {
         if (!(await scope.read<{ ok: boolean }>({ action: 'logout' }, signal)).ok) throw Error(invalid)
         setSession()
         return '已退出同步站。'
-      })
+      }, 'authority')
     }),
     devices: action('本账号设备摘要', '', async ctx => ({
       observation: (await accountScope(ctx).read<{ devices: Device[] }>({ action: 'devices' })).devices
@@ -158,7 +161,7 @@ export const cloud: BusinessModule = {
         const { devices } = await scope.read<{ devices: Device[] }>({ action: 'disconnect', id }, signal)
         if (!devices.some(d => d.current) || devices.some(d => d.id === id)) throw Error(invalid)
         return '已撤销指定设备的登录，原有本机副本保留。'
-      })
+      }, 'authority')
     }),
     list: action('查询本账号快照目录，不含原文', '', async ctx => ({
       observation: (await catalog(accountScope(ctx))).map(({ id, name, version, updated, bytes }) => ({ id, name, version, updated, bytes })),
@@ -189,7 +192,7 @@ export const cloud: BusinessModule = {
           (link && item.id !== link.id)) throw Error(invalid)
         const saved = saveLink(ctx.c.id, item, ctx.c)
         return '云端已确认 v' + item.version + (saved ? '' : '，关联仅在本页有效。')
-      })
+      }, 'external')
     }),
     pull: action('最新或指定历史版本另存为本机副本，历史副本不绑定云端', 'id version?', async (ctx, a) => {
       const scope = accountScope(ctx)

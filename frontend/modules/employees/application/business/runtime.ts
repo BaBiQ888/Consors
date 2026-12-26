@@ -51,7 +51,7 @@ const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地�
     const route = gateway(person, 'draft_markdown')
     if (!route) throw Error('该员工未获写稿模型权限。')
     return { observation: { staged: true }, preview: ['起草程序 · ' + a.name + ' · ' + route.model + ' · ' + route.destination,
-      '调用一次，可能计费', language, a.goal], execute: async signal => {
+      '调用一次，可能计费', language, a.goal], effect: 'spend', spend: { route: route.model, turns: 1 }, execute: async signal => {
       const code = authored(await ports.decide(person.id, language, a.goal, signal, 'private'))
       signal.throwIfAborted()
       if (!ports.current() || ports.lifetime?.aborted) throw Error('对话已变化，未保留程序。')
@@ -76,6 +76,8 @@ const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地�
     const review = inspect(c, job)
     return { observation: { staged: true, usesAttachment: !!a.attachment, savesDocument: !!a.title },
       preview: ['本地虚拟文件 · ' + a.name, code, display(job.inputs), a.title ?? '仅本次显示'],
+      // Restricted local language over virtual files, no system access.
+      effect: 'local',
       execute: async signal => {
         const result = await execute(ctx.ports.read(), job, review, true, signal)
         signal.throwIfAborted()
@@ -99,6 +101,8 @@ const container: BusinessModule = { id: 44, name: '代码运行', actions: {
         !Number.isSafeInteger(plan.expires) || plan.expires <= Date.now() || !Array.isArray(plan.packages)) throw Error('预览无效。')
       return { observation: { staged: true }, preview: ['隔离运行 · ' + job.language, plan.image + ' · ' + plan.imageId,
         JSON.stringify(plan.packages), job.code, display(job.files), a.title ? '另存公司文档 · ' + a.title : '输出仅本次显示'],
+        // The container runs with --network=none.
+        effect: 'local',
         execute: async signal => {
           if (Date.now() >= plan.expires) throw Error('预览已过期。')
           const start = Date.now(), run = uid()

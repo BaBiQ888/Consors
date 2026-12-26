@@ -4,6 +4,7 @@ import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { copy, live } from './resourceSupport'
 import { positive, saveText } from './projectSupport'
 import { staticBrowser } from './browsingStatic'
+import type { Prepared } from '../companyOrders'
 
 type Anonymous = { token: string; view: BrowserPublicView; expires: number }
 type Personal = { token: string; origin: string; expires: number; text?: string }
@@ -66,7 +67,7 @@ function personal(ctx: BusinessContext) {
   return editor
 }
 
-function interact(ctx: BusinessContext, cmd: DynamicBrowserCommand) {
+function interact(ctx: BusinessContext, cmd: DynamicBrowserCommand): Prepared {
   const state = browser(ctx)
   const prior = state.anonymous
   const site = cmd.site ?? prior?.view.url
@@ -75,6 +76,9 @@ function interact(ctx: BusinessContext, cmd: DynamicBrowserCommand) {
   return {
     observation: { staged: true },
     preview: [browserSteps[cmd.action],site,label?.label ?? '',label?.href ?? '',cmd.query ?? ''].filter(Boolean),
+    // Anonymous session on an allowed public site with no login. Opening, reading and
+    // searching only look things up; a click may press a button that submits, so it asks.
+    effect: cmd.action === 'click' ? undefined : 'read',
     execute: async (signal: AbortSignal) => {
       live(ctx,signal)
       if (browser(ctx) !== state || state.anonymous !== prior) throw Error('浏览器会话已变化。')
@@ -139,7 +143,8 @@ const dynamicBrowser: BusinessModule = {
     window: action('核准后打开专用窗口，仅本人在该窗口登录、选择文件或下载。','origin', async (ctx,a) => {
       const state = browser(ctx)
       if (state.personal || !(await trusted(ctx.signal)).includes(a.origin)) throw Error('请先关闭旧窗口，核对可信站点。')
-      return { observation: { staged:true }, preview:['开启专用窗口 · 本人登录与操作，最长十分钟',a.origin],
+      // Opens a window for the owner to sign in to another account.
+      return { observation: { staged:true }, preview:['开启专用窗口 · 本人登录与操作，最长十分钟',a.origin], effect: 'external',
         execute: async signal => {
           live(ctx,signal)
           if (browser(ctx) !== state || state.personal) throw Error('窗口已变化。')
@@ -154,7 +159,7 @@ const dynamicBrowser: BusinessModule = {
     }),
     receive: action('读取一次本人在专用窗口最近下载的 CSV，内容仅本人核对。','', ctx => {
       const row = personal(ctx)
-      return { observation:{ staged:true }, preview:['读取最新 CSV，替换上次预览',row.origin], execute: async signal => {
+      return { observation:{ staged:true }, preview:['读取最新 CSV，替换上次预览',row.origin], effect: 'read', execute: async signal => {
         live(ctx,signal)
         if (personal(ctx) !== row) throw Error('窗口已变化。')
         row.text = undefined
@@ -180,8 +185,9 @@ const dynamicBrowser: BusinessModule = {
       const priv = a.kind === 'personal'
       const state = browser(ctx)
       const row = priv ? personal(ctx) : current(ctx)
+      // Closing the owner's window may cut off their sign-in and drops the CSV for good.
       return { observation:{ staged:true }, preview:[priv ? '关闭专用窗口并丢弃 CSV 预览' : '清除匿名会话',
-        'origin' in row ? row.origin : row.view.origin], execute: async signal => {
+        'origin' in row ? row.origin : row.view.origin], effect: priv ? 'delete' : 'local', execute: async signal => {
         live(ctx,signal)
         if ((priv ? state.personal : state.anonymous) !== row) throw Error('会话已变化。')
         if (priv) state.personal = undefined

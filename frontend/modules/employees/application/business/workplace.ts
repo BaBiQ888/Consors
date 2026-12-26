@@ -14,6 +14,8 @@ import { byName } from '../companyTools'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { saveText } from './projectSupport'
 import { page, split } from './resourceSupport'
+import type { Prepared } from '../companyOrders'
+import type { Effect } from '../../../../../shared/application/autonomy'
 
 const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
   list: action('查询当前公司及已登录账号的消息标识、来源、级别与已读状态。filter 可选 read 或 unread。', 'filter? offset?', ({ ports },a) => {
@@ -29,7 +31,7 @@ const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
     const found = data.items.filter(i => ids.includes(i.id))
     if (!found.length || found.length !== ids.length) throw Error('消息已改变。')
     const text = found.length + ' 条消息标为' + (a.state === 'read' ? '已读' : '未读')
-    return { observation:{ staged:true }, preview:[text, ...found.slice(0,20).map(i => i.title)], execute:async () => {
+    return { observation:{ staged:true }, preview:[text, ...found.slice(0,20).map(i => i.title)], effect:'local', execute:async () => {
       const fresh = ports.inbox!()
       if (found.some(i => !fresh.items.some(n => n.id === i.id && n.scope === i.scope && n.at === i.at))) throw Error('消息范围已变化。')
       if (!fresh.mark(found,a.state === 'read')) throw Error('消息标记未能保存，可能只在本页生效。')
@@ -40,7 +42,9 @@ const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
     const data = ports.inbox?.()
     if (!data || !['on','off'].includes(a.state)) throw Error('提醒不可用。')
     if (data.enabled === (a.state === 'on')) return { observation:{ enabled:data.enabled } }
-    return { observation:{ staged:true }, preview:[(data.enabled ? '关闭' : '开启') + '本页系统提醒'], execute:async () => {
+    return { observation:{ staged:true }, preview:[(data.enabled ? '关闭' : '开启') + '本页系统提醒'], effect:'local',
+      // Browsers only grant notification permission from a click.
+      gesture: !data.enabled, execute:async () => {
       const latest = ports.inbox!()
       if (data.enabled !== latest.enabled) throw Error('提醒状态已变化。')
       const result = await latest.toggle()
@@ -75,7 +79,7 @@ const trace: BusinessModule = { id:47, name:'执行观测', scope:'report 查询
   }),
   clear: action('仅本人明确要求删除时清除本公司本机执行轨迹，不清除账本或任务。查询是否已清空只用 report。','', ({ c }) => {
     const events = JSON.stringify(readTrace(c.id))
-    return { observation:{ staged:true }, preview:['清除本机执行轨迹 · ' + c.name, '不可撤销'], execute:async () => {
+    return { observation:{ staged:true }, preview:['清除本机执行轨迹 · ' + c.name, '不可撤销'], effect:'delete', execute:async () => {
       if (JSON.stringify(readTrace(c.id)) !== events) throw Error('执行记录已更新。')
       clearTrace(c.id)
       if (readTrace(c.id).length) throw Error('无法确认执行轨迹清理结果。')
@@ -122,7 +126,8 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
     if (!row || !['set','clear'].includes(a.operation) || !!a.text !== (a.operation === 'set') || a.text?.length > 400)
       throw Error('请核对已有会话、偏好及操作。')
     const value = a.text?.trim() ?? ''
-    return { observation:{ staged:true }, preview:[s.name + ' · 跨单长期工作偏好，后续可能发送给员工模型',value || '清空偏好'], execute:async signal => {
+    return { observation:{ staged:true }, preview:[s.name + ' · 跨单长期工作偏好，后续可能发送给员工模型',value || '清空偏好'],
+      effect:a.operation === 'clear' ? 'delete' : 'local', execute:async signal => {
       const result = await board(ctx,{ op:'preference', owner:s.id, session:row.id, previous:row.preference ?? '', text:value, approved:true },signal)
       if (!result.sessions.some(x=>x.id === row.id && x.owner === s.id && (x.preference ?? '') === value)) throw Error('未确认偏好更新。')
       return s.name + ' · 已更新工作偏好'
@@ -143,7 +148,7 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
     const previous = old.entries.find(e=>e.id === a.id)
     if ((a.id || a.operation !== 'save') && !previous) throw Error('请核对原记忆编号。')
     if (a.operation === 'show' && previous) return {
-      observation:{ staged:true },preview:[s.name+' · 查看本人会话记忆',previous.title],
+      observation:{ staged:true },preview:[s.name+' · 查看本人会话记忆',previous.title], effect:'read',
       execute:async signal => {
         if ((await memory({op:'memory'},signal)).revision !== old.revision) throw Error('记忆已变化。')
         return previous.title+' · '+previous.text
@@ -159,6 +164,7 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
     }
     return { observation:{ staged:true },preview:[s.name + ' · ' + (cmd.op === 'forgetMemory' ? '删除记忆' : '保存长期记忆'),
       previous?.title,previous?.text,cmd.op === 'saveMemory' ? cmd.layer : '',a.title,a.text,a.source,a.compress ? '压缩' : ''].filter((x):x is string=>!!x),
+      effect:cmd.op === 'forgetMemory' ? 'delete' : 'local',
       execute:async signal=>{
         const next=await memory({...cmd,approved:true},signal)
         if (!matches(old,next,cmd)) throw Error('记忆变更未确认。')
@@ -186,7 +192,7 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
       !['forget','show'].includes(a.operation) || !existing || a.text || a.proposal || a.source)
       throw Error('请核对经验、来源及会话。')
     if (a.operation === 'show') return {
-      observation:{ staged:true }, preview:[s.name + ' · 本人查看个人经验',existing.source],
+      observation:{ staged:true }, preview:[s.name + ' · 本人查看个人经验',existing.source], effect:'read',
       execute:async signal => {
         const now = (await request(ctx,{...keys,op:'experience'},signal)).entries
         if (!Array.isArray(now) || !now.some(e=>e.id === existing.id && e.text === existing.text))
@@ -196,6 +202,7 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
     }
     const command = add ? { op:'remember', source:a.source, text, kind:a.proposal ? 'proposal' : 'manual' } : { op:'forget', id:a.id }
     return { observation:{ staged:true }, preview:[s.name + (add ? ' · 新增个人经验' : ' · 撤销个人经验'),add ? a.source : existing.source,add ? text : existing.text],
+      effect:add ? 'local' : 'delete',
       execute:async signal => {
         const rows = (await request(ctx,{ ...command,...keys,approved:true },signal)).entries
         if (!Array.isArray(rows) || (add ? !rows.some(v=>v.source === a.source && v.text === text) : rows.some(v=>v.id === a.id)))
@@ -214,7 +221,8 @@ const tools: BusinessModule = { id:69, name:'工具授权', actions:{
     const job = getTask(await board(ctx),a.id)
     const g = job.tools?.find(t=>t.id === a.grant)
     if (!g || job.parent || workEnded(job)) throw Error('本单已结束或授权不存在。')
-    return handle(ctx,job,{ op:'revoke', id:a.id, grant:g.id },['撤销本单工具并停止工作 · ' + g.name,job.goal], t=>!t?.tools?.some(tool=>tool.id === g.id))
+    // Also stops the work, which cannot be undone.
+    return handle(ctx,job,{ op:'revoke', id:a.id, grant:g.id },['撤销本单工具并停止工作 · ' + g.name,job.goal], t=>!t?.tools?.some(tool=>tool.id === g.id), 'delete')
   }),
 } }
 const peers: BusinessModule = { id:70, name:'同事协作', scope:'用根单编号 id 查看各分支的进度及通信类型', actions:{
@@ -227,8 +235,9 @@ const peers: BusinessModule = { id:70, name:'同事协作', scope:'用根单编�
   }),
 } }
 
-function handle(ctx: BusinessContext, job: WorkJob, command: object, preview: string[], check: (row?: WorkJob)=>boolean) {
-  return { observation:{ staged:true },preview:[job.id,...preview],execute:async (signal: AbortSignal) => {
+function handle(ctx: BusinessContext, job: WorkJob, command: object, preview: string[], check: (row?: WorkJob)=>boolean,
+  effect: Effect | undefined): Prepared {
+  return { observation:{ staged:true },preview:[job.id,...preview],effect,execute:async (signal: AbortSignal) => {
     const current = getTask(await board(ctx,undefined,signal),job.id)
     if (!sameJob(job,current)) throw Error('审批对象或工作状态已变化。')
     const data = await board(ctx,command,signal)
@@ -254,7 +263,7 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
     const b = await board(ctx)
     const t = getTask(b,a.id)
     if (t.parent || b.tasks.some(item=>item.root === a.id && !workEnded(item))) throw Error('只可清理已结束的根单。')
-    return handle(ctx,t,{ op:'remove', id:t.id, approved:true },['永久移除工单及所有分支',t.goal],item=>!item)
+    return handle(ctx,t,{ op:'remove', id:t.id, approved:true },['永久移除工单及所有分支',t.goal],item=>!item,'delete')
   }),
   wake: action('对实际等待项静默 quiet、恢复 resume、取消 cancel 或按本人提供的 text 补证 evidence。','id mode text?', async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
@@ -263,7 +272,10 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
     const command = { op:'wake', id:a.id, mode:a.mode, approved:true, version:t.wake.version, revision:t.wake.revision,
       ...(a.text ? { eventId:uid(), text:a.text } : {}) }
     const title = { quiet:'静默等待',resume:'恢复唤醒',cancel:'取消等待并停止',evidence:'提交证据' }[a.mode]!
-    return { observation:{ staged:true }, preview:[title,t.id,t.wake.reason,a.text ?? ''], execute:async signal => {
+    // Quiet and resume only toggle the wait; cancel stops the work. Evidence should be
+    // the owner's own, but this text comes from the assistant's arguments, so it asks.
+    return { observation:{ staged:true }, preview:[title,t.id,t.wake.reason,a.text ?? ''],
+      effect:a.mode === 'cancel' ? 'delete' : a.mode === 'evidence' ? undefined : 'local', execute:async signal => {
       receiptFor(command)!(await request(ctx,command,signal))
       invalidateWork(ctx.c.id,true)
       return title + ' · ' + t.id
@@ -272,14 +284,17 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
   intervene: action('处理旧后台单或子单。operation 可选 stop 停止、allow 同意、deny 拒绝、resolve 本人已核账后结束且不重发。','id operation',async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
     const cmd = a.operation
-    if (cmd === 'stop' && !workEnded(t)) return handle(ctx,t,{ op:'stop',id:t.id },['停止工作',t.goal],row=>!!row && workEnded(row))
+    if (cmd === 'stop' && !workEnded(t)) return handle(ctx,t,{ op:'stop',id:t.id },['停止工作',t.goal],row=>!!row && workEnded(row),'delete')
     const p = t.pending
     const resolve = cmd === 'resolve'
     if (!p?.id || (resolve ? t.phase !== 'uncertain' : t.phase !== 'approval' || !['allow','deny'].includes(cmd)) ||
       (cmd === 'allow' && (!p.destination || p.error))) throw Error('当前操作不适用。')
     const op = resolve ? { op:'resolve', approved:true } : { op:'confirm', allow:cmd === 'allow' }
+    // Allowing releases the call to its destination. Denying is the owner's approval
+    // decision and resolving is the owner's statement about the bill.
     return handle(ctx,t,{ ...op, id:t.id,call:p.id },[resolve ? '本人已核账，结束且不重发' : cmd === 'allow' ? '批准本次调用' : '拒绝调用',
-      p.name, JSON.stringify(p.destination ?? p.error ?? ''), JSON.stringify(p.args)], row=>!!row && row.phase !== 'approval' && row.phase !== 'uncertain')
+      p.name, JSON.stringify(p.destination ?? p.error ?? ''), JSON.stringify(p.args)], row=>!!row && row.phase !== 'approval' && row.phase !== 'uncertain',
+      cmd === 'allow' ? 'external' : 'authority')
   }),
 } }
 const status: BusinessModule = { id:76, name:'工作状态', scope:'用 list 查看真实工作状态列表、当前步骤、原因、待办和下一步，可按员工 name 过滤。普通工单目录不含这些详情', actions:{

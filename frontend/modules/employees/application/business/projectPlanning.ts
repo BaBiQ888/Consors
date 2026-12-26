@@ -87,12 +87,12 @@ const planning: BusinessModule = {
       const { c, draft } = ctx
       const source = await material(ctx, { body: a.source, file: a.file }, 12000)
       const p = savePlan(c, plan(c, { ...a, source }))
-      return change(draft, '新建交付排期 · ' + p.title, planPreview(p), summarize(p))
+      return change(draft, '新建交付排期 · ' + p.title, planPreview(p), summarize(p), 'local')
     }),
     select: action('切换当前交付排期。', 'id', ({ c, draft }, a) => {
       const p = find(c, a.id)
       c.portfolio!.active = p.id
-      return change(draft, '选中排期 · ' + p.title, [], summarize(p), false)
+      return change(draft, '选中排期 · ' + p.title, [], summarize(p), 'local')
     }),
     update: action('按当前排期版本 rev 调整，copy=yes 可复制成独立排期。' + schema,
       'id rev title? goal? source? file? due? steps? copy?', async (ctx, a) => {
@@ -102,7 +102,7 @@ const planning: BusinessModule = {
         if (old.rev !== positive(a.rev)) throw Error('排期版本已变化。')
         const source = a.file ? await material(ctx, { body: a.source, file: a.file }, 12000) : a.source ?? old.source
         const p = savePlan(c, plan(c, { ...a, source }, old), copy ? undefined : old)
-        return change(draft, (copy ? '复制' : '调整') + '交付排期 · ' + p.title, planPreview(p), summarize(p))
+        return change(draft, (copy ? '复制' : '调整') + '交付排期 · ' + p.title, planPreview(p), summarize(p), 'local')
       }),
   },
 }
@@ -129,6 +129,8 @@ const execution: BusinessModule = {
       if (checkPrevious !== flag(a.retry)) throw Error('请先核对旧请求与费用，再决定是否重试。')
       const q = previewExecution(c, p, engine, parallel)
       if (q.error || !q.queue.length) throw Error(q.error || '没有待执行任务。')
+      // A model batch sends material to each owner's own route, which one spend
+      // bound cannot express, so it asks. A local batch runs without a model.
       return {
         observation: { staged: true, count: q.queue.length },
         preview: [p.title + ' · 排期 v' + p.rev + ' · 并发 ' + parallel,
@@ -136,6 +138,7 @@ const execution: BusinessModule = {
           ...(checkPrevious ? ['我已核对之前的请求和费用，批准本次重试。'] : []),
           ...q.owners.map(o => [o.name, o.route].filter(Boolean).join(' · ')),
           p.goal, p.source, ...q.queue.map(s => p.names[s.owner] + ' · ' + s.title + ' · ' + s.prompt)],
+        effect: engine === 'local' ? 'local' : undefined,
         execute: async signal => {
           signal.throwIfAborted()
           const live = ports.read()
@@ -205,7 +208,10 @@ const approval: BusinessModule = {
           ...step.deps.map(id => '前置稿 · ' + id + ' V' + v.inputs[id]),
           ...(a.note ? ['意见 · ' + a.note] : []), ...(a.body ? ['新正文 · ' + a.body] : []),
           ...(decision !== 'approve' && affected.length ? ['将失效 · ' + affected.join('、')] : [])]
-        return change(draft, label + ' · ' + p.title + ' / ' + step.title + ' V' + version, preview, summarize(next))
+        // Approving or returning is the owner's review ("本人核准全文后生效").
+        // A revision only appends a new version.
+        return change(draft, label + ' · ' + p.title + ' / ' + step.title + ' V' + version, preview, summarize(next),
+          decision === 'revise' ? 'local' : 'approval')
       }),
   },
 }
@@ -232,6 +238,7 @@ const packaging: BusinessModule = {
         observation: { staged: true, count: manifest.tasks.length, source },
         preview: ['下载交付包 · ' + p.title, note, ...manifest.tasks.map(s => s.title + ' V' + s.version + '\n' + latest(p, s.id)!.body),
           ...(source ? [p.source] : [])],
+        effect: 'local',
         execute: async activeSignal => {
           activeSignal.throwIfAborted()
           if (!ports.current()) throw Error('当前授权已失效。')

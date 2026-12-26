@@ -27,9 +27,11 @@ function fixture(c = makeCompany('项目检验', true)) {
   async function apply(id, name, args) {
     const { draft, observation } = await prepare(id, name, args)
     if (draft.changes.length) {
-      const newDraft = id === 18 && name === 'save' && !args.id
-      const selection = id === 63 && name === 'select'
-      assert.ok(draft.changes.every(change => change.sensitive === !(newDraft || selection)))
+      // Every staged change declares its effect in code (M118). Saving a version
+      // and selecting a schedule keep earlier versions, so they run directly.
+      assert.ok(draft.changes.every(change => typeof change.effect === 'string'))
+      if ((id === 18 && name === 'save') || (id === 63 && name === 'select'))
+        assert.ok(draft.changes.every(change => change.effect === 'local'))
       Object.assign(c, draft.company)
     }
     return observation
