@@ -87,7 +87,7 @@ function guidance(last: Observation | undefined, duplicate: boolean) {
 // Only publish fields covered by the version check. Preserve live sessions,
 // ledger, clocks and events owned by other operations.
 const managed = [
-  'staff','depts','layout','items','tasks','projects','goalProjects','preferences','portfolio','hiring',
+  'name','staff','depts','layout','items','tasks','projects','goalProjects','preferences','portfolio','hiring',
   'm13','m14','m15','m16','m17','m18','m19','m20','m21','m23','m24','m25','m26','m27','m34','m35','m46',
 ] as const satisfies readonly (keyof Company)[]
 

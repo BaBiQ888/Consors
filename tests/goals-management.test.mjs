@@ -56,6 +56,12 @@ test('M13 用原团队协作单核实候选人、建单与停止', async t=>{
   assert.ok(row.id)
   await ask(13, 'control', '停止刚才林夏主持的团队协作单。',{id:row.id,operation:'stop'})
   assert.equal(c.m13.runs.find(r=>r.id===row.id).status,'stopped')
+  const {observation:rooms}=await ask(13, 'rooms', '列出会议室层有哪些项目会议室、谁在里面、各绑定了什么项目。')
+  assert.equal(rooms.length,3)
+  await ask(13, 'room', '新建一间叫策划室的会议室，桌椅摆成围坐。',{name:'策划室',operation:'create',layout:'circle'})
+  await ask(13, 'room', '把林夏和阿言拉进策划室。',{name:'策划室',operation:'join',names:'林夏,阿言'})
+  const room=c.m21.projectRooms.find(r=>r.name==='策划室')
+  assert.deepEqual([room.layout,room.members.map(id=>c.staff.find(s=>s.id===id).name)],['circle',['林夏','阿言']])
 })
 
 test('M35 从优先级查询到巡检与本地调度',async t=>{
@@ -117,10 +123,12 @@ test('M17 按试岗结果录用、查看成长、培训并晋升，保留原权�
   assert.equal(person.persona,'analyst')
   assert.ok(person.grade && person.grade!==before.observation.grade)
   assert.equal(person.agent.model,null)
+  await ask(17, 'profile', '把初晴改名为初雪。',{name,to:'初雪'})
+  assert.equal(person.id,c.staff.find(s=>s.name==='初雪').id)
 })
 
 test('M19 收支凭证关联真实任务，汇总与导出核对同一笔金额',async t=>{
-  const {ask,c,downloads}=projectDialog(t)
+  const {ask,c,downloads,ports}=projectDialog(t)
   const task=busyTask(c.staff[0].id)
   c.tasks.push(task)
   const {observation:r}=await ask(19, 'summary', '汇总公司经营表现并列出能关联收支的工作。',{period:'all'})
@@ -131,4 +139,10 @@ test('M19 收支凭证关联真实任务，汇总与导出核对同一笔金额'
   assert.equal(c.m19.entries[0].amount,3250000)
   await ask(19, 'export', '把全部经营分析报告导出为表格。',{period:'all'})
   assert.match(await downloads.at(-1).blob.text(),/设计费/)
+  const sent=[]
+  ports.request=async cmd=>{ sent.push(cmd); return true }
+  c.duty={pending:[],ack:[],ledger:{limits:{'':{calls:5,usd:null}},prices:null,totals:{used:1,held:0,amount:0,unknown:1},
+    jobs:[{id:'job-bill',owner:c.staff[0].id,name:'核对',engine:'model',status:'done',called:1,created:1,updated:2}]}}
+  await ask(19, 'bill', '给刚结束的那次核对登记实际账单，服务商收了零点零一二美元。',{id:'job-bill',usd:'0.012'})
+  assert.deepEqual(sent,[{action:'bill',id:'job-bill',usd:12000}])
 })

@@ -12,7 +12,10 @@ import { csv, report, record, amountOf, money } from '../../../../../shared/doma
 import { byName } from '../companyTools'
 import { gateway } from '../pi'
 import { dutyAction } from '../companyFinance'
-import { meetingByTitle } from '../companyOrders'
+import { findProject, meetingByTitle } from '../companyOrders'
+import { bindProject, deleteRoom, designRoom, joinRoom, leaveRoom, postRoom, projectRooms, roomColors, roomLayouts } from '../../../../../shared/domain/office/projectRooms'
+import { assignFloor } from '../../../../../shared/domain/office/expansion'
+import { key } from './orgSupport'
 import { action, change, type BusinessModule } from './contracts'
 import { material } from './resourceSupport'
 import { flag, positive, saveText } from './projectSupport'
@@ -87,6 +90,64 @@ const teams: BusinessModule = { id: 13, name: '团队协作', scope: '本机部�
     return dutyAction(ports.request, { action: 'team', operation, id: t.id, confirmation: operation === 'resume' ? t.confirmation : undefined },
       [(operation === 'stop' ? '停止' : '已核对账单，恢复') + '协作 · ' + t.id, t.status], operation === 'resume' ? 'authority' : 'delete')
   }),
+  rooms: action('列出会议室层的项目会议室：名称、布置、成员、绑定的目标项目和消息数。', '', ({ c }) =>
+    ({ observation: projectRooms(c).map(r => ({ name: r.name, layout: roomLayouts[r.layout], color: roomColors[r.color],
+      members: r.members.map(id => c.staff.find(s => s.id === id)?.name ?? id),
+      project: c.goalProjects?.find(p => p.id === r.project)?.title ?? '', posts: r.posts.length })) })),
+  room: action('管理项目会议室，name 为会议室名称。operation 为 create 新建（可选 layout 为 table、circle、pairs，color 为 oak、mint、sea、rose）、rename 改名为 to、join 拉入 names 中逗号分隔的员工、leave 移出 names、bind 绑定目标项目 project（填 none 解除，负责人须在组内）、message 以本人身份发言 text、remove 删除会议室。每间最多 6 人。',
+    'name operation to? names? project? text? layout? color?', ({ c, draft }, a) => {
+      const find = () => {
+        const room = projectRooms(c).find(r => r.name === a.name)
+        if (!room) throw Error('没有这间会议室，请先用 rooms 查询。')
+        return room
+      }
+      const people = () => {
+        if (!a.names) throw Error('请提供员工姓名。')
+        return a.names.split(/[,，、]/).map(name => byName(c, name.trim()))
+      }
+      switch (a.operation) {
+        case 'create': {
+          designRoom(c, '', { name: a.name, layout: a.layout ? key(roomLayouts, a.layout) : 'table',
+            color: a.color ? key(roomColors, a.color) : 'oak', plants: true, board: true })
+          return change(draft, '新建会议室 · ' + a.name, [], undefined, 'local')
+        }
+        case 'rename': {
+          const room = find()
+          if (!a.to) throw Error('请提供新名称。')
+          designRoom(c, room.id, { name: a.to, layout: room.layout, color: room.color, plants: room.plants, board: room.board })
+          return change(draft, '会议室改名 · ' + a.name + ' → ' + a.to, [], undefined, 'local')
+        }
+        case 'join':
+        case 'leave': {
+          const room = find()
+          const group = people()
+          for (const s of group) (a.operation === 'join' ? joinRoom : leaveRoom)(c, room.id, s.id)
+          return change(draft, (a.operation === 'join' ? '拉入' : '移出') + '会议室 · ' + a.name + ' · ' +
+            group.map(s => s.name).join('、'), [], undefined, 'local')
+        }
+        case 'bind': {
+          const room = find()
+          if (!a.project) throw Error('请提供目标项目名称，或填 none 解除。')
+          bindProject(c, room.id, a.project === 'none' ? '' : findProject(c, a.project).id)
+          return change(draft, (a.project === 'none' ? '解除会议室项目 · ' : '会议室绑定项目 · ') + a.name +
+            (a.project === 'none' ? '' : ' · ' + a.project), [], undefined, 'local')
+        }
+        case 'message': {
+          const room = find()
+          if (!a.text) throw Error('请提供发言内容。')
+          postRoom(c, room.id, room.revision, '', a.text)
+          return change(draft, '会议室发言 · ' + a.name, [a.text], undefined, 'local')
+        }
+        case 'remove': {
+          const room = find()
+          deleteRoom(c, room.id, room.revision)
+          // The room's discussion goes with it.
+          return change(draft, '删除会议室 · ' + a.name, [room.posts.length + ' 条消息一并删除'], undefined, 'delete')
+        }
+        default:
+          throw Error('operation 可选 create、rename、join、leave、bind、message、remove。')
+      }
+    }),
 } }
 
 const hiring: BusinessModule = { id: 17, name: '人才管理', scope: '候选人面试、材料试岗与录用、职级、普通职业培训（不含培训室来访）', actions: {
@@ -119,6 +180,26 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', scope: '候选人
     // There is no demotion, and 主管/总监 grades make the employee eligible to lead and delegate.
     return change(draft, '晋升 · ' + s.name + ' · ' + grade(s), [], undefined, 'authority')
   }),
+  profile: action('修改员工档案：to 改名（1 至 10 字，不能与他人重名），floor 设常驻楼层（1 为大厅，2 及以上为已启用的楼层）。部门、岗位、上级和模型用 employee_update，晋升用 promote。',
+    'name to? floor?', ({ c, draft }, a) => {
+      const s = byName(c, a.name)
+      if (!a.to && !a.floor) throw Error('请指定要修改的姓名或常驻楼层。')
+      const notes: string[] = []
+      if (a.to) {
+        const to = a.to.trim()
+        if (!to || [...to].length > 10 || /[\r\n\t]/.test(to)) throw Error('员工姓名为 1 至 10 字。')
+        if (c.staff.some(p => p.id !== s.id && p.name === to) || c.m17?.departed.some(p => p.name === to))
+          throw Error('已有同名员工，请换个名字。')
+        s.name = to
+        notes.push('改名为 ' + to)
+      }
+      if (a.floor) {
+        const level = positive(a.floor, 99)
+        assignFloor(c, s.id, level)
+        notes.push('常驻 ' + level + 'F')
+      }
+      return change(draft, '档案 · ' + a.name + ' · ' + notes.join('，'), [], undefined, 'local')
+    }),
 } }
 
 const meetings: BusinessModule = { id: 16, name: '智能会议', scope: '议题意见、提案发言、会议决议转任务、下载原始会议纪要、删除会议', actions: {
@@ -187,6 +268,17 @@ const finance: BusinessModule = { id: 19, name: '经营分析', scope: '收支�
   }),
   export: action('导出经营报告 CSV，period 为 today、week、month 或 all。', 'period?', ({ c }, a) =>
     saveText('经营报告.csv', csv(report(c, period(a.period)), c.name), [c.name, period(a.period)])),
+  bill: action('为已结束且调用过模型的一次执行登记服务商的实际账单。id 为执行编号，可从 business_report 或 work_list 核对；usd 为美元，可含 6 位小数。',
+    'id usd', ({ c, ports }, a) => {
+      const r = c.duty?.ledger?.jobs.find(j => j.id === a.id)
+      if (!r || !r.called || !['done', 'needsInput', 'uncertain', 'cancelled', 'failed'].includes(r.status))
+        throw Error('只能为已结束且调用过模型的执行登记账单。')
+      const usd = a.usd.trim() === '0' ? 0 : amountOf(a.usd)
+      if (!usd && a.usd.trim() !== '0') throw Error('请核对美元金额。')
+      // Bookkeeping stays with the owner.
+      return dutyAction(ports.request, { action: 'bill', id: r.id, usd },
+        ['登记实际账单 · ' + r.name + ' · ' + money(usd), '执行编号 ' + r.id], 'authority')
+    }),
 } }
 
 const scheduling: BusinessModule = { id: 35, name: '自主调度', scope: '巡检、待办排序、部门摘录', actions: {

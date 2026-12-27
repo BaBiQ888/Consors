@@ -37,10 +37,10 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 - [ ] 继续复验。目标仍由来源表单填写并带入；未在完整应用中截图
 - [查看原始验收记录](../../docs/acceptance/M118-M118.md)
 
-### A221 助手补齐工具 · 待开发
+### A221 助手补齐工具 · 部分验证
 
-- [ ] 核对本机行为。待第四批：会议室、档案、改名、家具外观等助手工具
-- [ ] 继续复验。尚未实现
+- [x] 核对本机行为。[业务单测](../../tests/business-management.test.mjs)、[办公室工具](../../tests/business-organization.test.mjs)、[助手改名](../../tests/company-assistant.test.mjs)和[对话回放](../../tests/goals-management.test.mjs)验证会议室、员工档案、外观、家具、公司改名和实际账单
+- [ ] 继续复验。员工私聊、首发文章立项和固定分工派工尚未做成工具；未调用付费模型
 - [查看原始验收记录](../../docs/acceptance/M118-M118.md)
 
 ### A222 结果卡与安全卡 · 待开发

@@ -225,3 +225,17 @@ test('M118 调用模型的操作须带线路才可直接办理，暂存变更不
     { execute: run, effect: 'read' }, { effect: 'external', observation: null },
   ]), ['local', undefined, undefined, undefined, 'spend', 'read'])
 })
+
+test('M118 公司改名经助手直接办理，名称随公司存档保存', async () => {
+  const calls = [
+    answer('business_execute', { module: '25', action: 'rename', input: JSON.stringify({ name: '晨光工作室' }) }),
+    answer('finish', { message: '公司已改名。' }),
+  ]
+  const ports = fixture(async () => calls.shift())
+  const proposal = await plan(ports)
+  assert.equal(proposal.review, false)
+  assert.deepEqual(proposal.changes, ['公司改名 · 晨光工作室'])
+  await proposal.submit()
+  assert.equal(ports.read().name, '晨光工作室')
+  assert.match(ports.read().events.map((e) => e.text).join('\n'), /公司助手 · 公司改名 · 晨光工作室/)
+})

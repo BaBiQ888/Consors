@@ -9,7 +9,11 @@ import { addFloor, beginFloorVisit, decorate, endFloorVisit, facilities, fitRoom
 import { createFromTemplate, firstOrder, templateIds, templatePreview, templateTitle } from '../../../../../shared/domain/office/industries'
 import { freeSeats, train } from '../../../../../shared/domain/office/talent'
 import { personalities } from '../../../../../shared/domain/office/people'
-import type { Company } from '../../../../../shared/domain/office/model'
+import { newItem, type Company, type Item } from '../../../../../shared/domain/office/model'
+import { log } from '../../../../../shared/domain/office/journal'
+import { appearanceFor, pigments, validAppearance, variants, type Appearance } from '../../../../../shared/domain/office/appearance'
+import { occupiedBy } from '../../../../../shared/domain/office/people'
+import { reserved } from '../../../../../shared/domain/collaboration/project'
 import { retrieve, cite } from '../../../../../shared/domain/knowledge/library'
 
 const life: BusinessModule = {
@@ -45,6 +49,33 @@ const life: BusinessModule = {
           { staged: true, ...reward(memory) }, 'local'), verify: async () => {
           if (localDay(Date.now()) !== card.day) throw Error('日期已变化，请重新查询。')
         } }
+      }),
+    look: action('调整员工外观，未提及的保持不变。hair 发型 ' + variants.hair.join('/') + '，glasses 眼镜 ' + variants.glasses.join('/') +
+      '，headwear 头饰 ' + variants.headwear.join('/') + '，top 上衣 ' + variants.top.join('/') + '，bottom ' + variants.bottom.join('/') +
+      '，hairColor 发色和 topColor 上衣颜色为 #RRGGBB。', 'name hair? glasses? headwear? top? bottom? hairColor? topColor?',
+      ({ c, draft }, a) => {
+        const s = byName(c, a.name)
+        if (reserved(c, s.id) || c.tasks.some(t => (t.work?.plan || t.work?.delegation) && occupiedBy(t, s.id)))
+          throw Error('请先结束该员工的协作项目。')
+        const next: Appearance = structuredClone(s.appearance ?? appearanceFor(s.look))
+        const changed: string[] = []
+        for (const field of ['hair', 'glasses', 'headwear', 'top', 'bottom'] as const) {
+          const value = a[field]
+          if (value === undefined) continue
+          Object.assign(next, { [field]: pick(variants[field] as readonly string[], value) })
+          changed.push(field + ' ' + value)
+        }
+        for (const field of ['hairColor', 'topColor'] as const satisfies readonly (typeof pigments)[number][]) {
+          const value = a[field]
+          if (value === undefined) continue
+          if (!/^#[0-9a-f]{6}$/i.test(value)) throw Error(field + ' 请用 #RRGGBB 颜色。')
+          next[field] = value
+          changed.push(field + ' ' + value)
+        }
+        if (!changed.length) throw Error('请指定要调整的外观。')
+        if (!validAppearance(next)) throw Error('员工外观无效，请重新选择。')
+        s.appearance = next
+        return change(draft, '外观 · ' + s.name + ' · ' + changed.join('、'), [], undefined, 'local')
       }),
   },
 }
@@ -109,8 +140,25 @@ const floors: BusinessModule = {
     tools: action('机房来访员工可用模型和工具', 'name', ({ c, draft, ports }, { name }) => ({
       observation: inspect(draft, visitor(c, name, 'server'), ports.models),
     })),
+    furniture: action('添加或移除大厅家具，位置自动选空位。operation 为 add 或 remove；kind 为 desk 工位、plant 绿植、lamp 落地灯、stool 圆凳、sofa 沙发、shelf 书架；add 可选 department 放进该部门区域、count 1 至 4 件；remove 移走一件没人使用的该类家具。',
+      'operation kind department? count?', ({ c, draft }, a) => {
+        const kind = key(furnitureNames, a.kind)
+        if (a.operation === 'add') {
+          const count = positive(a.count ?? '1', 4)
+          if (a.department && !c.depts.includes(a.department)) throw Error('没有这个部门。')
+          for (let i = 0; i < count; i++) c.items.push(newItem(c.items, kind, c.layout, a.department))
+          return change(draft, '添置' + furnitureNames[kind] + ' · ' + count + ' 件' + (a.department ? ' · ' + a.department : ''),
+            [], undefined, 'local')
+        }
+        if (a.operation !== 'remove') throw Error('operation 可选 add 或 remove。')
+        const spare = c.items.filter((i): i is Item => i.kind === kind && !c.staff.some(s => s.seat === i.id)).at(-1)
+        if (!spare) throw Error('没有可移走的' + furnitureNames[kind] + '，工位上有人时不能移走。')
+        c.items = c.items.filter(i => i.id !== spare.id)
+        return change(draft, '移走' + furnitureNames[kind] + ' · 1 件', [], undefined, 'local')
+      }),
   },
 }
+const furnitureNames = { desk: '工位', plant: '绿植', lamp: '落地灯', stool: '圆凳', sofa: '沙发', shelf: '书架' } as const satisfies Record<Item['kind'], string>
 
 const market: BusinessModule = {
   id: 24, name: '员工与技能', scope: '商店与模板录用', actions: {
@@ -168,6 +216,14 @@ const industry: BusinessModule = {
           throw Error('目标公司已变化或切换未确认。')
         return '已进入 ' + name
       })
+    }),
+    rename: action('修改当前公司名称，1 至 24 字。', 'name', ({ c, draft }, a) => {
+      const name = a.name.trim()
+      if (!name || name.length > 24 || /[\r\n\t]/.test(name)) throw Error('公司名称为 1 至 24 字。')
+      if (name === c.name) throw Error('公司已经叫这个名字。')
+      c.name = name
+      log(c, '公司更名为「' + name + '」')
+      return change(draft, '公司改名 · ' + name, [], undefined, 'local')
     }),
     create: action('按模板创建独立本机公司，保留当前会话公司，不派发示例', 'name template', ({ c, ports }, a) => {
       currentWorkspace(ports, c.id)

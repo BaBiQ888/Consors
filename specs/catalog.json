@@ -6550,9 +6550,9 @@
     "A221": {
       "file": "M118-M118.md",
       "id": "M118",
-      "state": "待开发",
-      "proof": "待第四批：会议室、档案、改名、家具外观等助手工具",
-      "gap": "尚未实现",
+      "state": "部分验证",
+      "proof": "[业务单测](../../tests/business-management.test.mjs)、[办公室工具](../../tests/business-organization.test.mjs)、[助手改名](../../tests/company-assistant.test.mjs)和[对话回放](../../tests/goals-management.test.mjs)验证会议室、员工档案、外观、家具、公司改名和实际账单",
+      "gap": "员工私聊、首发文章立项和固定分工派工尚未做成工具；未调用付费模型",
       "scenario": "助手补齐工具",
       "condition": "会议室、员工档案、公司改名、家具与外观、简报账单和员工私聊可由一句话办理，免费操作保留直达入口"
     },

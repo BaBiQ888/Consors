@@ -276,3 +276,30 @@ test('业务 M62 离线主框架复核状态，本机服务窗口逐次核准且
   assert.deepEqual(prompts.at(-1), ['ConsorsReview/1/enable', ''])
   assert.equal(calls.length, count)
 })
+
+test('M118 助手调整员工外观、添置和移走家具、修改公司名称', async () => {
+  const { perform, prepare, read } = fixture()
+  const [first] = read().staff
+  await assert.rejects(prepare(20, 'look', { name: first.name }), /要调整的外观/)
+  await assert.rejects(prepare(20, 'look', { name: first.name, hair: 'mohawk' }), /可选值/)
+  await assert.rejects(prepare(20, 'look', { name: first.name, topColor: 'red' }), /#RRGGBB/)
+  const look = await prepare(20, 'look', { name: first.name, hair: 'curly', glasses: 'round', topColor: '#336699' })
+  assert.equal(look.draft.changes[0].effect, 'local')
+  await perform(20, 'look', { name: first.name, hair: 'curly', glasses: 'round', topColor: '#336699' })
+  const appearance = read().staff[0].appearance
+  assert.deepEqual([appearance.hair, appearance.glasses, appearance.topColor], ['curly', 'round', '#336699'])
+  const plants = () => read().items.filter((i) => i.kind === 'plant').length
+  const before = plants()
+  await perform(21, 'furniture', { operation: 'add', kind: 'plant', count: '2' })
+  assert.equal(plants(), before + 2)
+  await perform(21, 'furniture', { operation: 'remove', kind: 'plant' })
+  assert.equal(plants(), before + 1)
+  const desks = read().items.filter((i) => i.kind === 'desk')
+  if (desks.every((d) => read().staff.some((s) => s.seat === d.id)))
+    await assert.rejects(prepare(21, 'furniture', { operation: 'remove', kind: 'desk' }), /没人使用|有人/)
+  await assert.rejects(prepare(21, 'furniture', { operation: 'add', kind: 'piano' }), /可选值/)
+  await assert.rejects(prepare(25, 'rename', { name: read().name }), /已经叫/)
+  await perform(25, 'rename', { name: '新名字工作室' })
+  assert.equal(read().name, '新名字工作室')
+  assert.match(read().events[0].text, /公司更名为「新名字工作室」/)
+})

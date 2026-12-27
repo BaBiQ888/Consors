@@ -29,19 +29,19 @@
 | --- | --- | --- | --- | --- |
 | 独立入口 调研交付 | 高级 | 按来源摘录、生成待审任务与文稿 | produce | — |
 | M12 自主经营 | 服务 | 晨报、员工日报、摘录计划和立即执行 | daily、export、run、digest | schedule_manage |
-| M13 团队协作 | 助手 | 主管人选、按部门流程提交团队单、停止和恢复 | roster、collaborate、control | team_plan、work_assign、organization_list、work_list |
+| M13 团队协作 | 助手 | 主管人选、按部门流程提交团队单、停止和恢复、项目会议室新建改名、拉人、绑定项目、发言和删除 | roster、collaborate、control、rooms、room | team_plan、work_assign、organization_list、work_list |
 | M14 技能市场 | 助手 | 技能及 MCP 连接、授权、回退、调用、归档与回执 | list、parameters、receipts、builtin、import、catalog、probe、connect、rollback、uninstall、grant、export、archive、run | capability_list、capability_install、capability_set |
 | M15 企业知识库 | 助手 | 本地来源、历史版本、读者、选段、问答与撤回 | list、sources、collect、add、revise、grant、retire、search、excerpts、answer | knowledge_list、knowledge_manage |
 | M16 智能会议 | 助手 | 议题意见、员工计费发言、决议派工、纪要和移除 | comment、speak、assign、minutes、remove | meeting_manage、work_assign |
-| M17 人才管理 | 助手 | 试岗、评分录用、成长、培训与晋升 | interview、onboard、career、train、promote | organization_list、department_create、employee_create、employee_update、employee_status、hiring_policy |
+| M17 人才管理 | 助手 | 试岗、评分录用、成长、培训与晋升、改名与常驻楼层 | interview、onboard、career、train、promote、profile | organization_list、department_create、employee_create、employee_update、employee_status、hiring_policy |
 | M18 专业办公 | 高级 | 编辑办公稿及表格、批注、修订、恢复、转交和打印 | preview、rotate、print、duplicate、assign、list、read、history、import、copy、save、replace、restore、comment、resolve、meeting、knowledge、export | office_deliver、office_catalog |
-| M19 经营分析 | 助手 | 按周期统计、按凭证关联收支、导出报告 | summary、link、export | finance_entry、budget_manage、business_report |
-| M20 员工生活 | 高级 | 生活日历、生日与喜好、同事互动 | calendar、preferences、interact | — |
-| M21 公司扩张 | 高级 | 楼层、装修、设施、来访及房间服务 | list、add、rename、decorate、fit、remove、visit、leave、train、search、tools | — |
+| M19 经营分析 | 助手 | 按周期统计、按凭证关联收支、导出报告、登记实际账单 | summary、link、export、bill | finance_entry、budget_manage、business_report |
+| M20 员工生活 | 高级 | 生活日历、生日与喜好、同事互动、外观 | calendar、preferences、interact、look | — |
+| M21 公司扩张 | 高级 | 楼层、装修、设施、来访及房间服务、家具添置与移走 | list、add、rename、decorate、fit、remove、visit、leave、train、search、tools、furniture | — |
 | M22 云端同步 | 高级 | 登录和设备、备份、合并、交接、巡检和撤回 | handoffs、share、unshare、handoff、evidence、approve、status、station、register、login、logout、devices、disconnect、list、history、export、push、pull、merge、inspect、queue、cancel | — |
 | M23 公司间协作 | 高级 | 需求、报价、合同、资料授权、验收及转交 | list、post、quote、sign、close、grant、revoke、extract、deliver、deliverExtract、review、transfer、download | — |
 | M24 员工与技能 | 高级 | 按目录录用员工、安装技能 | list、hire、install | — |
-| M25 行业模板 | 高级 | 查看模板、建公司和切换公司 | list、switch、create | — |
+| M25 行业模板 | 高级 | 查看模板、建公司、切换公司和公司改名 | list、switch、rename、create | — |
 | M26 工作复盘 | 高级 | 任务回放、复盘、转交与下载 | list、replay、detail、record、transfer、export | work_list、work_follow |
 | M27 部门流程 | 高级 | 部门流程版本、停用、绑定和自查 | list、inspect、save、disable、attach、check | work_list |
 | M30 模型验收 | 高级 | 查看脱敏调用和额度、导出、按样例计费验收 | inspect、export、test | — |

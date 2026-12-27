@@ -83,3 +83,51 @@ test('跨步重复写入、确认前版本变化和跨轮重复服务均拒绝�
   assert.equal(calls,1)
   assert.doesNotMatch(JSON.stringify(contexts), /凭据仅限本地/)
 })
+
+test('M118 助手管理项目会议室：新建、拉人、绑定项目、发言和改名在本公司内直接办理，删除需确认', async () => {
+  const { c, draft, run } = company()
+  const { startGoalProject } = await load('shared/domain/collaboration/project.ts')
+  const [a, b] = c.staff
+  assert.equal((await run(13, 'rooms')).observation.length, 3)
+  await run(13, 'room', { name: '策划室', operation: 'create', layout: 'circle', color: 'sea' })
+  await run(13, 'room', { name: '策划室', operation: 'join', names: a.name + '，' + b.name })
+  const room = () => c.m21.projectRooms.find((r) => r.id === id)
+  const id = c.m21.projectRooms.find((r) => r.name === '策划室').id
+  assert.deepEqual([room().layout, room().color, room().members], ['circle', 'sea', [a.id, b.id]])
+  const project = startGoalProject(c, { title: '开放日', owner: a.id, goal: '筹备开放日', material: '' })
+  await run(13, 'room', { name: '策划室', operation: 'bind', project: '开放日' })
+  assert.equal(room().project, project)
+  await run(13, 'room', { name: '策划室', operation: 'message', text: '周五前给出方案。' })
+  assert.deepEqual(room().posts.map((p) => [p.name, p.text]), [['我', '周五前给出方案。']])
+  await run(13, 'room', { name: '策划室', operation: 'leave', names: b.name })
+  await run(13, 'room', { name: '策划室', operation: 'rename', to: '开放日组' })
+  assert.deepEqual([room().name, room().members], ['开放日组', [a.id]])
+  await assert.rejects(run(13, 'room', { name: '不存在', operation: 'join', names: a.name }), /rooms 查询/)
+  await assert.rejects(run(13, 'room', { name: '开放日组', operation: 'dance' }), /operation/)
+  assert.ok(draft.changes.every((row) => row.effect === 'local'))
+  await run(13, 'room', { name: '开放日组', operation: 'remove' })
+  assert.equal(room(), undefined)
+  assert.equal(draft.changes.at(-1).effect, 'delete')
+})
+
+test('M118 助手改员工姓名和常驻楼层，登记实际账单仍由本人确认', async () => {
+  const { c, draft, run, calls } = company()
+  const [a, b] = c.staff
+  await assert.rejects(run(17, 'profile', { name: a.name }), /姓名或常驻楼层/)
+  await assert.rejects(run(17, 'profile', { name: a.name, to: b.name }), /同名/)
+  await assert.rejects(run(17, 'profile', { name: a.name, to: '名字超过了十个字的员工' }), /1 至 10 字/)
+  await run(17, 'profile', { name: a.name, to: '新名字' })
+  assert.equal(c.staff[0].name, '新名字')
+  assert.equal(draft.changes.at(-1).effect, 'local')
+  c.duty = { pending: [], ack: [], ledger: { limits: { '': { calls: 5, usd: null } }, prices: null,
+    totals: { used: 1, held: 0, amount: 0, unknown: 1 },
+    jobs: [{ id: 'job1', owner: a.id, name: '核对', engine: 'model', status: 'done', called: 1, created: 1, updated: 2 },
+      { id: 'job2', owner: a.id, name: '进行中', engine: 'model', status: 'running', called: 1, created: 1, updated: 2 }] } }
+  await assert.rejects(run(19, 'bill', { id: 'job2', usd: '0.1' }), /已结束/)
+  await assert.rejects(run(19, 'bill', { id: 'job1', usd: 'abc' }), /金额/)
+  const bill = await run(19, 'bill', { id: 'job1', usd: '0.012' })
+  assert.equal(bill.effect, 'authority')
+  assert.equal(calls.length, 0)
+  await bill.execute(signal)
+  assert.deepEqual(calls.at(-1), { action: 'bill', id: 'job1', usd: 12000 })
+})

@@ -18,6 +18,8 @@ test('M20 M21 生日、到访、实训、馆藏检索、机房和楼层', async 
   await ask(20, 'interact', '让小满在林夏今天最后一项日常活动中给她留个便条',
     { name, peer: '小满', scene: today.at(-1).scene, choice: 'note' })
   assert.equal(read().m20.memories[0].staff, id)
+  await ask(20, 'look', '把林夏的发型换成卷发，再戴上圆框眼镜。', { name, hair: 'curly', glasses: 'round' })
+  assert.deepEqual([read().staff[1].appearance.hair, read().staff[1].appearance.glasses], ['curly', 'round'])
 
   await ask(21, 'add', '公司再启用一层楼，取名研习部', { name: '研习部' })
   const level = '2'
@@ -46,6 +48,11 @@ test('M20 M21 生日、到访、实训、馆藏检索、机房和楼层', async 
   await ask(21, 'leave', '把林夏的机房来访登记为已结束', { name })
   await ask(21, 'remove', '二楼没有访客了，请关闭这一层', { level })
   assert.equal(read().m21.floors.length, 0)
+  const plants = read().items.filter((i) => i.kind === 'plant').length
+  await ask(21, 'furniture', '在大厅添置两盆绿植。', { operation: 'add', kind: 'plant', count: '2' })
+  assert.equal(read().items.filter((i) => i.kind === 'plant').length, plants + 2)
+  await ask(25, 'rename', '把公司名称改成晨光工作室。', { name: '晨光工作室' })
+  assert.equal(read().name, '晨光工作室')
 })
 
 test('M24 M25 商店模板、独立存档与公司切换', async t => {

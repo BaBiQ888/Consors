@@ -2,6 +2,14 @@
 // Each request maps to a module, an operation and parameter names in the order
 // of the shuffled synthetic material. No actual parameter values are stored.
 export const decisions = new Map([
+  ["列出会议室层有哪些项目会议室、谁在里面、各绑定了什么项目。", [13, "rooms", []]],
+  ["新建一间叫策划室的会议室，桌椅摆成围坐。", [13, "room", ["name", "layout", "operation"]]],
+  ["把林夏和阿言拉进策划室。", [13, "room", ["name", "names", "operation"]]],
+  ["把初晴改名为初雪。", [17, "profile", ["to", "name"]]],
+  ["给刚结束的那次核对登记实际账单，服务商收了零点零一二美元。", [19, "bill", ["usd", "id"]]],
+  ["把林夏的发型换成卷发，再戴上圆框眼镜。", [20, "look", ["glasses", "hair", "name"]]],
+  ["在大厅添置两盆绿植。", [21, "furniture", ["kind", "count", "operation"]]],
+  ["把公司名称改成晨光工作室。", [25, "rename", ["name"]]],
   ["把面试候选人初晴录用为内容部策划，面试评分给四分。", [17, "onboard", ["role", "name", "rating", "candidate", "department"]]],
   ["下载执行节点已交付的开放日摘录稿", [60, "download", ["job", "tenant"]]],
   ["列出本公司实际安装的技能及各自的授权员工。", [14, "list", []]],
