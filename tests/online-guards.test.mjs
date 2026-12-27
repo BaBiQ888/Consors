@@ -238,6 +238,17 @@ test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度
   assert.ok(md.includes(total+' 项收到完整页面结果，'+(catalog.length-total)+' 项仍需完整验证'))
 })
 
+test('M110 技能和工作区按当前员工、文件版本和实测内容验收', () => {
+  const {approve,observe,receipt}=dialogueEvidence()
+  assert.equal(approve('14/grant',['授权 · 文档脱敏 · 林夏'],null,'授权脱敏'),true)
+  assert.equal(approve('14/grant',['授权 · 文档脱敏 · 阿禾'],null,'授权脱敏'),false)
+  assert.equal(observe('14/list',{items:[{name:'文档脱敏',owners:['林夏','阿言']}]}),false)
+  assert.equal(approve('50/erase',['默认工作区']),false)
+  assert.equal(approve('50/restore',['恢复至 V2']),false)
+  assert.equal(receipt('14/probe','','已请求清单',{}),false)
+  assert.equal(observe('44/environment',{ready:true,packages:[]}),false)
+})
+
 test('M110 会议与收支素材可载入，未预填发言、决议和交易', async () => {
   const {restore} = await load('shared/domain/office/model.ts')
   const goals = selectRequests('management:16,19').map(r=>r.goal)

@@ -194,7 +194,7 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
             <p className="ca-goal">{goal}</p>
             {details.length > 0 && <details className="ca-record">
               <summary>办理明细 · {details.length}</summary>
-              {details.map((r, i) => <p key={i}>{r}</p>)}
+              {details.map((r, i) => <p key={i} data-receipt={result.records.includes(r) || undefined}>{r}</p>)}
             </details>}
             {!!result.root && <button className="link" onClick={() => showWork(result.root!)}>
               已接单 · 查看工作进度

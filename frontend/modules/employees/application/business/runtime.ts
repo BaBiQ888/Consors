@@ -44,7 +44,7 @@ function engine(value: string): 'javascript' | 'python' {
 // reference it by employee, but never receives the text as model history.
 type Program = { company: string; owner: string; code: string }
 const programs = new WeakMap<object, Program>()
-const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地虚拟文件，syntax 语言与步数，draft 请员工起草程序（name、goal），run 运行草稿（name、draft=yes，附件用 attachment，保存输出用 title）', actions: {
+const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地虚拟文件的受限语言，不执行 Python 或 JavaScript，隔离容器另见代码运行。syntax 语言与步数，draft 请员工起草程序（name、goal），run 运行草稿（name、draft=yes，附件用 attachment，保存输出用 title）', actions: {
   syntax: action('查看本地受限语言、文件和步数限制。', '', () => ({ observation: { language, limits, summaryCode } })),
   draft: action('按员工姓名 name 和明确的任务描述 goal 起草本地虚拟文件程序。调用该员工模型，不执行。本人核对源码后可在本对话引用。', 'name goal', ({ c, ports }, a) => {
     const person = byName(c, a.name)
@@ -85,7 +85,9 @@ const virtual: BusinessModule = { id: 39, name: '代码沙箱', scope: '本地�
       } }
   }),
 } }
-const container: BusinessModule = { id: 44, name: '代码运行', actions: {
+const container: BusinessModule = { id: 44, name: '代码运行',
+  scope: '本机禁网隔离容器，执行 Python 或 JavaScript。environment 查就绪状态和离线包，run 必填 language（python 或 javascript）和 code 源码。输出可打印到标准输出，按要求提供 title 另存办公文档。无需员工起草。持久工作区保存的程序由工作区执行',
+  actions: {
   environment: action('检查已配置隔离容器和离线包，language 为 python 或 javascript。', 'language', async ({ signal }, a) => {
     const env = await request<Environment>({ action: 'status', language: engine(a.language) }, AbortSignal.any([signal, AbortSignal.timeout(10000)]))
     if (typeof env.ready !== 'boolean' || !Array.isArray(env.packages)) throw Error('无法核对隔离环境。')

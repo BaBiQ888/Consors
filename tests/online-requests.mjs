@@ -41,8 +41,8 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['23','41','56','59','60','63','64'].includes(row.module) ||
-    (row.module==='prerequisite' && ['22/register','63/create'].includes(row.action))
+  const supported=['14','23','41','44','50','56','59','60','63','64'].includes(row.module) ||
+    (row.module==='prerequisite' && ['22/register','63/create','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
   if (row.reason==='not-executed') return row.pending?.length===0
@@ -75,6 +75,10 @@ export function selectRequests(scope, until, from, omit) {
 // Supply the documents explicitly referenced by users, never tool arguments.
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
+  if (goal.includes('从这份技能说明文件导入') || goal.includes('用修订的技能说明替换')) {
+    const body='---\nname: 校稿\ndescription: 编辑校对\n---\n'+(goal.includes('替换')?'复核':'整理')+' {{input}}'
+    return {goal,file:new File([body],'SKILL.md',{type:'text/markdown'})}
+  }
   if (goal.includes('退回日期核查合同') || goal.includes('我方验收通过日期核查合同'))
     return {goal:goal+' 我是本机公司间协作合同的委托方，请处理文社交来的这一稿。'}
   if (goal.includes('给日期核查合同交自撰第二稿'))
@@ -163,6 +167,10 @@ export function userInput(goal, downloads = []) {
     return {goal:goal+' 请使用本次附上的 input.txt，结果另存为公司文档《摘要》。', file:new File(['核对税费。\n\n申请复核。'], 'input.txt', {type:'text/plain'})}
   if (goal.includes('示例代理的默认模型'))
     return {goal:goal+' 演示模型是连接名称，接口为 OpenAI Chat，示例服务地址为 https://demo.invalid/v1，默认模型名为 demo。仅登记连接，不要发起调用。'}
+  if (goal.includes('把默认工作区中的订单表交给小满'))
+    return {goal:goal+' 使用持久工作区的原文件，请她给出费用总额。'}
+  if (goal.includes('输出完成标记文件的 Python 运行配置'))
+    return {goal:goal+' 读取订单表后，将 done 写入 report.txt，不要运行。'}
   if (goal.includes('上传的订单表'))
     return {goal, file: new File(['订单,金额\n甲,12\n乙,8\n'], '订单.csv', {type:'text/csv'})}
   if (goal.includes('附上的报价文本'))
@@ -271,6 +279,13 @@ export function verifyObservation(operation, value) {
     case '55/market': return value?.some?.(p=>p.id && p.name==='售后条款筛选' && p.grants?.includes('selection.read')) ?? false
     case '55/installed': return Number.isInteger(value?.isolated) && !!value.items?.some(p=>
       p.name==='售后条款筛选' && p.status==='enabled' && !!p.version)
+    case '14/catalog': return !!value?.items?.some(i=>i.kind==='mcp' && i.name==='核对行动项') &&
+      value.items.some(i=>i.adapter==='archive' && i.name==='归档交付稿')
+    case '14/parameters': return value?.input==='json' && !!value.fields?.some(f=>f.required && f.name==='text' && f.type==='string')
+    case '14/list': return !!value?.items?.some(s=>s.name==='文档脱敏' && s.owners?.join()==='林夏')
+    case '14/receipts': return value?.items?.[0]?.employee==='林夏' && value.items[0].ok && value.items[0].size==='〔邮箱〕'.length
+    case '44/environment':
+    case '50/environment': return typeof value?.ready==='boolean' && !!value.packages?.some(p=>p.name==='consors_stats' && p.version==='1.0.0')
     case '50/list': return value?.id==='main' && value.head===0 && value.history?.[0]?.version===0 &&
       value.files?.length===0 && value.spaces?.some(s=>s.name==='春季备份' && s.id!=='main')===true
     case '52/review': return !!value?.repaired && value.pass===true && /29\s*席/.test(value.text)
@@ -397,6 +412,22 @@ export function dialogueEvidence() {
       return verifyObservation(op,value)
     },
     approve(op, lines, company, goal) {
+      if (op==='14/probe') return lines.includes('请求 MCP 工具清单') && lines.includes('核对行动项') &&
+        lines.some(s=>/^http:\/\/127\.0\.0\.1:\d+$/.test(s))
+      if (op==='14/builtin') return lines.includes('安装技能 · 文档脱敏')
+      if (op==='14/connect') return lines.includes('安装技能 · '+(goal.includes('归档')?'归档交付稿':'review_checklist'))
+      if (op==='14/grant') return lines.includes('授权 · '+(goal.includes('归档')?'归档交付稿':'文档脱敏')+' · 林夏')
+      if (op==='14/import') return lines.some(l=>l.includes('技能') && l.includes('校稿')) &&
+        lines.some(l=>l.includes(goal.includes('替换')?'复核 {{input}}':'整理 {{input}}'))
+      if (op==='14/rollback') return lines.includes('回退技能并清空授权 · 校稿')
+      if (op==='14/uninstall') return lines.includes('卸载技能 · 校稿')
+      if (op==='50/assign') return lines.some(s=>s.startsWith('工作区文件 · main V1')) &&
+        lines.some(s=>s.startsWith('派给 小满'))
+      if (op==='50/summarize') return lines.includes('main V1') && lines.some(l=>l.includes('金额合计 20。'))
+      if (op==='50/download') return lines.some(l=>l.startsWith('下载 report.md V')) && lines.some(l=>l.includes('金额合计 20。'))
+      if (op==='50/restore') return lines.includes('恢复至 V1')
+      if (op==='50/remove') return lines.some(l=>l.startsWith('移除文件 · ') && l.endsWith('.csv'))
+      if (op==='50/erase') return lines.includes('默认工作区') && lines.includes('清除工作区及全部历史，无法撤销。')
       if (op==='50/create') return lines.includes('建立工作区 · 春季备份')
       if (op==='50/save') return lines.includes('main V0') && lines.some(s=>s.startsWith('新增文件 · ')) &&
         lines.some(s=>s.trim()==='订单,金额\n甲,12\n乙,8')
@@ -479,6 +510,25 @@ export function dialogueEvidence() {
       return true
     },
     receipt(op, goal, record, company) {
+      if (op.startsWith('14/')) {
+        const installed=company.m14?.installed ?? []
+        const find=name=>installed.find(s=>s.item.name===name)
+        const skill=find('校稿')
+        switch(op) {
+          case '14/probe': return record.includes('允许的工具 · review_checklist')
+          case '14/connect': return goal.includes('归档') ? find('归档交付稿')?.item.type==='app' :
+            find('review_checklist')?.item.type==='mcp'
+          case '14/builtin': return find('文档脱敏')?.item.id==='mask'
+          case '14/grant': return find(goal.includes('归档')?'归档交付稿':'文档脱敏')?.owners?.join()===company.staff.find(p=>p.name==='林夏').id
+          case '14/run': return record.includes('文档脱敏 · 林夏') && record.endsWith('〔邮箱〕') && !record.includes('hello@example.org') &&
+            company.m14?.receipts?.[0]?.ok===true
+          case '14/export': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='脱敏结果' && v.content.text==='〔邮箱〕'))
+          case '14/import': return goal.includes('替换') ? skill?.item.body==='复核 {{input}}' && skill.previous?.body==='整理 {{input}}' :
+            skill?.item.body==='整理 {{input}}' && !skill.previous
+          case '14/rollback': return skill?.item.body==='整理 {{input}}' && skill.owners.length===0
+          case '14/uninstall': return !skill && record==='卸载技能 · 校稿'
+        }
+      }
       if (op==='59/create') return record.startsWith('已创建组织 · ')
       if (op==='59/select') return record.startsWith('已选择组织 · 青田')
       if (op.startsWith('59/') && !['59/roles','59/inspect','59/list','59/audit'].includes(op))
@@ -487,6 +537,8 @@ export function dialogueEvidence() {
       if (op==='60/submit') return record.startsWith('节点队列已接单 · ')
       if (op==='60/local') return record.endsWith(' · done')
       if (op==='60/cancel') return record.endsWith(' · cancelled')
+      if (op==='44/run') return record.includes('运行成功 · ') && record.includes('已另存办公文档') &&
+        !!company.m18?.files.some(f=>f.versions.some(v=>v.content.text?.trim()==='stdout.txt\n9' && record.includes(v.title)))
       if (op==='56/template') return record==='保存工作流模板 · 提取合计'
       if (op==='56/run') return record.includes('合计 20 元') && !record.includes('内部参考')
       if (op==='64/run') {

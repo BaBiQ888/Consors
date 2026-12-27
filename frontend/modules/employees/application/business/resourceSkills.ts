@@ -156,7 +156,9 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
 }
 
 export const skills: BusinessModule = {
-  id: 14, name: '技能市场', actions: {
+  id: 14, name: '技能市场',
+  scope: '技能市场的安装、单项授权、执行和结果。内置工具用 builtin，id 见工具说明。SKILL.md 通过 import 安装。本次附件仅填 file=attachment。替换另填 previous 为旧技能编号，不传 id 和名称，rollback 和 uninstall 使用当前安装编号。catalog 查询可用连接器，probe 探测，connect 安装。list 查询实际安装的技能编号及员工授权，不要把连接器编号当成技能编号。grant 用 id、owner 姓名、mode（allow 或 revoke），不改变持续使用设置。run 用员工姓名和已授权技能处理用户原文，receipts 查看执行摘要，export 提供 title 可转入办公文档，archive 使用已授权归档工具',
+  actions: {
     list: action('核对本公司实际安装的技能编号与授权。','offset?', ({ c }, a) =>
       page((c.m14?.installed ?? []).map(({ item, issuer, owners, previous }) => ({
         id: idOf(c, item), name: item.name, kind: item.type, previous: !!previous,
@@ -186,12 +188,12 @@ export const skills: BusinessModule = {
     }),
     receipts: action('查看执行记录，不读输入、正文或连接地址。','offset?', ({ c }, a) =>
       page((c.m14?.receipts ?? []).map(({ skill, employee, at, ok, size }) => ({ skill, employee, at, ok, size })), a.offset)),
-    builtin: action('安装内置工具 id 为 actions、mask、table、html。','id', (ctx, a) => {
+    builtin: action('安装内置工具，用 id 选择。' + localCatalog.map(item=>item.name+'='+item.id).join('、'),'id', (ctx, a) => {
       const item = localCatalog.find(item => item.id === a.id)
       if (!item) throw Error('无此内置工具。')
       return installItem(ctx, item)
     }),
-    import: action('从 SKILL.md 安装指令技能。previous 为要替换的旧技能编号。' + sourceHint,
+    import: action('从 SKILL.md 安装或更新指令技能。更新必填 previous（从 list 读取的旧技能编号）。材料用 file=attachment 读取本轮附件，或 file 指定本公司文档编号，或 body 提供说明全文。无需 id、名称或其他字段。',
       'body? file? previous?', async (ctx, a) => installItem(ctx, parseSkill(await material(ctx, a, 16000)), a.previous)),
     catalog: action('查询配置的连接器与近期授权发现的 MCP 工具。','offset?', async (ctx, a) =>
       page((await connectors(ctx)).map(row => ({ id: row.id, name: row.label, kind: row.type, adapter: row.adapter,

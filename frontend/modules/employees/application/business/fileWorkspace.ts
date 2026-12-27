@@ -71,7 +71,9 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
       return result.page.action + ' · ' + result.id + ' V' + result.head
     }, operation.action === 'erase' || operation.action === 'remove' ? 'delete' : 'local')
   }
-  return { id: 50, name: '持久工作区', actions: {
+  return { id: 50, name: '持久工作区',
+    scope: '跨任务保存的独立文件和历史版本。先用 list 查默认或指定工作区的 id、head 当前版本、files 文件名和 history。读写都用 id、version 当前版本。把已有文件交给员工用 assign，另需 name 文件名、owner 员工姓名、goal 工作目标，原文由服务按授权读取。summarize 直接汇总 CSV 并写回报告，不需要派工。program 保存程序配置，run 执行已保存的程序。当前文件的移除用 remove，清空全部历史用 erase',
+    actions: {
     list: action('查询公司工作区及历史文件元数据。默认 main，at 可指定历史版。写入时 version 须为当前 head。', 'id? at?', async (ctx, a) =>
       ({ observation: describe(await open(ctx, a)) })),
     read: action('按本人要求在对话显示所选版本的单份文件正文或运行配置，省略 name 则读程序，不发给模型。', 'id version name? at?', async (ctx, a) => {
@@ -153,7 +155,7 @@ export function workspaceTools(send = request, sandbox = runtime): BusinessModul
       const { ready, packages } = await sandbox<Environment>({ action: 'status', language: language(a.language) }, signal)
       return { observation: { ready, packages } }
     }),
-    program: action('保存运行配置，不执行。language 为 python/javascript，inputs 为逗号分隔文件名，packages 为 JSON 数组 [{name,version}]。',
+    program: action('保存运行配置，不执行。language 为 python/javascript，code 为源码。inputs 用逗号分隔已保存的文件名，不带路径。源码读 input/ 下的输入文件，写 output/ 下的产物。packages 为 JSON 数组 [{name,version}]。',
       'id version language code inputs? packages?', async (ctx, a) => {
         const view = await open(ctx, a)
         const value = script(a)

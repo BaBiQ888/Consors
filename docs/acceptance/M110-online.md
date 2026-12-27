@@ -2,15 +2,35 @@
 
 [返回业务清单](../architecture/business-tools.md) · [公司助手说明](../guides/company-assistant.md) · [早期受控验收](M110-dialogs.md)
 
-当前按模块和动作名去重，327 项中有 **200 项收到完整页面结果，127 项仍需完整验证**。同项重试、到访不同房间、重复办理前置业务都只计一项。各轮线上测试仅向模型提供中文需求、合成材料、授权状态、工具契约和新产生的观察。预期动作只用于验收及限制确认，未回放模型决定或传入预填业务参数。
+当前按模块和动作名去重，327 项中有 **229 项收到完整页面结果，98 项仍需完整验证**。同项重试、到访不同房间、重复办理前置业务都只计一项。各轮线上测试仅向模型提供中文需求、合成材料、授权状态、工具契约和新产生的观察。预期动作只用于验收及限制确认，未回放模型决定或传入预填业务参数。
 
 | 最远进展 | 项数 | 判断依据 |
 | --- | ---: | --- |
-| 页面收到结果 | 200 | 编译页面、实际网关和独立数据库收到目标工具观察、最终回复。变更另需执行记录或接单提示 |
+| 页面收到结果 | 229 | 编译页面、实际网关和独立数据库收到目标工具观察、最终回复。变更另需执行记录或接单提示 |
 | 仅组件联调 | 0 | 真实模型及组件规划通过，部分服务端口受控，仍需在编译页面验证 |
-| 待复验 | 2 | 未通过目标操作、回执或业务状态校验，或服务中断 |
+| 待复验 | 0 | 未通过目标操作、回执或业务状态校验，或服务中断 |
 | 额度阻断 | 0 | 模型未给出决定就明确拒绝额度 |
-| 待测 | 125 | 尚无线上调用记录 |
+| 待测 | 98 | 尚无线上调用记录 |
+
+## 2026 年 12 月 27 日 16:05 起的免费层续测
+
+本轮新增通过 29 项。现行目录累计 229/327，按原始清单累计 231/329。两种统计均剩 98 项。共 37 次目标对话，其中 30 次通过。另有 20 次准备对话，16 次通过，均不计为新增操作。
+
+本轮开始时在同一项目核对了免费层级。以下为实际收到的响应次数，超时不计入返回次数。
+
+| 模型 | HTTP 200 | HTTP 429 | HTTP 503 |
+| --- | ---: | ---: | ---: |
+| `gemini-3.5-flash-lite` | 215 | 0 | 5 |
+
+12 月 27 日起保留两种统计。M48 的 `48/candidates` 和 `48/run` 在[原始清单](https://github.com/BaBiQ888/Consors/blob/aea1b96a9baebb5c3f79701be3fd4ba0003bf855/docs/acceptance/M110-online.md#逐项进度)均有 1/2 次页面通过记录，之后在 [e0e6a41](https://github.com/BaBiQ888/Consors/commit/e0e6a41) 退役。它们不占用现行目录的名额，也不重复请求。
+
+第一组新增 29 项。复验时，办理明细已同时包含执行结果和原计划，旧脚本漏读了排期创建的真实回执。改为只取执行记录并核对实际状态。交付排期保存后，四项任务全部生成带行号的待审稿，本批使用本机摘录。工作区清单与持久化版本相符，原先两项均已通过。
+
+持久工作区从新建、附件入库到交付与清空均已验证。曾将工作区派单误选为普通派工，改进目录说明后重新取得交付，员工原始材料含 12 和 8 两行，交稿含总额 20。独立汇总与下载结果一致。恢复第一版后核对原文，移除文件后仍能打开历史版，清空后只剩新的空白版本。
+
+技能市场 14 项均收到结果。仅启动本项目的临时本机连接器，核对探测得到的工具和必填项。批量能力授权误选未计入单项授权。单独核验林夏的权限、执行记录、脱敏办公稿和交付目录中的文件，归档正文与摘要一致。先前替换技能时混用了版本字段，补充说明后重新导入两版并核对退回原文、清空授权和卸载。
+
+本机初缺默认 Python 镜像，按项目要求从官方仓库匿名拉取 `python:3.13-slim`，未启动计费或关联业务数据。容器环境查询取得就绪状态和离线包版本。明确隔离运行与受限语言的区别后，模型自行编写 Python 程序，本机禁网执行得到 9，保存的公司文档含同一输出。另一份工作区程序实际生成 `report.txt`，数据库保存的内容为 `done`。
 
 ## 2026 年 12 月 26 日 16:05 起的免费层续测
 
@@ -111,7 +131,7 @@
 
 ## 续测顺序与未完成项
 
-先在 `projects:64` 从 `64/run` 复验四份交付，再在 `files:50` 从 `50/list` 复验工作区清单。两项通过后接着处理 `50/save`、`50/read`，再逐项续测。合同组仍需从真实的委托、报价和签约开始，重新办理两稿、退回及最终验收，才能验证 `23/transfer` 与 `23/download`。
+下一组从 `65/inspect` 开始。以本次真实对话的四稿为基础，逐份检查审批、打包和校验。后续从未测操作继续。
 
 按下表的待复验、额度阻断和待测项续办。有依赖的操作从本组前置需求重新描述，不能载入上次结果。测试采用编译页面和模拟浏览器。未配置的外部接入、宿主能力和跨端授权不能由测试替代。计数以完整落盘的需求为准。
 
@@ -175,9 +195,13 @@ npm run test:module -- tests/company-online.test.mjs
 
 在 `projects:64` 单测执行时，起点为 `64/run`。先用自然语言新建四人交付排期，确认本机摘录，再核对四稿和引用。查询时只读排期，检查能否执行、人员状态与四项任务。工作区选 `files:50`，以 `50/read` 为终点。若单测查询或读取，先经对话新建独立工作区或保存附件，再独立打开临时数据库核对。整段对话的等待上限为 10 分钟，单次生成超时和中断保护照常生效。
 
+单独使用 `resources:14` 时不加载外部连接器。选至 `14/parameters` 可验证发现和安装，`14/list` 至 `14/archive` 可验证授权、执行和交付，`14/import` 起验证版本。仅访问本轮启动的回环适配器。使用本机默认 Docker 与项目指定的镜像，`execution:44` 验证即时执行和文档，`files:50` 可单测 `50/run`，先经对话保存输入与程序。工作区 `50/restore` 起可核对独立版本恢复、移除和清空。
+
 可选的 `CONSORS_LIVE_FOLLOWUP=1` 仅用于验收。出现明确未提交的错误时，进程最多等待 90 秒，输出一次性的随机文本文件名。可在私有报告目录原子放入一个仅本人可读写的同名普通文件，内容为同一需求的另一种中文描述，最多 600 字，不能放入凭据、调用指令、业务参数或结果。只能补述一次，超时就结束该项。未给出回执的已确认变更、传输失败和已有交付不进入补述。原尝试和补述分别保留，按操作去重。
 
 ## 本机验证范围
+
+12 月 27 日第一组构建、静态检查通过。按 `npm run test:module -- tests/文件名.test.mjs '筛选条件'` 分别运行 `business-files` 的 `^业务 M50 `、`business-resources` 的 `^M14 `、`business-execution` 的 `^M39、44`、`business-catalog` 的 `^M110 ` 与 `online-guards` 的 `^M110 `、`^M101 `，共 17 项通过。只核验模块边界，未计入线上通过。回退时一并还原工具说明、回执标记、编译页面和验收入口，无存档迁移。
 
 12 月 26 日下午第三组通过构建与静态检查。单文件串行检查 `business-organization` 的 M23 与 M24、`business-projects` 的 M56 与 M63、`business-files` 的 M50 预览、`m64` 的本机摘录、`online-guards` 的 M101 与 M110、`business-catalog` 的 M110，共 18 项通过。用同一份读书会原文独立验证三项带行号的摘录和一项汇总，未调用员工模型，未算入线上结果。回退可同时还原工具说明、试算类型、摘录规则、页面构建和验收脚本，无需迁移存档。
 
@@ -211,20 +235,20 @@ npm run test:module -- tests/company-online.test.mjs
 | 6 | M13 团队协作 | `13/roster` | [谁能主持团队协作，林夏可以找哪些协作人？](../../tests/goals-management.test.mjs#L50) | 1/1 | 1/2 | 页面收到结果 |
 | 7 | M13 团队协作 | `13/collaborate` | [请林夏主持团队协作，和阿言、阿禾用本地摘录整理这份材料的行动和风险。](../../tests/goals-management.test.mjs#L52) | 1/1 | 5/7 | 页面收到结果 |
 | 8 | M13 团队协作 | `13/control` | [停止刚才林夏主持的团队协作单。](../../tests/goals-management.test.mjs#L57) | 1/1 | 1/6 | 页面收到结果 |
-| 9 | M14 技能市场 | `14/list` | [列出本公司实际安装的技能及各自的授权员工。](../../tests/goals-resources.test.mjs#L238) | — | — | 待测 |
-| 10 | M14 技能市场 | `14/parameters` | [这个新装的清单核查工具需要哪些参数，哪些是必填的？](../../tests/goals-resources.test.mjs#L232) | — | — | 待测 |
-| 11 | M14 技能市场 | `14/receipts` | [查技能市场最近一次工具执行记录的员工和结果长度。](../../tests/goals-resources.test.mjs#L243) | — | — | 待测 |
-| 12 | M14 技能市场 | `14/builtin` | [安装技能市场里的内置文档脱敏工具。](../../tests/goals-resources.test.mjs#L235) | — | — | 待测 |
-| 13 | M14 技能市场 | `14/import` | [从这份技能说明文件导入校稿指令技能。](../../tests/goals-resources.test.mjs#L254)<br>[用修订的技能说明替换已安装的校稿指令。](../../tests/goals-resources.test.mjs#L255) | — | — | 待测 |
-| 14 | M14 技能市场 | `14/catalog` | [技能市场配置了哪些工具连接器？](../../tests/goals-resources.test.mjs#L224)<br>[列出技能市场最近发现的 MCP 工具名称。](../../tests/goals-resources.test.mjs#L229) | — | — | 待测 |
-| 15 | M14 技能市场 | `14/probe` | [请在技能市场探测本机清单检查的 MCP 连接器，拿到工具清单。](../../tests/goals-resources.test.mjs#L227) | — | — | 待测 |
-| 16 | M14 技能市场 | `14/connect` | [安装刚探测到的清单检查连接器下的第一项工具。](../../tests/goals-resources.test.mjs#L231)<br>[从已配置连接器安装本机归档应用。](../../tests/goals-resources.test.mjs#L234) | — | — | 待测 |
-| 17 | M14 技能市场 | `14/rollback` | [将校稿技能回退到更新前的版本并撤销原授权。](../../tests/goals-resources.test.mjs#L257) | — | — | 待测 |
-| 18 | M14 技能市场 | `14/uninstall` | [卸载技能市场里的校稿指令。](../../tests/goals-resources.test.mjs#L259) | — | — | 待测 |
-| 19 | M14 技能市场 | `14/grant` | [允许林夏使用本机归档工具。](../../tests/goals-resources.test.mjs#L236)<br>[把刚安装的脱敏技能单独授权给林夏。](../../tests/goals-resources.test.mjs#L237) | — | — | 待测 |
-| 20 | M14 技能市场 | `14/export` | [把林夏最近一次脱敏技能输出另存为办公文档《脱敏结果》。](../../tests/goals-resources.test.mjs#L246) | — | — | 待测 |
-| 21 | M14 技能市场 | `14/archive` | [通过林夏的归档工具将脱敏技能输出写入本机交付目录，标题为《核对稿》。](../../tests/goals-resources.test.mjs#L248) | — | — | 待测 |
-| 22 | M14 技能市场 | `14/run` | [让林夏用已授权的内置脱敏技能处理邮箱 hello@example.org。](../../tests/goals-resources.test.mjs#L240) | — | — | 待测 |
+| 9 | M14 技能市场 | `14/list` | [列出本公司实际安装的技能及各自的授权员工。](../../tests/goals-resources.test.mjs#L238) | — | 1/1 | 页面收到结果 |
+| 10 | M14 技能市场 | `14/parameters` | [这个新装的清单核查工具需要哪些参数，哪些是必填的？](../../tests/goals-resources.test.mjs#L232) | — | 1/1 | 页面收到结果 |
+| 11 | M14 技能市场 | `14/receipts` | [查技能市场最近一次工具执行记录的员工和结果长度。](../../tests/goals-resources.test.mjs#L243) | — | 1/1 | 页面收到结果 |
+| 12 | M14 技能市场 | `14/builtin` | [安装技能市场里的内置文档脱敏工具。](../../tests/goals-resources.test.mjs#L235) | — | 1/1 | 页面收到结果 |
+| 13 | M14 技能市场 | `14/import` | [从这份技能说明文件导入校稿指令技能。](../../tests/goals-resources.test.mjs#L254)<br>[用修订的技能说明替换已安装的校稿指令。](../../tests/goals-resources.test.mjs#L255) | — | 1/3 | 页面收到结果 |
+| 14 | M14 技能市场 | `14/catalog` | [技能市场配置了哪些工具连接器？](../../tests/goals-resources.test.mjs#L224)<br>[列出技能市场最近发现的 MCP 工具名称。](../../tests/goals-resources.test.mjs#L229) | — | 2/2 | 页面收到结果 |
+| 15 | M14 技能市场 | `14/probe` | [请在技能市场探测本机清单检查的 MCP 连接器，拿到工具清单。](../../tests/goals-resources.test.mjs#L227) | — | 1/1 | 页面收到结果 |
+| 16 | M14 技能市场 | `14/connect` | [安装刚探测到的清单检查连接器下的第一项工具。](../../tests/goals-resources.test.mjs#L231)<br>[从已配置连接器安装本机归档应用。](../../tests/goals-resources.test.mjs#L234) | — | 1/1 | 页面收到结果 |
+| 17 | M14 技能市场 | `14/rollback` | [将校稿技能回退到更新前的版本并撤销原授权。](../../tests/goals-resources.test.mjs#L257) | — | 1/1 | 页面收到结果 |
+| 18 | M14 技能市场 | `14/uninstall` | [卸载技能市场里的校稿指令。](../../tests/goals-resources.test.mjs#L259) | — | 1/1 | 页面收到结果 |
+| 19 | M14 技能市场 | `14/grant` | [允许林夏使用本机归档工具。](../../tests/goals-resources.test.mjs#L236)<br>[把刚安装的脱敏技能单独授权给林夏。](../../tests/goals-resources.test.mjs#L237) | — | 1/2 | 页面收到结果 |
+| 20 | M14 技能市场 | `14/export` | [把林夏最近一次脱敏技能输出另存为办公文档《脱敏结果》。](../../tests/goals-resources.test.mjs#L246) | — | 1/1 | 页面收到结果 |
+| 21 | M14 技能市场 | `14/archive` | [通过林夏的归档工具将脱敏技能输出写入本机交付目录，标题为《核对稿》。](../../tests/goals-resources.test.mjs#L248) | — | 1/1 | 页面收到结果 |
+| 22 | M14 技能市场 | `14/run` | [让林夏用已授权的内置脱敏技能处理邮箱 hello@example.org。](../../tests/goals-resources.test.mjs#L240) | — | 1/1 | 页面收到结果 |
 | 23 | M15 企业知识库 | `15/list` | [查本机企业知识库里的《新款说明》和谁有权限阅读。](../../tests/goals-resources.test.mjs#L104) | — | 1/2 | 页面收到结果 |
 | 24 | M15 企业知识库 | `15/sources` | [检查哪些现有任务稿件可收录到本地知识库。](../../tests/goals-resources.test.mjs#L78) | — | — | 待测 |
 | 25 | M15 企业知识库 | `15/collect` | [把第一份任务稿以《决策依据》为名收录为全公司可读的知识库快照。](../../tests/goals-resources.test.mjs#L80) | — | — | 待测 |
@@ -396,8 +420,8 @@ npm run test:module -- tests/company-online.test.mjs
 | 191 | M43 自主规划 | `43/candidates` | [查询本机原文规划的步骤、候选人和复盘规则。](../../tests/goals-execution.test.mjs#L130) | — | 1/1 | 页面收到结果 |
 | 192 | M43 自主规划 | `43/run` | [请把材料按本地原文规划执行一步。](../../tests/goals-execution.test.mjs#L132)<br>[把刚才的本地原文计划继续执行到完成。](../../tests/goals-execution.test.mjs#L135) | — | 8/27 | 页面收到结果 |
 | 193 | M43 自主规划 | `43/status` | [查看本次对话里刚才原文规划的进度和补料需求。](../../tests/goals-execution.test.mjs#L133) | — | 4/11 | 页面收到结果 |
-| 194 | M44 代码运行 | `44/environment` | [查看隔离容器的 Python 运行环境及可用离线包。](../../tests/goals-execution.test.mjs#L114) | — | — | 待测 |
-| 195 | M44 代码运行 | `44/run` | [在隔离容器内用 Python 算四加五，结果保存到公司文档。](../../tests/goals-execution.test.mjs#L116) | — | — | 待测 |
+| 194 | M44 代码运行 | `44/environment` | [查看隔离容器的 Python 运行环境及可用离线包。](../../tests/goals-execution.test.mjs#L114) | — | 1/1 | 页面收到结果 |
+| 195 | M44 代码运行 | `44/run` | [在隔离容器内用 Python 算四加五，结果保存到公司文档。](../../tests/goals-execution.test.mjs#L116) | — | 1/2 | 页面收到结果 |
 | 196 | M45 浏览器助手 | `45/sites` | [浏览器助手获准访问哪些公开静态站点？](../../tests/goals-browsing.test.mjs#L46) | — | — | 待测 |
 | 197 | M45 浏览器助手 | `45/open` | [请用静态浏览器访问公开页面 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L47) | — | — | 待测 |
 | 198 | M45 浏览器助手 | `45/history` | [查看静态浏览器在本次对话留下的网页快照及表格数量。](../../tests/goals-browsing.test.mjs#L49) | — | — | 待测 |
@@ -426,19 +450,19 @@ npm run test:module -- tests/company-online.test.mjs
 | 221 | M49 动态浏览器 | `49/receive` | [先接收我在专用窗口下载的最新 CSV，只给我看。](../../tests/goals-browsing.test.mjs#L91) | — | — | 待测 |
 | 222 | M49 动态浏览器 | `49/save` | [将专用窗口刚接收的 CSV 存成办公文档《展厅时段》。](../../tests/goals-browsing.test.mjs#L95) | — | — | 待测 |
 | 223 | M49 动态浏览器 | `49/close` | [关闭动态浏览器的本人专用窗口并清除预览。](../../tests/goals-browsing.test.mjs#L97)<br>[关闭动态浏览器匿名会话。](../../tests/goals-browsing.test.mjs#L99) | — | — | 待测 |
-| 224 | M50 持久工作区 | `50/list` | [列出公司持久工作区，以及默认工作区的历史版本和文件清单。](../../tests/goals-files.test.mjs#L60) | — | 0/2 | 待复验 |
-| 225 | M50 持久工作区 | `50/read` | [在这里给我显示默认工作区里的订单表原文。](../../tests/goals-files.test.mjs#L67) | — | — | 待测 |
+| 224 | M50 持久工作区 | `50/list` | [列出公司持久工作区，以及默认工作区的历史版本和文件清单。](../../tests/goals-files.test.mjs#L60) | — | 1/3 | 页面收到结果 |
+| 225 | M50 持久工作区 | `50/read` | [在这里给我显示默认工作区里的订单表原文。](../../tests/goals-files.test.mjs#L67) | — | 1/1 | 页面收到结果 |
 | 226 | M50 持久工作区 | `50/create` | [为我新建一个叫春季备份的独立持久工作区。](../../tests/goals-files.test.mjs#L58) | — | 1/1 | 页面收到结果 |
-| 227 | M50 持久工作区 | `50/save` | [把本次上传的订单表保存为默认持久工作区的输入文件。](../../tests/goals-files.test.mjs#L64) | — | — | 待测 |
-| 228 | M50 持久工作区 | `50/remove` | [仅从默认工作区移除这份订单表，历史记录先保留。](../../tests/goals-files.test.mjs#L99) | — | — | 待测 |
-| 229 | M50 持久工作区 | `50/erase` | [永久清空默认工作区，连同全部历史版本一起清除。](../../tests/goals-files.test.mjs#L102) | — | — | 待测 |
-| 230 | M50 持久工作区 | `50/restore` | [把默认工作区的内容恢复到第一个历史版本。](../../tests/goals-files.test.mjs#L97) | — | — | 待测 |
-| 231 | M50 持久工作区 | `50/summarize` | [汇总默认工作区的订单表第二列金额，把报告写回工作区。](../../tests/goals-files.test.mjs#L76) | — | — | 待测 |
-| 232 | M50 持久工作区 | `50/download` | [把持久工作区刚生成的汇总报告下载给我。](../../tests/goals-files.test.mjs#L79) | — | — | 待测 |
-| 233 | M50 持久工作区 | `50/assign` | [把默认工作区中的订单表交给小满，安排她核对费用。](../../tests/goals-files.test.mjs#L70) | — | — | 待测 |
-| 234 | M50 持久工作区 | `50/environment` | [帮我看看持久工作区的 Python 隔离运行环境是否可用，有哪些离线包。](../../tests/goals-files.test.mjs#L82) | — | — | 待测 |
-| 235 | M50 持久工作区 | `50/program` | [在默认工作区保存一份接收订单表、输出完成标记文件的 Python 运行配置，先别执行。](../../tests/goals-files.test.mjs#L84) | — | — | 待测 |
-| 236 | M50 持久工作区 | `50/run` | [执行默认工作区保存的程序，只把 report.txt 归档到工作区。](../../tests/goals-files.test.mjs#L89) | — | — | 待测 |
+| 227 | M50 持久工作区 | `50/save` | [把本次上传的订单表保存为默认持久工作区的输入文件。](../../tests/goals-files.test.mjs#L64) | — | 1/1 | 页面收到结果 |
+| 228 | M50 持久工作区 | `50/remove` | [仅从默认工作区移除这份订单表，历史记录先保留。](../../tests/goals-files.test.mjs#L99) | — | 1/2 | 页面收到结果 |
+| 229 | M50 持久工作区 | `50/erase` | [永久清空默认工作区，连同全部历史版本一起清除。](../../tests/goals-files.test.mjs#L102) | — | 1/1 | 页面收到结果 |
+| 230 | M50 持久工作区 | `50/restore` | [把默认工作区的内容恢复到第一个历史版本。](../../tests/goals-files.test.mjs#L97) | — | 1/1 | 页面收到结果 |
+| 231 | M50 持久工作区 | `50/summarize` | [汇总默认工作区的订单表第二列金额，把报告写回工作区。](../../tests/goals-files.test.mjs#L76) | — | 1/1 | 页面收到结果 |
+| 232 | M50 持久工作区 | `50/download` | [把持久工作区刚生成的汇总报告下载给我。](../../tests/goals-files.test.mjs#L79) | — | 1/1 | 页面收到结果 |
+| 233 | M50 持久工作区 | `50/assign` | [把默认工作区中的订单表交给小满，安排她核对费用。](../../tests/goals-files.test.mjs#L70) | — | 1/2 | 页面收到结果 |
+| 234 | M50 持久工作区 | `50/environment` | [帮我看看持久工作区的 Python 隔离运行环境是否可用，有哪些离线包。](../../tests/goals-files.test.mjs#L82) | — | 1/1 | 页面收到结果 |
+| 235 | M50 持久工作区 | `50/program` | [在默认工作区保存一份接收订单表、输出完成标记文件的 Python 运行配置，先别执行。](../../tests/goals-files.test.mjs#L84) | — | 1/2 | 页面收到结果 |
+| 236 | M50 持久工作区 | `50/run` | [执行默认工作区保存的程序，只把 report.txt 归档到工作区。](../../tests/goals-files.test.mjs#L89) | — | 1/1 | 页面收到结果 |
 | 237 | M51 团队通信 | `51/status` | [本地团队协商演练有哪些主管和候选协作人？](../../tests/goals-execution.test.mjs#L137) | — | 5/6 | 页面收到结果 |
 | 238 | M51 团队通信 | `51/suggest` | [让主管模型通过匿名候选序号推荐协商人选。](../../tests/goals-execution.test.mjs#L143) | — | 1/3 | 页面收到结果 |
 | 239 | M51 团队通信 | `51/run` | [请主管按给出的材料和人选开始本地协商演练，推进至交稿。](../../tests/goals-execution.test.mjs#L145) | — | 1/5 | 页面收到结果 |
@@ -510,7 +534,7 @@ npm run test:module -- tests/company-online.test.mjs
 | 305 | M63 项目排期 | `63/select` | [把当前交付排期切回原来的山野书店读书会。](../../tests/goals-projects.test.mjs#L247) | — | 1/1 | 页面收到结果 |
 | 306 | M63 项目排期 | `63/update` | [把山野书店读书会的排期复制一份作为独立的备用排期。](../../tests/goals-projects.test.mjs#L239) | — | 1/1 | 页面收到结果 |
 | 307 | M64 并行执行 | `64/inspect` | [查读书会当前并行执行批次还能跑哪些任务，本机摘录有没有限制。](../../tests/goals-projects.test.mjs#L250) | — | 1/4 | 页面收到结果 |
-| 308 | M64 并行执行 | `64/run` | [用本机摘录并行执行读书会当前批次所有未完成任务。](../../tests/goals-projects.test.mjs#L252) | — | 0/1 | 待复验 |
+| 308 | M64 并行执行 | `64/run` | [用本机摘录并行执行读书会当前批次所有未完成任务。](../../tests/goals-projects.test.mjs#L252) | — | 1/2 | 页面收到结果 |
 | 309 | M65 版本审批 | `65/inspect` | [核查读书会第一项任务第一稿的引用、版本差异和审批阻碍。](../../tests/goals-projects.test.mjs#L257) | — | — | 待测 |
 | 310 | M65 版本审批 | `65/decide` | [批准读书会当前待审任务的第一稿，请按前置依赖顺序一稿一稿地核准。](../../tests/goals-projects.test.mjs#L262) | — | — | 待测 |
 | 311 | M66 交付打包 | `66/verify` | [请核验刚上传的交付压缩包，对照读书会当前批准版本确认一致。](../../tests/goals-projects.test.mjs#L272) | — | — | 待测 |

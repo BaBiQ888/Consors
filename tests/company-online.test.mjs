@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isDeepStrictEqual } from 'node:util'
 import { randomBytes, createHash } from 'node:crypto'
-import { mkdtemp, rm, open, realpath, constants } from 'node:fs/promises'
+import { mkdtemp, rm, open, realpath, constants, readdir, readFile } from 'node:fs/promises'
 import { join, resolve, dirname, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { startAdapters } from '../backend/dist/modules/tools/local-adapters.js'
 import { createWorkspace } from '../backend/dist/modules/tools/workspace.js'
 import { createHandler } from '../backend/dist/http/gateway.js'
 import { options, services } from '../backend/dist/bootstrap/services.js'
@@ -83,9 +84,10 @@ async function setup(t, goals) {
   t.after(() => output.close())
   const dir = await mkdtemp(join(tmpdir(),'consors-live-'))
   const raw = globalThis.fetch
-  let server
+  let server, localTools
+  const deliveries=join(dir,'deliveries')
   t.after(async()=>{
-    try { await server?.close() }
+    try { localTools?.close(); await server?.close() }
     finally {
       globalThis.fetch=raw
       process.chdir(original)
@@ -93,6 +95,11 @@ async function setup(t, goals) {
     }
   })
   process.chdir(dir)
+  // Activate only the project's real loopback adapters. Never inherit external connectors.
+  if (scope==='resources:14') {
+    assert.ok(!process.env.CONSORS_CONNECTORS?.trim())
+    localTools=await startAdapters({port:0,directory:deliveries})
+  }
   const env = {}
   const opts=options([],env)
   const {settings}=opts
@@ -106,6 +113,10 @@ async function setup(t, goals) {
   assert.ok(Number.isSafeInteger(interval) && interval >= 0 && interval <= 30000)
   let trace, sent=0, next=0, halted=false
   const live=async(url,init,attempt=0)=>{
+    if (localTools && ['checklist','archive','calendar'].some(path=>String(url)===localTools.origin+'/'+path)) {
+      assert.equal(new Headers(init?.headers).has('x-goog-api-key'),false)
+      return raw(url,{...init,redirect:'error'})
+    }
     if(String(url)!==endpoint) throw Error('验收环境未授权该外部地址')
     if (++sent > calls) throw Error('本组线上请求已达上限')
     // Other employees can be working when the assistant is asked to stop a
@@ -201,6 +212,7 @@ async function setup(t, goals) {
             const verified=evidence.observe(name,last.value)
             if(key(trace)===name) {
               trace.verified=verified
+              if (name==='44/environment' || name==='50/environment') trace.runtimeReady=last.value.ready===true
               if (delivery && name==='71/inspect') trace.verified=last.value?.id===delivery.id &&
                 last.value.deliveryVersion===delivery.deliveryVersion && last.value.attempts===delivery.attempts
               if (delivery && name==='76/list') trace.verified=!!last.value?.items?.some(i=>i.root===delivery.id && i.who==='林夏')
@@ -330,30 +342,32 @@ async function setup(t, goals) {
           else if (/未通过校验，未提交/.test(alert)) row.reason='unresolved'
           else if (/已放弃草稿/.test(alert)) row.reason='validation'
           else row.reason=row.issue ?? 'alert'
+          if (row.reason==='alert') console.info('拒绝类别',op,
+            ['接单员工','未能按指定','超时','限额','未返回','没有读到','模型或授权','请求失败','无法连接','权限','审核','额度','服务','重复','停止','只允许','已变化','未提交','无效','超出','公司助手','工具'].find(s=>alert.includes(s)) ?? '其他')
           break
         }
-        const button=q('section.ca-changes .primary')
+        const button=q('section.ca-changes > .line > button.primary')
         if(button) {
           if(row.confirmations || !row.pending.includes(op) || row.pending.some(k=>k!==op)) {
-            q('section.ca-changes .secondary').click()
+            q('section.ca-changes > .line > button.secondary').click()
             row.reason='unapproved'
             break
           }
-          const lines=[...ui.d.querySelectorAll(box+' section.ca-changes p')].map(p=>p.textContent)
+          const lines=[...ui.d.querySelectorAll(box+' section.ca-changes > details > p')].map(p=>p.textContent)
           if (!evidence.approve(op,lines,ui.company(),goal)) {
-            q('section.ca-changes .secondary').click()
+            q('section.ca-changes > .line > button.secondary').click()
             row.reason='preview-mismatch'
             break
           }
           if (op==='39/run') {
             const heading=lines.findIndex(line=>line==='本地虚拟文件 · 林夏')
             if (!lastProgram || heading<0 || hash(lines[heading+1] ?? '')!==lastProgram) {
-              q('section.ca-changes .secondary').click()
+              q('section.ca-changes > .line > button.secondary').click()
               row.reason='draft-mismatch'
               break
             }
             if (!file || lines[heading+2]!==file.name+'\n'+await file.text() || lines[heading+3]!=='摘要') {
-              q('section.ca-changes .secondary').click()
+              q('section.ca-changes > .line > button.secondary').click()
               row.reason=lines[heading+3]!=='摘要'?'title-mismatch':'input-mismatch'
               break
             }
@@ -364,10 +378,11 @@ async function setup(t, goals) {
         const latest=q('.ca-log')?.lastElementChild
         if(!q('#company-request')?.value && latest?.querySelector('.ca-goal')?.textContent===goal) {
           const result=latest.querySelector(':scope > p:last-child')
-          row.records=latest.querySelectorAll('.ca-changes p').length
+          const receipts=[...latest.querySelectorAll('.ca-record > p[data-receipt=true]')]
+          row.records=receipts.length
           row.downloads=ui.downloads.slice(downloads).filter(x=>x.blob.size>0).length
           row.response=hash(latest.textContent)
-          const record=latest.querySelector('.ca-changes p:last-child')?.textContent ?? ''
+          const record=receipts.at(-1)?.textContent ?? ''
           row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
           if (['50/create','50/list','50/save','50/read'].includes(op)) {
             const read=createWorkspace({directory:join(dir,'.consors')})
@@ -385,6 +400,43 @@ async function setup(t, goals) {
                   record.endsWith(' · main V1') && await file?.text()===item.text :
                   record.includes('main V1 · '+item.name) && record.includes(item.text.trim()))
             }
+          }
+          if (op==='14/archive') {
+            const groups=await readdir(deliveries).catch(()=>[])
+            const files=groups.length===1 ? await readdir(join(deliveries,groups[0])) : []
+            const draft=files.length===1 ? await readFile(join(deliveries,groups[0],files[0]),'utf8') : ''
+            row.saved=record.includes('已写入交付目录') && draft==='# 核对稿\n\n〔邮箱〕\n' && record.includes(hash(draft))
+          }
+          if (op==='50/assign') {
+            row.saved=!!latest.querySelector('.link') && row.steps.at(-1)==='finish' &&
+              await waitForDelivery('小满','20') && !!delivery.source?.includes('甲,12') && !!delivery.source?.includes('乙,8')
+          }
+          if (['50/summarize','50/download','50/program','50/run','50/restore','50/remove','50/erase'].includes(op)) {
+            const read=createWorkspace({directory:join(dir,'.consors')})
+            const root={client:identities.get(ui),company:ui.company().id}
+            const get=at=>read({...root,command:{action:'open',id:'main',...(at===undefined?{}:{at})}})
+            const {head,page,versions}=await get()
+            const input=page.files.find(f=>f.kind==='input' && f.text==='订单,金额\n甲,12\n乙,8\n')
+            const report=page.files.find(f=>f.name==='report.md' && f.kind==='output')
+            const wrote=record.endsWith(' · main V'+head)
+            if (op==='50/summarize') row.saved=wrote && head===2 && !!input &&
+              report?.text==='金额合计 20。\n本次统计 2 条记录，最小值 8，最大值 12。'
+            if (op==='50/download') {
+              const file=ui.downloads.slice(downloads).find(f=>f.name==='report.md')
+              row.saved=row.downloads===1 && !!report && await file?.blob.text()===report.text
+            }
+            if (op==='50/program') row.saved=wrote && !!input && page.program?.language==='python' &&
+              page.program.inputs.includes(input.name) && page.program.code.includes('report.txt') &&
+              page.program.code.includes('done') && !page.files.some(f=>f.name==='report.txt')
+            if (op==='50/run') row.saved=record.includes('已执行 · ') && record.includes('已保存 V'+head) &&
+              !!input && page.files.length===2 && page.files.some(f=>f.name==='report.txt' && f.kind==='output' && f.text.trim()==='done') &&
+              !(await get(head-1)).page.files.some(f=>f.name==='report.txt')
+            if (op==='50/restore') row.saved=wrote && head>2 && !!input && !page.program &&
+              page.action==='恢复版本' && isDeepStrictEqual(page.files,(await get(1)).page.files)
+            if (op==='50/remove') row.saved=wrote && page.action==='移除文件' && !page.files.length &&
+              (await get(head-1)).page.files.some(f=>f.text.includes('甲,12'))
+            if (op==='50/erase') row.saved=wrote && row.confirmations===1 && page.action==='清空工作区' &&
+              !page.files.length && !page.program && versions.length===1 && versions[0].version===head
           }
           if (op.startsWith('55/') && op!=='55/market' && op!=='55/installed')
             row.saved=await checkPlugin(op,ui,record,file,downloads)
@@ -547,11 +599,34 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (prompts.every(p=>['60','61'].includes(p.module)) && requests.some(op=>op!=='61/estimate'))
     await prerequisite('59/create','给企业账号创建云帆组织')
+  if (prompts.every(p=>p.module==='14')) {
+    if (requests.includes('14/rollback') && !requests.includes('14/import')) {
+      await prerequisite('14/import','从这份技能说明文件导入校稿指令技能。')
+      await prerequisite('14/import','用修订的技能说明替换已安装的校稿指令。新说明在本次附件中，保留上一版。')
+    }
+    const needsArchive=requests.includes('14/archive') || prompts.some(p=>p.action==='grant' && p.goal.includes('归档'))
+    const installed=prompts.some(p=>p.action==='connect' && p.goal.includes('归档'))
+    if (needsArchive && !installed)
+      await prerequisite('14/connect','在本公司的技能市场中，从本机已配置的工具连接器安装归档交付稿应用。')
+    if (needsArchive && !prompts.some(p=>p.action==='grant' && p.goal.includes('归档')))
+      await prerequisite('14/grant','在技能市场里，单独授权林夏使用已安装的归档交付稿工具。')
+    if (!requests.includes('14/builtin') && requests.some(op=>['14/list','14/run','14/receipts','14/export','14/archive'].includes(op))) {
+      await prerequisite('14/builtin','请在技能市场中安装本机内置文档脱敏工具。')
+      await prerequisite('14/grant','请在技能市场已安装的技能中将“文档脱敏”授予林夏一人，只授予本机工具使用权限，不开启持续使用。')
+    }
+    if (!requests.includes('14/run') && requests.some(op=>['14/receipts','14/export','14/archive'].includes(op)))
+      await prerequisite('14/run','让林夏用已授权的内置脱敏技能处理邮箱 hello@example.org。')
+  }
   if (prompts.every(p=>p.module==='50')) {
     if (requests.includes('50/list') && !requests.includes('50/create'))
       await prerequisite('50/create','请在公司持久工作区中新建一份独立的“春季备份”。')
-    if (requests.includes('50/read') && !requests.includes('50/save'))
+    if (requests.some(op=>['50/read','50/assign','50/summarize','50/download','50/program','50/run','50/remove','50/restore','50/erase'].includes(op)) &&
+        !requests.includes('50/save'))
       await prerequisite('50/save','请将这次上传的订单表保存为默认持久工作区的输入文件。')
+    if (requests.includes('50/run') && !requests.includes('50/program'))
+      await prerequisite('50/program','在公司默认持久工作区保存一份接收订单表、输出完成标记文件的 Python 运行配置，先别执行。')
+    if (requests.some(op=>['50/download','50/restore'].includes(op)) && !requests.includes('50/summarize'))
+      await prerequisite('50/summarize','汇总默认工作区的订单表第二列金额，把报告写回工作区。')
   }
   if (prompts.every(p=>p.module==='64')) {
     await prerequisite('63/create','请在交付排期中保存“山野书店读书会”，用于整理读书会简报，2032年2月3日13点15分截止。原文是“读书会周六在山野书店举行。林夏周五核对座位。暴雨可能导致交通延误。”小满整理事实要点20分钟，林夏列行动清单15分钟，阿言排查风险10分钟。三项互相独立，都完成后由阿禾花10分钟汇总简报。只办理交付排期。')
