@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { entryBudgetTarget } from '../../../../shared/contracts/work-status'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import type { Company } from '../../../../shared/domain/office/model'
@@ -14,7 +14,10 @@ import { useMemoryIndex } from '../hooks/useMemoryIndex'
 import type { ExperienceGrant } from '../hooks/useExperience'
 import { ExperienceChoice } from './ExperienceDesk'
 import { MemoryChoice } from './MemoryChoice'
-import { readEntry, supportsEntries } from '../hooks/entryClient'
+import { EntryContext, readEntry, supportsEntries } from '../hooks/entryClient'
+import { needsConfirmation, rememberConsent, rememberFree, type Reason } from '../../../../shared/application/autonomy'
+import { raiseAllowance } from '../application/directDispatch'
+import { ConfirmReasons } from './ConfirmReasons'
 import {
   clearPending,
   entryRoster,
@@ -60,7 +63,8 @@ function Consent(props: Props & { scope: string }) {
   const [includeDraft, allowDraft] = useState(false)
   const [goal, setGoal] = useState(props.goal)
   const [content, setContent] = useState(material)
-  const [attach, include] = useState(!!schedule || !!follow)
+  // Material the owner attached goes with the order unless they take it out.
+  const [attach, include] = useState(!!schedule || !!follow || !!material)
   const { officePartner } = props
   function rosterIds() {
     // A room prepares the draft. Sending still requires this order's consent.
@@ -73,7 +77,10 @@ function Consent(props: Props & { scope: string }) {
   }
   const [selected, select] = useState(rosterIds)
   const [permissions, permit] = useState<string[]>([])
-  const [consent, sign] = useState<{ signature: string; model: ModelInfo }>()
+  // A card built for one exact order. Any change to the order drops it.
+  const [ask, setAsk] = useState<{ reasons: Reason[]; signature: string; model: ModelInfo }>()
+  const [raising, setRaising] = useState(false)
+  const { remember, request } = useContext(EntryContext)
   const [warning, warn] = useState('')
   const [busy, work] = useState(false)
   const [id, renew] = useState(() => (schedule ? origin.id : uid()))
@@ -98,10 +105,10 @@ function Consent(props: Props & { scope: string }) {
   useLayoutEffect(() => {
     setGoal(props.goal)
     setContent(material)
-    include(!!schedule || !!follow)
+    include(!!schedule || !!follow || !!material)
     select(rosterIds())
     permit([])
-    sign(undefined)
+    setAsk(undefined)
   }, [owner, officePartner, props.goal, material, origin.version, schedule?.summary])
   const source = attach ? content : ''
   const snapshot = () => entryRoster(c, members, selected, permissions, !!schedule)
@@ -119,7 +126,7 @@ function Consent(props: Props & { scope: string }) {
   useLayoutEffect(() => {
     if (schedule) return
     permit(automaticPairs(tools))
-    sign(undefined)
+    setAsk(undefined)
   }, [revision, definitions, !!schedule, origin.version, props.goal, material, JSON.stringify(selected)])
   const eligible = employees.length === selected.length && routes.every((route) => !!route.alias)
   const { sessions, error, refresh } = useEntrySessions(c.id, selected, !pending && eligible)
@@ -142,7 +149,7 @@ function Consent(props: Props & { scope: string }) {
   useLayoutEffect(() => {
     if (access && !reviewing) {
       setAccess(undefined)
-      sign(undefined)
+      setAsk(undefined)
     }
   }, [access, reviewing])
   const order: EntryOrder = {
@@ -166,6 +173,7 @@ function Consent(props: Props & { scope: string }) {
         ...(includeDraft ? { includeDraft: true } : {}) }
     : follow ? { op: 'continue', continuedFrom: follow.id } : { op: 'submit' }
   const signature = JSON.stringify([order, schedule?.summary, action])
+  const target = schedule ? origin.id : entryBudgetTarget(origin)
   function problem() {
     if (blocked) return blocked
     if (follow?.deliveryVersion && (!feedback.trim() || unsafeText.test(feedback))) return '请填写返工反馈。'
@@ -182,33 +190,83 @@ function Consent(props: Props & { scope: string }) {
     const dependencyIssue = pluginSelectionIssue(grants)
     if (dependencyIssue) return dependencyIssue
     // A new schedule already has a budget key before the server issues its version.
-    const target = schedule ? origin.id : entryBudgetTarget(origin)
     if (!remaining(c, target)) return '本单模型额度不足，请在秘书简报核对公司及项目预算。'
     return ''
   }
   const issue = problem()
-  const approved =
-    !!consent && !issue && consent.signature === signature && currentModel(consent.model)
-  useEffect(() => {
-    if (!approved) sign(undefined)
-  }, [approved])
+  // Same rule as the assistant and the head panel. A schedule repeats its
+  // calls on every cycle, so it is always confirmed once.
+  // The model binding the owner is looking at. A rotated page token or a
+  // changed configuration after this render is refused at submit.
+  const shownModel = gateway()
+  function reasons(): Reason[] {
+    const model = shownModel
+    const full = routes.map((r) => model?.routes.find((x) => x.alias === r.alias))
+    const missing = employees.find((_, i) => !full[i])
+    if (missing) return [{ kind: 'unknown', text: '没有读到' + missing.name + '的模型线路' }]
+    const found = needsConfirmation(c, [], {
+      target, turns: autonomousTurnLimit, routes: full.filter((r) => !!r), defaultModel: model?.model,
+    })
+    return schedule ? [{ kind: 'budget', text: '定时计划会按周期反复调用模型' }, ...found] : found
+  }
+  const shown = ask?.signature === signature ? ask.reasons : undefined
 
   function complete(accepted: string, reconciled = false) {
     if (!schedule) {
       renew(uid())
       select([owner])
       permit(automaticPairs(tools))
-      include(false)
+      include(!!follow || !!material)
     }
     onSubmitted(accepted, reconciled)
   }
 
-  async function submit() {
-    if (lock.current || !approved || !consent || pending) return
+  // One click is the owner's authorization. The order is signed as shown and
+  // checked again against the live roster, model and tools before it is sent.
+  function go(confirmed?: Reason[]) {
+    if (lock.current || issue || busy || pending) return
+    // A confirmation stays bound to the binding the card was raised for.
+    const model = confirmed && ask?.signature === signature ? ask.model : shownModel
+    if (!model) return warn('请在本机服务配置模型并重启。')
+    if (!confirmed) {
+      const found = reasons()
+      if (found.length) return setAsk({ reasons: found, signature, model })
+    } else {
+      const destinations = confirmed.flatMap((r) => (r.kind === 'consent' ? [r.destination] : []))
+      if (destinations.length && remember && !remember((company) => destinations.forEach((d) => rememberConsent(company, d))))
+        return warn('没有保存服务商同意，请稍后再试。')
+    }
+    void submit({ signature, model })
+  }
+  function answered(next: Reason[]) {
+    if (!shown) return
+    if (next.length && ask) setAsk({ ...ask, reasons: next })
+    else go(next)
+  }
+  async function raise(calls: number) {
+    if (!shown || !request) return
+    setRaising(true)
+    try {
+      if (await raiseAllowance(c, request, calls)) answered(shown.filter((r) => r.kind !== 'calls'))
+      else warn('后台没有确认额度变更，请在秘书简报里核对预算。')
+    } catch {
+      warn('后台没有确认额度变更，请在秘书简报里核对预算。')
+    } finally {
+      setRaising(false)
+    }
+  }
+  function markFree(alias: string) {
+    if (!shown || !remember) return
+    if (!remember((company) => rememberFree(company, alias))) return warn('没有保存这项设置，请稍后再试。')
+    answered(shown.filter((r) => !(r.kind === 'price' && r.route === alias)))
+  }
+
+  async function submit(consent: { signature: string; model: ModelInfo }) {
+    if (lock.current || pending) return
     lock.current = true
     work(true)
     warn('')
-    sign(undefined)
+    setAsk(undefined)
     let sent = false
     try {
       if (props.canWrite && !props.canWrite()) throw Error('当前页面没有派工权限。')
@@ -329,17 +387,20 @@ function Consent(props: Props & { scope: string }) {
             </label>
           )}
           {attach && (
-            <label className="ws-field">
-              仅将以下资料交给参与人
-              <textarea
-                aria-label="本次自主资料"
-                rows={4}
-                value={content}
-                disabled={busy}
-                readOnly={!!schedule}
-                onChange={(e) => setContent(e.target.value)}
-              />
-            </label>
+            <details>
+              <summary>查看或删改交给参与人的资料</summary>
+              <label className="ws-field">
+                仅将以下资料交给参与人
+                <textarea
+                  aria-label="本次自主资料"
+                  rows={4}
+                  value={content}
+                  disabled={busy}
+                  readOnly={!!schedule}
+                  onChange={(e) => setContent(e.target.value)}
+                />
+              </label>
+            </details>
           )}
           {!schedule && candidates.some((s) => s.id !== owner) && (
             <div className="ws-row">
@@ -385,7 +446,7 @@ function Consent(props: Props & { scope: string }) {
             <label>
               <input type="checkbox" aria-label="选择本单记忆和经验" checked={reviewing} disabled={busy}
                 onChange={(e) => {
-                  sign(undefined)
+                  setAsk(undefined)
                   setAccess(e.target.checked ? { scope: readScope, experience: [] } : undefined)
                 }} />
               选择本单记忆和经验
@@ -393,13 +454,13 @@ function Consent(props: Props & { scope: string }) {
           )}
           {reviewing && (
             <div className="ws-stack">
-              <MemoryChoice index={memory} names={names} busy={busy} onChange={() => sign(undefined)} />
+              <MemoryChoice index={memory} names={names} busy={busy} onChange={() => setAsk(undefined)} />
               <small>每人可另选一条已确认经验，内容可能发给本人的模型。更换参与人后需重新选择。</small>
               {readers.map((s) => (
                 <ExperienceChoice key={s.id} company={c.id} session={s} name={names(s.owner)} busy={busy}
                   value={experience.find((g) => g.owner === s.owner)?.id || ''}
                   choose={(value) => {
-                    sign(undefined)
+                    setAsk(undefined)
                     const next = experience.filter((g) => g.owner !== s.owner)
                     if (value) next.push({ owner: s.owner, session: s.id, id: value })
                     setAccess({ scope: readScope, experience: next })
@@ -457,22 +518,21 @@ function Consent(props: Props & { scope: string }) {
               重新核对偏好
             </button>
           )}
-          <label>
-            <input
-              type="checkbox"
-              aria-label="授权本次自主工作"
-              disabled={!!issue || busy}
-              checked={approved}
-              onChange={(e) => {
-                const model = gateway()
-                sign(e.target.checked && model ? { signature, model } : undefined)
-              }}
-            />
-            我已核对参与人、模型、资料和费用范围，授权{schedule ? '本计划' : '本单'}
-          </label>
-          <button type="button" className="ws-btn" disabled={!approved || busy} onClick={submit}>
-            {busy ? '正在提交…' : schedule ? '授权并创建自主计划' : follow?.deliveryVersion ? '授权并退回返工' : follow ? '授权并补料续办' : '授权并自主执行'}
-          </button>
+          {shown ? (
+            <section className="office-confirm" aria-label="需要你确认">
+              <b>需要你确认</b>
+              <ConfirmReasons reasons={shown} raising={raising} raise={request ? (n) => void raise(n) : undefined}
+                markFree={remember ? markFree : undefined} />
+              <div className="ws-row">
+                <button type="button" className="ws-btn" disabled={busy} onClick={() => setAsk(undefined)}>先不派</button>
+                <button type="button" className="ws-primary" disabled={busy || raising} onClick={() => go(shown)}>确认派工</button>
+              </div>
+            </section>
+          ) : (
+            <button type="button" className="ws-primary" disabled={!!issue || busy} onClick={() => go()}>
+              {busy ? '正在提交…' : schedule ? '创建自主计划' : follow?.deliveryVersion ? '提交返工' : follow ? '提交续办' : '派工'}
+            </button>
+          )}
         </>
       )}
     </section>

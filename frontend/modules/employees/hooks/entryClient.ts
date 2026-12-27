@@ -1,4 +1,6 @@
 import { createContext } from 'react'
+import type { Company } from '../../../../shared/domain/office/model'
+import type { Command } from '../../../../shared/application/duty'
 import type { WorkOrigin } from '../../../../shared/contracts/handoff'
 import { validWorkOrigin } from '../../../../shared/contracts/work-status'
 import { callHarness, supportsEntryWork } from '../../platform/application/workspace'
@@ -8,6 +10,10 @@ export const supportsEntries = supportsEntryWork
 export const EntryContext = createContext<{
   canWrite?: () => boolean
   openWork?: (root: string) => void
+  // The owner's answers on a confirmation card: remember a company setting,
+  // or raise the call allowance. Without them the card still confirms once.
+  remember?: (edit: (c: Company) => void) => boolean
+  request?: (command: Command) => Promise<boolean>
 }>({})
 
 export type EntryResult = {

@@ -91,11 +91,27 @@ async function hosted(t, panel, decide) {
     }
     assert.fail(ui.d.querySelector('.ws-body')?.textContent.slice(-950) || '经营工作台未就绪')
   }
-  const authorize = async () => {
-    await until(() => field('授权本次自主工作')?.disabled === false)
-    assert.equal(field('授权本次自主工作').checked, false)
-    field('授权本次自主工作').click()
+  // One button sends the order (M118); a card appears only when the owner must decide.
+  const main = (label) => [...ui.d.querySelectorAll('button')].find((b) => b.textContent === label)
+  const authorize = async (label = '派工') => {
+    await until(() => main(label) && !main(label).disabled)
+    assert.equal(field('授权本次自主工作'), null)
+  }
+  const send = async (label = '派工') => {
+    await authorize(label)
+    main(label).click()
     await wait()
+    if (main('确认派工')) {
+      main('确认派工').click()
+      await wait()
+    }
+  }
+  // Attached material goes along by default; tests set it explicitly.
+  const attach = async (on) => {
+    if (field('附带本次资料').checked !== on) {
+      field('附带本次资料').click()
+      await wait()
+    }
   }
   await ui.click('经营工作台', 'nav button')
   ui.d.querySelector('[data-module="' + panel + '"]').click()
@@ -106,6 +122,8 @@ async function hosted(t, panel, decide) {
     until,
     field,
     authorize,
+    send,
+    attach,
     commands,
     seen,
     board: () => harness.request({ ...identity, op: 'read' }),
@@ -145,16 +163,15 @@ test('M81 团队仅授权选定员工和资料，主管可自行核对交稿，�
   }
   ui.d.querySelector('[data-entry-kind="team"] > summary').click()
   await ui.until(() => ui.field('附带本次资料'))
-  assert.equal(ui.field('附带本次资料').checked, false)
+  assert.equal(ui.field('附带本次资料').checked, true)
   const member = ui.d.querySelector('[aria-label^="允许"][aria-label$="参与本单"]')
   assert.equal(member.checked, false)
   member.click()
   await wait()
-  ui.field('附带本次资料').click()
-  await wait()
+  await ui.attach(true)
   await ui.authorize()
   assert.equal(ui.seen.length, 0)
-  await ui.click('授权并自主执行')
+  await ui.send()
   const orders = ui.commands.filter((c) => c.op === 'submit')
   assert.equal(orders.length, 1)
   const [order] = orders
@@ -166,10 +183,11 @@ test('M81 团队仅授权选定员工和资料，主管可自行核对交稿，�
   assert.deepEqual(order.grants, [])
   await archive(ui, order.id)
   await ui.edit('协作目标', '核实下周安排')
-  assert.equal(ui.field('附带本次资料').checked, false)
   assert.equal(ui.d.querySelector('[aria-label^="允许"][aria-label$="参与本单"]').checked, false)
-  await ui.authorize()
-  await ui.click('授权并自主执行')
+  // The next order defaults to the source material again; taking it out keeps it private.
+  assert.equal(ui.field('附带本次资料').checked, true)
+  await ui.attach(false)
+  await ui.send()
   const latest = ui.commands.filter((c) => c.op === 'submit').at(-1)
   assert.equal(latest.employees.length, 1)
   assert.equal(latest.source, '')
@@ -192,13 +210,13 @@ test('M81 周期授权与立即执行分开确认，跨面板保留计划、暂�
   await ui.edit('自主计划目标', '核实开放安排')
   await ui.edit('自主计划资料', material)
   await ui.click('核对计划与模型授权')
-  await ui.authorize()
+  await ui.authorize('创建自主计划')
   await ui.click('返回修改计划')
   await ui.edit('自主计划次数', '2')
   await ui.click('核对计划与模型授权')
-  await ui.authorize()
+  await ui.authorize('创建自主计划')
   assert.equal(ui.field('本次自主资料').readOnly, true)
-  await ui.click('授权并创建自主计划')
+  await ui.send('创建自主计划')
   const plan = () => ui.ledger().schedules?.[0]
   await ui.until(() => ui.field('自主计划 · 每日核对'))
   const { id, input } = ui.commands.find((c) => c.action === 'schedule' && c.operation === 'create')
@@ -266,10 +284,8 @@ test('M82 团队从原入口邀请，先回应再取资料，交稿采用后不�
   await ui.until(() => ui.field('附带本次资料'))
   ui.d.querySelector('[aria-label^="允许"][aria-label$="参与本单"]').click()
   await wait()
-  ui.field('附带本次资料').click()
-  await wait()
-  await ui.authorize()
-  await ui.click('授权并自主执行')
+  await ui.attach(true)
+  await ui.send()
   await ui.until(() => ui.field('确认验收本单'))
   const progress = ui.field('当前邀请进度')
   assert.match(progress.textContent, /已完成 1/)
@@ -316,10 +332,8 @@ test('M83 团队原入口按人选用插件，停用后下一单不再提供，�
   assert.equal(option().checked, false)
   option().click()
   await wait()
-  ui.field('附带本次资料').click()
-  await wait()
-  await ui.authorize()
-  await ui.click('授权并自主执行')
+  await ui.attach(true)
+  await ui.send()
   const orders = () => ui.commands.filter((cmd) => cmd.op === 'submit')
   const first = orders()[0]
   assert.deepEqual(first.grants.map((g) => [g.kind, g.owners]), [['plugin', [owner]]])
@@ -327,8 +341,7 @@ test('M83 团队原入口按人选用插件，停用后下一单不再提供，�
   assert.ok(seen[0].description.includes('只读 · ' + plugin.version))
   install('disabled')
   await ui.until(() => !option())
-  await ui.authorize()
-  await ui.click('授权并自主执行')
+  await ui.send()
   await ui.until(() => seen.length === 3)
   assert.equal(seen[2], undefined)
   assert.deepEqual(orders()[1].grants, [])

@@ -66,16 +66,26 @@ async function local(t, { solo = false, legacy = false } = {}) {
     }
     assert.fail(ui.d.querySelector('dialog')?.textContent.slice(-500) || '入口未就绪')
   }
+  // One button sends the order; attached material goes along by default (M118).
+  const main = (name) => [...ui.d.querySelectorAll('button')].find((b) => b.textContent === name)
   const grant = () => field('授权本次自主工作')
   async function open(kind) {
     const details = ui.d.querySelector('[data-entry-kind="' + kind + '"]')
     assert.ok(details, kind)
     if (!details.open) details.querySelector('summary').click()
-    await until(() => grant()?.disabled === false)
-    assert.equal(grant().checked, false)
-    assert.equal(field('附带本次资料').checked, false)
+    await until(() => main('派工') && !main('派工').disabled)
+    assert.equal(grant(), null)
+    assert.equal(field('附带本次资料').checked, true)
   }
-  return { ...ui, seen, orders, grant, open, field, edit, until,
+  async function send() {
+    main('派工').click()
+    await wait()
+    if (main('确认派工')) {
+      main('确认派工').click()
+      await wait()
+    }
+  }
+  return { ...ui, seen, orders, grant, open, send, field, edit, until,
     ledger: () => duty.request({ ...scope, action: 'sync' }),
     request: (command) => harness.request({ ...scope, ...command }) }
 }
@@ -88,12 +98,8 @@ test('M88 单员工可直接按目标派工，验收后另存，不创建固定�
   await ui.edit('团队目标', '什么时候可以前往？')
   await ui.edit('派工资料', notice)
   await ui.open('mission')
-  ui.field('附带本次资料').click()
-  await wait()
-  ui.grant().click()
-  await wait()
   assert.equal(ui.seen.length, 0)
-  await ui.click('授权并自主执行')
+  await ui.send()
   await ui.until(() => ui.field('确认验收本单'))
   assert.equal(ui.orders.length, 1)
   const [order] = ui.orders
@@ -130,19 +136,23 @@ test('M88 主管切换执行方式需重新授权，未选资料不外发，缺�
   assert.equal(ui.field('允许阿言参与本单').checked, false)
   ui.field('允许阿言参与本单').click()
   await wait()
-  await ui.until(() => !ui.grant().disabled)
-  ui.grant().click()
-  await wait()
+  // A confirmation raised for this order disappears when the mode changes.
+  const card = () => ui.d.querySelector('.office-confirm')
+  await ui.until(() => [...ui.d.querySelectorAll('button')].some((b) => b.textContent === '派工' && !b.disabled))
+  await ui.click('派工')
+  await ui.until(card)
+  assert.equal(ui.orders.length, 0)
   await ui.click('固定分工')
   assert.equal(ui.d.querySelector('.plan-confirm input').checked, false)
-  assert.equal(ui.grant(), null)
+  assert.equal(card(), null)
   await ui.click('自主执行')
   await ui.open('delegate')
   assert.equal(ui.field('允许阿言参与本单').checked, false)
-  ui.grant().click()
+  // Taking the material out keeps it from the order.
+  ui.field('附带本次资料').click()
   await wait()
   assert.equal(ui.orders.length, 0)
-  await ui.click('授权并自主执行')
+  await ui.send()
   await ui.until(() => ui.seen.length === 2)
   const [order] = ui.orders
   assert.equal(order.origin.kind, 'delegate')

@@ -123,13 +123,21 @@ async function screen(t, options = {}) {
     el.click()
     await pause(15)
   }
-  const checkbox = () => find('授权本次自主工作')
-  const ready = () => until(() => checkbox() && !checkbox().disabled)
-  const confirm = async () => {
-    await ready()
-    await click(checkbox())
+  // One button authorizes the order (M118). A card appears only when the
+  // owner must decide; this fixture has a small allowance and no prices.
+  const main = (name = '派工') => button(name)
+  const card = () => d.querySelector('.office-confirm')
+  const ready = (name) => until(() => main(name) && !main(name).disabled)
+  const confirm = () => ready()
+  const ask = async (name) => {
+    await ready(name)
+    await click(main(name))
+    await until(card)
   }
-  const submit = () => click(button('授权并自主执行'))
+  const submit = async (name) => {
+    await click(main(name))
+    if (button('确认派工')) await click(button('确认派工'))
+  }
   async function render(value) {
     w.props = value
     w.show()
@@ -145,7 +153,9 @@ async function screen(t, options = {}) {
     confirm,
     submit,
     button,
-    checkbox,
+    main,
+    card,
+    ask,
     ready,
     props,
     render,
@@ -154,17 +164,24 @@ async function screen(t, options = {}) {
   }
 }
 
-test('M81 原入口只授权负责人，不带材料、记忆、工具和其他公司资料', async (t) => {
+test('M81 M118 原入口只授权负责人，资料默认附上可取消，不带记忆、工具和其他公司资料，需拍板时说明原因', async (t) => {
   const u = await screen(t)
   await u.ready()
   assert.equal(u.find('自主决策上限'), null)
   assert.doesNotMatch(u.d.body.textContent, /决策上限|轮次|每轮/)
-  assert.equal(u.find('附带本次资料').checked, false)
+  assert.equal(u.find('附带本次资料').checked, true)
   assert.equal(u.find('允许何参与本单').checked, false)
   assert.equal(u.find('允许姚参与本单'), null)
   assert.doesNotMatch(u.d.body.textContent, /外部工具/)
-  assert.equal(u.button('授权并自主执行').disabled, true)
-  await u.confirm()
+  assert.equal(u.find('授权本次自主工作'), null)
+  await u.click(u.find('附带本次资料'))
+  await u.ask()
+  assert.match(u.card().textContent, /额度只剩 8 次/)
+  assert.match(u.card().textContent, /第一次需要你同意/)
+  assert.match(u.card().textContent, /没有配置单价/)
+  assert.equal(u.requests.filter((r) => r.op === 'submit').length, 0)
+  await u.click(u.button('先不派'))
+  assert.equal(u.card(), null)
   await u.submit()
   const [read, cmd] = u.requests
   assert.deepEqual(read.owners, ['a'])
@@ -209,12 +226,12 @@ test('M81 内置文字工具按员工勾选，撤权清空本单选择，网页�
   assert.equal(u.find('会议行动清单授权给何'), null)
   assert.ok(u.find('表格排版授权给何'))
   await u.click(actions())
-  await u.confirm()
+  await u.ask()
   const revoked = structuredClone(c)
   revoked.m14.installed.find((v) => v.item.id === 'actions').owners = []
   await u.render({ ...u.props, c: revoked })
   assert.equal(actions(), null)
-  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.card(), null)
   await u.render(u.props)
   assert.equal(actions().checked, false)
   await u.click(actions())
@@ -226,23 +243,22 @@ test('M81 内置文字工具按员工勾选，撤权清空本单选择，网页�
   }])
 })
 
-test('M81 明确选择参与人、资料和每位员工的工具，变更工作版本清除授权', async (t) => {
+test('M81 明确选择参与人、资料和每位员工的工具，变更内容或工作版本撤下待确认卡', async (t) => {
   const u = await screen(t)
-  await u.confirm()
+  await u.ask()
   await u.click(u.find('附带本次资料'))
-  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.card(), null)
   await u.click(u.find('允许何参与本单'))
   await u.ready()
   await u.click(u.d.querySelector('details input[type=checkbox]'))
-  await u.confirm()
+  await u.ask()
   await u.render({ ...u.props, origin: { ...u.props.origin, version: 'b'.repeat(64) } })
   await u.ready()
-  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.card(), null)
   assert.equal(u.find('允许何参与本单').checked, false)
-  assert.equal(u.find('附带本次资料').checked, false)
+  assert.equal(u.find('附带本次资料').checked, true)
   await u.click(u.find('允许何参与本单'))
   await u.ready()
-  await u.click(u.find('附带本次资料'))
   await u.click(u.d.querySelector('details input[type=checkbox]'))
   await u.confirm()
   await u.submit()
@@ -258,7 +274,6 @@ test('M81 明确选择参与人、资料和每位员工的工具，变更工作�
   )
   assert.equal(cmd.origin.version, 'b'.repeat(64))
   assert.equal(u.find('允许何参与本单').checked, false)
-  assert.equal(u.find('附带本次资料').checked, false)
 })
 
 test('M81 断线或不匹配回执只读核对，重开仍保留原单号，空结果后手工重试同号', async (t) => {
@@ -275,7 +290,7 @@ test('M81 断线或不匹配回执只读核对，重开仍保留原单号，空�
   await u.submit()
   const original = u.requests.at(-1).id
   assert.match(u.d.body.textContent, /接单结果未知/)
-  assert.equal(u.button('授权并自主执行'), undefined)
+  assert.equal(u.button('派工'), undefined)
   assert.doesNotMatch(JSON.stringify(u.w.sessionStorage), /本次资料|偏好|核对日期/)
   await u.render(null)
   await u.render(u.props)
@@ -306,7 +321,7 @@ test('M81 出现权限、页面令牌和项目预算变化时不发单', async (
   await u.submit()
   u.props.c.duty.ledger.limits.meeting = { calls: 0 }
   await u.render(u.props)
-  assert.ok(u.checkbox().disabled)
+  assert.ok(u.main().disabled)
   assert.equal(u.requests.filter((r) => r.op === 'submit').length, 0)
 })
 
@@ -318,17 +333,20 @@ test('M81 周期计划只核对单人和固定材料，不会同时创建即时�
       schedule: { summary: '每天一次，最多两次', submit: async (order) => orders.push(order) },
     },
   })
-  await u.ready()
+  await u.ready('创建自主计划')
   u.props.c.duty.ledger.limits.daily = { calls: 0 }
   await u.render(u.props)
-  assert.ok(u.checkbox().disabled, '计划尚未生成版本时也要检查本计划额度')
+  assert.ok(u.main('创建自主计划').disabled, '计划尚未生成版本时也要检查本计划额度')
   delete u.props.c.duty.ledger.limits.daily
   await u.render(u.props)
-  await u.confirm()
+  await u.ready('创建自主计划')
   assert.equal(u.find('自主工作目标').readOnly, true)
   assert.equal(u.find('本次自主资料').readOnly, true)
   assert.equal(u.find('允许何参与本单'), null)
-  await u.click(u.button('授权并创建自主计划'))
+  // A schedule repeats its calls, so it is always confirmed once.
+  await u.ask('创建自主计划')
+  assert.match(u.card().textContent, /按周期反复调用模型/)
+  await u.click(u.button('确认派工'))
   assert.deepEqual(u.submitted, ['daily'])
   assert.equal(orders[0].source, u.props.material)
   assert.equal(orders[0].limit, 24)
@@ -378,7 +396,7 @@ test('M81 已接单但回执丢失，按原单号核对后恢复状态，不再�
   assert.deepEqual(u.submitted, [order.id])
   assert.equal(u.w.sessionStorage.length, 0)
   assert.equal(u.requests.filter((r) => r.op === 'submit').length, 1)
-  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.card(), null)
 })
 
 test('M83 原入口同一标识换定义和跨页停用插件时清空勾选与许可', async (t) => {
@@ -386,19 +404,18 @@ test('M83 原入口同一标识换定义和跨页停用插件时清空勾选与�
   const choice = () => u.d.querySelector('details input[type=checkbox]')
   await u.ready()
   await u.click(choice())
-  await u.confirm()
-  assert.ok(choice().checked && u.checkbox().checked)
+  await u.ask()
+  assert.ok(choice().checked && u.card())
   const c = company()
   c.m14.installed[0].item.body = '核对更新后的日期。'
   await u.render({ ...u.props, c })
   await u.ready()
-  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.card(), null)
   assert.equal(choice().checked, false)
   await u.click(choice())
-  await u.confirm()
+  await u.ask()
   u.w.dispatchEvent(new u.w.StorageEvent('storage', { key: 'consors:plugins:v1:studio' }))
-  await until(() => !u.checkbox().checked && !choice().checked)
-  assert.ok(u.button('授权并自主执行').disabled)
+  await until(() => !u.card() && !choice().checked)
   assert.equal(u.requests.filter((r) => r.op === 'submit').length, 0)
 })
 
@@ -423,10 +440,10 @@ test('M81 本单手动选择长期记忆和个人经验，刷新及换人撤销�
   await until(allow)
   assert.equal(allow().checked, false)
   await u.click(allow())
-  await u.confirm()
+  await u.ask()
   await u.click(u.button('刷新记忆目录'))
   await until(allow)
-  assert.equal(u.checkbox().checked, false)
+  assert.equal(u.card(), null)
   assert.equal(allow().checked, false)
   await u.click(allow())
   await u.click(u.find('允许何参与本单'))

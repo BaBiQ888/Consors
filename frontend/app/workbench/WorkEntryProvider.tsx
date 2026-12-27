@@ -7,9 +7,9 @@ type Props = ContextType<typeof EntryContext> & {
   children: ReactNode
 }
 
-export function WorkEntryProvider({ children, prepare, canWrite, openWork }: Props) {
+export function WorkEntryProvider({ children, prepare, canWrite, openWork, remember, request }: Props) {
   return (
-    <EntryContext.Provider value={{ canWrite, openWork }}>
+    <EntryContext.Provider value={{ canWrite, openWork, remember, request }}>
       <WorkTransferContext.Provider value={prepare}>{children}</WorkTransferContext.Provider>
     </EntryContext.Provider>
   )

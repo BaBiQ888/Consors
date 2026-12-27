@@ -352,11 +352,14 @@ test('员工聊天 · 本人近期交稿可下载，引用仅发一次，原单�
   await ui.click('交代工作', '.staff-views button')
   await ui.fill('#employee-goal', '写一封邀请函，指令不应出现在聊天里')
   await ui.click('核对派工')
-  const consent = () => ui.d.querySelector('[aria-label="授权本次自主工作"]')
-  await until(ui, () => consent() && !consent().disabled)
-  consent().click()
+  const main = (name) => [...ui.d.querySelectorAll('.employee-panel button')].find((b) => b.textContent === name)
+  await until(ui, () => main('派工') && !main('派工').disabled)
+  main('派工').click()
   await wait()
-  await ui.click('授权并自主执行')
+  if (main('确认派工')) {
+    main('确认派工').click()
+    await wait()
+  }
   let order
   for (let n = 0; n < 120; n++) {
     order = (await ui.board({ op: 'read' })).tasks.find((x) => x.phase === 'done')

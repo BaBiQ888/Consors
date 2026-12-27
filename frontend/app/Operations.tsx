@@ -49,7 +49,9 @@ export function Operations(props: WorkbenchProps) {
     change(71, seed)
   }
   return (
-    <WorkEntryProvider prepare={prepare} canWrite={props.canWrite} openWork={context.openWork}>
+    <WorkEntryProvider prepare={prepare} canWrite={props.canWrite} openWork={context.openWork}
+      remember={(edit) => props.mutate(edit)}
+      request={(command) => (duty ? duty.request(c.id, command) : Promise.resolve(false))}>
       <dialog
         ref={dialog}
         aria-label={focused ? title : '经营工作台'}

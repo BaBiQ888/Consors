@@ -102,20 +102,7 @@ async function authorize(ui, kind, attach) {
   const details = ui.d.querySelector('details[data-entry-kind="' + kind + '"]')
   assert.ok(details, kind)
   if (!details.open) details.querySelector('summary').click()
-  const checkbox = (label) => details.querySelector('[aria-label="' + label + '"]')
-  const consent = () => checkbox('授权本次自主工作')
-  await until(ui, () => consent() && !consent().disabled)
-  assert.equal(consent().checked, false)
-  if (attach) {
-    assert.equal(checkbox('附带本次资料').checked, false)
-    checkbox('附带本次资料').click()
-    await wait()
-  }
-  consent().click()
-  await wait()
-  const count = ui.orders().length
-  await ui.click('授权并自主执行')
-  await until(ui, () => ui.orders().length === count + 1)
+  await dispatch(ui, details, attach)
   const order = ui.orders().at(-1)
   assert.equal(order.engine, 'model')
   assert.equal(order.employees.length, 1)
@@ -124,6 +111,26 @@ async function authorize(ui, kind, attach) {
   const record = () => details.querySelector('article[data-entry-order="' + order.id + '"]')
   await until(ui, () => record()?.querySelector('.entry-result'))
   return record
+}
+
+// One button sends the order (M118). Attached material goes along unless taken
+// out; a confirmation card appears only when the owner must decide.
+async function dispatch(ui, scope, attach = true, label = '派工') {
+  const button = (name) => [...scope.querySelectorAll('button')].find((b) => b.textContent === name)
+  await until(ui, () => button(label) && !button(label).disabled)
+  const material = scope.querySelector('[aria-label="附带本次资料"]')
+  if (material && material.checked !== attach) {
+    material.click()
+    await wait()
+  }
+  const count = ui.orders().length + ui.commands.filter((c) => c.op === 'rework' || c.op === 'continue').length
+  button(label).click()
+  await wait()
+  if (button('确认派工')) {
+    button('确认派工').click()
+    await wait()
+  }
+  await until(ui, () => ui.orders().length + ui.commands.filter((c) => c.op === 'rework' || c.op === 'continue').length === count + 1)
 }
 
 async function accept(ui, record) {
@@ -365,26 +372,22 @@ test('办公室 · 员工小窗复用私聊来源，邀请同事后重新核权�
   roster.dispatchEvent(new ui.w.Event('change', { bubbles: true }))
   await wait()
   await ui.click('核对派工')
-  const check = () => ui.d.querySelector('[aria-label="授权本次自主工作"]')
+  const panel = ui.d.querySelector('.employee-panel')
+  const send = () => [...panel.querySelectorAll('button')].find((b) => b.textContent === '派工')
   const invited = () => ui.d.querySelector('[aria-label="允许' + partner.name + '参与本单"]')
-  await until(ui, () => check() && !check().disabled)
+  await until(ui, () => send() && !send().disabled)
   assert.equal(invited().checked, true)
   assert.equal(ui.d.querySelector('[aria-label="自主决策上限"]'), null)
   assert.doesNotMatch(ui.d.querySelector('.employee-panel').textContent, /决策上限|轮次|每轮|整单共享|演示任务/)
-  assert.equal(ui.d.querySelector('[aria-label="附带本次资料"]').checked, false)
-  assert.equal(check().checked, false)
-  check().click()
-  await wait()
+  assert.equal(ui.d.querySelector('[aria-label="授权本次自主工作"]'), null)
   await ui.click('返回修改')
   await ui.click('核对派工')
-  await until(ui, () => check() && !check().disabled)
-  assert.equal(check().checked, false)
+  await until(ui, () => send() && !send().disabled)
   assert.equal(ui.orders().length, 0)
   assert.equal(ui.seen.length, 0)
-  check().click()
-  await wait()
-  await ui.click('授权并自主执行')
-  await until(ui, () => ui.orders().length === 1)
+  // The dropped file is attached by default; taking it out keeps it from the order.
+  assert.equal(ui.d.querySelector('[aria-label="附带本次资料"]').checked, true)
+  await dispatch(ui, panel, false)
   const [order] = ui.orders()
   assert.equal(order.owner, owner.id)
   assert.equal(order.origin.kind, 'private')
@@ -443,11 +446,7 @@ test('办公室 · 交稿同步待办、定位原单，合并进度保留验收�
   await ui.click('核对派工')
   const field = (name) => ui.d.querySelector('.employee-panel [aria-label="' + name + '"]')
   await until(ui, () => field('附带本次资料'))
-  field('附带本次资料').click()
-  await until(ui, () => field('授权本次自主工作')?.disabled === false)
-  field('授权本次自主工作').click()
-  await wait()
-  await ui.click('授权并自主执行')
+  await dispatch(ui, ui.d.querySelector('.employee-panel'))
   const bell = () => ui.d.querySelector('header .m42-bell')?.getAttribute('aria-label')
   await until(ui, () => bell()?.includes('1 条未读'))
   await ui.click('经营工作台')
@@ -497,9 +496,8 @@ test('M81 私聊原入口补齐资料再退回返工，两次重新授权后验�
     button().click()
     const field = (name) => record().querySelector('[aria-label="' + name + '"]')
     await until(ui, () => field('本次自主资料'))
-    const consent = () => field('授权本次自主工作')
-    assert.equal(consent().checked, false)
-    assert.equal(consent().disabled, true)
+    const submit = () => [...record().querySelectorAll('button')].find((b) => b.textContent === (redo ? '提交返工' : '提交续办'))
+    assert.equal(submit().disabled, true)
     const type = async (name, value) => {
       const el = field(name)
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
@@ -508,10 +506,7 @@ test('M81 私聊原入口补齐资料再退回返工，两次重新授权后验�
     }
     if (redo) await type('返工反馈', '明确开放日')
     await type('本次自主资料', '书店周五开放。')
-    await until(ui, () => !consent().disabled)
-    consent().click()
-    await wait()
-    await ui.click('授权并' + label)
+    await dispatch(ui, record(), true, redo ? '提交返工' : '提交续办')
     const sent = () => ui.commands.find((cmd) => cmd.op === (redo ? 'rework' : 'continue'))
     await until(ui, sent)
     assert.deepEqual(sent().origin, ui.orders()[0].origin)

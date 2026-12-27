@@ -282,8 +282,11 @@ test('M107 本机协议下按成员排队回复，项目仅预选组员，派工
   await wait()
   assert.ok(field('允许' + b.name + '参与本单')?.checked, ui.d.querySelector('.room-work').textContent.slice(-390))
   assert.equal(field('允许' + other.name + '参与本单'), null)
-  assert.equal(field('附带本次资料').checked, false)
-  assert.equal(field('授权本次自主工作').checked, false)
+  // Attached material goes along by default (M118); this room order leaves it out.
+  assert.equal(field('附带本次资料').checked, true)
+  field('附带本次资料').click()
+  await wait()
+  assert.equal(field('授权本次自主工作'), null)
   assert.deepEqual(orders, [])
   async function until(predicate) {
     for (let i = 0; i < 150; i++) {
@@ -293,10 +296,14 @@ test('M107 本机协议下按成员排队回复，项目仅预选组员，派工
     }
     assert.fail(ui.d.querySelector('.room-work').textContent.slice(-380))
   }
-  await until(() => field('授权本次自主工作')?.disabled === false)
-  field('授权本次自主工作').click()
+  const main = (name) => [...ui.d.querySelectorAll('.room-work button')].find((b) => b.textContent === name)
+  await until(() => main('派工') && !main('派工').disabled)
+  main('派工').click()
   await wait()
-  await ui.click('授权并自主执行')
+  if (main('确认派工')) {
+    main('确认派工').click()
+    await wait()
+  }
   await until(() => field('确认验收本单'))
   assert.equal(orders.length, 1)
   assert.equal(orders[0].origin.id, id)

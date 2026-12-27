@@ -254,7 +254,7 @@ export function EmployeeAssignment({
           {choosingPartner && (
             <strong>{others.length ? '选择一位同事与' + e.name + '协作' : '暂时没有其他在岗同事'}</strong>
           )}
-          {choosingFile && <small>资料只会加入{e.name}的草稿，核对授权后才能使用。</small>}
+          {choosingFile && <small>资料会随本单交给{e.name}，派工前可以移除。</small>}
           {choosingFile && attachment}
           {employeeView === 'collaborate' && roster}
           {goalField}

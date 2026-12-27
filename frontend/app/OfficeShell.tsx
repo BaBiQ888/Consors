@@ -59,6 +59,20 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
       prepare={workbench ? null : prepare}
       canWrite={() => !workbench && state.canWrite()}
       openWork={(root) => state.operate(72, { name: '工作单编号', text: '', workRoot: root })}
+      remember={(edit) => {
+        try {
+          return state.companyPorts(AbortSignal.timeout(10000)).write(edit)
+        } catch {
+          return false
+        }
+      }}
+      request={async (command) => {
+        try {
+          return (await state.companyPorts(AbortSignal.timeout(10000)).request?.(command)) ?? false
+        } catch {
+          return false
+        }
+      }}
     >
       <DailyView.Provider value={surface.daily}>
         <main data-period={period} className={'app ' + (hidden ? 'closed' : '') + (home ? ' daily-home' : '')}>
