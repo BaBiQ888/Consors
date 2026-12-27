@@ -416,14 +416,15 @@ test('办公室 · 员工小窗复用私聊来源，邀请同事后重新核权�
   assert.equal(ui.orders().length, 1)
 })
 
-test('办公室 · 单模型仅展示估价，工作台预算搜索直接到用量且不发送模型请求', async (t) => {
+test('办公室 · 模型中心只列模型与全公司切换，工作台预算搜索直接到用量且不发送模型请求', async (t) => {
   const ui = await hosted(t)
   await ui.click('经营工作台')
   await ui.click('模型中心', '.ws-menu button')
   await until(ui, () => ui.d.querySelector('.m33-option'))
   const panel = ui.d.querySelector('.m33')
-  assert.match(panel.textContent, /估算单次费用/)
-  assert.doesNotMatch(panel.textContent, /预估最低|按一次请求比价/)
+  assert.match(panel.textContent, /全公司模型/)
+  assert.match(panel.textContent, /给某位员工单独指定/)
+  assert.doesNotMatch(panel.textContent, /估算单次费用|预估最低|按一次请求比价|管理员环境变量/)
   ui.d.querySelector('.ws-directory summary').click()
   await ui.fill('.ws-directory input', '预算')
   await ui.click('预算与用量', '.ws-directory button')

@@ -94,10 +94,25 @@ export class ModelConnections {
   #list() {
     return {
       priceUpdates: true,
+      keepUpdates: true,
       version: this.#version, restart: this.restart, fixedDefault: !!this.#initial.model, defaultAlias: this.#initial.model || this.#entries[0]?.alias || '',
       connections: this.#entries.map(({ alias, protocol, baseURL, model, key, prices }) =>
         ({ alias, model, protocol, origin: new URL(baseURL).origin, hasKey: !!key, prices })),
     }
+  }
+
+  // An edit may leave the address or key blank to keep the stored values.
+  // A stored key is kept only for the same origin and is never sent back, so
+  // a blank key never removes it and never follows a new provider.
+  #kept(entries: readonly Connection[], value: unknown) {
+    check(record(value) && typeof value.alias === 'string' && typeof value.baseURL === 'string' && typeof value.key === 'string')
+    const old = entries.find(item => item.alias === value.alias)
+    check(old, '只能沿用已保存连接的地址和密钥。')
+    const baseURL = value.baseURL || old.baseURL
+    let same = false
+    try { same = new URL(baseURL).origin === new URL(old.baseURL).origin } catch { /* parse reports it */ }
+    check(value.key || !old.key || same, '换了服务地址，请重新填写 API Key。')
+    return { ...value, baseURL, key: value.key || (same ? old.key : '') }
   }
 
   readonly request = (data: unknown, signal: AbortSignal) => {
@@ -124,8 +139,9 @@ export class ModelConnections {
       check(pos !== 0 || this.#initial.model || next.length === 1, '请先将其他连接设为默认模型。')
       next.splice(pos, 1)
     } else {
-      check(data.op === 'save' && exact(data, ['op', 'entry', 'approved', 'version', 'replace']))
-      const entry = parse(data.entry)
+      const keep = data.keep === true
+      check(data.op === 'save' && exact(data, ['op', 'entry', 'approved', 'version', 'replace', ...(keep ? ['keep'] : [])]))
+      const entry = parse(keep ? this.#kept(next, data.entry) : data.entry)
       const pos = next.findIndex(item => item.alias === entry.alias)
       check(data.replace === (pos >= 0), '连接已存在，请使用修改入口或填写不同的名称。')
       if (pos >= 0) next[pos] = entry
