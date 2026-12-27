@@ -9,26 +9,16 @@
   flex: 1 1 230px;
 }
 .m33-head p,
-.m33-current small,
 .m33-option small {
   font-size: 13px;
   color: #4e685e;
   font-weight: 400;
 }
-.m33 .m33-current {
-  display: grid;
-  flex: 1 1 190px;
-  gap: 2px;
+.m33 .m33-title {
+  justify-content: space-between;
 }
-.m33 .m33-size {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-}
-.m33 .m33-size input {
-  width: 115px;
-  font-variant-numeric: tabular-nums;
+.m33 .m33-title h3 {
+  margin: 0;
 }
 .m33-options {
   display: grid;
@@ -51,29 +41,31 @@
   white-space: normal;
 }
 .m33 button.m33-option:hover:not(:disabled),
-.m33 button.m33-option[aria-pressed='true'] {
+.m33 button.m33-option[aria-checked='true'] {
   background: #eef7e5;
   border-color: #52805d;
 }
-.m33-id,
-.m33-cost {
+.m33-id {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
 }
-.m33-id small {
+.m33-id small,
+.m33-tag {
   font-size: 11px;
   background: #e1edd5;
   border-radius: 5px;
   padding: 2px 6px;
   color: #245640;
 }
-.m33-cost {
-  justify-content: space-between;
-  font-size: 16px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+.m33-tag {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.m33 .m33-option .m33-users {
+  color: #245640;
+  font-weight: 600;
 }
 .m33-confirm {
   background: #f0f5e8;
@@ -101,7 +93,6 @@
 .m33-span {
   grid-column: 1 / -1;
 }
-.m33-url,
 .m33-connection {
   display: flex;
   gap: 10px;
@@ -116,26 +107,12 @@
   min-width: 0;
   flex: 1 1 200px;
 }
-.m33-url small,
 .m33-connection small {
   display: block;
   color: #476358;
 }
 .m33-url code {
   min-width: 0;
-}
-.m33-approve {
-  cursor: pointer;
-  user-select: none;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-.m33-approve input {
-  flex: 0 0 auto;
-  margin-top: 4px;
 }
 .m33-blocker {
   color: #805018;
@@ -146,7 +123,16 @@
   font-size: 13px;
   line-height: 1.6;
 }
-.m33-approve:has(:disabled) {
-  cursor: not-allowed;
-  color: #627568;
+.m33-form {
+  padding-top: 4px;
+  border-top: 1px solid #e3eadf;
+}
+.m33 small.m33-url {
+  display: block;
+  padding: 0;
+  background: none;
+}
+.m33-connection small.m33-tag {
+  display: inline-block;
+  vertical-align: 1px;
 }

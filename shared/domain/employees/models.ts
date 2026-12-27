@@ -87,3 +87,41 @@ export function switchModel(
   person.agent = { ...profile, model: next }
   log(c, person.name + ' 更新了模型选择，' + (next || '跟随公司默认模型'))
 }
+
+// "The whole company uses this model": pin every employee who may call a
+// model, so nobody keeps following a default that might not change. Local-only
+// staff keep their permission boundary; busy staff keep their running work.
+export function unifyPlan(c: Company, alias: string) {
+  const changed: string[] = []
+  const waiting: string[] = []
+  const local: string[] = []
+  for (const person of c.staff) {
+    const profile = profileOf(person)
+    if (profile.model === null) local.push(person.name)
+    else if (profile.model === alias) continue
+    else if (busy(c, person.id)) waiting.push(person.name)
+    else changed.push(person.id)
+  }
+  return { changed, waiting, local }
+}
+
+export function unifyKey(c: Company, alias: string, routes: ModelRoute[]) {
+  return JSON.stringify([
+    c.id,
+    alias,
+    routes.find((r) => r.alias === alias),
+    c.staff.map((s) => [s.id, profileOf(s).model, busy(c, s.id)]),
+  ])
+}
+
+export function unifyModel(c: Company, alias: string, routes: ModelRoute[], approval: string) {
+  if (!routes.some((r) => r.alias === alias)) throw Error('请重新选择可用模型。')
+  if (approval !== unifyKey(c, alias, routes)) throw Error('员工或模型已变化，请重新核对。')
+  const plan = unifyPlan(c, alias)
+  for (const id of plan.changed) {
+    const person = employee(c, id)
+    person.agent = { ...profileOf(person), model: alias }
+  }
+  if (plan.changed.length) log(c, '全公司改用 ' + alias + '，共 ' + plan.changed.length + ' 人')
+  return plan
+}

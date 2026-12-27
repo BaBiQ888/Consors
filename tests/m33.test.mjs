@@ -185,6 +185,34 @@ test('M33 · cost comparison skips unknown prices and protects local-only and st
   assert.throws(() => change(key()), /仅限本地/)
 })
 
+test('M33 · 全公司统一模型：固定能调用模型的员工，跳过仅本地与进行中的员工，旧核对失效', () => {
+  const c = domain.makeCompany('统一模型', true)
+  assert.ok(c.staff.length >= 4)
+  const routes = [
+    { alias: 'lead', model: 'lead', destination: 'https://a.invalid', prices: [4, 8] },
+    { alias: 'economy', model: 'lite', destination: 'https://b.invalid', prices: [1, 2] },
+  ]
+  const [first, pinned, local, working] = c.staff
+  local.agent = { ...tools.defaults(), model: null }
+  pinned.agent = { ...tools.defaults(), model: 'economy' }
+  c.duty = { pending: [], ack: [], ledger: { limits: { '': { calls: 10, usd: null } },
+    totals: { used: 0, held: 0, amount: 0, unknown: 0 }, prices: null,
+    jobs: [{ id: 'busy', owner: working.id, name: '进行中', engine: 'model', status: 'running', created: 1, updated: 1 }] } }
+  const key = ui.unifyKey(c, 'economy', routes)
+  assert.throws(() => ui.unifyModel(c, 'missing', routes, key), /可用模型/)
+  assert.throws(() => ui.unifyModel(c, 'economy', routes, ui.unifyKey(c, 'lead', routes)), /变化/)
+  const plan = ui.unifyModel(c, 'economy', routes, key)
+  assert.deepEqual(plan.waiting, [working.name])
+  assert.deepEqual(plan.local, [local.name])
+  assert.equal(plan.changed.length, c.staff.length - 3)
+  assert.equal(first.agent.model, 'economy')
+  assert.equal(local.agent.model, null)
+  assert.equal(tools.profileOf(working).model, '')
+  assert.match(c.events[0].text, /全公司改用 economy/)
+  assert.throws(() => ui.unifyModel(c, 'economy', routes, key), /变化/)
+  assert.deepEqual(ui.unifyPlan(c, 'economy').changed, [])
+})
+
 test('M33 · two HTTP providers receive isolated secrets, exact models and scoped budgets, no automatic fallback', async (t) => {
   const { a, b, db } = await setup(t)
   const first = ticket('staff')
@@ -317,7 +345,7 @@ test('M33 · CLI dry-run and authorization are bound to the exact chosen alias a
   assert.equal(b.sends.length, 1)
 })
 
-test('M33 · UI explains failed calls and switches providers only after confirmation, without automatically calling the new endpoint', async (t) => {
+test('M33 · UI explains failed calls, switches one employee or the whole company without checkboxes, never calling the new endpoint', async (t) => {
   const { a, b, settings, db } = await setup(t)
   const c = domain.makeCompany('模型路由', true)
   const [person, local] = c.staff
@@ -381,49 +409,48 @@ test('M33 · UI explains failed calls and switches providers only after confirma
     assert.deepEqual(errors, [])
   })
   w.eval(js.outputFiles[0].text)
-  const choose = () => d.querySelector('[aria-label="选择模型 economy"]')
+  const option = (alias) => d.querySelector('[aria-label="选择模型 ' + alias + '"]')
   const button = (name) =>
     [...d.querySelectorAll('button')].find((el) => el.textContent.trim() === name)
-  const ack = () => d.querySelector('.m33-confirm input')
-  const sel = () => d.querySelector('[aria-label="选择模型使用人"]')
-  await until(choose)
-  assert.match(d.body.textContent, /未自动重发/)
-  assert.match(choose().textContent, /经济备选/)
-  assert.ok(choose().textContent.includes(b.origin))
+  const pick = (label, value) => {
+    const el = d.querySelector('[aria-label="' + label + '"]')
+    Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value').set.call(el, value)
+    el.dispatchEvent(new w.Event('change', { bubbles: true }))
+  }
+  await until(() => option('economy'))
+  assert.match(d.body.textContent, /没有自动重发/)
+  assert.ok(option('economy').textContent.includes(b.origin))
   assert.doesNotMatch(d.body.textContent, redacted)
-  choose().click()
-  await until(ack)
-  assert.ok(button('确认切换').disabled)
-  ack().click()
-  await until(() => !button('确认切换').disabled)
-  sel().value = local.id
-  sel().dispatchEvent(new w.Event('change', { bubbles: true }))
-  await until(() => choose().disabled)
-  assert.equal(ack(), null)
-  sel().value = person.id
-  sel().dispatchEvent(new w.Event('change', { bubbles: true }))
-  await until(() => !choose().disabled)
-  choose().click()
-  await until(ack)
-  assert.equal(ack().checked, false)
-  ack().click()
-  await until(() => !button('确认切换').disabled)
+  assert.doesNotMatch(d.body.textContent, /输入 Token|比价|经济备选|已核对服务地址和费用/)
+  // One employee: choose and save, no checkbox. A stale page changes nothing.
+  pick('选择员工模型', 'economy')
+  await until(() => !button('保存').disabled)
   w.stale = true
-  button('确认切换').click()
+  button('保存').click()
   await until(() => d.body.textContent.includes('存档已过期'))
-  assert.equal(ack().checked, false)
   assert.equal(w.c.staff[0].agent, undefined)
   w.stale = false
-  ack().click()
-  await until(() => !button('确认切换').disabled)
-  button('确认切换').click()
+  button('保存').click()
   await until(() => w.c.staff[0].agent?.model === 'economy')
   assert.equal(b.sends.length, 0)
-  button('查看员工模型与预算').click()
-  await until(() => d.querySelector('.m30-target'))
-  assert.ok(d.querySelector('.m30-target').textContent.includes(b.origin))
-  assert.equal(button('运行本项'), undefined)
-  assert.equal(d.querySelector('.m30 input[type="checkbox"]'), null)
+  pick('选择模型使用人', local.id)
+  await until(() => d.querySelector('[aria-label="选择员工模型"]').disabled)
+  assert.match(d.body.textContent, /仅限本地 Pi/)
+  // Whole company: a money cap makes an unpriced model a visible blocker.
+  option('unpriced').click()
+  await until(() => d.querySelector('.m33-confirm'))
+  assert.match(d.querySelector('.m33-confirm').textContent, /没有单价，调用会被拒绝/)
+  button('取消').click()
+  await until(() => !d.querySelector('.m33-confirm'))
+  option('economy').click()
+  await until(() => d.querySelector('.m33-confirm'))
+  const others = c.staff.length - 2
+  assert.match(d.querySelector('.m33-confirm').textContent, new RegExp(others + ' 位员工改用 economy'))
+  assert.match(d.querySelector('.m33-confirm').textContent, /仍用 lead/)
+  button('确认切换').click()
+  await until(() => d.body.textContent.includes('全公司已改用 economy'))
+  assert.ok(w.c.staff.filter((s) => s.id !== local.id).every((s) => s.agent?.model === 'economy'))
+  assert.equal(w.c.staff.find((s) => s.id === local.id).agent.model, null)
   assert.equal(a.sends.length, 1)
   assert.equal(b.sends.length, 0)
   req(db, submit(ticket(person.id, 'economy', c.id)), c.id)
