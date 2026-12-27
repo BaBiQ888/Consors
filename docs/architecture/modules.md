@@ -120,7 +120,7 @@
 | [frontend/modules/employees/application/business/projectDocuments.ts](../../frontend/modules/employees/application/business/projectDocuments.ts) | 12 / 1 | — |
 | [frontend/modules/employees/application/business/projectMedia.ts](../../frontend/modules/employees/application/business/projectMedia.ts) | 3 / 1 | — |
 | [frontend/modules/employees/application/business/projectPlanning.ts](../../frontend/modules/employees/application/business/projectPlanning.ts) | 13 / 1 | — |
-| [frontend/modules/employees/application/business/projectProcedures.ts](../../frontend/modules/employees/application/business/projectProcedures.ts) | 8 / 1 | — |
+| [frontend/modules/employees/application/business/projectProcedures.ts](../../frontend/modules/employees/application/business/projectProcedures.ts) | 9 / 1 | — |
 | [frontend/modules/employees/application/business/projectQuality.ts](../../frontend/modules/employees/application/business/projectQuality.ts) | 12 / 1 | — |
 | [frontend/modules/employees/application/business/projectSupport.ts](../../frontend/modules/employees/application/business/projectSupport.ts) | 2 / 22 | — |
 | [frontend/modules/employees/application/business/projectWorkflow.ts](../../frontend/modules/employees/application/business/projectWorkflow.ts) | 6 / 1 | — |
@@ -142,7 +142,7 @@
 | [frontend/modules/employees/application/companyKnowledge.ts](../../frontend/modules/employees/application/companyKnowledge.ts) | 10 / 3 | [M98](../../specs/098-m98/plan.md)、[M105](../../specs/105-m105/plan.md) |
 | [frontend/modules/employees/application/companyOffice.ts](../../frontend/modules/employees/application/companyOffice.ts) | 9 / 3 | [M108](../../specs/108-m108/plan.md) |
 | [frontend/modules/employees/application/companyOperations.ts](../../frontend/modules/employees/application/companyOperations.ts) | 11 / 2 | [M107](../../specs/107-m107/plan.md) |
-| [frontend/modules/employees/application/companyOrders.ts](../../frontend/modules/employees/application/companyOrders.ts) | 19 / 16 | [M105](../../specs/105-m105/plan.md)、[M107](../../specs/107-m107/plan.md)、[M109](../../specs/109-m109/plan.md)、[M118](../../specs/118-m118/plan.md) |
+| [frontend/modules/employees/application/companyOrders.ts](../../frontend/modules/employees/application/companyOrders.ts) | 21 / 16 | [M105](../../specs/105-m105/plan.md)、[M107](../../specs/107-m107/plan.md)、[M109](../../specs/109-m109/plan.md)、[M118](../../specs/118-m118/plan.md) |
 | [frontend/modules/employees/application/companyTeam.ts](../../frontend/modules/employees/application/companyTeam.ts) | 9 / 3 | [M106](../../specs/106-m106/plan.md) |
 | [frontend/modules/employees/application/companyTools.ts](../../frontend/modules/employees/application/companyTools.ts) | 13 / 28 | [M102](../../specs/102-m102/plan.md)、[M103](../../specs/103-m103/plan.md) |
 | [frontend/modules/employees/application/deliveryTitle.ts](../../frontend/modules/employees/application/deliveryTitle.ts) | 1 / 2 | [M81](../../specs/081-m81/plan.md) |
@@ -830,7 +830,7 @@
 | [shared/domain/office/snapshot.ts](../../shared/domain/office/snapshot.ts) | 32 / 1 | [M1](../../specs/001-m01/plan.md)、[M28](../../specs/028-m28/plan.md)、[M106](../../specs/106-m106/plan.md)、[M112](../../specs/112-m112/plan.md) |
 | [shared/domain/office/social.ts](../../shared/domain/office/social.ts) | 4 / 6 | [M20](../../specs/020-m20/plan.md) |
 | [shared/domain/office/talent.ts](../../shared/domain/office/talent.ts) | 10 / 12 | [M17](../../specs/017-m17/plan.md)、[M24](../../specs/024-m24/plan.md)、[M34](../../specs/034-m34/plan.md)、[M102](../../specs/102-m102/plan.md)、[M106](../../specs/106-m106/plan.md) |
-| [shared/domain/office/tasks.ts](../../shared/domain/office/tasks.ts) | 4 / 3 | [M1](../../specs/001-m01/plan.md) |
+| [shared/domain/office/tasks.ts](../../shared/domain/office/tasks.ts) | 4 / 4 | [M1](../../specs/001-m01/plan.md) |
 | [shared/domain/organization/finance.ts](../../shared/domain/organization/finance.ts) | 3 / 14 | [M19](../../specs/019-m19/plan.md)、[M109](../../specs/109-m109/plan.md) |
 | [shared/domain/organization/marketplace.ts](../../shared/domain/organization/marketplace.ts) | 5 / 4 | [M24](../../specs/024-m24/plan.md) |
 | [shared/domain/platform/backgroundTeams.ts](../../shared/domain/platform/backgroundTeams.ts) | 7 / 7 | [M13](../../specs/013-m13/plan.md)、[M27](../../specs/027-m27/plan.md)、[M29](../../specs/029-m29/plan.md)、[M35](../../specs/035-m35/plan.md) |
@@ -841,7 +841,7 @@
 | [shared/domain/projects/desktop.ts](../../shared/domain/projects/desktop.ts) | 2 / 0 | — |
 | [shared/domain/projects/desktopActions.ts](../../shared/domain/projects/desktopActions.ts) | 2 / 4 | [M58](../../specs/058-m58/plan.md)、[M66](../../specs/066-m66/plan.md)、[M97](../../specs/097-m97/plan.md) |
 | [shared/domain/projects/diff.ts](../../shared/domain/projects/diff.ts) | 0 / 6 | [M4](../../specs/004-m04/plan.md)、[M65](../../specs/065-m65/plan.md) |
-| [shared/domain/projects/documents.ts](../../shared/domain/projects/documents.ts) | 3 / 17 | [M18](../../specs/018-m18/plan.md) |
+| [shared/domain/projects/documents.ts](../../shared/domain/projects/documents.ts) | 3 / 19 | [M18](../../specs/018-m18/plan.md) |
 | [shared/domain/projects/documentsWrite.ts](../../shared/domain/projects/documentsWrite.ts) | 1 / 4 | [M18](../../specs/018-m18/plan.md) |
 | [shared/domain/projects/fileVersions.ts](../../shared/domain/projects/fileVersions.ts) | 1 / 4 | [M4](../../specs/004-m04/plan.md) |
 | [shared/domain/projects/launch.ts](../../shared/domain/projects/launch.ts) | 0 / 1 | — |

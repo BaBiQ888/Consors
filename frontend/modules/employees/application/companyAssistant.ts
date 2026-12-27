@@ -71,7 +71,7 @@ const directory = businessDirectory()
 const stale = '公司、人员、连接或授权已变化，请重新描述需求。'
 
 function guidance(last: Observation | undefined, duplicate: boolean) {
-  if (duplicate) return '重复查询已阻止。请依据已有结果回答或继续处理尚未完成的步骤。'
+  if (duplicate) return '重复查询已阻止。上一次读取的结果仍然有效。若这些记录已经能回答问题，请直接用 finish 给出答案。有尚未完成的需求时，请选择其他操作。'
   if (last?.status === 'error' && last.tool.startsWith('business_execute/'))
     return '刚才的业务操作未生效。请核对该项返回的字段和用户目标，修正后重新提交该操作。新建项目或工单无法修复错误。缺少必要材料时请说明。'
   if (last?.status === 'ok' && last.tool === 'organization_list')

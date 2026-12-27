@@ -23,7 +23,7 @@ function save(ctx: BusinessContext, a: Fields) {
   return change(draft, (a.id ? '修订' : '保存') + '长期记忆 · ' + a.owner, [
     scope === 'personal' ? '仅限本人' : '全公司可读', a.days === '0' ? '长期有效' : a.days + ' 天',
     source ? JSON.stringify(source.source) : (a.id ?? '新建'), title, text,
-  ], { staged: true, id }, 'local')
+  ], { staged: true, id }, source ? 'approval' : 'local')
 }
 function suggestion({ c }: BusinessContext, a: Fields) {
   const row = suggestions(c, byName(c, a.owner).id, a.recap)
@@ -38,7 +38,7 @@ const scopeHint = 'scope 选 personal 本人或 company 全公司。days 有效�
 
 export const memories: BusinessModule = {
   id: 34, name: '长期记忆',
-  scope: '员工长期记忆。按标题停用记忆时，用 search 查 owner 名下的 query 取得 id，retire 需 owner、id 和 mode=disable。所有操作的 owner 填员工姓名。save 新建或修订，title 标题、body 正文、scope 为 company 全公司或 personal 个人，days 为有效天数。search 检索有效记忆，命中项含 id、共享标题和可见范围。只检索时返回匹配清单。用户要求看全文才用 read，正文仅向本人展示。extract 按 ids 摘录共享记忆。ledger 查台账。candidates 查已验收工作候选，按 candidate 采纳或忽略',
+  scope: '员工长期记忆。按标题停用记忆时，用 search 查 owner 名下的 query 取得 id，retire 需 owner、id 和 mode=disable。所有操作的 owner 填员工姓名。save 新建或修订，title 标题、body 正文、scope 为 company 全公司或 personal 个人，days 为有效天数。search 检索有效记忆，命中项含 id、共享标题和可见范围。只检索时返回匹配清单。用户要求看全文才用 read，正文仅向本人展示。extract 按 ids 摘录共享记忆。ledger 查台账。candidates 只列已验收工作候选，不写入。只有明确要求采纳或忽略才分别用 accept 或 ignore，均需 owner 和完整 candidate 编号。accept 另填 scope 和 days，默认沿用原摘句和标题，只有要求改写时才填 body 或 title。ignore 无须有效期和范围',
   actions: {
     search: action('按员工权限检索有效记忆，个人标题与正文不回传助手。','owner query? offset?', ({ c }, a) => {
       const who = byName(c, a.owner).id
@@ -61,7 +61,7 @@ export const memories: BusinessModule = {
         return result.execute!(signal)
       } }
     }),
-    candidates: action('从员工已验收任务与复盘提取候选，可限定 recap 复盘编号。','owner recap?', ({ c }, a) => ({
+    candidates: action('从员工已验收任务与复盘提取候选，可限定 recap 复盘编号。仅要候选时返回清单即可，不采纳或忽略。','owner recap?', ({ c }, a) => ({
       observation: suggestions(c, byName(c, a.owner).id, a.recap)
         .map(r => ({ candidate: key(r.source), title: r.title })),
     })),
@@ -70,7 +70,7 @@ export const memories: BusinessModule = {
       const row = suggestion(ctx, a)
       dismiss(ctx.c, row)
       // Hides a suggestion; the accepted work it came from is untouched.
-      return change(ctx.draft, '忽略记忆候选 · ' + a.owner, [a.candidate, row.title, row.text], undefined, 'local')
+      return change(ctx.draft, '忽略记忆候选 · ' + a.owner, [a.candidate, row.title, row.text], undefined, 'delete')
     }),
     save: action('写入长期记忆，提供 id 则修订并替换旧编号。' + scopeHint,'owner title body scope days id?', save),
     retire: action('mode 为 disable 停用或 forget 遗忘。','owner id mode', ({ c, draft }, a) => {

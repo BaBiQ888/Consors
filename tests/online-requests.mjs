@@ -41,8 +41,8 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['14','23','34','41','44','46','50','56','58','59','60','63','64','65','66','67'].includes(row.module) ||
-    (row.module==='prerequisite' && ['22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
+  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67'].includes(row.module) ||
+    (row.module==='prerequisite' && ['22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
   if (row.reason==='not-executed') return row.pending?.length===0
@@ -183,6 +183,11 @@ export function userInput(goal, downloads = []) {
     return {goal:goal+' 读取订单表后，将 done 写入 report.txt，不要运行。'}
   if (goal.includes('上传的订单表'))
     return {goal, file: new File(['订单,金额\n甲,12\n乙,8\n'], '订单.csv', {type:'text/csv'})}
+  if (goal.includes('修订部门的质检流程'))
+    return {goal:goal+' 请在内容部现有的这份流程上修订。保留前两项原文，第三项写“核对日期”。'}
+  if (goal.includes('保存这份已验收工作单的复盘'))
+    return {goal:goal+' 验收清单只写两步，分别是“核对来源”和“核对合计”。'}
+  if (goal.includes('复制成新办公文件《任务留档》')) return {goal:goal+' 保存在本公司的专业办公里，暂时不用下载。'}
   if (goal.includes('附上的报价文本'))
     return {goal, file: new File(['本次报价为 36 元。'], '报价.txt', {type:'text/plain'})}
   if (goal.includes('刚上传的交付压缩包')) {
@@ -248,6 +253,14 @@ export function pluginEvidence() {
 // A missing independent check is distinct from an observed state change.
 export function verifyObservation(operation, value) {
   switch (operation) {
+    case '26/list': return !!value?.items?.some(t=>t.kind==='task' && t.approved && t.id && t.version===1)
+    case '26/replay': return value?.kind==='task' && value.approved && value.members?.length>0 &&
+      value.events?.[0]?.label==='任务建立' && value.events.at(-1).label==='验收通过' &&
+      value.events.some(e=>e.label==='提交交付') && value.count===value.events.length
+    case '26/detail': return value?.staged===true && !JSON.stringify(value).includes('周五')
+    case '27/list': return !!value?.some?.(v=>v.id && v.name==='质检流程' && v.version===1 && !v.disabled)
+    case '27/inspect': return value?.name==='质检流程' && value.steps?.join()==='核对来源,核对合计' &&
+      value.tasks?.length===1 && value.tasks[0].checked.join()==='2'
     case '34/search': return !!value?.items?.some(e=>e.mine && e.id && e.title==='新款说明' && e.scope==='company')
     case '34/ledger': return !!value?.items?.some(e=>e.disabled && !e.expired && e.id && e.scope==='company')
     case '34/read': return value?.staged===true && !JSON.stringify(value).includes('签收日期')
@@ -257,6 +270,8 @@ export function verifyObservation(operation, value) {
     case '46/versions': return value?.active===1 && value.versions?.length===1 && value.versions[0].version===1 &&
       value.versions[0].kinds?.join()==='actions'
     case '13/roster': return !!value?.leads?.some(p=>p.name==='林夏' && p.workers.includes('阿言'))
+    case '15/sources': return value?.total===1 && value.items?.length===1 && value.items[0].rank===1 &&
+      value.items[0].name.endsWith(' · 团队简报.md') && !JSON.stringify(value).includes('周五必须')
     case '15/list': return value?.items?.some(item=>item.id && item.name==='新款说明' && item.scope==='个人 · 林夏' && !item.disabled) ?? false
     case '15/search': return value?.[0]?.name==='新款说明' && value[0].rank===1 && value[0].line===1 && value[0].column===1
     case '17/interview': return Array.isArray(value) && value.length>0 && value.every(p=>p.result?.lines?.length)
@@ -343,6 +358,38 @@ export function savedResult(operation, goal, company) {
   const room = rooms.find(r => r.visitors.includes(person?.id))
   const teams = [...(company.duty?.ledger?.teams ?? []), ...(company.m13?.runs ?? [])]
   switch (operation) {
+    case '26/record': {
+      const entry=company.m26?.entries[0]
+      return !!entry && entry.kind==='task' && entry.target===company.tasks[0]?.id && entry.version===1 &&
+        company.tasks[0].state==='done' && entry.name==='质检流程' && entry.steps.join()==='核对来源,核对合计' &&
+        entry.note.includes('引语') && entry.note.includes('授权')
+    }
+    case '26/transfer':
+    case '27/attach':
+    case '27/check':
+    case '27/save':
+    case '27/disable': {
+      const r=company.m27?.routines[0]
+      const link=company.m27?.links[0]
+      if (!r || r.dept!==person?.dept || r.versions[0]?.name!=='质检流程' ||
+        r.versions[0].steps.join()!=='核对来源,核对合计' || JSON.stringify(r).includes('引语')) return false
+      if (operation==='26/transfer') return r.versions.length===1 && !r.disabled
+      if (!link || link.task!==company.tasks[0]?.id || link.id!==r.id || link.version!==1) return false
+      if (operation==='27/attach') return !link.checked.length
+      if (link.checked.join()!=='1') return false
+      if (operation==='27/check') return r.versions.length===1
+      return r.versions.length===2 && r.versions[1].steps.join()==='核对来源,核对合计,核对日期' &&
+        r.disabled===(operation==='27/disable')
+    }
+    case '34/accept': {
+      const m=company.m34?.entries[0]
+      const task=company.tasks.find(t=>t.state==='done' && t.owner===person?.id)
+      return !!m && !!task && m.scope==='personal' && m.owner===person?.id &&
+        m.source?.kind==='task' && m.source.id===task.id && m.source.version===task.round && !!m.text &&
+        task.work.body.includes(m.text) && !m.disabled && m.expires-m.created===30*86400000
+    }
+    case '34/ignore': return !company.m34?.entries.length && company.m34?.dismissed.length===1 &&
+      company.tasks.some(t=>t.state==='done' && t.owner===person?.id && company.m34.dismissed[0]==='task:'+t.id+':'+t.round)
     case '34/save':
     case '34/search':
     case '34/retire':
@@ -403,6 +450,11 @@ export function savedResult(operation, goal, company) {
       ['小满','林夏'].every(name=>m.members.some(member=>member.name===name)) && m.evidence.some(e=>e.text.includes(amount)))
     case '18/save': return files.some(f=>f.versions.some(v=>v.title==='账目' && v.content.kind==='xlsx' &&
       ['金额','12','8','='].every(part=>JSON.stringify(v.content).includes(part))))
+    case '15/collect': return !!company.m15?.docs.some(d=>d.name==='决策依据' && d.origin==='文件中心' &&
+      d.audience.kind==='company' && !d.disabled && !!d.text && d.text===company.tasks[0]?.work?.body)
+    case '18/copy': return files.some(f=>f.versions[0]?.title==='任务留档' && f.versions.length===1 &&
+      f.versions[0].content.kind==='docx' && company.tasks[0]?.state==='done' &&
+      f.versions[0].content.text===company.tasks[0].work?.body)
     case '15/add': return original?.audience.kind==='employee' && original.audience.id===person?.id && !original.disabled
     case '15/grant': return original?.audience.kind==='company' && !original.disabled
     case '15/revise': return !!revised && original?.disabled===true && JSON.stringify(original.audience)===JSON.stringify(revised.audience)
@@ -455,6 +507,17 @@ export function dialogueEvidence() {
       return verifyObservation(op,value)
     },
     approve(op, lines, company, goal) {
+      if (op==='34/accept' || op==='34/ignore') {
+        const task=company.tasks.find(t=>t.state==='done' && t.owner===company.staff.find(s=>s.name==='林夏')?.id)
+        if (!task || lines.length!==2) return false
+        const details=lines[1].split('\n')
+        if (!details.at(-1) || !task.work.body.includes(details.at(-1))) return false
+        if (op==='34/ignore') return lines[0]==='忽略记忆候选 · 林夏' && details[0].startsWith('task-'+task.id+'-'+task.round+'-')
+        if (lines[0]!=='保存长期记忆 · 林夏' || details[0]!=='仅限本人' || details[1]!=='30 天') return false
+        let source
+        try { source=JSON.parse(details[2]) } catch { return false }
+        return source.kind==='task' && source.id===task.id && source.version===task.round && source.line>0
+      }
       if (op==='34/save') return lines.includes('保存长期记忆 · 林夏') &&
         lines.includes('全公司可读\n90 天\n新建\n新款说明\n退货前必须核对签收日期。')
       if (op==='34/retire') return lines.includes('停用记忆 · 林夏') &&

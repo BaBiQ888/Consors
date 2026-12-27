@@ -18,7 +18,7 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
     return actions.split(' ').map(action => ({module, action}))
   })
   assert.deepEqual(businessDirectory('meeting_manage').map(row=>row[0]),['16'])
-  for (const id of ['70','71','76']) assert.ok(businessDirectory('work_list').some(([module])=>module===id))
+  for (const id of ['26','27','70','71','76']) assert.ok(businessDirectory('work_list').some(([module])=>module===id))
   assert.deepEqual(businessDirectory('not-registered'),[])
   const visible = id => relatedDirectory(id).map(row=>row[0])
   assert.deepEqual(visible('40'),['40','41'])
@@ -29,6 +29,8 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   assert.deepEqual(visible('15'),['15','34'])
   assert.deepEqual(visible('18'),['18','23','58'])
   assert.deepEqual(visible('22'),['22'])
+  assert.deepEqual(visible('26'),['26','27'])
+  assert.deepEqual(visible('27'),['26','27'])
   assert.deepEqual(visible('63'),['63','64','65','66','67'])
   assert.deepEqual(visible('64'),['63','64'])
   assert.deepEqual(visible('65'),['63','65','66'])
@@ -207,6 +209,10 @@ test('M110 交付排期按日期摘录核对行动，保留事实和受阻原文
   const blocked=collect('',{text:'周四复核名单受阻。周五检查过材料。'},true)
   assert.equal(blocked.actions.length,0)
   assert.equal(blocked.risks.length,1)
+  const team=collect('',{text:'阿禾周二务必复核账目。降雪可能会影响送货。周三核对过的材料不可能影响交期。'},true)
+  assert.deepEqual(team.actions.map(t=>t.value),['阿禾周二务必复核账目。'])
+  assert.deepEqual(team.risks.map(t=>t.value),['降雪可能会影响送货。'])
+  assert.deepEqual(team.facts.map(t=>t.value),['周三核对过的材料不可能影响交期。'])
 })
 
 test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度相符', async () => {

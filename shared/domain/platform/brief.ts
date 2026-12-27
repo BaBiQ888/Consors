@@ -58,9 +58,8 @@ export function collect(
   for (const item of items) {
     if (
       expanded &&
-      /延期|逾期|隐患|待核|待审|未完成|延误|故障|失败|不确定|未签|未通过|未到账|未解决|未授权|未回复|缺口|有待|异常|未明确/.test(
-        item.value,
-      )
+      (/延期|逾期|隐患|待核|待审|未完成|延误|故障|失败|不确定|未签|未通过|未到账|未解决|未授权|未回复|缺口|有待|异常|未明确/.test(item.value) ||
+        /(?<!不)可能(?:会)?(?:影响|阻碍|妨碍|中断)/.test(item.value))
     )
       issues.push(item)
     else if (
@@ -77,7 +76,7 @@ export function collect(
       issues.push(item)
     else if (
       (expanded && !/未能|取消|已于/.test(item.value) &&
-        /(?:周[一二三四五六日天]|明天|后天)(?:上午|中午|下午|晚上)?[ \t]*(?:核对|复核|检查|整理)(?!了|过)/.test(item.value)) ||
+        /(?:周[一二三四五六日天]|明天|后天)(?:上午|中午|下午|晚上)?[ \t]*(?:必须|务必|需要)?(?:核对|复核|检查|整理)(?!了|过)/.test(item.value)) ||
       (format === 'actions' && /周[一二三四五六日天].{0,20}确认/.test(item.value)) ||
       /负责|提交|截止|跟进|安排|需[要由在]|完成|推进|落实|交付|对接|排期|定于|计划于|TODO|action item|due by/i.test(
         item.value,

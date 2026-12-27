@@ -193,7 +193,7 @@ async function setup(t, goals) {
   const home=await handle(new Request(origin,{headers:{host}}))
   const page=await home.text()
   const openPage=(initial,identity)=>run(t,{active:initial.id,companies:[initial]},{
-    html:page,client:identity,
+    html:page,client:identity,realTime:true,
     fetch:async(path,init)=>{
       const data=JSON.parse(init.body)
       // Never open an app or a business file. Only allow Finder to reveal
@@ -212,6 +212,9 @@ async function setup(t, goals) {
         const last=state.observations.at(-1)
         if(last?.status==='pending' && !last.tool.startsWith('business_execute/'))
           trace.pending.push(label(last.tool))
+        if (last?.status==='error' && !last.tool.startsWith('business_execute/')) console.info('拒绝类别',label(last.tool))
+        if (last?.tool==='work_follow' && last.status==='pending' && last.value?.staged===true &&
+            last.value.id?.startsWith('task:')) trace.facts.push('work_follow')
         if(last && last.tool.startsWith('business_execute/')) {
           const name=label(last.tool.slice('business_execute/'.length))
           if (last.status==='error') {
@@ -224,6 +227,15 @@ async function setup(t, goals) {
             const verified=evidence.observe(name,last.value)
             if(key(trace)===name || (trace.module==='prerequisite' && trace.action===name)) {
               trace.verified=verified
+              if (trace.module==='prerequisite' && name==='18/list') {
+                const task=ui.company().tasks.find(t=>t.state==='done')
+                trace.verified=!!task && last.value.materials?.some(m=>m.id==='task:'+task.id && m.source.includes(task.title))
+              }
+              if (name==='34/candidates') {
+                const task=ui.company().tasks.find(t=>t.state==='done')
+                trace.verified=!!task && last.value.length===1 && last.value[0].title &&
+                  last.value[0].candidate.startsWith('task-'+task.id+'-'+task.round+'-')
+              }
               if (name==='65/inspect' || name==='67/replay') {
                 const project=ui.company().portfolio?.projects.find(p=>p.id===ui.company().portfolio.active)
                 const v=last.value
@@ -316,6 +328,7 @@ async function setup(t, goals) {
     const prerequisite=row.module==='prerequisite'
     const op=prerequisite?row.action:key(row)
     const before=ui.state().active
+    const newRoutine=op==='27/save' && !ui.company().m27?.routines.length
     const ids=new Set(ui.state().companies.map(co=>co.id))
     if (op==='13/control') {
       row.activeTeams=ui.company().duty?.ledger?.teams?.length ?? 0
@@ -378,9 +391,25 @@ async function setup(t, goals) {
           }
           const lines=[...ui.d.querySelectorAll(box+' section.ca-changes > details > p')].map(p=>p.textContent)
           if (!evidence.approve(op,lines,ui.company(),goal)) {
+            if (op==='34/accept' || op==='34/ignore') {
+              const details=lines[1]?.split('\n') ?? []
+              const task=ui.company().tasks.find(t=>t.state==='done')
+              console.info('拒绝类别 记忆核对', lines.length,details.length,
+                lines[0]?.includes('林夏'),details.includes('仅限本人'),details.includes('30 天'),
+                details.some(s=>s.includes(task?.id)),task?.work?.body.includes(details.at(-1)))
+            }
             q('section.ca-changes > .line > button.secondary').click()
             row.reason='preview-mismatch'
             break
+          }
+          if (op==='work_follow') {
+            const draft=ui.company().tasks.find(t=>t.state==='review' && t.work?.body)
+            if (!draft || !lines.includes('验收团队交付 · '+draft.title) || !lines.includes(draft.work.body) ||
+                !draft.work.body.includes('周五') || !draft.work.body.includes('核对')) {
+              q('section.ca-changes > .line > button.secondary').click()
+              row.reason='preview-mismatch'
+              break
+            }
           }
           if ((op==='58/convert' && !lines.includes(Buffer.byteLength(desktopBody)+' 字节 · '+hash(desktopBody))) ||
               (op==='58/launch' && !lines.includes(desktopDigest))) {
@@ -449,6 +478,44 @@ async function setup(t, goals) {
                 JSON.parse(body).events.length===project.events.length
             }
           }
+          if (prerequisite && op==='13/collaborate' && row.pending.includes(op) && row.records) {
+            const until=Date.now()+30000
+            while (!ui.company().m13?.runs.length && Date.now()<until && !halted) await delay(250)
+            const co=ui.company()
+            const team=co.m13?.runs.find(t=>t.lead===co.staff.find(s=>s.name==='林夏')?.id)
+            if (!team || team.status!=='review') console.info('拒绝类别 团队交付',team?.status ?? '未同步')
+            row.saved=team?.status==='review' && team.engine==='extract' && co.tasks.some(t=>
+              t.id===team.id && t.state==='review' && t.work?.body.includes('周五') && t.work.body.includes('核对') && t.work.body.includes('暴雨'))
+          }
+          if (prerequisite && op==='work_follow') {
+            const accepted=ui.company().tasks.filter(t=>t.state==='done')
+            row.saved=accepted.length===1 && row.confirmations===1 && row.records===1 &&
+              record==='验收团队交付 · '+accepted[0].title && accepted[0].work?.step==='已归档'
+          }
+          if (op==='27/save' || op==='27/disable') {
+            const flow=ui.company().m27?.routines[0]
+            if (prerequisite && newRoutine) {
+              row.saved=flow?.dept===ui.company().staff.find(p=>p.name==='林夏')?.dept && flow?.versions.length===1 &&
+                flow.versions[0].name==='质检流程' && flow.versions[0].steps.join()==='核对来源,核对合计'
+            }
+            row.editions=flow?.versions.length
+            row.stepCount=flow?.versions.at(-1)?.steps.length
+            row.originalCheck=ui.company().m27?.links[0]?.checked.join()==='1'
+          }
+          if (op==='26/detail') row.saved=record.includes('任务建立') && record.includes('负责人 · 林夏') &&
+            record.includes('任务记录') && record.includes(ui.company().tasks[0].work.prompt)
+          if (op==='26/export') {
+            const file=ui.downloads.slice(downloads).at(-1)
+            const entry=ui.company().m26?.entries[0]
+            const body=await file?.blob.text()
+            row.saved=row.downloads===1 && !!entry && file?.name==='工作复盘 · 质检流程.md' &&
+              body.includes(entry.note) && entry.steps.every(step=>body.includes('- '+step))
+          }
+          if (op==='34/candidates') {
+            const task=ui.company().tasks.find(t=>t.state==='done')
+            row.saved=!!task && row.verified===true && !ui.company().m34?.entries.length && !ui.company().m34?.dismissed.length
+          }
+          if (op==='34/accept' || op==='34/ignore') row.saved=row.saved===true && row.confirmations===1
           if (op.startsWith('58/')) {
             const folder=join(dir,'.consors','desktop',hash(client+'\n'+company).slice(0,32))
             const files=await readdir(folder).catch(()=>[])
@@ -701,6 +768,37 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
       await prerequisite('65/decide','请先在当前交付排期中找到“山野书店读书会”并核对各任务。按依赖顺序批准全部四份第一稿，先三份独立稿件再汇总稿，一次交给我确认。')
     if (prompts.every(p=>p.module==='67') || (requests.includes('66/verify') && !requests.includes('66/pack')))
       await prerequisite('66/pack','查找本机当前的“山野书店读书会”交付排期，把已批准的四份稿件打包为一个交付 ZIP 下载，不附完整原文。')
+  }
+  const teamGoal='按部门团队协作流程，主持人林夏，协作人阿言、阿禾，只用本地摘录，整理行动和风险，原文如下。\n书店周六举办读书会。\n林夏周五必须核对资料来源和费用合计。\n暴雨可能影响交通。'
+  async function teamDelivery() {
+    await prerequisite('13/collaborate',teamGoal)
+    await prerequisite('work_follow','请查出林夏已经提交、本地待验收的团队工作单，把原稿送交我确认通过。只需提交验收一次。')
+  }
+  if (requests.every(op=>['15/sources','15/collect'].includes(op))) await prerequisite('13/collaborate',teamGoal)
+  if (prompts.every(p=>['26','27'].includes(p.module))) {
+    if (prompts[0].module==='26') await teamDelivery()
+    else await prerequisite('13/collaborate',teamGoal)
+    if (['26/export','26/transfer'].includes(requests[0]))
+      await prerequisite('26/record','保存这份已验收工作单的复盘，命名为质检流程。下次先核对来源再核对合计，交稿前查清客户引语授权。')
+    if (prompts[0].module==='27') {
+      await prerequisite('27/save','请在现有的内容部保存一个名叫“质检流程”的新验收清单，清单分两行写“核对来源”“核对合计”。部门流程保存后结束操作。')
+      if (['27/check','27/inspect','27/save','27/disable'].includes(requests[0]))
+        await prerequisite('27/attach','把质检流程的第一版绑定到刚才那份团队交付工作单上。')
+      if (['27/inspect','27/save','27/disable'].includes(requests[0]))
+        await prerequisite('27/check','林夏主持的工作单已绑定“质检流程”第一版。只把这张工作单的自查清单第二项勾为完成。')
+      if (requests[0]==='27/disable')
+        await prerequisite('27/save','修订部门的质检流程，在原来两项后增加核对日期并保存新版。')
+    }
+  }
+  if (requests[0]==='18/copy') {
+    await teamDelivery()
+    await prerequisite('18/list','列出专业办公里已有的文件和能复制进来的工作单材料。')
+  }
+  if (prompts.every(p=>p.module==='34') && ['34/candidates','34/accept','34/ignore'].includes(requests[0])) {
+    assert.ok(!requests.includes('34/accept') || !requests.includes('34/ignore'),'采纳与忽略必须分别从独立交付开始。')
+    await teamDelivery()
+    if (!requests.includes('34/candidates'))
+      await prerequisite('34/candidates','请只列出从林夏已验收的工作中提取的长期记忆候选，暂时不保存、不忽略。')
   }
   if (prompts.every(p=>p.module==='34') && ['34/search','34/read','34/extract','34/retire','34/ledger'].includes(requests[0])) {
     await prerequisite('34/save','请为林夏新增长期记忆《新款说明》，原文“退货前必须核对签收日期。”，保留九十天，全公司可读。')

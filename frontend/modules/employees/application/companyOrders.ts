@@ -1,3 +1,5 @@
+import { taskMaterialId } from '../../../../shared/domain/projects/documents'
+import { transition } from '../../../../shared/domain/office/tasks'
 import { uid, type Company } from '../../../../shared/domain/office/model'
 import { goalProjectVersion, type GoalProject } from '../../../../shared/domain/collaboration/project'
 import { entryBudgetTarget, validWorkOrigin } from '../../../../shared/contracts/work-status'
@@ -54,16 +56,37 @@ export async function companyOrders(c: Company, signal: AbortSignal) {
     throw Error('工作清单未确认，请刷新本机服务。')
   return rows
 }
+// Team deliveries are stored in the company, not the autonomous order
+// service. A namespaced reference cannot collide with a service order id.
+function teamDeliveries(c: Company) {
+  return (c.m13?.runs ?? []).flatMap(run => {
+    if (run.status !== 'review') return []
+    const task = c.tasks.find(t => t.id === run.id && t.owner === run.lead)
+    if (!task?.work?.body || task.work.attempt !== run.id || !['review','done'].includes(task.state)) return []
+    return [{ id: taskMaterialId(task), task, updated: run.ended }]
+  })
+}
+
 export function orderSummary(c: Company, orders: Order[], args: Args) {
   const project = args.project ? findProject(c, field(args, 'project')) : undefined
   const person = args.name ? byName(c, field(args, 'name')) : undefined
-  return orders.filter(item => (!project || item.origin?.id === project.id) && (!person || item.team.includes(person.id)))
+  const remote = orders.filter(item => (!project || item.origin?.id === project.id) && (!person || item.team.includes(person.id)))
     .map(row => ({
       id: row.id, updated: row.updated, owner: c.staff.find(s => s.id === row.owner)?.name, state: phaseLabels[row.phase],
       project: c.goalProjects?.find(p => p.id === row.origin?.id)?.title,
       meeting: c.m16?.meetings.find(m => m.id === row.origin?.id)?.title,
       kind: row.origin?.kind, review: row.review, continuedBy: row.continuedBy, reworkOf: row.reworkOf,
     }))
+  if (project) return remote
+  const local = teamDeliveries(c)
+    .filter(({ task }) => !person || task.owner === person.id)
+    .map(({ id, task, updated }) => ({
+      id, updated, kind: '本机团队交付', version: task.round, owner: c.staff.find(s => s.id === task.owner)?.name,
+      title: task.title, state: task.state === 'done' ? '已验收' : '待验收',
+      checklist: c.m27?.links.find(row => row.task===task.id)?.version,
+      review: task.state === 'done' ? 'accepted' : undefined,
+    }))
+  return [...remote, ...local]
 }
 
 function sourceOf(c: Company, work: Assignment) {
@@ -162,7 +185,20 @@ export async function intervene(c: Company, args: Args, signal: AbortSignal): Pr
 
 export async function followWork(d: CompanyDraft, args: Args, signal: AbortSignal): Promise<Prepared> {
   const c = d.company
-  const item = await exactEntry(c, field(args, 'id')!, signal)
+  const ref = field(args, 'id')!
+  if (ref.startsWith('task:')) {
+    const task = teamDeliveries(c).find(row => row.id === ref)?.task
+    if (field(args, 'action') !== 'accept' || args.feedback || args.material ||
+        task?.state !== 'review' || !task.work?.body)
+      throw Error('请查找尚待验收的本机团队交付，只能提交给本人核准。')
+    // The draft is revision-bound to the original company, including the
+    // full task and team records. Never send the manuscript to the model.
+    const body = task.work.body
+    transition(c, task, 'accept', Date.now())
+    d.changes.push({ text: '验收团队交付 · ' + task.title, preview: body, effect: 'approval' })
+    return { observation: { staged: true, id: ref } }
+  }
+  const item = await exactEntry(c, ref, signal)
   const { origin, owner, goal, deliveryVersion: version, result, id } = item
   const action = field(args, 'action')
   if (action === 'accept' || action === 'stop') {

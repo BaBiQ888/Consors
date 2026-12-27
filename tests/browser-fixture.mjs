@@ -36,7 +36,7 @@ export async function run(t, initial, bridge) {
         downloads.at(-1).name = this.download
       }
 
-      w.Date.now = () => time
+      if (!bridge?.realTime) w.Date.now = () => time
       w.ResizeObserver = class {
         observe() {}
         disconnect() {}
@@ -67,7 +67,7 @@ export async function run(t, initial, bridge) {
         frame = fn
         return 1
       }
-      w.setInterval = (fn) => {
+      if (!bridge?.realTime) w.setInterval = (fn) => {
         tick = fn
         return 1
       }

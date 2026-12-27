@@ -1,6 +1,6 @@
 import { sandboxItems } from '../../../../shared/contracts/sandbox'
 import type { Company } from '../../../../shared/domain/office/model'
-import { asText } from '../../../../shared/domain/projects/documents'
+import { acceptedTaskSource, asText } from '../../../../shared/domain/projects/documents'
 import { prepareDesktopFile } from '../../../../shared/domain/projects/desktopActions'
 import { identity } from '../../platform/application/duty'
 import { dynamicRequest } from '../../../infrastructure/transport/connectors'
@@ -74,7 +74,7 @@ export async function checkSandbox(company: string, tools: string[], signal: Abo
 function sources(c: Company) {
   return [
     ...c.tasks.flatMap(task => task.state === 'done' && task.work?.body ? [{
-      source: 'task/' + task.id + '/' + task.round, title: task.title, body: () => task.work!.body!,
+      source: acceptedTaskSource(task), title: task.title, body: () => task.work!.body!,
     }] : []),
     ...(c.m18?.files ?? []).flatMap(file => {
       const last = file.versions.at(-1)

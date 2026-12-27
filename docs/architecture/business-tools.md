@@ -42,8 +42,8 @@
 | M23 公司间协作 | 高级 | 需求、报价、合同、资料授权、验收及转交 | list、post、quote、sign、close、grant、revoke、extract、deliver、deliverExtract、review、transfer、download | — |
 | M24 员工与技能 | 高级 | 按目录录用员工、安装技能 | list、hire、install | — |
 | M25 行业模板 | 高级 | 查看模板、建公司和切换公司 | list、switch、create | — |
-| M26 工作复盘 | 高级 | 任务回放、复盘、转交与下载 | list、replay、detail、record、transfer、export | — |
-| M27 部门流程 | 高级 | 部门流程版本、停用、绑定和自查 | list、inspect、save、disable、attach、check | — |
+| M26 工作复盘 | 高级 | 任务回放、复盘、转交与下载 | list、replay、detail、record、transfer、export | work_list、work_follow |
+| M27 部门流程 | 高级 | 部门流程版本、停用、绑定和自查 | list、inspect、save、disable、attach、check | work_list |
 | M30 模型验收 | 高级 | 查看脱敏调用和额度、导出、按样例计费验收 | inspect、export、test | — |
 | M33 模型中心 | 连接 | 路由估价、连接、默认模型、报价与移除 | routes、connections、update、connect | employee_update |
 | M34 长期记忆 | 高级 | 候选、记忆版本、有效期、检索和遗忘 | search、ledger、read、candidates、accept、ignore、save、retire、extract | work_assign |

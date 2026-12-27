@@ -38,7 +38,7 @@ export const companyTools = [
   tool('organization_list', '仅查询本机公司的在岗与停用员工、部门和直属上级，可按姓名、部门、岗位筛选。人员名册不含主管候选池和协作权限，需查团队协作目录。', {
     name: person, department: str(24), role: str(20),
   }),
-  tool('department_create', '只在当前本机公司新增部门。同步站的企业部门由企业组织目录管理。楼层或房间的名称也可能带部字，启用和命名楼层请查公司扩张目录，不会新增部门。', { department: position.department }, ['department']),
+  tool('department_create', '仅在明确要求新建本机部门时使用。保存工作复盘或部门流程应查各自业务目录，不能将复盘或流程的名称注册成部门。同步站的企业部门由企业组织目录管理。楼层或房间的名称也可能带部字，启用和命名楼层请查公司扩张目录，不会新增部门。', { department: position.department }, ['department']),
   tool('employee_create', '仅自定义招聘。copyFrom 限在岗员工，不支持商店模板和面试候选人，这两类请用 business_catalog 查看对应录用能力。默认跟随公司模型，可聊天和自主接单，不自动授予扩展。', {
     name: person, ...position, ...config, copyFrom: person,
   }, ['name']),
@@ -67,14 +67,14 @@ export const companyTools = [
   tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。close 仅限用户要求结束议题且无需交办。补充意见不结束议题。智能会议目录提供补充意见、单次发言、决议转交付、纪要和删除。', {
     action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
-  tool('work_assign', '发起新的自主工单。持久工作区的文件须经工作区派工才能传入原文，不能用普通派工代替。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
+  tool('work_assign', '发起新的自主工单。部门团队的本地摘录协作单由团队协作目录的 collaborate 办理，不派自主工单。持久工作区的文件须经工作区派工才能传入原文，不能用普通派工代替。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
     name: person, goal: str(1200), members: list(10,7), project: str(48), meeting: str(60), topic: str(100),
     sandbox: list(32,3), memory: list(10,8), extensions: list(220,16), extensionsMode: choice('only'), experience: list(96,8), material: str(4000), limit: str(2),
   }, ['name','goal']),
-  tool('work_list', '查询公司工单状态、编号、负责人、来源、验收和待处理情况，不读正文。本地摘录协作单的编号和停止操作在团队协作目录。按项目名称或员工过滤。当前对话中本地原文规划的步骤由自主规划目录查询。', {
+  tool('work_list', '查询公司工单状态、编号、负责人、来源、验收和待处理情况，不读正文。可复盘工作单与文章项目的清单、事件、复盘历史应从工作复盘目录查询。本机团队交付待验收或已验收的编号含 task: 前缀。运行中的协作单和停止操作在团队协作目录。按项目名称或员工过滤。当前对话中本地原文规划的步骤由自主规划目录查询。', {
     project: str(48), name: person,
   }),
-  tool('work_follow', '按工单编号 id 跟进原工作。公司间合同退稿或验收使用公司间协作目录。accept 需用户亲自核对成果并验收，stop 停止，rework 需反馈 feedback，continue 需补充完整 material，重新授权后派工。', {
+  tool('work_follow', '按工单编号 id 跟进原工作。验收本机团队交付需从 work_list 取得含 task: 前缀的完整编号，只支持 accept。公司间合同退稿或验收使用公司间协作目录。accept 需用户亲自核对成果并验收，stop 停止，rework 需反馈 feedback，continue 需补充完整 material，重新授权后派工。', {
     id: str(64), action: choice('accept','stop','rework','continue'), feedback: str(800), material: str(4000),
   }, ['action','id']),
   tool('work_intervene', '根据本人明确要求处理工单等待项。evidence 补充材料，allow 或 deny 逐次批准或拒绝工具，resolve 仅在本人核实未知结果后结束且不重发。预览须本人核准。', {
@@ -96,7 +96,7 @@ export const companyTools = [
   tool('office_catalog', '本地虚拟文件的语言、示例及程序由代码沙箱目录提供。本工具查询可用办公文件格式、本机已配置的应用和沙箱工具，以及当前公司可选的已验收任务和办公文件标题。浏览器、桌面和隔离统计仅可通过 work_assign 的 sandbox 按单授予。', {
     query: str(90, '按标题关键词筛选可用资料'), offset: str(5, '从第几项开始，默认0'),
   }),
-  tool('office_deliver', '准备一项交付。title 和 body 为新稿，source 为目录所列资料标识，workId 为指定工单交付编号，三者选一。github 只读查询，不传正文。仅 mail 草稿可填 to，日历须填 day。实际外发仅限本机预设目标，预览需本人确认。', {
+  tool('office_deliver', '交付下载文件或准备应用发送。把工作单材料复制成公司内部新办公文件请使用专业办公的 copy，下载不会保存为内部文件。title 和 body 为新稿，source 为目录所列资料标识，workId 为指定工单交付编号，三者选一。github 只读查询，不传正文。仅 mail 草稿可填 to，日历须填 day。实际外发仅限本机预设目标，预览需本人确认。', {
     app: choice('docx', 'xlsx', 'mail', 'calendar', 'outlook-mail', 'outlook-event', 'github', 'wecom', 'feishu'),
     title: str(150), body: str(4000), source: str(150), workId: str(128), to: str(254), day: str(10, 'YYYY-MM-DD'),
   }, ['app']),

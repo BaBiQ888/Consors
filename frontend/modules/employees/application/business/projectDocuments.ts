@@ -1,5 +1,5 @@
 import type { Company } from '../../../../../shared/domain/office/model'
-import { addNote, asText, materials, saveRevision, titleOf, toggleNote, type Content, type Draft } from '../../../../../shared/domain/projects/documents'
+import { acceptedTaskSource, addNote, asText, materials, taskMaterialId, saveRevision, titleOf, toggleNote, type Content, type Draft } from '../../../../../shared/domain/projects/documents'
 import { mimeType, writeOffice } from '../../../../../shared/domain/projects/documentsWrite'
 import { remember } from '../../../../../shared/domain/knowledge/library'
 import { readFile } from '../../../projects/application/documentsRead'
@@ -44,7 +44,7 @@ function save(draft: CompanyDraft, doc: Draft, id?: string, base = 0, parent = b
 }
 export const documents: BusinessModule = {
   id: 18, name: '专业办公', related: [23,58],
-  scope: '办公文件。写入公司桌面交付目录或从中读回请用桌面操作。import 无参数导入本次附件。把公司间合同的验收稿转成办公文档用公司间协作的 transfer。按标题查文件编号用 list，唯一可选字段 title。history 按 id 查版本和批注编号。批注无需派工。指定稿件用 id 和 version。comment 需 note 和可选 owner，resolve 需 id、comment、state。replace 需 find 和 replacement。restore 还需当前版 base。指定稿件转本机知识库用 knowledge，另需 owner。把办公原稿交员工须用 assign，必填 id、version、owner、goal，由本机装载原稿。普通派工不带办公原稿。转会议用 meeting，需 title、names、topics。新建表格用 save，kind=xlsx，需 title 和 body（JSON 数组，每张表含 name、rows，单元格为字符串）。返回编号后提交即可。export 需 id、version、format',
+  scope: '办公文件。写入公司桌面交付目录或从中读回请用桌面操作。import 无参数导入本次附件。把公司间合同的验收稿转成办公文档用公司间协作的 transfer。复制本地工作单材料用 copy，source 取自 list 的 materials 中的 id，已验收稿也可用 office_catalog 的 source，新标题用 title。按标题查文件编号用 list，唯一可选字段 title。history 按 id 查版本和批注编号。批注无需派工。指定稿件用 id 和 version。comment 需 note 和可选 owner，resolve 需 id、comment、state。replace 需 find 和 replacement。restore 还需当前版 base。指定稿件转本机知识库用 knowledge，另需 owner。把办公原稿交员工须用 assign，必填 id、version、owner、goal，由本机装载原稿。普通派工不带办公原稿。转会议用 meeting，需 title、names、topics。新建表格用 save，kind=xlsx，需 title 和 body（JSON 数组，每张表含 name、rows，单元格为字符串）。返回编号后提交即可。export 需 id、version、format',
   actions: {
     ...mediaActions,
     print: action('仅将指定办公稿的计算结果或正文送到系统打印对话框，可另存 PDF。', 'id version', ({ c, ports }, a) => {
@@ -92,7 +92,11 @@ export const documents: BusinessModule = {
       return save(draft, readFile(item.name, bytes))
     }),
     copy: action('把材料编号 source 对应任务或文章的当前正文复制为文档。', 'source title?', ({ c, draft }, a) => {
-      const m = materials(c).find(x => x.id === a.source)
+      // office_catalog also exposes a versioned handle for accepted work.
+      // Recheck it against the current company before resolving a copy.
+      const task = c.tasks.find(t => t.state === 'done' && acceptedTaskSource(t) === a.source)
+      const source = task ? taskMaterialId(task) : a.source
+      const m = materials(c).find(x => x.id === source)
       if (!m) throw Error('未找到所选任务或项目资料。')
       return save(draft, { title: a.title || titleOf(m.name), source: m.source.slice(0, 200), content: { kind: 'docx', text: m.text } })
     }),

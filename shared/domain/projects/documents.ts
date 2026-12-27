@@ -163,12 +163,15 @@ export function toggleNote(c: Company, id: string, noteId: string) {
   const notes = file.notes.map((n) => (n.id === noteId ? { ...n, resolved: !n.resolved } : n))
   commit(c, { ...file, notes }, '更新办公文件的批注状态')
 }
+export const taskMaterialId = (task: { id: string }) => 'task:' + task.id
+export const acceptedTaskSource = (task: { id: string; round: number }) => 'task/' + task.id + '/' + task.round
+
 export function materials(c: Company) {
   return [
     ...c.tasks
       .filter((t) => t.work?.body)
       .map((t) => ({
-        id: 'task:' + t.id,
+        id: taskMaterialId(t),
         name: t.title,
         text: t.work!.body!,
         source: '任务 · ' + t.title,

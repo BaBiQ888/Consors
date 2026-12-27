@@ -178,7 +178,7 @@ function accepted(mode: 'document' | 'download') {
 
 const collaboration: BusinessModule = {
   id: 41, name: '多人协作', related: [40],
-  scope: '同步站协作单。create 需 title、goal 和原文 text 或文件 file。list 查当前账号的工作单和邀请，inspect 用工作单 id 取版本 version。接受或拒绝邀请只用邀请 id，所有修改工作单的操作都必填 id 和最新 version。邀请新成员用 invite，需 username 和 role（editor 或 viewer）。指派已加入的编辑为负责人用 assign，移除用 revoke，两者需 username。评论用 comment，负责人提交手写正文才用 submit，发起人退回用 return，均另传 text。负责人交云端单独摘录用 extract。撤销已发邀请用 cancelInvite，invitation 必须取自 inspect 的 pending 中对应账号的邀请编号。来自云端任务的稿件直接用 submitJob 提交，无需复制正文或另存文档。此时，id 和 version 来自协作单，job 须从云端任务模块 40 的 list 查已完成且 source 同单同版本的任务编号', actions: {
+  scope: '同步站账号间协作单。本机员工用本地摘录协作时使用团队协作目录，不需要同步站。create 需 title、goal 和原文 text 或文件 file。list 查当前账号的工作单和邀请，inspect 用工作单 id 取版本 version。接受或拒绝邀请只用邀请 id，所有修改工作单的操作都必填 id 和最新 version。邀请新成员用 invite，需 username 和 role（editor 或 viewer）。指派已加入的编辑为负责人用 assign，移除用 revoke，两者需 username。评论用 comment，负责人提交手写正文才用 submit，发起人退回用 return，均另传 text。负责人交云端单独摘录用 extract。撤销已发邀请用 cancelInvite，invitation 必须取自 inspect 的 pending 中对应账号的邀请编号。来自云端任务的稿件直接用 submitJob 提交，无需复制正文或另存文档。此时，id 和 version 来自协作单，job 须从云端任务模块 40 的 list 查已完成且 source 同单同版本的任务编号', actions: {
     list: action('按当前账号列工作单与邀请。可按标题筛选，offset 从 0 起，每页 20 项', 'title? offset?', async (ctx, a) => {
       const box = await accountScope(ctx).read<Inbox>({ action: 'collab', op: 'list' })
       const offset = a.offset === '0' || !a.offset ? 0 : positive(a.offset)

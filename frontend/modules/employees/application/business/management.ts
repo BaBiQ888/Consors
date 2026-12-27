@@ -60,7 +60,7 @@ const operations: BusinessModule = { id: 12, name: '自主经营', scope: '晨�
     }),
 } }
 
-const teams: BusinessModule = { id: 13, name: '团队协作', scope: '主管与可选协作人、指定人员的部门协作单（本地摘录或模型处理）、活动单 activeTeams 可用 control，传 id 与 operation（stop 停止或 resume 恢复）', actions: {
+const teams: BusinessModule = { id: 13, name: '团队协作', scope: '本机部门团队协作。本地摘录用 collaborate，指定 lead 主持人、names 逗号分隔的协作人、goal、原文 text 和 engine=extract，模型处理用 engine=model。roster 查主管与可选协作人。活动单 control 用 id 和 operation（stop 停止或 resume 恢复）。交付后可从 work_list 找到验收编号', actions: {
   roster: action('查询有权主持团队协作的主管及其可选协作人，列出近期协作单编号和状态。teams 是活动单，runs 是已结束的单。', '', ({ c }) =>
     ({ observation: { leads: supervisors(c).map(s => ({ name: s.name, workers: candidates(c, s).map(p => p.member.name) })),
       runs: c.m13?.runs.slice(0, 20).map(({ id, status, goal }) => ({ id, status, goal })),

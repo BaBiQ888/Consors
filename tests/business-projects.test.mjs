@@ -72,12 +72,24 @@ test('业务 M18 导入和修改保留原文，批注绑定版本，工作表可
   assert.equal(restore(backup(c), []).m18.files.length, 3)
 })
 
+test('业务 M18 工作单材料与目录来源指向同一稿，过期稿次不能复制', async () => {
+  const { c, apply } = fixture(await practiceCompany())
+  const task=c.tasks.find(t=>t.state==='done' && t.work?.body)
+  const items=(await apply(18,'list')).materials
+  const source='task/'+task.id+'/'+task.round
+  assert.ok(items.some(m=>m.id==='task:'+task.id))
+  await assert.rejects(apply(18,'copy',{source:source+'0'}), /未找到/)
+  const result=await apply(18,'copy',{source,title:'留档'})
+  assert.equal(c.m18.files.find(f=>f.id===result.id).versions[0].content.text,task.work.body)
+})
+
 test('业务 M26 M27 复盘不传任务正文，流程仅含步骤，停用保留旧单自查', async () => {
   const { c, apply } = fixture(await practiceCompany())
   const row = (await apply(26, 'list')).items.find(r => r.approved && r.kind === 'task')
   const task = c.tasks.find(t => t.id === row.id)
   const target = { kind: row.kind, id: row.id }
   const department = c.staff.find(s => s.id === task.owner).dept
+  assert.equal(row.department,department)
   const history = await apply(26, 'replay', target)
   assert.ok(history.members.length)
   assert.ok(!JSON.stringify(history).includes(task.work.body))

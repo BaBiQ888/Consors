@@ -5,11 +5,40 @@ import { companyUI } from './company-ui-fixture.mjs'
 import { management } from './company-fixture.mjs'
 import { load } from './load.mjs'
 
-const { workSource } = await load('frontend/modules/employees/application/companyOrders.ts')
+const { workSource, orderSummary, followWork } = await load('frontend/modules/employees/application/companyOrders.ts')
 const { meetingTool, projectTool } = await load('frontend/modules/employees/application/companyOperations.ts')
 const finish = ['finish', { message: '请核对操作记录。' }]
 const expiry = () => new Date(1_800_000_000_000 + 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z')
 const project = { action: 'create', title: '验收排期', goal: '整理检查清单', name: '小岚', criteria: '注明日期', material: '本周五进行复核。' }
+
+test('M107 本机团队交付只验收当前稿，完整稿件只出现在确认中', async () => {
+  const { makeCompany } = await load('shared/domain/office/model.ts')
+  const { collaborate, saveRun } = await load('shared/domain/collaboration/teamwork.ts')
+  const c=makeCompany('临时团队',true)
+  const [,lead,editor,designer]=c.staff
+  const signal=new AbortController().signal
+  const result=await collaborate(c,{
+    lead:lead.id, pool:[editor.id,designer.id], goal:'整理行动和风险', authorized:true, engine:'extract',
+    source:{id:'memo',name:'交通记录',text:'阿禾周四必须核对清单。降雪可能影响出行。'}, allowSkills:false,
+  },signal)
+  saveRun(c,result)
+  const [order]=orderSummary(c,[],{name:lead.name})
+  assert.equal(order.state,'待验收')
+  assert.equal(orderSummary(c,[],{name:editor.name}).length,0)
+  assert.ok(!JSON.stringify(order).includes('核对清单'))
+  const draft={company:structuredClone(c),changes:[],shelf:null}
+  const args={action:'accept',id:order.id}
+  await assert.rejects(followWork(draft,{...args,action:'stop'},signal))
+  await assert.rejects(followWork(draft,{...args,id:'task:unknown'},signal))
+  const { observation }=await followWork(draft,args,signal)
+  assert.equal(draft.changes[0].effect,'approval')
+  assert.equal(draft.changes[0].preview,c.tasks[0].work.body)
+  assert.ok(!JSON.stringify(observation).includes('核对清单'))
+  assert.equal(c.tasks[0].state,'review')
+  assert.equal(draft.company.tasks[0].state,'done')
+  assert.equal(orderSummary(draft.company,[],{})[0].review,'accepted')
+  await assert.rejects(followWork(draft,args,signal))
+})
 
 test('M107 项目与会议沿用原入口来源，不允许把旧版材料带入另一单', async () => {
   const f = management()
