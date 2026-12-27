@@ -7,6 +7,8 @@ import { finished, startVisit, walk, speech, type Trip } from '../life'
 import { person } from '../art'
 import type { Seat } from '../seats'
 import { roomSound } from './roomSound'
+import { script } from './performance'
+import { greeting } from '../patrolAim'
 import { directionFor } from '../conversation/focus'
 import { MeetingSpeech } from './meetingSpeech'
 import { EmployeeFigure } from './actor'
@@ -28,6 +30,8 @@ type Actor = {
   trip?: Trip
   activity: string
   meetingSeat: number
+  swivel?: number
+  baseYaw?: number
   wait: number
 }
 function leaveSofa(a: Actor): Point[] {
@@ -56,6 +60,10 @@ export class StudioMotion {
   suspend() {
     this.speech.clear()
     roomSound.stop()
+  }
+  private line?: { owner: string; start: number; speech: ReturnType<typeof script> }
+  answer(owner: string, text: string, time: number) {
+    this.line = { owner, start: time, speech: script(text.slice(0, 120)) }
   }
   private turn = 0
   private layoutKey = ''
@@ -161,6 +169,8 @@ export class StudioMotion {
       }
       if (continuing) continue
       a.placement = placement
+      a.swivel = 0
+      a.baseYaw = undefined
       const p = placement ?? seatPoint(desk!)
       a.root.position.set(p.x, placement?.lift ?? 0, p.z)
       a.root.rotation.y = placement?.face ?? yaw(desk!) + (this.studio ? 0 : 0.26)
@@ -271,7 +281,8 @@ export class StudioMotion {
       }
     }
   }
-  step(c: Company, time: number, dt: number, still: boolean, build = false) {
+  step(c: Company, time: number, dt: number, still: boolean, build = false,
+    visitor?: { at: Point; gaze: string; talking?: string }) {
     const room = !build && c.projects?.find(meeting)
     if (
       this.discussion &&
@@ -348,6 +359,8 @@ export class StudioMotion {
       },
       (still && !this.demonstration) || build,
     )
+    if (this.line && (visitor?.talking !== this.line.owner || time - this.line.start > this.line.speech.duration))
+      this.line = undefined
     let arrived = false,
       departed = false
     for (const [id, a] of this.actors) {
@@ -369,6 +382,8 @@ export class StudioMotion {
       if (this.demo?.id === id && (task || reservation || attending)) this.stop(c)
       const demo = this.demo?.id === id ? this.demo : undefined
       const p = a.root.position
+      // Undo the visual offset before route, sit/stand and turn calculations.
+      if (a.baseYaw !== undefined) a.root.rotation.y = a.baseYaw
       if (!attending && a.placement && a.target === 'meeting') {
         const { x, z, lift, face } = a.placement
         p.set(x, lift, z)
@@ -437,12 +452,23 @@ export class StudioMotion {
                 a.root.rotation.y,
             )
           : 0
+      const conversing = visitor?.talking === id
+      const watching = visitor && !attending && !a.path.length && !a.trip && !demo &&
+        (conversing || (!still && visitor.gaze === id))
+      const turnTo = watching
+        ? greeting(Math.atan2(visitor.at.x - p.x, visitor.at.z - p.z) - a.root.rotation.y,
+          conversing, a.swivel)
+        : { swivel: 0, neck: 0 }
+      const follow = still || !visitor || attending || a.path.length ? 1 : 1 - Math.exp(-dt * 6)
+      a.swivel = (a.swivel ?? 0) * (1 - follow) + turnTo.swivel * follow
+      a.baseYaw = a.swivel ? a.root.rotation.y : undefined
+      if (a.swivel) a.root.rotation.y += a.swivel
       a.figure?.pose(
         dt,
         time,
         Math.hypot(oldX - p.x, oldZ - p.z),
         sitting,
-        (!build && busy && !attending && (!a.placement || !!a.placement.desk)) || rehearsal,
+        (!conversing && !build && busy && !attending && (!a.placement || !!a.placement.desk)) || rehearsal,
         still && !demo && !showing,
         direction,
         attending && !a.path.length ? seat : undefined,
@@ -450,11 +476,13 @@ export class StudioMotion {
         showing && !roomSound.read().enabled
           ? undefined
           : (directionFor(c.id, id) ?? {
-              mouth: turnSpeech?.by === id ? turnSpeech.mouth : undefined,
+              mouth: this.line?.owner === id && !still ? this.line.speech.sample(time - this.line.start)
+                : turnSpeech?.by === id ? turnSpeech.mouth : undefined,
               aligned: turnSpeech?.aligned,
               listen,
             }),
       )
+      a.figure?.patrolLook(!!visitor, turnTo.neck, follow)
       a.simple?.pose(time + a.look * 1.47, !!a.path.length, sitting, busy && (!a.placement || !!a.placement.desk), direction)
       if (demo) {
         const phase = sitting

@@ -1,9 +1,9 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Footprints,
-  LayoutGrid, LocateFixed, Monitor, RefreshCw, X } from 'lucide-react'
-import { useLayoutEffect, useRef } from 'react'
+  LayoutGrid, LocateFixed, Monitor, RefreshCw, X, MessageCircle, MousePointer2 } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Staff } from '../../../shared/domain/office/model'
-import type { DeskFile } from '../../modules/office/application/deskWork'
-import { paintCover } from '../../modules/projects/application/cover'
+import { fileKey, type DeskFile } from '../../modules/office/application/deskWork'
+import { DeskReportView } from './DeskReportView'
 import type { Scene } from '../hooks/useScene'
 
 type ControlProps = Pick<Scene, 'patrol'> & { people: Staff[] }
@@ -24,9 +24,11 @@ export function DeskTools({ patrol, people, inStudio }: ControlProps & Pick<Scen
 }
 
 export function PatrolControls({ patrol, people, level, world }: ControlProps & Pick<Scene, 'world'> & { level: number }) {
-  const nearby = people.find(p => p.id === patrol.nearby)
+  const nearby = people.find(p => p.id === patrol.nearby?.owner)
+  const person = patrol.nearby?.kind === 'person'
   const exit = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => { exit.current?.focus({ preventScroll: true }) }, [])
+  if (patrol.talking) return null
   return <>
     <div className="patrol-bar">
       <button ref={exit} type="button" onClick={patrol.togglePatrol} aria-keyshortcuts="V Escape">
@@ -36,14 +38,20 @@ export function PatrolControls({ patrol, people, level, world }: ControlProps & 
       <button type="button" title="回到起点 (0)" aria-label="回到起点" onClick={() => world.current?.control('reset')}>
         <LocateFixed />
       </button>
-    </div>
-    <i className="patrol-dot" aria-hidden="true" />
-    <div className="patrol-hint">
-      <button type="button" disabled={!people.length} aria-keyshortcuts="E"
-        onClick={() => patrol.inspectDesk(nearby?.id || people[0].id)}>
-        <Monitor />{nearby ? '查看' + nearby.name + '的电脑' : '员工电脑'}{nearby && <kbd>E</kbd>}
+      <button type="button" className="patrol-mouse" aria-pressed={patrol.lockedMouse}
+        aria-label="鼠标自由环顾" title="按 F 切换自由环顾" onClick={() => world.current?.toggleMouse()}>
+        <MousePointer2 />{patrol.lockedMouse ? '释放鼠标' : '自由环顾'}<kbd>F</kbd>
       </button>
-      <div className="patrol-help">WASD 移动　拖动环顾　← → 转向</div>
+      <button type="button" className="patrol-roster" disabled={!people.length} aria-label="浏览本层员工电脑"
+        title="浏览本层员工电脑" onClick={() => patrol.inspectDesk(people[0].id)}><Monitor /></button>
+    </div>
+    <i className="patrol-dot" data-hit={nearby ? patrol.nearby?.kind : undefined} aria-hidden="true" />
+    <div className="patrol-hint">
+      {nearby ? <button type="button" aria-keyshortcuts="E" onClick={() => world.current?.inspectNearby()}>
+        {person ? <MessageCircle /> : <Monitor />}
+        {person ? '和' + nearby.name + '面对面交流' : '查看' + nearby.name + '的电脑'}<kbd>E</kbd>
+      </button> : <div className="patrol-guide">对准员工或电脑</div>}
+      <div className="patrol-help">WASD 移动　Shift 快走　{patrol.lockedMouse ? '移动鼠标环顾' : '拖动环顾'}　← → 转向</div>
       {patrol.feed.error && <div role="status">后台暂不可用，仅显示本地记录</div>}
     </div>
     <div className="walk-pad" role="group" aria-label="巡视移动">
@@ -64,22 +72,28 @@ export function PatrolControls({ patrol, people, level, world }: ControlProps & 
   </>
 }
 
-function DeskCover({ file }: { file: DeskFile }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    const g = canvas.current?.getContext('2d')
-    if (file.cover && g?.fillText) paintCover(g, file.body, file.cover)
-  }, [file.cover, file.body])
-  return <canvas ref={canvas} width={1200} height={512} aria-label={'封面 · ' + file.body} />
-}
-
-export function DeskReader({ patrol, people, openFile }: ControlProps & { openFile: (file: DeskFile) => void }) {
+export function DeskReader({ patrol, people, openFile, activeProject }: ControlProps & {
+  openFile: (file: DeskFile) => void; activeProject?: string
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const index = people.findIndex(p => p.id === patrol.viewing)
   const person = people[index]
   const { feed } = patrol
   const work = feed.screens.get(patrol.viewing)
+  const [selection, select] = useState(patrol.selectedFile ?? '')
+  const [unreachable, warn] = useState(false)
+  const files = work?.files ?? []
+  const cursor = Math.max(0, files.findIndex(f => fileKey(f) === selection))
+  const result = files[cursor]
+  const previous = result?.version ? files.find(f => f.source === result.source &&
+    f.id === result.id && f.group === result.group && f.version === result.version! - 1) : undefined
+  function browse(step: number) {
+    if (!files.length) return
+    select(fileKey(files[(cursor + step + files.length) % files.length]))
+  }
   function change(step: number) {
+    select('')
+    warn(false)
     patrol.inspectDesk(people[(index + step + people.length) % people.length].id)
   }
   useLayoutEffect(() => {
@@ -88,12 +102,18 @@ export function DeskReader({ patrol, people, openFile }: ControlProps & { openFi
     return () => node?.close()
   }, [])
   if (!person) return null
-  const { active, result } = work ?? {}
+  const { active } = work ?? {}
+  const source = result?.source === 'project' ? '项目文件' : result?.source === 'order' ? '工作单节选'
+    : result?.source === 'step' ? '项目步骤' : '交付文件'
   return (
     <dialog ref={dialog} className="desk-reader" aria-label="员工电脑"
       onCancel={e => { e.preventDefault(); patrol.closeDesk() }}
       onKeyDown={e => {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (e.target instanceof HTMLSelectElement || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
+        if (e.key.toLowerCase() === 'a' || e.key.toLowerCase() === 'd') {
+          e.preventDefault()
+          browse(e.key.toLowerCase() === 'a' ? -1 : 1)
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault()
           change(e.key === 'ArrowLeft' ? -1 : 1)
         }
@@ -111,22 +131,41 @@ export function DeskReader({ patrol, people, openFile }: ControlProps & { openFi
         <div aria-live="polite"><h2>{person.name}</h2><small>{person.role}</small></div>
         <button className="icon" aria-label="下一位员工" disabled={people.length < 2} onClick={() => change(1)}><ChevronRight /></button>
       </div>
-      <div className="desk-content" key={person.id}>
+      {files.length > 0 && <div className="desk-browser">
+        <button className="icon" aria-label="上一份成果" title="上一份成果 (A)" disabled={files.length < 2}
+          onClick={() => browse(-1)}><ChevronLeft /></button>
+        <select aria-label="选择工作成果" value={cursor} onChange={e => select(fileKey(files[Number(e.target.value)]))}>
+          {files.map((f, i) => <option key={fileKey(f)} value={i}>
+            {i + 1} / {files.length}　{f.title} · {f.step}
+          </option>)}
+        </select>
+        <button className="icon" aria-label="下一份成果" title="下一份成果 (D)" disabled={files.length < 2}
+          onClick={() => browse(1)}><ChevronRight /></button>
+      </div>}
+      <div className="desk-content" key={person.id + (result ? fileKey(result) : '')}>
         {feed.error && <p role="alert">无法核对后台工作单，当前仅显示本地记录。可点右上角刷新重试。</p>}
         {feed.pending && <p role="status">正在核对后台工作单…</p>}
         {active && <button className="desk-active" onClick={() => openFile(active)}>
           <span>当前工作 · {active.step}</span><strong>{active.title}</strong><ChevronRight />
         </button>}
         {result ? <>
-          <div className="desk-meta">最近交稿 · {result.step}<time>{new Date(result.at).toLocaleString('zh-CN')}</time></div>
+          <div className="desk-meta">{cursor ? '历史交稿' : '最近交稿'} · {result.step}
+            <time>{new Date(result.at).toLocaleString('zh-CN')}</time>
+          </div>
           <h3>{result.title}</h3>
-          {result.cover ? <DeskCover file={result} /> : <pre>{result.body}</pre>}
+          <small className="desk-source">{[source, result.author, result.filename ||
+            (result.source === 'order' ? result.id : '')].filter(Boolean).join(' · ')}</small>
+          <DeskReportView file={result} previous={previous} />
         </> : !feed.pending && <p className="desk-empty">暂无可预览的交稿</p>}
       </div>
+      {unreachable && <small className="desk-distance" role="status">请靠近工位，确保能看到在座的{person.name}，再当面交流。</small>}
       <div className="desk-foot">
-        <small>{result?.source === 'order' ? '工作单节选' : '只读预览'}</small>
-        {result && <button className="primary" onClick={() => openFile(result)}>
-          {result.source === 'order' ? '打开工作单' : result.source === 'project' ? '查看项目文件' : '打开交付文件'}
+        <small>{files.length > 1 ? 'A / D 翻阅成果' : '只读预览'}</small>
+        {patrol.walking && result && <button type="button" className="desk-discuss"
+          onClick={() => warn(!patrol.discuss(result))}><MessageCircle />当面聊这份</button>}
+        {result && (result.source !== 'step' || result.id === activeProject) && <button className="primary" onClick={() => openFile(result)}>
+          {result.source === 'order' ? '打开工作单' : result.source === 'project' ? '查看项目文件'
+            : result.source === 'step' ? '项目验收' : cursor ? '打开来源文件' : '打开交付文件'}
           <ChevronRight />
         </button>}
       </div>

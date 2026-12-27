@@ -45,6 +45,21 @@ export class EmployeeFigure {
   private attention = 0
   private typing = 0
   private bend = 1
+  private neck = 0
+  private patrolScale?: T.Vector3
+  // Preserve custom body dimensions, including photographic heads.
+  patrolLook(inRoom: boolean, angle: number, weight: number) {
+    if (inRoom && !this.patrolScale) {
+      this.patrolScale = this.head.scale.clone()
+      if (!this.natural) this.head.scale.multiplyScalar(0.87)
+    } else if (!inRoom && this.patrolScale) {
+      this.head.scale.copy(this.patrolScale)
+      this.patrolScale = undefined
+    }
+    this.neck = inRoom ? mix(this.neck, angle, weight) : 0
+    this.head.rotation.y += this.neck
+    this.head.rotation.x -= Math.min(1, Math.abs(this.neck) * 2) * 0.22
+  }
   constructor(
     studio: Studio,
     readonly look: number,

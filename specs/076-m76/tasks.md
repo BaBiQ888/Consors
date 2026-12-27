@@ -28,7 +28,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A101 跨入口工作状态 · 本机通过
 
-- [x] 核对本机行为。[两库归并](../../tests/work-status.test.mjs)、[双端口](../../tests/unified-sessions.test.mjs)和[工作台定位](../../tests/harness.test.mjs)验证同号分离、计费排除、按执行人查看与根单消失时的提示。 [巡视与员工电脑](../../docs/acceptance/office-patrol.md)。
+- [x] 核对本机行为。[两库归并](../../tests/work-status.test.mjs)、[双端口](../../tests/unified-sessions.test.mjs)和[工作台定位](../../tests/harness.test.mjs)验证同号分离、计费排除、按执行人查看与根单消失时的提示。 [巡视、交稿对比与面对面交流](../../docs/acceptance/office-patrol.md)。
 - [查看原始验收记录](../../docs/acceptance/M76-M76.md)
 
 ### A102 授权转派与自主行动 · 部分验证

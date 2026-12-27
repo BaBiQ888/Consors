@@ -62,7 +62,7 @@ export function patrolSpace(c: Company, upper?: Floor) {
     meeting({ x: 2.59, z: -0.85, w: 0.14, d: 1.53 })
     for (const part of fittings('meeting', c.layout)) if (layer(part.kind) === '地面') meeting(size(part))
   }
-  const radius = 0.21
+  const radius = 0.18
   function clear(x: number, z: number) {
     const outside = x > b.right - radius
     if (x < b.left + radius || z < b.top + radius || z > b.bottom - radius ||
@@ -70,27 +70,38 @@ export function patrolSpace(c: Company, upper?: Floor) {
     return !solids.some(r => Math.abs(x - r.x) < r.w / 2 + radius && Math.abs(z - r.z) < r.d / 2 + radius)
   }
   function start(desk?: Item) {
-    // Approach over the employee's left shoulder, clear of the seated head.
+    // Prefer a side aisle with space to turn. Test the sight line above
+    // the desktop before falling back to another free part of a dense layout.
     if (desk) for (const [dx, dz] of [
-      [-1.45, -1.5], [-1.45, -1.1], [-1.25, -1.89], [1.62, -1.28], [1.24, -1.88],
-      [-1.18, -2.45], [1.18, -2.45], [-0.78, -1.46], [0.78, -1.46],
+      [-2.9, -1.25], [-2.8, -1.7], [2.9, -1.5], [-2.35, -2.1], [2.35, -2.1],
+      [-2.55, -1.1], [2.55, -1.1], [-2, -1.2], [2, -1.2], [-1.55, -1.15], [1.55, -1.15],
     ]) {
       const p = offset(desk, dx, dz)
-      if (clear(p.x, p.z)) return p
+      if (!clear(p.x, p.z)) continue
+      const middle = offset(desk, dx * 0.73, dz * 0.73)
+      if (clear(middle.x, middle.z)) return p
     }
-    for (let z = b.top + 0.6; z < b.bottom; z += 0.4)
-      for (let x = b.left + 0.6; x < b.right; x += 0.4)
-        if (clear(x, z)) return { x, z }
+    let best: Point | undefined, score = Infinity
+    for (let z = b.top + 0.6; z < b.bottom; z += 0.5)
+      for (let x = b.left + 0.6; x < b.right; x += 0.5) {
+        const distance = Math.hypot(x - (desk?.x ?? b.x), z - (desk?.z ?? b.z))
+        if (distance > score + 4 || !clear(x, z)) continue
+        const narrow = !clear(x - 0.4, z) || !clear(x + 0.4, z) || !clear(x, z - 0.4) || !clear(x, z + 0.4)
+        const cost = Math.abs(distance - 3) + (narrow ? 6 : 0)
+        if (cost < score) { best = { x, z }; score = cost }
+      }
+    return best
   }
   return { clear, start, b, solids }
 }
 
-export const travelKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
+export const travelKeys = ['w', 'a', 's', 'd', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
 export class Patrol {
   readonly camera = new T.PerspectiveCamera(66, 1, 0.045, 110)
   private keys = new Set<string>()
   private yaw = 0
   private pitch = -0.19
+  private framing = false
   constructor(readonly space: ReturnType<typeof patrolSpace>, private readonly layout: Company['layout'],
     private readonly upper = false) {}
   pose() {
@@ -111,7 +122,7 @@ export class Patrol {
     const target = desk ? offset(desk, -0.2, 0.7) : { x: 0, z: 0 }
     this.camera.position.set(point.x, 0, point.z)
     this.yaw = Math.atan2(point.x - target.x, point.z - target.z)
-    this.pitch = -0.27
+    this.pitch = Math.atan2(-0.74, Math.max(1.6, Math.hypot(point.x - target.x, point.z - target.z)))
     this.stop()
     this.update()
     return true
@@ -133,42 +144,55 @@ export class Patrol {
   }
   private update() {
     const p = this.camera.position
-    p.y = 2.15 + (this.upper ? 0 : platformHeight(p, this.layout))
+    p.y = 2.28 + (this.upper ? 0 : platformHeight(p, this.layout))
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
     this.camera.updateMatrixWorld()
   }
-  step(dt: number) {
+  // Frame the speaker in the clear part of the view without leaving
+  // the aisle. The patrol pose stays untouched, including on a resize.
+  frameSpeaker(at: T.Vector3 | undefined, dt: number, still: boolean) {
+    const camera = this.camera
+    if (!at) {
+      if (!this.framing) return
+      this.framing = false
+      camera.zoom = 1
+      camera.clearViewOffset()
+      this.update()
+      return
+    }
+    this.framing = true
+    const delta = camera.position.clone().sub(at)
+    const range = Math.hypot(delta.x, delta.z)
+    const weight = still ? 1 : 1 - Math.exp(-dt * 10)
+    const yaw = Math.atan2(delta.x, delta.z) - camera.rotation.y
+    const wide = camera.aspect >= 1.12
+    camera.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * weight
+    camera.rotation.x += (Math.atan2(-delta.y - 0.07, range) - camera.rotation.x) * weight
+    const zoom = T.MathUtils.clamp(range * (wide ? 0.63 : 0.48), 1, 2.4)
+    camera.zoom += (zoom - camera.zoom) * weight
+    camera.setViewOffset(camera.aspect, 1, wide ? 0.17 * camera.aspect : 0, wide ? 0 : 0.265, camera.aspect, 1)
+    camera.updateMatrixWorld()
+  }
+  step(dt: number, people?: Iterable<Point>) {
     if (!this.keys.size) return
     const held = (key: string) => Number(this.keys.has(key))
     const time = Math.min(0.1, Math.max(0, dt))
     this.yaw += (held('arrowleft') - held('arrowright')) * 1.87 * time
     const forward = Math.max(held('w'), held('arrowup')) - Math.max(held('s'), held('arrowdown'))
     const side = held('d') - held('a')
-    const stride = 3.15 * time / Math.max(1, Math.hypot(forward, side))
+    const stride = (held('shift') ? 5.1 : 2.85) * time / Math.max(1, Math.hypot(forward, side))
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw)
     const steps = Math.max(1, Math.ceil(stride / 0.08))
     const dx = (side * cos - forward * sin) * stride / steps
     const dz = (-forward * cos - side * sin) * stride / steps
     const p = this.camera.position
+    const others = people ? Array.from(people) : []
+    const clear = (x: number, z: number) => this.space.clear(x, z) &&
+      others.every(a => Math.hypot(x - a.x, z - a.z) >= Math.min(0.91, Math.hypot(p.x - a.x, p.z - a.z)))
     for (let i = 0; i < steps; i++) {
-      if (this.space.clear(p.x + dx, p.z)) p.x += dx
-      if (this.space.clear(p.x, p.z + dz)) p.z += dz
+      if (clear(p.x + dx, p.z)) p.x += dx
+      if (clear(p.x, p.z + dz)) p.z += dz
     }
     this.update()
-  }
-  target(desks: Iterable<[string, Point]>) {
-    let nearest = Infinity, owner = ''
-    const p = this.camera.position
-    for (const [id, at] of desks) {
-      const x = at.x - p.x, z = at.z - p.z
-      const distance = Math.hypot(x, z)
-      const facing = -(x * Math.sin(this.yaw) + z * Math.cos(this.yaw)) / distance
-      const score = distance * (2 - facing)
-      if (distance < 4.5 && facing > 0.72 && score < nearest) {
-        nearest = score
-        owner = id
-      }
-    }
-    return owner
   }
 }

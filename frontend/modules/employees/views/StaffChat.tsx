@@ -86,7 +86,9 @@ export function StaffChat({
   settings,
   models,
   assign,
+  inScene,
 }: {
+  inScene?: boolean
   name: string
   chat: Conversation
   budget: () => void
@@ -216,6 +218,7 @@ export function StaffChat({
         </div>
       )}
       <VoiceBar
+        inScene={inScene}
         key={JSON.stringify([chat.company, chat.owner, chat.actor])}
         company={chat.company}
         person={chat.person}

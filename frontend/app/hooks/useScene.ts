@@ -1,4 +1,6 @@
+import { fileKey, type DeskFile } from '../../modules/office/application/deskWork'
 import { useDeskScreens } from './useDeskScreens'
+import type { PatrolTarget } from '../../modules/office/application/patrolAim'
 import { travelKeys } from '../../modules/office/application/patrol'
 import { staffLevel } from '../../../shared/domain/office/expansion'
 import { selectedAmenity } from '../../../shared/domain/office/floor'
@@ -91,15 +93,27 @@ export function useScene({
   const floors = useFloors(c, { page, employee, go, hide, operate, setWorkspace, meetingLevel, switchLevel })
   const scope = c.id + '/' + floors.level
   const [walk, setWalk] = useState('')
-  const [monitor, setMonitor] = useState<{ scope: string; owner: string }>()
-  const [nearby, setNearby] = useState('')
+  const [monitor, setMonitor] = useState<{ scope: string; owner: string; file?: string }>()
+  const [nearby, setNearby] = useState<PatrolTarget>()
+  const [conversation, setConversation] = useState<{ owner: string; topic?: { key: string; title: string; step: string } }>()
+  const speaker = conversation?.owner
+  function speak(owner: string) { setConversation(owner ? { owner } : undefined) }
+  const [lockedMouse, setMouse] = useState(false)
   const available = !isBuild && !meetingLevel && !modal && !workspace && !showVersions
   const walking = available && inStudio && walk === scope
   const viewing = available && monitor?.scope === scope && c.staff.some(p =>
     p.id === monitor.owner && staffLevel(c, p.id) === floors.level) ? monitor.owner : ''
-  const feed = useDeskScreens(c, floors.level, walking || !!viewing)
+  const talking = walking && !viewing && c.staff.some(p => p.id === speaker &&
+    staffLevel(c, p.id) === floors.level) ? speaker ?? '' : ''
+  const feed = useDeskScreens(c, floors.level, walking || !!viewing, viewing || undefined)
   function inspectDesk(owner: string) {
-    if (owner) setMonitor({ scope, owner })
+    if (owner) setMonitor({ scope, owner, file: owner === talking ? conversation?.topic?.key : undefined })
+  }
+  function discuss(file: DeskFile) {
+    if (!viewing || !walking || !world.current?.canDiscuss(viewing)) return false
+    closeDesk()
+    setConversation({ owner: viewing, topic: { key: fileKey(file), title: file.title, step: file.step } })
+    return true
   }
   function closeDesk() { setMonitor(undefined) }
   function togglePatrol() {
@@ -108,9 +122,10 @@ export function useScene({
     setWalk(walking ? '' : scope)
   }
   useLayoutEffect(() => {
+    if (speaker && !talking) speak('')
     if (!walking && walk) setWalk('')
     if (!viewing && monitor) closeDesk()
-  }, [walking, viewing, scope, available])
+  }, [walking, viewing, scope, available, speaker, talking])
   const gestureScope = (meetings: boolean) => JSON.stringify([
     c.id, meetings ? 'home' : page, employee, employeeView, floors.level, meetings,
     modal, !!workspace, showVersions, isBuild, inPlan, inStudio, walking, viewing,
@@ -190,6 +205,8 @@ export function useScene({
     const hooks: EventHooks = {
       inspectDesk: owner => callbacks.current.inspectDesk?.(owner),
       nearby: setNearby,
+      speak,
+      lockedMouse: setMouse,
       leavePatrol: () => setWalk(''),
       shiftFloor: step => callbacks.current.shiftFloor?.(step),
       beginStaff: (event, id) => callbacks.current.beginStaff?.(event, id),
@@ -205,7 +222,8 @@ export function useScene({
       activity: (i, s) => callbacks.current.activity(i, s),
     }
     setDemoPhase('')
-    setNearby('')
+    setNearby(undefined)
+    setMouse(false)
     setCameraRoom('all')
     setAreaId('')
     setZoom(1)
@@ -219,7 +237,8 @@ export function useScene({
       c,
       screens: feed.screens,
       walking,
-      reading: !!viewing,
+      reading: !!viewing || !!talking,
+      talking,
       level: floors.level,
       locked: floors.locked,
       period,
@@ -229,11 +248,11 @@ export function useScene({
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked, walking, viewing, feed.screens])
+  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked, walking, viewing, talking, feed.screens])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
-        meetingLevel || evt.defaultPrevented || evt.isComposing ||
+        meetingLevel || talking || evt.defaultPrevented || evt.isComposing ||
         (evt.target instanceof HTMLElement && evt.target.isContentEditable) ||
         (evt.target instanceof Element && evt.target.matches('textarea,input,select')) ||
         modal ||
@@ -258,6 +277,7 @@ export function useScene({
         if (travelKeys.includes(key)) world.current?.travel(key, true)
         else if (key === 'escape') togglePatrol()
         else if (key === '0') world.current?.control('reset')
+        else if (key === 'f' && !evt.repeat) world.current?.toggleMouse()
         else if (key === 'e' && !evt.repeat) world.current?.inspectNearby()
         else return
         evt.preventDefault()
@@ -300,7 +320,8 @@ export function useScene({
   })
 
   return {
-    patrol: { walking, viewing, inspectDesk, closeDesk, togglePatrol, nearby, feed },
+    patrol: { walking, viewing, inspectDesk, closeDesk, togglePatrol, nearby, feed, talking, speak, lockedMouse,
+      discuss, topic: conversation?.topic, selectedFile: monitor?.file },
     floors,
     inStudio,
     demoPhase,

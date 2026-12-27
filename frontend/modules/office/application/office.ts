@@ -1,3 +1,4 @@
+import { patrolHit, type PatrolTarget } from './patrolAim'
 import { DeskDisplays } from './deskDisplay'
 import type { DeskWork } from './deskWork'
 import { Patrol, patrolSpace } from './patrol'
@@ -65,6 +66,7 @@ export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' |
 export type WorldState = {
   walking?: boolean
   reading?: boolean
+  talking?: string
   screens?: ReadonlyMap<string, DeskWork>
   planning?: boolean
   meetings?: boolean
@@ -79,7 +81,9 @@ export type WorldState = {
 export type HeadPoint = { x: number; y: number }
 export type EventHooks = {
   inspectDesk?: (owner: string) => void
-  nearby?: (owner: string) => void
+  nearby?: (target?: PatrolTarget) => void
+  speak?: (owner: string) => void
+  lockedMouse?: (locked: boolean) => void
   leavePatrol?: () => void
   shiftFloor?: (step: number) => void
   preview?: (phase: string) => void
@@ -265,8 +269,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     layoutKey = ''
   const pieces = new Map<string, T.Group>()
   const displays = new DeskDisplays()
-  const desks = new Map<string, Point>()
-  let patrol: Patrol | undefined, patrolKey = '', nearby = ''
+  let patrol: Patrol | undefined, patrolKey = '', nearby: PatrolTarget | undefined
+  const aim = new T.Raycaster(undefined, undefined, 0.05, 4.8)
+  let nextAim = 0, glance = '', glanceUntil = 0, glanceAfter = 0
   let enclosure: T.Group | undefined
   let lastTour: { key: string; at: ReturnType<Patrol['pose']> } | undefined
   const mail = new Map<string, { root: T.Group; review: boolean }>()
@@ -303,7 +308,6 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     meetingReserved = motion.meetingInUse(state.c)
     seating = choices.plan(state.c, level, meetingReserved)
     motion.sync(state.c, false, seating.occupants)
-    desks.clear()
     const byDesk = new Map<string, string>()
     for (const [owner, seat] of seating.occupants) if (seat.desk) byDesk.set(seat.desk, owner)
     for (const item of state.c.items) {
@@ -313,8 +317,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const model = pieces.get(item.id)
       if (!model) continue
       if (!person) { displays.remove(model); continue }
-      desks.set(person.id, offset(item, -0.2, 0.7))
-      if (studio) displays.update(model, person.name, person.role, state.screens?.get(person.id) ?? {})
+      if (studio) displays.update(model, person.name, person.role, state.screens?.get(person.id) ?? {}, !!state.walking)
     }
     for (const [id, { root }] of mail) {
       const seat = seating.occupants.get(id)
@@ -383,6 +386,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     py: number
     origin: Point
     hit: Selection
+    target?: PatrolTarget
     monitor: boolean
     pointerId: number
     moved: boolean
@@ -394,7 +398,26 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     owner?: string
     notify: (manager: HeadPoint, employee?: HeadPoint) => void
   } | undefined
+  function releaseMouse() {
+    if (document.pointerLockElement === canvas) document.exitPointerLock?.()
+  }
+  function mouseChange() {
+    if (!patrol || state?.reading) releaseMouse()
+    hooks.lockedMouse?.(document.pointerLockElement === canvas)
+    drag = null
+    patrol?.stop()
+  }
+  function freeLook(event: MouseEvent) {
+    if (document.pointerLockElement === canvas && patrol && !state.reading) {
+      patrol.look(event.movementX * 0.0026, event.movementY * 0.0026)
+    }
+  }
+  function lockError() { hooks.message('无法锁定鼠标，按住拖动也可环顾') }
+  document.addEventListener('pointerlockchange', mouseChange)
+  document.addEventListener('pointerlockerror', lockError)
+  document.addEventListener('mousemove', freeLook)
   function stopWalking() {
+    releaseMouse()
     patrol?.stop()
     if (patrol) drag = null
   }
@@ -408,17 +431,23 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const key = state.walking && studio ? JSON.stringify([state.c.id, level, state.c.items, layoutKey, annexKey]) : ''
     if (key === patrolKey) {
       if (state.reading) stopWalking()
+      if (!state.talking) patrol?.frameSpeaker(undefined, 0, still)
       return
     }
     drag = null
-    if (patrol) lastTour = { key: patrolKey, at: patrol.pose() }
+    if (patrol) {
+      stopWalking()
+      lastTour = { key: patrolKey, at: patrol.pose() }
+    }
     patrolKey = key
     previewKey = ''
     patrol = undefined
     if (enclosure) free(enclosure)
     enclosure = undefined
-    if (nearby) hooks.nearby?.('')
-    nearby = ''
+    if (nearby) hooks.nearby?.()
+    nearby = undefined
+    nextAim = glanceAfter = glanceUntil = 0
+    glance = ''
     if (space) space.front.visible = !!key || cameraRoom !== 'meeting'
     if (!key) return
     const area = patrolSpace(state.c, annex)
@@ -603,7 +632,9 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function hitAt(e: Pick<PointerEvent, 'clientX' | 'clientY'>, track = true) {
     const rect = canvas.getBoundingClientRect()
-    pointer.set(((e.clientX - rect.left) / w) * 2 - 1, 1 - ((e.clientY - rect.top) / h) * 2)
+    const width = patrol ? rect.width || w : w, height = patrol ? rect.height || h : h
+    if (patrol && (w !== width || h !== height)) patrol.resize(width, height)
+    pointer.set(((e.clientX - rect.left) / width) * 2 - 1, 1 - ((e.clientY - rect.top) / height) * 2)
     ray.setFromCamera(pointer, patrol?.camera ?? camera)
     const point = ray.ray.intersectPlane(floor, new T.Vector3()) || new T.Vector3()
     let hit: Selection = { kind: 'floor', id: '' }
@@ -634,11 +665,32 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function deskOccupant(key: string) {
     return state.c.staff.find(p => seating.occupants.get(p.id)?.desk === key)
   }
+  function sight(x = 0, y = 0) {
+    if (!patrol || state.reading) return
+    aim.setFromCamera(pointer.set(x, y), patrol.camera)
+    scene.updateMatrixWorld()
+    return patrolHit(aim, scene, entities, id => deskOccupant(id)?.id)
+  }
+  function atWorkstation(owner: string) {
+    const actor = actors.get(owner)
+    if (actor && !actor.path.length && !actor.trip && actor.meetingSeat < 0 && actor.target !== 'preview') return actor
+  }
+  function interact(target?: PatrolTarget) {
+    if (!target || !patrol || state.reading) return
+    if (target.kind === 'screen') hooks.inspectDesk?.(target.owner)
+    else {
+      if (!atWorkstation(target.owner))
+        return hooks.message('同事正在走动或参会，等回到座位再交流')
+      hooks.speak?.(target.owner)
+    }
+  }
   function down(e: PointerEvent) {
     if (e.button !== 0 || drag || (!patrol && e.isPrimary === false)) return
     picker.cancel()
     if (state.reading) return
-    const { hit, point, monitor } = hitAt(e)
+    if (patrol && document.pointerLockElement === canvas) return interact(sight())
+    const { hit, point, monitor } = hitAt(e, !patrol)
+    const target = patrol ? sight(pointer.x, pointer.y) : undefined
     if (!patrol && hit.kind === 'staff' && !state.build && !state.planning && hooks.beginStaff) {
       hooks.beginStaff(e, hit.id)
       return
@@ -647,6 +699,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     drag = {
       hit,
       monitor,
+      target,
       pointerId: e.pointerId,
       x: e.clientX,
       y: e.clientY,
@@ -713,9 +766,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (e.type === 'pointercancel') return
     if (patrol) {
       if (d.moved) return
-      const owner = d.hit.kind === 'item' ? deskOccupant(d.hit.id)?.id
-        : d.hit.kind === 'staff' ? d.hit.id : undefined
-      if (owner) hooks.inspectDesk?.(owner)
+      interact(d.target)
       return
     }
     const dy = e.clientY - d.y
@@ -1022,7 +1073,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       facilityLabel('archive', 6.2, -2.12, 2.64)
     if (room) facilityLabel('meeting', -4.13, -3.8, 3.76)
     if (annex) roomsAt.forEach(({ x, z }, i) => label('room' + i, new T.Vector3(x, 0, z + 2.7), 1.31))
-    if (!picker.owner && !annex && !build && !still && !motion.playing && elapsed >= nextIdle) {
+    if (!picker.owner && !annex && !build && !still && !motion.playing && !state.talking && elapsed >= nextIdle) {
       const pick =
         lastLocation < 0
           ? 0
@@ -1038,7 +1089,28 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
     if (!build && meetingReserved !== motion.meetingInUse(c)) syncSeats()
-    motion.step(c, elapsed, dt, still, build)
+    if (patrol && !state.reading) {
+      patrol.step(dt, Array.from(actors.values(), a => a.root.position))
+      if (elapsed >= nextAim) {
+        nextAim = elapsed + 0.095
+        const target = sight()
+        if (nearby?.owner !== target?.owner || nearby?.kind !== target?.kind) {
+          nearby = target
+          hooks.nearby?.(nearby)
+        }
+        if (target && elapsed >= glanceAfter) {
+          const actor = actors.get(target.owner)
+          if (actor && actor.root.position.distanceTo(patrol.camera.position) < 4.1) {
+            glance = target.owner
+            glanceUntil = elapsed + 1.25
+            glanceAfter = elapsed + 5
+          }
+        }
+      }
+    }
+    motion.step(c, elapsed, dt, still, build, patrol && {
+      at: patrol.camera.position, talking: state.talking, gaze: elapsed < glanceUntil && !state.reading ? glance : '',
+    })
     if (panels?.owner) projectHeads()
     const managerPin = overlay.querySelector<HTMLElement>('[data-pin="manager"]')
     manager.visible = !!station && !build && !!units.get('@ceo')?.visible
@@ -1057,7 +1129,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         if (chair) {
           const push = 1 - a.figure.posture
           chair.position.set(0.716 * push, 0, -0.61 - push * 0.12)
-          chair.rotation.y = -push * 0.46
+          chair.rotation.y = -push * 0.46 + (a.swivel ?? 0)
         }
         if (build && drag?.preview?.id === a.seat && 'kind' in drag.preview) {
           const p = seatPoint(drag.preview)
@@ -1113,9 +1185,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       marker.material.color.set(ok ? '#28a37b' : '#ec5a4c')
     }
     if (patrol) {
-      if (!state.reading) patrol.step(dt)
-      const target = patrol.target(desks)
-      if (nearby !== target) hooks.nearby?.(nearby = target)
+      const actor = state.talking ? actors.get(state.talking) : undefined
+      if (actor && (actor.path.length || actor.meetingSeat >= 0 || actor.trip)) {
+        hooks.speak?.('')
+        hooks.message('同事已离席，对话保留在聊天中')
+      }
+      patrol.frameSpeaker(actor?.figure?.faceAnchor.getWorldPosition(new T.Vector3()), dt, still)
       renderer.render(scene, patrol.camera)
       return
     }
@@ -1149,12 +1224,32 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
+    canDiscuss(owner: string) {
+      if (!patrol) return false
+      const face = atWorkstation(owner)?.figure?.faceAnchor
+      if (!face) return false
+      scene.updateMatrixWorld()
+      const origin = patrol.camera.position
+      aim.set(origin, face.getWorldPosition(new T.Vector3()).sub(origin).normalize())
+      const hit = patrolHit(aim, scene, entities, id => deskOccupant(id)?.id)
+      return hit?.kind === 'person' && hit.owner === owner
+    },
+    answer(owner: string, text: string) {
+      if (patrol && state.talking === owner) motion.answer(owner, text, elapsed)
+    },
     travel(key: string, down: boolean) {
       if (!state.reading) patrol?.press(key, down)
     },
     inspectNearby() {
-      if (patrol && nearby) hooks.inspectDesk?.(nearby)
-      else hooks.message('靠近工位，面向员工电脑')
+      const target = sight()
+      if (target) interact(target)
+      else hooks.message('靠近后对准员工或显示器')
+    },
+    toggleMouse() {
+      if (!patrol || state.reading) return
+      if (document.pointerLockElement === canvas) return releaseMouse()
+      if (!canvas.requestPointerLock) return lockError()
+      try { void canvas.requestPointerLock()?.catch(lockError) } catch { lockError() }
     },
     scrollFloor,
     paintMeetings(c: Company, rooms: readonly ProjectRoom[], plan: MeetingPlan, view: FloorView) {
@@ -1192,6 +1287,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       picker.cancel()
       document.removeEventListener('visibilitychange',visibility)
       window.removeEventListener('blur', stopWalking)
+      document.removeEventListener('pointerlockchange', mouseChange)
+      document.removeEventListener('pointerlockerror', lockError)
+      document.removeEventListener('mousemove', freeLook)
+      releaseMouse()
       displays.dispose()
       motion.suspend()
       roomSound.disable()

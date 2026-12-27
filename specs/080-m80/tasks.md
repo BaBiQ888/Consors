@@ -32,7 +32,7 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 
 ### A116 命令与状态兼容 · 本机通过
 
-- [x] 核对本机行为。[网关](../../tests/runtime-gateway.test.mjs)、[网页](../../tests/runtime-client.test.mjs)和[分端](../../tests/split.test.mjs)验证版本、独立开关、响应校验、令牌轮换、旧入口、禁用和限额。[工作台](../../tests/harness.test.mjs)验证状态、续办、返工与记忆。 [巡视与员工电脑](../../docs/acceptance/office-patrol.md)。
+- [x] 核对本机行为。[网关](../../tests/runtime-gateway.test.mjs)、[网页](../../tests/runtime-client.test.mjs)和[分端](../../tests/split.test.mjs)验证版本、独立开关、响应校验、令牌轮换、旧入口、禁用和限额。[工作台](../../tests/harness.test.mjs)验证状态、续办、返工与记忆。 [巡视、交稿对比与面对面交流](../../docs/acceptance/office-patrol.md)。
 - 验证边界。不涵盖未来公共 SDK
 - [查看原始验收记录](../../docs/acceptance/M80-M80.md)
 

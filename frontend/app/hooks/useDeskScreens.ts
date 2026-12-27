@@ -8,10 +8,10 @@ import { deskReply, deskWork } from '../../modules/office/application/deskWork'
 
 type Snapshot = { scope: string; rows: DeskRow[]; error?: boolean }
 
-export function useDeskScreens(c: Company, level: number, enabled: boolean) {
+export function useDeskScreens(c: Company, level: number, enabled: boolean, historyOwner?: string) {
   const owners = enabled && supportsEntryFeedback()
     ? c.staff.filter(p => staffLevel(c, p.id) === level).map(p => p.id).sort() : []
-  const scope = owners.length ? JSON.stringify([c.id, level, owners]) : ''
+  const scope = owners.length ? JSON.stringify([c.id, level, owners, historyOwner]) : ''
   const [snapshot, set] = useState<Snapshot>()
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -27,9 +27,9 @@ export function useDeskScreens(c: Company, level: number, enabled: boolean) {
       dirty = false
       const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(8000)])
       try {
-        const reply: unknown = await callHarness(c.id, { op: 'deskScreens', owners, ifRevision: revision }, signal)
+        const reply: unknown = await callHarness(c.id, { op: 'deskScreens', owners, historyOwner, ifRevision: revision }, signal)
         signal.throwIfAborted()
-        const data = deskReply(reply, owners, revision)
+        const data = deskReply(reply, owners, revision, historyOwner)
         if (data) {
           revision = data.revision
           set({ scope, rows: data.rows })

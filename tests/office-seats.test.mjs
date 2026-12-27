@@ -47,6 +47,14 @@ test('M21 楼上家具与座位一一对应，来访直接落座，换座不修�
     assert.deepEqual(actor.root.position.toArray(), [p.x, p.lift, p.z])
     assert.equal(actor.root.rotation.y, p.face)
   }
+  const current = motion.actors.get(a.id)
+  motion.step(view, 1.1, 0.1, false, false, {
+    at: { x: back.x + 2, z: back.z }, talking: a.id, gaze: '',
+  })
+  assert.notEqual(current.root.rotation.y, back.face)
+  assert.deepEqual(current.root.position.toArray(), [back.x, back.lift, back.z])
+  motion.step(view, 1.2, 0.1, false)
+  assert.equal(current.root.rotation.y, back.face)
   assert.deepEqual(c, original)
   floors.fitRoom(c, 2, 3, 'empty')
   const updated = seats.plan(floorScene(c, 2), 2)

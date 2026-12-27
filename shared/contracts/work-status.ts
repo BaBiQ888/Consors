@@ -28,6 +28,8 @@ export interface DeskRow {
   excerpt?: string
 }
 export const deskExcerptLimit = 1200
+export const deskHistoryLimit = 12
+export const deskReadingLimit = 16000
 
 // Persisted duty receipt values. The ledger, the work-status index and the
 // browser panels read the same lists so a new value cannot reach one of them alone.

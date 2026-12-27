@@ -91,3 +91,9 @@
 [会话命令](../../backend/src/modules/employees/application/session-commands.ts)处理按版本读取、发言去重入口和偏好冲突。[领域校验](../../backend/src/modules/employees/domain/validation.ts)与[会话规则](../../backend/src/modules/employees/domain/session.ts)由应用和适配器共享。沿用既有队列上限、身份和事务边界。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。
 
 公司助手目录分别列明工作偏好、个人记忆和从真实交付提取个人经验的必要字段。实测时先按自然语言派发独立工作单，等待员工本轮实际交稿。再核对原会话、原单、偏好、记忆层级及经验来源，不在测试环境预置交付或会话。前置派单单列，不计入业务操作总数。
+
+## 近距离单聊 · A87、A02
+
+[FaceConversation.tsx](../../frontend/app/views/FaceConversation.tsx) 复用员工聊天和麦克风组件。与俯视共用会话、草稿、额度、授权和取消规则，不创建新的任务或决策队列。切换公司、楼层或员工离席时结束取景，关闭交流释放语音资源。走近、查看电脑和起草均不调用模型。
+
+从电脑发起讨论时只在本次窗口保留所选稿件的定位键、标题和步骤，返回电脑按键定位。询问和建议先填入空白输入框，由用户修改和发送，引用全文仍需另行选择。受控供应商和离线结果见[工位与交流验收](../../docs/acceptance/office-patrol.md)。

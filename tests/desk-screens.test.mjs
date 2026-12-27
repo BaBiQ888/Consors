@@ -72,3 +72,32 @@ test('M76 进行中的分项、求助、已停止及未核账不泄露正文，�
   assert.equal(readDeskScreens(store, 'key', { owners: ['lin'], ifRevision: revision }).unchanged, true)
   assert.equal(reads, 1)
 })
+
+test('M76 仅查看的本人可取十二份交稿，历史范围参与修订值，网页拒绝越界结果', async () => {
+  const {load} = await import('./load.mjs')
+  const {deskReply} = await load('frontend/modules/office/application/deskWork.ts')
+  const tasks = Array.from({length: 32}, (_, i) => ({
+    id: 'job' + i, root: 'job' + i, updated: i + 1, phase:'done',
+    owner: i % 2 ? 'lin' : 'he', engine: 'model', result: '译'.repeat(19000),
+  }))
+  const store = {
+    workStatusRevision: () => 'unchanged',
+    read: () => ({tasks}),
+    workStatus: () => ({revision:'unchanged',items:[]}),
+  }
+  const owners = ['lin','he']
+  const floor = readDeskScreens(store, 'space', {owners})
+  const detail = readDeskScreens(store, 'space', {owners,historyOwner:'lin',ifRevision:floor.revision})
+  assert.equal(floor.items.length, 2)
+  assert.equal(detail.items.length, 13)
+  assert.equal(detail.items[0].root, 'job31')
+  assert.equal(detail.items[0].excerpt.length, 16000)
+  assert.equal(detail.items.at(-1).excerpt.length, 1200)
+  assert.equal(deskReply(detail,owners,undefined,'lin').rows.length, 13)
+  assert.throws(() => deskReply(detail,owners,undefined,'he'))
+  assert.throws(() => deskReply(detail,owners))
+  assert.throws(() => readDeskScreens(store,'space',{owners,historyOwner:'someone'}))
+  const other = readDeskScreens(store,'space',{owners,historyOwner:'he',ifRevision:detail.revision})
+  assert.equal(other.items[0].excerpt.length, 1200)
+  assert.ok(other.items.slice(1).every(i => i.owner === 'he'))
+})

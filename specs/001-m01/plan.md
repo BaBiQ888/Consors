@@ -81,3 +81,9 @@
 [deskWork.ts](../../frontend/modules/office/application/deskWork.ts) 按当前公司员工编号分别选择最近的在办工作和交稿。任务取交付版本，项目按编辑和设计岗位选用正文与封面，封面沿用项目文件的绘制函数。排除已停止、空正文及历史计时单。后台节选只参与当次预览，不写入存档。
 
 [deskDisplay.ts](../../frontend/modules/office/application/deskDisplay.ts) 把同一份数据绘到员工当前占用的显示器上。纹理随可见内容更新，离座、布置或场景释放时回收。[PatrolControls.tsx](../../frontend/app/views/PatrolControls.tsx) 在两种视角共用只读查看器，选择来源才打开对应的文件或工作单。无 WebGL 2 时保留电脑按钮。见[巡视验收](../../docs/acceptance/office-patrol.md)。
+
+### 工位成果浏览与版本对比
+
+按交付时间归集该员工的任务版本、项目正文和封面、步骤交稿与已完成的工作单。区分人工修订、原交稿和当前进度。以来源、编号、分组、版本、时间共同定位选中的稿件。换人后从最新成果开始。相邻版本必须属于同一文件和分组。比较复用既有逐行算法，分批展开。只在来源可定位时提供入口，保留项目原有的验收权限。
+
+[deskReport.ts](../../frontend/modules/office/application/deskReport.ts) 从已有交稿中识别代码、测试记录、清单、简单数据表和尺寸受限的内嵌 PNG。只读正文前 10 万个码元做识别。表格按标题和行对齐，前八行数值可画条形图。不访问外部图片、磁盘或执行代码。[DeskReportView.tsx](../../frontend/app/views/DeskReportView.tsx) 保留原文及出错提示。工位贴图与阅读窗口共用同一识别规则，替换或释放贴图时解绑旧图片回调。

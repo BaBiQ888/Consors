@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import { Group } from 'three'
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3 } from 'three'
 import assert from 'node:assert/strict'
 import { config, gatewayPage } from '../backend/dist/http/gateway.js'
 import { openDuty } from '../backend/dist/modules/workforce/application/duty.js'
@@ -13,6 +13,8 @@ const { firstSave } = await load('shared/domain/office/model.ts')
 const { addFloor, assignFloor } = await load('shared/domain/office/expansion.ts')
 const { floorScene } = await load(app + 'floorScene.ts')
 const { Patrol, patrolSpace } = await load(app + 'patrol.ts')
+const { patrolHit, greeting } = await load(app + 'patrolAim.ts')
+const { deskReport } = await load(app + 'deskReport.ts')
 const { deskWork, deskReply } = await load(app + 'deskWork.ts')
 
 function sample() {
@@ -37,7 +39,13 @@ test('A22 巡视从空闲过道进入，沿墙滑动，门洞可过，长帧和�
   assert.ok(!space.clear(13, 1.2))
   assert.ok(!space.clear(-7.5, 0))
   assert.ok(!space.clear(c.items[0].x, c.items[0].z))
-  assert.equal(tour.target([['owner', { x: -2.2, z: 0 }]]), 'owner')
+  assert.ok(Math.hypot(p.x - c.items[0].x, p.z - c.items[0].z) >= 2.5)
+  const view = tour.pose()
+  tour.frameSpeaker(new Vector3(-2, 1.8, -1), 0.1, true)
+  assert.ok(tour.camera.zoom > 1)
+  tour.frameSpeaker(undefined, 0.1, true)
+  assert.equal(tour.camera.zoom, 1)
+  assert.deepEqual(tour.pose(), view)
   tour.press('w', true)
   for (let i = 0; i < 20; i++) {
     tour.step(2)
@@ -180,6 +188,7 @@ test('A02 无 WebGL 时保留俯视和员工电脑，纯文本阅读、换人、
   await ui.click('查看员工电脑')
   assert.equal(get().querySelector('pre').textContent, task.work.body)
   assert.equal(get().querySelector('img'), null)
+  assert.equal(get().querySelector('.desk-discuss'), null)
   await ui.click('下一位员工')
   assert.match(get().textContent, /暂无可预览/)
   assert.doesNotMatch(get().textContent, /28 人/)
@@ -226,10 +235,13 @@ test('A02、A101 工位只在查看时拉取后台节选，错误清空、重试
   await ui.click('查看员工电脑')
   assert.equal(calls.length, 1)
   assert.equal(calls[0].command.op, 'deskScreens')
+  assert.equal(calls[0].command.historyOwner, c.staff[0].id)
   assert.deepEqual(calls[0].command.owners, c.staff.map(p => p.id).sort())
   assert.match(text(), /后台新交稿/)
   await ui.click('下一位员工')
   assert.doesNotMatch(text(), /后台新交稿/)
+  assert.equal(calls.at(-1).command.historyOwner, c.staff[1].id)
+  assert.equal(calls.at(-1).command.ifRevision, undefined)
   await ui.click('上一位员工')
   mode = 'failed'
   await ui.click('刷新工位')
@@ -246,4 +258,102 @@ test('A02、A101 工位只在查看时拉取后台节选，错误清空、重试
   await wait()
   assert.equal(text(), undefined)
   assert.doesNotMatch(JSON.stringify(ui.state()), /后台新交稿/)
+})
+
+test('A22 准星和点击只选中可见的人或显示器，阻挡、距离与桌面不触发', () => {
+  const scene = new Scene(), desk = new Group(), actor = new Group()
+  const entities = new Map([[desk, {kind: 'item', id: 'desk'}], [actor, {kind: 'staff', id: 'e2'}]])
+  const cube = () => new Mesh(new BoxGeometry(1, 1, 0.1), new MeshBasicMaterial())
+  const display = cube(), person = cube(), wall = cube()
+  scene.add(desk, actor, wall)
+  display.name = 'display'
+  desk.add(display)
+  desk.position.z = -4
+  actor.add(person)
+  actor.position.z = -3
+  wall.position.z = -2
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1))
+  function hit() {
+    scene.updateMatrixWorld(true)
+    return patrolHit(ray, scene, entities, id => id === 'desk' ? 'e1' : undefined)
+  }
+  assert.equal(hit(), undefined)
+  wall.visible = false
+  assert.deepEqual(hit(), {owner:'e2',kind:'person'})
+  actor.position.x = 2
+  assert.deepEqual(hit(), {owner:'e1',kind:'screen'})
+  display.name = 'worktop'
+  assert.equal(hit(), undefined)
+  display.name = 'display'
+  desk.position.z = -6
+  assert.equal(hit(), undefined)
+  desk.position.x = 3
+  assert.equal(hit(), undefined)
+  for (const m of [display, person, wall]) { m.geometry.dispose(); m.material.dispose() }
+})
+
+test('A22 快走不穿人，交谈时椅子和头部协调转向，越过正后方时不反转', () => {
+  const { c } = sample()
+  const p = new Patrol(patrolSpace({...c, items: []}), undefined)
+  p.camera.position.set(0, 2, 2)
+  p.press('w', true)
+  p.step(0.1)
+  const walk = 2 - p.camera.position.z
+  p.press('shift', true)
+  p.step(0.1)
+  assert.ok(2 - p.camera.position.z > 2 * walk)
+  for (let i = 0; i < 6; i++) p.step(1, [{ x: 0, z: 0 }])
+  assert.ok(p.camera.position.z >= 0.9)
+  const glance = greeting(-2.1, false), talk = greeting(-2.1, true)
+  assert.ok(Math.abs(talk.swivel) > Math.abs(glance.swivel))
+  assert.ok(Math.abs(talk.neck + talk.swivel + 2.1) < 1e-6)
+  assert.ok(greeting(3.13, true, -2.1).swivel < 0)
+})
+
+test('A02 交稿按真实格式识别，未勾选事项、表格值和代码保持原样，外链只作文字', () => {
+  const view = body => deskReport({ body })
+  const data = view('# 投票\n| 姓名 | 票数 |\n| --- | --- |\n| 甲 | 17 |\n| 乙 | 24 |')
+  assert.equal(data.kind, '数据表')
+  assert.equal(data.max, 24)
+  assert.equal(data.series[0].label, '17')
+  assert.equal(view('城市,人数\n北京,8\n上海,12').kind, '数据表')
+  assert.equal(view('- [ ] 甲\n- [x] 乙').done, 1)
+  assert.equal(view('~~~ts\nconst k = 42\nreturn k\n~~~\n后记').preview, 'const k = 42\nreturn k')
+  assert.equal(view('~~~csv\n城市,人数\n北京,8\n上海,12\n~~~').series[1].label, '12')
+  assert.equal(view('PASS 稿件\nFAIL 链接').kind, '测试记录')
+  assert.equal(view('![图](https://example.invalid/image.png)').kind, '文稿')
+  assert.equal(view('![图](data:image/svg+xml;base64,not-data)').kind, '文稿')
+  assert.equal(view('![图](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=)').kind, '图片')
+})
+
+test('A02 同一员工翻阅交稿、还原格式和比较版本，切换员工清空选择', async t => {
+  const { task, save } = sample()
+  task.work.body = '| 场次 | 人数 |\n| --- | --- |\n| 上午 | 28 |'
+  task.fileVersions = [
+    {body: '原定 21 人', at: 32, parent: 0, author: 'owner', approved: false},
+    {body: task.work.body, at: 46, parent: 1, author: 'ceo', approved: false},
+  ]
+  const ui = await run(t, save)
+  await ui.click('查看员工电脑')
+  const panel = () => ui.d.querySelector('.desk-reader')
+  assert.equal(panel().querySelector('.desk-sheet td:last-child').textContent, '28')
+  await ui.click('原文', '.desk-reader button')
+  assert.equal(panel().querySelector('pre').textContent, task.work.body)
+  await ui.click('对比 V1', '.desk-reader button')
+  assert.match(panel().querySelector('[data-change="remove"]').textContent, /原定 21 人/)
+  panel().dispatchEvent(new ui.w.KeyboardEvent('keydown', { key: 'd', bubbles: true, isComposing: true }))
+  await wait()
+  assert.match(panel().querySelector('[data-change="remove"]').textContent, /原定 21 人/)
+  panel().dispatchEvent(new ui.w.KeyboardEvent('keydown', { key: 'd', bubbles: true }))
+  await wait()
+  assert.equal(panel().querySelector('pre').textContent, '原定 21 人')
+  await ui.click('上一份成果')
+  assert.ok(panel().querySelector('.desk-sheet'))
+  await ui.click('下一份成果')
+  assert.equal(panel().querySelector('pre').textContent, '原定 21 人')
+  await ui.click('下一位员工')
+  assert.doesNotMatch(panel().textContent, /原定 21 人|28/)
+  await ui.click('上一位员工')
+  assert.ok(panel().querySelector('.desk-sheet'))
+  assert.deepEqual(ui.company().tasks, [task])
 })

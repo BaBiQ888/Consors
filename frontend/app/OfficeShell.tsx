@@ -6,6 +6,7 @@ import { transferSeed, type WorkTransferDraft } from '../modules/employees/hooks
 import { ActiveDialog } from './views/ActiveDialog'
 import { MeetingLevel } from '../modules/office/views/MeetingLevel'
 import { FloorContext } from '../modules/office/views/floorNavigation'
+import { FaceConversation } from './views/FaceConversation'
 import { HeadPanels } from './views/HeadPanels'
 import { NavigationBar } from './views/NavigationBar'
 import { OfficeStage } from './views/OfficeStage'
@@ -86,7 +87,8 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
             carried={state.interaction.carried} carriedOver={state.interaction.carriedOver}
             blocked={!!state.modal || !!state.workspace || state.showVersions}
             openFile={id => { state.setTask(id); state.open('reader') }} />}
-          {(state.managerPanel || state.employeePanel) && <HeadPanels key={c.id} state={state} />}
+          {state.patrol.talking && <FaceConversation key={state.patrol.talking} state={state} />}
+          {!state.patrol.talking && (state.managerPanel || state.employeePanel) && <HeadPanels key={c.id} state={state} />}
           <NavigationBar {...state} hidden={hidden && !state.employeePanel} openHome={openHome} />
           {!state.meetingLevel && !state.hidden && !state.employeePanel && <SidePanel {...state} homeAttention={homeAttention} hide={(value) => { expand(''); state.hide(value) }} />}
           <div className={'toast ' + (notice ? 'show' : '')} role="status">

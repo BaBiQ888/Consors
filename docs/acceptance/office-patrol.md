@@ -1,8 +1,8 @@
-# 第一人称巡视和员工电脑
+# 第一人称巡视、员工电脑与面对面交流
 
-关联 A02、A22、A101、A116。沿用俯视和工位数据，在三维空间中就近查看本人交稿。操作步骤见[办公室指南](../guides/office.md#走到员工身边看交稿)。
+关联 A02、A22、A87、A101、A116。沿用俯视和工位数据，在三维空间中就近查看本人交稿。操作步骤见[办公室指南](../guides/office.md#走到员工身边看交稿)。
 
-## 本机验证范围
+## 第一期本机验证范围
 
 2026-12-27，macOS、Node.js 24.10.0。使用临时公司、本地演练单、隔离 SQLite 和合成文字。浏览器读本地构建的 `Consors.html`，网页断线与迟到响应由测试替身控制。未连接个人公司、真实模型或外部工作单。只跑下列受影响用例，未做全量回归。
 
@@ -39,3 +39,38 @@ npm run test:module -- tests/office-production.test.mjs
 ## 兼容与回退
 
 仅扩展只读命令，存档、数据库和部署参数不变。离线时保留本地交稿，旧服务不支持查询或请求失败时显示提示并允许重试。`npm run build` 和 `npm run check` 通过，包括前后端类型、依赖方向、设计和模块索引。需要撤销时整体还原本次提交，重新构建并重启对应服务，刷新页面即可，无需回滚公司数据。
+
+## 第二期验证
+
+2026-12-27，在 macOS、Node.js 24.10.0 上重新构建页面和本机服务。使用临时公司、内存数据库、合成交稿和受控模型响应。按变动范围选择工位查询、场景、员工单聊以及俯视下原有交互。文件并发为 1，以下命令逐条运行，55 个用例通过。没有运行全量回归。`npm run specs:sync` 与 `npm run architecture` 同步索引后，`npm run check` 的前后端类型、依赖方向、模块设计及索引检查通过。
+
+```sh
+npm run build
+npm run test:module -- tests/desk-screens.test.mjs
+npm run test:module -- tests/runtime-gateway.test.mjs
+npm run test:module -- tests/office-patrol.test.mjs
+npm run test:module -- tests/office-chat.test.mjs '^员工聊天 · (零额度|未连接|复用会议|本人近期|停止已发出)'
+npm run test:module -- tests/office-intercom.test.mjs
+npm run test:module -- tests/showroom.test.mjs '^M9 |^M10 (rotating|changing|a browser)'
+npm run test:module -- tests/office-seats.test.mjs
+npm run test:module -- tests/interface.test.mjs '^desk collision|^3D ray|^M6 switching light'
+npm run test:module -- tests/head-actions.test.mjs '^键盘可打开|^总经理名牌|^总经理小窗|^员工小窗随人|^窄屏下切换'
+npm run test:module -- tests/office-interaction.test.mjs '^办公室'
+npm run test:module -- tests/office-production.test.mjs
+```
+
+| 范围 | 通过 | 观察结果 |
+| --- | ---: | --- |
+| A101、A116 后台和网关 | 3 + 4 | 选中的一人最多 12 份，其他人各一份。超出范围、重复或超长内容被拒绝。切换查询范围时重新计算修订值。 |
+| A02、A22 巡视与电脑 | 10 | 快走、碰撞、遮挡、转身、恢复取景、分层、交稿识别、换稿、对比、原文与来源。验证多行代码和围栏中的 CSV，外链和 SVG 保持文字。输入法组字期间不响应翻页快捷键。 |
+| A87 单聊与语音 | 5 + 7 | 复用既有会话，原有额度、离线草稿、停止请求、确认引用与语音打断规则有效。 |
+| 场景与楼上落座 | 7 + 5 | 旋转与旧布局、降级显示、访问与换座正常。楼上用例发现附加旋转改变原始朝向的零值符号。保留原始朝向后通过单项复测，补验交流时位置不变、结束后朝向精确恢复。 |
+| 原有俯视与正式构建 | 3 + 5 + 4 + 2 | 点选、光照、布局碰撞、面板草稿、键盘、拖放和正式页面文案通过。 |
+
+### 浏览器复验步骤
+
+1. 使用隔离的 Chrome、WebGL 2 和 SwiftShader。给默认第一位员工准备两份本地任务，一份已归档的文字稿，一份待验收的预约表。表格四行数字分别为 18、28、12 和 22。
+2. 在 1240 × 760 视口进入巡视，工位名牌与显示器可见。按 F 可锁定鼠标，按 E 打开电脑并释放鼠标。图表和原表数值一致。按 D 可翻到文字稿。
+3. 点本人进入面对面交流。离线起草后按 Esc、V 返回俯视，再次进入仍保留草稿。在 390 × 844 视口员工面部位于对话框上方，关闭后移动与查看按钮分开。
+4. 另用[员工聊天测试](../../tests/office-chat.test.mjs)中的内存员工仓库、值班账本、网关与受控供应商为浏览器提供响应。在文字稿点「当面聊这份」。起草进度和修改建议均带上该稿标题，未产生模型请求。手动发送一条合成消息并收到受控回复。点右上角电脑回到同一稿件。回到俯视点同一员工仍能读到回复，受控供应商总共收到一次请求。
+5. 未连接真实模型、麦克风或个人公司，未验证实体触屏、硬件显卡与长时间巡视。没有数据库、存档、依赖或配置迁移。旧服务配新页面时展开历史可能失败，保留本地记录。同步更新页面与服务并刷新。回退时还原本次提交，重新构建、重启对应服务并刷新网页。

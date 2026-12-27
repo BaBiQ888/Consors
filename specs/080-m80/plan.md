@@ -68,3 +68,7 @@ RuntimeController 复用 duty 和 harness 的应用服务。RuntimeKernel 依赖
 ## 员工电脑协议 · A116
 
 [运行时契约](../../shared/contracts/agent-runtime.ts) 为员工入口新增只读命令 `deskScreens`。旧命令入口与 v1 共用校验和处理函数。请求带 1 至 64 个不重复员工编号及可选 `ifRevision`。响应包含版本 1、修订值和[工位行](../../shared/contracts/work-status.ts)数组，未变化时只附 `unchanged` 标记。网页核对人员范围、版本、字段上限和行唯一性后显示。旧服务不识别命令时提示仅显示本地记录，无额外写入、权限或迁移。见[巡视验收](../../docs/acceptance/office-patrol.md)。
+
+### 读取工位历史
+
+`deskScreens` 新增可选的 `historyOwner`，只能指定本次员工集合中的一人。修订值包括查询范围和这一选择。省略字段时沿用旧的数量与字数上限。展开时仅允许所选员工最多 12 个不同根单的正文，每人仍最多一条当前状态。两端均校验编号、数量和长度。新网页连接旧服务时展开查询可能被拒绝，保留本地成果并允许重试。配套更新或回退网页与服务即可，无数据迁移。

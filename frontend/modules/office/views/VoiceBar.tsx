@@ -18,6 +18,7 @@ import { roomSound } from '../application/showroom/roomSound'
 import { preview } from '../application/showroom/preview'
 
 type Props = {
+  inScene?: boolean
   company: string
   person?: Staff
   room?: string
@@ -300,7 +301,7 @@ export function VoiceBar(props: Props) {
       {phase && (
         <>
           <div className="voice-active">
-            {person && phase !== '等待授权' && <Portrait person={person} company={props.company} />}
+            {person && !props.inScene && phase !== '等待授权' && <Portrait person={person} company={props.company} />}
             <div>
               <strong role="status">
                 <i />

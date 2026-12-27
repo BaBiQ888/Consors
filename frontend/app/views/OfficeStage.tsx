@@ -208,7 +208,7 @@ export function OfficeStage({
       >
         <canvas
           ref={canvas}
-          aria-label={patrol.walking ? '第一人称巡视，WASD 移动，拖动转向，E 查看电脑，V 返回俯视' : stacked && !floors.locked
+          aria-label={patrol.walking ? '第一人称巡视，WASD 移动，Shift 快走，F 自由环顾，E 交流或查看电脑，V 返回俯视' : stacked && !floors.locked
             ? '滚轮或上下滑动切换楼层，按住 Ctrl 滚轮缩放，点击员工聊天'
             : '拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作'}
         />
@@ -329,10 +329,11 @@ export function OfficeStage({
           </span>
         )}
       </section>
-      {patrol.viewing && <DeskReader {...{ patrol, people }} openFile={file => {
+      {patrol.viewing && <DeskReader {...{ patrol, people }} activeProject={c.portfolio?.active} openFile={file => {
         patrol.closeDesk()
         if (file.source === 'order') operate(72, { name: '工作单编号', text: '', workRoot: file.id })
         else if (file.source === 'project') viewProjectFiles(file.id)
+        else if (file.source === 'step') operate(65)
         else if (file.body) { setTask(file.id); open('reader') }
         else {
           if (patrol.walking) patrol.togglePatrol()
