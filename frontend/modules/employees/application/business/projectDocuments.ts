@@ -43,8 +43,8 @@ function save(draft: CompanyDraft, doc: Draft, id?: string, base = 0, parent = b
     [doc.source, asText(doc.content)].filter(Boolean), { id: key, version: base + 1, staged: true }, 'local')
 }
 export const documents: BusinessModule = {
-  id: 18, name: '专业办公',
-  scope: '办公文件。import 无参数导入本次附件。按标题查文件编号用 list，唯一可选字段 title。history 按 id 查版本和批注编号。批注无需派工。指定稿件用 id 和 version。comment 需 note 和可选 owner，resolve 需 id、comment、state。replace 需 find 和 replacement。restore 还需当前版 base。指定稿件转本机知识库用 knowledge，另需 owner。把办公原稿交员工须用 assign，必填 id、version、owner、goal，由本机装载原稿。普通派工不带办公原稿。转会议用 meeting，需 title、names、topics。新建表格用 save，kind=xlsx，需 title 和 body（JSON 数组，每张表含 name、rows，单元格为字符串）。返回编号后提交即可。export 需 id、version、format',
+  id: 18, name: '专业办公', related: [23,58],
+  scope: '办公文件。写入公司桌面交付目录或从中读回请用桌面操作。import 无参数导入本次附件。把公司间合同的验收稿转成办公文档用公司间协作的 transfer。按标题查文件编号用 list，唯一可选字段 title。history 按 id 查版本和批注编号。批注无需派工。指定稿件用 id 和 version。comment 需 note 和可选 owner，resolve 需 id、comment、state。replace 需 find 和 replacement。restore 还需当前版 base。指定稿件转本机知识库用 knowledge，另需 owner。把办公原稿交员工须用 assign，必填 id、version、owner、goal，由本机装载原稿。普通派工不带办公原稿。转会议用 meeting，需 title、names、topics。新建表格用 save，kind=xlsx，需 title 和 body（JSON 数组，每张表含 name、rows，单元格为字符串）。返回编号后提交即可。export 需 id、version、format',
   actions: {
     ...mediaActions,
     print: action('仅将指定办公稿的计算结果或正文送到系统打印对话框，可另存 PDF。', 'id version', ({ c, ports }, a) => {

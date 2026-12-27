@@ -73,8 +73,8 @@ function planPreview(p: DeliveryProject) {
     [step.id, step.title, p.names[step.owner], step.minutes + ' 分钟', '依赖 ' + (step.deps.join('、') || '无'), step.prompt].join(' · '))]
 }
 const planning: BusinessModule = {
-  id: 63, name: '项目排期', related: [64,65],
-  scope: '交付项目排期及工期试算，与普通目标项目分开。先查字段说明核对 steps 中的分工、分钟和依赖。estimate 试算只填 parallel 和 steps 数组字符串，每项仅需 id、owner 员工姓名、minutes 整数分钟及 deps 前置编号数组，不保存。create 新建交付排期必填 title、goal、due 本地日期时间、source 原文或 file、steps 数组字符串，保存前核对各步骤字段。list 无参数，提供 id、rev、active 和员工负荷，update 用 id 和 rev，复制另填 copy=yes。select 按 id 选中',
+  id: 63, name: '项目排期', related: [64,65,66,67],
+  scope: '交付项目排期及工期试算，与普通目标项目分开。先查字段说明核对 steps 中的分工、分钟和依赖。estimate 试算只填 parallel 和 steps 数组字符串，每项仅需 id、owner 员工姓名、minutes 整数分钟及 deps 前置编号数组，不保存。create 新建交付排期必填 title、goal、due 本地日期时间、source 原文或 file、steps 数组字符串，保存前核对各步骤字段。list 无参数，提供 id、rev、active 和员工负荷，update 用 id 和 rev，复制另填 copy=yes。select 按 id 选中。查询历史事件和导出脱敏统计见项目回放，打包和附件校验见交付打包',
   actions: {
     list: action('列出交付排期、当前项目、版本、依赖和人员负荷。与目标项目分开。', '', ({ c }) =>
       ({ observation: { active: c.portfolio?.active, projects: c.portfolio?.projects.map(summarize) ?? [],
@@ -164,7 +164,7 @@ const execution: BusinessModule = {
 }
 
 const approval: BusinessModule = {
-  id: 65, name: '版本审批', related: [63],
+  id: 65, name: '版本审批', related: [63,66],
   scope: '交付排期稿件。项目排期 list 查排期 id 与任务编号 step，inspect 查看稿件，decide 还要稿次 version 和决定 decision',
   actions: {
     inspect: action('核查指定任务版本、引用、相对上一稿的差异行数、审批阻碍和下游影响。detail=yes 按要求仅向本人显示全文和行差异。', 'id step version? detail?', ({ c }, a) => {
@@ -217,8 +217,10 @@ const approval: BusinessModule = {
 }
 
 const packaging: BusinessModule = {
-  id: 66, name: '交付打包', actions: {
-    verify: action('本机校验已选择的 ZIP 附件，可指定交付排期 id 对照当前批准版本。', 'id?', async ({ c, ports, signal }, a) => {
+  id: 66, name: '交付打包', related: [63,65],
+  scope: '交付排期的 ZIP。项目排期 list 提供当前排期 id 和批准状态。pack 用 id 创建下载包。verify 校验本轮已上传的 ZIP 附件，要求与批准版本对照时只填排期 id，不传文件名、附件字段或摘要。以 verified 和 matchedProject 为准，不要重新打包或逐稿检查来替代附件校验',
+  actions: {
+    verify: action('校验本次附件中的交付 ZIP。核对批准版本须提供交付排期 id，系统直接读取附件，不需要其他参数。', 'id?', async ({ c, ports, signal }, a) => {
       const input = ports.attachment
       if (!input || input.size > maxPackageSize) throw Error('请选择不超过 2 MB 的交付 ZIP 附件。')
       const { manifest, sha256 } = await verifyPackage(new Uint8Array(await input.arrayBuffer()), a.id ? find(c, a.id) : undefined)
@@ -259,7 +261,9 @@ const packaging: BusinessModule = {
 }
 
 const playback: BusinessModule = {
-  id: 67, name: '项目回放', actions: {
+  id: 67, name: '项目回放', related: [63,66],
+  scope: '交付排期的实际事件历史。用项目排期 list 取得排期 id。replay 查看事件时间线，export 下载脱敏统计，两者都需要 id',
+  actions: {
     replay: action('按交付排期和事件位置回放，缺省为最新。含最近 20 个事件及失效原因。', 'id position?', ({ c }, a) => {
       const p = find(c, a.id)
       const view = replayProject(p, a.position ? positive(a.position, p.events.length) : p.events.length)

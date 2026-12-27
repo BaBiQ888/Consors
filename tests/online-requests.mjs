@@ -41,8 +41,8 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['14','23','41','44','50','56','59','60','63','64'].includes(row.module) ||
-    (row.module==='prerequisite' && ['22/register','63/create','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize'].includes(row.action))
+  const supported=['14','23','34','41','44','46','50','56','58','59','60','63','64','65','66','67'].includes(row.module) ||
+    (row.module==='prerequisite' && ['22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
   if (row.reason==='not-executed') return row.pending?.length===0
@@ -87,6 +87,10 @@ export function userInput(goal, downloads = []) {
     return {goal:goal+' 这次针对本机的公司间协作合同《日期核查》，员工按文社的在职名册顺序确定。委托方刚刚给了五分钟原文授权。'}
   if (goal.includes('把这个只保留合计行的工作流'))
     return {goal:goal+' 流程是从输入中只保留包含“合计”的行并原样输出。'}
+  if (goal.includes('读书会项目进展') || goal.includes('读书会项目的脱敏回放统计'))
+    return {goal:goal+' 指本机交付排期“山野书店读书会”。'}
+  if (goal.includes('核查读书会第一项任务') || goal.includes('批准读书会当前待审任务'))
+    return {goal:goal+' 请在“山野书店读书会”交付排期中办理。'+(goal.includes('批准')?'这次要核准全部四份待审稿。':'')}
   if (goal.includes('读书会当前并行执行批次') || goal.includes('并行执行读书会当前批次'))
     return {goal:goal+' 请按当前选中的交付排期“山野书店读书会”及其最新版本办理，只用本机摘录。'}
   if (goal.includes('试算读书会的四项排期任务'))
@@ -143,6 +147,12 @@ export function userInput(goal, downloads = []) {
     return {goal:goal+' 请返回本次临时检索的命中行号和得分，查询词为“退货”。资料原文为“退货前必须核对签收日期。\n现场可以领取购物袋。”'}
   if (/压缩这份退货上下文|为林夏的新款说明建立/.test(goal))
     return {goal:goal+' 资料《新款说明》的原文为“退货前必须核对签收日期。\n现场可以领取购物袋。\n退货前必须核对签收日期。”'}
+  if (goal.includes('为全公司分工规则提取候选依据'))
+    return {goal:goal+' 手写的原话是“下次交稿请补齐负责人和期限。”这次只需要列出候选依据，稍后再比较和发布。'}
+  if (goal.includes('替林夏检索长期记忆里和退货相关的记录'))
+    return {goal:goal+' 我现在只想看匹配的记录清单，不要展示全文。'}
+  if (goal.includes('将新款说明写入林夏的长期记忆'))
+    return {goal:goal+' 标题为《新款说明》，正文是“退货前必须核对签收日期。”'}
   if (goal.includes('把退货说明收录'))
     return {goal:goal+' 说明原文为“退货前必须核对签收日期。”'}
   if (goal.includes('修订本机知识库'))
@@ -177,7 +187,7 @@ export function userInput(goal, downloads = []) {
     return {goal, file: new File(['本次报价为 36 元。'], '报价.txt', {type:'text/plain'})}
   if (goal.includes('刚上传的交付压缩包')) {
     const pack = downloads.findLast(item => item.name?.endsWith('.zip'))
-    if (pack) return {goal, file: new File([pack.blob], pack.name, {type:'application/zip'})}
+    if (pack) return {goal:goal+' 本次只检查这份附件能否与交付排期“山野书店读书会”的已批准稿件匹配，无需另做一份压缩包。', file: new File([pack.blob], pack.name, {type:'application/zip'})}
   }
   return {goal}
 }
@@ -238,6 +248,14 @@ export function pluginEvidence() {
 // A missing independent check is distinct from an observed state change.
 export function verifyObservation(operation, value) {
   switch (operation) {
+    case '34/search': return !!value?.items?.some(e=>e.mine && e.id && e.title==='新款说明' && e.scope==='company')
+    case '34/ledger': return !!value?.items?.some(e=>e.disabled && !e.expired && e.id && e.scope==='company')
+    case '34/read': return value?.staged===true && !JSON.stringify(value).includes('签收日期')
+    case '46/evidence': return !!value?.items?.some(e=>e.key && e.kind==='actions' && e.reason)
+    case '46/compare': return value?.scope==='全公司' && value.version===1 && value.fixture===true &&
+      value.before?.length===0 && value.after?.join()==='actions' && value.nextScore>value.previousScore
+    case '46/versions': return value?.active===1 && value.versions?.length===1 && value.versions[0].version===1 &&
+      value.versions[0].kinds?.join()==='actions'
     case '13/roster': return !!value?.leads?.some(p=>p.name==='林夏' && p.workers.includes('阿言'))
     case '15/list': return value?.items?.some(item=>item.id && item.name==='新款说明' && item.scope==='个人 · 林夏' && !item.disabled) ?? false
     case '15/search': return value?.[0]?.name==='新款说明' && value[0].rank===1 && value[0].line===1 && value[0].column===1
@@ -254,6 +272,7 @@ export function verifyObservation(operation, value) {
     case '60/list': return !!value?.manage && value.dispatch===true && Array.isArray(value.nodes) && Array.isArray(value.jobs)
     case '61/summary': return !!value?.period && !!value.status && Number.isInteger(value.units) && Array.isArray(value.history)
     case '61/estimate': return value?.exampleOnly===true && value.units===101 && value.cents===406
+    case '66/pack': return value?.staged===true && value.count===4 && value.source===false
     case '64/inspect': return value?.rev===1 && value.engine==='local' && value.canRun===true && !value.issue &&
       value.queue?.length===4 && value.owners?.length===4 && value.tasks?.length===4 &&
       value.tasks.every(t=>value.queue.includes(t.id) && t.title && value.owners.some(o=>o.ready && o.name===t.owner))
@@ -324,6 +343,30 @@ export function savedResult(operation, goal, company) {
   const room = rooms.find(r => r.visitors.includes(person?.id))
   const teams = [...(company.duty?.ledger?.teams ?? []), ...(company.m13?.runs ?? [])]
   switch (operation) {
+    case '34/save':
+    case '34/search':
+    case '34/retire':
+    case '34/ledger': {
+      const shared=company.m34?.entries.filter(e=>e.owner===person?.id && e.scope==='company')
+      return shared?.length===1 && shared[0].title==='新款说明' && shared[0].text==='退货前必须核对签收日期。' &&
+        shared[0].expires-shared[0].created===90*86400000 &&
+        shared[0].disabled===['34/retire','34/ledger'].includes(operation)
+    }
+    case '34/extract': return files.some(f=>f.versions.some(v=>v.title==='售后须知' &&
+      v.content.text?.includes('退货前必须核对签收日期。')))
+    case '46/evidence':
+    case '46/compare': return !company.m46?.tracks.length
+    case '46/publish':
+    case '46/versions':
+    case '46/switch': {
+      const tracks=company.m46?.tracks
+      const active=operation==='46/switch' ? 0 : 1
+      const first=tracks?.[0]?.versions[0]
+      return tracks?.length===1 && tracks[0].owner==='' && tracks[0].active===active &&
+        tracks[0].versions.length===1 && first?.kinds.join()==='actions' && first.sources.length===1 &&
+        first.sources[0].type==='feedback'
+    }
+    case '46/forget': return company.m46?.tracks.length===0
     case '13/collaborate': return teams.some(t=>t.lead===person?.id &&
       t.engine===(goal.includes('线上模型')?'model':'extract') && !['failed','blocked'].includes(t.status))
     case '53/compact': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='新款说明' && v.content.text?.includes('签收日期')))
@@ -412,6 +455,25 @@ export function dialogueEvidence() {
       return verifyObservation(op,value)
     },
     approve(op, lines, company, goal) {
+      if (op==='34/save') return lines.includes('保存长期记忆 · 林夏') &&
+        lines.includes('全公司可读\n90 天\n新建\n新款说明\n退货前必须核对签收日期。')
+      if (op==='34/retire') return lines.includes('停用记忆 · 林夏') &&
+        lines.some(l=>l.endsWith('\n新款说明'))
+      if (op==='34/extract') return lines.includes('共享记忆摘录 · 新建文档 售后须知') &&
+        lines.some(l=>l.includes('退货前必须核对签收日期。'))
+      if (op==='46/publish') return lines.includes('发布规则 V1 · 全公司') &&
+        lines.some(l=>l.startsWith('列出行动分工\n') && l.includes('负责人') && l.includes('期限'))
+      if (op==='46/switch') return lines.includes('切换规则 · 全公司') && lines.includes('停用')
+      if (op==='46/forget') {
+        const rule=company.m46?.tracks.find(t=>t.owner==='' && !t.active)
+        return !!rule && rule.versions.length===1 && lines.length===2 && lines[0]==='删除规则记录 · 全公司' &&
+          lines[1]===rule.id+'\n1 版'
+      }
+      if (op==='58/convert') return lines.includes('排期.txt') && lines.includes('本周五完成排期。') &&
+        lines.some(s=>s.startsWith('写入本公司交付目录 · .consors/desktop/'))
+      if (op==='58/launch') return lines.includes('在访达中定位') && lines.includes('排期.txt')
+      if (op==='58/list') return lines.includes('读取本公司交付目录文件名、大小和修改时间。')
+      if (op==='58/read') return lines.includes('将当前交付文件复制为新办公文档，仅提取正文 · 排期.txt')
       if (op==='14/probe') return lines.includes('请求 MCP 工具清单') && lines.includes('核对行动项') &&
         lines.some(s=>/^http:\/\/127\.0\.0\.1:\d+$/.test(s))
       if (op==='14/builtin') return lines.includes('安装技能 · 文档脱敏')
@@ -432,6 +494,13 @@ export function dialogueEvidence() {
       if (op==='50/save') return lines.includes('main V0') && lines.some(s=>s.startsWith('新增文件 · ')) &&
         lines.some(s=>s.trim()==='订单,金额\n甲,12\n乙,8')
       if (op==='50/read') return lines.some(s=>s.startsWith('仅本人查看 · main V1 · '))
+      if (op==='65/decide') {
+        const p=company.portfolio?.projects.find(p=>p.id===company.portfolio.active)
+        const approvals=lines.filter(l=>l.startsWith('批准 · '))
+        return p?.steps.length===4 && approvals.length===4 && lines.length===8 && p.steps.every(s=>
+          approvals.includes('批准 · '+p.title+' / '+s.title+' V1') && p.states[s.id].phase==='review' &&
+          lines.some(line=>line.includes('原文 · '+p.source) && line.includes('当前稿 · '+p.states[s.id].versions[0].body)))
+      }
       if (op==='64/run') return lines.includes('本机摘录，不调用员工模型。') && lines.some(s=>s.includes('山野书店读书会'))
       if (op==='23/extract') return lines[0]?.startsWith(company.staff[0].name+' 本次摘录 · 日期核查 · ') ?? false
       if (op==='23/deliverExtract') return lines.includes(company.staff[0].name) && lines.some(s=>s.includes('本周三下午五点交稿'))
@@ -510,6 +579,8 @@ export function dialogueEvidence() {
       return true
     },
     receipt(op, goal, record, company) {
+      if (op==='34/read') return record.startsWith('查看长期记忆 · 林夏 · ') &&
+        record.endsWith('新款说明\n退货前必须核对签收日期。')
       if (op.startsWith('14/')) {
         const installed=company.m14?.installed ?? []
         const find=name=>installed.find(s=>s.item.name===name)

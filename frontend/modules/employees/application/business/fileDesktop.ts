@@ -33,7 +33,9 @@ export function desktopTools(send = desktopRequest): BusinessModule {
   function stageLaunch(ctx: BusinessContext, ticket: Ticket) {
     recent.set(ctx.ports.session ?? ctx.ports.storage, { company: ctx.c.id, ticket })
   }
-  return { id: 58, name: '桌面操作', actions: {
+  return { id: 58, name: '桌面操作',
+    scope: '公司桌面交付目录。写入文件用 convert，name 不含扩展名，format 选 txt、docx、xlsx，mode=write，原文用 body。在访达定位或打开刚写入的文件用 launch，name 要含扩展名，定位传 mode=reveal，打开传 mode=open。list 仅向本人展示文件名与大小，不会定位文件。read 按带扩展名的 name 读回并另存办公文档',
+    actions: {
     convert: action('转换为 docx、xlsx 或 txt。用正文 body、办公稿 id 和 version，或省略这些字段使用本次附件。mode 为 download 浏览器下载或 write 写入本公司交付目录。', 'name format mode body? id? version?', async (ctx, a) => {
       const { c, ports, signal } = ctx
       const format = formatOf(a.format)
@@ -44,6 +46,8 @@ export function desktopTools(send = desktopRequest): BusinessModule {
         if (!ports.current()) throw Error('公司授权已变化。')
         return download(file.name, file.bytes, desktopFormats[format].mime)
       }, 'local')
+      // A write outside the editable company store and a subsequent macOS
+      // launch each consume a separate, one-use permission. Ask for each.
       const permit = await send<Ticket>(c.id, { action: 'preview', name: a.name, format, text: file.text }, signal)
       if (permit.name !== file.name || permit.format !== format || !permit.nonce || !permit.digest || !permit.size)
         throw Error('本机预览回执不符。')
@@ -68,7 +72,7 @@ export function desktopTools(send = desktopRequest): BusinessModule {
         stageLaunch(ctx, ticket)
         trace(c.id, { module: 58, step: '写入交付目录', run: uid(), start, end: Date.now(), status: 'done' })
         return '已写入本公司交付目录 · ' + ticket.name + '，打开或定位需另外核准。'
-      }, 'local')
+      })
     }),
     launch: action('仅允许最近写入的文件在票据到期前单独确认一次。name 为完整文件名，mode 为 open 打开或 reveal 在访达中定位。', 'name mode', ({ c, ports }, a) => {
       const session = ports.session ?? ports.storage
@@ -84,7 +88,7 @@ export function desktopTools(send = desktopRequest): BusinessModule {
           const result = await send<{ opened: boolean }>(c.id, { action: 'launch', nonce: ticket.nonce, mode: a.mode, approved: true }, signal)
           if (result.opened !== true) throw Error('打开回执未确认。')
           return '已向 macOS 请求' + (a.mode === 'open' ? '打开' : '定位') + ' · ' + ticket.name
-        }, 'local')
+        })
     }),
     list: action('本人核准后在对话中列出本公司交付目录，目录内容不交给模型。', '', ({ c, ports }) =>
       approval(['读取本公司交付目录文件名、大小和修改时间。'], async signal => {

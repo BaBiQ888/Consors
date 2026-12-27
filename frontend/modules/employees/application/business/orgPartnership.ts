@@ -51,7 +51,7 @@ function contract(ctx: BusinessContext, id: string, label: string, details: stri
 
 export const partnerships: BusinessModule = {
   id: 23, name: '公司间协作',
-  scope: '在已有的本机公司之间发布需求、报价、签约与交付。向现有合作方发布需求用 post，需 partner 公司名、title 和 brief。list 仅可按 title 查合同 id，后续操作都需 id。承接方报价用 amount 美元和 due。委托方 grant 需资料 name、text 或 file、minutes。承接方临时摘录用 extract，按授权摘录并交稿用 deliverExtract，两者 name 都是本公司员工姓名，无需派工。交稿用新稿次 version，自撰稿用 body。委托方 review 需 version 和 decision（accept 或 revise），退回另给 note',
+  scope: '在已有的本机公司之间发布需求、报价、签约与交付。向现有合作方发布需求用 post，需 partner 公司名、title 和 brief。list 仅可按 title 查合同 id，后续操作都需 id。承接方报价用 amount 美元和 due。委托方 grant 需资料 name、text 或 file、minutes。承接方临时摘录用 extract，按授权摘录并交稿用 deliverExtract，两者 name 都是本公司员工姓名，无需派工。交稿用新稿次 version，自撰稿用 body。委托方 review 需 version 和 decision（accept 或 revise），退回另给 note。已验收的最新稿转存用 transfer，id 是合同编号，version 取已验收稿次 revisions，target=document 转办公稿，download 只下载稿件，knowledge 入库另填 reader。整份合同含历次交稿和意见用 download，只传合同 id',
   actions: {
     list: action('查询本公司合同摘要，可按标题筛选，不读对方公司和稿件正文', 'title?', ({ c }, { title }) => ({
       observation: (c.m23?.orders ?? []).filter(o => !title || o.title.includes(title)).map(o => ({
@@ -125,7 +125,7 @@ export const partnerships: BusinessModule = {
         [find(ctx.c, a.id).versions.at(-1)?.body ?? '', a.note ?? '结束授权'], (self, peer) => review(self, peer,
           a.id, positive(a.version), accept ? { kind: 'accept' } : { kind: 'revise', note: a.note }), 'external')
     }),
-    transfer: action('仅已验收稿，target 为 download 下载、document 办公文档或 knowledge 知识。知识须指定 reader 员工名',
+    transfer: action('转存合同已验收的最新交稿，version 取合同 revisions。target 为 download 下载、document 办公文档或 knowledge 知识。知识须指定 reader 员工名',
       'id version target reader?', (ctx, a) => {
         const row = find(ctx.c, a.id)
         const current = row.versions.at(-1)

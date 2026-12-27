@@ -26,10 +26,14 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   assert.deepEqual(visible('59'),['59','60','61'])
   assert.deepEqual(visible('60'),['59','60'])
   assert.deepEqual(visible('61'),['59','61'])
+  assert.deepEqual(visible('15'),['15','34'])
+  assert.deepEqual(visible('18'),['18','23','58'])
   assert.deepEqual(visible('22'),['22'])
-  assert.deepEqual(visible('63'),['63','64','65'])
+  assert.deepEqual(visible('63'),['63','64','65','66','67'])
   assert.deepEqual(visible('64'),['63','64'])
-  assert.deepEqual(visible('65'),['63','65'])
+  assert.deepEqual(visible('65'),['63','65','66'])
+  assert.deepEqual(visible('66'),['63','65','66'])
+  assert.deepEqual(visible('67'),['63','66','67'])
   assert.deepEqual(visible('unknown'),[])
   assert.deepEqual(relatedDirectory('41',[]),[])
   assert.equal(unknownActionKey({module:'16', action:'missing'}), unknownActionKey({module:'16', action:'speak'}))
@@ -236,6 +240,23 @@ test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度
   }
   const total=states.filter(s=>s==='页面收到结果').length
   assert.ok(md.includes(total+' 项收到完整页面结果，'+(catalog.length-total)+' 项仍需完整验证'))
+})
+
+test('M110 交付文件、长期记忆和规则核对用户指定的内容、范围和版本', () => {
+  const {approve,observe,receipt}=dialogueEvidence()
+  assert.equal(approve('58/launch',['打开 · 文本编辑','排期.txt']),false)
+  assert.equal(approve('58/launch',['在访达中定位','排期.txt']),true)
+  assert.equal(approve('58/launch',['在访达中定位','其他.txt']),false)
+  assert.equal(approve('34/retire',['遗忘记忆 · 林夏','新款说明']),false)
+  assert.equal(observe('34/read',{staged:true,body:'签收日期'}),false)
+  assert.equal(receipt('34/read','','查看长期记忆 · 林夏 · 1'),false)
+  assert.equal(observe('46/versions',{active:0,versions:[{version:1,kinds:['actions']}]}),false)
+  const check=(active,detail)=>approve('46/forget',['删除规则记录 · 全公司',detail],
+    {m46:{tracks:[{id:'A',owner:'',active,versions:[{}]}]}})
+  assert.equal(check(1,'A\n1 版'),false)
+  assert.equal(check(0,'B\n1 版'),false)
+  assert.equal(check(0,'A\n2 版'),false)
+  assert.equal(check(0,'A\n1 版'),true)
 })
 
 test('M110 技能和工作区按当前员工、文件版本和实测内容验收', () => {

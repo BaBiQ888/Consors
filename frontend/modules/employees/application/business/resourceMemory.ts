@@ -37,7 +37,9 @@ function key(o: { kind: string; id: string; version: number; line: number }) {
 const scopeHint = 'scope 选 personal 本人或 company 全公司。days 有效天数选 30、90、365、0（长期）。'
 
 export const memories: BusinessModule = {
-  id: 34, name: '长期记忆', actions: {
+  id: 34, name: '长期记忆',
+  scope: '员工长期记忆。按标题停用记忆时，用 search 查 owner 名下的 query 取得 id，retire 需 owner、id 和 mode=disable。所有操作的 owner 填员工姓名。save 新建或修订，title 标题、body 正文、scope 为 company 全公司或 personal 个人，days 为有效天数。search 检索有效记忆，命中项含 id、共享标题和可见范围。只检索时返回匹配清单。用户要求看全文才用 read，正文仅向本人展示。extract 按 ids 摘录共享记忆。ledger 查台账。candidates 查已验收工作候选，按 candidate 采纳或忽略',
+  actions: {
     search: action('按员工权限检索有效记忆，个人标题与正文不回传助手。','owner query? offset?', ({ c }, a) => {
       const who = byName(c, a.owner).id
       const rows = recall(c, who, a.query).map(({ id, title, scope, expires, owner }) =>
@@ -97,14 +99,21 @@ function proposal(ctx: BusinessContext, a: Fields) {
     keys: split(a.keys), demo: false })
 }
 export const learning: BusinessModule = {
-  id: 46, name: '技能进化', actions: {
+  id: 46, name: '技能进化',
+  scope: '分工规则和用户反馈。evidence 直接用 feedback 原文提取候选，返回的 items 含依据 key。compare 仅用样例比较，publish 才发布，都用相同 feedback 和所选 keys。全公司不传 owner。versions 查历史和生效版，switch 传 version，0 为停用。forget 永久删除停用的规则历史，全公司清理无参数，不传 version',
+  actions: {
     versions: action('查看分工规则历史，未指定 owner 为全公司。', 'owner?', (ctx, a) => {
       const row = track(ctx.c, scope(ctx, a))
       return { observation: { active: row?.active ?? 0, versions: row?.versions.map((v,i) =>
         ({ version: i+1, kinds: v.kinds, at: v.at })) ?? [] } }
     }),
-    evidence: action('按已验收任务、复盘、项目批注和反馈提取候选规则。未指定 owner 为全公司。', 'owner? feedback? offset?', (ctx, a) =>
-      page(evidence(ctx.c, scope(ctx, a), a.feedback).map(({ key, kind, reason }) => ({ key, kind, reason })), a.offset)),
+    evidence: action('提取候选分工规则和依据。用户的手写意见传 feedback，无须已有工作单。未指定 owner 为全公司。', 'owner? feedback? offset?', (ctx, a) => {
+      const rows = evidence(ctx.c, scope(ctx, a), a.feedback)
+        .map(({ key, kind, reason }) => ({ key, kind, rule: rules[kind], reason }))
+      const { observation } = page(rows, a.offset)
+      return { observation: { ...observation, scope: a.owner ?? '全公司', published: false,
+        complete: observation.nextOffset === undefined } }
+    }),
     compare: action('用固定样例预演规则，keys 用逗号分隔。沿用取证时的 owner 和 feedback。','keys owner? feedback?', (ctx, a) => {
       const p = proposal(ctx, a)
       return { observation: { scope: a.owner ?? '全公司', version: p.version, fixture: true,

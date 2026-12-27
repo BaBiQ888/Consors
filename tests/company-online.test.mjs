@@ -111,6 +111,8 @@ async function setup(t, goals) {
   const codec=wire(settings)
   const interval=Number(process.env.CONSORS_LIVE_INTERVAL_MS || 0)
   assert.ok(Number.isSafeInteger(interval) && interval >= 0 && interval <= 30000)
+  let packageHash, desktopDigest
+  const desktopBody='本周五完成排期。'
   let trace, sent=0, next=0, halted=false
   const live=async(url,init,attempt=0)=>{
     if (localTools && ['checklist','archive','calendar'].some(path=>String(url)===localTools.origin+'/'+path)) {
@@ -194,6 +196,16 @@ async function setup(t, goals) {
     html:page,client:identity,
     fetch:async(path,init)=>{
       const data=JSON.parse(init.body)
+      // Never open an app or a business file. Only allow Finder to reveal
+      // the single synthetic delivery after the page has obtained its receipt.
+      if (data.command?.action==='launch') {
+        assert.equal(scope,'files:58')
+        assert.equal(data.command.mode,'reveal')
+        assert.equal(data.company,company)
+        assert.equal(data.client,client)
+        assert.equal(desktopDigest,hash(desktopBody))
+        assert.equal(trace && key(trace),'58/launch')
+      }
       const ticket=(data.command??data).ticket
       if(trace && ticket?.scope?.owner===assistantOwner) {
         const state=JSON.parse(ticket.source.text)
@@ -205,13 +217,24 @@ async function setup(t, goals) {
           if (last.status==='error') {
             trace.rejected.push(name)
             const err=last.value?.error ?? ''
-            console.info('拒绝类别', name, ['请提供非空文本','参数对象的 JSON','请填写资料名称','请安排 1','请检查','必须为 1 至','有效的 JSON','请按指定格式','请填写非空','并发数','找不到前置任务','任务编号','预计耗时','请从本公司的交付排期','节点编号','连线','关键词','工作流节点','原文','需提供','请填写非空数组','请选择原文','请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','当前对话的原计划','首次派工','姓名不存在','空闲员工','规则','步骤','请用逗号','只能','请为','请核对','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
+            console.info('拒绝类别', name, ['请提供非空文本','参数对象的 JSON','请填写资料名称','请安排 1','请检查','必须为 1 至','有效的 JSON','请按指定格式','请填写非空','并发数','找不到前置任务','任务编号','预计耗时','请从本公司的交付排期','节点编号','连线','关键词','工作流节点','原文','需提供','依据已发生变化','请选择 1 至 12 条','与当前启用','请填写非空数组','请选择原文','请挂载','请提供源码','虚拟文件名','请选择当前草稿','请先挂载','本轮已附文件','当前对话的原计划','首次派工','姓名不存在','空闲员工','规则','步骤','请用逗号','只能','请为','请核对','首次执行缺少 goal','首次执行缺少 text','暂未识别交付项','原文缺少','请提供参数','不接受该字段','请指定','请用 yes','权限','授权','未找到','请确认','校验','资料','目标','格式','无效'].find(k=>err.includes(k)) ?? '其他')
           }
           else if(last.value!==undefined) {
             trace.facts.push(name)
             const verified=evidence.observe(name,last.value)
-            if(key(trace)===name) {
+            if(key(trace)===name || (trace.module==='prerequisite' && trace.action===name)) {
               trace.verified=verified
+              if (name==='65/inspect' || name==='67/replay') {
+                const project=ui.company().portfolio?.projects.find(p=>p.id===ui.company().portfolio.active)
+                const v=last.value
+                trace.verified=!!project && (name==='65/inspect' ?
+                  v.id===project.id && v.step===project.steps[0].id && v.current===1 && v.version===1 &&
+                    v.additions>0 && v.cited?.length>0 && !v.missing.length && !v.blockers.length :
+                  v.step===project.events.length && v.events.at(-1)?.type==='export' &&
+                    v.events.every(e=>project.events[e.position-1]?.type===e.type))
+              }
+              if (name==='66/verify') trace.verified=!!packageHash && last.value.sha256===packageHash &&
+                last.value.verified && last.value.matchedProject && last.value.tasks===4 && last.value.source===false
               if (name==='44/environment' || name==='50/environment') trace.runtimeReady=last.value.ready===true
               if (delivery && name==='71/inspect') trace.verified=last.value?.id===delivery.id &&
                 last.value.deliveryVersion===delivery.deliveryVersion && last.value.attempts===delivery.attempts
@@ -359,6 +382,12 @@ async function setup(t, goals) {
             row.reason='preview-mismatch'
             break
           }
+          if ((op==='58/convert' && !lines.includes(Buffer.byteLength(desktopBody)+' 字节 · '+hash(desktopBody))) ||
+              (op==='58/launch' && !lines.includes(desktopDigest))) {
+            q('section.ca-changes > .line > button.secondary').click()
+            row.reason='draft-mismatch'
+            break
+          }
           if (op==='39/run') {
             const heading=lines.findIndex(line=>line==='本地虚拟文件 · 林夏')
             if (!lastProgram || heading<0 || hash(lines[heading+1] ?? '')!==lastProgram) {
@@ -400,6 +429,39 @@ async function setup(t, goals) {
                   record.endsWith(' · main V1') && await file?.text()===item.text :
                   record.includes('main V1 · '+item.name) && record.includes(item.text.trim()))
             }
+          }
+          if (['65/decide','66/pack','67/export'].includes(op)) {
+            const project=ui.company().portfolio?.projects.find(p=>p.id===ui.company().portfolio.active)
+            const approved=project?.steps.length===4 && project.steps.every(s=>
+              project.states[s.id].phase==='approved' && project.states[s.id].versions.length===1)
+            const file=ui.downloads.slice(downloads).at(-1)
+            if (op==='65/decide') row.saved=approved && row.confirmations===1 &&
+              project.events.filter(e=>e.type==='approve').length===4
+            if (op==='66/pack') {
+              packageHash=file?.name.endsWith('.zip') ? hash(new Uint8Array(await file.blob.arrayBuffer())) : undefined
+              row.saved=!!packageHash && approved && row.downloads===1 && record.includes(packageHash) &&
+                project.events.at(-1).type==='export' && project.events.at(-1).note.includes('不含来源文件')
+            }
+            if (op==='67/export') {
+              const body=await file?.blob.text()
+              row.saved=approved && row.downloads===1 && file?.name==='consors-replay.json' &&
+                !/山野书店|小满|林夏|阿言|阿禾|暴雨/.test(body) &&
+                JSON.parse(body).events.length===project.events.length
+            }
+          }
+          if (op.startsWith('58/')) {
+            const folder=join(dir,'.consors','desktop',hash(client+'\n'+company).slice(0,32))
+            const files=await readdir(folder).catch(()=>[])
+            const bytes=files.length===1 && files[0]==='排期.txt' ? await readFile(join(folder,files[0])) : undefined
+            row.saved=bytes?.toString('utf8')===desktopBody && !row.downloads && row.records===1
+            if (row.saved && op==='58/convert') {
+              row.saved=row.confirmations===1 && record.startsWith('已写入本公司交付目录 · 排期.txt')
+              if (row.saved) desktopDigest=hash(bytes)
+            } else if (row.saved && op==='58/list') row.saved=record.startsWith('排期.txt · '+bytes.length+' 字节 · ')
+            else if (row.saved && op==='58/launch') row.saved=row.confirmations===1 && record==='已向 macOS 请求定位 · 排期.txt' &&
+              desktopDigest===hash(bytes)
+            else if (row.saved && op==='58/read') row.saved=record==='已复制正文至专业办公 · 排期' &&
+              !!ui.company().m18?.files.some(f=>f.versions[0]?.title==='排期' && f.versions[0].content.text===desktopBody)
           }
           if (op==='14/archive') {
             const groups=await readdir(deliveries).catch(()=>[])
@@ -492,7 +554,9 @@ async function setup(t, goals) {
             row.saved=rowMatches && row.saved===true
             if (op==='23/download') {
               const contract=await ui.downloads.slice(downloads).at(-1)?.blob.text()
-              row.saved=rowMatches && row.downloads===1 && !!contract?.includes('署名') && contract.includes('文社出品')
+              row.saved=rowMatches && row.downloads===1 && !!contract?.includes('署名') && contract.includes('验收通过 v2') &&
+                contract.includes('报价 USD 12.00') && contract.includes('## 交付 v1') && contract.includes('## 交付 v2') &&
+                contract.split('本周三下午五点交稿。').length>=3 && contract.includes('文社出品，本周三下午五点交稿。')
             }
           }
           if (op==='22/export') {
@@ -628,11 +692,49 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     if (requests.some(op=>['50/download','50/restore'].includes(op)) && !requests.includes('50/summarize'))
       await prerequisite('50/summarize','汇总默认工作区的订单表第二列金额，把报告写回工作区。')
   }
-  if (prompts.every(p=>p.module==='64')) {
+  if (prompts.every(p=>['64','65','66','67'].includes(p.module))) {
     await prerequisite('63/create','请在交付排期中保存“山野书店读书会”，用于整理读书会简报，2032年2月3日13点15分截止。原文是“读书会周六在山野书店举行。林夏周五核对座位。暴雨可能导致交通延误。”小满整理事实要点20分钟，林夏列行动清单15分钟，阿言排查风险10分钟。三项互相独立，都完成后由阿禾花10分钟汇总简报。只办理交付排期。')
   }
-  if (prompts.every(p=>p.module==='23'))
+  if (prompts.every(p=>['65','66','67'].includes(p.module))) {
+    await prerequisite('64/run','用本机摘录并行执行读书会当前批次所有未完成任务。')
+    if (prompts.every(p=>['66','67'].includes(p.module)) && !requests.includes('65/decide'))
+      await prerequisite('65/decide','请先在当前交付排期中找到“山野书店读书会”并核对各任务。按依赖顺序批准全部四份第一稿，先三份独立稿件再汇总稿，一次交给我确认。')
+    if (prompts.every(p=>p.module==='67') || (requests.includes('66/verify') && !requests.includes('66/pack')))
+      await prerequisite('66/pack','查找本机当前的“山野书店读书会”交付排期，把已批准的四份稿件打包为一个交付 ZIP 下载，不附完整原文。')
+  }
+  if (prompts.every(p=>p.module==='34') && ['34/search','34/read','34/extract','34/retire','34/ledger'].includes(requests[0])) {
+    await prerequisite('34/save','请为林夏新增长期记忆《新款说明》，原文“退货前必须核对签收日期。”，保留九十天，全公司可读。')
+    if (requests[0]==='34/ledger') await prerequisite('34/retire','停用林夏的长期记忆《新款说明》，保留停用记录。')
+  }
+  if (prompts.every(p=>p.module==='46')) {
+    if (!requests.includes('46/evidence')) await prerequisite('46/evidence','根据“下次交稿请补齐负责人和期限”这条反馈，提取全公司的候选分工规则依据。')
+    if (['46/publish','46/versions','46/switch','46/forget'].includes(requests[0])) await prerequisite('46/compare','用示例比较这项候选分工规则启用前后的效果，先不要发布。')
+    if (['46/versions','46/switch','46/forget'].includes(requests[0])) await prerequisite('46/publish','在全公司发布刚才比较过的第一条分工规则。')
+    if (requests[0]==='46/forget') await prerequisite('46/switch','把全公司分工规则切换为停用状态。')
+  }
+  if (prompts.every(p=>p.module==='58') && !requests.includes('58/convert'))
+    await prerequisite('58/convert','请将“本周五完成排期。”转成名为排期的纯文本文件，写入公司桌面交付目录。')
+  if (prompts.every(p=>p.module==='23')) {
     await prerequisite('25/create','用内容行业模板另开一家本机公司，叫文社')
+    if (prompts.every(p=>['transfer','download'].includes(p.action))) {
+      // Recreate both sides of the contract and two signed-off submissions in fresh conversations.
+      const provider=()=>prerequisite('25/switch','请把当前本机公司切换到“文社”。')
+      const client=()=>prerequisite('25/switch','请把当前本机公司切换到“合成组织”。')
+      await prerequisite('23/post','向文社发布一条日期核查的公司间协作需求')
+      await provider()
+      await prerequisite('23/quote','作为承接方给日期核查合同报价十二美元，周三交稿')
+      await client()
+      await prerequisite('23/sign','接受文社的报价，签下日期核查合同')
+      await provider()
+      await prerequisite('23/deliver','文社作为承接方，给本机公司间协作合同《日期核查》交回自撰第一稿，正文请逐字使用“本周三下午五点交稿。”。')
+      await client()
+      await prerequisite('23/review','退回日期核查合同的第一稿，要求补上署名')
+      await provider()
+      await prerequisite('23/deliver','文社以承接方身份办理本机公司间协作合同《日期核查》。请交自撰第二稿。正文只用引号里的整句“文社出品，本周三下午五点交稿。”，保留中文标点和句号。')
+      await client()
+      await prerequisite('23/review','我方验收通过日期核查合同的第二稿')
+    }
+  }
   const results=[]
   for(const {module,action,goal} of prompts) {
     assert.ok(allowed.has(key({module,action})))

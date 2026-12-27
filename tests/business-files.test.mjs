@@ -93,6 +93,7 @@ test('业务 M58 隔离目录实际写入，拒绝重复、跨公司和复用授
   const { stage, approve, c, ports } = fixture(module)
   const req = { name: '报告', body: '办公室资料', format: 'txt', mode: 'write' }
   const plan = await stage('convert', req)
+  assert.equal(plan.effect,undefined)
   assert.doesNotMatch(JSON.stringify(plan.observation), /nonce|办公室资料/)
   assert.equal((await send(c.id, { action: 'list', approved: true })).files.length, 0)
   assert.match(await plan.execute(signal), /报告.txt/)
@@ -100,7 +101,10 @@ test('业务 M58 隔离目录实际写入，拒绝重复、跨公司和复用授
   const target = { name: '报告.txt', mode: 'reveal' }
   await assert.rejects(fixture(module, ports.storage).stage('launch', target), /公司/)
   assert.equal(launches.length, 0)
-  await approve('launch', target)
+  const launch = await stage('launch', target)
+  assert.equal(launch.effect,undefined)
+  assert.equal(launches.length, 0)
+  await launch.execute(signal)
   assert.equal(launches[0].mode, 'reveal')
   await assert.rejects(stage('launch', target), /核对/)
   assert.match(await approve('list'), /报告.txt/)
