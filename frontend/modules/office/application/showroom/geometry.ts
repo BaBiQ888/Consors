@@ -16,7 +16,18 @@ type Shape = [vertices: number[], indices: number[]]
 export type Instance = [shape: number, rgb: number[], transform: number[], occlusion?: string]
 type SceneData = [Shape[], Record<string, Instance[]>]
 
-function merge(shapes: Shape[], batch: Instance[]) {
+// Hair colours of the six authored heads. Their vertices get a lower roughness
+// so the locks catch a soft sheen; skin, cloth and the room stay matte.
+const hairTones: Record<string, number[]> = {
+  head0: [0x493025, 0x55342b],
+  head1: [0x392424, 0x4a2a23],
+  head2: [0x61392b, 0x70412b],
+  head3: [0x48271e, 0x613628],
+  head4: [0x302326, 0x423032],
+  head5: [0x432724, 0x55312b],
+}
+
+function merge(shapes: Shape[], batch: Instance[], glossy?: readonly number[]) {
   let count = 0,
     triangles = 0
   for (const [index] of batch) {
@@ -26,6 +37,9 @@ function merge(shapes: Shape[], batch: Instance[]) {
   const positions = new Float32Array(count * 3)
   const normals = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
+  // Every mesh drawn with the shared surface material carries this attribute,
+  // so a missing array can never read a stale generic value.
+  const gloss = new Float32Array(count)
   const indices = count > 65535 ? new Uint32Array(triangles) : new Uint16Array(triangles)
   const vector = new T.Vector3(),
     matrix = new T.Matrix4(),
@@ -39,6 +53,8 @@ function merge(shapes: Shape[], batch: Instance[]) {
     matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1)
     normal.getNormalMatrix(matrix)
     color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace)
+    const shine = glossy?.includes((rgb[0] << 16) + (rgb[1] << 8) + rgb[2]) ? 1 : 0
+    if (shine) gloss.fill(1, vertex, vertex + v.length / 6)
     for (const i of faces) indices[cursor++] = vertex + i
     for (let j = 0; j < v.length; j += 6) {
       const offset = 3 * vertex++
@@ -61,9 +77,56 @@ function merge(shapes: Shape[], batch: Instance[]) {
   g.setAttribute('position', new T.BufferAttribute(positions, 3))
   g.setAttribute('normal', new T.BufferAttribute(normals, 3))
   g.setAttribute('color', new T.BufferAttribute(colors, 3))
+  g.setAttribute('gloss', new T.BufferAttribute(gloss, 1))
   g.setIndex(new T.BufferAttribute(indices, 1))
   return g
 }
+
+// Unit limb shapes. A tapered capsule spans y = -1.5 to 1.5 like the unit
+// capsule, wide at the parent joint (-y) and narrow at the child (+y), so a
+// thigh ends as wide as the shin begins and the knee joins without a bulge.
+function tapered(narrow: number) {
+  const points: T.Vector2[] = []
+  const steps = 10
+  for (let i = 0; i <= steps; i++) {
+    const a = -Math.PI / 2 + (i / steps) * (Math.PI / 2)
+    points.push(new T.Vector2(Math.cos(a), -0.5 + Math.sin(a)))
+  }
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * (Math.PI / 2)
+    points.push(new T.Vector2(narrow * Math.cos(a), 1.5 - narrow + narrow * Math.sin(a)))
+  }
+  points[0].x = points.at(-1)!.x = 0
+  return new T.LatheGeometry(points, 24)
+}
+// A shoe upper with a flat tread and a toe box that runs ahead of the ankle.
+function shoeUpper() {
+  const g = new T.SphereGeometry(1, 28, 18)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    let y = p.getY(i)
+    let z = p.getZ(i)
+    if (y < -0.32) y = -0.32 + (y + 0.32) * 0.18
+    z *= z > 0 ? 1.2 : 0.9
+    y -= Math.max(0, z - 0.25) * 0.16
+    p.setXYZ(i, p.getX(i), y, z)
+  }
+  g.computeVertexNormals()
+  return g
+}
+// A thin rounded slab under the shoe, with a softened rim.
+function shoeSole() {
+  const g = new T.SphereGeometry(1, 28, 12)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i)
+    p.setY(i, Math.max(-0.42, Math.min(0.42, y)))
+    if (p.getZ(i) > 0) p.setZ(i, p.getZ(i) * 1.12)
+  }
+  g.computeVertexNormals()
+  return g
+}
+export type LimbShape = boolean | 'thigh' | 'shin' | 'upper' | 'lower' | 'shoe' | 'sole'
 
 // The source .blend has one Pantry collection. Separate the authored
 // instances before batching, preserving vertex colours, normals and baked AO.
@@ -132,6 +195,15 @@ function pantry(shapes: Shape[], batch: Instance[]) {
   return parts
 }
 
+// Default trouser colour of the preset figures; thigh, shin and seat match.
+export const trousers = '#62504a'
+export const hem = 0.704
+export function tuck(geo: T.BufferGeometry) {
+  const position = geo.getAttribute('position')
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < hem) position.setY(i, hem)
+  position.needsUpdate = true
+}
+
 export function loadStudio(only?: ReadonlySet<string>) {
   const bytes = Uint8Array.from(atob(asset), (c) => c.charCodeAt(0))
   const [shapes, groups]: SceneData = JSON.parse(strFromU8(unzlibSync(bytes)))
@@ -148,7 +220,10 @@ export function loadStudio(only?: ReadonlySet<string>) {
   if (!only) Object.assign(groups, pantry(shapes, groups.pantry))
   for (const [key, batch] of Object.entries(groups)) {
     if (only && !only.has(key)) continue
-    const geo = merge(shapes, batch)
+    const geo = merge(shapes, batch, hairTones[key])
+    // The authored sweater hides a spherical base under its hem, which showed
+    // between the legs in the top's colour. Tuck it up; the figure adds a seat.
+    if (/^body[0-5]$/.test(key)) tuck(geo)
     if (/^head[0-5]$/.test(key)) {
       const regions: FaceRange[] = []
       let start = 0
@@ -174,6 +249,19 @@ export function loadStudio(only?: ReadonlySet<string>) {
     roughness: 0.73,
     side: T.DoubleSide,
   })
+  // Hair vertices are tagged in the geometry; everything else stays matte.
+  surfaces.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute float gloss;\nvarying float vGloss;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;')
+    shader.fragmentShader =
+      'varying float vGloss;\n' +
+      shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.46, vGloss);',
+      )
+  }
+  surfaces.customProgramCacheKey = () => 'surfaces-gloss'
   const sky = new T.MeshBasicMaterial({ vertexColors: true, color: 0xfffbee })
   // Clip distant geometry to the physical window aperture in every camera view.
   sky.onBeforeCompile = (shader) => {
@@ -243,16 +331,24 @@ export function loadStudio(only?: ReadonlySet<string>) {
   }
   const solid = new T.MeshStandardMaterial({ roughness: 0.74 })
   const palette = new Map<string, T.MeshStandardMaterial>()
-  const sphere = new T.SphereGeometry(1, 14, 10)
-  const rod = new T.CapsuleGeometry(1, 1, 4, 12)
-  function limb(hex: string, round = false, paints = palette) {
+  const sphere = new T.SphereGeometry(1, 24, 16)
+  const rod = new T.CapsuleGeometry(1, 1, 6, 20)
+  const forms = {
+    thigh: tapered(0.8),
+    shin: tapered(0.86),
+    upper: tapered(0.8),
+    lower: tapered(0.88),
+    shoe: shoeUpper(),
+    sole: shoeSole(),
+  }
+  function limb(hex: string, shape: LimbShape = false, paints = palette) {
     let paint = paints.get(hex)
     if (!paint) {
       paint = solid.clone()
       paint.color.set(hex)
       paints.set(hex, paint)
     }
-    const mesh = new T.Mesh(round ? sphere : rod, paint)
+    const mesh = new T.Mesh(shape === true ? sphere : shape ? forms[shape] : rod, paint)
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
@@ -361,6 +457,7 @@ export function loadStudio(only?: ReadonlySet<string>) {
     for (const m of [surfaces, glass, sky, floor, backdrop, solid, ...palette.values()]) m.dispose()
     sphere.dispose()
     rod.dispose()
+    for (const g of Object.values(forms)) g.dispose()
     scene.clear()
   }
   function decorate(theme?: { floor: string; wall: string }) {

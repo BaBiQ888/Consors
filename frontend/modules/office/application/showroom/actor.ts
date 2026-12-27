@@ -5,7 +5,7 @@ import { Performance, rehearsal, type Direction } from './performance'
 import { portrait } from './portrait'
 import type { Surface } from '../photo/surface'
 import { readSurface } from '../photo/surfaceStore'
-import type { Studio } from './geometry'
+import { trousers, type LimbShape, type Studio } from './geometry'
 import type { Visit } from '../../../../../shared/domain/office/rooms'
 
 const gaze = [0.19, 0.232, 0.08, 0.195, 0.193, 0.14]
@@ -29,6 +29,8 @@ export class EmployeeFigure {
   private readonly torso = new T.Group()
   private readonly head: T.Mesh
   private readonly limbs
+  // Trouser seat under the hem; the skirt and the natural body bring their own.
+  private readonly seat?: T.Mesh
   private readonly gaze: number
   private readonly paints = new Map<string, T.MeshStandardMaterial>()
   private readonly costume?: ReturnType<Studio['costume']>
@@ -83,8 +85,8 @@ export class EmployeeFigure {
     const size = (a?.width ?? 100) / 100
     const skin = a?.skin ?? '#FFC198'
     const cloth = a?.bottomColor
-    const limb = (hex: string, round = false) =>
-      studio.limb(hex, round, a ? this.paints : undefined)
+    const limb = (hex: string, shape: LimbShape = false) =>
+      studio.limb(hex, shape, a ? this.paints : undefined)
     this.costume = a && studio.costume(a)
     this.gaze = gaze[look % 6] ?? 0
     this.head = this.costume?.head ?? studio.part('head' + model)
@@ -108,27 +110,31 @@ export class EmployeeFigure {
     if (this.costume?.skirt) this.root.add(this.costume.skirt)
     this.root.add(this.torso)
     this.limbs = [-1, 1].map((side) => {
-      const upper = limb(fabric),
-        lower = limb(fabric),
+      const upper = limb(fabric, 'upper'),
+        lower = limb(fabric, 'lower'),
         hand = limb(skin, true)
       const thumb = limb(skin, true)
-      const thigh = limb(a?.bottom === 'skirt' ? '#fff1dc' : (cloth ?? '#665049')),
-        shin = limb(a?.bottom === 'skirt' ? '#fff1dc' : (cloth ?? '#544643'))
-      const shoe = limb(a?.shoeColor ?? '#FFF1D6', true),
-        sole = limb(a?.shoes === 'loafers' ? '#493530' : '#D3A076', true)
-      hand.scale.set(0.103, 0.093, 0.112)
-      thumb.scale.set(0.049, 0.054, 0.058)
-      shoe.scale.set(0.138, 0.118, 0.201)
-      sole.scale.set(0.139, 0.055, 0.205)
+      const legs = a?.bottom === 'skirt' ? '#fff1dc' : (cloth ?? trousers)
+      const thigh = limb(legs, 'thigh'),
+        shin = limb(legs, 'shin')
+      const shoe = limb(a?.shoeColor ?? '#FFF1D6', 'shoe'),
+        sole = limb(a?.shoes === 'loafers' ? '#493530' : '#C99468', 'sole')
+      hand.scale.set(0.1, 0.09, 0.108)
+      thumb.scale.set(0.046, 0.052, 0.055)
+      shoe.scale.set(0.13, 0.112, 0.19)
+      sole.scale.set(0.136, 0.05, 0.205)
       if (a?.shoes === 'loafers') {
-        shoe.scale.set(0.134, 0.093, 0.219)
-        sole.scale.set(0.135, 0.044, 0.224)
+        shoe.scale.set(0.128, 0.094, 0.2)
+        sole.scale.set(0.132, 0.04, 0.21)
       }
       this.root.add(upper, lower, hand, thumb, thigh, shin, shoe, sole)
       return { side, upper, lower, hand, thumb, thigh, shin, shoe, sole }
     })
     if (a && this.costume && (a.bodyStyle ?? (a.portrait ? 'natural' : 'classic')) === 'natural') {
       this.natural = naturalBody(a, this.root, this.torso, this.head, this.costume, this.limbs)
+    } else if (a?.bottom !== 'skirt') {
+      this.seat = limb(cloth ?? trousers, true)
+      this.root.add(this.seat)
     }
   }
   get faceScale() {
@@ -262,6 +268,11 @@ export class EmployeeFigure {
       })
       return
     }
+    if (this.seat) {
+      this.seat.position.set(0.028 * stride, 0.668 + rise, 0.012 + 0.05 * f)
+      this.seat.scale.set(0.205 * width, 0.118, 0.158 * radius)
+      this.seat.rotation.x = -0.9 * f
+    }
     for (const l of this.limbs) {
       const s = l.side
       const swing = stride * s,
@@ -279,10 +290,10 @@ export class EmployeeFigure {
       const knee = v(0.172 * s, hip.y - dy / 2 + (arc * dz) / len, dz / 2 + (arc * dy) / len)
       connect(l.thigh, hip, knee, 0.139 * radius)
       connect(l.shin, knee, ankle, 0.111 * radius)
-      l.shoe.position.copy(ankle)
-      l.shoe.position.z += 0.071
-      l.sole.position.copy(l.shoe.position)
-      l.sole.position.y -= 0.125 - l.sole.scale.y
+      // The sole rests on the floor; the flat-bottomed upper sits on the sole.
+      const tread = ankle.y - 0.125
+      l.sole.position.set(ankle.x, tread + 0.42 * l.sole.scale.y, ankle.z + 0.075)
+      l.shoe.position.set(ankle.x, tread + 0.84 * l.sole.scale.y + 0.32 * l.shoe.scale.y - 0.006, ankle.z + 0.06)
       const shoulder = v(
         0.263 * s * width + 0.028 * stride,
         1.165 + rise + 0.475 * h,

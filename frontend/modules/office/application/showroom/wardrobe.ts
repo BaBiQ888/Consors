@@ -107,8 +107,11 @@ export function tailor(
   const regions: FaceRange[] = []
   let feature: FaceRange['feature'] | undefined
   let vertex = 0
+  // Hair parts are marked for a soft sheen in the shared surface material.
+  let shine = 0
   function add(g: T.BufferGeometry, hex?: string) {
     g.deleteAttribute('uv')
+    g.setAttribute('gloss', new T.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(shine), 1))
     const pos = g.getAttribute('position')
     const colors =
       g.getAttribute('color') ?? new T.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3)
@@ -164,8 +167,10 @@ export function tailor(
   const shade = mix(a.hairColor, '#1c1216', 0.48)
   const trim = mix(a.accent, '#411e18', 0.36)
   function locks(key: string) {
+    shine = 1
     const base = use(key, a.hairColor)
     const highlights = use(key + 'Light', light)
+    shine = 0
     // Lower the knot to the opening at the back of the cap.
     if (a.headwear === 'cap' && key === 'bun') {
       base.translate(0, -0.35, -0.235)
@@ -257,7 +262,9 @@ export function tailor(
   }
   if (a.glasses !== 'none') use(a.glasses === 'square' ? 'bridge' : 'round', '#303337')
   const frames = parts.slice(framesStart)
+  shine = 1
   use('hair', a.hairColor)
+  shine = 0
   locks('back')
   if (a.hair === 'bun' || a.hair === 'pony') {
     locks(a.hair)
@@ -392,6 +399,7 @@ export function tailor(
   }
   // The authored sweater has a hidden spherical base. Tuck the underside
   // above the waistband to avoid it poking through the moving skirt.
+  // In trousers it showed between the legs; the figure adds a seat instead.
   const body = finish('custom-body')
   const hem = body.geometry.getAttribute('position')
   for (let i = 0; i < hem.count; i++) if (hem.getY(i) < 0.704) hem.setY(i, 0.704)

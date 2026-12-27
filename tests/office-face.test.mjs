@@ -12,6 +12,11 @@ const { loadStudio } = await load(base + 'geometry.ts')
 const { EmployeeFigure } = await load(base + 'actor.ts')
 const { faceHandle } = await load(base + 'facePicking.ts')
 const { StudioMotion } = await load(base + 'motion.ts')
+// The underside of the sole rests on the floor, whatever its shape.
+function tread(sole) {
+  sole.geometry.computeBoundingBox()
+  return sole.position.y + sole.geometry.boundingBox.min.y * sole.scale.y
+}
 
 test('M1 linked edits change only the selected axes and neutral values remove saved adjustments', () => {
   const both = revise(undefined, 'eye', 'both', { size: 51.9 })
@@ -186,7 +191,7 @@ test('M9 all presets at slider limits keep finite positions, normals, seated typ
     for (let n = 0; n < 40; n++) figure.pose(1 / 30, n / 30, 0, true, true, false)
     assert.ok(figure.seated && figure.keying > 0.98)
     for (const { sole, hand } of figure.limbs) {
-      assert.ok(Math.abs(sole.position.y - sole.scale.y) < 1e-6)
+      assert.ok(Math.abs(tread(sole)) < 1e-6)
       assert.ok(Math.abs(hand.position.y - 1.073) < 0.068)
     }
     figure.dispose()

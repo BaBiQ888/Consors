@@ -14,6 +14,11 @@ const path = 'frontend/modules/office/application/showroom/'
 const { loadStudio } = await load(path + 'geometry.ts')
 const { EmployeeFigure } = await load(path + 'actor.ts')
 const { StudioMotion } = await load(path + 'motion.ts')
+// The underside of the sole rests on the floor, whatever its shape.
+function tread(sole) {
+  sole.geometry.computeBoundingBox()
+  return sole.position.y + sole.geometry.boundingBox.min.y * sole.scale.y
+}
 
 test('M1 old staff keep their look, custom profiles survive export and reject malformed values', () => {
   const c = makeCompany('造型工作室', true)
@@ -143,13 +148,13 @@ test('M9 custom geometry is finite, isolated and released with each figure, sole
     }
     figure.pose(0, 0, 0, false, false, true)
     assert.ok(figure.standing)
-    for (const { sole } of figure.limbs) assert.ok(Math.abs(sole.position.y - sole.scale.y) < 1e-6)
+    for (const { sole } of figure.limbs) assert.ok(Math.abs(tread(sole)) < 1e-6)
     for (let n = 0; n < 48; n++) figure.pose(1 / 30, n / 30, 0, true, true, false)
     assert.ok(figure.seated && figure.keying > 0.98)
     for (const { hand, sole } of figure.limbs) {
       assert.ok(Math.abs(hand.position.y - 1.073) < 0.068)
       assert.ok(Math.abs(hand.position.z - 0.783) < 0.041)
-      assert.ok(Math.abs(sole.position.y - sole.scale.y) < 1e-6)
+      assert.ok(Math.abs(tread(sole)) < 1e-6)
     }
     figure.dispose()
     assert.equal(releases, 2)

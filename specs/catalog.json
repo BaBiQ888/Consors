@@ -414,7 +414,9 @@
         "tests/office-floor.test.mjs",
         "tests/rooms.test.mjs",
         "tests/interface.test.mjs",
-        "tests/shell-layers.test.mjs"
+        "tests/shell-layers.test.mjs",
+        "tests/office-appearance.test.mjs",
+        "tests/office-face.test.mjs"
       ],
       "criteria": [
         "A22",
