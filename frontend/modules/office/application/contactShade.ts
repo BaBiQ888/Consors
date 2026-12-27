@@ -5,8 +5,9 @@ import * as T from 'three'
 // view-space normals and depth, a half-resolution pass estimates how much of
 // the surrounding hemisphere is blocked, and the composite multiplies that
 // softly over the finished frame, following full-resolution silhouettes.
-// Glass, the sky and other non-opaque surfaces are left out, the background
-// keeps its transparency, and the authored light and colour are unchanged.
+// Glass, the sky, lines and other non-opaque surfaces are left out, each
+// surface keeps its own face side, the background keeps its transparency,
+// and the authored light and colour are unchanged.
 const samples = 14
 
 function kernel() {
@@ -39,6 +40,7 @@ uniform mat4 inverseProjection;
 uniform vec3 points[${samples}];
 uniform float radius;
 uniform float bias;
+uniform float perspective;
 varying vec2 vUv;
 vec3 viewPosition(vec2 uv, float depth) {
   vec4 view = inverseProjection * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
@@ -65,10 +67,12 @@ void main() {
     if (sceneDepth >= 0.9999) continue;
     float surface = viewPosition(uv, sceneDepth).z;
     float near = smoothstep(0.0, 1.0, radius / abs(origin.z - surface));
-    blocked += step(probe.z + bias * (1.0 + 0.08 * abs(origin.z)), surface) * near;
+    // Perspective depth loses precision with distance. Orthographic depth is linear.
+    blocked += step(probe.z + bias * (1.0 + perspective * 0.08 * abs(origin.z)), surface) * near;
   }
-  // Fade out far away, where a fixed world radius covers too few pixels.
-  float fade = 1.0 - smoothstep(14.0, 30.0, abs(origin.z));
+  // In perspective, fade out far away, where a fixed world radius covers too
+  // few pixels. The orthographic top view keeps one scale across the frame.
+  float fade = 1.0 - perspective * smoothstep(14.0, 30.0, abs(origin.z));
   float open = 1.0 - fade * blocked / float(${samples});
   gl_FragColor = vec4(vec3(open), 1.0);
 }`
@@ -80,6 +84,7 @@ uniform sampler2D tOcclusion;
 uniform sampler2D tDepth;
 uniform vec2 texel;
 uniform float strength;
+uniform float perspective;
 uniform mat4 inverseProjection;
 varying vec2 vUv;
 float viewDepth(vec2 uv) {
@@ -89,13 +94,15 @@ float viewDepth(vec2 uv) {
 }
 void main() {
   float centre = viewDepth(vUv);
+  // Perspective weights use relative depth. The orthographic view keeps one
+  // depth scale everywhere, matching a perspective view about 3 m away.
+  float scale = mix(3.0, max(abs(centre), 0.5), perspective);
   float total = 0.0;
   float weight = 0.0;
   for (int x = 0; x < 4; x++)
     for (int y = 0; y < 4; y++) {
       vec2 uv = vUv + (vec2(float(x), float(y)) - 1.5) * texel;
-      // Relative depth keeps the weights stable in both perspective and orthographic views.
-      float w = 1.0 / (1.0 + 60.0 * abs(viewDepth(uv) - centre) / max(abs(centre), 0.5));
+      float w = 1.0 / (1.0 + 60.0 * abs(viewDepth(uv) - centre) / scale);
       total += texture2D(tOcclusion, uv).x * w;
       weight += w;
     }
@@ -104,18 +111,27 @@ void main() {
   gl_FragColor = vec4(vec3(shade), 1.0);
 }`
 
+type Drawn = T.Object3D & { material: T.Material | T.Material[] }
+
 export class ContactShade {
-  private readonly normals = new T.MeshNormalMaterial()
+  // One normal material per face side, so each surface writes depth exactly
+  // where the frame draws it. Skipped objects get a material three.js never draws.
+  private readonly normals = {
+    [T.FrontSide]: new T.MeshNormalMaterial({ side: T.FrontSide }),
+    [T.BackSide]: new T.MeshNormalMaterial({ side: T.BackSide }),
+    [T.DoubleSide]: new T.MeshNormalMaterial({ side: T.DoubleSide }),
+  }
+  private readonly skip = new T.MeshBasicMaterial({ visible: false })
   private readonly depth = new T.DepthTexture(1, 1, T.UnsignedIntType)
   private readonly scene = new T.Scene()
   private readonly screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private readonly geometry = new T.PlaneGeometry(2, 2)
   private readonly target = new T.WebGLRenderTarget(1, 1, { depthTexture: this.depth })
-  private readonly estimate = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
+  private readonly estimate = new T.WebGLRenderTarget(1, 1)
   private readonly occlusion: T.ShaderMaterial
   private readonly composite: T.ShaderMaterial
   private readonly quad: T.Mesh
-  private readonly hidden: T.Object3D[] = []
+  private readonly swapped: [Drawn, T.Material | T.Material[]][] = []
   private readonly clear = new T.Color()
   enabled = true
 
@@ -132,6 +148,7 @@ export class ContactShade {
         points: { value: kernel() },
         radius: { value: radius },
         bias: { value: 0.02 },
+        perspective: { value: 1 },
       },
       depthTest: false,
       depthWrite: false,
@@ -144,6 +161,7 @@ export class ContactShade {
         tDepth: { value: this.depth },
         texel: { value: new T.Vector2() },
         strength: { value: strength },
+        perspective: { value: 1 },
         inverseProjection: { value: new T.Matrix4() },
       },
       depthTest: false,
@@ -173,18 +191,24 @@ export class ContactShade {
     this.composite.uniforms.texel.value.set(1 / w, 1 / h)
   }
 
-  // Leave out surfaces that do not write depth or are see-through.
-  private hide(scene: T.Object3D) {
+  // Opaque meshes draw their normals. Lines, points, sprites, the sky and
+  // see-through or depth-less surfaces are skipped without hiding their children.
+  private swap(scene: T.Object3D) {
     scene.traverseVisible((object) => {
-      const mesh = object as T.Mesh
-      if (!mesh.isMesh) return
-      const material = mesh.material
-      const list = Array.isArray(material) ? material : [material]
-      if (mesh.name === 'sky' || list.some((m) => m.transparent || !m.depthWrite || !m.visible)) {
-        this.hidden.push(object)
-      }
+      const drawn = object as Drawn
+      if (!drawn.material) return
+      const list = Array.isArray(drawn.material) ? drawn.material : [drawn.material]
+      const opaque = (object as T.Mesh).isMesh && object.name !== 'sky' && list.length > 0 &&
+        list.every((m) => !m.transparent && m.depthWrite && m.colorWrite && m.visible)
+      const side = list.every((m) => m.side === list[0].side) ? list[0].side : T.DoubleSide
+      this.swapped.push([drawn, drawn.material])
+      drawn.material = opaque ? this.normals[side] : this.skip
     })
-    for (const object of this.hidden) object.visible = false
+  }
+
+  private restore() {
+    for (const [drawn, material] of this.swapped) drawn.material = material
+    this.swapped.length = 0
   }
 
   render(scene: T.Scene, camera: T.Camera) {
@@ -194,30 +218,29 @@ export class ContactShade {
     const previousAlpha = renderer.getClearAlpha()
     const previousAuto = renderer.autoClear
     const previousShadow = renderer.shadowMap.autoUpdate
-    const previousOverride = scene.overrideMaterial
     const previousBackground = scene.background
     renderer.getClearColor(this.clear)
-    this.hide(scene)
+    this.swap(scene)
     try {
       renderer.shadowMap.autoUpdate = false
-      scene.overrideMaterial = this.normals
       scene.background = null
       renderer.setRenderTarget(this.target)
       renderer.setClearColor(0x000000, 0)
       renderer.autoClear = true
       renderer.render(scene, camera)
     } finally {
-      scene.overrideMaterial = previousOverride
+      this.restore()
       scene.background = previousBackground
-      for (const object of this.hidden) object.visible = true
-      this.hidden.length = 0
       renderer.shadowMap.autoUpdate = previousShadow
     }
+    const perspective = (camera as T.PerspectiveCamera).isPerspectiveCamera ? 1 : 0
     const projection = camera.projectionMatrix
     const inverse = camera.projectionMatrixInverse
     this.occlusion.uniforms.projection.value.copy(projection)
     this.occlusion.uniforms.inverseProjection.value.copy(inverse)
+    this.occlusion.uniforms.perspective.value = perspective
     this.composite.uniforms.inverseProjection.value.copy(inverse)
+    this.composite.uniforms.perspective.value = perspective
     this.quad.material = this.occlusion
     renderer.setRenderTarget(this.estimate)
     renderer.render(this.scene, this.screen)
@@ -230,7 +253,8 @@ export class ContactShade {
   }
 
   dispose() {
-    this.normals.dispose()
+    for (const material of Object.values(this.normals)) material.dispose()
+    this.skip.dispose()
     this.depth.dispose()
     this.target.dispose()
     this.estimate.dispose()
