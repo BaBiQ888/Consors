@@ -113,8 +113,6 @@ test('M88 单员工可直接按目标派工，验收后另存，不创建固定�
   assert.equal(order.plan, undefined)
   assert.doesNotMatch(JSON.stringify(ui.seen[0]), /书店周四开门/)
   assert.match(JSON.stringify(ui.seen[1]), /书店周四开门/)
-  ui.field('确认验收本单').click()
-  await wait()
   await ui.click('验收交稿')
   await ui.until(() => ui.d.querySelector('.entry-work').textContent.includes('另存到文件中心'))
   assert.equal(ui.company().tasks.length, 0)

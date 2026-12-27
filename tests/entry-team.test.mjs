@@ -135,9 +135,8 @@ async function archive(ui, id, used = 2, expected = result) {
   const record = () => ui.d.querySelector('[data-entry-order="' + id + '"]')
   await ui.until(() => record()?.querySelector('[aria-label="确认验收本单"]'))
   assert.equal(record().querySelector('.entry-result').textContent, expected)
-  assert.equal(ui.btn('验收交稿').disabled, true)
-  ui.field('确认验收本单').click()
-  await wait()
+  // Pressing the button is the acceptance; there is no separate checkbox (M118).
+  assert.equal(ui.btn('验收交稿').disabled, false)
   await ui.click('验收交稿')
   await ui.until(() => record()?.textContent.includes('另存到文件中心'))
   assert.equal(ui.company().tasks.length, 0)

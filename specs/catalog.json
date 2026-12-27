@@ -4540,7 +4540,7 @@
       "title": "指令进结果出的弹窗",
       "folder": "specs/118-m118/",
       "scope": "额度内自动办理，例外才确认；弹窗统一为一句话指令和对话、文件结果",
-      "state": "待开发",
+      "state": "部分验证",
       "files": [
         "shared/application/autonomy.ts",
         "frontend/modules/employees/application/companyAssistant.ts",
@@ -6559,9 +6559,9 @@
     "A222": {
       "file": "M118-M118.md",
       "id": "M118",
-      "state": "待开发",
-      "proof": "待第五批：其余弹窗、统一验收卡与安全卡",
-      "gap": "尚未实现",
+      "state": "部分验证",
+      "proof": "各入口[原单验收](../../tests/entry-private.test.mjs)与[团队验收](../../tests/entry-team.test.mjs)验证一键验收、停止需再确认，[助手](../../tests/company-assistant.test.mjs)凭据单独成卡",
+      "gap": "私聊撰写、主管托管、目标派工、首发文章立项、项目返工和会议室立项的来源表单尚未改成指令条",
       "scenario": "结果卡与安全卡",
       "condition": "其余工作弹窗统一为指令条加预填上下文。三套验收合为验收或退回，凭据输入集中到不进对话记录的安全卡"
     }

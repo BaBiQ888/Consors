@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { mark, refresh, useInbox } from '../../collaboration/views/InboxBell'
-import { ArrowUp, Paperclip, Settings2, Square } from 'lucide-react'
+import { ArrowUp, Lock, Paperclip, Settings2, Square } from 'lucide-react'
 import type { Company } from '../../../../shared/domain/office/model'
 import { remaining } from '../../platform/application/duty'
 import { gateway } from '../application/pi'
@@ -55,6 +55,11 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
   const available = !!model && ready && left > 0
   const busy = !!progress
   const [raising, setRaising] = useState(false)
+  const [secretsOpen, setSecretsOpen] = useState(false)
+  // A request that stopped for a missing credential opens the credentials card.
+  useLayoutEffect(() => {
+    if (/密钥|账号|密码|邀请码|凭据/.test(warning)) setSecretsOpen(true)
+  }, [warning])
   const remembered = autonomyOf(c)
   // Owner-only company settings. The model never writes them.
   function remember(edit: (company: Company) => void) {
@@ -281,17 +286,18 @@ export function CompanyAssistant({ c, ready, connect, budget, manual, hire, show
                 onClick={() => remember(company => forget(company, { alias: a }))}>撤回</button>
             </li>)}
           </ul>}
+        </details>
+        {/* Credentials sit apart from the chat. The assistant reads one only for the
+            operation that needs it; none is sent to the model or kept in the log. */}
+        <details className="ca-secrets" open={secretsOpen} onToggle={e => setSecretsOpen(e.currentTarget.open)}>
+          <summary><Lock size={14} />凭据 · 不发给模型</summary>
+          <small>只在助手办理需要它的操作时读取，不写进对话记录，也不发给模型。不要把凭据写进需求。</small>
           <label>新模型密钥<input ref={modelKey} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-          <small>仅在本人确认模型服务地址后保存。不会作为对话发给模型。</small>
           <label>云端账号<input ref={account} autoComplete="off" disabled={busy || !!proposal} /></label>
           <label>云端密码<input ref={password} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
           <label>注册邀请码<input ref={invite} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-          <small>仅在授权登录或注册时使用。不要在需求中填写这些信息。</small>
-          <details>
-            <summary>连接本机知识库</summary>
-            <label>管理员凭据<input ref={secret} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
-            <small>仅供本次对话连接本机知识服务，不发送给模型。请勿在需求中填写凭据。</small>
-          </details>
+          <label>管理员凭据<input ref={secret} type="password" autoComplete="off" disabled={busy || !!proposal} /></label>
+          <small>新模型密钥在你确认模型服务地址后才保存；云端账号用于登录或注册同步站；管理员凭据用于连接本机知识库。</small>
         </details>
       </div>}
     </div>

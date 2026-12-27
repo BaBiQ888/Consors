@@ -324,50 +324,39 @@ function EntryBody(props: Props & { scope: string }) {
                 : <div className="entry-result">{item.result}</div>)}
               {item.truncated && phase === 'done' && <small>请到员工后台核对完整交稿。</small>}
               {!item.origin.version && <small>原转派单，请在员工后台处理。</small>}
-              {deliveryVersion && !review && (
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label="确认验收本单"
-                    disabled={disabled}
-                    checked={confirmed === mark}
-                    onChange={(e) => confirm(e.target.checked ? mark : '')}
-                  />
-                  我已核对这份交稿，确认验收
-                </label>
-              )}
-              {allowStop && (
-                <label>
-                  <input
-                    type="checkbox"
-                    disabled={disabled}
-                    checked={confirmed === mark}
-                    onChange={(e) => confirm(e.target.checked ? mark : '')}
-                  />
-                  确认停止本单及分项
-                </label>
+              {allowStop && confirmed === mark && (
+                <p role="status" className="entry-stop">
+                  停止本单及分项后不能恢复，已发生的调用照常计费。
+                </p>
               )}
               <div className="entry-tools">
                 {deliveryVersion && !review && (
+                  // Pressing the button is the owner's acceptance of this version (M118).
                   <button
                     type="button"
                     className="ws-btn"
-                    disabled={disabled || confirmed !== mark}
+                    aria-label="确认验收本单"
+                    disabled={disabled}
                     onClick={() => void act(item, 'accept')}
                   >
                     验收交稿
                   </button>
                 )}
-                {allowStop && (
-                  <button
-                    type="button"
-                    className="ws-btn"
-                    disabled={disabled || confirmed !== mark}
-                    onClick={() => void act(item, 'stop')}
-                  >
+                {allowStop && (confirmed === mark ? (
+                  <>
+                    <button type="button" className="ws-btn" disabled={disabled} onClick={() => void act(item, 'stop')}>
+                      确认停止
+                    </button>
+                    <button type="button" className="link" disabled={disabled} onClick={() => confirm('')}>
+                      不停止
+                    </button>
+                  </>
+                ) : (
+                  // Stopping cannot be undone, so it takes one more click.
+                  <button type="button" className="ws-btn" disabled={disabled} onClick={() => confirm(mark)}>
                     停止本单
                   </button>
-                )}
+                ))}
                 {deliveryVersion &&
                   review?.decision === 'accepted' &&
                   props.onApply &&

@@ -134,8 +134,6 @@ async function dispatch(ui, scope, attach = true, label = '派工') {
 }
 
 async function accept(ui, record) {
-  record().querySelector('[aria-label="确认验收本单"]').click()
-  await wait()
   await ui.click('验收交稿')
   await until(ui, () => record()?.textContent.includes('已验收'))
 }
@@ -461,8 +459,6 @@ test('办公室 · 交稿同步待办、定位原单，合并进度保留验收�
   await ui.click('进度', '.staff-views button')
   const status = () => ui.d.querySelector('.employee-panel .hr-status')?.textContent ?? ''
   await until(ui, () => status().includes('待验收') && field('确认验收本单'))
-  field('确认验收本单').click()
-  await wait()
   await ui.click('验收交稿', '.employee-panel button')
   await until(ui, () => status().includes('已验收'))
   assert.equal(ui.all('.employee-progress [data-entry-order]').length, 1)

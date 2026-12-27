@@ -311,8 +311,6 @@ test('M107 本机协议下按成员排队回复，项目仅预选组员，派工
   assert.equal(orders[0].employees.length, 2)
   assert.equal(orders[0].source, '')
   assert.deepEqual(orders[0].grants, [])
-  field('确认验收本单').click()
-  await wait()
   await ui.click('验收交稿')
   await until(() => ui.d.querySelector('.room-work').textContent.includes('另存到文件中心'))
   await ui.click('另存到文件中心')

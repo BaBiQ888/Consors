@@ -125,8 +125,6 @@ async function submit(ui, kind, goal, target, beforeReview) {
   assert.doesNotMatch(JSON.stringify(ui.seen[0]), /图书室已确认周五开放/)
   assert.ok(root.textContent.includes(citation))
   if (beforeReview) await beforeReview()
-  field('确认验收本单').click()
-  await wait()
   await ui.click('验收交稿')
   await until(ui, () =>
     [...root.querySelectorAll('button')].some((b) => b.textContent.includes(kind === 'team' ? '另存到文件中心' : '引用到')),
