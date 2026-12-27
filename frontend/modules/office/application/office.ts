@@ -1,4 +1,5 @@
-import { patrolHit, type PatrolTarget } from './patrolAim'
+import { PatrolPlayer } from './patrolPlayer'
+import { patrolHit, reach, type PatrolTarget } from './patrolAim'
 import { DeskDisplays } from './deskDisplay'
 import type { DeskWork } from './deskWork'
 import { Patrol, patrolSpace } from './patrol'
@@ -65,6 +66,7 @@ import { software } from '../../tools/application/software'
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' | 'managerDesk'; id: string }
 export type WorldState = {
   walking?: boolean
+  thirdPerson?: boolean
   reading?: boolean
   talking?: string
   screens?: ReadonlyMap<string, DeskWork>
@@ -270,7 +272,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   const pieces = new Map<string, T.Group>()
   const displays = new DeskDisplays()
   let patrol: Patrol | undefined, patrolKey = '', nearby: PatrolTarget | undefined
-  const aim = new T.Raycaster(undefined, undefined, 0.05, 4.8)
+  let player: PatrolPlayer | undefined, patrolView: T.PerspectiveCamera | undefined
+  const aim = new T.Raycaster(undefined, undefined, 0.05, reach)
   let nextAim = 0, glance = '', glanceUntil = 0, glanceAfter = 0
   let enclosure: T.Group | undefined
   let lastTour: { key: string; at: ReturnType<Patrol['pose']> } | undefined
@@ -441,6 +444,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     patrolKey = key
     previewKey = ''
+    player?.dispose()
+    player = patrolView = undefined
     patrol = undefined
     if (enclosure) free(enclosure)
     enclosure = undefined
@@ -449,7 +454,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     nextAim = glanceAfter = glanceUntil = 0
     glance = ''
     if (space) space.front.visible = !!key || cameraRoom !== 'meeting'
-    if (!key) return
+    if (!key || !studio) return
     const area = patrolSpace(state.c, annex)
     const next = new Patrol(area, state.c.layout, !!annex)
     const resumed = lastTour?.key === key && next.resume(lastTour.at)
@@ -460,6 +465,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     next.resize(w, h)
     patrol = next
+    player = new PatrolPlayer(studio)
+    patrolView = next.camera
     enclosure = patrolInterior(area, !!annex)
     scene.add(enclosure)
   }
@@ -584,7 +591,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function control(op: string) {
     if (patrol) {
-      if (op === 'reset') patrol.reset(startDesk())
+      if (op === 'reset') { patrol.reset(startDesk()); player?.reset() }
       return
     }
     if (annex && (op === 'meeting-preview' || op === 'preview')) return hooks.message('请先回到一层办公室')
@@ -667,9 +674,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function sight(x = 0, y = 0) {
     if (!patrol || state.reading) return
-    aim.setFromCamera(pointer.set(x, y), patrol.camera)
+    const lens = patrolView ?? patrol.camera
+    const eyes = lens === patrol.camera ? undefined : patrol.camera.position
+    aim.far = reach + (eyes ? eyes.distanceTo(lens.position) : 0)
+    aim.setFromCamera(pointer.set(x, y), lens)
     scene.updateMatrixWorld()
-    return patrolHit(aim, scene, entities, id => deskOccupant(id)?.id)
+    return patrolHit(aim, scene, entities, id => deskOccupant(id)?.id, eyes)
   }
   function atWorkstation(owner: string) {
     const actor = actors.get(owner)
@@ -1089,8 +1099,12 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       nextIdle = elapsed + (result.error ? 4 : 14 + Math.random() * 8)
     }
     if (!build && meetingReserved !== motion.meetingInUse(c)) syncSeats()
+    if (patrol && player) {
+      if (!state.reading) patrol.step(dt, Array.from(actors.values(), a => a.root.position))
+      patrolView = player.update(patrol.camera, scene, !!state.thirdPerson, !!state.reading, !!state.talking,
+        elapsed, dt, still, state.period ?? 'day')
+    }
     if (patrol && !state.reading) {
-      patrol.step(dt, Array.from(actors.values(), a => a.root.position))
       if (elapsed >= nextAim) {
         nextAim = elapsed + 0.095
         const target = sight()
@@ -1191,7 +1205,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         hooks.message('同事已离席，对话保留在聊天中')
       }
       patrol.frameSpeaker(actor?.figure?.faceAnchor.getWorldPosition(new T.Vector3()), dt, still)
-      renderer.render(scene, patrol.camera)
+      renderer.render(scene, patrolView ?? patrol.camera)
+      if (renderer instanceof T.WebGLRenderer) player?.overlay(renderer)
       return
     }
     previewFloors()
@@ -1230,6 +1245,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       if (!face) return false
       scene.updateMatrixWorld()
       const origin = patrol.camera.position
+      aim.far = reach
       aim.set(origin, face.getWorldPosition(new T.Vector3()).sub(origin).normalize())
       const hit = patrolHit(aim, scene, entities, id => deskOccupant(id)?.id)
       return hit?.kind === 'person' && hit.owner === owner
@@ -1291,6 +1307,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       document.removeEventListener('pointerlockerror', lockError)
       document.removeEventListener('mousemove', freeLook)
       releaseMouse()
+      player?.dispose()
       displays.dispose()
       motion.suspend()
       roomSound.disable()

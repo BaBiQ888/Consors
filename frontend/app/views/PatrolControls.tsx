@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Footprints,
-  LayoutGrid, LocateFixed, Monitor, RefreshCw, X, MessageCircle, MousePointer2 } from 'lucide-react'
+  LayoutGrid, LocateFixed, Monitor, RefreshCw, X, MessageCircle, MousePointer2, SwitchCamera } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Staff } from '../../../shared/domain/office/model'
 import { fileKey, type DeskFile } from '../../modules/office/application/deskWork'
@@ -11,12 +11,12 @@ export function DeskTools({ patrol, people, inStudio }: ControlProps & Pick<Scen
   return (
     <div className="desk-tools glass">
       {inStudio && <button type="button" className="walk-in" onClick={patrol.togglePatrol}
-        aria-keyshortcuts="V" aria-label="第一人称巡视" title="第一人称巡视 (V)">
+        aria-keyshortcuts="V" aria-label={patrol.thirdPerson ? '第三人称巡视' : '第一人称巡视'} title="进入巡视 (V)">
         <Footprints />巡视
       </button>}
       <button type="button" className="icon" aria-label="查看员工电脑" disabled={!people.length}
         onClick={() => patrol.inspectDesk(people[0].id)}
-        title={inStudio ? '查看员工电脑' : '查看员工电脑，第一人称需要 WebGL 2'}>
+        title={inStudio ? '查看员工电脑' : '查看员工电脑，巡视需要 WebGL 2'}>
         <Monitor />
       </button>
     </div>
@@ -34,7 +34,11 @@ export function PatrolControls({ patrol, people, level, world }: ControlProps & 
       <button ref={exit} type="button" onClick={patrol.togglePatrol} aria-keyshortcuts="V Escape">
         <LayoutGrid />返回俯视<kbd>V</kbd>
       </button>
-      <div><Footprints size={17} />{level}F · 巡视</div>
+      <button type="button" className="patrol-view" onClick={patrol.switchView} aria-keyshortcuts="C"
+        aria-label={patrol.thirdPerson ? '切换到第一人称' : '切换到第三人称'}
+        title={patrol.thirdPerson ? '切换到第一人称 (C)' : '切换到第三人称 (C)'}>
+        <SwitchCamera /><span>{level}F · </span>{patrol.thirdPerson ? '第三人称' : '第一人称'}<kbd>C</kbd>
+      </button>
       <button type="button" title="回到起点 (0)" aria-label="回到起点" onClick={() => world.current?.control('reset')}>
         <LocateFixed />
       </button>
@@ -46,7 +50,7 @@ export function PatrolControls({ patrol, people, level, world }: ControlProps & 
         title="浏览本层员工电脑" onClick={() => patrol.inspectDesk(people[0].id)}><Monitor /></button>
     </div>
     <i className="patrol-dot" data-hit={nearby ? patrol.nearby?.kind : undefined} aria-hidden="true" />
-    <div className="patrol-hint">
+    <div className="patrol-hint" data-follow={patrol.thirdPerson || undefined}>
       {nearby ? <button type="button" aria-keyshortcuts="E" onClick={() => world.current?.inspectNearby()}>
         {person ? <MessageCircle /> : <Monitor />}
         {person ? '和' + nearby.name + '面对面交流' : '查看' + nearby.name + '的电脑'}<kbd>E</kbd>

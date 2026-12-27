@@ -120,7 +120,7 @@ export class DeskDisplays {
       this.displays.set(desk, screen)
     }
     if (display.userData.baseAngle === undefined) display.userData.baseAngle = display.rotation.y
-    display.rotation.y = display.userData.baseAngle + (walking ? 0.42 : 0)
+    display.rotation.y = display.userData.baseAngle + (walking ? -0.43 : 0)
     display.scale.setScalar(walking ? 1.035 : 0.94)
     if (screen.sign) screen.sign.root.visible = walking
     const label = JSON.stringify([name, role, work.active?.step, work.result?.step])

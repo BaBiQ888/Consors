@@ -80,7 +80,7 @@
 
 [deskWork.ts](../../frontend/modules/office/application/deskWork.ts) 按当前公司员工编号分别选择最近的在办工作和交稿。任务取交付版本，项目按编辑和设计岗位选用正文与封面，封面沿用项目文件的绘制函数。排除已停止、空正文及历史计时单。后台节选只参与当次预览，不写入存档。
 
-[deskDisplay.ts](../../frontend/modules/office/application/deskDisplay.ts) 把同一份数据绘到员工当前占用的显示器上。纹理随可见内容更新，离座、布置或场景释放时回收。[PatrolControls.tsx](../../frontend/app/views/PatrolControls.tsx) 在两种视角共用只读查看器，选择来源才打开对应的文件或工作单。无 WebGL 2 时保留电脑按钮。见[巡视验收](../../docs/acceptance/office-patrol.md)。
+[deskDisplay.ts](../../frontend/modules/office/application/deskDisplay.ts) 把同一份数据绘到员工当前占用的显示器上。纹理随可见内容更新，离座、布置或场景释放时回收。[PatrolControls.tsx](../../frontend/app/views/PatrolControls.tsx) 在俯视和两种巡视视角中共用只读查看器，选择来源才打开对应的文件或工作单。无 WebGL 2 时保留电脑按钮。巡视人物仅用于取景，不进入员工列表、排班、聊天或席位分配。切换人称后按人物与目标之间的距离及遮挡复核操作。见[巡视验收](../../docs/acceptance/office-patrol.md)。
 
 ### 工位成果浏览与版本对比
 

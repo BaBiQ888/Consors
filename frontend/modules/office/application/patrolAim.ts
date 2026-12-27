@@ -7,20 +7,34 @@ function mesh(node: T.Object3D): node is T.Mesh {
 export type PatrolTarget = { owner: string; kind: 'person' | 'screen' }
 type Entity = { kind: string; id: string }
 
-// Both pointer and reticle use the nearest visible surface. Do not search
-// past a wall, desktop, chair or another employee for a more useful hit.
-export function patrolHit(
-  ray: T.Raycaster, scene: T.Scene, entities: ReadonlyMap<T.Object3D, Entity>,
-  seated: (key: string) => string | undefined,
-): PatrolTarget | undefined {
+export const reach = 4.8
+export function visibleSurfaces(scene: T.Scene) {
   const surfaces: T.Object3D[] = []
   scene.traverseVisible(node => {
     if (!mesh(node)) return
     const mat = node.material
     if (Array.isArray(mat) || (mat.visible && (!mat.transparent || mat.opacity >= 0.16))) surfaces.push(node)
   })
+  return surfaces
+}
+
+// A shoulder camera can see around an obstacle. Verify the actual visible
+// point from the eyes as well, keeping the same reach in both views.
+export function patrolHit(
+  ray: T.Raycaster, scene: T.Scene, entities: ReadonlyMap<T.Object3D, Entity>,
+  seated: (key: string) => string | undefined, eyes?: T.Vector3,
+): PatrolTarget | undefined {
+  const surfaces = visibleSurfaces(scene)
   const hit = ray.intersectObjects(surfaces, false)[0]
-  if (!hit || hit.distance > 4.8) return
+  if (!hit || (eyes ? eyes.distanceTo(hit.point) : hit.distance) > reach) return
+  if (eyes) {
+    const delta = hit.point.clone().sub(eyes)
+    const distance = delta.length()
+    if (distance < 0.05) return
+    const check = new T.Raycaster(eyes, delta.normalize(), 0.015, distance + 0.025)
+    const visible = check.intersectObjects(surfaces, false)[0]
+    if (!visible || visible.distance + 0.035 < distance) return
+  }
   let screen = false
   for (let part: T.Object3D | null = hit.object; part; part = part.parent) {
     screen ||= part.name === 'display' || part.name === 'desk-screen' || part.name === 'desk-sign'

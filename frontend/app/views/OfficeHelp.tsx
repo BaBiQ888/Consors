@@ -66,7 +66,7 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         </p>
         <p>
           <Footprints />
-          支持 WebGL 2 时，按 V 切换巡视和俯视。用 WASD 或触屏方向键移动，按住 Shift 快走。拖动画面环顾，按 F 切换鼠标自由环顾，按 0 回到起点。
+          支持 WebGL 2 时，按 V 切换巡视和俯视。巡视中按 C 或点左上角的人称按钮，在双手视角和身后跟随之间切换。用 WASD 或触屏方向键移动，按住 Shift 快走。拖动画面环顾，按 F 切换鼠标自由环顾，按 0 回到起点。
           靠近后点击或对准目标按 E。选员工面对面交流，选电脑看成果。电脑里用 A、D 翻稿，左右键换人。按 Esc 关闭当前窗口。俯视也能点左下角的电脑图标。
         </p>
         <p>

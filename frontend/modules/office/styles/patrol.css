@@ -44,7 +44,10 @@
   box-shadow: 0 4px 16px #183e3526;
   backdrop-filter: blur(12px);
 }
-.patrol-bar > div { font-size: 13px; }
+.patrol-view { background: #1d5c4fee; }
+.patrol-view span { font-size: 13px; color: #d2eee1; margin-right: -4px; }
+@media (max-width: 480px) { .patrol-view span { display: none; } }
+@media (max-width: 345px) { .patrol-bar button:first-child svg { display: none; } }
 .patrol-bar button:hover, .patrol-hint button:hover { background: #236552; }
 .patrol-hint {
   left: 50%;
@@ -52,6 +55,14 @@
   bottom: max(28px, env(safe-area-inset-bottom));
   flex-direction: column;
   white-space: nowrap;
+}
+@media (min-width: 801px) and (pointer: fine) {
+  .patrol-hint[data-follow] {
+    left: auto;
+    right: max(28px, env(safe-area-inset-right));
+    align-items: flex-end;
+    transform: none;
+  }
 }
 .patrol-hint button { height: 44px; font-size: 15px; }
 .patrol-hint > div { padding: 6px 11px; border-radius: 8px; font-size: 12px; }

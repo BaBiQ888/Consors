@@ -74,3 +74,34 @@ npm run test:module -- tests/office-production.test.mjs
 3. 点本人进入面对面交流。离线起草后按 Esc、V 返回俯视，再次进入仍保留草稿。在 390 × 844 视口员工面部位于对话框上方，关闭后移动与查看按钮分开。
 4. 另用[员工聊天测试](../../tests/office-chat.test.mjs)中的内存员工仓库、值班账本、网关与受控供应商为浏览器提供响应。在文字稿点「当面聊这份」。起草进度和修改建议均带上该稿标题，未产生模型请求。手动发送一条合成消息并收到受控回复。点右上角电脑回到同一稿件。回到俯视点同一员工仍能读到回复，受控供应商总共收到一次请求。
 5. 未连接真实模型、麦克风或个人公司，未验证实体触屏、硬件显卡与长时间巡视。没有数据库、存档、依赖或配置迁移。旧服务配新页面时展开历史可能失败，保留本地记录。同步更新页面与服务并刷新。回退时还原本次提交，重新构建、重启对应服务并刷新网页。
+
+## 巡视角色与视角切换
+
+2026-12-27，macOS、Node.js 24.10.0。A22 增加可操控的巡视角色，复查 A02 工位交互、相机、楼层和降级行为。先运行 `npm run build:frontend`，只使用合成公司与隔离测试数据。按下列命令逐项运行，文件并发为 1，40 个用例通过。
+
+```sh
+npm run test:module -- tests/office-patrol.test.mjs
+npm run test:module -- tests/showroom.test.mjs '^M9 |^M10 (rotating|changing|a browser)'
+npm run test:module -- tests/office-seats.test.mjs
+npm run test:module -- tests/interface.test.mjs '^desk collision|^3D ray|^M6 switching light'
+npm run test:module -- tests/office-interaction.test.mjs '^办公室'
+npm run test:module -- tests/office-production.test.mjs
+npm run test:module -- tests/head-actions.test.mjs '^键盘可打开|^总经理名牌|^总经理小窗|^员工小窗随人|^窄屏下切换'
+```
+
+| 范围 | 通过 | 观察结果 |
+| --- | ---: | --- |
+| 人物、镜头和工位 | 14 | 双手与全身互斥，前景保留颜色、清深度并恢复自动清屏。切换不移动人物，按实际位移迈步，近墙收回镜头，遮挡和交互距离以本人为准。离开后回收前景与角色，存档未变。 |
+| 三维和楼层 | 7 + 5 | 原有模型加载、动作、旋转布局、无 WebGL 2 降级、楼上落座、换座与取消仍正常。 |
+| 俯视与界面 | 3 + 4 + 2 + 5 | 家具碰撞、灯光、射线、拖放、员工小窗、草稿、键盘操作与正式文案通过。 |
+
+### 浏览器复验
+
+在隔离的 Chrome 中用 WebGL 2 和 SwiftShader 加载构建页面，沿用第二期的临时预约表。初次验证发现旧起点背后的窗框和书架会挡住人物，调整了过道起点、显示器朝向和镜头遮挡检查。以下为调整后的结果。
+
+1. 1240 × 760 视口从俯视进入。能看到手指、左腕表与袖口。按 E 打开员工电脑，核对交稿标题，按 Esc 关闭。
+2. 按 C 切到身后，头、脚、背包和工位均可见。对准员工按 E 进入对话。输入框按 C 只输入文字，Esc 后回到第三人称。
+3. 按 V 返回俯视，再按 V 继续第三人称。按住 Shift 和 W 在工位之间移动，松开后按 0 回到起点。
+4. 调整为 390 × 844 视口，点击人称按钮切回双手视角。按 V 退出，页面无脚本错误。
+
+运行 `npm run specs:sync`、`npm run architecture`、`npm run check` 和 `npm run build` 核对索引、前后端类型和构建。未做全量回归、硬件显卡性能、实体手机或长时间运行测试。仅涉及本地渲染和交互，没有新增依赖、模型调用、服务端或存档变更。回退时还原本提交、重新构建网页并刷新。

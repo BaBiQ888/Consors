@@ -93,6 +93,8 @@ export function useScene({
   const floors = useFloors(c, { page, employee, go, hide, operate, setWorkspace, meetingLevel, switchLevel })
   const scope = c.id + '/' + floors.level
   const [walk, setWalk] = useState('')
+  const [thirdPerson, setThirdPerson] = useState(false)
+  function switchView() { setThirdPerson(previous => !previous) }
   const [monitor, setMonitor] = useState<{ scope: string; owner: string; file?: string }>()
   const [nearby, setNearby] = useState<PatrolTarget>()
   const [conversation, setConversation] = useState<{ owner: string; topic?: { key: string; title: string; step: string } }>()
@@ -236,7 +238,7 @@ export function useScene({
     world.current?.update({
       c,
       screens: feed.screens,
-      walking,
+      walking, thirdPerson,
       reading: !!viewing || !!talking,
       talking,
       level: floors.level,
@@ -248,7 +250,7 @@ export function useScene({
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked, walking, viewing, talking, feed.screens])
+  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked, walking, thirdPerson, viewing, talking, feed.screens])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
@@ -277,6 +279,7 @@ export function useScene({
         if (travelKeys.includes(key)) world.current?.travel(key, true)
         else if (key === 'escape') togglePatrol()
         else if (key === '0') world.current?.control('reset')
+        else if (key === 'c' && !evt.repeat) switchView()
         else if (key === 'f' && !evt.repeat) world.current?.toggleMouse()
         else if (key === 'e' && !evt.repeat) world.current?.inspectNearby()
         else return
@@ -320,7 +323,7 @@ export function useScene({
   })
 
   return {
-    patrol: { walking, viewing, inspectDesk, closeDesk, togglePatrol, nearby, feed, talking, speak, lockedMouse,
+    patrol: { walking, thirdPerson, switchView, viewing, inspectDesk, closeDesk, togglePatrol, nearby, feed, talking, speak, lockedMouse,
       discuss, topic: conversation?.topic, selectedFile: monitor?.file },
     floors,
     inStudio,

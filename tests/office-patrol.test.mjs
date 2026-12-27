@@ -357,3 +357,136 @@ test('A02 同一员工翻阅交稿、还原格式和比较版本，切换员工�
   assert.ok(panel().querySelector('.desk-sheet'))
   assert.deepEqual(ui.company().tasks, [task])
 })
+
+test('A22 第三人称用人物到目标的距离和视线复核，镜头绕过隔板也不能穿墙交互', () => {
+  const scene = new Scene(), person = new Group()
+  const cube = () => new Mesh(new BoxGeometry(0.6, 1, 0.2), new MeshBasicMaterial())
+  const head = cube(), partition = cube()
+  person.add(head)
+  scene.add(person, partition)
+  person.position.z = -4
+  partition.position.set(0.6, 0, -2)
+  scene.updateMatrixWorld(true)
+  const entities = new Map([[person, { kind: 'staff', id: 'e1' }]])
+  const ray = new Raycaster(new Vector3(0, 0, 3), new Vector3(0, 0, -1), 0, 10)
+  const eyes = new Vector3(1.2, 0, 0)
+  const aim = () => patrolHit(ray, scene, entities, () => undefined, eyes)
+  assert.equal(aim(), undefined)
+  partition.visible = false
+  assert.deepEqual(aim(), { kind: 'person', owner: 'e1' })
+  eyes.z = 1
+  assert.equal(aim(), undefined)
+  for (const piece of [head, partition]) { piece.geometry.dispose(); piece.material.dispose() }
+})
+
+test('A22 巡视者按实际位移迈步，顶墙、复位和减少动态效果时不空摆', async () => {
+  const { PatrolGait } = await load(app + 'patrolPlayer.ts')
+  const gait = new PatrolGait(), at = new Vector3(3, 2, 0)
+  const step = () => gait.step(at, 0, 0.1, false)
+  assert.equal(step(), 0)
+  at.z -= 0.31
+  assert.equal(step(), 0.31)
+  assert.ok(gait.swing > 0.4)
+  const stride = gait.pace
+  at.x += 0.5
+  step()
+  assert.ok(gait.turn < -0.9 && gait.pace > stride)
+  for (let i = 0; i < 12; i++) assert.equal(step(), 0)
+  assert.ok(Math.abs(gait.swing) < 0.001)
+  at.x = -9
+  gait.reset()
+  assert.equal(step(), 0)
+  at.z = -2
+  assert.equal(gait.step(at, 0, 0.1, true), 0)
+  assert.equal(gait.pace, 0)
+})
+
+test('A22 肩后镜头只收放观察距离，窄处收至双手视角，移开后回到身后', async () => {
+  const { ShoulderCamera } = await load(app + 'patrolPlayer.ts')
+  const follow = new ShoulderCamera()
+  const scene = new Scene()
+  const wall = new Mesh(new BoxGeometry(8, 7, 0.1), new MeshBasicMaterial())
+  scene.add(wall)
+  const { c } = sample()
+  const p = new Patrol(patrolSpace(c), c.layout)
+  p.resize(1200, 800)
+  p.camera.position.set(0, 2.28, 0)
+  p.camera.updateMatrixWorld()
+  const before = p.pose()
+  function move(z) {
+    wall.position.z = z
+    return follow.follow(p.camera, scene, 0.1, false)
+  }
+  const far = move(6)
+  assert.equal(far, follow.view)
+  const distance = far.position.z
+  assert.ok(distance > 2.9)
+  assert.ok(move(1.9).position.z < 1.8)
+  assert.equal(move(0.4), p.camera)
+  const extending = move(6)
+  assert.equal(extending, follow.view)
+  assert.ok(extending.position.z < distance)
+  p.resize(390, 844)
+  assert.equal(move(6).aspect, 390 / 844)
+  assert.deepEqual(p.pose(), before)
+  wall.geometry.dispose()
+  wall.material.dispose()
+})
+
+test('A22 双手前景使用独立深度，角色、视线、姿态和公司数据在切换与交流后可恢复', async t => {
+  const { PatrolPlayer } = await load(app + 'patrolPlayer.ts')
+  const { loadStudio } = await load(app + 'showroom/geometry.ts')
+  const studio = loadStudio()
+  t.after(() => studio.dispose())
+  const { c } = sample()
+  const original = structuredClone(c)
+  const p = new Patrol(patrolSpace(c), c.layout)
+  assert.ok(p.reset(c.items[0]))
+  p.resize(1240, 760)
+  const pose = p.pose()
+  const player = new PatrolPlayer(studio)
+  const advance = (third, reading = false, chatting = false) =>
+    player.update(p.camera, studio.scene, third, reading, chatting, 2.4, 1 / 30, false, 'day')
+  let overlay = 0, clear = 0, positioned = [], disposed = 0
+  const renderer = {
+    autoClear: true,
+    clearDepth() { clear++ },
+    render(scene, camera) {
+      overlay++
+      assert.equal(this.autoClear, false)
+      assert.equal(camera.aspect, p.camera.aspect)
+      const arms = scene.children.filter(item => item.isGroup)
+      assert.equal(arms.length, 2)
+      assert.ok(arms[0].position.x < 0 && arms[1].position.x > 0)
+      assert.ok(arms.every(arm => arm.children.length > 10))
+      positioned.push(arms[0].position.y)
+      if (overlay === 1) arms[0].children[0].geometry.addEventListener('dispose', () => disposed++)
+    },
+  }
+  assert.equal(advance(false), p.camera)
+  player.overlay(renderer)
+  assert.ok(renderer.autoClear)
+  assert.equal(player.body.root.visible, false)
+  assert.notEqual(advance(true), p.camera)
+  const actor = player.body.root
+  assert.equal(actor.visible, true)
+  assert.deepEqual(actor.position.toArray(), [pose.x, 0, pose.z])
+  player.overlay(renderer)
+  assert.equal(advance(true, true, true), p.camera)
+  player.overlay(renderer)
+  assert.equal(actor.visible, false)
+  assert.equal(overlay, 1)
+  assert.notEqual(advance(true), p.camera)
+  assert.equal(actor.visible, true)
+  assert.deepEqual(p.pose(), pose)
+  p.press('w', true)
+  p.step(0.1)
+  advance(false)
+  player.overlay(renderer)
+  assert.equal(clear, 2)
+  assert.notEqual(positioned[0], positioned[1])
+  player.dispose()
+  assert.equal(disposed, 1)
+  assert.equal(actor.parent, null)
+  assert.deepEqual(c, original)
+})

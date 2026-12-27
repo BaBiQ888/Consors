@@ -62,7 +62,7 @@ export function patrolSpace(c: Company, upper?: Floor) {
     meeting({ x: 2.59, z: -0.85, w: 0.14, d: 1.53 })
     for (const part of fittings('meeting', c.layout)) if (layer(part.kind) === '地面') meeting(size(part))
   }
-  const radius = 0.18
+  const radius = 0.26
   function clear(x: number, z: number) {
     const outside = x > b.right - radius
     if (x < b.left + radius || z < b.top + radius || z > b.bottom - radius ||
@@ -73,7 +73,7 @@ export function patrolSpace(c: Company, upper?: Floor) {
     // Prefer a side aisle with space to turn. Test the sight line above
     // the desktop before falling back to another free part of a dense layout.
     if (desk) for (const [dx, dz] of [
-      [-2.9, -1.25], [-2.8, -1.7], [2.9, -1.5], [-2.35, -2.1], [2.35, -2.1],
+      [2, -1.82], [-2.55, -0.69], [-2.9, -1.25], [-2.8, -1.7], [2.9, -1.5], [-2.35, -2.1], [2.35, -2.1],
       [-2.55, -1.1], [2.55, -1.1], [-2, -1.2], [2, -1.2], [-1.55, -1.15], [1.55, -1.15],
     ]) {
       const p = offset(desk, dx, dz)
@@ -95,6 +95,7 @@ export function patrolSpace(c: Company, upper?: Floor) {
   return { clear, start, b, solids }
 }
 
+export const eyeHeight = 2.28
 export const travelKeys = ['w', 'a', 's', 'd', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
 export class Patrol {
   readonly camera = new T.PerspectiveCamera(66, 1, 0.045, 110)
@@ -144,7 +145,7 @@ export class Patrol {
   }
   private update() {
     const p = this.camera.position
-    p.y = 2.28 + (this.upper ? 0 : platformHeight(p, this.layout))
+    p.y = eyeHeight + (this.upper ? 0 : platformHeight(p, this.layout))
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
     this.camera.updateMatrixWorld()
   }
