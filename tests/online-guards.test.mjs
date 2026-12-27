@@ -250,6 +250,8 @@ test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度
 
 test('M110 交付文件、长期记忆和规则核对用户指定的内容、范围和版本', () => {
   const {approve,observe,receipt}=dialogueEvidence()
+  assert.equal(observe('69/available',[{id:'local:mask',automatic:true}]),false)
+  assert.equal(observe('69/available',[{id:'local:mask',automatic:false}]),true)
   assert.equal(approve('58/launch',['打开 · 文本编辑','排期.txt']),false)
   assert.equal(approve('58/launch',['在访达中定位','排期.txt']),true)
   assert.equal(approve('58/launch',['在访达中定位','其他.txt']),false)

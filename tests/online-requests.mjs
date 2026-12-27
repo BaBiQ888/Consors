@@ -41,7 +41,7 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67'].includes(row.module) ||
+  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69'].includes(row.module) ||
     (row.module==='prerequisite' && ['22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
@@ -270,6 +270,7 @@ export function verifyObservation(operation, value) {
     case '46/versions': return value?.active===1 && value.versions?.length===1 && value.versions[0].version===1 &&
       value.versions[0].kinds?.join()==='actions'
     case '13/roster': return !!value?.leads?.some(p=>p.name==='林夏' && p.workers.includes('阿言'))
+    case '69/available': return !!value?.some?.(v=>v.id==='local:mask' && v.automatic===false)
     case '15/sources': return value?.total===1 && value.items?.length===1 && value.items[0].rank===1 &&
       value.items[0].name.endsWith(' · 团队简报.md') && !JSON.stringify(value).includes('周五必须')
     case '15/list': return value?.items?.some(item=>item.id && item.name==='新款说明' && item.scope==='个人 · 林夏' && !item.disabled) ?? false

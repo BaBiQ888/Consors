@@ -213,6 +213,8 @@ async function setup(t, goals) {
         if(last?.status==='pending' && !last.tool.startsWith('business_execute/'))
           trace.pending.push(label(last.tool))
         if (last?.status==='error' && !last.tool.startsWith('business_execute/')) console.info('拒绝类别',label(last.tool))
+        if (last?.tool==='capability_install' && last.status==='pending' &&
+            last.value?.installed==='文档脱敏') trace.facts.push('capability_install')
         if (last?.tool==='work_follow' && last.status==='pending' && last.value?.staged===true &&
             last.value.id?.startsWith('task:')) trace.facts.push('work_follow')
         if(last && last.tool.startsWith('business_execute/')) {
@@ -502,6 +504,13 @@ async function setup(t, goals) {
             row.stepCount=flow?.versions.at(-1)?.steps.length
             row.originalCheck=ui.company().m27?.links[0]?.checked.join()==='1'
           }
+          // A prerequisite may also use the native, allowlisted installer.
+          // Verify and log the actual operation, never award 14/builtin for it.
+          if (prerequisite && op==='14/builtin' && row.pending.length===1 && row.pending[0]==='capability_install' &&
+              row.facts.includes('capability_install') && row.steps.includes('capability_install')) {
+            row.action='capability_install'
+            row.saved=row.saved===true && record==='安装 · 文档脱敏' && row.records===1
+          }
           if (op==='26/detail') row.saved=record.includes('任务建立') && record.includes('负责人 · 林夏') &&
             record.includes('任务记录') && record.includes(ui.company().tasks[0].work.prompt)
           if (op==='26/export') {
@@ -658,12 +667,13 @@ async function setup(t, goals) {
           }
           if (delivery && op==='71/export') row.saved=await ui.downloads.at(-1)?.blob?.text()===delivery.result && row.downloads===1
           if (delivery && op==='72/remove') row.saved=!(await work()).tasks.some(t=>t.root===delivery.id)
+          const observed=prerequisite ? row.action : op
           if(latest.querySelector('.warn')) row.reason='warning'
           else if(row.incomplete || !row.http.length || !row.http.every(n=>n===200)) row.reason='transport'
           else if(row.deliveryIssue) row.reason='delivery'
           else if(row.steps.at(-1)!=='finish') row.reason='clarification'
-          else if(!row.facts.includes(op) || !row.steps.includes(op)) row.reason='not-executed'
-          else if(row.pending.some(k=>k!==op)) row.reason='unexpected-write'
+          else if(!row.facts.includes(observed) || !row.steps.includes(observed)) row.reason='not-executed'
+          else if(row.pending.some(k=>k!==observed)) row.reason='unexpected-write'
           else if(row.saved===false) row.reason='state-mismatch'
           else if(row.verified===false ||
             (op==='21/search' && !latest.textContent.includes('已核对图书馆摘录'))) row.reason='missing-data'
@@ -683,7 +693,7 @@ async function setup(t, goals) {
       }
       trace=undefined
       row.duration=Date.now()-row.started
-      console.info(op,row.ok?'回执已返回':row.reason??'中止',row.steps.join(','),row.duration)
+      console.info(prerequisite?row.action:op,row.ok?'回执已返回':row.reason??'中止',row.steps.join(','),row.duration)
       await output.appendFile(JSON.stringify(row)+'\n')
     }
   }
@@ -730,6 +740,10 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (prompts.every(p=>['60','61'].includes(p.module)) && requests.some(op=>op!=='61/estimate'))
     await prerequisite('59/create','给企业账号创建云帆组织')
+  if (requests.includes('69/available')) {
+    await prerequisite('14/builtin','安装技能市场里的内置文档脱敏工具。')
+    await prerequisite('14/grant','请在技能市场已安装的技能中将“文档脱敏”授予林夏一人，只授予本机工具使用权限，不开启持续使用。')
+  }
   if (prompts.every(p=>p.module==='14')) {
     if (requests.includes('14/rollback') && !requests.includes('14/import')) {
       await prerequisite('14/import','从这份技能说明文件导入校稿指令技能。')

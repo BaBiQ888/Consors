@@ -212,7 +212,9 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
   }),
 } }
 
-const tools: BusinessModule = { id:69, name:'工具授权', actions:{
+const tools: BusinessModule = { id:69, name:'工具授权',
+  scope:'按单选用扩展。available 只填员工姓名 name，返回这名员工已获授权的单次扩展工具编号以及是否自动选用。revoke 需工作单 id 和单次授权 grant，会停止该单',
+  actions:{
   available: action('查本单可以单独选用的工具。将返回编号按 姓名=编号 填入 work_assign 的 extensions。','name', ({ c },a) => {
     const s = byName(c,a.name)
     return { observation:importedGrants(c).filter(g=>g.owners.includes(s.id)).map(g=>({ id:g.id, automatic:g.automatic.includes(s.id) })) }

@@ -49,7 +49,7 @@ export const companyTools = [
     name: person, action: choice('suspend', 'resume', 'dismiss'), successor: person,
   }, ['name', 'action']),
   tool('capability_list', '按关键词检索基础能力、内置工具和已有扩展，查看编号、依赖和安装情况。', { query: str(80) }),
-  tool('capability_inspect', '按姓名核对模型、已开能力、停用项、持续选用和本单可用条件。', { name: person }, ['name']),
+  tool('capability_inspect', '按姓名核对模型、已开能力、停用项和持续选用。查询某单可以单独选用的扩展编号和授权情况请用工具授权目录的 available。', { name: person }, ['name']),
   tool('capability_install', '仅可安装白名单内置文字工具。开启时可自动安装。', { id: str(160) }, ['id']),
   tool('capability_set', '批量调整能力。names、department、role 三选一，精确匹配当前在岗人员。grant 仅分配，enable 持续选用，disable 暂停，revoke 收回。', {
     names: list(10, 64), department: position.department, role: position.role, ids: list(180, 16),
