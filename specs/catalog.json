@@ -406,7 +406,8 @@
         "frontend/modules/office/application/patrol.ts",
         "frontend/modules/office/application/patrolAim.ts",
         "frontend/modules/office/application/patrolPlayer.ts",
-        "frontend/modules/office/application/patrolHands.ts"
+        "frontend/modules/office/application/patrolHands.ts",
+        "frontend/modules/office/application/contactShade.ts"
       ],
       "tests": [
         "tests/office-interior.test.mjs",

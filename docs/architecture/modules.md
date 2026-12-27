@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 767 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 768 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 70
 
@@ -83,7 +83,7 @@
 | [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 57 / 4 | [M44](../../specs/044-m44/plan.md)、[M110](../../specs/110-m110/plan.md) |
 | [frontend/app/workbench/useWorkbench.ts](../../frontend/app/workbench/useWorkbench.ts) | 7 / 2 | — |
 
-## 前端 · 业务模块 · 326
+## 前端 · 业务模块 · 327
 
 办公室、员工、协作、项目、平台、知识、工具、组织和质量。
 
@@ -226,6 +226,7 @@
 | [frontend/modules/knowledge/views/WebResearchPanel.tsx](../../frontend/modules/knowledge/views/WebResearchPanel.tsx) | 4 / 1 | [M36](../../specs/036-m36/plan.md) |
 | [frontend/modules/office/application/amenities.ts](../../frontend/modules/office/application/amenities.ts) | 1 / 3 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/art.ts](../../frontend/modules/office/application/art.ts) | 14 / 6 | — |
+| [frontend/modules/office/application/contactShade.ts](../../frontend/modules/office/application/contactShade.ts) | 0 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/conversation/focus.ts](../../frontend/modules/office/application/conversation/focus.ts) | 1 / 3 | — |
 | [frontend/modules/office/application/conversation/gate.ts](../../frontend/modules/office/application/conversation/gate.ts) | 0 / 2 | — |
 | [frontend/modules/office/application/conversation/microphone.ts](../../frontend/modules/office/application/conversation/microphone.ts) | 5 / 1 | — |
@@ -241,7 +242,7 @@
 | [frontend/modules/office/application/localAsset.ts](../../frontend/modules/office/application/localAsset.ts) | 0 / 2 | — |
 | [frontend/modules/office/application/manager.ts](../../frontend/modules/office/application/manager.ts) | 5 / 6 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/meetingPlan.ts](../../frontend/modules/office/application/meetingPlan.ts) | 1 / 5 | [M9](../../specs/009-m09/plan.md) |
-| [frontend/modules/office/application/office.ts](../../frontend/modules/office/application/office.ts) | 33 / 6 | [M1](../../specs/001-m01/plan.md)、[M9](../../specs/009-m09/plan.md)、[M21](../../specs/021-m21/plan.md)、[M88](../../specs/088-m88/plan.md) |
+| [frontend/modules/office/application/office.ts](../../frontend/modules/office/application/office.ts) | 34 / 6 | [M1](../../specs/001-m01/plan.md)、[M9](../../specs/009-m09/plan.md)、[M21](../../specs/021-m21/plan.md)、[M88](../../specs/088-m88/plan.md) |
 | [frontend/modules/office/application/patrol.ts](../../frontend/modules/office/application/patrol.ts) | 8 / 4 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/patrolAim.ts](../../frontend/modules/office/application/patrolAim.ts) | 0 / 4 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/patrolHands.ts](../../frontend/modules/office/application/patrolHands.ts) | 1 / 1 | [M9](../../specs/009-m09/plan.md) |

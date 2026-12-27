@@ -62,6 +62,7 @@ import * as T from 'three'
 import { architecture, disposeArt, free, furnishing, person, pet, postMarker } from './art'
 import { footprint, type Point, type Company } from '../../../../shared/domain/office/model'
 import { software } from '../../tools/application/software'
+import { ContactShade } from './contactShade'
 
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' | 'managerDesk'; id: string }
 export type WorldState = {
@@ -242,6 +243,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     renderer.setClearColor(0, 0)
   }
   const studio = gl ? loadStudio() : undefined
+  // Soft contact shadows over the finished frame, only with WebGL 2.
+  const contact = studio && renderer instanceof T.WebGLRenderer ? new ContactShade(renderer) : undefined
   const space = studio && interior(studio)
   let focusView: Frame | undefined
   const scene = studio?.scene ?? new T.Scene(),
@@ -563,6 +566,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     w = Math.max(1, bounds.width)
     h = Math.max(1, bounds.height)
     renderer.setSize(w, h, false)
+    contact?.setSize(w, h)
     patrol?.resize(w, h)
     frameCamera()
     // Resizing clears the drawing buffer, even if the next frame is throttled.
@@ -1206,6 +1210,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       }
       patrol.frameSpeaker(actor?.figure?.faceAnchor.getWorldPosition(new T.Vector3()), dt, still)
       renderer.render(scene, patrolView ?? patrol.camera)
+      contact?.render(scene, patrolView ?? patrol.camera)
       if (renderer instanceof T.WebGLRenderer) player?.overlay(renderer)
       return
     }
@@ -1213,6 +1218,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     const carried = picker.owner && actors.get(picker.owner)
     if (!carried || !picker.pointer) {
       renderer.render(scene, camera)
+      contact?.render(scene, camera)
       return
     }
     // Preview the existing figure for this draw only. Its real pose, route
@@ -1332,6 +1338,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       for (const actor of actors.values()) actor.figure?.dispose()
       studio?.dispose()
       disposeArt()
+      contact?.dispose()
       renderer.dispose()
     },
   }
