@@ -135,6 +135,9 @@ function pantry(shapes: Shape[], batch: Instance[]) {
 export function loadStudio(only?: ReadonlySet<string>) {
   const bytes = Uint8Array.from(atob(asset), (c) => c.charCodeAt(0))
   const [shapes, groups]: SceneData = JSON.parse(strFromU8(unzlibSync(bytes)))
+  // Preserve the stand, bezel, panel and rear badge of the authored monitor.
+  // Its baked mock windows would otherwise protrude through live desk text.
+  if (groups.display) groups.display = groups.display.slice(5, 10)
   const templates = patterns(groups, (batch) => merge(shapes, batch))
   const models = new Map<string, T.BufferGeometry>()
   // Keep the camera-side rail separate for a cutaway close-up. The glass,

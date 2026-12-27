@@ -3,6 +3,7 @@ import {
   Building2,
   Clock3,
   FileText,
+  Footprints,
   LayoutGrid,
   MessagesSquare,
   Monitor,
@@ -61,7 +62,12 @@ export function OfficeHelp({ close, duty }: Pick<ShellState, 'close' | 'duty'>) 
         </p>
         <p>
           <Move />
-          拖动画面平移，滚轮缩放。按 0 重置视角，按 Esc 返回办公室。
+          俯视时拖动空地平移，按住 Ctrl 或 Command 滚动缩放。按 0 重置视角。
+        </p>
+        <p>
+          <Footprints />
+          支持 WebGL 2 时，点「巡视」或按 V 切换第一人称和俯视。用 WASD 或触屏方向键移动，拖动画面转向，按 0 回到起点。
+          靠近工位按 E 或点电脑看交稿。俯视时也可以点左下角的电脑图标。左右键换人，Esc 先关闭电脑，再退出巡视。
         </p>
         <p>
           <Armchair />

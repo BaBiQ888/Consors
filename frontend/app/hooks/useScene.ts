@@ -1,3 +1,6 @@
+import { useDeskScreens } from './useDeskScreens'
+import { travelKeys } from '../../modules/office/application/patrol'
+import { staffLevel } from '../../../shared/domain/office/expansion'
 import { selectedAmenity } from '../../../shared/domain/office/floor'
 import { useOfficeInteraction } from './useOfficeInteraction'
 import { useFloors } from './useFloors'
@@ -86,9 +89,31 @@ export function useScene({
     pins = useRef<HTMLDivElement>(null)
   const world = useRef<ReturnType<typeof office> | null>(null)
   const floors = useFloors(c, { page, employee, go, hide, operate, setWorkspace, meetingLevel, switchLevel })
+  const scope = c.id + '/' + floors.level
+  const [walk, setWalk] = useState('')
+  const [monitor, setMonitor] = useState<{ scope: string; owner: string }>()
+  const [nearby, setNearby] = useState('')
+  const available = !isBuild && !meetingLevel && !modal && !workspace && !showVersions
+  const walking = available && inStudio && walk === scope
+  const viewing = available && monitor?.scope === scope && c.staff.some(p =>
+    p.id === monitor.owner && staffLevel(c, p.id) === floors.level) ? monitor.owner : ''
+  const feed = useDeskScreens(c, floors.level, walking || !!viewing)
+  function inspectDesk(owner: string) {
+    if (owner) setMonitor({ scope, owner })
+  }
+  function closeDesk() { setMonitor(undefined) }
+  function togglePatrol() {
+    if (!available || !inStudio || gestures.carried) return
+    closeDesk()
+    setWalk(walking ? '' : scope)
+  }
+  useLayoutEffect(() => {
+    if (!walking && walk) setWalk('')
+    if (!viewing && monitor) closeDesk()
+  }, [walking, viewing, scope, available])
   const gestureScope = (meetings: boolean) => JSON.stringify([
     c.id, meetings ? 'home' : page, employee, employeeView, floors.level, meetings,
-    modal, !!workspace, showVersions, isBuild, inPlan, inStudio,
+    modal, !!workspace, showVersions, isBuild, inPlan, inStudio, walking, viewing,
   ])
   const gestures = useOfficeInteraction(
     c, world, mutate, staffPage, toast, gestureScope(meetingLevel), page === 'home',
@@ -134,6 +159,7 @@ export function useScene({
   }
   const callbacks = useRef<EventHooks>(null!)
   callbacks.current = {
+    inspectDesk,
     shiftFloor: step => { if (!gestures.carried) floors.shift(step) },
     beginStaff: interaction.begin,
     move,
@@ -162,6 +188,9 @@ export function useScene({
   }
   useLayoutEffect(() => {
     const hooks: EventHooks = {
+      inspectDesk: owner => callbacks.current.inspectDesk?.(owner),
+      nearby: setNearby,
+      leavePatrol: () => setWalk(''),
       shiftFloor: step => callbacks.current.shiftFloor?.(step),
       beginStaff: (event, id) => callbacks.current.beginStaff?.(event, id),
       pick: (s) => callbacks.current.pick(s),
@@ -176,6 +205,7 @@ export function useScene({
       activity: (i, s) => callbacks.current.activity(i, s),
     }
     setDemoPhase('')
+    setNearby('')
     setCameraRoom('all')
     setAreaId('')
     setZoom(1)
@@ -187,6 +217,9 @@ export function useScene({
   useLayoutEffect(() => {
     world.current?.update({
       c,
+      screens: feed.screens,
+      walking,
+      reading: !!viewing,
       level: floors.level,
       locked: floors.locked,
       period,
@@ -196,11 +229,12 @@ export function useScene({
       selected,
       focus: page === 'employee' ? employee : '',
     })
-  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked])
+  }, [c, period, isBuild, inPlan, meetingLevel, selected, page, employee, floors.level, floors.locked, walking, viewing, feed.screens])
   useEffect(() => {
     function key(evt: KeyboardEvent) {
       if (
-        meetingLevel || evt.defaultPrevented ||
+        meetingLevel || evt.defaultPrevented || evt.isComposing ||
+        (evt.target instanceof HTMLElement && evt.target.isContentEditable) ||
         (evt.target instanceof Element && evt.target.matches('textarea,input,select')) ||
         modal ||
         showVersions ||
@@ -210,6 +244,25 @@ export function useScene({
         evt.altKey
       )
         return
+      const key = evt.key.toLowerCase()
+      if (key === 'v' && available && inStudio) {
+        evt.preventDefault()
+        if (!evt.repeat) togglePatrol()
+        return
+      }
+      if (viewing) {
+        if (key === 'escape') { evt.preventDefault(); closeDesk() }
+        return
+      }
+      if (walking) {
+        if (travelKeys.includes(key)) world.current?.travel(key, true)
+        else if (key === 'escape') togglePatrol()
+        else if (key === '0') world.current?.control('reset')
+        else if (key === 'e' && !evt.repeat) world.current?.inspectNearby()
+        else return
+        evt.preventDefault()
+        return
+      }
       const dirs: Record<string, [number, number]> = {
         ArrowUp: [0, -1],
         ArrowDown: [0, 1],
@@ -235,11 +288,19 @@ export function useScene({
       if (evt.key === '+' || evt.key === '=') world.current?.control('plus')
       if (evt.key === '-') world.current?.control('minus')
     }
+    function release(evt: KeyboardEvent) {
+      if (walking) world.current?.travel(evt.key.toLowerCase(), false)
+    }
     window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    window.addEventListener('keyup', release)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('keyup', release)
+    }
   })
 
   return {
+    patrol: { walking, viewing, inspectDesk, closeDesk, togglePatrol, nearby, feed },
     floors,
     inStudio,
     demoPhase,

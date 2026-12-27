@@ -75,7 +75,7 @@ function OfficeLayout({ state, surface }: { state: ShellState; surface: ReturnTy
       }}
     >
       <DailyView.Provider value={surface.daily}>
-        <main data-period={period} className={'app ' + (hidden ? 'closed' : '') + (home ? ' daily-home' : '')}>
+        <main data-patrol={state.patrol.walking || undefined} data-period={period} className={'app ' + (hidden ? 'closed' : '') + (home ? ' daily-home' : '')}>
           <TopBar {...state} hidden={hidden} toggleView={() => {
             state.go('home')
             expand('')

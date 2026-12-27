@@ -64,3 +64,7 @@ RuntimeController 复用 duty 和 harness 的应用服务。RuntimeKernel 依赖
 - 直连生成和员工决策检查模型输出是否含服务凭据，原先口径不同（一处要求密钥不少于 6 位才按包含判定，另一处只要包含）。现统一用[模型协议契约](../../shared/contracts/model-protocols.ts)的 `revealsCredential`，短于 6 位的密钥只按完全相同判定。
 
 复验：`work-loop`、`experience-tools`、`experience-runtime`、`entry-goals`、`company-capabilities`、`company-team`、`desktop-workspace`、`entry-schedule`、`runtime-duty`、`unified-sessions`、`work-status-duty`、`m68`、`invitation-protocol`、`model-provider`、`model-protocols`、`entry-chat`、`entry-mode`、`loop-parity`、`transport-layers` 各自单独运行。
+
+## 员工电脑协议 · A116
+
+[运行时契约](../../shared/contracts/agent-runtime.ts) 为员工入口新增只读命令 `deskScreens`。旧命令入口与 v1 共用校验和处理函数。请求带 1 至 64 个不重复员工编号及可选 `ifRevision`。响应包含版本 1、修订值和[工位行](../../shared/contracts/work-status.ts)数组，未变化时只附 `unchanged` 标记。网页核对人员范围、版本、字段上限和行唯一性后显示。旧服务不识别命令时提示仅显示本地记录，无额外写入、权限或迁移。见[巡视验收](../../docs/acceptance/office-patrol.md)。

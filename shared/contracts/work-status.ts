@@ -17,6 +17,18 @@ export const workStates = Object.freeze([
 // Optional on older v1 servers. Only a completed root can carry a delivery decision.
 export type WorkDelivery = 'pending' | 'accepted' | 'returned' | 'none'
 
+// A desk displays one current step and the latest eligible root delivery.
+// This is a read-only excerpt, never a version token for an approval.
+export interface DeskRow {
+  owner: string
+  root: string
+  label: string
+  step: string
+  updated: number
+  excerpt?: string
+}
+export const deskExcerptLimit = 1200
+
 // Persisted duty receipt values. The ledger, the work-status index and the
 // browser panels read the same lists so a new value cannot reach one of them alone.
 export const dutyKinds = Object.freeze([

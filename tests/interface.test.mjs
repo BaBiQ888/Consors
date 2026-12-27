@@ -157,13 +157,15 @@ test('desk collision, undo, add decoration and reload, camera controls and pet a
 test('3D ray picks, dragging the desktop, panning, and pet reactions use the actual scene', async (t) => {
   const ui = await run(t)
   const canvas = ui.d.querySelector('canvas')
-  const point = (x, y, z) => {
+  const point = (x, y, z, editing = false) => {
     x -= 3
     const a = 0.38,
       cos = Math.cos(a),
       sin = Math.sin(a),
       elevation = 0.633
-    const px = Math.min(
+    // The stacked floor reserves space for previews. The layout editor
+    // still uses the full viewport and hides the neighboring floors.
+    const px = (editing ? 1 : 0.77) * Math.min(
       700 / (cos * 20.4 + sin * 11.4 + 0.9),
       540 / ((sin * 20.4 + cos * 11.4) * Math.sin(elevation) + 4.5 * Math.cos(elevation) + 1.1),
     )
@@ -201,7 +203,7 @@ test('3D ray picks, dragging the desktop, panning, and pet reactions use the act
   assert.match(ui.d.querySelector('.toast').textContent, /橘子/)
   await ui.click('布置', 'nav button')
   assert.equal(ui.all('.manager-pin').length, 0)
-  await gesture(point(-2, 0.99, -0.2), point(-1.5, 0.99, -0.2))
+  await gesture(point(-2, 0.99, -0.2, true), point(-1.5, 0.99, -0.2, true))
   assert.equal(ui.company().items[0].x, -1.5)
   await ui.click('完成布置')
   ui.render(500)

@@ -75,3 +75,9 @@
 [场景导航](../../frontend/app/hooks/useNavigation.ts)将会议室层绑定当前公司。大厅保留单聊、选座与普通协作拖放。长按后[场景](../../frontend/app/views/OfficeStage.tsx)同时呈现会议室与空座。松手时重新命中，会议室接收组员，座位接收本机偏好。两者互斥。进入会议室层时保留大厅层号与镜头，暂停大厅动画和指针命中，将已有画布交给会议室场景。退出时释放会议室资源并恢复大厅。[交互与回退验证](../../docs/acceptance/project-rooms.md)
 
 [跨层拖动](../../frontend/app/hooks/useOfficeInteraction.ts)在按住员工 380 毫秒后把指针捕获转交给常驻的姓名提示。向上拖到屏幕顶部 64 像素以内时取消选座，保留指针编号和员工编号，仅允许本次切到同一公司的会议室层。切换公司、打开其他页面、失焦、Esc 或丢失捕获均取消。松手重新命中房间地面或门牌，复用成员、在岗和容量校验。过道不触发换座或入组。组队不触发发言和派工。[跨层操作验证](../../docs/acceptance/meeting-floor-stack.md)
+
+## 员工电脑 · A02
+
+[deskWork.ts](../../frontend/modules/office/application/deskWork.ts) 按当前公司员工编号分别选择最近的在办工作和交稿。任务取交付版本，项目按编辑和设计岗位选用正文与封面，封面沿用项目文件的绘制函数。排除已停止、空正文及历史计时单。后台节选只参与当次预览，不写入存档。
+
+[deskDisplay.ts](../../frontend/modules/office/application/deskDisplay.ts) 把同一份数据绘到员工当前占用的显示器上。纹理随可见内容更新，离座、布置或场景释放时回收。[PatrolControls.tsx](../../frontend/app/views/PatrolControls.tsx) 在两种视角共用只读查看器，选择来源才打开对应的文件或工作单。无 WebGL 2 时保留电脑按钮。见[巡视验收](../../docs/acceptance/office-patrol.md)。

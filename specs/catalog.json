@@ -39,7 +39,10 @@
         "frontend/modules/office/application/photo/surfaceStore.ts",
         "frontend/modules/office/views/ActingPanel.tsx",
         "frontend/modules/office/application/voiceStore.ts",
-        "frontend/modules/office/views/InteriorEditor.tsx"
+        "frontend/modules/office/views/InteriorEditor.tsx",
+        "frontend/modules/office/application/deskWork.ts",
+        "frontend/modules/office/application/deskDisplay.ts",
+        "frontend/app/views/PatrolControls.tsx"
       ],
       "tests": [
         "tests/office-seats.test.mjs",
@@ -396,7 +399,9 @@
         "frontend/modules/office/application/seatPicker.ts",
         "frontend/modules/office/application/projectRoomScene.ts",
         "frontend/modules/office/application/meetingPlan.ts",
-        "frontend/modules/office/application/floorPreviews.ts"
+        "frontend/modules/office/application/floorPreviews.ts",
+        "frontend/modules/office/application/patrolInterior.ts",
+        "frontend/modules/office/application/patrol.ts"
       ],
       "tests": [
         "tests/office-interior.test.mjs",
@@ -2537,7 +2542,9 @@
         "backend/src/modules/employees/domain/orders.ts",
         "backend/src/modules/employees/domain/turns.ts",
         "backend/src/modules/employees/application/plan-journal.ts",
-        "frontend/modules/employees/views/EntryWork.tsx"
+        "frontend/modules/employees/views/EntryWork.tsx",
+        "backend/src/modules/employees/application/desk-screens.ts",
+        "frontend/app/hooks/useDeskScreens.ts"
       ],
       "tests": [
         "tests/work-loop.test.mjs",
@@ -2833,7 +2840,8 @@
         "scripts/backend-types.mjs",
         "backend/src/modules/runtime/bindings.ts",
         "shared/contracts/work-order.ts",
-        "shared/contracts/model-protocols.ts"
+        "shared/contracts/model-protocols.ts",
+        "shared/contracts/work-status.ts"
       ],
       "tests": [
         "tests/runtime-gateway.test.mjs",
@@ -4580,10 +4588,10 @@
       "file": "M01-M11.md",
       "id": "M1",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 和 [model.test.mjs](../../tests/model.test.mjs) 覆盖场景操作和重载。历史计时任务只读，不占用员工，也不触发交付。[档案与存档](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [巡视与员工电脑](../../docs/acceptance/office-patrol.md)。",
       "gap": "触控拖动体验",
       "scenario": "操作办公室",
-      "condition": "能点人单聊、长按拖到高亮空座或加入会议室、移动工位、查看真实工作与只读历史，在项目与工位看到一致状态，刷新后保留布局"
+      "condition": "能点人单聊、长按拖到高亮空座或加入会议室、移动工位、查看真实工作与只读历史，从员工电脑查看当前工作与最近交稿并打开来源，在项目与工位看到一致状态，刷新后保留布局"
     },
     "A03": {
       "file": "M01-M11.md",
@@ -4760,10 +4768,10 @@
       "file": "M01-M11.md",
       "id": "M9",
       "state": "本机通过",
-      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。[四向扩建实测](../../docs/acceptance/office-floor.md)核对旧公司与区域取景。[外观与动作](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。",
+      "proof": "[interface.test.mjs](../../tests/interface.test.mjs) 全层与七个近景入口可选，退出近景或进入布置后投影坐标复位。[layout.test.mjs](../../tests/layout.test.mjs) 旧家具与工位保留。[正式办公室记录](../../docs/acceptance/showroom.md)覆盖 WebGL 2 实机与无 WebGL 2 测试。[四向扩建实测](../../docs/acceptance/office-floor.md)核对旧公司与区域取景。[外观与动作](../../docs/acceptance/office-appearance.md)、[精细捏脸](../../docs/acceptance/office-face.md)、[照片捏脸](../../docs/acceptance/office-photo.md)、[多角度轮廓](../../docs/acceptance/office-angles.md)、[照片写实](../../docs/acceptance/office-portrait.md)、[体型与表情](../../docs/acceptance/office-performance.md)、[员工声音](../../docs/acceptance/office-speech.md)、[本机克隆与随声动作](../../docs/acceptance/office-voiceprint.md)。 [麦克风对话与插话](../../docs/acceptance/office-intercom.md)。 [巡视与员工电脑](../../docs/acceptance/office-patrol.md)。",
       "gap": "其他显卡与触屏真机",
       "scenario": "楼层导览与布局兼容",
-      "condition": "一键查看全层及七个区域，保留已存工位与摆件。关闭近景可回到全层，进入布置时复位至可编辑区域"
+      "condition": "一键查看全层及七个区域，保留已存工位与摆件。支持 WebGL 2 时可在办公楼层切换俯视和第一人称，沿过道巡视并避开墙体与家具。关闭近景可回到全层，进入布置时复位至可编辑区域"
     },
     "A23": {
       "file": "M01-M11.md",
@@ -5471,7 +5479,7 @@
       "file": "M76-M76.md",
       "id": "M76",
       "state": "本机通过",
-      "proof": "[两库归并](../../tests/work-status.test.mjs)、[双端口](../../tests/unified-sessions.test.mjs)和[工作台定位](../../tests/harness.test.mjs)验证同号分离、计费排除、按执行人查看与根单消失时的提示。",
+      "proof": "[两库归并](../../tests/work-status.test.mjs)、[双端口](../../tests/unified-sessions.test.mjs)和[工作台定位](../../tests/harness.test.mjs)验证同号分离、计费排除、按执行人查看与根单消失时的提示。 [巡视与员工电脑](../../docs/acceptance/office-patrol.md)。",
       "gap": "无",
       "scenario": "跨入口工作状态",
       "condition": "在本机服务按公司或员工查看两类工作，核对执行人、来源、步骤、等待原因、可采取动作与结果去向。分项可回到根单，计费不重复展示，状态查询不代收或审批"
@@ -5606,7 +5614,7 @@
       "file": "M80-M80.md",
       "id": "M80",
       "state": "本机通过",
-      "proof": "[网关](../../tests/runtime-gateway.test.mjs)、[网页](../../tests/runtime-client.test.mjs)和[分端](../../tests/split.test.mjs)验证版本、独立开关、响应校验、令牌轮换、旧入口、禁用和限额。[工作台](../../tests/harness.test.mjs)验证状态、续办、返工与记忆。",
+      "proof": "[网关](../../tests/runtime-gateway.test.mjs)、[网页](../../tests/runtime-client.test.mjs)和[分端](../../tests/split.test.mjs)验证版本、独立开关、响应校验、令牌轮换、旧入口、禁用和限额。[工作台](../../tests/harness.test.mjs)验证状态、续办、返工与记忆。 [巡视与员工电脑](../../docs/acceptance/office-patrol.md)。",
       "gap": "不涵盖未来公共 SDK",
       "scenario": "命令与状态兼容",
       "condition": "工作命令、动作、观察、回执与状态有版本。新旧路径按入口切换，同一工作可查相同进度。错误版本、身份、过大输入和跨入口操作必须拒绝"

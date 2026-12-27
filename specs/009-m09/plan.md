@@ -95,3 +95,9 @@
 [场景构建](../../frontend/modules/office/application/projectRoomScene.ts)按长桌、围坐或分组三种布局计算六个座椅支点与朝向。成员按入组顺序使用同一支点。[楼层坐标](../../frontend/modules/office/application/meetingPlan.ts)按房间数确定行列和过道，整层共用地板、窗户、后墙与正交相机。玻璃面板独立于实心窗框，软件渲染时保留框架和标线。空余位置用作等候区。
 
 [场景生命周期](../../frontend/modules/office/application/office.ts)复用大厅画布和渲染器，进入时按需创建会议室场景，退出时释放几何体、玻璃材质与员工形象。平移和缩放时复用房间内容。超过八间时，远景采用简化的桌椅和人物，放大到每米至少 20 像素后，离画面中心最近的八间使用完整模型。房间不分配额外动画循环或 WebGL 上下文。大厅和 2F 的[邻层预览](../../frontend/modules/office/application/floorPreviews.ts)按实际会议室布局绘制简化桌椅和成员。会议室层下方预览大厅，上方预览已有的 2F。跨层带人时跳过平移动画，地面投影可直接接收松手。
+
+## 办公楼层的第一人称巡视 · A22
+
+[office.ts](../../frontend/modules/office/application/office.ts) 保留正交相机的取景，与巡视共用场景、员工动作和渲染循环。进入巡视时使用透视相机，[patrolInterior.ts](../../frontend/modules/office/application/patrolInterior.ts) 补齐原来为俯视敞开的外墙和天花。退出后移除补面。会话内可恢复同一布局的上次位置，存档格式不变。
+
+[patrol.ts](../../frontend/modules/office/application/patrol.ts) 从有员工的工位旁选择可站立位置，预留墙体门洞，按楼层、旋转后的工位和家具计算碰撞。长帧限制步长，分轴移动以沿墙滑行。巡视期间拖动改变朝向，暂停俯视的选座和跨层手势。打开电脑、页面失焦或退出会清空移动输入。切换至布置、会议室层或不支持透视的渲染器时沿用原操作。见[巡视验收](../../docs/acceptance/office-patrol.md)。

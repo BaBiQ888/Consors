@@ -69,3 +69,9 @@ M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](..
 ## 状态枚举与文案只保留一份
 
 值班回执的类别和状态、工作单阶段的显示文案统一放在[状态契约](../../shared/contracts/work-status.ts)。值班账本类型、统一状态校验、员工后台和原入口进度都从这里读取，新增取值时类型检查会提示缺漏。原先同一状态在不同页面写法不同：工作单 `thinking` 在员工后台显示「决策中」、在工作状态页显示「选择下一步」；值班 `cancelled` 在简报显示「已停止」、在工作状态页显示「已取消」。现统一为工作状态页的写法，排队、额度、待核对、失败和停止在两类工作中用同一词。只改显示文字，存档、接口字段和枚举值不变，回退时还原文案即可。复验：`work-status-duty`、`work-status-harness`、`work-status`、`work-status-desk`、`wake-desk`、`wake-status`、`ledger-history-ui`、`entry-feedback-ui`、`m47`、`m42`、`company-surface` 各自单独运行，以及 `interface` 中 `^M5 private model work waits for a budget`。
+
+## 工位只读查询 · A101
+
+[desk-screens.ts](../../backend/src/modules/employees/application/desk-screens.ts) 沿用员工服务的客户端和公司隔离键，从状态索引读取每位员工的首条在办状态。只对本人已交稿且所有分项与回执已收束的根单读取结果，保留验收状态，正文截到 1200 个 UTF-16 码元以内。只返回根单编号、执行人、工作标签、步骤、时间和可选节选，不发起工作或代替用户验收。
+
+[useDeskScreens.ts](../../frontend/app/hooks/useDeskScreens.ts) 仅在巡视或查看电脑时为当前楼层发起一批查询。人员、隔离键或工作版本变化都使缓存失效。命中相同版本时跳过工作快照。可见页面正常每 10 秒核对，工作变化通知可提前刷新。请求 8 秒超时，出错清空后台数据并退到 30 秒重试，关闭后取消请求。无服务时仅使用本地存档。见[巡视验收](../../docs/acceptance/office-patrol.md)。

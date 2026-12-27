@@ -1,3 +1,7 @@
+import { DeskDisplays } from './deskDisplay'
+import type { DeskWork } from './deskWork'
+import { Patrol, patrolSpace } from './patrol'
+import { patrolInterior } from './patrolInterior'
 import { position } from './amenities'
 import {
   bounds,
@@ -59,6 +63,9 @@ import { software } from '../../tools/application/software'
 
 export type Selection = { kind: 'item' | 'staff' | 'pet' | 'floor' | 'manager' | 'managerDesk'; id: string }
 export type WorldState = {
+  walking?: boolean
+  reading?: boolean
+  screens?: ReadonlyMap<string, DeskWork>
   planning?: boolean
   meetings?: boolean
   level?: number
@@ -71,6 +78,9 @@ export type WorldState = {
 }
 export type HeadPoint = { x: number; y: number }
 export type EventHooks = {
+  inspectDesk?: (owner: string) => void
+  nearby?: (owner: string) => void
+  leavePatrol?: () => void
   shiftFloor?: (step: number) => void
   preview?: (phase: string) => void
   beginStaff?: (event: PointerEvent, id: string) => void
@@ -254,6 +264,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   let built: T.Group | undefined,
     layoutKey = ''
   const pieces = new Map<string, T.Group>()
+  const displays = new DeskDisplays()
+  const desks = new Map<string, Point>()
+  let patrol: Patrol | undefined, patrolKey = '', nearby = ''
+  let enclosure: T.Group | undefined
+  let lastTour: { key: string; at: ReturnType<Patrol['pose']> } | undefined
   const mail = new Map<string, { root: T.Group; review: boolean }>()
   let minute: T.Object3D | undefined, hour: T.Object3D | undefined
   const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -288,6 +303,19 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     meetingReserved = motion.meetingInUse(state.c)
     seating = choices.plan(state.c, level, meetingReserved)
     motion.sync(state.c, false, seating.occupants)
+    desks.clear()
+    const byDesk = new Map<string, string>()
+    for (const [owner, seat] of seating.occupants) if (seat.desk) byDesk.set(seat.desk, owner)
+    for (const item of state.c.items) {
+      if (item.kind !== 'desk') continue
+      const id = byDesk.get(item.id)
+      const person = state.c.staff.find(p => p.id === id)
+      const model = pieces.get(item.id)
+      if (!model) continue
+      if (!person) { displays.remove(model); continue }
+      desks.set(person.id, offset(item, -0.2, 0.7))
+      if (studio) displays.update(model, person.name, person.role, state.screens?.get(person.id) ?? {})
+    }
     for (const [id, { root }] of mail) {
       const seat = seating.occupants.get(id)
       if (!seat) continue
@@ -320,7 +348,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   let station: ReturnType<typeof managerStation> | undefined
   scene.add(manager)
   function visibility(){
-    if(document.hidden){motion.suspend();roomSound.disable()}
+    if(document.hidden){motion.suspend();roomSound.disable();stopWalking()}
   }
   document.addEventListener('visibilitychange',visibility)
   const units = new Map<string, T.Group>()
@@ -355,6 +383,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     py: number
     origin: Point
     hit: Selection
+    monitor: boolean
+    pointerId: number
     moved: boolean
     item?: Movable
     preview?: Movable
@@ -364,6 +394,46 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     owner?: string
     notify: (manager: HeadPoint, employee?: HeadPoint) => void
   } | undefined
+  function stopWalking() {
+    patrol?.stop()
+    if (patrol) drag = null
+  }
+  window.addEventListener('blur', stopWalking)
+  function startDesk() {
+    const occupied = new Set([...seating.occupants.values()].map(s => s.desk))
+    const desks = state.c.items.filter(i => i.kind === 'desk')
+    return desks.find(i => occupied.has(i.id)) ?? desks[0]
+  }
+  function syncPatrol() {
+    const key = state.walking && studio ? JSON.stringify([state.c.id, level, state.c.items, layoutKey, annexKey]) : ''
+    if (key === patrolKey) {
+      if (state.reading) stopWalking()
+      return
+    }
+    drag = null
+    if (patrol) lastTour = { key: patrolKey, at: patrol.pose() }
+    patrolKey = key
+    previewKey = ''
+    patrol = undefined
+    if (enclosure) free(enclosure)
+    enclosure = undefined
+    if (nearby) hooks.nearby?.('')
+    nearby = ''
+    if (space) space.front.visible = !!key || cameraRoom !== 'meeting'
+    if (!key) return
+    const area = patrolSpace(state.c, annex)
+    const next = new Patrol(area, state.c.layout, !!annex)
+    const resumed = lastTour?.key === key && next.resume(lastTour.at)
+    if (!resumed && !next.reset(startDesk())) {
+      hooks.message('当前楼层没有可通行的过道')
+      hooks.leavePatrol?.()
+      return
+    }
+    next.resize(w, h)
+    patrol = next
+    enclosure = patrolInterior(area, !!annex)
+    scene.add(enclosure)
+  }
   function managerHeight() {
     return (studio ? 2.62 : 2.39) + (station?.seated ? 0 : 0.34)
   }
@@ -393,7 +463,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     return !state?.build
   }
   function previewFloors(current: Storey = level) {
-    if (!state || !stacked()) return
+    if (!state || patrol || !stacked()) return
     const key = [w, h, current, angle, state.period].join('/')
     if (key === previewKey) return
     previewKey = key
@@ -457,7 +527,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     w = Math.max(1, bounds.width)
     h = Math.max(1, bounds.height)
     renderer.setSize(w, h, false)
+    patrol?.resize(w, h)
     frameCamera()
+    // Resizing clears the drawing buffer, even if the next frame is throttled.
+    if (studio && state && !state.planning && !document.hidden) renderer.render(scene, patrol?.camera ?? camera)
     redrawMeetings?.()
   }
   const resize = new ResizeObserver(size)
@@ -481,6 +554,10 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     frameCamera()
   }
   function control(op: string) {
+    if (patrol) {
+      if (op === 'reset') patrol.reset(startDesk())
+      return
+    }
     if (annex && (op === 'meeting-preview' || op === 'preview')) return hooks.message('请先回到一层办公室')
     if (op === 'meeting-preview' && studio && !state.build) {
       const result = motion.previewMeeting(state.c)
@@ -514,7 +591,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   }
   function wheel(e: WheelEvent) {
     e.preventDefault()
-    if (picker.owner || state.planning) return
+    if (patrol || picker.owner || state.planning) return
     if (stacked() && !state.locked && !e.ctrlKey && !e.metaKey) return scrollFloor(e)
     const base = zoom
     zoom = T.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.00175), 0.62, 2.6)
@@ -527,16 +604,19 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function hitAt(e: Pick<PointerEvent, 'clientX' | 'clientY'>, track = true) {
     const rect = canvas.getBoundingClientRect()
     pointer.set(((e.clientX - rect.left) / w) * 2 - 1, 1 - ((e.clientY - rect.top) / h) * 2)
-    ray.setFromCamera(pointer, camera)
+    ray.setFromCamera(pointer, patrol?.camera ?? camera)
     const point = ray.ray.intersectPlane(floor, new T.Vector3()) || new T.Vector3()
     let hit: Selection = { kind: 'floor', id: '' }
+    let monitor = false
     if (track) {
       scene.updateMatrixWorld()
       const near = ray.intersectObjects([...entities.keys()], true)[0]
+      const display = near?.object.name === 'display' || near?.object.name === 'desk-screen'
       if (near) {
         let node = near.object
         while (node.parent && !entities.has(node)) node = node.parent
         hit = entities.get(node) || hit
+        monitor = display && hit.kind === 'item' && !state.build
         if (state.build && hit.kind === 'pet')
           hit = { kind: 'item', id: hit.id === '0' ? '@cat' : '@dog' }
         if (state.build && hit.kind === 'staff')
@@ -549,22 +629,25 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
         if (top && onManagerDesk(top, state.c.layout)) hit = { kind: 'managerDesk', id: state.c.id }
       }
     }
-    return { hit, point }
+    return { hit, point, monitor }
   }
   function deskOccupant(key: string) {
     return state.c.staff.find(p => seating.occupants.get(p.id)?.desk === key)
   }
   function down(e: PointerEvent) {
-    if (e.button !== 0 || drag || e.isPrimary === false) return
+    if (e.button !== 0 || drag || (!patrol && e.isPrimary === false)) return
     picker.cancel()
-    const { hit, point } = hitAt(e)
-    if (hit.kind === 'staff' && !state.build && !state.planning && hooks.beginStaff) {
+    if (state.reading) return
+    const { hit, point, monitor } = hitAt(e)
+    if (!patrol && hit.kind === 'staff' && !state.build && !state.planning && hooks.beginStaff) {
       hooks.beginStaff(e, hit.id)
       return
     }
     canvas.setPointerCapture(e.pointerId)
     drag = {
       hit,
+      monitor,
+      pointerId: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       px: panX,
@@ -580,13 +663,22 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   function move(e: PointerEvent) {
     if (picker.owner) return
     if (!drag) {
+      if (patrol) return
       canvas.style.cursor = hitAt(e).hit.kind === 'floor' ? 'grab' : 'pointer'
       return
     }
+    if (drag.pointerId !== e.pointerId) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
     if (!drag.moved && Math.hypot(dx, dy) < 4) return
     drag.moved = true
+    if (patrol) {
+      const scale = 2.8 / Math.max(300, Math.min(w, h))
+      patrol.look(dx * scale, dy * scale)
+      drag.x = e.clientX
+      drag.y = e.clientY
+      return
+    }
     canvas.style.cursor = 'grabbing'
     if (e.pointerType === 'touch' && stacked() && !state.locked && verticalSwipe(dx, dy)) return
     if (drag.item) {
@@ -605,7 +697,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
   }
   function up(e: PointerEvent) {
-    if (!drag) return
+    if (!drag || drag.pointerId !== e.pointerId) return
     const d = drag
     drag = null
     canvas.style.cursor = 'grab'
@@ -619,6 +711,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       }
     }
     if (e.type === 'pointercancel') return
+    if (patrol) {
+      if (d.moved) return
+      const owner = d.hit.kind === 'item' ? deskOccupant(d.hit.id)?.id
+        : d.hit.kind === 'staff' ? d.hit.id : undefined
+      if (owner) hooks.inspectDesk?.(owner)
+      return
+    }
     const dy = e.clientY - d.y
     if (e.pointerType === 'touch' && stacked() && !state.locked && verticalSwipe(e.clientX - d.x, dy)) {
       panX = d.px
@@ -632,6 +731,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const s = d.hit
       if (s.kind === 'item' && !state.build) {
         const occupant = deskOccupant(s.id)
+        if (occupant && d.monitor && hooks.inspectDesk) return hooks.inspectDesk(occupant.id)
         if (occupant) return hooks.pick({ kind: 'staff', id: occupant.id })
         if (annex) return
       }
@@ -707,7 +807,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     }
     const had = state
     if (!had || source.id !== had.c.id) choices = new SeatChoices(source.id)
-    if (changed || input.build || input.planning) picker.cancel()
+    if (changed || input.build || input.planning || input.walking || input.reading) picker.cancel()
     state = s
     const period = s.period ?? periodAt('auto', new Date().getHours())
     const theme = annex ? themes[annex.theme] : groundTheme(s.c)
@@ -821,6 +921,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     for (const [id, m] of pieces)
       if (changed || !s.c.items.some((i) => i.id === id && i.kind === m.userData.kind)) {
         entities.delete(m)
+        displays.remove(m)
         free(m)
         pieces.delete(id)
       }
@@ -838,8 +939,11 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
     if (redrawMeetings && !previewKey) redrawMeetings()
     if(had&&had.c.id!==s.c.id)roomSound.disable()
     if(s.planning)motion.suspend()
-    if (s.build) motion.sync(s.c, true)
-    else syncSeats()
+    if (s.build) {
+      for (const model of pieces.values()) displays.remove(model)
+      motion.sync(s.c, true)
+    } else syncSeats()
+    syncPatrol()
     for (const piece of pieces.values()) {
       const chair = piece.getObjectByName('swivel')
       if (chair) {
@@ -902,6 +1006,7 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       hour.rotation.z = (-((clock.getHours() % 12) + clock.getMinutes() / 60) * Math.PI) / 6
     }
     for (const [id, { root }] of mail) {
+      root.visible = !patrol
       root.position.y = 1.978 + (still ? 0 : Math.sin(elapsed * 2.76 + root.position.x) * 0.065)
       root.rotation.order = 'YXZ'
       root.rotation.y = angle
@@ -1007,6 +1112,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       const ok = !drag?.invalid
       marker.material.color.set(ok ? '#28a37b' : '#ec5a4c')
     }
+    if (patrol) {
+      if (!state.reading) patrol.step(dt)
+      const target = patrol.target(desks)
+      if (nearby !== target) hooks.nearby?.(nearby = target)
+      renderer.render(scene, patrol.camera)
+      return
+    }
     previewFloors()
     const carried = picker.owner && actors.get(picker.owner)
     if (!carried || !picker.pointer) {
@@ -1037,6 +1149,13 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
   raf = requestAnimationFrame(tick)
   return {
     enhanced: !!studio,
+    travel(key: string, down: boolean) {
+      if (!state.reading) patrol?.press(key, down)
+    },
+    inspectNearby() {
+      if (patrol && nearby) hooks.inspectDesk?.(nearby)
+      else hooks.message('靠近工位，面向员工电脑')
+    },
     scrollFloor,
     paintMeetings(c: Company, rooms: readonly ProjectRoom[], plan: MeetingPlan, view: FloorView) {
       if (c.id !== source.id) return
@@ -1072,6 +1191,8 @@ export function office(canvas: HTMLCanvasElement, overlay: HTMLElement, hooks: E
       panels = undefined
       picker.cancel()
       document.removeEventListener('visibilitychange',visibility)
+      window.removeEventListener('blur', stopWalking)
+      displays.dispose()
       motion.suspend()
       roomSound.disable()
       cancelAnimationFrame(raf)

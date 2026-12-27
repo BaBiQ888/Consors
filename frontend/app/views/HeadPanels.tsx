@@ -160,7 +160,8 @@ export function HeadPanels({ state }: { state: ShellState }) {
   const employee = useRef<HTMLDivElement>(null)
   const { canvas, world, tags, managerPanel, employeePanel, employeeMinimized, setEmployeeMinimized } = state
   const owner = employeePanel ? state.e?.id : undefined
-  const hidden = !!(state.modal || state.workspace || state.showVersions || state.isBuild)
+  const hidden = !!(state.modal || state.workspace || state.showVersions || state.isBuild ||
+    state.patrol.walking || state.patrol.viewing)
   useLayoutEffect(() => {
     const surface = canvas.current
     if (!surface || !world.current || hidden) return

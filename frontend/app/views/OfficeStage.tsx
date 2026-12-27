@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useContext } from 'react'
 import { DailyView } from '../hooks/useCompanySurface'
+import { PatrolControls, DeskReader, DeskTools } from './PatrolControls'
 import { HeadActions } from './HeadActions'
 import { facilities, staffLevel } from '../../../shared/domain/office/expansion'
 import { projectRooms, roomCapacity } from '../../../shared/domain/office/projectRooms'
@@ -24,6 +25,11 @@ import { deskSignal } from '../../modules/office/application/studio'
 import { type ShellState } from '../hooks/useShell'
 
 export function OfficeStage({
+  patrol,
+  viewProjectFiles,
+  operate,
+  setTask,
+  taskPage,
   areaId,
   board,
   c,
@@ -65,6 +71,11 @@ export function OfficeStage({
   zoom,
 }: Pick<
   ShellState,
+  | 'patrol'
+  | 'viewProjectFiles'
+  | 'operate'
+  | 'setTask'
+  | 'taskPage'
   | 'areaId'
   | 'board'
   | 'c'
@@ -108,11 +119,11 @@ export function OfficeStage({
   const daily = useContext(DailyView)
   const level = floors.level
   const floor = c.m21?.floors[level - 2]
-  const stacked = !isBuild && !inPlan
+  const stacked = !isBuild && !inPlan && !patrol.walking
   const expandedEmployee = employeePanel && !employeeMinimized ? employee : undefined
   const currentFloor = meetingLevel ? 'meeting' : level
   const top = 1 + (c.m21?.floors.length ?? 0)
-  const people = stacked ? c.staff.filter(s => staffLevel(c, s.id) === level) : c.staff
+  const people = isBuild ? c.staff : c.staff.filter(s => staffLevel(c, s.id) === level)
   function pin(e: Staff) {
     const s = status(e.id)
     return (
@@ -162,7 +173,7 @@ export function OfficeStage({
           ))}
         </div>
       )}
-      {!isBuild && !meetingLevel && (
+      {!isBuild && !meetingLevel && !patrol.walking && (
         <FloorGuide
           key={c.id + level}
           enterRooms={() => switchLevel(true)}
@@ -197,7 +208,7 @@ export function OfficeStage({
       >
         <canvas
           ref={canvas}
-          aria-label={stacked && !floors.locked
+          aria-label={patrol.walking ? '第一人称巡视，WASD 移动，拖动转向，E 查看电脑，V 返回俯视' : stacked && !floors.locked
             ? '滚轮或上下滑动切换楼层，按住 Ctrl 滚轮缩放，点击员工聊天'
             : '拖动空地平移，滚轮缩放，悬停查看员工操作，点击聊天，拖给同事准备协作'}
         />
@@ -209,7 +220,8 @@ export function OfficeStage({
           </>
         )}
         <div ref={board} className="plan-host" />
-        <div className="pins" ref={pins}>
+        {patrol.walking && <PatrolControls {...{ patrol, world, people, level }} />}
+        <div className="pins" ref={pins} hidden={patrol.walking}>
           {tags &&
             !floor && !isBuild &&
             c.layout?.areas.map((a) => (
@@ -317,7 +329,17 @@ export function OfficeStage({
           </span>
         )}
       </section>
-      {!meetingLevel && !isBuild && !modal && !workspace && !showVersions && (
+      {patrol.viewing && <DeskReader {...{ patrol, people }} openFile={file => {
+        patrol.closeDesk()
+        if (file.source === 'order') operate(72, { name: '工作单编号', text: '', workRoot: file.id })
+        else if (file.source === 'project') viewProjectFiles(file.id)
+        else if (file.body) { setTask(file.id); open('reader') }
+        else {
+          if (patrol.walking) patrol.togglePatrol()
+          taskPage(file.id)
+        }
+      }} />}
+      {!patrol.walking && !patrol.viewing && !meetingLevel && !isBuild && !modal && !workspace && !showVersions && (
         <HeadActions
           key={JSON.stringify([
             c.id,
@@ -347,7 +369,8 @@ export function OfficeStage({
           world={world}
         />
       )}
-      <div className="camera glass" hidden={inPlan || meetingLevel}>
+      <div className="camera glass" hidden={inPlan || meetingLevel || patrol.walking}>
+        {!isBuild && !meetingLevel && <DeskTools {...{ patrol, people, inStudio }} />}
         <button
           className="icon"
           title="放大"
