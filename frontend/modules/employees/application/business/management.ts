@@ -16,6 +16,8 @@ import { findProject, meetingByTitle } from '../companyOrders'
 import { bindProject, deleteRoom, designRoom, joinRoom, leaveRoom, postRoom, projectRooms, roomColors, roomLayouts } from '../../../../../shared/domain/office/projectRooms'
 import { assignFloor } from '../../../../../shared/domain/office/expansion'
 import { key } from './orgSupport'
+import { occupiedBy } from '../../../../../shared/domain/office/people'
+import { reserved } from '../../../../../shared/domain/collaboration/project'
 import { action, change, type BusinessModule } from './contracts'
 import { material } from './resourceSupport'
 import { flag, positive, saveText } from './projectSupport'
@@ -94,7 +96,7 @@ const teams: BusinessModule = { id: 13, name: '团队协作', scope: '本机部�
     ({ observation: projectRooms(c).map(r => ({ name: r.name, layout: roomLayouts[r.layout], color: roomColors[r.color],
       members: r.members.map(id => c.staff.find(s => s.id === id)?.name ?? id),
       project: c.goalProjects?.find(p => p.id === r.project)?.title ?? '', posts: r.posts.length })) })),
-  room: action('管理项目会议室，name 为会议室名称。operation 为 create 新建（可选 layout 为 table、circle、pairs，color 为 oak、mint、sea、rose）、rename 改名为 to、join 拉入 names 中逗号分隔的员工、leave 移出 names、bind 绑定目标项目 project（填 none 解除，负责人须在组内）、message 以本人身份发言 text、remove 删除会议室。每间最多 6 人。',
+  room: action('管理项目会议室，name 为会议室名称。operation 为 create 新建（可选 layout 为 table、circle、pairs，color 为 oak、mint、sea、rose）、rename 改名为 to、join 拉入 names 中逗号分隔的员工、leave 移出 names、bind 绑定目标项目 project（填 none 解除，负责人须在组内）、message 以本人身份发言 text（本人看过原文后发出）、remove 删除会议室。每间最多 6 人。',
     'name operation to? names? project? text? layout? color?', ({ c, draft }, a) => {
       const find = () => {
         const room = projectRooms(c).find(r => r.name === a.name)
@@ -136,7 +138,9 @@ const teams: BusinessModule = { id: 13, name: '团队协作', scope: '本机部�
           const room = find()
           if (!a.text) throw Error('请提供发言内容。')
           postRoom(c, room.id, room.revision, '', a.text)
-          return change(draft, '会议室发言 · ' + a.name, [a.text], undefined, 'local')
+          // No effect: the post speaks as the owner, but its words come from the
+          // assistant's arguments, so the owner reads them before it is posted.
+          return change(draft, '以你的身份在会议室发言 · ' + a.name, [a.text])
         }
         case 'remove': {
           const room = find()
@@ -184,6 +188,9 @@ const hiring: BusinessModule = { id: 17, name: '人才管理', scope: '候选人
     'name to? floor?', ({ c, draft }, a) => {
       const s = byName(c, a.name)
       if (!a.to && !a.floor) throw Error('请指定要修改的姓名或常驻楼层。')
+      // Same guard as the profile form.
+      if (reserved(c, s.id) || c.tasks.some(t => (t.work?.plan || t.work?.delegation) && occupiedBy(t, s.id)))
+        throw Error('请先结束该员工的协作项目。')
       const notes: string[] = []
       if (a.to) {
         const to = a.to.trim()

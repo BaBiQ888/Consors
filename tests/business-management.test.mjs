@@ -99,6 +99,9 @@ test('M118 助手管理项目会议室：新建、拉人、绑定项目、发言
   assert.equal(room().project, project)
   await run(13, 'room', { name: '策划室', operation: 'message', text: '周五前给出方案。' })
   assert.deepEqual(room().posts.map((p) => [p.name, p.text]), [['我', '周五前给出方案。']])
+  // Words written by the assistant but posted as the owner are shown first.
+  assert.equal(draft.changes.at(-1).effect, undefined)
+  draft.changes.pop()
   await run(13, 'room', { name: '策划室', operation: 'leave', names: b.name })
   await run(13, 'room', { name: '策划室', operation: 'rename', to: '开放日组' })
   assert.deepEqual([room().name, room().members], ['开放日组', [a.id]])

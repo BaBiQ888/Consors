@@ -46,5 +46,5 @@ node --test --test-concurrency=1 --test-name-pattern='用例名' tests/文件名
 ### A222 结果卡与安全卡 · 部分验证
 
 - [x] 核对本机行为。各入口[原单验收](../../tests/entry-private.test.mjs)与[团队验收](../../tests/entry-team.test.mjs)验证一键验收、停止需再确认，[助手](../../tests/company-assistant.test.mjs)凭据单独成卡
-- [ ] 继续复验。私聊撰写、主管托管、目标派工、首发文章立项、项目返工和会议室立项的来源表单尚未改成指令条
+- [ ] 继续复验。只去掉了工作单验收的勾选框，项目审阅与交付审阅两套验收尚未合并；私聊撰写、主管托管、目标派工、首发文章立项、项目返工和会议室立项的来源表单尚未改成指令条
 - [查看原始验收记录](../../docs/acceptance/M118-M118.md)

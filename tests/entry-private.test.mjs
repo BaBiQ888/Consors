@@ -458,7 +458,7 @@ test('办公室 · 交稿同步待办、定位原单，合并进度保留验收�
   await ui.click('关闭工作台')
   await ui.click('进度', '.staff-views button')
   const status = () => ui.d.querySelector('.employee-panel .hr-status')?.textContent ?? ''
-  await until(ui, () => status().includes('待验收') && field('确认验收本单'))
+  await until(ui, () => status().includes('待验收') && [...(ui.d.querySelector('.employee-panel')?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿'))
   await ui.click('验收交稿', '.employee-panel button')
   await until(ui, () => status().includes('已验收'))
   assert.equal(ui.all('.employee-progress [data-entry-order]').length, 1)
@@ -507,7 +507,7 @@ test('M81 私聊原入口补齐资料再退回返工，两次重新授权后验�
     await until(ui, sent)
     assert.deepEqual(sent().origin, ui.orders()[0].origin)
     const next = () => ui.d.querySelector('[data-entry-order="' + sent().id + '"]')
-    await until(ui, () => next()?.querySelector('[aria-label="确认验收本单"]'))
+    await until(ui, () => [...(next()?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿'))
     return next
   }
   const second = await follow(first, false)

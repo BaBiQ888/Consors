@@ -108,8 +108,9 @@ async function submit(ui, kind, goal, target, beforeReview) {
     await wait()
   }
   await until(ui, () => ui.seen.length >= 2)
-  if (!field('确认验收本单')) await ui.click('刷新进度', '[data-entry-kind] button')
-  await until(ui, () => field('确认验收本单'))
+  const acceptable = () => [...(root?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿')
+  if (!acceptable()) await ui.click('刷新进度', '[data-entry-kind] button')
+  await until(ui, acceptable)
   assert.equal(ui.issued.length, 1)
   const [command] = ui.issued
   assert.equal(command.owner, target)

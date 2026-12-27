@@ -335,7 +335,6 @@ function EntryBody(props: Props & { scope: string }) {
                   <button
                     type="button"
                     className="ws-btn"
-                    aria-label="确认验收本单"
                     disabled={disabled}
                     onClick={() => void act(item, 'accept')}
                   >

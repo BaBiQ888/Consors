@@ -217,10 +217,12 @@ const industry: BusinessModule = {
         return '已进入 ' + name
       })
     }),
-    rename: action('修改当前公司名称，1 至 24 字。', 'name', ({ c, draft }, a) => {
+    rename: action('修改当前公司名称，1 至 24 字，不能与本机其他公司重名。', 'name', ({ c, draft, ports }, a) => {
       const name = a.name.trim()
       if (!name || name.length > 24 || /[\r\n\t]/.test(name)) throw Error('公司名称为 1 至 24 字。')
       if (name === c.name) throw Error('公司已经叫这个名字。')
+      // Same rule as the rename form: switching companies goes by name.
+      if (ports.workspace?.current().companies.some(y => y.name === name && y.id !== c.id)) throw Error('已有同名公司。')
       c.name = name
       log(c, '公司更名为「' + name + '」')
       return change(draft, '公司改名 · ' + name, [], undefined, 'local')

@@ -133,7 +133,7 @@ async function hosted(t, panel, decide) {
 
 async function archive(ui, id, used = 2, expected = result) {
   const record = () => ui.d.querySelector('[data-entry-order="' + id + '"]')
-  await ui.until(() => record()?.querySelector('[aria-label="确认验收本单"]'))
+  await ui.until(() => [...(record()?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿'))
   assert.equal(record().querySelector('.entry-result').textContent, expected)
   // Pressing the button is the acceptance; there is no separate checkbox (M118).
   assert.equal(ui.btn('验收交稿').disabled, false)
@@ -285,7 +285,7 @@ test('M82 团队从原入口邀请，先回应再取资料，交稿采用后不�
   await wait()
   await ui.attach(true)
   await ui.send()
-  await ui.until(() => ui.field('确认验收本单'))
+  await ui.until(() => [...(ui.d?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿'))
   const progress = ui.field('当前邀请进度')
   assert.match(progress.textContent, /已完成 1/)
   assert.ok(!progress.closest('article').textContent.includes(privateReply))

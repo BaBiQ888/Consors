@@ -100,7 +100,7 @@ test('M88 单员工可直接按目标派工，验收后另存，不创建固定�
   await ui.open('mission')
   assert.equal(ui.seen.length, 0)
   await ui.send()
-  await ui.until(() => ui.field('确认验收本单'))
+  await ui.until(() => [...(ui.d?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿'))
   assert.equal(ui.orders.length, 1)
   const [order] = ui.orders
   assert.equal(order.origin.kind, 'mission')

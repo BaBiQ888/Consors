@@ -466,3 +466,18 @@ test('M81 本单手动选择长期记忆和个人经验，刷新及换人撤销�
   await u.ready()
   assert.equal(panel().checked, false)
 })
+
+test('M118 额度足够、服务商已同意、模型按免费处理时一键派工，不出确认卡', async (t) => {
+  const c = company()
+  c.duty.ledger.limits[''] = { calls: 100 }
+  c.autonomy = { providers: ['https://model.invalid'], free: ['writer'] }
+  const u = await screen(t, { props: { c } })
+  await u.ready()
+  assert.equal(u.requests.filter((r) => r.op === 'submit').length, 0)
+  await u.click(u.main())
+  assert.equal(u.card(), null)
+  const cmd = u.requests.find((r) => r.op === 'submit')
+  assert.ok(cmd)
+  assert.equal(cmd.approved, true)
+  assert.deepEqual(u.submitted, [cmd.id])
+})

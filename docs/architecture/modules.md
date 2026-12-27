@@ -108,7 +108,7 @@
 | [frontend/modules/employees/application/business/fileWorkspace.ts](../../frontend/modules/employees/application/business/fileWorkspace.ts) | 10 / 1 | — |
 | [frontend/modules/employees/application/business/files.ts](../../frontend/modules/employees/application/business/files.ts) | 3 / 1 | [M110](../../specs/110-m110/plan.md) |
 | [frontend/modules/employees/application/business/index.ts](../../frontend/modules/employees/application/business/index.ts) | 13 / 0 | [M101](../../specs/101-m101/plan.md)、[M110](../../specs/110-m110/plan.md) |
-| [frontend/modules/employees/application/business/management.ts](../../frontend/modules/employees/application/business/management.ts) | 21 / 1 | [M110](../../specs/110-m110/plan.md) |
+| [frontend/modules/employees/application/business/management.ts](../../frontend/modules/employees/application/business/management.ts) | 22 / 1 | [M110](../../specs/110-m110/plan.md) |
 | [frontend/modules/employees/application/business/orgCloud.ts](../../frontend/modules/employees/application/business/orgCloud.ts) | 8 / 3 | [M22](../../specs/022-m22/plan.md) |
 | [frontend/modules/employees/application/business/orgCollaboration.ts](../../frontend/modules/employees/application/business/orgCollaboration.ts) | 7 / 1 | [M41](../../specs/041-m41/plan.md) |
 | [frontend/modules/employees/application/business/orgDevices.ts](../../frontend/modules/employees/application/business/orgDevices.ts) | 4 / 1 | — |
@@ -794,7 +794,7 @@
 | [shared/domain/collaboration/access.ts](../../shared/domain/collaboration/access.ts) | 3 / 1 | [M13](../../specs/013-m13/plan.md) |
 | [shared/domain/collaboration/meetings.ts](../../shared/domain/collaboration/meetings.ts) | 9 / 8 | [M16](../../specs/016-m16/plan.md)、[M107](../../specs/107-m107/plan.md) |
 | [shared/domain/collaboration/partnerships.ts](../../shared/domain/collaboration/partnerships.ts) | 7 / 5 | [M23](../../specs/023-m23/plan.md) |
-| [shared/domain/collaboration/project.ts](../../shared/domain/collaboration/project.ts) | 6 / 50 | [M3](../../specs/003-m03/plan.md)、[M107](../../specs/107-m107/plan.md) |
+| [shared/domain/collaboration/project.ts](../../shared/domain/collaboration/project.ts) | 6 / 51 | [M3](../../specs/003-m03/plan.md)、[M107](../../specs/107-m107/plan.md) |
 | [shared/domain/collaboration/teamwork.ts](../../shared/domain/collaboration/teamwork.ts) | 11 / 10 | [M13](../../specs/013-m13/plan.md)、[M26](../../specs/026-m26/plan.md) |
 | [shared/domain/employees/agent.ts](../../shared/domain/employees/agent.ts) | 3 / 67 | [M8](../../specs/008-m08/plan.md)、[M15](../../specs/015-m15/plan.md)、[M16](../../specs/016-m16/plan.md) |
 | [shared/domain/employees/decide.ts](../../shared/domain/employees/decide.ts) | 6 / 2 | [M8](../../specs/008-m08/plan.md) |

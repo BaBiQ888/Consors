@@ -304,7 +304,7 @@ test('M107 本机协议下按成员排队回复，项目仅预选组员，派工
     main('确认派工').click()
     await wait()
   }
-  await until(() => field('确认验收本单'))
+  await until(() => [...(ui.d.querySelector('.room-work')?.querySelectorAll('button') ?? [])].some((b) => b.textContent === '验收交稿'))
   assert.equal(orders.length, 1)
   assert.equal(orders[0].origin.id, id)
   assert.equal(orders[0].owner, a.id)
