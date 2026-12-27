@@ -76,3 +76,5 @@
 | connection-prices、entry-private、goal-receipts、business-execution、model-provider、online-guards、architecture | 原改价命令、导航、助手回执、业务目录与分层 | 4、8、5、7、3、13、3 项通过 |
 
 gateway-layers 有 1 项接口字节上限断言失败，在未改动的基线副本上同样失败，与本次无关。未全量回归，未调用付费模型。回退还原本次提交并重新构建；旧页面不发送 keep，服务端保持兼容。
+
+2026-12-27 补充：页面连到尚未重启的旧服务时，修改连接读不出也沿用不了原地址和密钥。表单现在直接说明原因和办法（重启本机服务或更新桌面版）；旧服务支持单独改价时，只改单价不再要求重填地址和密钥，改走原有改价命令；改模型、地址或密钥仍须重填。model-connections 10 项、m33 9 项通过。

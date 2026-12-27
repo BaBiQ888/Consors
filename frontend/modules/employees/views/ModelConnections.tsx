@@ -33,6 +33,10 @@ export default function ModelConnections({ first = false, onRegistry }: {
   const model = draft.model.trim()
   const baseURL = draft.baseURL.trim()
   const keeps = !!editing && !!list?.keepUpdates
+  // An older service cannot keep the stored address and key, but it can change
+  // prices on their own. Leaving everything else untouched sends only prices.
+  const legacyPrices = !!editing && !keeps && !!list?.priceUpdates && !baseURL && !enteredKey &&
+    draft.model.trim() === editing.model && protocol === editing.protocol
   const prices = !draft.input.trim() && !draft.output.trim() ? null :
     [Number(draft.input || 'invalid'), Number(draft.output || 'invalid')]
   let preview = '', invalid = ''
@@ -46,11 +50,11 @@ export default function ModelConnections({ first = false, onRegistry }: {
 
   function blocker() {
     if (!model) return '请填写模型 ID。'
-    if (!(keeps && !baseURL)) {
+    if (!(keeps && !baseURL) && !legacyPrices) {
       if (!baseURL) return editing ? '请重新填写完整的 Base URL。' : '请填写 Base URL。'
       if (!preview) return invalid
     }
-    if (editing?.hasKey && !enteredKey) {
+    if (editing?.hasKey && !enteredKey && !legacyPrices) {
       if (!keeps) return '请重新输入 API Key，原密钥不会回填。'
       if (baseURL && origin(baseURL) !== editing.origin) return '换了服务地址，请重新填写 API Key。'
     }
@@ -126,6 +130,8 @@ export default function ModelConnections({ first = false, onRegistry }: {
   }
   function save() {
     if (!list || blocked) return
+    if (legacyPrices && editing)
+      return void run({ op: 'prices', version: list.version, approved: true, alias: editing.alias, prices }, '模型单价已保存')
     const secret = key.current?.value.trim() || ''
     forgetKey()
     void run({ op: 'save', version: list.version, approved: true, replace: !!editing, ...(keeps ? { keep: true } : {}),
@@ -169,6 +175,10 @@ export default function ModelConnections({ first = false, onRegistry }: {
     {list?.fixedDefault && <p className="ws-muted">默认模型由服务器环境配置指定。</p>}
     {form && list && <div className="ws-stack m33-form">
       <strong>{editing ? '修改「' + editing.alias + '」' : '添加模型'}</strong>
+      {editing && !keeps && <p className="ws-muted m33-legacy" role="note">
+        本机服务还是旧版本，读不出也沿用不了原地址和密钥。{list.priceUpdates ? '只改单价可以直接保存；' : ''}改模型、地址或密钥需要重填两项。
+        重启本机服务（桌面版请更新到最新构建）后，修改时留空即可沿用。
+      </p>}
       <div className="m33-fields">
         <label className="ws-field">接口协议
           <select disabled={busy} value={protocol} onChange={e => {
@@ -184,16 +194,19 @@ export default function ModelConnections({ first = false, onRegistry }: {
         <label className="ws-field m33-span">Base URL
           <input value={draft.baseURL} maxLength={2048} disabled={busy} spellCheck={false} autoComplete="off"
             onChange={e => change({ baseURL: e.target.value })}
-            placeholder={keeps ? '留空沿用 ' + editing!.origin : '例如 ' + protocols[protocol].base} />
+            placeholder={keeps ? '留空沿用 ' + editing!.origin
+              : editing && list.priceUpdates ? '只改单价时留空，否则填写完整地址' : '例如 ' + protocols[protocol].base} />
         </label>
         <label className="ws-field m33-span">API Key
           <input ref={key} type="password" disabled={busy} autoComplete="new-password" maxLength={4096}
             onChange={e => setEnteredKey(!!e.target.value.trim())}
-            placeholder={keeps && editing?.hasKey ? '留空沿用原密钥' : editing?.hasKey ? '请重新输入密钥' : '无鉴权的本地服务可留空'} />
+            placeholder={keeps && editing?.hasKey ? '留空沿用原密钥'
+              : editing?.hasKey ? (list.priceUpdates ? '只改单价时留空，否则重新输入' : '请重新输入密钥') : '无鉴权的本地服务可留空'} />
         </label>
       </div>
       <small className="ws-muted m33-url">{preview ? <>实际请求地址 <code>{preview}</code></>
-        : keeps && !baseURL ? '沿用原地址 ' + editing!.origin : ''}</small>
+        : keeps && !baseURL ? '沿用原地址 ' + editing!.origin
+        : legacyPrices ? '只改单价，保留原地址 ' + editing!.origin + ' 和密钥' : ''}</small>
       <details>
         <summary>更多设置 · 名称与单价</summary>
         <div className="m33-fields">

@@ -175,7 +175,7 @@ async function savedEditor(t, legacy = false) {
     commands.push(data)
     const receipt = data.op === 'list' ? list() : run(data)
     if (legacy) {
-      delete receipt.priceUpdates
+      if (legacy !== 'prices') delete receipt.priceUpdates
       delete receipt.keepUpdates
     }
     return Response.json(receipt)
@@ -203,6 +203,30 @@ test('M33 · 旧服务编辑须重填完整地址和密钥，缺项时不能保�
   assert.equal(one('.m33-blocker'), null)
   assert.equal(one('button.ws-primary').disabled, false)
   assert.deepEqual(commands, [{ op: 'list' }])
+})
+
+test('M33 · 旧服务不支持沿用时说明原因，只改单价仍可直接保存，不要求重填地址和密钥', async t => {
+  const { click, fill, view, one, commands, store } = await savedEditor(t, 'prices')
+  await click('修改')
+  assert.match(view(), /本机服务还是旧版本/)
+  fill('输入单价', '2')
+  fill('输出单价', '3')
+  await pause(8)
+  assert.equal(one('.m33-blocker'), null)
+  assert.match(view(), /只改单价，保留原地址 https:\/\/proxy.invalid 和密钥/)
+  await click('保存模型连接')
+  assert.match(view(), /模型单价已保存/)
+  assert.deepEqual(commands[1], { op: 'prices', version: commands[1].version, approved: true, alias: entry.alias, prices: [2, 3] })
+  assert.deepEqual(store.read(), [{ ...entry, prices: [2, 3] }])
+})
+
+test('M33 · 旧服务改模型仍须重填地址和密钥', async t => {
+  const { click, fill, one } = await savedEditor(t, 'prices')
+  await click('修改')
+  fill('模型 ID', 'demo-2')
+  await pause(8)
+  assert.match(one('.m33-blocker').textContent, /Base URL/)
+  assert.equal(one('button.ws-primary').disabled, true)
 })
 
 test('M33 · 修改时地址和密钥留空即沿用，只改单价也走同一表单，不回显密钥或完整地址', async t => {
