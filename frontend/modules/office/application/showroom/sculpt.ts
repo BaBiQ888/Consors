@@ -4,7 +4,7 @@ import { part, type Feature, type Sculpt } from '../../../../../shared/domain/of
 import { projectContour } from './contour'
 import { shapeOf } from '../faceShape'
 
-// Match the template ellipsoid and the two lower-face warps in wardrobe.ts.
+// Match the skull ellipsoid and the two lower-face warps in figurine.ts.
 // Preserve each point's original relief as it slides along the skin.
 export function surface(face: Appearance['face'], x: number, y: number) {
   if (face !== 'round' && y < -0.04) {
@@ -59,7 +59,7 @@ function deformation(f: Feature, side: number, face: Appearance['face'], sculpt:
 }
 export type FaceRange = { feature: Feature | 'skin'; start: number; end: number }
 
-// Keep the immutable Blender coordinates only for deformable regions.
+// Keep the immutable generated coordinates only for deformable regions.
 // Re-evaluate from the originals on every change to avoid accumulating drift.
 export function bindSculpt(
   geometry: T.BufferGeometry,

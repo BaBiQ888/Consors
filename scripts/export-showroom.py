@@ -36,20 +36,10 @@ def classify(ob):
     area = ob.users_collection[0].name[:2]
     if top in roots:
         i = roots.index(top)
-        if any(node.name.startswith("Head") for node in chain):
-            return f"head{i}", next(node for node in chain if node.name.startswith("Head"))
-        if any(node.name.startswith("Pose") for node in chain):
-            # Cuffs and arms are replaced with articulated limbs in Three.js.
-            if (
-                ob.parent.name.startswith("Pose")
-                and ob.location.y > -0.39
-                and abs(ob.location.x) < 0.19
-                and not ob.name.startswith("Sweater sleeve")
-            ):
-                if ob.type == "CURVE" and ob.data.bevel_depth > 0.09:
-                    return None, None
-                return f"body{i}", chain[-2]
-        elif i and ob.parent == top:
+        # Heads and bodies are built in code (figurine.ts); keep only the chairs.
+        if any(node.name.startswith(("Head", "Pose")) for node in chain):
+            return None, None
+        if i and ob.parent == top:
             # Keep the swivel chair but remove the posed legs.
             p = ob.location
             if abs(p.x) < 0.214 and p.y < -0.18 and p.z > 0.221 or p.y < -0.43:
@@ -211,8 +201,6 @@ for ob in sorted(scene.objects, key=lambda o: o.name):
     ]
     dim = max(ob.dimensions)
     detail = 0 if dim < 0.28 or min(ob.dimensions) < 0.026 else 1 if dim < 0.85 else 2
-    if group.startswith("head"):
-        detail = 3 if dim > 0.61 else 2 if dim > 0.16 else 1
     if group == "sky":
         detail = 0
     objects.append((ob, group, relative, color))
@@ -301,11 +289,14 @@ def bake(tree, item):
     item.append("".join("0123456789abcdef"[q] for q in values))
 
 
+# The shell, desks and chairs are generated in atelier.ts; drop the authored ones.
+GENERATED = {"floor", "base", "wall", "windows", "worktop", "drawer"} | {f"chair{i}" for i in range(6)}
+for name in GENERATED:
+    groups.pop(name, None)
+
 # Bake shadows within each rigid assembly, never onto the editable floor.
 for name, batch in groups.items():
-    if name in {"floor", "base", "glass", "sky", "windows", "wall"} or name.startswith(
-        ("head", "body", "chair")
-    ):
+    if name in {"floor", "base", "glass", "sky", "windows", "wall"} or name.startswith("chair"):
         continue
     world_points, triangles = [], []
     for model, _, m in batch:

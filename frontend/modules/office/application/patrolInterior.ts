@@ -7,7 +7,8 @@ import type { patrolSpace } from './patrol'
 export function patrolInterior({ b }: ReturnType<typeof patrolSpace>, upper: boolean) {
   const group = new T.Group()
   const height = 4.92
-  const wall = '#f0e6d5', trim = '#aa7150', green = '#587871'
+  // Limewash above a fluted ash wainscot, matching the north wall (atelier.ts).
+  const wall = '#efe7db', trim = '#dcc29c', backing = '#b9976d'
   function panel(x: number, z: number, length: number, alongZ = false) {
     if (length < 0.01) return
     const piece = (u: number, y: number, w: number, h: number, d: number, color: string) => {
@@ -15,17 +16,20 @@ export function patrolInterior({ b }: ReturnType<typeof patrolSpace>, upper: boo
         alongZ ? d : w, h, alongZ ? w : d)
     }
     piece(0, height / 2, length, height, 0.08, wall)
-    piece(0, 0.59, length, 1.18, 0.102, green)
-    piece(0, 1.2, length, 0.08, 0.15, trim)
-    piece(0, 0.09, length, 0.18, 0.14, trim)
+    piece(0, 0.71, length, 1.22, 0.1, backing)
+    const slats = Math.max(1, Math.round(length / 0.132))
+    for (let i = 0; i < slats; i++)
+      piece((i + 0.5) * length / slats - length / 2, 0.71, 0.075, 1.2, 0.135, trim)
+    piece(0, 1.335, length, 0.07, 0.16, trim)
+    piece(0, 0.05, length, 0.1, 0.15, backing)
     const count = Math.max(1, Math.round(length / 4))
     for (let i = 0; i < count; i++) {
       const center = (i + 0.5) * length / count - length / 2
-      piece(center, 2.71, length / count * 0.61, 1.75, 0.12, trim)
-      piece(center, 2.71, length / count * 0.58, 1.63, 0.135, '#fff5e4')
+      piece(center, 2.71, length / count * 0.61, 1.75, 0.12, backing)
+      piece(center, 2.71, length / count * 0.58, 1.63, 0.135, '#f7f1e7')
       for (let j = -1; j <= 1; j++) {
         piece(center + j * 0.148 * length / count, 2.71, length / count * 0.14,
-          1.2 - Math.abs(j) * 0.26, 0.15, ['#81aba1', '#e7b76f', '#d98561'][j + 1])
+          1.2 - Math.abs(j) * 0.26, 0.15, ['#7e9b84', '#d9a441', '#c8643b'][j + 1])
       }
     }
   }
@@ -45,7 +49,7 @@ export function patrolInterior({ b }: ReturnType<typeof patrolSpace>, upper: boo
   const span = width + (upper ? 0 : 6)
   box(group, '#efe9dc', b.left + span / 2, height, b.top + depth / 2, span, 0.1, depth)
   for (let x = b.left + 1.6; x < b.left + span - 1; x += 3.45) {
-    box(group, '#ccae8d', x, height - 0.1, b.top + depth / 2, 0.09, 0.11, depth)
+    box(group, '#d6bc93', x, height - 0.1, b.top + depth / 2, 0.12, 0.14, depth)
     for (let z = b.top + 1.9; z < b.bottom; z += 3.6)
       box(group, '#fffbea', x, height - 0.18, z, 0.54, 0.06, 1.97)
   }

@@ -26,9 +26,9 @@
 
 工位按 CEO 办公室的局部坐标选择办公桌后方最近的转椅。无椅时在室内找空地，避开地面家具和汇报点。没有足够空间时保留对话入口。人物与桌面分别命中聊天和派工。射线击中桌面以下被遮挡的身体时，优先检查实际桌面。布置时移除人物拾取，保留房间供编辑。人物独立于日常活动队列，随场景释放。[家具与朝向测试](../../tests/office-interior.test.mjs)
 
-- [Blender 源场景](../../docs/assets/little-sun.blend)为项目原创，无外部贴图或第三方模型。仅改模型时需要 Blender 4.5 LTS。在仓库根目录执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/export-showroom.py`，再执行 `npm run build:frontend`。
+- [Blender 源场景](../../docs/assets/little-sun.blend)为项目原创，无外部贴图或第三方模型，现在只提供道具、植物和宠物；外壳、办公桌、抽屉柜、转椅和人物都由代码生成。仅改这些道具时需要 Blender 4.5 LTS。在仓库根目录执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/export-showroom.py`，再执行 `npm run build:frontend`。
 - [导出脚本](../../scripts/export-showroom.py)按父对象和支点拆分家具，在组件内部采样遮蔽，避免搬走桌子后地板残留旧阴影。压缩后的[内嵌数据](../../frontend/modules/office/application/showroom/asset.ts)由[解码器](../../frontend/modules/office/application/showroom/geometry.ts)离线读取。几何、材质由场景共享和释放，沿用 Three.js 与 fflate。
-- [室内组件](../../frontend/modules/office/application/showroom/world.ts)依布局拼装地板、公共设施、家具与宠物。[设施支点](../../frontend/modules/office/application/amenities.ts)把原始模型转到当前中心和朝向，WebGL 与软件场景共用。茶水间灯光、桌面灯光和地面阴影跟随布置。复用[建造层](../../frontend/modules/office/application/layoutArt.ts)的房间、隔断与门洞。扩建时按新边界拼接木地板、外墙与窗景。
+- [室内组件](../../frontend/modules/office/application/showroom/world.ts)依布局拼装地板、公共设施、家具与宠物。[设施支点](../../frontend/modules/office/application/amenities.ts)把原始模型转到当前中心和朝向，WebGL 与软件场景共用。茶水间灯光、桌面灯光和地面阴影跟随布置。复用[建造层](../../frontend/modules/office/application/layoutArt.ts)的房间、隔断与门洞。扩建时按新边界拼接水磨石地面、外墙与窗景。
 - [路线](../../frontend/modules/office/application/showroom/routes.ts)沿用公司布局的寻路网格，以会议室门口衔接内部座位。[动作协调](../../frontend/modules/office/application/showroom/motion.ts)按员工编号绑定真实座位，依据任务占用、预留与会议成员决定返岗、参会和打字。换布局时作废旧路线。[姿态](../../frontend/modules/office/application/showroom/actor.ts)按路程驱动步态，平滑过渡到坐姿后交替按键。
 - 手动演示仅改变画面，不创建业务事件。系统减少动态效果时关闭随机外出和日常打字。详见[动作与布局测试](../../tests/showroom.test.mjs)和[实机记录](../../docs/acceptance/showroom.md)。
 
@@ -38,11 +38,11 @@
 
 ## 外观和动作 · A22、A23
 
-[部件装配](../../frontend/modules/office/application/showroom/wardrobe.ts)在合并之前从现有 Blender 导出数据提取发束、脸、配饰、领口与衣身。模板沿用原法线和烘焙遮蔽。定制时复制并上色，合并头和上身，裙摆随髋部转动。更换源资产后应复核实例顺序与颜色，按[外观实测](../../docs/acceptance/office-appearance.md)查看每组预设。未定制员工仍走原合并模型路径。
+[人物生成](../../frontend/modules/office/application/showroom/figurine.ts)完全用代码造型，不再从 Blender 导出数据提取部件。头骨沿用面部编辑的椭球和五官锚点，头发、五官、配饰、领口与衣身按外观选项生成并上色，合并成头和上身两个网格，裙摆随髋部转动。未定制员工使用同一生成器的六套默认外观，因此也有表情、口型和捏脸所需的面部区间。按[外观实测](../../docs/acceptance/office-appearance.md)查看每组预设。
 
 [试装场景](../../frontend/modules/office/application/showroom/preview.ts)只组装人物和预览所需的家具。与现场共用 EmployeeFigure，调整身高时固定臀部坐标、脚底与键盘目标。外观变化按员工替换模型，保留行走进度、路线、会议座位与工位。预览覆盖期间暂停背景绘制，关闭时释放动画帧、监听器和预览上下文。换装释放私有几何和材质，共享模板随场景释放。无 WebGL 2 时显示头像并在办公室使用简化人物。
 
-[面部编辑](../../frontend/modules/office/application/showroom/sculpt.ts)记录合批后的局部顶点范围。加载时沿原法线细分眼睛等曲面。每次调节从局部初始坐标计算形变，依据脸型调整表面深度，用局部变换的逆转置更新法线。耳饰、眼部高光和睫毛随对应五官变动。预览只改精调时复用头部网格、姿态与材质。保留原有身体动作、工位和会议路线。
+[面部编辑](../../frontend/modules/office/application/showroom/sculpt.ts)记录合批后的局部顶点范围。生成的头骨和五官本身足够细，不再额外细分。每次调节从局部初始坐标计算形变，依据脸型调整表面深度，用局部变换的逆转置更新法线。耳饰、眼部高光和睫毛随对应五官变动。预览只改精调时复用头部网格、姿态与材质。保留原有身体动作、工位和会议路线。
 
 [拾取](../../frontend/modules/office/application/showroom/facePicking.ts)投影当前头部的部位中心与两个移动方向。指针按下时固定投影，拖动期间暂停动作，松开后恢复先前的播放状态。正面与斜前方支持直接拖动，背面、全身和双指手势保留镜头操作。[头像](../../frontend/modules/office/views/Portrait.tsx)与三维共享局部比例与偏移。详见[实测与边界](../../docs/acceptance/office-face.md)。
 
@@ -118,16 +118,36 @@ V 沿用俯视切换，C 和人称按钮在巡视内切换。两个巡视视角�
 
 [patrolHands.ts](../../frontend/modules/office/application/patrolHands.ts) 按截面创建手掌、手指、袖口与手表，左右手共享几何与材质。前景与办公室共用渲染器，在保留颜色的同时清除深度，画完恢复自动清屏设置。退出、切换楼层和销毁场景时回收人物、前景和配饰。无需加载网络模型或额外纹理。[验收记录](../../docs/acceptance/office-patrol.md#巡视角色与视角切换)
 
-## 人物精修 · A22、A23
+## 人物重设计 · A22、A23
 
-2026-12-27。预制和自定义人物共用以下改进，都在 [geometry.ts](../../frontend/modules/office/application/showroom/geometry.ts) 和 [actor.ts](../../frontend/modules/office/application/showroom/actor.ts)。
+2026-12-28。人物改为软陶公仔风格，全部在 [figurine.ts](../../frontend/modules/office/application/showroom/figurine.ts) 里用代码生成，旧的六个 Blender 头身和部件模板已删除，导出脚本不再导出它们，资源包相应变小。
 
-- **骨盆**：毛衣模型底部原有一个半球形底座，穿裤子时从下摆露出，颜色与上衣相同，看起来像尿布。现在无论穿裤子还是裙子都把它收到下摆线 0.704 处。穿裤子时另加一个随髋部移动的裤色骨盆。预制人物的大腿、小腿和骨盆统一为同一裤色。
-- **四肢**：大腿、小腿、上臂、前臂改为锥形，靠父关节一端粗、靠子关节一端细。大腿末端与小腿起点等粗，上臂末端与前臂起点等粗，膝盖和肘部不再鼓包。手和关节球的网格加密。
-- **鞋子**：鞋面平底，鞋头前伸；下面垫一圈圆润的薄鞋底，鞋底贴地，鞋面压在鞋底上。乐福鞋另有更低的比例。
-- **头发**：共享表面材质读取顶点属性 `gloss`。预制头按六种发色识别头发，自定义人物在拼装时直接标记发束。只有头发的粗糙度降到 0.46，皮肤、衣服和场景不变。所有共用该材质的合并几何体都带这个属性（非头发为 0），避免缺失时读到残留值。
+- **比例**：头部缩到原来的 0.86 并落在颈上，约 2.3 头身；骨骼关节、坐高、键盘目标和鞋底位置不变，动作、入座和巡视碰撞照旧。
+- **头部**：整颗头骨按面部椭球生成，正面与 [sculpt.ts](../../frontend/modules/office/application/showroom/sculpt.ts) 的 `surface()` 完全一致。眼睛是贴在皮肤上的彩绘镜片，含深色眼眶、暖色下虹膜、瞳孔和两点高光，椭圆眼另有上眼线和眼尾；腮红是边缘与肤色相同的渐变片；眉、嘴为两端收圆的锥形管。五官仍落在 [faceShape.ts](../../frontend/modules/office/application/faceShape.ts) 的锚点上，眨眼、口型、捏脸、轮廓和照片头像沿用原有坐标。
+- **头发**：从头骨长出一整块发团，按发际线高度、厚度和从发旋放射的发纹生成。发纹间距与深浅不规则，每缕在发际线处收成圆润的发尖；侧分刘海把发旋移到右眉上方，中分刘海在中间高、两侧落到眉上。长发和波波头另加一圈带厚度的发帘，只覆盖脸颊之后；马尾是变径扫掠，丸子头带螺旋纹，卷发由大量小鼓包叠成。头发标记 `gloss`，在共享材质里更光滑。
+- **服装**：上衣是带 A 字轮廓的车削体，开口直接画在顶点颜色上并做软边。开衫有 V 领滚边、内搭和纽扣，衬衫有领尖、门襟和胸袋，西装有沿 V 领的驳领、袋盖和扣子，卫衣有折在颈后的帽子、袋鼠兜和抽绳。罗纹下摆有竖向肋纹。
+- **默认外观**：六套预设写在 [appearance.ts](../../shared/domain/office/appearance.ts) 的 `appearanceFor`，分别搭配不同发型、发色、肤色、上衣与下装，在俯视 100% 下也能靠发型和颜色区分。未定制员工按 look 取同一套值渲染，编辑器和公司助手也从这套值起步，打开编辑不会改变样子。同一预设的员工共用一份生成的头、身和裙摆几何，各自保留网格和表情权重。外观编辑器的肤色、发色、瞳色和服装色板换成与预设一致的新调色板。
+- **四肢和鞋**：沿用锥形四肢、平底鞋面和薄鞋底，鞋底贴地。
+- **头像与简化人物**：未定制员工的头像（[Avatar.tsx](../../frontend/modules/office/views/Avatar.tsx)）和无 WebGL 2 时的简化人物（[art.ts](../../frontend/modules/office/application/art.ts) 的 `person()`）都改从 `appearanceFor(look)` 取外观，和 3D 默认人物一致，不再用按编号手绘的旧图。
+- **镜头**：巡视时不再额外缩小经典人物的头；编辑器特写按 `faceScale`（经典 0.86、自然体型 0.342）取景，判断自然体型改用 `naturalBody`。
+- **成本**：头部约 1.9 万到 2.6 万顶点、3.6 万到 5 万三角形（旧头约 5 千顶点），带 5 个表情通道。发团中完全压在头骨里的三角形和顶点在生成时剔除。自然体型的衣裤和照片头像的发丝仍用原有系统，只跟随外观颜色。
 
-验证用[外观](../../tests/office-appearance.test.mjs)、[面部](../../tests/office-face.test.mjs)及巡视、楼层、展厅等用例。鞋底贴地的断言改为按包围盒检查最低点为 0，不再依赖球形鞋底的半径。
+退化面（扫掠两端、压平的嘴沿）上的法线改为背离部件中心，避免零长度法线。验证用[外观](../../tests/office-appearance.test.mjs)、[面部](../../tests/office-face.test.mjs)、[头像](../../tests/office-portrait.test.mjs)及巡视、楼层、展厅等用例；隔离断言改为与一个默认人物的头部比较，展厅资源检查不再要求旧头模型。
+
+## 建筑重设计 · A22
+
+2026-12-28。办公室改为“晴窗水磨石工作室”：暖灰水磨石地面、石灰墙配竖条白蜡木护墙、拱形青铜钢窗、建筑模型式的石色底座，家具以白蜡木、油灰色和鼠尾草绿为主，点缀陶土红、赭黄、墨蓝和孔雀绿。新几何都在 [atelier.ts](../../frontend/modules/office/application/showroom/atelier.ts) 里用代码生成，沿用原部件名、原点和尺寸，平铺、拾取、碰撞和着色器里的房间坐标不变。
+
+- **地面**：`floor` 改为平板，材质在世界坐标里画水磨石：两种尺度的石子，颜色与胶结料混合以保持柔和，每两米一道黄铜分隔条，抛光面粗糙度 0.48。按世界坐标计算，扩建拼接处连续。
+- **底座**：`base` 是浅石色压边、暖灰石材主体和深色踢脚三段。
+- **北墙**：`wall` 的石灰面在 z −10.935，着色器只在这一面加石灰斑驳和向上的轻微提亮；前面是竖条白蜡木护墙、圆木压条、踢脚和檐口。巡视视角补齐的南墙和东墙（[patrolInterior.ts](../../frontend/modules/office/application/patrolInterior.ts)）用同样的护墙和配色，天花板梁改为白蜡木色。
+- **西窗**：`windows` 是单个拱形开间（宽 11/6），青铜窗框、一根竖梃、两道横档和石灰拱肩，窗台为白蜡木，下方石灰矮墙；每间各占两端立柱的一半，相邻开间不重叠。[world.ts](../../frontend/modules/office/application/showroom/world.ts) 的 `glaze()` 按开间平铺窗框、按 11 米平铺城市背景，扩建、加层和会议室层的拱窗都保持比例。天空裁剪范围不变。
+- **工位家具**：`worktop` 按最终尺寸建模（不再缩放），白蜡木桌面配四条外撇锥形腿和后横撑；`drawer` 为油灰色柜身、三个鼠尾草绿抽屉面和黄铜拉手；`chair0`–`chair5` 为五爪转椅，白蜡木弧形靠背壳，坐垫与靠垫分别用陶土红、孔雀绿、赭黄、鼠尾草绿、墨蓝和玫瑰色。座面高 0.6，入座位置与 `swivel` 名称不变。
+- **其余道具**：Blender 道具的实例颜色在合并时按 `recolor` 映射到同一调色板，植物和宠物保留原色。隔断、卫生间、东翼栏杆、背景墙和共享色板（[fixtures.ts](../../frontend/demos/fixtures.ts)）同步换色；会议室层（[projectRoomScene.ts](../../frontend/modules/office/application/projectRoomScene.ts)）的玻璃框改为窗框同款青铜色，木作改为白蜡木色；加层（[floorScene.ts](../../frontend/modules/office/application/floorScene.ts)）的家具和白板同步换色。
+- **主题**：`decorate()` 直接用主题色给水磨石底色着色；墙面只给带 `plaster` 标记的石灰面（北墙、窗下矮墙和拱肩）加主题色和石灰斑驳，北墙与西窗颜色一致，木作和青铜不变。默认主题不着色。水磨石只在循环外取一次屏幕导数，避免在分支里求导。
+- **资源包**：导出脚本不再导出已生成的部件，`asset.ts` 去掉地面、底座、北墙、西窗、桌面、抽屉柜和六把椅子（456KB → 326KB，未重新运行 Blender，按导出脚本的压缩顺序裁剪）。
+
+验证用[展厅](../../tests/showroom.test.mjs)、[室内](../../tests/office-interior.test.mjs)、[楼层](../../tests/office-floor.test.mjs)、[巡视](../../tests/office-patrol.test.mjs)、M21 主题、项目会议室等用例，以及 SwiftShader 下的俯视全景、放大和第一、第三人称巡视画面。
 
 ## 接触阴影 · A22
 

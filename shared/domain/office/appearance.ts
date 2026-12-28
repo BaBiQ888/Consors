@@ -84,33 +84,26 @@ export function validAppearance(value: unknown): value is Appearance {
   )
 }
 
+// The six default figures. Staff without a saved look render exactly these,
+// and the editor starts from the same values, so opening it changes nothing.
+const defaults = [
+  { hair: 'bun', fringe: 'side', mouth: 'smile', glasses: 'none', headwear: 'none', earrings: 'stud', top: 'knit', bottom: 'pants', shoes: 'trainers', eyes: 'oval', brows: 'arc', skin: '#f6c7a3', hairColor: '#6a3a2a', topColor: '#efe2cc', bottomColor: '#38414f', shoeColor: '#f4ede2', accent: '#c8643b' },
+  { hair: 'short', fringe: 'straight', mouth: 'calm', glasses: 'round', headwear: 'none', earrings: 'none', top: 'shirt', bottom: 'pants', shoes: 'loafers', eyes: 'oval', brows: 'arc', skin: '#eab48e', hairColor: '#29212a', topColor: '#cfdccb', bottomColor: '#4a4644', shoeColor: '#5a3c2e', accent: '#2f5d5a' },
+  { hair: 'long', fringe: 'split', mouth: 'smile', glasses: 'none', headwear: 'headset', earrings: 'none', top: 'hoodie', bottom: 'pants', shoes: 'trainers', eyes: 'round', brows: 'arc', skin: '#f3c09c', hairColor: '#3d2822', topColor: '#2f5d5a', bottomColor: '#cdb79a', shoeColor: '#f4ede2', accent: '#d9a441' },
+  { hair: 'pony', fringe: 'side', mouth: 'laugh', glasses: 'none', headwear: 'none', earrings: 'pearl', top: 'jacket', bottom: 'skirt', shoes: 'loafers', eyes: 'oval', brows: 'arc', skin: '#d9a07a', hairColor: '#7d3f27', topColor: '#d39b45', bottomColor: '#3a3532', shoeColor: '#3a2a24', accent: '#7e9b84' },
+  { hair: 'curly', fringe: 'none', mouth: 'smile', glasses: 'square', headwear: 'none', earrings: 'none', top: 'jacket', bottom: 'pants', shoes: 'trainers', eyes: 'oval', brows: 'flat', skin: '#c98d68', hairColor: '#231b1d', topColor: '#33415a', bottomColor: '#b9a68c', shoeColor: '#efe8dc', accent: '#c8643b' },
+  { hair: 'bob', fringe: 'straight', mouth: 'smile', glasses: 'none', headwear: 'cap', earrings: 'none', top: 'knit', bottom: 'pants', shoes: 'trainers', eyes: 'round', brows: 'arc', skin: '#f7cdb0', hairColor: '#8a6a52', topColor: '#8fa88f', bottomColor: '#3e4a56', shoeColor: '#f4ede2', accent: '#c8643b' },
+] as const
+
 export function appearanceFor(look: number): Appearance {
-  const bun = look === 0 || look === 3
   return {
     face: 'round',
     width: 100,
     height: 100,
     build: 100,
     head: 100,
-    hair: bun ? 'bun' : look === 4 ? 'pony' : 'short',
-    fringe: 'side',
-    eyes: 'oval',
-    brows: 'arc',
     nose: 'dot',
-    mouth: look === 1 ? 'laugh' : 'smile',
-    glasses: look === 1 || look === 3 ? 'round' : 'none',
-    headwear: look === 0 ? 'bow' : look === 2 ? 'headset' : look === 5 ? 'cap' : 'none',
-    earrings: bun || look === 4 ? 'stud' : 'none',
-    top: look === 1 ? 'jacket' : look === 2 || look === 5 ? 'hoodie' : 'knit',
-    bottom: 'pants',
-    shoes: 'trainers',
-    skin: '#ffc198',
-    iris: '#2b1a1a',
-    hairColor:
-      ['#61392b', '#392424', '#302326', '#432724', '#493025', '#48271e'][look] ?? '#61392b',
-    topColor: ['#f1d5ab', '#445d4a', '#3d604f', '#f0cc95', '#d68a2d', '#f1cd8c'][look] ?? '#f1d5ab',
-    bottomColor: '#665049',
-    shoeColor: '#fff1d6',
-    accent: look === 2 ? '#f1e5cb' : look === 5 ? '#d97437' : '#cd5c35',
+    iris: '#3b2620',
+    ...defaults[((look % 6) + 6) % 6],
   }
 }

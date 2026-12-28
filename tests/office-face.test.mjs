@@ -114,7 +114,10 @@ test('M1 recruiting and profile editing keep portrait, side selection, compariso
     eyeR: { size: 44, width: -25, y: 13 },
     mouth: { shape: -50 },
   })
-  assert.equal(person.appearance.fringe, 'side')
+  // Moving accessories aside while sculpting never leaks into the saved look.
+  const start = appearanceFor(person.look)
+  for (const key of ['hair', 'fringe', 'glasses', 'headwear'])
+    assert.equal(person.appearance[key], start[key])
   await click('档案', '.staff-views button')
   await click('自定义形象')
   await tap('五官')

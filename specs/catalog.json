@@ -373,7 +373,7 @@
         "frontend/modules/office/application/showroom/actor.ts",
         "shared/domain/office/floor.ts",
         "shared/domain/office/seating.ts",
-        "frontend/modules/office/application/showroom/wardrobe.ts",
+        "frontend/modules/office/application/showroom/figurine.ts",
         "frontend/modules/office/application/showroom/preview.ts",
         "frontend/modules/office/application/showroom/sculpt.ts",
         "frontend/modules/office/application/showroom/facePicking.ts",
@@ -407,6 +407,13 @@
         "frontend/modules/office/application/patrolAim.ts",
         "frontend/modules/office/application/patrolPlayer.ts",
         "frontend/modules/office/application/patrolHands.ts",
+        "frontend/modules/office/application/faceShape.ts",
+        "shared/domain/office/appearance.ts",
+        "frontend/modules/office/views/Avatar.tsx",
+        "frontend/modules/office/application/art.ts",
+        "frontend/modules/office/application/showroom/atelier.ts",
+        "frontend/demos/fixtures.ts",
+        "frontend/modules/office/application/floorScene.ts",
         "frontend/modules/office/application/contactShade.ts"
       ],
       "tests": [
@@ -417,7 +424,9 @@
         "tests/interface.test.mjs",
         "tests/shell-layers.test.mjs",
         "tests/office-appearance.test.mjs",
-        "tests/office-face.test.mjs"
+        "tests/office-face.test.mjs",
+        "tests/office-portrait.test.mjs",
+        "tests/office-patrol.test.mjs"
       ],
       "criteria": [
         "A22",

@@ -125,7 +125,9 @@ test('M1 hire, preview fallback, undo, redo, cancel, edit and refresh use one em
 test('M9 custom geometry is finite, isolated and released with each figure, soles and typing targets stay fixed', (t) => {
   const studio = loadStudio()
   t.after(() => studio.dispose())
-  const original = studio.part('head2').geometry
+  // A default figure keeps its own head while custom figures come and go.
+  const reference = new EmployeeFigure(studio, 2)
+  const original = reference.faceAnchor.geometry
   const rgb = original.attributes.color.array.slice()
   for (let i = 0; i < 6; i++) {
     const a = appearanceFor(i)
@@ -160,6 +162,7 @@ test('M9 custom geometry is finite, isolated and released with each figure, sole
     assert.equal(releases, 2)
   }
   assert.deepEqual(original.attributes.color.array, rgb)
+  reference.dispose()
 })
 
 test('M9 appearance changes mid-walk retain the route, keyboard and meeting seats without work', (t) => {

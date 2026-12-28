@@ -3,7 +3,7 @@ import type { Company, Item } from '../../../../shared/domain/office/model'
 import { themes, staffLevel, type Floor } from '../../../../shared/domain/office/expansion'
 import { box, flatten, group, chair } from '../../../demos/fixtures'
 import { furnishing } from './art'
-import { assemble, furniture, slab } from './showroom/world'
+import { assemble, furniture, glaze, slab } from './showroom/world'
 import type { Studio } from './showroom/geometry'
 import { roomFurniture, roomsAt } from './seats'
 import { simpleFitting } from './simpleFitting'
@@ -44,7 +44,7 @@ export function annexInterior(f: Floor, studio?: Studio) {
     for (let i = 0; i < rows; i++) {
       const start = -6 + i * depth / rows
       for (const x of [-10, 0]) slab(studio, root, x, start, 10, depth / rows)
-      for (const part of ['windows', 'sky']) put(part, -10, start + depth / rows).scale.z = depth / rows / 11
+      glaze(studio, root, -10, start + depth / rows, depth / rows)
     }
     for (const x of [-10, 0]) put('wall', x, 5).scale.x = 10 / 11
   } else {
@@ -62,7 +62,7 @@ export function annexInterior(f: Floor, studio?: Studio) {
   }
   function divider(x: number, z: number, w: number, d: number) {
     box(structure, colors.accent, x, 0.55, z, w, 1.1, d)
-    box(structure, '#dea772', x, 1.13, z, w + 0.04, 0.1, d + 0.04, 0.02)
+    box(structure, '#dcc29c', x, 1.13, z, w + 0.04, 0.1, d + 0.04, 0.02)
   }
   for (const { x, z } of roomsAt) {
     divider(x, z + 2.96, 7.3, 0.12)
@@ -76,7 +76,7 @@ export function annexInterior(f: Floor, studio?: Studio) {
       if (part.kind === 'chair') {
         const face = -part.rotation * Math.PI / 2
         if (studio) assemble(studio, root)(part.rotation ? 'chair4' : 'chair2', part.x, part.z, 0, face)
-        else chair(structure, part.x, part.z, face, part.rotation ? '#809671' : '#e6a555')
+        else chair(structure, part.x, part.z, face, part.rotation ? '#7e9b84' : '#d9a441')
       } else decor(part.kind, part.x, part.z).rotation.y = -part.rotation * Math.PI / 2
     }
     if (room.kind === 'training') {
@@ -85,13 +85,13 @@ export function annexInterior(f: Floor, studio?: Studio) {
       const board = index < 2
         ? group(structure, x, 0, z - 2.64)
         : group(structure, x - 4.35, 0, z, Math.PI / 2)
-      box(board, '#ae764c', 0, 2.22, 0, 5.4, 2.5, 0.13, 0.05)
-      box(board, '#faf4df', 0, 2.22, 0.11, 5.28, 2.38, 0.1)
+      box(board, '#b9976d', 0, 2.22, 0, 5.4, 2.5, 0.13, 0.05)
+      box(board, '#f7f1e7', 0, 2.22, 0.11, 5.28, 2.38, 0.1)
       for (let i = 0; i < 4; i++) {
         const left = -1.86 + 1.23 * i
         box(board, colors.accent, left, 3.08, 0.18, 0.93, 0.08, 0.02)
         for (let j = 0; j < 1 + (i % 3); j++)
-          box(board, ['#edaf79', '#e5c34c', '#93bd9a'][(i + j) % 3], left, 2.71 - j * 0.52, 0.19, 0.74, 0.42, 0.02)
+          box(board, ['#e08f6a', '#d9a441', '#8fa88f'][(i + j) % 3], left, 2.71 - j * 0.52, 0.19, 0.74, 0.42, 0.02)
       }
       if (index >= 2) for (const dx of [-2, 2]) box(board, colors.trim, dx, 0.6, -0.04, 0.08, 1.2, 0.08)
       if (studio) assemble(studio, root)('conference', x, z + 0.6).scale.set(1.1, 1, 0.8)
@@ -105,17 +105,17 @@ export function annexInterior(f: Floor, studio?: Studio) {
         const left = x + i * 1.32
         const rows = index < 2 ? 7 : 4
         const height = rows * 0.33 + 0.25
-        box(structure, '#456373', left, height / 2, z - 2.08, 1.2, height, 1.13, 0.056)
+        box(structure, '#3f5a5e', left, height / 2, z - 2.08, 1.2, height, 1.13, 0.056)
         for (let j = 0; j < rows; j++) {
           const y = 0.32 + j * 0.33
-          box(structure, '#193644', left, y, z - 1.5, 1.06, 0.24, 0.04)
+          box(structure, '#2a3538', left, y, z - 1.5, 1.06, 0.24, 0.04)
           box(structure, j % 4 ? '#70efbe' : '#ffae59', left + 0.36, y, z - 1.47, 0.11, 0.07, 0.02)
         }
       }
     } else {
       for (const dx of [-1.5, 0, 1.5]) {
-        box(structure, '#d29f6e', x + dx, 0.51, z - 1.84, 1.32, 1.02, 1.01, 0.04)
-        box(structure, '#ffe0a9', x + dx, 0.61, z - 1.84, 0.25, 0.84, 1.04)
+        box(structure, '#cdb08a', x + dx, 0.51, z - 1.84, 1.32, 1.02, 1.01, 0.04)
+        box(structure, '#efe2cc', x + dx, 0.61, z - 1.84, 0.25, 0.84, 1.04)
       }
     }
   }

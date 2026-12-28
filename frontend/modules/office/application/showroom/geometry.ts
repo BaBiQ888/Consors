@@ -1,7 +1,6 @@
-import { stylizedRig } from './expressions'
-import type { FaceRange } from './sculpt'
-import { patterns, tailor } from './wardrobe'
-import type { Appearance } from '../../../../../shared/domain/office/appearance'
+import { figurine, type Figurine } from './figurine'
+import { atelier, limewash, recolor, terrazzo } from './atelier'
+import { appearanceFor, type Appearance } from '../../../../../shared/domain/office/appearance'
 import { fittings } from '../../../../../shared/domain/office/fittings'
 import { bounds, localToWorld } from '../../../../../shared/domain/office/floor'
 import type { Layout } from '../../../../../shared/domain/office/layout'
@@ -16,18 +15,7 @@ type Shape = [vertices: number[], indices: number[]]
 export type Instance = [shape: number, rgb: number[], transform: number[], occlusion?: string]
 type SceneData = [Shape[], Record<string, Instance[]>]
 
-// Hair colours of the six authored heads. Their vertices get a lower roughness
-// so the locks catch a soft sheen; skin, cloth and the room stay matte.
-const hairTones: Record<string, number[]> = {
-  head0: [0x493025, 0x55342b],
-  head1: [0x392424, 0x4a2a23],
-  head2: [0x61392b, 0x70412b],
-  head3: [0x48271e, 0x613628],
-  head4: [0x302326, 0x423032],
-  head5: [0x432724, 0x55312b],
-}
-
-function merge(shapes: Shape[], batch: Instance[], glossy?: readonly number[]) {
+function merge(shapes: Shape[], batch: Instance[]) {
   let count = 0,
     triangles = 0
   for (const [index] of batch) {
@@ -52,9 +40,9 @@ function merge(shapes: Shape[], batch: Instance[], glossy?: readonly number[]) {
     const m = transform.map((n) => n / 100000)
     matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1)
     normal.getNormalMatrix(matrix)
-    color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace)
-    const shine = glossy?.includes((rgb[0] << 16) + (rgb[1] << 8) + rgb[2]) ? 1 : 0
-    if (shine) gloss.fill(1, vertex, vertex + v.length / 6)
+    const mapped = recolor[(rgb[0] << 16) + (rgb[1] << 8) + rgb[2]]
+    if (mapped) color.set(mapped)
+    else color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace)
     for (const i of faces) indices[cursor++] = vertex + i
     for (let j = 0; j < v.length; j += 6) {
       const offset = 3 * vertex++
@@ -195,22 +183,12 @@ function pantry(shapes: Shape[], batch: Instance[]) {
   return parts
 }
 
-// Default trouser colour of the preset figures; thigh, shin and seat match.
-export const trousers = '#62504a'
-export const hem = 0.704
-export function tuck(geo: T.BufferGeometry) {
-  const position = geo.getAttribute('position')
-  for (let i = 0; i < position.count; i++) if (position.getY(i) < hem) position.setY(i, hem)
-  position.needsUpdate = true
-}
-
 export function loadStudio(only?: ReadonlySet<string>) {
   const bytes = Uint8Array.from(atob(asset), (c) => c.charCodeAt(0))
   const [shapes, groups]: SceneData = JSON.parse(strFromU8(unzlibSync(bytes)))
   // Preserve the stand, bezel, panel and rear badge of the authored monitor.
   // Its baked mock windows would otherwise protrude through live desk text.
   if (groups.display) groups.display = groups.display.slice(5, 10)
-  const templates = patterns(groups, (batch) => merge(shapes, batch))
   const models = new Map<string, T.BufferGeometry>()
   // Keep the camera-side rail separate for a cutaway close-up. The glass,
   // sill, platform, door and side posts remain in the room.
@@ -220,28 +198,12 @@ export function loadStudio(only?: ReadonlySet<string>) {
   if (!only) Object.assign(groups, pantry(shapes, groups.pantry))
   for (const [key, batch] of Object.entries(groups)) {
     if (only && !only.has(key)) continue
-    const geo = merge(shapes, batch, hairTones[key])
-    // The authored sweater hides a spherical base under its hem, which showed
-    // between the legs in the top's colour. Tuck it up; the figure adds a seat.
-    if (/^body[0-5]$/.test(key)) tuck(geo)
-    if (/^head[0-5]$/.test(key)) {
-      const regions: FaceRange[] = []
-      let start = 0
-      for (const [shape, [r, g, b]] of batch) {
-        const color = (r << 16) + (g << 8) + b
-        const end = start + shapes[shape][0].length / 6
-        const feature = [0x2b1a1a, 0xfffdf5, 0xfff1d6, 0x22161a].includes(color)
-          ? 'eye'
-          : [0x943e32, 0x923b32, 0xf98872].includes(color)
-            ? 'mouth'
-            : shape === groups.head2[0][0] || shape === groups.head2[2][0]
-              ? 'brow'
-              : undefined
-        if (feature) regions.push({ feature, start, end })
-        start = end
-      }
-      stylizedRig(geo, regions)
-    }
+    const geo = merge(shapes, batch)
+    models.set(key, geo)
+  }
+  // The shell and the work furniture are generated; see atelier.ts.
+  for (const [key, geo] of atelier(only)) {
+    models.get(key)?.dispose()
     models.set(key, geo)
   }
   const surfaces = new T.MeshStandardMaterial({
@@ -293,39 +255,46 @@ export function loadStudio(only?: ReadonlySet<string>) {
   })
   const floor = surfaces.clone()
   const backdrop = surfaces.clone()
+  // Limewash and the theme tint on flagged plaster faces (north wall, window
+  // upstands and spandrels); wood and bronze stay as built.
+  const wallTint = { value: new T.Color(0xffffff) }
   backdrop.onBeforeCompile = (shader) => {
+    shader.uniforms.wallTint = wallTint
     shader.vertexShader =
-      'varying vec3 roomPoint;\n' +
+      'attribute float plaster;\nvarying float vPlaster;\nvarying vec3 roomPoint;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nroomPoint=position;',
+        '#include <begin_vertex>\nroomPoint = position;\nvPlaster = plaster;',
       )
     shader.fragmentShader =
-      'varying vec3 roomPoint;\n' +
+      'uniform vec3 wallTint;\nvarying float vPlaster;\nvarying vec3 roomPoint;\n' +
+      limewash +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      if(roomPoint.z < -10.93) diffuseColor.rgb *= 1.25+.5*smoothstep(.3,3.9,roomPoint.y);
+      if (vPlaster > 0.5) diffuseColor.rgb *= wallTint * limewash(vec2(roomPoint.x + roomPoint.z, roomPoint.y)) *
+        (1.0 + 0.05 * smoothstep(0.3, 3.9, roomPoint.y));
     `,
       )
   }
-  // Oak grain is evaluated in the original plank coordinates, independent of the camera.
+  // Terrazzo in world coordinates, continuous across tiled bays.
+  floor.roughness = 0.48
   floor.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'varying vec2 plank;\n' +
+      'varying vec2 terrazzoPoint;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nplank = position.xz;',
+        '#include <begin_vertex>\nterrazzoPoint = (modelMatrix * vec4(position, 1.0)).xz;',
       )
     shader.fragmentShader =
-      'varying vec2 plank;\n' +
+      'varying vec2 terrazzoPoint;\n' +
+      terrazzo +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      float t = plank.y*178.0 + sin(plank.x*3.4+plank.y*12.0)*1.6;
-      diffuseColor.rgb *= 1.0 + .026*sin(t) + .027*cos(.41*t) + .033*sin(.083*t);
+      diffuseColor.rgb = terrazzo(terrazzoPoint, diffuseColor.rgb * vec3(0.76, 0.71, 0.63));
     `,
       )
   }
@@ -362,7 +331,7 @@ export function loadStudio(only?: ReadonlySet<string>) {
           ? sky
           : key === 'floor'
             ? floor
-            : key === 'wall'
+            : key === 'wall' || key === 'windows'
               ? backdrop
               : surfaces
     const mesh = new T.Mesh(geo, material)
@@ -453,7 +422,7 @@ export function loadStudio(only?: ReadonlySet<string>) {
   function dispose() {
     key.shadow.dispose()
     for (const g of models.values()) g.dispose()
-    for (const g of templates.values()) g.dispose()
+    for (const f of defaults.values()) for (const m of [f.head, f.body, f.skirt]) m?.geometry.dispose()
     for (const m of [surfaces, glass, sky, floor, backdrop, solid, ...palette.values()]) m.dispose()
     sphere.dispose()
     rod.dispose()
@@ -461,17 +430,40 @@ export function loadStudio(only?: ReadonlySet<string>) {
     scene.clear()
   }
   function decorate(theme?: { floor: string; wall: string }) {
-    // Match the tint to the oak and plaster albedo already baked into the model.
+    // Tint the terrazzo base and the plaster; the default theme leaves both as built.
     floor.color.set(theme?.floor ?? 0xffffff)
-    backdrop.color.set(theme?.wall ?? 0xffffff)
+    wallTint.value.set(theme?.wall ?? 0xffffff)
     if (theme) {
-      floor.color.multiply(new T.Color(1.28, 1.99, 3.24))
-      backdrop.color.multiplyScalar(1.17)
+      floor.color.multiplyScalar(1.12)
+      wallTint.value.multiplyScalar(1.08)
     }
   }
-  function costume(a: Appearance) {
-    return tailor(templates, surfaces, a)
+  function costume(a: Appearance): Figurine {
+    return figurine(surfaces, a)
   }
-  return { scene, costume, taskLights, decorate, illuminate, part, limb, dispose }
+  // Default figures share one generated head, body and skirt per preset.
+  // Each employee still gets its own meshes and morph weights.
+  const defaults = new Map<number, Figurine>()
+  function preset(look: number): Figurine {
+    const index = ((look % 6) + 6) % 6
+    let base = defaults.get(index)
+    if (!base) defaults.set(index, (base = figurine(surfaces, appearanceFor(index))))
+    const copy = (m: T.Mesh) => {
+      const mesh = new T.Mesh(m.geometry, m.material)
+      mesh.name = m.name
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.updateMorphTargets()
+      return mesh
+    }
+    return {
+      head: copy(base.head),
+      body: copy(base.body),
+      skirt: base.skirt && copy(base.skirt),
+      accessories: () => undefined,
+      sculpt: () => {},
+      shared: true,
+    }
+  }
+  return { scene, costume, preset, taskLights, decorate, illuminate, part, limb, dispose }
 }
 export type Studio = ReturnType<typeof loadStudio>

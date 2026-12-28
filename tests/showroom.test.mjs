@@ -50,7 +50,7 @@ test('M9 the Blender kit decodes offline, shares rigid geometry and releases it 
   const room = interior(studio)
   assert.ok(room.root.getObjectByName('glass'))
   assert.ok(!room.south.visible)
-  for (const name of ['floor', 'sofa', 'keyboard', 'pantry', 'chair0', 'head4', 'dog', 'cat']) {
+  for (const name of ['floor', 'sofa', 'keyboard', 'pantry', 'chair0', 'dog', 'cat']) {
     const { position, normal, color } = studio.part(name).geometry.attributes
     assert.ok(position.count > 0)
     assert.equal(position.count, normal.count)

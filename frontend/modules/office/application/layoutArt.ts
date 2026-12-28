@@ -25,11 +25,11 @@ import {
 export function loungeSeat(a: T.Group) {
   for (const x of [-0.91, 0.91])
     for (const z of [-0.37, 0.37]) cyl(a, dark, x, 0.16, z, 0.057, 0.29)
-  box(a, '#a44d30', 0, 0.35, 0, 2.22, 0.34, 1, 0.09)
+  box(a, '#a8553a', 0, 0.35, 0, 2.22, 0.34, 1, 0.09)
   box(a, clay, 0, 0.81, -0.39, 2.24, 1.04, 0.28, 0.134)
   for (const i of [-1, 1]) {
-    box(a, '#f29a65', i * 0.466, 0.584, 0.1, 0.918, 0.24, 0.864, 0.108)
-    box(a, '#eb8956', i * 0.466, 0.987, -0.212, 0.92, 0.66, 0.296, 0.104).rotation.x = -0.131
+    box(a, '#e08f6a', i * 0.466, 0.584, 0.1, 0.918, 0.24, 0.864, 0.108)
+    box(a, '#d27a4f', i * 0.466, 0.987, -0.212, 0.92, 0.66, 0.296, 0.104).rotation.x = -0.131
     box(a, clay, i * 1.02, 0.65, 0, 0.23, 0.616, 1.02, 0.104)
     box(a, i === 1 ? mint : white, i * 0.664, 0.973, 0.06, 0.432, 0.44, 0.2, 0.09).rotation.z =
       -i * 0.205
@@ -38,11 +38,11 @@ export function loungeSeat(a: T.Group) {
 
 export function bookcase(a: T.Group) {
   for (const x of [-0.71, 0.71]) box(a, wood, x, 0.78, 0, 0.086, 1.53, 0.61)
-  box(a, '#a06948', 0, 0.78, -0.279, 1.41, 1.5, 0.05)
+  box(a, '#8d7155', 0, 0.78, -0.279, 1.41, 1.5, 0.05)
   for (const y of [0.16, 0.83, 1.53]) box(a, oak, 0, y, 0, 1.54, 0.088, 0.65, 0.024)
   books(a, -0.54, 0.88, 0.078, 8, 0.142)
   for (const x of [-0.31, 0.31]) {
-    box(a, '#e8dcc0', x, 0.456, 0, 0.563, 0.481, 0.469, 0.04)
+    box(a, '#ece3d3', x, 0.456, 0, 0.563, 0.481, 0.469, 0.04)
     box(a, dark, x, 0.526, 0.244, 0.194, 0.054, 0.021)
   }
 }
@@ -55,7 +55,7 @@ function divider(g: T.Group, wall: Wall) {
       length = horiz ? r.w : r.d
     const count = Math.ceil(length / 0.34)
     if (wall.style === 'sage') {
-      box(a, '#467666', 0, 0.31, 0, length, 0.57, 0.35, 0.037)
+      box(a, '#5f7f6f', 0, 0.31, 0, length, 0.57, 0.35, 0.037)
       box(a, oak, 0, 0.604, 0, length, 0.074, 0.36, 0.021)
       for (let i = 0; i < count; i++) {
         const x = ((i + 0.5) * length) / count - length / 2
@@ -74,7 +74,7 @@ function divider(g: T.Group, wall: Wall) {
         }
       }
     } else if (wall.style === 'books') {
-      box(a, '#86503a', 0, 0.57, 0, length, 1.04, 0.18)
+      box(a, '#7a5c45', 0, 0.57, 0, length, 1.04, 0.18)
       for (const y of [0.1, 0.62, 1.17]) box(a, oak, 0, y, 0, length, 0.08, 0.36)
       for (let i = 0; i < Math.floor(length / 0.143); i++) {
         const x = -length / 2 + 0.077 + i * 0.143
@@ -82,7 +82,7 @@ function divider(g: T.Group, wall: Wall) {
           const h = 0.31 + (i % 4) * 0.038
           box(
             a,
-            [mint, '#c86540', white, '#efb44a', '#588295'][(i + (y > 0.4 ? 3 : 0)) % 5],
+            [mint, '#c8643b', white, '#d9a441', '#5f7f99'][(i + (y > 0.4 ? 3 : 0)) % 5],
             x,
             y + h / 2,
             0,
@@ -94,21 +94,21 @@ function divider(g: T.Group, wall: Wall) {
         }
       }
     } else {
-      box(a, '#4b786e', 0, 0.31, 0, length, 0.6, 0.11)
+      box(a, '#2f5d5a', 0, 0.31, 0, length, 0.6, 0.11)
       for (let i = 0; i < count; i++)
         box(a, wood, ((i + 0.5) * length) / count - length / 2, 0.86, 0, 0.086, 1.68, 0.129)
       for (const y of [0.63, 1.72]) box(a, oak, 0, y, 0, length, 0.082, 0.166, 0.024)
     }
     for (const x of [-1, 1])
-      box(a, '#895a3b', x * (length / 2 - 0.036), 0.38, 0, 0.071, 0.75, 0.158)
+      box(a, '#8d7155', x * (length / 2 - 0.036), 0.38, 0, 0.071, 0.75, 0.158)
   }
   if (wall.door) {
     const p = along(wall, wall.length / 2),
       a = group(g, p.x, 0, p.z, rotation)
-    box(a, '#b3814f', 0, 0.026, 0, 1.5, 0.033, 0.18)
+    box(a, '#c9a15a', 0, 0.026, 0, 1.5, 0.033, 0.18)
     for (const x of [-0.795, 0.795]) {
       box(a, dark, x, 0.994, 0, 0.108, 1.98, 0.168, 0.018)
-      box(a, '#ffcf73', x, 2.02, 0, 0.13, 0.11, 0.18, 0.024)
+      box(a, '#e9c27a', x, 2.02, 0, 0.13, 0.11, 0.18, 0.024)
     }
   }
 }

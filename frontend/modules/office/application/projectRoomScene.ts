@@ -5,18 +5,19 @@ import { ball, box, chair, cyl, flatten, group } from '../../../demos/fixtures'
 import { free, furnishing, person } from './art'
 import { EmployeeFigure } from './showroom/actor'
 import type { Studio } from './showroom/geometry'
-import { assemble, furniture, slab } from './showroom/world'
+import { assemble, furniture, glaze, slab } from './showroom/world'
 import { simpleFitting } from './simpleFitting'
 import { shade } from './shade'
 import { bayDepth, bayWidth, roomSeats, type Bay, type FloorView, type MeetingPlan } from './meetingPlan'
 
 const paints = {
-  oak: ['#ffe3be', '#bd7946', '#f7ba74'],
+  oak: ['#efe2cc', '#b9976d', '#dcc29c'],
   mint: ['#d4e5d5', '#487866', '#9dc8a3'],
   sea: ['#d3e5ec', '#306485', '#91c6d6'],
   rose: ['#f5dcd3', '#9c5144', '#e3957e'],
 }
-const beam = '#35483f'
+// Bronze, like the arched windows of the office (atelier.ts).
+const beam = '#3b3833'
 const half = bayWidth / 2, deep = bayDepth / 2
 
 function building(plan: MeetingPlan, studio?: Studio) {
@@ -32,10 +33,9 @@ function building(plan: MeetingPlan, studio?: Studio) {
         slab(studio, root, x, back + row * depth / rows, bayWidth, depth / rows)
       put('wall', x, back + 11).scale.x = bayWidth / 11
     }
-    for (let i = 1; i <= rows; i++) for (const part of ['windows', 'sky'])
-      put(part, side, back + i * depth / rows).scale.z = depth / rows / 11
+    for (let i = 1; i <= rows; i++) glaze(studio, root, side, back + i * depth / rows, depth / rows)
   } else {
-    box(frame, '#f0c38e', 0, -0.13, 0, width, 0.25, depth)
+    box(frame, '#dcc29c', 0, -0.13, 0, width, 0.25, depth)
     box(frame, '#ffe3be', 0, 1.9, back, width, 3.8, 0.14)
     box(frame, '#dae7e4', side, 1.9, 0, 0.12, 3.8, depth)
     for (let i = 0; i <= rows * 5; i++)
@@ -44,8 +44,8 @@ function building(plan: MeetingPlan, studio?: Studio) {
   }
   for (let i = 0; i < rows; i++) {
     const z = plan.bays[i * columns].z + deep + 0.82
-    box(frame, '#c28a5f', 0, 0.02, z + 0.61, width - 0.45, 0.01, 0.045)
-    box(frame, '#fbe5bf', 0, 0.02, z + 0.53, width - 0.45, 0.01, 0.054)
+    box(frame, '#b9976d', 0, 0.02, z + 0.61, width - 0.45, 0.01, 0.045)
+    box(frame, '#efe2cc', 0, 0.02, z + 0.53, width - 0.45, 0.01, 0.054)
   }
   flatten(frame)
   return root
@@ -75,7 +75,7 @@ function glazing(parent: T.Group, frame: T.Group, pane: T.PlaneGeometry, glass: 
     box(rail, '#b7d7cf', middle, 1.08, 0, span - 0.08, 0.026, 0.012)
   }
   if (doorway) {
-    box(rail, '#bd8747', -0.24, 1.23, 0.08, 0.065, 0.63, 0.065)
+    box(rail, '#b9976d', -0.24, 1.23, 0.08, 0.065, 0.63, 0.065)
     for (const y of [0.95, 1.51]) box(rail, beam, -0.24, y, 0.04, 0.05, 0.04, 0.13)
   }
 }
@@ -93,8 +93,8 @@ function lounge(b: Bay, studio?: Studio) {
   const root = new T.Group()
   root.position.set(b.x, 0, b.z)
   const frame = group(root)
-  cyl(frame, '#c69156', 0, 0.035, 0, 2.67, 0.035)
-  cyl(frame, '#f6dfba', 0, 0.057, 0, 2.6, 0.02)
+  cyl(frame, '#b9976d', 0, 0.035, 0, 2.67, 0.035)
+  cyl(frame, '#efe2cc', 0, 0.057, 0, 2.6, 0.02)
   furnish(root, studio, 'sofa', -0.55, -1.7)
   furnish(root, studio, 'plant', 3.85, 1.96)
   furnish(root, studio, 'plant', -3.58, -1.84)
@@ -118,7 +118,7 @@ function populate(root: T.Group, room: ProjectRoom, c: Company, detail: boolean,
     for (const i of [-1, 0, 1]) {
       box(frame, trim, i * 1.34, 2.61, -2.76, 1.03, 0.07, 0.03)
       for (const j of [0, 1, 2])
-        box(frame, [accent, '#e59872', '#91b393'][j], i * 1.34, 2.31 - 0.39 * j, -2.76,
+        box(frame, [accent, '#e08f6a', '#8fa88f'][j], i * 1.34, 2.31 - 0.39 * j, -2.76,
           0.97 - (j + i + 1) % 3 * 0.23, 0.26, 0.04)
     }
   }
@@ -128,11 +128,11 @@ function populate(root: T.Group, room: ProjectRoom, c: Company, detail: boolean,
   }
   if (room.plants) for (const x of [-3.93, 3.97]) {
     if (detail) furnish(root, studio, 'plant', x, 1.82)
-    else cyl(frame, '#62955e', x, 0.7, 1.82, 0.38, 1.3)
+    else cyl(frame, '#5f7f6f', x, 0.7, 1.82, 0.38, 1.3)
   }
   if (room.layout === 'circle') {
-    cyl(frame, '#bd7946', 0, 0.5, 0, 0.58, 1)
-    cyl(frame, '#f2c58d', 0, 0.99, 0, 1.44, 0.13)
+    cyl(frame, '#b9976d', 0, 0.5, 0, 0.58, 1)
+    cyl(frame, '#dcc29c', 0, 0.99, 0, 1.44, 0.13)
     if (studio && detail) {
       const put = assemble(studio, root)
       put('succulent', 0, 0, 1.06, 0, 0.52)
@@ -142,7 +142,7 @@ function populate(root: T.Group, room: ProjectRoom, c: Company, detail: boolean,
   } else {
     const pairs = room.layout === 'pairs'
     for (const x of pairs ? [-2.28, 0, 2.28] : [0]) {
-      if (!detail) box(frame, '#f2c58d', x, 0.99, 0, pairs ? 1.98 : 5.45, 0.15, 1.7)
+      if (!detail) box(frame, '#dcc29c', x, 0.99, 0, pairs ? 1.98 : 5.45, 0.15, 1.7)
       else if (studio) assemble(studio, root)('conference', x, 0).scale.set(pairs ? 0.55 : 1.42, 1, 0.84)
       else simpleFitting(group(frame, x), pairs ? 'square' : 'conference')
     }
