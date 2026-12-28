@@ -3,13 +3,13 @@ import { freeShadows } from '../modules/office/application/shade'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-export const white = '#fff6e1',
-  wood = '#ce915b',
-  oak = '#efbb80',
-  dark = '#29454a',
-  off = '#f2e8cf',
-  mint = '#4c8977',
-  clay = '#df754d'
+export const white = '#f7f1e6',
+  wood = '#b9976d',
+  oak = '#dcc29c',
+  dark = '#34393a',
+  off = '#efe7db',
+  mint = '#5f8a7c',
+  clay = '#c8643b'
 const cache = new Map<string, T.BufferGeometry>()
 const paints = new Map<string, T.MeshLambertMaterial>()
 export function shape(key: string, create: () => T.BufferGeometry) {

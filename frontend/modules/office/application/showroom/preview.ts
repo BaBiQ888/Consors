@@ -78,7 +78,7 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
   const desk = new T.Group(),
     keyboard = studio.part('keyboard')
   const worktop = studio.part('worktop')
-  worktop.scale.set(0.413, 1, 0.537)
+  worktop.scale.set(0.686, 1, 0.731)
   worktop.position.z = 0.95
   keyboard.position.set(0, 0.976, 0.774)
   keyboard.rotation.y = Math.PI

@@ -409,6 +409,8 @@
         "frontend/modules/office/application/patrolHands.ts",
         "frontend/modules/office/application/faceShape.ts",
         "shared/domain/office/appearance.ts",
+        "frontend/modules/office/application/showroom/atelier.ts",
+        "frontend/demos/fixtures.ts",
         "frontend/modules/office/application/contactShade.ts"
       ],
       "tests": [
@@ -420,7 +422,8 @@
         "tests/shell-layers.test.mjs",
         "tests/office-appearance.test.mjs",
         "tests/office-face.test.mjs",
-        "tests/office-portrait.test.mjs"
+        "tests/office-portrait.test.mjs",
+        "tests/office-patrol.test.mjs"
       ],
       "criteria": [
         "A22",

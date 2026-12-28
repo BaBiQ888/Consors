@@ -41,7 +41,7 @@ export function furniture(studio: Studio, item: Item) {
   const put = assemble(studio, root)
   if (item.kind === 'desk') {
     const style = Number(item.id.slice(1)) % 6
-    put('worktop', 0, 0.41).scale.set(0.602, 1, 0.735)
+    put('worktop', 0, 0.41)
     put('drawer', 0.862, 0.415)
     put(
       'display',
@@ -226,20 +226,20 @@ export function interior(studio: Studio) {
     [-2.7, 5.6],
     [4, 3],
   ]) {
-    box(fittingsGroup, '#526858', 7, 0.439, z, 0.15, 0.88, d)
-    box(fittingsGroup, '#E1A36B', 7, 0.92, z, 0.21, 0.086, d, 0.018)
+    box(fittingsGroup, '#2f5d5a', 7, 0.439, z, 0.15, 0.88, d)
+    box(fittingsGroup, '#dcc29c', 7, 0.92, z, 0.21, 0.086, d, 0.018)
   }
-  for (const z of [0.06, 2.54]) box(fittingsGroup, '#805735', 7, 1.33, z, 0.19, 2.66, 0.18, 0.026)
-  box(fittingsGroup, '#E1AC71', 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
+  for (const z of [0.06, 2.54]) box(fittingsGroup, '#b9976d', 7, 1.33, z, 0.19, 2.66, 0.18, 0.026)
+  box(fittingsGroup, '#dcc29c', 7, 2.68, 1.3, 0.26, 0.17, 2.76, 0.035)
   flatten(fittingsGroup)
   slab(studio, wing, 7, -5.5, 6, 11)
   assemble(studio, wing)('wall', 7, 5.5).scale.x = 6 / 11
   // Pantries, boards and artwork need support when pulled away from the perimeter.
   function backing(parent: T.Group, x: number, z: number, w: number, h: number) {
     const back = group(parent)
-    box(back, '#E7C198', x, h / 2, z, w, h, 0.12, 0.048)
-    box(back, '#B67643', x, h, z, w + 0.03, 0.074, 0.16, 0.02)
-    box(back, '#B67643', x, 0.13, z + 0.075, w, 0.21, 0.062)
+    box(back, '#ebe2d4', x, h / 2, z, w, h, 0.12, 0.048)
+    box(back, '#b9976d', x, h, z, w + 0.03, 0.074, 0.16, 0.02)
+    box(back, '#b9976d', x, 0.13, z + 0.075, w, 0.21, 0.062)
     flatten(back)
     return back
   }

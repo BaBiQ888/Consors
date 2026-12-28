@@ -1,4 +1,5 @@
 import { figurine, type Figurine } from './figurine'
+import { atelier, limewash, recolor, terrazzo } from './atelier'
 import { appearanceFor, type Appearance } from '../../../../../shared/domain/office/appearance'
 import { fittings } from '../../../../../shared/domain/office/fittings'
 import { bounds, localToWorld } from '../../../../../shared/domain/office/floor'
@@ -39,7 +40,9 @@ function merge(shapes: Shape[], batch: Instance[]) {
     const m = transform.map((n) => n / 100000)
     matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1)
     normal.getNormalMatrix(matrix)
-    color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace)
+    const mapped = recolor[(rgb[0] << 16) + (rgb[1] << 8) + rgb[2]]
+    if (mapped) color.set(mapped)
+    else color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace)
     for (const i of faces) indices[cursor++] = vertex + i
     for (let j = 0; j < v.length; j += 6) {
       const offset = 3 * vertex++
@@ -198,6 +201,11 @@ export function loadStudio(only?: ReadonlySet<string>) {
     const geo = merge(shapes, batch)
     models.set(key, geo)
   }
+  // The shell and the work furniture are generated; see atelier.ts.
+  for (const [key, geo] of atelier(only)) {
+    models.get(key)?.dispose()
+    models.set(key, geo)
+  }
   const surfaces = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.73,
@@ -247,6 +255,7 @@ export function loadStudio(only?: ReadonlySet<string>) {
   })
   const floor = surfaces.clone()
   const backdrop = surfaces.clone()
+  // Limewash on the plaster face of the north wall; the wainscot stays as built.
   backdrop.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 roomPoint;\n' +
@@ -256,30 +265,32 @@ export function loadStudio(only?: ReadonlySet<string>) {
       )
     shader.fragmentShader =
       'varying vec3 roomPoint;\n' +
+      limewash +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      if(roomPoint.z < -10.93) diffuseColor.rgb *= 1.25+.5*smoothstep(.3,3.9,roomPoint.y);
+      if(roomPoint.z < -10.93) diffuseColor.rgb *= limewash(roomPoint.xy) * (1.0 + 0.05 * smoothstep(0.3, 3.9, roomPoint.y));
     `,
       )
   }
-  // Oak grain is evaluated in the original plank coordinates, independent of the camera.
+  // Terrazzo in world coordinates, continuous across tiled bays.
+  floor.roughness = 0.48
   floor.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'varying vec2 plank;\n' +
+      'varying vec2 terrazzoPoint;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nplank = position.xz;',
+        '#include <begin_vertex>\nterrazzoPoint = (modelMatrix * vec4(position, 1.0)).xz;',
       )
     shader.fragmentShader =
-      'varying vec2 plank;\n' +
+      'varying vec2 terrazzoPoint;\n' +
+      terrazzo +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      float t = plank.y*178.0 + sin(plank.x*3.4+plank.y*12.0)*1.6;
-      diffuseColor.rgb *= 1.0 + .026*sin(t) + .027*cos(.41*t) + .033*sin(.083*t);
+      diffuseColor.rgb = terrazzo(terrazzoPoint, diffuseColor.rgb * vec3(0.76, 0.71, 0.63));
     `,
       )
   }
@@ -415,12 +426,12 @@ export function loadStudio(only?: ReadonlySet<string>) {
     scene.clear()
   }
   function decorate(theme?: { floor: string; wall: string }) {
-    // Match the tint to the oak and plaster albedo already baked into the model.
+    // Tint the terrazzo base and the limewash; the default theme leaves both as built.
     floor.color.set(theme?.floor ?? 0xffffff)
     backdrop.color.set(theme?.wall ?? 0xffffff)
     if (theme) {
-      floor.color.multiply(new T.Color(1.28, 1.99, 3.24))
-      backdrop.color.multiplyScalar(1.17)
+      floor.color.multiplyScalar(1.12)
+      backdrop.color.multiplyScalar(1.08)
     }
   }
   function costume(a: Appearance): Figurine {

@@ -26,9 +26,9 @@
 
 工位按 CEO 办公室的局部坐标选择办公桌后方最近的转椅。无椅时在室内找空地，避开地面家具和汇报点。没有足够空间时保留对话入口。人物与桌面分别命中聊天和派工。射线击中桌面以下被遮挡的身体时，优先检查实际桌面。布置时移除人物拾取，保留房间供编辑。人物独立于日常活动队列，随场景释放。[家具与朝向测试](../../tests/office-interior.test.mjs)
 
-- [Blender 源场景](../../docs/assets/little-sun.blend)为项目原创，无外部贴图或第三方模型。仅改模型时需要 Blender 4.5 LTS。在仓库根目录执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/export-showroom.py`，再执行 `npm run build:frontend`。
+- [Blender 源场景](../../docs/assets/little-sun.blend)为项目原创，无外部贴图或第三方模型，现在只提供道具、植物和宠物；外壳、办公桌、抽屉柜、转椅和人物都由代码生成。仅改这些道具时需要 Blender 4.5 LTS。在仓库根目录执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/export-showroom.py`，再执行 `npm run build:frontend`。
 - [导出脚本](../../scripts/export-showroom.py)按父对象和支点拆分家具，在组件内部采样遮蔽，避免搬走桌子后地板残留旧阴影。压缩后的[内嵌数据](../../frontend/modules/office/application/showroom/asset.ts)由[解码器](../../frontend/modules/office/application/showroom/geometry.ts)离线读取。几何、材质由场景共享和释放，沿用 Three.js 与 fflate。
-- [室内组件](../../frontend/modules/office/application/showroom/world.ts)依布局拼装地板、公共设施、家具与宠物。[设施支点](../../frontend/modules/office/application/amenities.ts)把原始模型转到当前中心和朝向，WebGL 与软件场景共用。茶水间灯光、桌面灯光和地面阴影跟随布置。复用[建造层](../../frontend/modules/office/application/layoutArt.ts)的房间、隔断与门洞。扩建时按新边界拼接木地板、外墙与窗景。
+- [室内组件](../../frontend/modules/office/application/showroom/world.ts)依布局拼装地板、公共设施、家具与宠物。[设施支点](../../frontend/modules/office/application/amenities.ts)把原始模型转到当前中心和朝向，WebGL 与软件场景共用。茶水间灯光、桌面灯光和地面阴影跟随布置。复用[建造层](../../frontend/modules/office/application/layoutArt.ts)的房间、隔断与门洞。扩建时按新边界拼接水磨石地面、外墙与窗景。
 - [路线](../../frontend/modules/office/application/showroom/routes.ts)沿用公司布局的寻路网格，以会议室门口衔接内部座位。[动作协调](../../frontend/modules/office/application/showroom/motion.ts)按员工编号绑定真实座位，依据任务占用、预留与会议成员决定返岗、参会和打字。换布局时作废旧路线。[姿态](../../frontend/modules/office/application/showroom/actor.ts)按路程驱动步态，平滑过渡到坐姿后交替按键。
 - 手动演示仅改变画面，不创建业务事件。系统减少动态效果时关闭随机外出和日常打字。详见[动作与布局测试](../../tests/showroom.test.mjs)和[实机记录](../../docs/acceptance/showroom.md)。
 
@@ -130,6 +130,21 @@ V 沿用俯视切换，C 和人称按钮在巡视内切换。两个巡视视角�
 - **四肢和鞋**：沿用锥形四肢、平底鞋面和薄鞋底，鞋底贴地。
 
 退化面（扫掠两端、压平的嘴沿）上的法线改为背离部件中心，避免零长度法线。验证用[外观](../../tests/office-appearance.test.mjs)、[面部](../../tests/office-face.test.mjs)、[头像](../../tests/office-portrait.test.mjs)及巡视、楼层、展厅等用例；隔离断言改为与一个默认人物的头部比较，展厅资源检查不再要求旧头模型。
+
+## 建筑重设计 · A22
+
+2026-12-28。办公室改为“晴窗水磨石工作室”：暖灰水磨石地面、石灰墙配竖条白蜡木护墙、拱形青铜钢窗、建筑模型式的石色底座，家具以白蜡木、油灰色和鼠尾草绿为主，点缀陶土红、赭黄、墨蓝和孔雀绿。新几何都在 [atelier.ts](../../frontend/modules/office/application/showroom/atelier.ts) 里用代码生成，沿用原部件名、原点和尺寸，平铺、拾取、碰撞和着色器里的房间坐标不变。
+
+- **地面**：`floor` 改为平板，材质在世界坐标里画水磨石：两种尺度的石子，颜色与胶结料混合以保持柔和，每两米一道黄铜分隔条，抛光面粗糙度 0.48。按世界坐标计算，扩建拼接处连续。
+- **底座**：`base` 是浅石色压边、暖灰石材主体和深色踢脚三段。
+- **北墙**：`wall` 的石灰面在 z −10.935，着色器只在这一面加石灰斑驳和向上的轻微提亮；前面是竖条白蜡木护墙、圆木压条、踢脚和檐口。巡视视角补齐的南墙和东墙（[patrolInterior.ts](../../frontend/modules/office/application/patrolInterior.ts)）用同样的护墙和配色，天花板梁改为白蜡木色。
+- **西窗**：`windows` 为六个拱形开间，每间有青铜窗框、一根竖梃、两道横档和石灰拱肩；窗台为白蜡木，下方石灰矮墙。天空裁剪范围不变。
+- **工位家具**：`worktop` 按最终尺寸建模（不再缩放），白蜡木桌面配四条外撇锥形腿和后横撑；`drawer` 为油灰色柜身、三个鼠尾草绿抽屉面和黄铜拉手；`chair0`–`chair5` 为五爪转椅，白蜡木弧形靠背壳，坐垫与靠垫分别用陶土红、孔雀绿、赭黄、鼠尾草绿、墨蓝和玫瑰色。座面高 0.6，入座位置与 `swivel` 名称不变。
+- **其余道具**：Blender 道具的实例颜色在合并时按 `recolor` 映射到同一调色板，植物和宠物保留原色。隔断、卫生间、东翼栏杆、背景墙和共享色板（[fixtures.ts](../../frontend/demos/fixtures.ts)）同步换色；会议室层（[projectRoomScene.ts](../../frontend/modules/office/application/projectRoomScene.ts)）的玻璃框改为窗框同款青铜色，木作改为白蜡木色。
+- **主题**：`decorate()` 直接用主题色给水磨石底色和石灰墙着色，默认主题不着色。
+- **资源包**：导出脚本不再导出已生成的部件，`asset.ts` 去掉地面、底座、北墙、西窗、桌面、抽屉柜和六把椅子（456KB → 326KB，未重新运行 Blender，按导出脚本的压缩顺序裁剪）。
+
+验证用[展厅](../../tests/showroom.test.mjs)、[室内](../../tests/office-interior.test.mjs)、[楼层](../../tests/office-floor.test.mjs)、[巡视](../../tests/office-patrol.test.mjs)、M21 主题、项目会议室等用例，以及 SwiftShader 下的俯视全景、放大和第一、第三人称巡视画面。
 
 ## 接触阴影 · A22
 

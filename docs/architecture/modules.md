@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 767 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 768 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 70
 
@@ -83,7 +83,7 @@
 | [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 57 / 4 | [M44](../../specs/044-m44/plan.md)、[M110](../../specs/110-m110/plan.md) |
 | [frontend/app/workbench/useWorkbench.ts](../../frontend/app/workbench/useWorkbench.ts) | 7 / 2 | — |
 
-## 前端 · 业务模块 · 326
+## 前端 · 业务模块 · 327
 
 办公室、员工、协作、项目、平台、知识、工具、组织和质量。
 
@@ -266,13 +266,14 @@
 | [frontend/modules/office/application/showroom/actor.ts](../../frontend/modules/office/application/showroom/actor.ts) | 9 / 5 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/anatomy.ts](../../frontend/modules/office/application/showroom/anatomy.ts) | 3 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/asset.ts](../../frontend/modules/office/application/showroom/asset.ts) | 0 / 1 | [M9](../../specs/009-m09/plan.md) |
+| [frontend/modules/office/application/showroom/atelier.ts](../../frontend/modules/office/application/showroom/atelier.ts) | 0 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/contour.ts](../../frontend/modules/office/application/showroom/contour.ts) | 1 / 3 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/details.ts](../../frontend/modules/office/application/showroom/details.ts) | 2 / 1 | — |
 | [frontend/modules/office/application/showroom/expressions.ts](../../frontend/modules/office/application/showroom/expressions.ts) | 4 / 2 | — |
 | [frontend/modules/office/application/showroom/facePicking.ts](../../frontend/modules/office/application/showroom/facePicking.ts) | 4 / 2 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/figurine.ts](../../frontend/modules/office/application/showroom/figurine.ts) | 6 / 2 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/garment.ts](../../frontend/modules/office/application/showroom/garment.ts) | 1 / 1 | — |
-| [frontend/modules/office/application/showroom/geometry.ts](../../frontend/modules/office/application/showroom/geometry.ts) | 7 / 11 | [M9](../../specs/009-m09/plan.md)、[M10](../../specs/010-m10/plan.md) |
+| [frontend/modules/office/application/showroom/geometry.ts](../../frontend/modules/office/application/showroom/geometry.ts) | 8 / 11 | [M9](../../specs/009-m09/plan.md)、[M10](../../specs/010-m10/plan.md) |
 | [frontend/modules/office/application/showroom/meetingSpeech.ts](../../frontend/modules/office/application/showroom/meetingSpeech.ts) | 6 / 1 | [M16](../../specs/016-m16/plan.md) |
 | [frontend/modules/office/application/showroom/motion.ts](../../frontend/modules/office/application/showroom/motion.ts) | 17 / 1 | [M9](../../specs/009-m09/plan.md)、[M16](../../specs/016-m16/plan.md) |
 | [frontend/modules/office/application/showroom/narration.ts](../../frontend/modules/office/application/showroom/narration.ts) | 9 / 3 | [M9](../../specs/009-m09/plan.md) |
@@ -442,7 +443,7 @@
 | [frontend/application/pipeline.ts](../../frontend/application/pipeline.ts) | 0 / 2 | — |
 | [frontend/contracts/navigation.ts](../../frontend/contracts/navigation.ts) | 0 / 6 | — |
 | [frontend/demos/demo.ts](../../frontend/demos/demo.ts) | 6 / 0 | — |
-| [frontend/demos/fixtures.ts](../../frontend/demos/fixtures.ts) | 1 / 9 | — |
+| [frontend/demos/fixtures.ts](../../frontend/demos/fixtures.ts) | 1 / 9 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/demos/operationsDemo.ts](../../frontend/demos/operationsDemo.ts) | 9 / 1 | — |
 | [frontend/host/bridge.mjs](../../frontend/host/bridge.mjs) | 3 / 1 | — |
 | [frontend/host/page.mjs](../../frontend/host/page.mjs) | 0 / 1 | [M80](../../specs/080-m80/plan.md) |

@@ -289,6 +289,11 @@ def bake(tree, item):
     item.append("".join("0123456789abcdef"[q] for q in values))
 
 
+# The shell, desks and chairs are generated in atelier.ts; drop the authored ones.
+GENERATED = {"floor", "base", "wall", "windows", "worktop", "drawer"} | {f"chair{i}" for i in range(6)}
+for name in GENERATED:
+    groups.pop(name, None)
+
 # Bake shadows within each rigid assembly, never onto the editable floor.
 for name, batch in groups.items():
     if name in {"floor", "base", "glass", "sky", "windows", "wall"} or name.startswith("chair"):
