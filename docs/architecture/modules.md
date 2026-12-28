@@ -4,7 +4,7 @@
 
 [架构决策](../architecture.md) · [设计总表](../../specs/README.md)
 
-共 768 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
+共 767 个源文件。表中的依赖包含静态导入、明确路径的动态导入和类型引用。当前端或服务注入函数、通过网络通信、收发事件时，请同时看模块设计。点击文件可进源码，使用 npm run impact -- 跟随文件路径查受影响的设计和回归。
 
 ## 前端 · 应用外壳 · 70
 
@@ -83,7 +83,7 @@
 | [frontend/app/workbench/registry.ts](../../frontend/app/workbench/registry.ts) | 57 / 4 | [M44](../../specs/044-m44/plan.md)、[M110](../../specs/110-m110/plan.md) |
 | [frontend/app/workbench/useWorkbench.ts](../../frontend/app/workbench/useWorkbench.ts) | 7 / 2 | — |
 
-## 前端 · 业务模块 · 327
+## 前端 · 业务模块 · 326
 
 办公室、员工、协作、项目、平台、知识、工具、组织和质量。
 
@@ -233,7 +233,7 @@
 | [frontend/modules/office/application/deskDisplay.ts](../../frontend/modules/office/application/deskDisplay.ts) | 3 / 1 | [M1](../../specs/001-m01/plan.md) |
 | [frontend/modules/office/application/deskReport.ts](../../frontend/modules/office/application/deskReport.ts) | 1 / 2 | [M1](../../specs/001-m01/plan.md) |
 | [frontend/modules/office/application/deskWork.ts](../../frontend/modules/office/application/deskWork.ts) | 5 / 7 | [M1](../../specs/001-m01/plan.md) |
-| [frontend/modules/office/application/faceShape.ts](../../frontend/modules/office/application/faceShape.ts) | 1 / 5 | — |
+| [frontend/modules/office/application/faceShape.ts](../../frontend/modules/office/application/faceShape.ts) | 1 / 6 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/floorPreviews.ts](../../frontend/modules/office/application/floorPreviews.ts) | 12 / 1 | [M9](../../specs/009-m09/plan.md)、[M21](../../specs/021-m21/plan.md) |
 | [frontend/modules/office/application/floorScene.ts](../../frontend/modules/office/application/floorScene.ts) | 8 / 3 | [M21](../../specs/021-m21/plan.md) |
 | [frontend/modules/office/application/floorStack.ts](../../frontend/modules/office/application/floorStack.ts) | 0 / 4 | [M9](../../specs/009-m09/plan.md)、[M21](../../specs/021-m21/plan.md) |
@@ -263,15 +263,16 @@
 | [frontend/modules/office/application/seatPicker.ts](../../frontend/modules/office/application/seatPicker.ts) | 1 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/seats.ts](../../frontend/modules/office/application/seats.ts) | 6 / 6 | [M9](../../specs/009-m09/plan.md)、[M21](../../specs/021-m21/plan.md) |
 | [frontend/modules/office/application/shade.ts](../../frontend/modules/office/application/shade.ts) | 0 / 6 | — |
-| [frontend/modules/office/application/showroom/actor.ts](../../frontend/modules/office/application/showroom/actor.ts) | 8 / 5 | [M9](../../specs/009-m09/plan.md) |
+| [frontend/modules/office/application/showroom/actor.ts](../../frontend/modules/office/application/showroom/actor.ts) | 9 / 5 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/anatomy.ts](../../frontend/modules/office/application/showroom/anatomy.ts) | 3 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/asset.ts](../../frontend/modules/office/application/showroom/asset.ts) | 0 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/contour.ts](../../frontend/modules/office/application/showroom/contour.ts) | 1 / 3 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/details.ts](../../frontend/modules/office/application/showroom/details.ts) | 2 / 1 | — |
-| [frontend/modules/office/application/showroom/expressions.ts](../../frontend/modules/office/application/showroom/expressions.ts) | 4 / 3 | — |
+| [frontend/modules/office/application/showroom/expressions.ts](../../frontend/modules/office/application/showroom/expressions.ts) | 4 / 2 | — |
 | [frontend/modules/office/application/showroom/facePicking.ts](../../frontend/modules/office/application/showroom/facePicking.ts) | 4 / 2 | [M9](../../specs/009-m09/plan.md) |
+| [frontend/modules/office/application/showroom/figurine.ts](../../frontend/modules/office/application/showroom/figurine.ts) | 6 / 2 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/garment.ts](../../frontend/modules/office/application/showroom/garment.ts) | 1 / 1 | — |
-| [frontend/modules/office/application/showroom/geometry.ts](../../frontend/modules/office/application/showroom/geometry.ts) | 9 / 12 | [M9](../../specs/009-m09/plan.md)、[M10](../../specs/010-m10/plan.md) |
+| [frontend/modules/office/application/showroom/geometry.ts](../../frontend/modules/office/application/showroom/geometry.ts) | 7 / 11 | [M9](../../specs/009-m09/plan.md)、[M10](../../specs/010-m10/plan.md) |
 | [frontend/modules/office/application/showroom/meetingSpeech.ts](../../frontend/modules/office/application/showroom/meetingSpeech.ts) | 6 / 1 | [M16](../../specs/016-m16/plan.md) |
 | [frontend/modules/office/application/showroom/motion.ts](../../frontend/modules/office/application/showroom/motion.ts) | 17 / 1 | [M9](../../specs/009-m09/plan.md)、[M16](../../specs/016-m16/plan.md) |
 | [frontend/modules/office/application/showroom/narration.ts](../../frontend/modules/office/application/showroom/narration.ts) | 9 / 3 | [M9](../../specs/009-m09/plan.md) |
@@ -282,11 +283,9 @@
 | [frontend/modules/office/application/showroom/prosody.ts](../../frontend/modules/office/application/showroom/prosody.ts) | 1 / 3 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/roomSound.ts](../../frontend/modules/office/application/showroom/roomSound.ts) | 2 / 5 | — |
 | [frontend/modules/office/application/showroom/routes.ts](../../frontend/modules/office/application/showroom/routes.ts) | 5 / 2 | [M9](../../specs/009-m09/plan.md) |
-| [frontend/modules/office/application/showroom/sculpt.ts](../../frontend/modules/office/application/showroom/sculpt.ts) | 4 / 4 | [M9](../../specs/009-m09/plan.md) |
-| [frontend/modules/office/application/showroom/smoothFace.ts](../../frontend/modules/office/application/showroom/smoothFace.ts) | 0 / 1 | — |
+| [frontend/modules/office/application/showroom/sculpt.ts](../../frontend/modules/office/application/showroom/sculpt.ts) | 4 / 3 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/strands.ts](../../frontend/modules/office/application/showroom/strands.ts) | 2 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/voice.ts](../../frontend/modules/office/application/showroom/voice.ts) | 2 / 2 | — |
-| [frontend/modules/office/application/showroom/wardrobe.ts](../../frontend/modules/office/application/showroom/wardrobe.ts) | 7 / 1 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/showroom/world.ts](../../frontend/modules/office/application/showroom/world.ts) | 10 / 5 | [M9](../../specs/009-m09/plan.md) |
 | [frontend/modules/office/application/simpleFitting.ts](../../frontend/modules/office/application/simpleFitting.ts) | 4 / 3 | [M10](../../specs/010-m10/plan.md) |
 | [frontend/modules/office/application/studio.ts](../../frontend/modules/office/application/studio.ts) | 3 / 13 | [M6](../../specs/006-m06/plan.md) |
@@ -823,7 +822,7 @@
 | [shared/domain/knowledge/learning.ts](../../shared/domain/knowledge/learning.ts) | 4 / 7 | [M46](../../specs/046-m46/plan.md) |
 | [shared/domain/knowledge/library.ts](../../shared/domain/knowledge/library.ts) | 3 / 13 | [M15](../../specs/015-m15/plan.md)、[M38](../../specs/038-m38/plan.md)、[M54](../../specs/054-m54/plan.md) |
 | [shared/domain/knowledge/memory.ts](../../shared/domain/knowledge/memory.ts) | 3 / 6 | [M34](../../specs/034-m34/plan.md) |
-| [shared/domain/office/appearance.ts](../../shared/domain/office/appearance.ts) | 2 / 29 | [M1](../../specs/001-m01/plan.md) |
+| [shared/domain/office/appearance.ts](../../shared/domain/office/appearance.ts) | 2 / 29 | [M1](../../specs/001-m01/plan.md)、[M9](../../specs/009-m09/plan.md) |
 | [shared/domain/office/contour.ts](../../shared/domain/office/contour.ts) | 0 / 6 | [M1](../../specs/001-m01/plan.md) |
 | [shared/domain/office/departments.ts](../../shared/domain/office/departments.ts) | 2 / 2 | [M101](../../specs/101-m101/plan.md) |
 | [shared/domain/office/expansion.ts](../../shared/domain/office/expansion.ts) | 3 / 22 | [M21](../../specs/021-m21/plan.md) |

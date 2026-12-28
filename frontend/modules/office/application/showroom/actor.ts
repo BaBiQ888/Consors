@@ -1,15 +1,16 @@
-import type { Appearance } from '../../../../../shared/domain/office/appearance'
+import { appearanceFor, type Appearance } from '../../../../../shared/domain/office/appearance'
 import * as T from 'three'
 import { naturalBody, naturalHeadScale } from './anatomy'
 import { Performance, rehearsal, type Direction } from './performance'
 import { portrait } from './portrait'
 import type { Surface } from '../photo/surface'
 import { readSurface } from '../photo/surfaceStore'
-import { trousers, type LimbShape, type Studio } from './geometry'
+import type { LimbShape, Studio } from './geometry'
+import type { Figurine } from './figurine'
 import type { Visit } from '../../../../../shared/domain/office/rooms'
 
 const gaze = [0.19, 0.232, 0.08, 0.195, 0.193, 0.14]
-const fabrics = ['#D68A2D', '#445D4A', '#F1D5AB', '#F1CD8C', '#3D604F', '#F0CC95']
+const headStyle = 0.86
 const up = new T.Vector3(0, 1, 0)
 const smooth = (v: number) => v * v * (3 - 2 * v)
 const mix = T.MathUtils.lerp
@@ -33,7 +34,7 @@ export class EmployeeFigure {
   private readonly seat?: T.Mesh
   private readonly gaze: number
   private readonly paints = new Map<string, T.MeshStandardMaterial>()
-  private readonly costume?: ReturnType<Studio['costume']>
+  private readonly costume: Figurine
   private readonly build: number
   private readonly height: number
   private natural?: ReturnType<typeof naturalBody>
@@ -72,68 +73,71 @@ export class EmployeeFigure {
     seed = look,
   ) {
     this.performance = previous?.performance ?? new Performance(seed)
-    const model = [2, 1, 4, 5, 0, 3][look % 6] ?? 4
+    // Staff without a saved look wear one of the six shared default figures.
+    const custom = a
+    a ??= appearanceFor(look)
     if (previous) {
       this.phase = previous.phase
       this.bend = previous.bend
       this.typing = previous.typing
     }
-    const fabric = a?.topColor ?? fabrics[model]
-    this.build = (a?.build ?? 100) / 100
-    this.height = (a?.height ?? 100) / 100
-    const head = (a?.head ?? 100) / 100
-    const size = (a?.width ?? 100) / 100
-    const skin = a?.skin ?? '#FFC198'
-    const cloth = a?.bottomColor
-    const limb = (hex: string, shape: LimbShape = false) =>
-      studio.limb(hex, shape, a ? this.paints : undefined)
-    this.costume = a && studio.costume(a)
+    const fabric = a.topColor
+    this.build = a.build / 100
+    this.height = a.height / 100
+    const head = a.head / 100
+    const size = a.width / 100
+    const skin = a.skin
+    const cloth = a.bottomColor
+    const limb = (hex: string, shape: LimbShape = false) => studio.limb(hex, shape, this.paints)
+    this.costume = custom ? studio.costume(custom) : studio.preset(look)
     this.gaze = gaze[look % 6] ?? 0
-    this.head = this.costume?.head ?? studio.part('head' + model)
-    this.head.position.set(0, 1.813 + (head - 1) * 0.46, 0.065)
-    this.head.scale.set(head * size, head / this.height, head)
-    if (a?.portrait) {
+    this.head = this.costume.head
+    // Figurine heads are a little smaller than the old busts and sit on the neck.
+    const style = headStyle * head
+    this.head.position.set(0, 1.757 + (head - 1) * 0.4, 0.05)
+    this.head.scale.set(style * size, style / this.height, style)
+    if (a.portrait) {
       const mount = (surface?: Surface) => {
         if (this.disposed || !surface || surface.id !== a.portrait) return
         this.realistic = portrait(this.head, { ...a, ...this.latest }, surface)
-        this.extra = this.costume?.accessories(surface.targets[0].y)
+        this.extra = this.costume.accessories(surface.targets[0].y)
         if (this.extra) this.head.add(this.extra)
         ready?.()
       }
       if (draft) mount(draft)
       else void readSurface(a.portrait).then(mount)
     }
-    const body = this.costume?.body ?? studio.part('body' + model)
+    const body = this.costume.body
     body.scale.set(this.build, 1, Math.sqrt(this.build))
     this.torso.scale.y = this.height
     this.torso.add(body, this.head)
-    if (this.costume?.skirt) this.root.add(this.costume.skirt)
+    if (this.costume.skirt) this.root.add(this.costume.skirt)
     this.root.add(this.torso)
     this.limbs = [-1, 1].map((side) => {
       const upper = limb(fabric, 'upper'),
         lower = limb(fabric, 'lower'),
         hand = limb(skin, true)
       const thumb = limb(skin, true)
-      const legs = a?.bottom === 'skirt' ? '#fff1dc' : (cloth ?? trousers)
+      const legs = a.bottom === 'skirt' ? '#fff1dc' : cloth
       const thigh = limb(legs, 'thigh'),
         shin = limb(legs, 'shin')
-      const shoe = limb(a?.shoeColor ?? '#FFF1D6', 'shoe'),
-        sole = limb(a?.shoes === 'loafers' ? '#493530' : '#C99468', 'sole')
+      const shoe = limb(a.shoeColor, 'shoe'),
+        sole = limb(a.shoes === 'loafers' ? '#493530' : '#C99468', 'sole')
       hand.scale.set(0.1, 0.09, 0.108)
       thumb.scale.set(0.046, 0.052, 0.055)
       shoe.scale.set(0.13, 0.112, 0.19)
       sole.scale.set(0.136, 0.05, 0.205)
-      if (a?.shoes === 'loafers') {
+      if (a.shoes === 'loafers') {
         shoe.scale.set(0.128, 0.094, 0.2)
         sole.scale.set(0.132, 0.04, 0.21)
       }
       this.root.add(upper, lower, hand, thumb, thigh, shin, shoe, sole)
       return { side, upper, lower, hand, thumb, thigh, shin, shoe, sole }
     })
-    if (a && this.costume && (a.bodyStyle ?? (a.portrait ? 'natural' : 'classic')) === 'natural') {
+    if ((a.bodyStyle ?? (a.portrait ? 'natural' : 'classic')) === 'natural') {
       this.natural = naturalBody(a, this.root, this.torso, this.head, this.costume, this.limbs)
-    } else if (a?.bottom !== 'skirt') {
-      this.seat = limb(cloth ?? trousers, true)
+    } else if (a.bottom !== 'skirt') {
+      this.seat = limb(cloth, true)
       this.root.add(this.seat)
     }
   }
@@ -147,7 +151,7 @@ export class EmployeeFigure {
   sculpt(edits: Appearance['sculpt'], contour?: Appearance['contour']) {
     this.latest = { sculpt: edits, contour }
     if (this.realistic) this.realistic.sculpt(edits, contour)
-    else this.costume?.sculpt(edits, contour)
+    else this.costume.sculpt(edits, contour)
   }
   dispose() {
     this.disposed = true
@@ -155,9 +159,11 @@ export class EmployeeFigure {
     this.realistic?.dispose()
     this.extra?.geometry.dispose()
     this.root.removeFromParent()
-    this.costume?.head.geometry.dispose()
-    this.costume?.body.geometry.dispose()
-    this.costume?.skirt?.geometry.dispose()
+    if (!this.costume.shared) {
+      this.costume.head.geometry.dispose()
+      this.costume.body.geometry.dispose()
+      this.costume.skirt?.geometry.dispose()
+    }
     this.paints.forEach((p) => p.dispose())
     this.paints.clear()
   }
@@ -203,7 +209,7 @@ export class EmployeeFigure {
       radius = Math.sqrt(width)
     const rise = (0.351 + h * 0.72) * (1 - f) + 0.041 * Math.abs(stride) + breathing
     this.torso.position.set(0.028 * stride, rise - 0.69 * h, 0.157 * midway)
-    const skirt = this.costume?.skirt
+    const skirt = this.costume.skirt
     if (skirt) {
       skirt.position.set(0.028 * stride, 0.746 + rise, 0.032 + 0.045 * midway)
       skirt.rotation.x = -f * 1.32
@@ -285,7 +291,7 @@ export class EmployeeFigure {
         dy = hip.y - ankle.y
       const len = Math.hypot(dy, dz),
         arc = Math.sqrt(
-          Math.max(0, (this.costume ? 0.446 + 0.024 * f + h * 0.36 : 0.47) ** 2 - len ** 2 / 4),
+          Math.max(0, (0.446 + 0.024 * f + h * 0.36) ** 2 - len ** 2 / 4),
         )
       const knee = v(0.172 * s, hip.y - dy / 2 + (arc * dz) / len, dz / 2 + (arc * dy) / len)
       connect(l.thigh, hip, knee, 0.139 * radius)
@@ -312,7 +318,7 @@ export class EmployeeFigure {
           0.065 * this.typing * press,
         mix(0.147 - 0.314 * swing, 0.69, f) + this.typing * (0.093 + 0.038 * Math.cos(8 * t + s)),
       )
-      if (this.costume && sit && !working && !discussing && !visit) {
+      if (sit && !working && !discussing && !visit) {
         hand.y -= 0.163 * f
         hand.z -= 0.343 * f
         hand.x += s * 0.062 * f
