@@ -5,7 +5,7 @@ import { ball, box, chair, cyl, flatten, group } from '../../../demos/fixtures'
 import { free, furnishing, person } from './art'
 import { EmployeeFigure } from './showroom/actor'
 import type { Studio } from './showroom/geometry'
-import { assemble, furniture, slab } from './showroom/world'
+import { assemble, furniture, glaze, slab } from './showroom/world'
 import { simpleFitting } from './simpleFitting'
 import { shade } from './shade'
 import { bayDepth, bayWidth, roomSeats, type Bay, type FloorView, type MeetingPlan } from './meetingPlan'
@@ -33,8 +33,7 @@ function building(plan: MeetingPlan, studio?: Studio) {
         slab(studio, root, x, back + row * depth / rows, bayWidth, depth / rows)
       put('wall', x, back + 11).scale.x = bayWidth / 11
     }
-    for (let i = 1; i <= rows; i++) for (const part of ['windows', 'sky'])
-      put(part, side, back + i * depth / rows).scale.z = depth / rows / 11
+    for (let i = 1; i <= rows; i++) glaze(studio, root, side, back + i * depth / rows, depth / rows)
   } else {
     box(frame, '#dcc29c', 0, -0.13, 0, width, 0.25, depth)
     box(frame, '#ffe3be', 0, 1.9, back, width, 3.8, 0.14)

@@ -334,8 +334,27 @@ function hairMass(a: Appearance, capped: boolean) {
       base[i * 3 + 2] + normal[i * 3 + 2] * r,
     )
   }
-  g.computeVertexNormals()
-  return g
+  // Drop triangles that lie entirely inside the skull; they can never show.
+  const index = g.index!
+  const kept: number[] = []
+  for (let k = 0; k < index.count; k += 3) {
+    const a = index.getX(k),
+      b = index.getX(k + 1),
+      c = index.getX(k + 2)
+    if (lift[a] > -0.008 || lift[b] > -0.008 || lift[c] > -0.008) kept.push(a, b, c)
+  }
+  // Keep only the vertices those triangles use.
+  const remap = new Int32Array(pos.count).fill(-1)
+  const used: number[] = []
+  for (const v of kept) if (remap[v] < 0) remap[v] = used.push(v) - 1
+  const compact = new T.BufferGeometry()
+  const points = new Float32Array(used.length * 3)
+  used.forEach((v, i) => points.set([pos.getX(v), pos.getY(v), pos.getZ(v)], i * 3))
+  compact.setAttribute('position', new T.BufferAttribute(points, 3))
+  compact.setIndex(kept.map((v) => remap[v]))
+  compact.computeVertexNormals()
+  g.dispose()
+  return compact
 }
 function fibonacci(count: number) {
   const out: T.Vector3[] = []

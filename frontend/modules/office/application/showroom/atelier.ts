@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 //   floor   x 0..11.6, z -11..1.19, top at y 0 (tiled and scaled per bay)
 //   base    the plinth under each floor bay
 //   wall    north wall, room face at z -10.86, tiled along x
-//   windows west glazing on the plane x = 0, z -11..0, sky clipped 0.53..4.8
+//   windows one west window bay on the plane x = 0; the sky is clipped 0.53..4.8
 //   worktop the desk at its final size; drawer, chair0..5 as before
 
 export const palette = {
@@ -82,6 +82,8 @@ export const recolor: Record<number, string> = {
 
 class Kit {
   private readonly parts: T.BufferGeometry[] = []
+  // Plaster faces carry a flag: only they take the limewash and the wall tint.
+  plaster = false
   add(g: T.BufferGeometry, hex: string) {
     if (!g.index) g.setIndex(Array.from({ length: g.getAttribute('position').count }, (_, i) => i))
     g.deleteAttribute('uv')
@@ -92,6 +94,7 @@ class Kit {
     for (let i = 0; i < count; i++) color.set([c.r, c.g, c.b], i * 3)
     g.setAttribute('color', new T.BufferAttribute(color, 3))
     g.setAttribute('gloss', new T.BufferAttribute(new Float32Array(count), 1))
+    g.setAttribute('plaster', new T.BufferAttribute(new Float32Array(count).fill(this.plaster ? 1 : 0), 1))
     this.parts.push(g)
     return g
   }
@@ -130,7 +133,9 @@ function plinth() {
 function wall() {
   const kit = new Kit()
   // Plaster. Its room face sits just behind the wainscot, at z -10.935.
+  kit.plaster = true
   kit.box(palette.plaster, -0.06, 0, -11.13, 11.06, 4.295, -10.935)
+  kit.plaster = false
   // Fluted ash wainscot over a recessed backing board.
   kit.box(palette.ashDeep, -0.06, 0.1, -10.935, 11.06, 1.32, -10.905)
   const spacing = 0.066
@@ -144,49 +149,50 @@ function wall() {
   rail.rotateZ(Math.PI / 2).translate(5.5, 1.335, -10.89)
   kit.add(rail, palette.ash)
   // A slim cornice where the wall meets the open ceiling.
+  kit.plaster = true
   kit.box('#e6dccd', -0.06, 4.215, -10.95, 11.06, 4.295, -10.9)
+  kit.plaster = false
   return kit.done()
 }
 
-// Arched steel windows: six bays, each with a slim bronze frame, one muntin,
-// two transoms and plaster spandrels above the arch.
+// One arched steel window bay on the plane x = 0, spanning z -windowBay..0.
+// Callers tile bays along the wall (see glaze() in world.ts), so arches keep
+// their proportion on any depth. Each bay owns half of each end post, so
+// neighbouring bays meet without overlapping faces.
+export const windowBay = 11 / 6
 function windows() {
   const kit = new Kit()
   const bronze = palette.bronze
-  kit.box(palette.plaster, -0.13, -0.01, -11, 0.04, 0.53, 0)
-  kit.box(palette.ash, -0.17, 0.5, -11.07, 0.17, 0.56, 0.07, 0.015)
-  kit.box(palette.plaster, -0.13, 4.8, -11, 0.04, 4.96, 0)
-  const bays = 6,
-    width = 11 / bays,
-    spring = 4.8 - width / 2
-  for (let k = 0; k <= bays; k++) {
-    const z = -11 + k * width
-    kit.box(bronze, -0.06, 0.53, z - 0.035, 0.06, 4.8, z + 0.035)
-  }
-  for (let k = 0; k < bays; k++) {
-    const z0 = -11 + k * width,
-      mid = z0 + width / 2,
-      r = width / 2 - 0.035
-    // Arch frame.
-    const arc = new T.TorusGeometry(r, 0.03, 8, 32, Math.PI)
-    arc.scale(1, 1, 1.6).rotateY(Math.PI / 2).translate(0, spring, mid)
-    kit.add(arc, bronze)
-    // Spandrels: plaster filling the corners between the arch and the head.
-    const shape = new T.Shape()
-    shape.moveTo(-width / 2, 0)
-    shape.lineTo(-width / 2, width / 2)
-    shape.lineTo(width / 2, width / 2)
-    shape.lineTo(width / 2, 0)
-    shape.absarc(0, 0, r + 0.02, 0, Math.PI, false)
-    const spandrel = new T.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false, curveSegments: 24 })
-    spandrel.rotateY(Math.PI / 2).translate(-0.06, spring, mid)
-    kit.add(spandrel, palette.plaster)
-    // Muntin and transoms.
-    kit.box(bronze, -0.025, 0.53, mid - 0.016, 0.025, spring + r, mid + 0.016)
-    for (const y of [1.72, 2.92])
-      kit.box(bronze, -0.025, y - 0.016, z0 + 0.03, 0.025, y + 0.016, z0 + width - 0.03)
-    kit.box(bronze, -0.03, spring - 0.02, z0 + 0.03, 0.03, spring + 0.02, z0 + width - 0.03)
-  }
+  const width = windowBay,
+    spring = 4.8 - width / 2,
+    z0 = -width,
+    mid = -width / 2,
+    r = width / 2 - 0.035
+  kit.plaster = true
+  kit.box(palette.plaster, -0.13, -0.01, z0, 0.04, 0.53, 0)
+  kit.box(palette.plaster, -0.13, 4.8, z0, 0.04, 4.96, 0)
+  // Spandrels: plaster filling the corners between the arch and the head.
+  const shape = new T.Shape()
+  shape.moveTo(-width / 2, 0)
+  shape.lineTo(-width / 2, width / 2)
+  shape.lineTo(width / 2, width / 2)
+  shape.lineTo(width / 2, 0)
+  shape.absarc(0, 0, r + 0.02, 0, Math.PI, false)
+  const spandrel = new T.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false, curveSegments: 24 })
+  spandrel.rotateY(Math.PI / 2).translate(-0.06, spring, mid)
+  kit.add(spandrel, palette.plaster)
+  kit.plaster = false
+  kit.box(palette.ash, -0.17, 0.5, z0, 0.17, 0.56, 0)
+  kit.box(bronze, -0.06, 0.53, z0, 0.06, 4.8, z0 + 0.035)
+  kit.box(bronze, -0.06, 0.53, -0.035, 0.06, 4.8, 0)
+  // Arch frame.
+  const arc = new T.TorusGeometry(r, 0.03, 8, 32, Math.PI)
+  arc.scale(1, 1, 1.6).rotateY(Math.PI / 2).translate(0, spring, mid)
+  kit.add(arc, bronze)
+  // Muntin, two transoms and the springing bar.
+  kit.box(bronze, -0.025, 0.53, mid - 0.016, 0.025, spring + r, mid + 0.016)
+  for (const y of [1.72, 2.92]) kit.box(bronze, -0.025, y - 0.016, z0 + 0.03, 0.025, y + 0.016, -0.03)
+  kit.box(bronze, -0.03, spring - 0.02, z0 + 0.03, 0.03, spring + 0.02, -0.03)
   return kit.done()
 }
 
@@ -301,6 +307,8 @@ export const terrazzo = `
   }
   vec3 terrazzo(vec2 uv, vec3 base) {
     vec3 color = base;
+    // One derivative, taken before any branch: world units per pixel.
+    float px = length(fwidth(uv));
     for (int layer = 0; layer < 2; layer++) {
       float scale = layer == 0 ? 6.0 : 15.0;
       float density = layer == 0 ? 0.32 : 0.46;
@@ -316,7 +324,7 @@ export const terrazzo = `
           float stretch = mix(0.7, 1.3, tzHash(cell + o + 5.2));
           float size = mix(0.1, 0.24, tzHash(cell + o + 9.1));
           float edge = length(delta * vec2(stretch, 1.0 / stretch)) - size;
-          float width = fwidth(edge);
+          float width = px * scale;
           float chip = 1.0 - smoothstep(-width, width, edge);
           // Chips are set into the same binder, so their contrast stays soft.
           vec3 tone = mix(pow(tzChip(fract(id * 7.13)), vec3(2.2)), base, 0.28);
@@ -326,7 +334,7 @@ export const terrazzo = `
     // Brass strips every two metres.
     vec2 grid = abs(fract(uv / 2.0 + 0.5) - 0.5) * 2.0;
     float line = min(grid.x, grid.y) * 2.0;
-    float aa = fwidth(line);
+    float aa = px * 2.0;
     float strip = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, line);
     color = mix(color, pow(vec3(0.77, 0.62, 0.36), vec3(2.2)), strip * 0.85);
     // A slow, cloudy variation in the polish.

@@ -255,22 +255,26 @@ export function loadStudio(only?: ReadonlySet<string>) {
   })
   const floor = surfaces.clone()
   const backdrop = surfaces.clone()
-  // Limewash on the plaster face of the north wall; the wainscot stays as built.
+  // Limewash and the theme tint on flagged plaster faces (north wall, window
+  // upstands and spandrels); wood and bronze stay as built.
+  const wallTint = { value: new T.Color(0xffffff) }
   backdrop.onBeforeCompile = (shader) => {
+    shader.uniforms.wallTint = wallTint
     shader.vertexShader =
-      'varying vec3 roomPoint;\n' +
+      'attribute float plaster;\nvarying float vPlaster;\nvarying vec3 roomPoint;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nroomPoint=position;',
+        '#include <begin_vertex>\nroomPoint = position;\nvPlaster = plaster;',
       )
     shader.fragmentShader =
-      'varying vec3 roomPoint;\n' +
+      'uniform vec3 wallTint;\nvarying float vPlaster;\nvarying vec3 roomPoint;\n' +
       limewash +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      if(roomPoint.z < -10.93) diffuseColor.rgb *= limewash(roomPoint.xy) * (1.0 + 0.05 * smoothstep(0.3, 3.9, roomPoint.y));
+      if (vPlaster > 0.5) diffuseColor.rgb *= wallTint * limewash(vec2(roomPoint.x + roomPoint.z, roomPoint.y)) *
+        (1.0 + 0.05 * smoothstep(0.3, 3.9, roomPoint.y));
     `,
       )
   }
@@ -327,7 +331,7 @@ export function loadStudio(only?: ReadonlySet<string>) {
           ? sky
           : key === 'floor'
             ? floor
-            : key === 'wall'
+            : key === 'wall' || key === 'windows'
               ? backdrop
               : surfaces
     const mesh = new T.Mesh(geo, material)
@@ -426,12 +430,12 @@ export function loadStudio(only?: ReadonlySet<string>) {
     scene.clear()
   }
   function decorate(theme?: { floor: string; wall: string }) {
-    // Tint the terrazzo base and the limewash; the default theme leaves both as built.
+    // Tint the terrazzo base and the plaster; the default theme leaves both as built.
     floor.color.set(theme?.floor ?? 0xffffff)
-    backdrop.color.set(theme?.wall ?? 0xffffff)
+    wallTint.value.set(theme?.wall ?? 0xffffff)
     if (theme) {
       floor.color.multiplyScalar(1.12)
-      backdrop.color.multiplyScalar(1.08)
+      wallTint.value.multiplyScalar(1.08)
     }
   }
   function costume(a: Appearance): Figurine {

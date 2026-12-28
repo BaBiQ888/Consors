@@ -128,6 +128,9 @@ V 沿用俯视切换，C 和人称按钮在巡视内切换。两个巡视视角�
 - **服装**：上衣是带 A 字轮廓的车削体，开口直接画在顶点颜色上并做软边。开衫有 V 领滚边、内搭和纽扣，衬衫有领尖、门襟和胸袋，西装有沿 V 领的驳领、袋盖和扣子，卫衣有折在颈后的帽子、袋鼠兜和抽绳。罗纹下摆有竖向肋纹。
 - **默认外观**：六套预设写在 [appearance.ts](../../shared/domain/office/appearance.ts) 的 `appearanceFor`，分别搭配不同发型、发色、肤色、上衣与下装，在俯视 100% 下也能靠发型和颜色区分。未定制员工按 look 取同一套值渲染，编辑器和公司助手也从这套值起步，打开编辑不会改变样子。同一预设的员工共用一份生成的头、身和裙摆几何，各自保留网格和表情权重。外观编辑器的肤色、发色、瞳色和服装色板换成与预设一致的新调色板。
 - **四肢和鞋**：沿用锥形四肢、平底鞋面和薄鞋底，鞋底贴地。
+- **头像与简化人物**：未定制员工的头像（[Avatar.tsx](../../frontend/modules/office/views/Avatar.tsx)）和无 WebGL 2 时的简化人物（[art.ts](../../frontend/modules/office/application/art.ts) 的 `person()`）都改从 `appearanceFor(look)` 取外观，和 3D 默认人物一致，不再用按编号手绘的旧图。
+- **镜头**：巡视时不再额外缩小经典人物的头；编辑器特写按 `faceScale`（经典 0.86、自然体型 0.342）取景，判断自然体型改用 `naturalBody`。
+- **成本**：头部约 1.9 万到 2.6 万顶点、3.6 万到 5 万三角形（旧头约 5 千顶点），带 5 个表情通道。发团中完全压在头骨里的三角形和顶点在生成时剔除。自然体型的衣裤和照片头像的发丝仍用原有系统，只跟随外观颜色。
 
 退化面（扫掠两端、压平的嘴沿）上的法线改为背离部件中心，避免零长度法线。验证用[外观](../../tests/office-appearance.test.mjs)、[面部](../../tests/office-face.test.mjs)、[头像](../../tests/office-portrait.test.mjs)及巡视、楼层、展厅等用例；隔离断言改为与一个默认人物的头部比较，展厅资源检查不再要求旧头模型。
 
@@ -138,10 +141,10 @@ V 沿用俯视切换，C 和人称按钮在巡视内切换。两个巡视视角�
 - **地面**：`floor` 改为平板，材质在世界坐标里画水磨石：两种尺度的石子，颜色与胶结料混合以保持柔和，每两米一道黄铜分隔条，抛光面粗糙度 0.48。按世界坐标计算，扩建拼接处连续。
 - **底座**：`base` 是浅石色压边、暖灰石材主体和深色踢脚三段。
 - **北墙**：`wall` 的石灰面在 z −10.935，着色器只在这一面加石灰斑驳和向上的轻微提亮；前面是竖条白蜡木护墙、圆木压条、踢脚和檐口。巡视视角补齐的南墙和东墙（[patrolInterior.ts](../../frontend/modules/office/application/patrolInterior.ts)）用同样的护墙和配色，天花板梁改为白蜡木色。
-- **西窗**：`windows` 为六个拱形开间，每间有青铜窗框、一根竖梃、两道横档和石灰拱肩；窗台为白蜡木，下方石灰矮墙。天空裁剪范围不变。
+- **西窗**：`windows` 是单个拱形开间（宽 11/6），青铜窗框、一根竖梃、两道横档和石灰拱肩，窗台为白蜡木，下方石灰矮墙；每间各占两端立柱的一半，相邻开间不重叠。[world.ts](../../frontend/modules/office/application/showroom/world.ts) 的 `glaze()` 按开间平铺窗框、按 11 米平铺城市背景，扩建、加层和会议室层的拱窗都保持比例。天空裁剪范围不变。
 - **工位家具**：`worktop` 按最终尺寸建模（不再缩放），白蜡木桌面配四条外撇锥形腿和后横撑；`drawer` 为油灰色柜身、三个鼠尾草绿抽屉面和黄铜拉手；`chair0`–`chair5` 为五爪转椅，白蜡木弧形靠背壳，坐垫与靠垫分别用陶土红、孔雀绿、赭黄、鼠尾草绿、墨蓝和玫瑰色。座面高 0.6，入座位置与 `swivel` 名称不变。
-- **其余道具**：Blender 道具的实例颜色在合并时按 `recolor` 映射到同一调色板，植物和宠物保留原色。隔断、卫生间、东翼栏杆、背景墙和共享色板（[fixtures.ts](../../frontend/demos/fixtures.ts)）同步换色；会议室层（[projectRoomScene.ts](../../frontend/modules/office/application/projectRoomScene.ts)）的玻璃框改为窗框同款青铜色，木作改为白蜡木色。
-- **主题**：`decorate()` 直接用主题色给水磨石底色和石灰墙着色，默认主题不着色。
+- **其余道具**：Blender 道具的实例颜色在合并时按 `recolor` 映射到同一调色板，植物和宠物保留原色。隔断、卫生间、东翼栏杆、背景墙和共享色板（[fixtures.ts](../../frontend/demos/fixtures.ts)）同步换色；会议室层（[projectRoomScene.ts](../../frontend/modules/office/application/projectRoomScene.ts)）的玻璃框改为窗框同款青铜色，木作改为白蜡木色；加层（[floorScene.ts](../../frontend/modules/office/application/floorScene.ts)）的家具和白板同步换色。
+- **主题**：`decorate()` 直接用主题色给水磨石底色着色；墙面只给带 `plaster` 标记的石灰面（北墙、窗下矮墙和拱肩）加主题色和石灰斑驳，北墙与西窗颜色一致，木作和青铜不变。默认主题不着色。水磨石只在循环外取一次屏幕导数，避免在分支里求导。
 - **资源包**：导出脚本不再导出已生成的部件，`asset.ts` 去掉地面、底座、北墙、西窗、桌面、抽屉柜和六把椅子（456KB → 326KB，未重新运行 Blender，按导出脚本的压缩顺序裁剪）。
 
 验证用[展厅](../../tests/showroom.test.mjs)、[室内](../../tests/office-interior.test.mjs)、[楼层](../../tests/office-floor.test.mjs)、[巡视](../../tests/office-patrol.test.mjs)、M21 主题、项目会议室等用例，以及 SwiftShader 下的俯视全景、放大和第一、第三人称巡视画面。

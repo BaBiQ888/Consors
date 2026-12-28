@@ -53,8 +53,8 @@ export class EmployeeFigure {
   // Preserve custom body dimensions, including photographic heads.
   patrolLook(inRoom: boolean, angle: number, weight: number) {
     if (inRoom && !this.patrolScale) {
+      // Figurine heads are already sized for eye level; keep the lineup proportions.
       this.patrolScale = this.head.scale.clone()
-      if (!this.natural) this.head.scale.multiplyScalar(0.87)
     } else if (!inRoom && this.patrolScale) {
       this.head.scale.copy(this.patrolScale)
       this.patrolScale = undefined
@@ -142,7 +142,10 @@ export class EmployeeFigure {
     }
   }
   get faceScale() {
-    return this.natural ? naturalHeadScale : 1
+    return this.natural ? naturalHeadScale : headStyle
+  }
+  get naturalBody() {
+    return !!this.natural
   }
 
   get faceAnchor() {

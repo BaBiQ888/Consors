@@ -409,8 +409,11 @@
         "frontend/modules/office/application/patrolHands.ts",
         "frontend/modules/office/application/faceShape.ts",
         "shared/domain/office/appearance.ts",
+        "frontend/modules/office/views/Avatar.tsx",
+        "frontend/modules/office/application/art.ts",
         "frontend/modules/office/application/showroom/atelier.ts",
         "frontend/demos/fixtures.ts",
+        "frontend/modules/office/application/floorScene.ts",
         "frontend/modules/office/application/contactShade.ts"
       ],
       "tests": [

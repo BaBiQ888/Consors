@@ -14,6 +14,7 @@ import { sanitary, washroom } from '../wing'
 import { shade } from '../shade'
 import { furnishing } from '../art'
 import type { Studio } from './geometry'
+import { windowBay } from './atelier'
 import {
   catalogue,
   fittings,
@@ -80,7 +81,19 @@ export function furniture(studio: Studio, item: Item) {
   return root
 }
 
-// Tile the original oak in bays to retain the plank scale on large floors.
+// West glazing from end - depth to end on the plane x: the city backdrop
+// per 11 m pane, the arched frames per bay of about 1.83 m, so the arches keep
+// their proportion on any depth.
+export function glaze(studio: Studio, parent: T.Object3D, x: number, end: number, depth: number) {
+  const put = assemble(studio, parent)
+  const panes = Math.max(1, Math.round(depth / 11))
+  for (let i = 1; i <= panes; i++) put('sky', x, end - depth + (i * depth) / panes).scale.z = depth / (11 * panes)
+  const bays = Math.max(1, Math.round(depth / windowBay))
+  for (let i = 1; i <= bays; i++)
+    put('windows', x, end - depth + (i * depth) / bays).scale.z = depth / (bays * windowBay)
+}
+
+// Tile the floor in bays; the terrazzo itself is drawn in world coordinates.
 export function slab(studio: Studio, parent: T.Group, x: number, z: number, w: number, d: number) {
   const put = assemble(studio, parent)
   for (const name of ['base', 'floor']) {
@@ -270,12 +283,7 @@ export function interior(studio: Studio) {
       if (b.bottom > 5.5) slab(studio, south, x, 5.5, w, b.bottom - 5.5)
       assemble(studio, shell)('wall', x, b.top + 11).scale.x = w / 11
     }
-    const panes = Math.round(b.depth / 11)
-    for (let i = 0; i < panes; i++) {
-      const z = b.top + ((i + 1) * b.depth) / panes
-      for (const name of ['windows', 'sky'])
-        assemble(studio, shell)(name, b.left, z).scale.z = b.depth / (11 * panes)
-    }
+    glaze(studio, shell, b.left, b.top + b.depth, b.depth)
   }
   arrange()
   studio.scene.add(root)

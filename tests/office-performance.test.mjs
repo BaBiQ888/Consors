@@ -99,7 +99,7 @@ test('M9 natural limbs fit extreme clothing, ground contact, posture, keyboard a
       bottom: i % 2 ? 'skirt' : 'pants',
     }
     const f = new EmployeeFigure(studio, i, a)
-    assert.ok(f.faceScale < 0.5)
+    assert.ok(f.naturalBody && f.faceScale < 0.5)
     const limb = f.limbs[0]
     let freed = 0
     limb.shin.geometry.addEventListener('dispose', () => freed++)
@@ -123,7 +123,8 @@ test('M9 natural limbs fit extreme clothing, ground contact, posture, keyboard a
     assert.ok(f.seated && f.keying > 0.95)
     const next = new EmployeeFigure(studio, i, { ...a, bodyStyle: 'classic' }, f)
     assert.equal(next.posture, 1)
-    assert.equal(next.faceScale, 1)
+    // Classic figurines frame their own, slightly smaller head.
+    assert.ok(!next.naturalBody && next.faceScale > 0.8 && next.faceScale <= 1)
     f.dispose()
     next.dispose()
     assert.equal(freed, 1)

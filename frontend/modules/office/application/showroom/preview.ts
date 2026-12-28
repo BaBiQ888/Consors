@@ -144,13 +144,13 @@ export function preview(canvas: HTMLCanvasElement, initial: PreviewState) {
     const f = figure.posture
     plinth.scale.set(desk.visible ? 1.53 : 1, 1, desk.visible ? 1.53 : 1)
     stage.rotation.y = state.angle
-    const close = state.zoom > 1.45 && (state.detail || figure.faceScale < 1)
+    const close = state.zoom > 1.45 && (state.detail || figure.naturalBody)
     const span = close
       ? ((Math.max(4.06, (((4.13 * h) / w) * state.value.width) / 100) * state.value.head) /
           100 /
           state.zoom) *
         figure.faceScale
-      : Math.max(figure.faceScale < 1 ? 3.47 : 4.06, ((desk.visible ? 3.8 : 2.46) * h) / w) /
+      : Math.max(figure.naturalBody ? 3.47 : 4.06, ((desk.visible ? 3.8 : 2.46) * h) / w) /
         state.zoom
     const center =
       1.384 - f * 0.113 + Math.min(1, Math.max(0, (state.zoom - 1) / 1.1)) * (0.837 - 0.142 * f)
