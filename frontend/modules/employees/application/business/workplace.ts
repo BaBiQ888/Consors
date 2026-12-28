@@ -212,19 +212,20 @@ const sessions: BusinessModule = { id:68, name:'员工会话',
   }),
 } }
 
-const tools: BusinessModule = { id:69, name:'工具授权',
-  scope:'按单选用扩展。available 只填员工姓名 name，返回这名员工已获授权的单次扩展工具编号以及是否自动选用。revoke 需工作单 id 和单次授权 grant，会停止该单',
+const tools: BusinessModule = { id:69, name:'工具授权', related:[71],
+  scope:'按单选用扩展。available 只填员工姓名 name，返回这名员工已获授权的单次扩展名称、完整编号以及是否自动选用。revoke 需工作单 id 和单次授权 grant，先从自主派工的 inspect 核对原单 grants，撤权会停止该单',
   actions:{
   available: action('查本单可以单独选用的工具。将返回编号按 姓名=编号 填入 work_assign 的 extensions。','name', ({ c },a) => {
     const s = byName(c,a.name)
-    return { observation:importedGrants(c).filter(g=>g.owners.includes(s.id)).map(g=>({ id:g.id, automatic:g.automatic.includes(s.id) })) }
+    return { observation:importedGrants(c).filter(g=>g.owners.includes(s.id)).map(g=>({ id:g.id, name:g.item.name, automatic:g.automatic.includes(s.id) })) }
   }),
-  revoke: action('按根单编号和 grant 编号撤销本单工具并停止工作。','id grant', async (ctx,a) => {
+  revoke: action('按根单 id 和自主派工 inspect 返回的 grants 中对应的完整 id（填 grant）撤销本单工具并停止工作。','id grant', async (ctx,a) => {
     const job = getTask(await board(ctx),a.id)
     const g = job.tools?.find(t=>t.id === a.grant)
-    if (!g || job.parent || workEnded(job)) throw Error('本单已结束或授权不存在。')
+    if (job.parent || workEnded(job)) throw Error('请指定尚未结束的根单。')
+    if (!g) throw Error('该授权不在原单上。请用自主派工的 inspect 查原单 grants，按名称核对完整授权编号后再撤权。单独停止不会撤权。')
     // Also stops the work, which cannot be undone.
-    return handle(ctx,job,{ op:'revoke', id:a.id, grant:g.id },['撤销本单工具并停止工作 · ' + g.name,job.goal], t=>!t?.tools?.some(tool=>tool.id === g.id), 'delete')
+    return handle(ctx,job,{ op:'revoke', id:a.id, grant:g.id },['撤销本单工具并停止工作 · ' + g.name,job.goal], t=>t?.phase === 'stopped' && !t.tools?.some(tool=>tool.id === g.id), 'delete')
   }),
 } }
 const peers: BusinessModule = { id:70, name:'同事协作', scope:'用根单编号 id 查看各分支的进度及通信类型', actions:{
@@ -248,7 +249,7 @@ function handle(ctx: BusinessContext, job: WorkJob, command: object, preview: st
     return preview[0] + ' · ' + job.id
   } }
 }
-const tasks: BusinessModule = { id:71, name:'自主派工', scope:'按工作单编号 id 用 inspect 核对本单授权、消耗和交稿版本，用 export 下载待验收或已验收交稿。核对或下载无需验收', actions:{
+const tasks: BusinessModule = { id:71, name:'自主派工', related:[69,72], scope:'按工作单编号 id 用 inspect 核对本单授权、消耗和交稿版本，用 export 下载待验收或已验收交稿。核对或下载无需验收', actions:{
   inspect: action('核对根单或子单实际授权、交稿版本、等待原因类型和模型消耗。','id',async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
     return { observation:{ id:t.id, root:t.root, state:phaseLabels[t.phase], attempts:t.attempts, limit:t.limit, usage:t.usage,
@@ -260,7 +261,9 @@ const tasks: BusinessModule = { id:71, name:'自主派工', scope:'按工作单�
     return saveText((t.review?.decision === 'accepted' ? '已验收-' : '待核稿-') + t.id + '.md',t.result,[t.goal,t.result])
   }),
 } }
-const desk: BusinessModule = { id:72, name:'员工后台', actions:{
+const desk: BusinessModule = { id:72, name:'员工后台', related:[69,71],
+  scope:'用工作清单中的工单编号 id。对等待项静默用 wake 的 mode=quiet，恢复用 resume。停止在途单用 intervene 的 operation=stop。撤销单次工具并停止用工具授权目录的 revoke。remove 永久移除已结束工单',
+  actions:{
   remove: action('清理一份已结束且已核账的根单及其所有分支。','id',async (ctx,a) => {
     const b = await board(ctx)
     const t = getTask(b,a.id)
@@ -283,7 +286,7 @@ const desk: BusinessModule = { id:72, name:'员工后台', actions:{
       return title + ' · ' + t.id
     } }
   }),
-  intervene: action('处理旧后台单或子单。operation 可选 stop 停止、allow 同意、deny 拒绝、resolve 本人已核账后结束且不重发。','id operation',async (ctx,a) => {
+  intervene: action('处理在途后台单或子单。operation 可选 stop 停止、allow 同意、deny 拒绝、resolve 本人已核账后结束且不重发。','id operation',async (ctx,a) => {
     const t = getTask(await board(ctx),a.id)
     const cmd = a.operation
     if (cmd === 'stop' && !workEnded(t)) return handle(ctx,t,{ op:'stop',id:t.id },['停止工作',t.goal],row=>!!row && workEnded(row),'delete')

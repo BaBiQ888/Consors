@@ -41,7 +41,7 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69'].includes(row.module) ||
+  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69','72','42'].includes(row.module) ||
     (row.module==='prerequisite' && ['22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
@@ -76,7 +76,8 @@ export function selectRequests(scope, until, from, omit) {
 // The same text is visible in the chat box as in a normal conversation.
 export function userInput(goal, downloads = []) {
   if (goal.includes('从这份技能说明文件导入') || goal.includes('用修订的技能说明替换')) {
-    const body='---\nname: 校稿\ndescription: 编辑校对\n---\n'+(goal.includes('替换')?'复核':'整理')+' {{input}}'
+    const name=goal.includes('核对指令')?'核对':'校稿'
+    const body='---\nname: '+name+'\ndescription: 编辑校对\n---\n'+(goal.includes('替换')?'复核':'整理')+' {{input}}'
     return {goal,file:new File([body],'SKILL.md',{type:'text/markdown'})}
   }
   if (goal.includes('退回日期核查合同') || goal.includes('我方验收通过日期核查合同'))
@@ -495,6 +496,10 @@ export function savedResult(operation, goal, company) {
 
 // Per-browser evidence. Never serialize private drafts, material, names or
 // plan identifiers in the report, or feed them back as model arguments.
+function grantName(goal) {
+  return goal.includes('归档')?'归档交付稿':goal.includes('“核对”')?'核对':'文档脱敏'
+}
+
 export function dialogueEvidence() {
   let plan, current, leads=[], pool=[], answer
   return {
@@ -542,8 +547,8 @@ export function dialogueEvidence() {
         lines.some(s=>/^http:\/\/127\.0\.0\.1:\d+$/.test(s))
       if (op==='14/builtin') return lines.includes('安装技能 · 文档脱敏')
       if (op==='14/connect') return lines.includes('安装技能 · '+(goal.includes('归档')?'归档交付稿':'review_checklist'))
-      if (op==='14/grant') return lines.includes('授权 · '+(goal.includes('归档')?'归档交付稿':'文档脱敏')+' · 林夏')
-      if (op==='14/import') return lines.some(l=>l.includes('技能') && l.includes('校稿')) &&
+      if (op==='14/grant') return lines.includes('授权 · '+grantName(goal)+' · 林夏')
+      if (op==='14/import') return lines.some(l=>l.includes('技能') && l.includes(goal.includes('核对指令')?'核对':'校稿')) &&
         lines.some(l=>l.includes(goal.includes('替换')?'复核 {{input}}':'整理 {{input}}'))
       if (op==='14/rollback') return lines.includes('回退技能并清空授权 · 校稿')
       if (op==='14/uninstall') return lines.includes('卸载技能 · 校稿')
@@ -648,13 +653,13 @@ export function dialogueEvidence() {
       if (op.startsWith('14/')) {
         const installed=company.m14?.installed ?? []
         const find=name=>installed.find(s=>s.item.name===name)
-        const skill=find('校稿')
+        const skill=find(goal.includes('核对指令')?'核对':'校稿')
         switch(op) {
           case '14/probe': return record.includes('允许的工具 · review_checklist')
           case '14/connect': return goal.includes('归档') ? find('归档交付稿')?.item.type==='app' :
             find('review_checklist')?.item.type==='mcp'
           case '14/builtin': return find('文档脱敏')?.item.id==='mask'
-          case '14/grant': return find(goal.includes('归档')?'归档交付稿':'文档脱敏')?.owners?.join()===company.staff.find(p=>p.name==='林夏').id
+          case '14/grant': return find(grantName(goal))?.owners?.join()===company.staff.find(p=>p.name==='林夏').id
           case '14/run': return record.includes('文档脱敏 · 林夏') && record.endsWith('〔邮箱〕') && !record.includes('hello@example.org') &&
             company.m14?.receipts?.[0]?.ok===true
           case '14/export': return !!company.m18?.files.some(f=>f.versions.some(v=>v.title==='脱敏结果' && v.content.text==='〔邮箱〕'))

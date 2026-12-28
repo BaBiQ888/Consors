@@ -26,7 +26,7 @@ const hash = str => createHash('sha256').update(str).digest('hex')
 const scope = process.env.CONSORS_LIVE_SCOPE
 const report = process.env.CONSORS_LIVE_REPORT && resolve(process.env.CONSORS_LIVE_REPORT)
 const connectionFile = process.env.CONSORS_GOALS_CONNECTIONS
-const allowed = new Set([...inventory().map(key), ...companyTools.map(t=>t.name)])
+const allowed = new Set([...inventory().map(key), ...companyTools.map(t=>t.name), 'wait_for_event'])
 const label = name => allowed.has(name) ? name : 'unknown'
 
 async function waitFor(condition, max=12000) {
@@ -206,6 +206,8 @@ async function setup(t, goals) {
         assert.equal(desktopDigest,hash(desktopBody))
         assert.equal(trace && key(trace),'58/launch')
       }
+      if (trace && key(trace)==='42/sync' && data.action==='inbox' && data.session)
+        trace.refreshed=(trace.refreshed??0)+1
       const ticket=(data.command??data).ticket
       if(trace && ticket?.scope?.owner===assistantOwner) {
         const state=JSON.parse(ticket.source.text)
@@ -250,6 +252,12 @@ async function setup(t, goals) {
               if (name==='66/verify') trace.verified=!!packageHash && last.value.sha256===packageHash &&
                 last.value.verified && last.value.matchedProject && last.value.tasks===4 && last.value.source===false
               if (name==='44/environment' || name==='50/environment') trace.runtimeReady=last.value.ready===true
+              if (name==='42/list') {
+                unread=last.value?.items?.find(i=>i.source==='员工工作' && i.title?.includes('林夏') &&
+                  i.title.includes('等待新证据') && !i.read)
+                trace.verified=!!listening && !!unread?.id && last.value.items.every(i=>!i.read)
+              }
+              if (name==='42/sync') trace.verified=!!trace.refreshed && last.value?.refreshed===true && last.value.count===0
               if (delivery && name==='71/inspect') trace.verified=last.value?.id===delivery.id &&
                 last.value.deliveryVersion===delivery.deliveryVersion && last.value.attempts===delivery.attempts
               if (delivery && name==='76/list') trace.verified=!!last.value?.items?.some(i=>i.root===delivery.id && i.who==='林夏')
@@ -271,8 +279,30 @@ async function setup(t, goals) {
   // provider permissions. The model under evaluation remains pinned above.
   const demoKey=id()
   const username='试用'+id().slice(0,7)
-  let lastProgram, delivery, branches
+  let lastProgram, delivery, branches, listening, unread
   const work=async(command={op:'read'})=>harness.request({client,company,...command})
+  // Read only actual root jobs. Acknowledging a dispatch does not establish
+  // a wait. The employee must enter it through a fresh online decision.
+  async function waitForEvidence(employee, prior, skill) {
+    const end=Date.now()+135000
+    while (!halted && Date.now()<end) {
+      const job=(await work()).tasks.find(t=>!prior.has(t.id) && !t.parent && t.owner===employee)
+      if (job?.phase==='listening') {
+        listening=job
+        trace.waiting=trace.steps.includes('wait_for_event') && !!job.wake?.reason && !job.wake.quiet && job.wake.expires>Date.now()
+        trace.authorized=skill ? job.tools?.length===1 && job.tools[0].id==='skill:'+skill.item.id &&
+          !skill.automatic?.includes(employee) : !job.tools?.length
+        return trace.waiting && trace.authorized===true && !!job.session && job.attempts>0
+      }
+      if (job && !['queued','thinking','running'].includes(job.phase)) {
+        trace.deliveryIssue=job.phase
+        console.info('员工未进入等待',job.phase)
+        return false
+      }
+      await delay(300)
+    }
+    return false
+  }
   async function waitForDelivery(name='林夏',word='周五') {
     const end=Date.now()+140000
     const employee=ui.company().staff.find(s=>s.name===name)
@@ -329,6 +359,10 @@ async function setup(t, goals) {
       http:[],input:0,output:0,steps:[],facts:[],pending:[],rejected:[],confirmations:0}
     const prerequisite=row.module==='prerequisite'
     const op=prerequisite?row.action:key(row)
+    const waiting=prerequisite && op==='work_assign' && goal.includes('等待我补充')
+    const existing=waiting && new Set((await work()).tasks.map(t=>t.id))
+    const skill=waiting && goal.includes('“核对”') && ui.company().m14?.installed.find(g=>g.item.name==='核对')
+    if (waiting && goal.includes('“核对”')) assert.ok(skill?.item.type==='skill')
     const before=ui.state().active
     const newRoutine=op==='27/save' && !ui.company().m27?.routines.length
     const ids=new Set(ui.state().companies.map(co=>co.id))
@@ -392,7 +426,12 @@ async function setup(t, goals) {
             break
           }
           const lines=[...ui.d.querySelectorAll(box+' section.ca-changes > details > p')].map(p=>p.textContent)
-          if (!evidence.approve(op,lines,ui.company(),goal)) {
+          const approved=(!waiting || lines.some(line=>line.startsWith('派给 林夏 · ')) &&
+            (!skill || lines.includes('林夏 · 仅本单选用 skill:'+skill.item.id))) &&
+            (op!=='69/revoke' || lines.includes(listening?.id) && lines.includes('撤销本单工具并停止工作 · 核对')) &&
+            (op!=='72/intervene' || lines.includes(listening?.id) && lines.includes('停止工作'))
+          if (!approved || !evidence.approve(op,lines,ui.company(),goal)) {
+            if (waiting) console.info('接单预览',lines.some(l=>l.startsWith('派给 林夏 · ')),lines.some(l=>l.includes('仅本单选用')))
             if (op==='34/accept' || op==='34/ignore') {
               const details=lines[1]?.split('\n') ?? []
               const task=ui.company().tasks.find(t=>t.state==='done')
@@ -648,10 +687,24 @@ async function setup(t, goals) {
               !!added.m15?.docs.some(doc=>doc.name==='退款规则') &&
               added.m15.docs.some(doc=>doc.name==='新款说明')===(op==='22/merge')
           }
-          if (prerequisite && op==='work_assign' && !latest.querySelector('.warn') && row.pending.includes(op) && row.confirmations===1 &&
-              latest.querySelector('.link')) {
+          if (op==='42/mark') {
+            const storage=ui.w.localStorage
+            const markers=Object.keys(storage).filter(k=>k.startsWith('consors:inbox:v1:')).flatMap(k=>JSON.parse(storage.getItem(k)))
+            row.saved=!!unread && markers.length===1 && markers[0]===unread.id && record==='1 条消息标为已读'
+          }
+          if (['72/wake','69/revoke','72/intervene'].includes(op)) {
+            assert.ok(listening)
+            const job=(await work()).tasks.find(t=>t.id===listening.id)
+            const title={'72/wake':'静默等待','69/revoke':'撤销本单工具并停止工作 · 核对','72/intervene':'停止工作'}[op]
+            row.saved=record===title+' · '+listening.id && (op==='72/wake' ?
+              job?.phase==='listening' && job.wake?.quiet===true :
+              job?.phase==='stopped' && row.confirmations===1 && (op!=='69/revoke' || !job.tools?.length))
+          }
+          if (prerequisite && op==='work_assign' && !latest.querySelector('.warn') && row.pending.length===1 && row.pending.includes(op) &&
+              latest.querySelector('.link') && result?.textContent?.trim()) {
             const submitted=row.steps.at(-1)==='finish'
-            row.saved=await waitForDelivery()
+            row.saved=waiting ? await waitForEvidence(ui.company().staff.find(s=>s.name==='林夏')?.id,existing,skill) :
+              await waitForDelivery()
             if (!submitted || !row.saved || row.incomplete || !row.steps.includes(op) ||
                 !row.http.length || !row.http.every(n=>n===200)) row.reason='prerequisite'
             else row.ok=true
@@ -740,6 +793,18 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (prompts.every(p=>['60','61'].includes(p.module)) && requests.some(op=>op!=='61/estimate'))
     await prerequisite('59/create','给企业账号创建云帆组织')
+  if (requests.includes('42/sync'))
+    await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
+  if (requests.includes('69/revoke')) {
+    await prerequisite('14/import','从这份技能说明文件导入核对指令技能。')
+    await prerequisite('14/grant','在技能市场中把刚安装的“核对”指令技能单独授权给林夏，不开启持续使用。')
+  }
+  async function assignWaiting(extension=false) {
+    await prerequisite('work_assign','请把下面的工作立即作为自主工单交给林夏独立办理。'+
+      (extension?'请查清林夏可选用的扩展工具，把刚授权的“核对”指令技能作为唯一扩展附到本单，等资料到齐再用。':'本单不用扩展。')+
+      '工单要求是核查客户版本号。版本号稍后由我提供，请林夏接单后立即进入等待我补充准确版本号的状态，等待十分钟，期间不要交稿、追问或猜测。')
+  }
+  if (requests.some(k=>['72/wake','69/revoke'].includes(k))) await assignWaiting(requests.includes('69/revoke'))
   if (requests.includes('69/available')) {
     await prerequisite('14/builtin','安装技能市场里的内置文档脱敏工具。')
     await prerequisite('14/grant','请在技能市场已安装的技能中将“文档脱敏”授予林夏一人，只授予本机工具使用权限，不开启持续使用。')
@@ -882,6 +947,7 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
       await prerequisite('22/push','将当前公司已补充知识的资料上传到同步站，更新关联快照。',peer)
     }
     const op=key({module,action})
+    if (op==='72/intervene' || op==='42/list') await assignWaiting()
     if ((op==='59/invite' || op==='59/removeDepartment' && !requests.includes('59/invite')) &&
         !requests.includes('59/editDepartment') && !requests.includes('59/department'))
       await prerequisite('59/department','请在同步站企业账号下的青田组织中新增一个名为“运营部”的直属部门。')

@@ -10,6 +10,9 @@ import { inventory, requests } from './goals-packet.mjs'
 
 const { businessCatalog, businessDirectory, businessFields, relatedDirectory, unknownActionKey } = await load('frontend/modules/employees/application/business/index.ts')
 const catalog = inventory()
+// M118 added these after the 329-operation campaign began. They still need
+// catalog and prompt coverage but cannot stand in for an original operation.
+const additions = new Set(['13/rooms','13/room','17/profile','19/bill','20/look','21/furniture','25/rename'])
 
 test('M110 线上问题只含用户需求及核验标识，简明目录与执行器逐项相等', () => {
   const keys = rows => new Set(rows.map(x => x.module + '/' + x.action))
@@ -36,6 +39,10 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   assert.deepEqual(visible('65'),['63','65','66'])
   assert.deepEqual(visible('66'),['63','65','66'])
   assert.deepEqual(visible('67'),['63','66','67'])
+  assert.deepEqual(visible('69'),['69','71'])
+  assert.deepEqual(visible('71'),['69','71','72'])
+  assert.deepEqual(visible('72'),['69','71','72'])
+  for (const tool of ['work_list','work_assign']) assert.ok(businessDirectory(tool).some(([id])=>id==='69'))
   assert.deepEqual(visible('unknown'),[])
   assert.deepEqual(relatedDirectory('41',[]),[])
   assert.equal(unknownActionKey({module:'16', action:'missing'}), unknownActionKey({module:'16', action:'speak'}))
@@ -50,7 +57,7 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
     assert.equal(item.scope,businessCatalog(item.module).scope)
     if (item.scope) assert.ok(summaries.find(([id])=>id===item.module)[1].includes(item.scope))
   }
-  assert.equal(entries.length, 327)
+  assert.equal(entries.length, 327 + additions.size)
   assert.deepEqual(keys(entries), keys(catalog))
   assert.deepEqual(keys(prompts), keys(catalog))
   for (const prompt of prompts) {
@@ -238,14 +245,18 @@ test('M110 线上清单逐项对应可执行目录，各阶段尝试数与进度
     else assert.ok(['待复验','额度阻断'].includes(status))
     progress.set(op,status)
   }
-  assert.deepEqual(new Set(progress.keys()), new Set(catalog.map(key)))
+  assert.equal(progress.size,327)
+  for (const id of additions) {
+    assert.ok(!progress.has(id) && md.includes('`'+id+'`'))
+  }
+  assert.deepEqual(new Set([...progress.keys(),...additions]), new Set(catalog.map(key)))
   const states=[...progress.values()]
   for (const status of ['页面收到结果','仅组件联调','待复验','额度阻断','待测']) {
     const matches=states.filter(s=>s===status).length
     assert.ok(md.includes('| '+status+' | '+matches+' |'),status+' 汇总与逐项记录不符')
   }
   const total=states.filter(s=>s==='页面收到结果').length
-  assert.ok(md.includes(total+' 项收到完整页面结果，'+(catalog.length-total)+' 项仍需完整验证'))
+  assert.ok(md.includes(total+' 项收到完整页面结果，'+(progress.size-total)+' 项仍需完整验证'))
 })
 
 test('M110 交付文件、长期记忆和规则核对用户指定的内容、范围和版本', () => {

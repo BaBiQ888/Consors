@@ -83,3 +83,5 @@
 同一轮清理中核对了值班阶段、团队协作和自主单计费三处"预留额度、标记调用中、发请求、计价、确认回执"的流程，决定不合并：团队需要把检查点和回执写进同一事务，值班阶段先记用量再确认回执，自主单计费走员工侧的调用登记。若统一顺序，`accept()` 判定请求已失效时会把旧回执写回库里，可能覆盖已取消的状态。
 
 复验：`model-protocols`、`model-provider`、`gateway`、`m71`、`audit`、`m30`、`parallel-planner`、`negotiation-planner` 各自单独运行，以及 `interface` 中 `^M6 hosted audit gates model tool use`。
+
+公司助手核对原单时同时提供工具授权和员工后台的操作说明，便于从实际 grants 核准撤权对象。目录关联仅影响可发现性，检查工单不会自行变更权限或中断工作。

@@ -67,17 +67,17 @@ export const companyTools = [
   tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。close 仅限用户要求结束议题且无需交办。补充意见不结束议题。智能会议目录提供补充意见、单次发言、决议转交付、纪要和删除。', {
     action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
-  tool('work_assign', '发起新的自主工单。部门团队的本地摘录协作单由团队协作目录的 collaborate 办理，不派自主工单。持久工作区的文件须经工作区派工才能传入原文，不能用普通派工代替。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。extensions 或 experience 填“姓名=编号”，分别按 69、68 目录逐人选用单次工具或本人经验。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
+  tool('work_assign', '发起新的自主工单。部门团队的本地摘录协作单由团队协作目录的 collaborate 办理，不派自主工单。持久工作区的文件须经工作区派工才能传入原文，不能用普通派工代替。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。用户指定本单技能时，先从工具授权目录 available 核对员工的技能名称和完整编号，extensions 按“姓名=编号”选用，写入目标不会附带技能。experience 用 68 目录的本人经验编号，格式相同。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
     name: person, goal: str(1200), members: list(10,7), project: str(48), meeting: str(60), topic: str(100),
     sandbox: list(32,3), memory: list(10,8), extensions: list(220,16), extensionsMode: choice('only'), experience: list(96,8), material: str(4000), limit: str(2),
   }, ['name','goal']),
   tool('work_list', '查询公司工单状态、编号、负责人、来源、验收和待处理情况，不读正文。可复盘工作单与文章项目的清单、事件、复盘历史应从工作复盘目录查询。本机团队交付待验收或已验收的编号含 task: 前缀。运行中的协作单和停止操作在团队协作目录。按项目名称或员工过滤。当前对话中本地原文规划的步骤由自主规划目录查询。', {
     project: str(48), name: person,
   }),
-  tool('work_follow', '按工单编号 id 跟进原工作。验收本机团队交付需从 work_list 取得含 task: 前缀的完整编号，只支持 accept。公司间合同退稿或验收使用公司间协作目录。accept 需用户亲自核对成果并验收，stop 停止，rework 需反馈 feedback，continue 需补充完整 material，重新授权后派工。', {
+  tool('work_follow', '按工单编号 id 跟进原工作。验收本机团队交付需从 work_list 取得含 task: 前缀的完整编号，只支持 accept。公司间合同退稿或验收使用公司间协作目录。accept 需用户亲自核对成果并验收，stop 停止原工作。员工后台操作请查员工后台目录，单次工具撤权并停单请查工具授权目录。rework 需反馈 feedback，continue 需补充完整 material，重新授权后派工。', {
     id: str(64), action: choice('accept','stop','rework','continue'), feedback: str(800), material: str(4000),
   }, ['action','id']),
-  tool('work_intervene', '根据本人明确要求处理工单等待项。evidence 补充材料，allow 或 deny 逐次批准或拒绝工具，resolve 仅在本人核实未知结果后结束且不重发。预览须本人核准。', {
+  tool('work_intervene', '只处理明确要求的补料、逐次授权和核账。静默等待、恢复唤醒和取消等待须查员工后台的 wake，不能把静默当成补料。evidence 补充材料，allow 或 deny 逐次批准或拒绝工具，resolve 仅在本人核实未知结果后结束且不重发。预览须本人核准。', {
     id: str(64), action: choice('evidence','allow','deny','resolve'), evidence: str(1200),
   }, ['id','action']),
   tool('schedule_manage', '查询所有计划，暂停、恢复或撤销计划。create 仅用于需授权多次调用模型的自主工作，不支持定时摘录、巡检或立即执行。指定员工 name、标题 title、目标 goal、每天或工作日或每周、当地时间 time、1至7次 count。每周指定 weekday，周日为0。不继承即时授权。工作动态定时摘录、巡检、手动立即运行计划属于专业业务，按目录查自主经营或自主调度，不属于创建模型派工。', {

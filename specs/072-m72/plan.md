@@ -67,3 +67,5 @@ M79.5 补充[双库运行与迁移](../079-m79.5/plan.md)和[数据库适配](..
 ## TypeScript 迁移
 
 [领域会话接口](../../backend/src/modules/employees/domain/session.ts)由原数据库适配器实现。保留同一连接上的原子写入、会话版本和去重记录，表结构不变。见[进程内验证](../../tests/backend-types.test.mjs)和[工程验收](../../docs/acceptance/backend-typescript.md)。
+
+公司助手通过员工后台目录区分静默、恢复、停止，按单撤权使用工具授权目录。静默后仍保留等待项，停止后核对原工作单。验收场景由在线员工自主进入等待，不写入预设工单。

@@ -65,3 +65,5 @@ A178 同一目标下根据已有员工与失败观察改变下一步，超时、
 - 本地摘录周期计划由 `extractScheduleInput` 拼装命令，面板与助手发出的字段一致。`HH:mm` 时间格式原有 6 份正则，现由[工单契约](../../shared/contracts/work-order.ts)的 `validClockTime` 提供，后端排期和自主周期也使用它。
 
 工具运行（技能与插件）的准备和执行流程仍是助手与面板各一份，涉及插件依赖和授权确认，留待单独整理。复验：`business-management`、`company-staff`、`company-operations`、`m12`、`m35`、`m52`、`m63`、`m19`、`m20`、`business-projects`、`business-organization`、`entry-schedule`、`shell-layers`（新增部门上限用例）、`m29` 各自单独运行。
+
+单次扩展在派工草稿中按员工核对当前授权。不接受只有名称或安装编号的引用，模型可在同一请求内查询授权目录并重选。预览再次核对，提交沿用当前版本和权限检查。

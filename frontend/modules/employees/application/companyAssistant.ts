@@ -371,7 +371,17 @@ export async function planCompanyRequest(ports: ManagementPorts, goal: string, h
     lastRead = undefined
     try {
       const next = await prepareAction(draft, call, planning, signal)
-      if (next.draft.assignment) checkOwner(next.draft.assignment.owner)
+      if (next.draft.assignment) {
+        checkOwner(next.draft.assignment.owner)
+        // Reject a stale or guessed grant before it becomes a pending order.
+        // Recheck at review time as permissions can change between turns.
+        const selected = next.draft.assignment.extensions
+        if (selected?.length) {
+          const allowed = importedGrants(next.draft.company)
+          if (selected.some(item => !allowed.some(g => g.id === item.id && g.owners.includes(item.owner))))
+            throw Error('本单扩展未获授权或编号有误。请用工具授权目录的 available 核对该员工可选的完整编号，保留类型前缀，不可用安装编号或名称替代。')
+        }
+      }
       if (effect && next.draft.changes.length !== draft.changes.length)
         throw Error('请先安排组织和项目变更，再准备服务操作，以免确认内容失效。')
       check()
