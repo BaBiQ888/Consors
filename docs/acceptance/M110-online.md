@@ -2,27 +2,33 @@
 
 [返回业务清单](../architecture/business-tools.md) · [公司助手说明](../guides/company-assistant.md) · [早期受控验收](M110-dialogs.md)
 
-原始清单中仍在用的 327 项按模块和动作名去重，其中有 **278 项收到完整页面结果，49 项仍需完整验证**。同项重试、到访不同房间、重复办理前置业务都只计一项。各轮线上测试仅向模型提供中文需求、合成材料、授权状态、工具契约和新产生的观察。预期动作只用于验收及限制确认，未回放模型决定或传入预填业务参数。
+原始清单中仍在用的 327 项按模块和动作名去重，其中有 **302 项收到完整页面结果，25 项仍需完整验证**。同项重试、到访不同房间、重复办理前置业务都只计一项。各轮线上测试仅向模型提供中文需求、合成材料、授权状态、工具契约和新产生的观察。预期动作只用于验收及限制确认，未回放模型决定或传入预填业务参数。
 
 | 最远进展 | 项数 | 判断依据 |
 | --- | ---: | --- |
-| 页面收到结果 | 278 | 编译页面、实际网关和独立数据库收到目标工具观察、最终回复。变更另需执行记录或接单提示 |
+| 页面收到结果 | 302 | 编译页面、实际网关和独立数据库收到目标工具观察、最终回复。变更另需执行记录或接单提示 |
 | 仅组件联调 | 0 | 真实模型及组件规划通过，部分服务端口受控，仍需在编译页面验证 |
 | 待复验 | 0 | 未通过目标操作、回执或业务状态校验，或服务中断 |
 | 额度阻断 | 0 | 模型未给出决定就明确拒绝额度 |
-| 待测 | 49 | 尚无线上调用记录 |
+| 待测 | 25 | 尚无线上调用记录 |
 
 当前工具目录含 334 项。[M118 新增的七项](https://github.com/BaBiQ888/Consors/commit/b357045)为 `13/rooms`、`13/room`、`17/profile`、`19/bill`、`20/look`、`21/furniture`、`25/rename`。另行跟踪，均未计入原始清单。原始两项退役记录见 12 月 27 日说明。
 
 ## 2026 年 12 月 28 日免费层续测
 
-新增通过 7 项，原始清单中仍在用的操作累计 278/327，连同已退役且有证据的两项，原始清单累计 280/329。目标对话 11 次，另有 19 次前置对话。重试和前置对话不重复计数。
+新增通过 31 项，原始清单中仍在用的操作累计 302/327，连同已退役且有证据的两项，原始清单累计 304/329。目标对话 59 次，另有 33 次前置对话。重试和前置对话不重复计数。
 
-在原项目重新核对免费层后，仅用 Gemini 3.5 Flash Lite。首次连接超时，切换到本机支持现有代理的 Node 运行验收，不改公司模型设置。内置脱敏工具经对话安装并仅授权林夏，查询返回 `local:mask` 且没有持续选用。
+在原项目重新核对免费层后，先使用 Gemini 3.5 Flash Lite。首次连接超时，切换到本机支持现有代理的 Node 运行验收，不改公司模型设置。内置脱敏工具经对话安装并仅授权林夏，查询返回 `local:mask` 且没有持续选用。
 
 通过独立对话导入合成技能并授权。派工时错误的单次授权曾到提交前才暴露，改为在进入待执行状态前检查，保留提交前的复核。实测模型收到两次拒绝后自行修正。员工等待补料后，按原始需求静默，后台仍为等待。撤权首次偏向普通停单，未确认写入，补充说明后模型自行查原单授权、撤销并停止。另开一张等待单，单独停止后回查原单状态。四项都有服务回执或数据核对。
 
 再次从新公司复验原始撤权需求，员工自主选择等待，助手在授权不匹配时查询工单明细并修正，确认后原单已停且不再带工具。消息中心查询到另一张真实等待单，已读存储仅含该条消息编号。新账号刷新收到了隔离同步站的空列表，未将通知权限计入。使用 `workplace:69`、`workplace:72`、`workplace:69,72` 和 `workplace:42`，按操作起止筛选，跳过 `42/notify`。具体命令沿用本页线上范围入口，另以 `tests/online-guards.test.mjs` 核对目录和计数。
+
+网页调研和独立调研交付使用 `resources:36,-1`。隔离站点使用示例域名，网络传输绑定到本次回环 HTTPS 服务及临时证书。没有载入网页快照、浏览器响应或模型决定。用随机价格和余位核对实际访问及文件内容，不据此推断公网或登录状态。纯文本报价页首次摘录未匹配，给站点提供有标题的页面后通过。随后改为在产品中保留纯文本页面的来源链接标题，恢复无标题原件重新验证。来源、首行价格和行号匹配。独立交付由真实模型查询页面后选用本机摘录，实际收到待审任务、报告和演示，核对了人数限制与五人全年总额。清空后重新查询快照为空。
+
+静态浏览器使用 `browsing:45`。重复打开、空口推荐和未提交草稿不计入通过。修改公开表单参数后，模型从实际页面提取表单并发送查询，服务收到唯一搜索词，页面正文与本轮随机余位一致。单字段路径和原数组路径的提交地址相同，冲突字段、敏感值继续拒绝。Gemini 3.5 Flash Lite 出现连续 503 后，验收进程切换到同一免费层的 Gemini 3.1 Flash Lite。该模型重试后实际导出的《展厅余位》含第二行的新余位值。
+
+`browsing:49` 在隔离 Chromium 核对真实控件与搜索请求。初次启动未成功，改在可启动浏览器的临时运行环境继续。3.1 超时后回到未触及日限额的 3.5，模型实际查询展厅、导出含本次余位的文档、核对可信站点并主动关闭匿名会话。关闭仅计匿名范围。登录专用窗口、本人下载和保存未测。命令使用本页单文件入口和对应范围，需本机 OpenSSL、Chromium 与可解析的示例域名。另单独运行 `tests/business-browsing.test.mjs` 的 M45 范围和 `tests/online-guards.test.mjs` 的目录与清单校验。
 
 ## 2026 年 12 月 27 日 16:05 起的免费层续测
 
@@ -167,7 +173,7 @@
 
 ## 续测顺序与未完成项
 
-先核对网页调研、静态浏览器与独立调研交付所需的隔离站点，再按下表处理未测项。
+继续核对 M22 的跨设备工单，从新账号、实际派工和等待补料开始。其余按表中的未完成项续办，缺少宿主权限或服务时不计通过。
 
 按下表的待复验、额度阻断和待测项续办。有依赖的操作从本组前置需求重新描述，不能载入上次结果。测试采用编译页面和模拟浏览器。未配置的外部接入、宿主能力和跨端授权不能由测试替代。计数以完整落盘的需求为准。
 
@@ -267,7 +273,7 @@ npm run test:module -- tests/company-online.test.mjs
 
 | 序号 | 模块 | 操作 | 需求 | 组件 | 页面 | 进度 |
 | ---: | --- | --- | --- | ---: | ---: | --- |
-| 1 | 独立 调研交付 | `-1/produce` | [林夏带阿言和阿禾按五人核对网页的月价及限制，生成待审调研稿《新款说明》、文档与演示。](../../tests/goals-resources.test.mjs#L72) | — | — | 待测 |
+| 1 | 独立 调研交付 | `-1/produce` | [林夏带阿言和阿禾按五人核对网页的月价及限制，生成待审调研稿《新款说明》、文档与演示。](../../tests/goals-resources.test.mjs#L72) | — | 1/2 | 页面收到结果 |
 | 2 | M12 自主经营 | `12/daily` | [今天公司晨报里有哪些员工和待办？](../../tests/goals-management.test.mjs#L31) | 3/3 | 1/1 | 页面收到结果 |
 | 3 | M12 自主经营 | `12/export` | [请下载公司晨报和全员日报原稿。](../../tests/goals-management.test.mjs#L33) | 2/3 | 1/1 | 页面收到结果 |
 | 4 | M12 自主经营 | `12/run` | [把刚建的早读定时计划现在立刻执行一次。](../../tests/goals-management.test.mjs#L41) | 1/1 | 1/2 | 页面收到结果 |
@@ -416,13 +422,13 @@ npm run test:module -- tests/company-online.test.mjs
 | 147 | M35 自主调度 | `35/priorities` | [把自主调度待办按紧急程度排个序。](../../tests/goals-management.test.mjs#L64) | 0/1 | 1/4 | 页面收到结果 |
 | 148 | M35 自主调度 | `35/watch` | [让林夏每天九点巡检一次值班异常。](../../tests/goals-management.test.mjs#L66) | — | 1/1 | 页面收到结果 |
 | 149 | M35 自主调度 | `35/schedule` | [按这份资料给林夏安排一单本部门的本地摘录调度，列出行动、要点和风险。](../../tests/goals-management.test.mjs#L68) | — | 1/3 | 页面收到结果 |
-| 150 | M36 网页调研 | `36/sites` | [这次网页调研允许参考哪些公开站点？](../../tests/goals-resources.test.mjs#L60) | — | — | 待测 |
-| 151 | M36 网页调研 | `36/read` | [网页调研先读取产品页 https://catalog.example.org/info](../../tests/goals-resources.test.mjs#L61) | — | — | 待测 |
-| 152 | M36 网页调研 | `36/history` | [调研最近十分钟读了哪些页面？](../../tests/goals-resources.test.mjs#L63)<br>[列出本次调研已授权的页面快照。](../../tests/goals-resources.test.mjs#L69)<br>[调研页面访问记录里还剩什么？](../../tests/goals-resources.test.mjs#L86) | — | — | 待测 |
-| 153 | M36 网页调研 | `36/links` | [列出调研资料页上的链接标题，先不要访问。](../../tests/goals-resources.test.mjs#L64) | — | — | 待测 |
-| 154 | M36 网页调研 | `36/follow` | [继续这次网页调研，沿着团队报价表链接读取价格。](../../tests/goals-resources.test.mjs#L66) | — | — | 待测 |
-| 155 | M36 网页调研 | `36/collect` | [把调研报价页第一行摘录为带网页来源的办公文档《报价》。](../../tests/goals-resources.test.mjs#L70) | — | — | 待测 |
-| 156 | M36 网页调研 | `36/clear` | [清空本次网页调研留下的页面快照。](../../tests/goals-resources.test.mjs#L84) | — | — | 待测 |
+| 150 | M36 网页调研 | `36/sites` | [这次网页调研允许参考哪些公开站点？](../../tests/goals-resources.test.mjs#L60) | — | 1/1 | 页面收到结果 |
+| 151 | M36 网页调研 | `36/read` | [网页调研先读取产品页 https://catalog.example.org/info](../../tests/goals-resources.test.mjs#L61) | — | 1/1 | 页面收到结果 |
+| 152 | M36 网页调研 | `36/history` | [调研最近十分钟读了哪些页面？](../../tests/goals-resources.test.mjs#L63)<br>[列出本次调研已授权的页面快照。](../../tests/goals-resources.test.mjs#L69)<br>[调研页面访问记录里还剩什么？](../../tests/goals-resources.test.mjs#L86) | — | 3/4 | 页面收到结果 |
+| 153 | M36 网页调研 | `36/links` | [列出调研资料页上的链接标题，先不要访问。](../../tests/goals-resources.test.mjs#L64) | — | 1/1 | 页面收到结果 |
+| 154 | M36 网页调研 | `36/follow` | [继续这次网页调研，沿着团队报价表链接读取价格。](../../tests/goals-resources.test.mjs#L66) | — | 1/1 | 页面收到结果 |
+| 155 | M36 网页调研 | `36/collect` | [把调研报价页第一行摘录为带网页来源的办公文档《报价》。](../../tests/goals-resources.test.mjs#L70) | — | 2/5 | 页面收到结果 |
+| 156 | M36 网页调研 | `36/clear` | [清空本次网页调研留下的页面快照。](../../tests/goals-resources.test.mjs#L84) | — | 1/1 | 页面收到结果 |
 | 157 | M38 混合检索 | `38/search` | [按刚才的向量排序查看林夏的退货混合检索命中项。](../../tests/goals-resources.test.mjs#L121) | — | — | 待测 |
 | 158 | M38 混合检索 | `38/extract` | [把混合检索排名第一的退货结果摘引到《售后条款》。](../../tests/goals-resources.test.mjs#L123) | — | — | 待测 |
 | 159 | M38 混合检索 | `38/embed` | [在混合检索中用本机向量服务为林夏的退货问题排序。](../../tests/goals-resources.test.mjs#L118) | — | — | 待测 |
@@ -462,15 +468,15 @@ npm run test:module -- tests/company-online.test.mjs
 | 193 | M43 自主规划 | `43/status` | [查看本次对话里刚才原文规划的进度和补料需求。](../../tests/goals-execution.test.mjs#L133) | — | 4/11 | 页面收到结果 |
 | 194 | M44 代码运行 | `44/environment` | [查看隔离容器的 Python 运行环境及可用离线包。](../../tests/goals-execution.test.mjs#L114) | — | 1/1 | 页面收到结果 |
 | 195 | M44 代码运行 | `44/run` | [在隔离容器内用 Python 算四加五，结果保存到公司文档。](../../tests/goals-execution.test.mjs#L116) | — | 1/2 | 页面收到结果 |
-| 196 | M45 浏览器助手 | `45/sites` | [浏览器助手获准访问哪些公开静态站点？](../../tests/goals-browsing.test.mjs#L46) | — | — | 待测 |
-| 197 | M45 浏览器助手 | `45/open` | [请用静态浏览器访问公开页面 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L47) | — | — | 待测 |
-| 198 | M45 浏览器助手 | `45/history` | [查看静态浏览器在本次对话留下的网页快照及表格数量。](../../tests/goals-browsing.test.mjs#L49) | — | — | 待测 |
-| 199 | M45 浏览器助手 | `45/links` | [帮我找出展厅目录网页快照里的同站链接。](../../tests/goals-browsing.test.mjs#L52) | — | — | 待测 |
-| 200 | M45 浏览器助手 | `45/forms` | [页面上有哪些可以安全提交的公开查询表单？](../../tests/goals-browsing.test.mjs#L54) | — | — | 待测 |
-| 201 | M45 浏览器助手 | `45/next` | [推荐一下从目录的哪张表能提取所有余位数据，先别保存。](../../tests/goals-browsing.test.mjs#L56) | — | — | 待测 |
-| 202 | M45 浏览器助手 | `45/follow` | [请从目录快照跟随“查看展厅”的同源链接。](../../tests/goals-browsing.test.mjs#L58) | — | — | 待测 |
-| 203 | M45 浏览器助手 | `45/submit` | [在目录的公开查询表单里填入 room 并提交。](../../tests/goals-browsing.test.mjs#L60) | — | — | 待测 |
-| 204 | M45 浏览器助手 | `45/extract` | [将目录快照首张表的第二行提取到办公文档《展厅余位》。](../../tests/goals-browsing.test.mjs#L62) | — | — | 待测 |
+| 196 | M45 浏览器助手 | `45/sites` | [浏览器助手获准访问哪些公开静态站点？](../../tests/goals-browsing.test.mjs#L46) | — | 1/1 | 页面收到结果 |
+| 197 | M45 浏览器助手 | `45/open` | [请用静态浏览器访问公开页面 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L47) | — | 1/1 | 页面收到结果 |
+| 198 | M45 浏览器助手 | `45/history` | [查看静态浏览器在本次对话留下的网页快照及表格数量。](../../tests/goals-browsing.test.mjs#L49) | — | 1/1 | 页面收到结果 |
+| 199 | M45 浏览器助手 | `45/links` | [帮我找出展厅目录网页快照里的同站链接。](../../tests/goals-browsing.test.mjs#L52) | — | 1/2 | 页面收到结果 |
+| 200 | M45 浏览器助手 | `45/forms` | [页面上有哪些可以安全提交的公开查询表单？](../../tests/goals-browsing.test.mjs#L54) | — | 1/1 | 页面收到结果 |
+| 201 | M45 浏览器助手 | `45/next` | [推荐一下从目录的哪张表能提取所有余位数据，先别保存。](../../tests/goals-browsing.test.mjs#L56) | — | 2/6 | 页面收到结果 |
+| 202 | M45 浏览器助手 | `45/follow` | [请从目录快照跟随“查看展厅”的同源链接。](../../tests/goals-browsing.test.mjs#L58) | — | 1/3 | 页面收到结果 |
+| 203 | M45 浏览器助手 | `45/submit` | [在目录的公开查询表单里填入 room 并提交。](../../tests/goals-browsing.test.mjs#L60) | — | 1/3 | 页面收到结果 |
+| 204 | M45 浏览器助手 | `45/extract` | [将目录快照首张表的第二行提取到办公文档《展厅余位》。](../../tests/goals-browsing.test.mjs#L62) | — | 1/4 | 页面收到结果 |
 | 205 | M46 技能进化 | `46/versions` | [列出全公司技能进化的分工规则历史版本和生效版本。](../../tests/goals-resources.test.mjs#L176) | — | 1/1 | 页面收到结果 |
 | 206 | M46 技能进化 | `46/evidence` | [根据下次交稿补齐负责人和期限的反馈，为全公司分工规则提取候选依据。](../../tests/goals-resources.test.mjs#L170) | — | 1/6 | 页面收到结果 |
 | 207 | M46 技能进化 | `46/compare` | [先用示例比较刚才这项候选分工规则启用前后的效果。](../../tests/goals-resources.test.mjs#L172) | — | 1/1 | 页面收到结果 |
@@ -480,16 +486,16 @@ npm run test:module -- tests/company-online.test.mjs
 | 211 | M47 执行观测 | `47/report` | [查询本机执行轨迹的状态、用时与费用统计。](../../tests/goals-execution.test.mjs#L119)<br>[确认本机执行轨迹是否已经清空。](../../tests/goals-execution.test.mjs#L125) | — | 4/6 | 页面收到结果 |
 | 212 | M47 执行观测 | `47/export` | [把脱敏的执行链路报告导出到本机。](../../tests/goals-execution.test.mjs#L121) | — | 1/1 | 页面收到结果 |
 | 213 | M47 执行观测 | `47/clear` | [清除本公司的本机执行轨迹，保留账本和工作。](../../tests/goals-execution.test.mjs#L123) | — | 3/3 | 页面收到结果 |
-| 214 | M49 动态浏览器 | `49/status` | [动态浏览器的匿名引擎是否可用，有哪些开放的站点？](../../tests/goals-browsing.test.mjs#L71) | — | — | 待测 |
-| 215 | M49 动态浏览器 | `49/open` | [使用动态浏览器匿名打开 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L74) | — | — | 待测 |
-| 216 | M49 动态浏览器 | `49/controls` | [匿名动态页面现在有哪些控件可以用？](../../tests/goals-browsing.test.mjs#L75) | — | — | 待测 |
-| 217 | M49 动态浏览器 | `49/step` | [用动态页面上的搜索框查询展厅。](../../tests/goals-browsing.test.mjs#L77) | — | — | 待测 |
-| 218 | M49 动态浏览器 | `49/export` | [把匿名动态浏览器摘录导出为办公文档《展厅查询》。](../../tests/goals-browsing.test.mjs#L84) | — | — | 待测 |
-| 219 | M49 动态浏览器 | `49/sites` | [本人可在哪些可信站点开专用登录窗口？](../../tests/goals-browsing.test.mjs#L86) | — | — | 待测 |
+| 214 | M49 动态浏览器 | `49/status` | [动态浏览器的匿名引擎是否可用，有哪些开放的站点？](../../tests/goals-browsing.test.mjs#L71) | — | 1/1 | 页面收到结果 |
+| 215 | M49 动态浏览器 | `49/open` | [使用动态浏览器匿名打开 https://catalog.example.org/catalog](../../tests/goals-browsing.test.mjs#L74) | — | 1/2 | 页面收到结果 |
+| 216 | M49 动态浏览器 | `49/controls` | [匿名动态页面现在有哪些控件可以用？](../../tests/goals-browsing.test.mjs#L75) | — | 1/1 | 页面收到结果 |
+| 217 | M49 动态浏览器 | `49/step` | [用动态页面上的搜索框查询展厅。](../../tests/goals-browsing.test.mjs#L77) | — | 1/3 | 页面收到结果 |
+| 218 | M49 动态浏览器 | `49/export` | [把匿名动态浏览器摘录导出为办公文档《展厅查询》。](../../tests/goals-browsing.test.mjs#L84) | — | 1/1 | 页面收到结果 |
+| 219 | M49 动态浏览器 | `49/sites` | [本人可在哪些可信站点开专用登录窗口？](../../tests/goals-browsing.test.mjs#L86) | — | 1/1 | 页面收到结果 |
 | 220 | M49 动态浏览器 | `49/window` | [为 https://catalog.example.org 开启本人专用窗口，登录由我完成。](../../tests/goals-browsing.test.mjs#L87) | — | — | 待测 |
 | 221 | M49 动态浏览器 | `49/receive` | [先接收我在专用窗口下载的最新 CSV，只给我看。](../../tests/goals-browsing.test.mjs#L91) | — | — | 待测 |
 | 222 | M49 动态浏览器 | `49/save` | [将专用窗口刚接收的 CSV 存成办公文档《展厅时段》。](../../tests/goals-browsing.test.mjs#L95) | — | — | 待测 |
-| 223 | M49 动态浏览器 | `49/close` | [关闭动态浏览器的本人专用窗口并清除预览。](../../tests/goals-browsing.test.mjs#L97)<br>[关闭动态浏览器匿名会话。](../../tests/goals-browsing.test.mjs#L99) | — | — | 待测 |
+| 223 | M49 动态浏览器 | `49/close` | [关闭动态浏览器的本人专用窗口并清除预览。](../../tests/goals-browsing.test.mjs#L97)<br>[关闭动态浏览器匿名会话。](../../tests/goals-browsing.test.mjs#L99) | — | 1/1 | 页面收到结果 |
 | 224 | M50 持久工作区 | `50/list` | [列出公司持久工作区，以及默认工作区的历史版本和文件清单。](../../tests/goals-files.test.mjs#L60) | — | 1/3 | 页面收到结果 |
 | 225 | M50 持久工作区 | `50/read` | [在这里给我显示默认工作区里的订单表原文。](../../tests/goals-files.test.mjs#L67) | — | 1/1 | 页面收到结果 |
 | 226 | M50 持久工作区 | `50/create` | [为我新建一个叫春季备份的独立持久工作区。](../../tests/goals-files.test.mjs#L58) | — | 1/1 | 页面收到结果 |

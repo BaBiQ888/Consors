@@ -23,3 +23,7 @@
 ## 跨层回归
 
 - [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+静态快照查询失败时提示先核对历史编号，不盲目重新访问。按目标推荐表格、查看表单与实际提交使用独立操作。线上验收通过隔离 HTTPS 站点核对文本与浏览器侧保存的文档，不依赖公开站点的内容稳定性。
+
+只有一个搜索字段的公开 GET 表单可传单个 query。与 goal、values 互斥，仍使用同一字段校验、隐私过滤、同源检查和地址预览。多个字段继续使用原有方式。

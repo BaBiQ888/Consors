@@ -41,8 +41,8 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69','72','42'].includes(row.module) ||
-    (row.module==='prerequisite' && ['22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
+  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69','72','42','36','-1','45','49'].includes(row.module) ||
+    (row.module==='prerequisite' && ['36/read','36/follow','45/open','22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
   if (row.reason==='not-executed') return row.pending?.length===0
@@ -144,6 +144,12 @@ export function userInput(goal, downloads = []) {
     return {goal:goal+' 个人记忆的标题是「交稿准则」，内容是「日期一律写明年份。」'}
   if (goal.includes('对退货说明运行售后条款筛选插件'))
     return {goal:goal+' 请完整读取附件《退货说明.txt》，只在对话里给我看结果。',file:new File(['现场可以领取购物袋。\n退货前必须核对签收日期。'],'退货说明.txt',{type:'text/plain'})}
+  if (goal.includes('用动态页面上的搜索框查询展厅'))
+    return {goal:goal+' 请先核对现在匿名页面有哪些控件，再用搜索框提交关键词“展厅”。'}
+  if (goal.includes('推荐一下从目录的哪张表'))
+    return {goal:goal+' 请按静态浏览器中实际保留的展厅目录快照，给我下一步提取建议，包含表号和行号。'}
+  if (goal.includes('按五人核对网页的月价及限制'))
+    return {goal:goal+' 依据是刚才网页调研读取的团队报价表，请核对每人每月价格和工作区人数上限，附五人一年的估算。'}
   if (goal.includes('临时检索这份退货资料'))
     return {goal:goal+' 请返回本次临时检索的命中行号和得分，查询词为“退货”。资料原文为“退货前必须核对签收日期。\n现场可以领取购物袋。”'}
   if (/压缩这份退货上下文|为林夏的新款说明建立/.test(goal))

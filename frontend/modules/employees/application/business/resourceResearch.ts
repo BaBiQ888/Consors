@@ -27,7 +27,7 @@ async function origins(signal: AbortSignal) {
   if (!Array.isArray(origins) || !origins.every(v => typeof v === 'string')) throw Error('请核对允许访问的站点。')
   return origins
 }
-async function load(ctx: BusinessContext, address: string): Promise<Prepared> {
+async function load(ctx: BusinessContext, address: string, linkLabel?: string): Promise<Prepared> {
   const allowed = await origins(ctx.signal)
   const url = destination(address, allowed)
   if (!url) throw Error('请核对已配置的公开 HTTPS 网址及查询参数。')
@@ -39,6 +39,9 @@ async function load(ctx: BusinessContext, address: string): Promise<Prepared> {
       live(ctx, signal)
       if (reply?.url !== url) throw Error('网页回执地址不一致。')
       const next = parsePage(reply, allowed)
+      // Plain text has no document title. Preserve the actual link caption
+      // so two snapshots from the same host remain distinguishable.
+      if (reply.kind === 'text' && linkLabel) next.title = linkLabel
       const item = { company: ctx.c.id, page: next, at: Date.now(), id: uid() }
       const rows = recent(ctx).filter(s => s.page.url !== url).slice(0,5)
       snapshots.set(ctx.ports.session ?? ctx.ports.storage, [item, ...rows])
@@ -54,7 +57,9 @@ function selected(ctx: BusinessContext, ids: string, goal?: string, lines?: stri
   }))
 }
 export const web: BusinessModule = {
-  id: 36, name: '网页调研', actions: {
+  id: 36, name: '网页调研', related: [-1],
+  scope: 'history 列出本次网页调研的快照和编号，无需重新读取。用快照编号 id 查看 links，follow 用 id 和 link 序号继续调研。摘录为文档用 collect，填 ids、title 和 lines 或 goal。清空快照用 clear。多员工生成待审稿、文档与演示用调研交付',
+  actions: {
     sites: action('查看本机允许读取的公开站点。','', async ({ signal }) => ({ observation: await origins(signal) })),
     read: action('预览并授权读取一个允许的公开静态网页。','url', (ctx, a) => load(ctx, a.url)),
     history: action('列本公司最近授权的页面编号，十分钟内有效。','', ctx => ({
@@ -66,7 +71,9 @@ export const web: BusinessModule = {
     follow: action('按快照的 link 序号打开链接或用该页搜索入口搜索 query，二选一。再次核准网址。','id link? query?', (ctx, a) => {
       const p = get(ctx, a.id)
       if (!!a.link === !!a.query || (a.link && !/^[1-9]\d*$/.test(a.link))) throw Error('请指定一条链接序号或搜索词。')
-      return load(ctx, a.query ? searchUrl(p, a.query) : p.links[Number(a.link)-1]?.url ?? '')
+      if (a.query) return load(ctx, searchUrl(p, a.query))
+      const link = p.links[Number(a.link)-1]
+      return load(ctx, link?.url ?? '', link?.label)
     }),
     collect: action('选取已读网页生成带来源的本机文档。ids 逗号分隔，goal 匹配目标或单页 lines 指定1至8个行号。','ids title goal? lines?', (ctx, a) =>
       copy(ctx, a.title, selected(ctx, a.ids, a.goal, a.lines), '网页来源摘录')),
@@ -83,8 +90,10 @@ export const web: BusinessModule = {
 }
 
 export const delivery: BusinessModule = {
-  id: -1, name: '调研交付', actions: {
-    produce: action('本机摘录生成待审任务、文档和演示。owner 主管，members 1至6名同事，seats 估算人数，memories 共享记忆编号。列表以逗号分隔。材料可选网页快照 pages 或' + sourceHint,
+  id: -1, name: '调研交付', related: [36],
+  scope: '由主管组织同事从本机资料或已授权的网页调研快照摘录，生成待审任务、文档和演示。用网页调研 history 查询并选取页面编号，作为 pages 传入',
+  actions: {
+    produce: action('本机摘录生成待审任务、文档和演示。owner 主管，members 1至6名同事，seats 估算人数，memories 共享记忆编号。列表以逗号分隔。如需核对已读网页，请从网页调研 history 查得快照编号填 pages，不要另写原文。其他材料用' + sourceHint,
       'owner members goal title seats body? file? pages? memories?', async (ctx, a) => {
         if (!/^[1-9]\d*$/.test(a.seats) || (a.pages && (a.body || a.file))) throw Error('请指定人数和唯一资料来源。')
         const text = a.pages ? selected(ctx, a.pages, a.goal) : await material(ctx, a, 12000)

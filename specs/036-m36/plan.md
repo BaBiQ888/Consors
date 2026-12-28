@@ -24,3 +24,5 @@
 
 - [服务入口和协议](../../docs/architecture/gateway.md) · [gateway-layers.test.mjs](../../tests/gateway-layers.test.mjs)
 - [传输与凭据](../../docs/architecture/transport.md) · [transport-layers.test.mjs](../../tests/transport-layers.test.mjs)
+
+纯文本页面缺少标题，沿链接打开时沿用经解析的链接标题，保留实际 URL、原文和行号。直接访问仍使用主机名。快照目录与调研交付相互提供字段说明，读写和清空均由本次工具决定。

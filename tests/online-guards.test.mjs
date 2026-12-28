@@ -39,6 +39,8 @@ test('M110 线上问题只含用户需求及核验标识，简明目录与执行
   assert.deepEqual(visible('65'),['63','65','66'])
   assert.deepEqual(visible('66'),['63','65','66'])
   assert.deepEqual(visible('67'),['63','66','67'])
+  assert.deepEqual(visible('-1'),['-1','36'])
+  assert.deepEqual(visible('36'),['-1','36'])
   assert.deepEqual(visible('69'),['69','71'])
   assert.deepEqual(visible('71'),['69','71','72'])
   assert.deepEqual(visible('72'),['69','71','72'])

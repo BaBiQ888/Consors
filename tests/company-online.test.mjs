@@ -17,6 +17,7 @@ import { wire } from '../backend/dist/providers/protocols.js'
 import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
+import { openSite, siteGoal } from './online-site.mjs'
 import { inventory } from './goals-packet.mjs'
 import { liveConnections, canDescribeAgain, startingCompany, savedResult, selectRequests, onlineInput, pluginEvidence, dialogueEvidence, savedCount, key } from './online-requests.mjs'
 
@@ -182,7 +183,9 @@ async function setup(t, goals) {
   globalThis.fetch=live
   server=await services(opts,env,join(dir,'.consors'))
   const {duty,cloud,harness}=server
-  const handle=createHandler(settings,html,live,duty,cloud,harness,undefined,registry.request)
+  const site=['resources:36,-1','resources:36','resources:-1','browsing:45','browsing:49'].includes(scope) &&
+    await openSite(t,dir,html,{settings,transport:live,duty,cloud,harness,modelConnections:registry.request},scope)
+  const handle=site ? site.handle : createHandler(settings,html,live,duty,cloud,harness,undefined,registry.request)
   const evidence=dialogueEvidence()
   const checkPlugin=pluginEvidence()
   const c=startingCompany(goals)
@@ -230,7 +233,7 @@ async function setup(t, goals) {
             trace.facts.push(name)
             const verified=evidence.observe(name,last.value)
             if(key(trace)===name || (trace.module==='prerequisite' && trace.action===name)) {
-              trace.verified=verified
+              trace.verified=site ? site.observe(name,last.value) : verified
               if (trace.module==='prerequisite' && name==='18/list') {
                 const task=ui.company().tasks.find(t=>t.state==='done')
                 trace.verified=!!task && last.value.materials?.some(m=>m.id==='task:'+task.id && m.source.includes(task.title))
@@ -272,6 +275,10 @@ async function setup(t, goals) {
     },
   })
   const ui=await openPage(c,client)
+  if (scope==='browsing:49') t.after(async()=>{
+    ui.w.dispatchEvent(new ui.w.Event('pagehide'))
+    await site.settled()
+  })
   ui.w.Date.now=Date.now
   await waitFor(()=>ui.company()?.duty?.ledger?.limits?.['']?.calls===calls)
   const password=id()
@@ -343,7 +350,7 @@ async function setup(t, goals) {
   }
   const primary=ui
   async function ask(request, expected, ui=primary) {
-    const {goal,file}=await onlineInput(request,ui)
+    const {goal,file}=await onlineInput(site ? siteGoal(request) : request,ui)
     // Authorize the newly imported company's model before opening it. The
     // connection, request cap and rate limit are shared across both pages.
     if (expected.module==='prerequisite' && expected.action==='25/switch') {
@@ -483,6 +490,7 @@ async function setup(t, goals) {
           row.response=hash(latest.textContent)
           const record=receipts.at(-1)?.textContent ?? ''
           row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
+          if (site) row.saved=site.receipt(op,record,ui.company())
           if (['50/create','50/list','50/save','50/read'].includes(op)) {
             const read=createWorkspace({directory:join(dir,'.consors')})
             const current=await read({client:identities.get(ui),company:ui.company().id,command:{action:'open',id:'main'}})
@@ -766,7 +774,12 @@ async function setup(t, goals) {
 }
 
 test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},async t=>{
-  const prompts=selectRequests(scope,process.env.CONSORS_LIVE_UNTIL,process.env.CONSORS_LIVE_FROM,process.env.CONSORS_LIVE_OMIT)
+  const selected=selectRequests(scope,process.env.CONSORS_LIVE_UNTIL,process.env.CONSORS_LIVE_FROM,process.env.CONSORS_LIVE_OMIT)
+  // The isolated browser does not own a user's login or downloads. Keep
+  // only the anonymous close request, and report its scope explicitly.
+  const prompts=scope==='browsing:49' ? selected.filter(p=>!['window','receive','save'].includes(p.action) &&
+    (p.action!=='close' || p.goal.includes('匿名'))) : selected
+  assert.ok(prompts.length,'所选操作需要本人专用窗口。')
   // An extract may finish before a second request can reach the service.
   // This alternate user request starts a live, independently planned team.
   // Never load a saved job, hold a timer, or supply a tool or its arguments.
@@ -793,6 +806,18 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (prompts.every(p=>['60','61'].includes(p.module)) && requests.some(op=>op!=='61/estimate'))
     await prerequisite('59/create','给企业账号创建云帆组织')
+  // Reopen source pages through fresh requests when resuming mid-module.
+  if (!requests.includes('36/read') && requests.some(k=>['36/links','36/follow','36/collect','36/clear','-1/produce'].includes(k))) {
+    await prerequisite('36/read','请为这次网页调研读取产品介绍页 https://example.org/info 。')
+    if (!requests.includes('36/follow') && requests.some(k=>['36/collect','-1/produce'].includes(k)))
+      await prerequisite('36/follow','沿着刚才产品资料里的团队报价表链接读取价格与人数限制。')
+  }
+  if (!requests.includes('45/open') && requests.some(k=>k.startsWith('45/') && k!=='45/sites'))
+    await prerequisite('45/open','请用静态浏览器访问公开页面 https://example.org/catalog ，只读取静态页面。')
+  if (!requests.includes('49/open') && requests.some(k=>['49/controls','49/step','49/export','49/close'].includes(k)))
+    await prerequisite('49/open','请用动态浏览器匿名打开 https://example.org/catalog 的展厅目录。')
+  if (!requests.includes('49/step') && requests.includes('49/export'))
+    await prerequisite('49/step','使用刚才匿名动态页面的搜索框查询“展厅”。')
   if (requests.includes('42/sync'))
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (requests.includes('69/revoke')) {

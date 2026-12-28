@@ -34,3 +34,5 @@
 ## 关闭与中断
 
 [匿名浏览器](../../backend/src/modules/tools/browser.ts)与[专用窗口](../../backend/src/modules/tools/window.ts)持有启动中的 Promise，等待启动结算后关闭，清理期间保留并发名额。专用窗口的关闭、断开和超时共用清理结果。[操作面板](../../frontend/modules/tools/views/DynamicBrowserWindow.tsx)无论回执如何都丢弃本轮票据与预览，仅在明确关闭后记录成功。用[浏览器实测](../../tests/chromium.test.mjs)核对关闭、进程退出和下载，用[窗口测试](../../tests/window.test.mjs)核对异常回执。
+
+验收时单列匿名会话与本人专用窗口。匿名访问保留真实浏览器、网络中继和短期会话，源网页来自临时 HTTPS 站点。窗口列表仅证明当前允许的来源，不能证明本人完成登录或下载。

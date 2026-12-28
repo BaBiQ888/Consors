@@ -16,7 +16,7 @@ function history(ctx: BusinessContext) {
 }
 function find(ctx: BusinessContext, id: string) {
   const item = history(ctx).find(r => r.id === id)
-  if (!item) throw Error('网页快照已失效，请重新授权访问。')
+  if (!item) throw Error('当前对话找不到该网页快照。请用浏览器助手的 history 按标题核对快照 id，确已过期才重新访问。')
   return item
 }
 async function allowed(ctx: BusinessContext) {
@@ -50,7 +50,9 @@ async function visit(ctx: BusinessContext, raw: string, source?: Snapshot, attac
 }
 
 export const staticBrowser: BusinessModule = {
-  id: 45, name: '浏览器助手', actions: {
+  id: 45, name: '浏览器助手',
+  scope: '静态浏览器只读取公开静态页面，给出完整网址才用 open。用户要跟随同站链接时，先从 history 核对快照 id，按 links 查得的序号用 follow 访问，不要尝试 open。links、forms 用快照 id 查询链接、公开表单。推荐从哪张表提取数据用 next，填 history 查得的 id 和用户目标 goal，无需下载或保存。公开表单用 forms 查到序号后 submit，填 id 和 rank。单个搜索框直接用 query 提交用户指定的搜索词。多字段才用 values 字符串数组的 JSON 文本。已指定表号与行号时无需推荐，先用无参 history 核对快照 id，直接 extract，填 id、table、rows 和 title',
+  actions: {
     sites: action('列出服务端允许的公开静态站点。','', async ctx => ({ observation: await allowed(ctx) })),
     open: action('访问一个公开静态页面，每次 GET 前核准完整 URL。','url', (ctx, a) => visit(ctx, a.url)),
     history: action('列出本次对话最近六页快照及页面结构。','', ctx => ({
@@ -62,7 +64,7 @@ export const staticBrowser: BusinessModule = {
     forms: action('列出允许提交的公开 GET 字段，不使用隐藏值。','id', (ctx, a) => ({
       observation: find(ctx,a.id).view.forms.map((f,i) => ({ rank:i+1, fields:f.fields })),
     })),
-    next: action('按目标推荐公开查询、链接、表格或正文的提取位置。实际访问或保存另行调用。','id goal', (ctx, a) => {
+    next: action('用 history 取得的快照 id 和用户目标 goal 推荐公开查询、链接、表格或正文的提取位置。实际访问或保存另行调用。','id goal', (ctx, a) => {
       const row = find(ctx, a.id)
       const step = next(row.view, a.goal, row.path)
       if (step.kind === 'link') return { observation: { action: 'follow', rank: row.view.links.indexOf(step.link) + 1 } }
@@ -75,11 +77,16 @@ export const staticBrowser: BusinessModule = {
       const link = row.view.links[positive(a.rank,row.view.links.length)-1]
       return visit(ctx,link.url,row,link.file)
     }),
-    submit: action('提交公开查询。rank 从1起，goal 自动填表或 values 为对应字段的字符串数组，二选一。','id rank goal? values?', (ctx, a) => {
+    submit: action('提交公开查询。rank 从1起。单搜索框用 query 原词，或 goal 自动填表，或 values 字符串数组的 JSON 文本，三选一。','id rank query? goal? values?', (ctx, a) => {
       const row = find(ctx,a.id)
       const form = row.view.forms[positive(a.rank,row.view.forms.length)-1]
-      if (!!a.goal === !!a.values) throw Error('请选择填写目标或字段数组。')
-      const values = a.values ? json(a.values) : inputs(form,a.goal)
+      if ([a.goal, a.values, a.query].filter(Boolean).length !== 1)
+        throw Error('请只提供单个查询词、填写目标或字段数组中的一项。')
+      // Accepted forms always contain a public search field. A single
+      // literal cannot supply any additional field, including defaults.
+      if (a.query && (form.fields.length !== 1 || !a.query.trim()))
+        throw Error('单个查询词只能用于只有一个搜索框的公开表单。')
+      const values = a.query ? [a.query] : a.values ? json(a.values) : inputs(form,a.goal)
       if (!Array.isArray(values) || !values.every(s => typeof s === 'string')) throw Error('请提供字段字符串数组。')
       return visit(ctx,submission(form,values,row.view.url),row)
     }),
