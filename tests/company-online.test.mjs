@@ -17,6 +17,8 @@ import { wire } from '../backend/dist/providers/protocols.js'
 import { html, run } from './browser-fixture.mjs'
 import { load } from './load.mjs'
 import { boundedJson } from '../shared/dist/contracts/bytes.js'
+import { bookingStation } from './online-booking.mjs'
+import { vectorStation } from './online-vectors.mjs'
 import { openSite, siteGoal } from './online-site.mjs'
 import { inventory } from './goals-packet.mjs'
 import { liveConnections, canDescribeAgain, startingCompany, savedResult, selectRequests, onlineInput, pluginEvidence, dialogueEvidence, savedCount, key } from './online-requests.mjs'
@@ -71,7 +73,7 @@ async function followUp(row) {
 
 // A new service and browser for each domain. Only the opaque HTTPS model
 // connection is shared with the operator. No saved accounts or companies.
-async function setup(t, goals) {
+async function setup(t, goals, handoff) {
   assert.ok(connectionFile && report)
   assert.ok(!process.env.CONSORS_TEST_SELECTIONS)
   const original = process.cwd()
@@ -101,7 +103,9 @@ async function setup(t, goals) {
     assert.ok(!process.env.CONSORS_CONNECTORS?.trim())
     localTools=await startAdapters({port:0,directory:deliveries})
   }
-  const env = {}
+  const booking=handoff && await bookingStation(t,dir)
+  const vectors=scope==='resources:38' && await vectorStation(t)
+  const env = booking ? {...booking.config} : {}
   const opts=options([],env)
   const {settings}=opts
   // Connection editing works on a disposable in-memory registry. Never save
@@ -116,7 +120,8 @@ async function setup(t, goals) {
   const desktopBody='本周五完成排期。'
   let trace, sent=0, next=0, halted=false
   const live=async(url,init,attempt=0)=>{
-    if (localTools && ['checklist','archive','calendar'].some(path=>String(url)===localTools.origin+'/'+path)) {
+    if ((vectors && String(url)===vectors.url) || (booking && String(url)===booking.url) ||
+        localTools && ['checklist','archive','calendar'].some(path=>String(url)===localTools.origin+'/'+path)) {
       assert.equal(new Headers(init?.headers).has('x-goog-api-key'),false)
       return raw(url,{...init,redirect:'error'})
     }
@@ -172,9 +177,19 @@ async function setup(t, goals) {
           row.output+=value.usage?.completion_tokens??0
           const tool=value.choices?.[0]?.message?.tool_calls?.[0]?.function
           if (tool?.name==='finish') row.answerLength=JSON.parse(tool.arguments)?.message?.length
-          if(tool) row.steps.push(label(tool.name==='business_execute'
+          if(vectors && tool?.name==='business_execute') {
+            const action=JSON.parse(tool.arguments)
+            if(['38/search','38/extract'].includes(key(action))) {
+              let input
+              try { input=JSON.parse(action.input) } catch {}
+              row.reused=!!vectors.query() && input?.embedded==='yes' && input.owner==='林夏' &&
+                input.query?.trim()===vectors.query()
+            }
+          }
+          const steps=booking && String(init.body).includes('"wait_for_event"') ? (row.employeeSteps??=[]) : row.steps
+          if(tool) steps.push(label(tool.name==='business_execute'
             ? key(JSON.parse(tool.arguments)) : tool.name))
-          console.info('模型决定', tool ? row.steps.at(-1) : '无单一工具', row.http.length)
+          console.info('模型决定', tool ? steps.at(-1) : '无单一工具', row.http.length)
         } catch { row.incomplete=true }
       }
     }
@@ -195,9 +210,7 @@ async function setup(t, goals) {
   const host=new URL(origin).host
   const home=await handle(new Request(origin,{headers:{host}}))
   const page=await home.text()
-  const openPage=(initial,identity)=>run(t,{active:initial.id,companies:[initial]},{
-    html:page,client:identity,realTime:true,
-    fetch:async(path,init)=>{
+  const submit=async(path,init)=>{
       const data=JSON.parse(init.body)
       // Never open an app or a business file. Only allow Finder to reveal
       // the single synthetic delivery after the page has obtained its receipt.
@@ -234,6 +247,14 @@ async function setup(t, goals) {
             const verified=evidence.observe(name,last.value)
             if(key(trace)===name || (trace.module==='prerequisite' && trace.action===name)) {
               trace.verified=site ? site.observe(name,last.value) : verified
+              if (name==='62/status') trace.verified=last.value.native===false && last.value.service===true &&
+                last.value.macReview===false
+              if (vectors && name==='38/search') {
+                const source=ui.company().m15?.docs.find(d=>d.name==='新款说明' && d.audience.kind==='company' && !d.disabled)
+                trace.verified=!!source && last.value[0]?.doc===source.id && last.value[0]?.rank===1 && last.value[0]?.line===1
+              }
+              if (booking && name==='22/handoffs') trace.verified=!!listening && last.value.links?.length===0 &&
+                last.value.candidates?.some(s=>s.id===listening.id && s.owner===listening.owner)
               if (trace.module==='prerequisite' && name==='18/list') {
                 const task=ui.company().tasks.find(t=>t.state==='done')
                 trace.verified=!!task && last.value.materials?.some(m=>m.id==='task:'+task.id && m.source.includes(task.title))
@@ -272,7 +293,9 @@ async function setup(t, goals) {
         }
       }
       return handle(new Request(origin+path,{...init,headers:{...init.headers,host,origin}}))
-    },
+  }
+  const openPage=(initial,identity)=>run(t,{active:initial.id,companies:[initial]},{
+    html:page,client:identity,realTime:true,fetch:submit,
   })
   const ui=await openPage(c,client)
   if (scope==='browsing:49') t.after(async()=>{
@@ -296,8 +319,8 @@ async function setup(t, goals) {
       const job=(await work()).tasks.find(t=>!prior.has(t.id) && !t.parent && t.owner===employee)
       if (job?.phase==='listening') {
         listening=job
-        trace.waiting=trace.steps.includes('wait_for_event') && !!job.wake?.reason && !job.wake.quiet && job.wake.expires>Date.now()
-        trace.authorized=skill ? job.tools?.length===1 && job.tools[0].id==='skill:'+skill.item.id &&
+        trace.waiting=(trace.employeeSteps ?? trace.steps).includes('wait_for_event') && !!job.wake?.reason && !job.wake.quiet && job.wake.expires>Date.now()
+        trace.authorized=skill ? job.tools?.length===1 && job.tools[0].id===skill.item.type+':'+skill.item.id &&
           !skill.automatic?.includes(employee) : !job.tools?.length
         return trace.waiting && trace.authorized===true && !!job.session && job.attempts>0
       }
@@ -368,7 +391,9 @@ async function setup(t, goals) {
     const op=prerequisite?row.action:key(row)
     const waiting=prerequisite && op==='work_assign' && goal.includes('等待我补充')
     const existing=waiting && new Set((await work()).tasks.map(t=>t.id))
-    const skill=waiting && goal.includes('“核对”') && ui.company().m14?.installed.find(g=>g.item.name==='核对')
+    const skill=waiting && (booking || goal.includes('“核对”')) &&
+      ui.company().m14?.installed.find(g=>g.item.name===(booking?'reserve':'核对'))
+    if (waiting && booking) assert.ok(skill?.item.type==='mcp')
     if (waiting && goal.includes('“核对”')) assert.ok(skill?.item.type==='skill')
     const before=ui.state().active
     const newRoutine=op==='27/save' && !ui.company().m27?.routines.length
@@ -379,6 +404,11 @@ async function setup(t, goals) {
     }
     const downloads=ui.downloads.length
     try {
+      if(['18/preview','18/rotate','18/print','42/notify'].includes(op)) {
+        const {inChromium}=await import('./online-chromium.mjs')
+        return await inChromium({op,goal,row,state:ui.state(),client,origin,
+          home:new Response(page,{headers:home.headers}),submit,hash})
+      }
       const auth=[...ui.d.querySelectorAll(box+' details input')]
       for(const field of auth) {
         if(field.parentElement.textContent==='新模型密钥' && goal.includes('示例代理的默认模型')) field.value=demoKey
@@ -433,8 +463,11 @@ async function setup(t, goals) {
             break
           }
           const lines=[...ui.d.querySelectorAll(box+' section.ca-changes > details > p')].map(p=>p.textContent)
-          const approved=(!waiting || lines.some(line=>line.startsWith('派给 林夏 · ')) &&
-            (!skill || lines.includes('林夏 · 仅本单选用 skill:'+skill.item.id))) &&
+          const approved=(!site || site.approve(op,lines)) &&
+            (!vectors || op!=='38/embed' || vectors.approve(lines)) &&
+            (!booking || booking.preview(op,lines,username,listening)) &&
+            (!waiting || lines.some(line=>line.startsWith('派给 林夏 · ')) &&
+            (!skill || lines.includes('林夏 · 仅本单选用 '+skill.item.type+':'+skill.item.id))) &&
             (op!=='69/revoke' || lines.includes(listening?.id) && lines.includes('撤销本单工具并停止工作 · 核对')) &&
             (op!=='72/intervene' || lines.includes(listening?.id) && lines.includes('停止工作'))
           if (!approved || !evidence.approve(op,lines,ui.company(),goal)) {
@@ -491,6 +524,10 @@ async function setup(t, goals) {
           const record=receipts.at(-1)?.textContent ?? ''
           row.saved=evidence.receipt(op,goal,record,ui.company()) ?? savedResult(op,goal,ui.company())
           if (site) row.saved=site.receipt(op,record,ui.company())
+          if (vectors && op.startsWith('38/')) row.saved=vectors.receipt(op,record,ui.company(),row)
+          if (booking && ['22/share','22/evidence','22/approve','22/handoff','22/unshare'].includes(op))
+            row.saved=(['22/handoff','22/unshare'].includes(op) || row.confirmations===1) &&
+              row.records===1 && await booking.receipt(op,record,listening,work,()=>halted)
           if (['50/create','50/list','50/save','50/read'].includes(op)) {
             const read=createWorkspace({directory:join(dir,'.consors')})
             const current=await read({client:identities.get(ui),company:ui.company().id,command:{action:'open',id:'main'}})
@@ -756,6 +793,7 @@ async function setup(t, goals) {
       row.duration=Date.now()-row.started
       console.info(prerequisite?row.action:op,row.ok?'回执已返回':row.reason??'中止',row.steps.join(','),row.duration)
       await output.appendFile(JSON.stringify(row)+'\n')
+      await output.sync()
     }
   }
   async function prerequisite(action,goal,window) {
@@ -770,16 +808,15 @@ async function setup(t, goals) {
     }
     assert.ok(row.ok && !halted,'本次对话未完成前置业务，停止后续验证。')
   }
-  return {ask,newWindow,prerequisite,halted:()=>halted}
+  return {ask,newWindow,prerequisite,halted:()=>halted,authorizeDownload:()=>site.authorizeDownload()}
 }
 
 test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},async t=>{
   const selected=selectRequests(scope,process.env.CONSORS_LIVE_UNTIL,process.env.CONSORS_LIVE_FROM,process.env.CONSORS_LIVE_OMIT)
-  // The isolated browser does not own a user's login or downloads. Keep
-  // only the anonymous close request, and report its scope explicitly.
-  const prompts=scope==='browsing:49' ? selected.filter(p=>!['window','receive','save'].includes(p.action) &&
-    (p.action!=='close' || p.goal.includes('匿名'))) : selected
-  assert.ok(prompts.length,'所选操作需要本人专用窗口。')
+  // Both close requests share one key. Private window cleanup does not
+  // count as a second passed operation.
+  const prompts=scope==='browsing:49' ? selected.filter(p=>p.action!=='close' || p.goal.includes('匿名')) : selected
+  assert.ok(prompts.length,'请指定可单独验证的操作。')
   // An extract may finish before a second request can reach the service.
   // This alternate user request starts a live, independently planned team.
   // Never load a saved job, hold a timer, or supply a tool or its arguments.
@@ -787,7 +824,9 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     assert.deepEqual(prompts.map(key),['13/collaborate','13/control'])
     prompts[0]={...prompts[0],goal:'请按部门协作流程开一张团队协作单，由林夏主持，只让阿言和阿禾用线上模型处理。阿言整理接待日程并写邀请函，阿禾分别核对安全风险和备选场地，两人各交两份独立稿件。材料如下。\n周三举办社区阅读开放日。\n九点志愿者签到，十点读者入场，十二点结束。\n户外草坪可容纳六十人，暴雨时必须闭场。\n室内大厅可容纳四十人，需保留两条疏散通道。'}
   }
-  const {ask,halted,newWindow,prerequisite}=await setup(t,prompts.map(p=>p.goal))
+  const transfer=['22/handoffs','22/share','22/evidence','22/approve','22/handoff','22/unshare']
+  const handoff=scope==='org:22' && prompts.every(p=>transfer.includes(key(p)))
+  const {ask,halted,newWindow,prerequisite,authorizeDownload}=await setup(t,prompts.map(p=>p.goal),handoff)
   // This prerequisite is a separate user request. It must receive a real
   // dispatch receipt and an employee delivery before any dependent action.
   if (process.env.CONSORS_LIVE_DELIVERY==='1') {
@@ -801,6 +840,30 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
   }
   let guest
   const requests=prompts.map(key)
+  if (scope==='resources:38') {
+    await prerequisite('15/add','把退货说明收录到本机知识库，题为《新款说明》，仅林夏可读。')
+    await prerequisite('15/grant','将本机知识库的《新款说明》授权给全公司阅读。')
+    if (!requests.includes('38/embed')) await prerequisite('38/embed','在混合检索中用本机向量服务为林夏的退货问题排序。')
+  }
+  let receiver
+  if (handoff) {
+    await prerequisite('22/register','我在这个同步站还没有账号，请用独立授权栏里的凭据首次注册新账号。')
+    await prerequisite('14/probe','请从本机技能市场查找名为开放日预约的连接器并探测可安装的工具清单，暂时不要安装。')
+    await prerequisite('14/connect','请查看技能市场已获探测授权返回的连接器清单，找到开放日预约刚刚发现的预约工具并安装。无需再次探测，只安装。')
+    await prerequisite('14/grant','将技能市场刚安装的开放日预约工具单独授权给林夏，先不要开启持续使用。')
+    await prerequisite('work_assign','请立即派给林夏一份独立自主工单，标题为开放日预约。请查清林夏可选的扩展，把刚授权的开放日预约工具作为唯一扩展附到本单。'+
+      '工作要求是为我预约开放日。具体星期未知，请林夏先进入等待我补充星期几的状态，等待十分钟，不要猜测、追问或提前交稿。收到补料后，用预约工具登记，交回含预约凭证原码的结果。')
+    if(requests.some(op=>transfer.indexOf(op)>=2)) {
+      receiver=await newWindow()
+      await prerequisite('22/login','用授权栏同一个同步账号登录这台备用机，设备名为“备用机”。',receiver)
+    }
+    const start=transfer.indexOf(requests[0])
+    if(start>1) await prerequisite('22/share','把开放日预约工单分享给我在同步站登录的其他设备')
+    if(start>2 && requests[0]!=='22/unshare')
+      await prerequisite('22/evidence','给跨设备交接的预约单补料，开放日定在周三',receiver)
+    if(requests[0]==='22/handoff')
+      await prerequisite('22/approve','批准交接单上这一次预约工具调用',receiver)
+  }
   if (prompts.every(p=>['40','41','59','60','61'].includes(p.module)) &&
       requests.some(op=>!['59/roles','61/estimate'].includes(op)))
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
@@ -818,6 +881,12 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     await prerequisite('49/open','请用动态浏览器匿名打开 https://example.org/catalog 的展厅目录。')
   if (!requests.includes('49/step') && requests.includes('49/export'))
     await prerequisite('49/step','使用刚才匿名动态页面的搜索框查询“展厅”。')
+  if(!requests.includes('49/window') && requests.some(op=>['49/receive','49/save'].includes(op)))
+    await prerequisite('49/window','为 https://catalog.example.org 开启本人专用窗口，登录由我完成。')
+  if(requests[0]==='49/save') {
+    await authorizeDownload()
+    await prerequisite('49/receive','先接收我在专用窗口下载的最新 CSV，只给我看。')
+  }
   if (requests.includes('42/sync'))
     await prerequisite('22/register','用授权栏的凭据在此同步站注册并登录一个新账号。')
   if (requests.includes('69/revoke')) {
@@ -894,6 +963,8 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
         await prerequisite('27/save','修订部门的质检流程，在原来两项后增加核对日期并保存新版。')
     }
   }
+  if (requests[0]==='18/print')
+    await prerequisite('18/import','请直接把我附上的任务留档文本文件原样导入专业办公，只从这份附件读取，不改写也不下载。')
   if (requests[0]==='18/copy') {
     await teamDelivery()
     await prerequisite('18/list','列出专业办公里已有的文件和能复制进来的工作单材料。')
@@ -990,7 +1061,9 @@ test('M110 线上公司助手从自然语言到服务回执', {skip: !scope},asy
     }
     const byGuest=['41/decline','41/join','41/submit','41/extract','41/submitJob','59/decline','59/join','59/leave'].includes(op)
     if (byGuest) assert.ok(guest)
-    const request=text=>ask(text,{module,action},byGuest ? guest : undefined)
+    if (op==='49/receive') await authorizeDownload()
+    const remote=handoff && ['22/evidence','22/approve','22/handoff'].includes(op)
+    const request=text=>ask(text,{module,action},remote ? receiver : byGuest ? guest : undefined)
     let r=await request(goal)
     if (halted()) throw Error('请核对线上模型授权与可用额度。')
     if (!r.ok) {

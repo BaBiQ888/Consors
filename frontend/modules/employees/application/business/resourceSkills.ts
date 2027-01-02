@@ -157,7 +157,7 @@ async function prepareRun(ctx: BusinessContext, a: Fields, archive = false) {
 
 export const skills: BusinessModule = {
   id: 14, name: '技能市场',
-  scope: '技能市场的安装、单项授权、执行和结果。内置工具用 builtin，id 见工具说明。SKILL.md 通过 import 安装。本次附件仅填 file=attachment。替换另填 previous 为旧技能编号，不传 id 和名称，rollback 和 uninstall 使用当前安装编号。catalog 查询可用连接器，probe 探测，connect 安装。list 查询实际安装的技能编号及员工授权，不要把连接器编号当成技能编号。grant 用 id、owner 姓名、mode（allow 或 revoke），不改变持续使用设置。run 用员工姓名和已授权技能处理用户原文，receipts 查看执行摘要，export 提供 title 可转入办公文档，archive 使用已授权归档工具',
+  scope: '技能市场的安装、单项授权、执行和结果。内置工具用 builtin，id 见工具说明。SKILL.md 通过 import 安装。本次附件仅填 file=attachment。替换另填 previous 为旧技能编号，不传 id 和名称，rollback 和 uninstall 使用当前安装编号。catalog 不填参数查询可用连接器和已发现工具，probe 按 connector 编号探测，connect 按 connector 编号安装，MCP 另传已探测的工具名 tool。list 查询实际安装的技能编号及员工授权，不要把连接器编号当成技能编号。grant 用 id、owner 姓名、mode（allow 或 revoke），不改变持续使用设置。run 用员工姓名和已授权技能处理用户原文，receipts 查看执行摘要，export 提供 title 可转入办公文档，archive 使用已授权归档工具',
   actions: {
     list: action('核对本公司实际安装的技能编号与授权。','offset?', ({ c }, a) =>
       page((c.m14?.installed ?? []).map(({ item, issuer, owners, previous }) => ({
@@ -219,7 +219,7 @@ export const skills: BusinessModule = {
     }),
     connect: action('安装预配置连接器。MCP 先探测再按名称提供 tool，替换时填 previous。','connector tool? previous?', async (ctx, a) => {
       const row = (await connectors(ctx)).find(r => r.id === a.connector)
-      if (!row || (row.type === 'mcp') !== !!a.tool) throw Error('请核对连接器和工具。')
+      if (!row || (row.type === 'mcp') !== !!a.tool) throw Error('请先用技能市场 catalog 查询实际 connector 编号及已发现的工具，MCP 还须按原名填写 tool。')
       const item = a.tool ? fresh(ctx, row).find(d => d.name === a.tool) : connectorItem(row)
       if (!item) throw Error('未找到最近授权发现的工具。')
       return installItem(ctx, item, a.previous)

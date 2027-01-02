@@ -2,7 +2,7 @@
 // network transport is scoped to the test server. The gateway, tools, TLS
 // verification, document parsing and browser engine all run normally.
 import assert from 'node:assert/strict'
-import { randomInt } from 'node:crypto'
+import { createHash, randomInt, X509Certificate } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createServer, get } from 'node:https'
 import { readFile } from 'node:fs/promises'
@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { createActions } from '../backend/dist/actions.js'
 import { requestHandler } from '../backend/dist/http/handler.js'
 import { handleBrowser } from '../backend/dist/modules/tools/research.js'
-import { createDynamic } from '../backend/dist/modules/tools/browser.js'
+import { createDynamic, engine } from '../backend/dist/modules/tools/browser.js'
 import { createWindow } from '../backend/dist/modules/tools/window.js'
 
 const origin='https://example.org'
@@ -25,7 +25,9 @@ export async function openSite(t,dir,html,dependencies,scope) {
   const price='团队版每人每月 '+fee+' 元，按年付费。'
   const quota='限制：工作区最多 20 人。'
   const result='展厅保留名额为 '+seats
+  const csv='场次,余位\n周三,'+seats
   const pages=new Map([
+    ['/','<meta charset="utf-8"><title>合成展厅</title><a download href="/slots.csv">授权下载本次时段表</a>'],
     ['/info','<title>产品资料</title><p>参见附表。</p><a href="/price">团队报价表</a>'],
     ['/price',price+'\n'+quota],
     ['/catalog','<title>展厅目录</title><form action="/find"><input type="search" name="q" aria-label="搜索"></form>'+
@@ -40,6 +42,11 @@ export async function openSite(t,dir,html,dependencies,scope) {
   const server=createServer({cert,key:await readFile(keyFile)},(req,res)=>{
     const url=new URL(req.url,origin)
     if (req.method!=='GET' || req.headers.host!=='example.org' || url.origin!==origin) return res.writeHead(403).end()
+    if(req.url==='/slots.csv') {
+      seen.push(req.url)
+      return res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8',
+        'Content-Disposition':'attachment; filename="slots.csv"'}).end(csv)
+    }
     const term=url.searchParams.get('q')
     const page=url.pathname==='/find' && ['room','展厅'].includes(term) ?
       '<title>余位查询</title><p>'+result+'</p>' : pages.get(req.url)
@@ -61,7 +68,22 @@ export async function openSite(t,dir,html,dependencies,scope) {
   }
   const actions=createActions(dependencies)
   const dynamic=createDynamic({env,request})
-  const personal=createWindow({env})
+  // Use a new private Chromium profile. Route just the trusted example
+  // host to this HTTPS listener, pinning this run's certificate public key.
+  const pin=createHash('sha256').update(new X509Certificate(cert).publicKey
+    .export({type:'spki',format:'der'})).digest('base64')
+  let windowBrowser, ticket
+  const personal=createWindow({env,load:settings=>{
+    const {path,chromium}=engine(settings)
+    return {path,chromium:{async launch(opts){
+      assert.ok(opts.args.some(arg=>arg.startsWith('--host-resolver-rules=MAP example.org ')))
+      const args=opts.args.filter(arg=>!arg.startsWith('--host-resolver-rules='))
+      args.push('--host-resolver-rules=MAP example.org 127.0.0.1:'+port+', MAP * ~NOTFOUND',
+        '--ignore-certificate-errors-spki-list='+pin)
+      windowBrowser=await chromium.launch({...opts,args})
+      return windowBrowser
+    }}}
+  }})
   const active=new Set()
   actions.handlers.browser=(data,signal)=>handleBrowser(data,signal,{env,request})
   actions.handlers.dynamic=(data,signal)=>{
@@ -75,14 +97,36 @@ export async function openSite(t,dir,html,dependencies,scope) {
       console.info('匿名浏览器', ['Chromium 启动失败','未找到','动态站点需要','已关闭会话','已停止'].find(k=>error.message?.includes(k))??'未完成')
       throw error
     })
-    // No personal browser or credentials in this anonymous environment.
-    assert.equal(data.op,'list')
-    return personal(data,signal)
+    assert.ok(['list','open','receive','close'].includes(data.op))
+    if(data.op==='open') assert.equal(data.origin,origin)
+    return personal(data,signal).then(reply=>{
+      if(reply.ticket) ticket=reply.ticket
+      if(reply.closed) ticket=undefined
+      return reply
+    })
   }
   let cleared=false
   return {
     handle:requestHandler(dependencies.settings,html,actions,true,true),
+    async authorizeDownload() {
+      // The only owner interaction on the synthetic site is consent to
+      // release today's source file. The production window handles the download.
+      assert.ok(ticket && windowBrowser?.isConnected())
+      const [page]=windowBrowser.contexts()[0].pages()
+      assert.equal(page.url(),origin+'/')
+      await Promise.all([page.waitForEvent('download',{timeout:8000}),
+        page.getByRole('link',{name:'授权下载本次时段表',exact:true}).click({timeout:8000})])
+      assert.ok(seen.includes('/slots.csv'))
+    },
+    approve(op,lines) {
+      if(op==='49/window') return lines.includes(origin) && lines.includes('开启专用窗口 · 本人登录与操作，最长十分钟')
+      if(op==='49/receive') return lines.includes(origin) && lines.includes('读取最新 CSV，替换上次预览')
+      if(op==='49/save') return lines.includes('专用窗口 CSV · 新建文档 展厅时段') && lines.some(l=>l.includes(csv))
+      return true
+    },
     async settled() {
+      if(ticket) await personal({action:'window',op:'close',ticket,confirmed:true}).catch(()=>{})
+      if(windowBrowser?.isConnected()) await windowBrowser.close()
       // Cleanup only. This runs after evidence is sealed and never counts
       // as a user-requested close, even if pagehide was not delivered.
       for (const session of active)
@@ -136,6 +180,10 @@ export async function openSite(t,dir,html,dependencies,scope) {
         case '45/extract': return !!doc('展厅余位')?.includes('第 2 行') && doc('展厅余位').includes(String(seats))
         case '49/step': return match('/find?q=展厅',result)
         case '49/export': return doc('展厅查询')?.includes(result)===true
+        case '49/window': return !!ticket && seen.includes('/') && windowBrowser?.isConnected()===true &&
+          record.startsWith('已打开专用窗口 · '+origin)
+        case '49/receive': return seen.includes('/slots.csv') && record==='本人下载的 CSV\n'+csv
+        case '49/save': return doc('展厅时段')===csv
         case '49/close': return record==='已关闭浏览器会话。'
       }
     },

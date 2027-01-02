@@ -100,7 +100,10 @@ test('M108 生成办公文件，拒绝替换原文、回退版本或移动收件
   assert.equal(calls.length, 0)
   await assert.rejects(prepare({ ...args, to: 'reader@example.invalid' }), /收件人/)
   c.tasks.push({ id: 'demo', round: 1, title: '本地文件', state: 'done', work: { body: '保留字样' } })
+  c.m18 = {files:[{id:'draft',versions:[{title:'方案',content:{kind:'docx',text:'保留字样'}}]}]}
   const { sources } = (await officeTool(c, 'office_catalog', {}, signal)).observation
+  assert.equal(sources[0].id, undefined)
+  assert.deepEqual(sources[1], {id:'draft',version:'1',source:'file/draft/1',title:'方案'})
   assert.doesNotMatch(JSON.stringify(sources), /保留字样/)
   const file = await prepare({ app: 'docx', source: sources[0].source })
   const timer = globalThis.setTimeout

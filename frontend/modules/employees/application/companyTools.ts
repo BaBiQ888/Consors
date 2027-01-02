@@ -49,7 +49,7 @@ export function byName(c: Company, name?: string) {
   if (people.length !== 1) throw Error('在岗员工姓名不存在或不唯一，请先核对名单。')
   return people[0]
 }
-function capabilityId(item: Definition) {
+export function capabilityId(item: Definition) {
   return item.type === 'mcp' ? 'mcp:' + item.connector + '/' + item.tool : item.type + ':' + item.id
 }
 function principal(s: Staff) {
@@ -331,6 +331,14 @@ function perform(d: CompanyDraft, call: ReturnType<typeof parseCompanyCall>, mod
           const [person] = candidates
           const id = value.slice(person.name.length+1)
           if (!id) throw Error('缺少工具或经验编号。')
+          // Bind the public connector/tool name to one installed revision.
+          // Never send the connector fingerprint to the model to construct a grant.
+          if (key === 'extensions' && id.startsWith('mcp:')) {
+            const matches = c.m14?.installed.filter(g => g.issuer === c.id && g.owners.includes(person.id) &&
+              g.item.type === 'mcp' && g.item.connector !== sandboxConnector && capabilityId(g.item) === id)
+            if (matches?.length !== 1) throw Error('请从工具授权目录 available 选择当前员工唯一可用的 MCP 编号。')
+            return { owner:person.id, id:'mcp:' + matches[0].item.id }
+          }
           return { owner:person.id, id }
         })
       }

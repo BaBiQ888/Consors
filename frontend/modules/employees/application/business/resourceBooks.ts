@@ -145,6 +145,7 @@ export function hybridExcerpt(ctx: BusinessContext, a: Fields) {
 
 export const retrieval: BusinessModule = {
   id: 38, name: '混合检索',
+  scope: '本机向量服务首次排序用 embed，传员工姓名 owner 和问题原词 query。search 用相同字段查询命中。转为独立文档用 extract，另传从 1 起的 ranks 和新文档标题 title。复用刚才的向量排序时，search 和 extract 都要加 embedded=yes 并沿用原员工和问题，十分钟有效。',
   actions: {
     search: action('按员工权限融合关键词、语义和原文位置。提供 embedded=yes 复用最近核准的向量排序。','owner query embedded?', (ctx, a) =>
       ({ observation: positions(ranking(ctx, a).hits) })),

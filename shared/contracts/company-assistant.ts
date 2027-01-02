@@ -67,7 +67,7 @@ export const companyTools = [
   tool('meeting_manage', '按标题开会 create 或查询 list。创建需 names 为2至6人，topics 为1至4个议题。可指定 rounds 1至3轮和本场模型发言上限 limit 0至12次，每次发言单独核准。close 仅限用户要求结束议题且无需交办。补充意见不结束议题。智能会议目录提供补充意见、单次发言、决议转交付、纪要和删除。', {
     action: choice('create','list','close'), title: str(60), names: list(10,6), topics: list(100,4), rounds: str(1), limit: str(2), material: str(4000), topic: str(100), note: str(480),
   }, ['action']),
-  tool('work_assign', '发起新的自主工单。部门团队的本地摘录协作单由团队协作目录的 collaborate 办理，不派自主工单。持久工作区的文件须经工作区派工才能传入原文，不能用普通派工代替。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。用户指定本单技能时，先从工具授权目录 available 核对员工的技能名称和完整编号，extensions 按“姓名=编号”选用，写入目标不会附带技能。experience 用 68 目录的本人经验编号，格式相同。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
+  tool('work_assign', '发起新的自主工单。部门团队的本地摘录协作单由团队协作目录的 collaborate 办理，不派自主工单。持久工作区的文件须经工作区派工才能传入原文，不能用普通派工代替。公司间合同的摘录、交稿由公司间协作办理。当前对话中的本地原文规划及协商演练在各自业务内独立执行，不新建工单。需要逐行核对数字、行动和风险的简报类请求，用本操作派自主工单，员工可按行核算合计。单次会议发言、决议转交付、候选人试岗、本地摘录协作和虚拟文件程序起草与运行有专门业务操作，不能改派普通工单。指定负责人 name 与 goal。可按需选同事 members、项目 project 或会议 meeting 和议题 topic。sandbox 仅按单申请可用工具。仅按用户明确要求用 memory 指定使用本人记忆的成员姓名。用户指定本单扩展时，先从工具授权目录 available 核对员工的技能名称和完整编号，MCP 使用 mcp:连接器编号/工具名称，extensions 按“姓名=编号”选用，写入目标不会附带技能。experience 用 68 目录的本人经验编号，格式相同。若只选指定扩展或本单不使用任何扩展，填 extensionsMode=only，不变更长期授权。', {
     name: person, goal: str(1200), members: list(10,7), project: str(48), meeting: str(60), topic: str(100),
     sandbox: list(32,3), memory: list(10,8), extensions: list(220,16), extensionsMode: choice('only'), experience: list(96,8), material: str(4000), limit: str(2),
   }, ['name','goal']),
@@ -93,10 +93,10 @@ export const companyTools = [
   tool('budget_manage', '仅按用户明确指示修改公司或项目上限 set，calls 为累计调用次数，usd 为累计美元上限，省略保留原金额上限。或按等待单号 id 恢复 resume 或停止 stop 指定值班任务，必须用户核准。', {
     action: choice('set','resume','stop'), project: str(48), calls: str(8), usd: str(15), id: str(64),
   }, ['action']),
-  tool('office_catalog', '本地虚拟文件的语言、示例及程序由代码沙箱目录提供。本工具查询可用办公文件格式、本机已配置的应用和沙箱工具，以及当前公司可选的已验收任务和办公文件标题。浏览器、桌面和隔离统计仅可通过 work_assign 的 sandbox 按单授予。', {
+  tool('office_catalog', '本地虚拟文件的语言、示例及程序由代码沙箱目录提供。本工具查询可用办公文件格式、本机已配置的应用和沙箱工具，以及当前公司可选的已验收任务和办公文件标题。办公文件的 id 和最新稿次 version 可供专业办公查稿和打印，source 仅用于交付。浏览器、桌面和隔离统计仅可通过 work_assign 的 sandbox 按单授予。', {
     query: str(90, '按标题关键词筛选可用资料'), offset: str(5, '从第几项开始，默认0'),
   }),
-  tool('office_deliver', '交付下载文件或准备应用发送。网页调研摘录、静态页面表格、动态页面摘录分别由网页调研、浏览器助手、动态浏览器从各自的页面快照生成，不能自行补写正文。把工作单材料复制成公司内部新办公文件请使用专业办公的 copy，下载不会保存为内部文件。title 和 body 为新稿，source 为目录所列资料标识，workId 为指定工单交付编号，三者选一。github 只读查询，不传正文。仅 mail 草稿可填 to，日历须填 day。实际外发仅限本机预设目标，预览需本人确认。', {
+  tool('office_deliver', '交付下载文件或准备应用发送。导入本次附件、预览、打印、旋转图片由专业办公的 import、preview、print、rotate 办理，不能用交付下载替代。网页调研摘录、静态页面表格、动态页面摘录分别由网页调研、浏览器助手、动态浏览器从各自的页面快照生成，不能自行补写正文。把工作单材料复制成公司内部新办公文件请使用专业办公的 copy，下载不会保存为内部文件。title 和 body 为新稿，source 为目录所列资料标识，workId 为指定工单交付编号，三者选一。github 只读查询，不传正文。仅 mail 草稿可填 to，日历须填 day。实际外发仅限本机预设目标，预览需本人确认。', {
     app: choice('docx', 'xlsx', 'mail', 'calendar', 'outlook-mail', 'outlook-event', 'github', 'wecom', 'feishu'),
     title: str(150), body: str(4000), source: str(150), workId: str(128), to: str(254), day: str(10, 'YYYY-MM-DD'),
   }, ['app']),

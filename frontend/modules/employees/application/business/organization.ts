@@ -100,7 +100,9 @@ function command(op: Exclude<Command, 'status'>, description: string) {
 }
 
 const mac: BusinessModule = {
-  id: 62, name: 'Mac 客户端', actions: {
+  id: 62, name: 'Mac 客户端',
+  scope: '检查是否支持逐次核准只用无参数 status。test 会请求系统提醒，仅限明确要求发送测试提醒。service 连接本机服务，update 请求检查签名更新，hide 收起窗口，notifications 按 enabled=yes 或 no 改变未读提醒。原生请求仍由 Mac 本人批准。',
+  actions: {
     status: action('核对运行环境和 Mac 逐次核准支持。仅离线主窗口可读取通知和更新源状态', '', async ({ signal }) => {
       if (desktopClient) return { observation: { native: true, service: true, hide: true, notifications: await desktopClient.alerts() === 'on', updates: false } }
       const channel = bridge()

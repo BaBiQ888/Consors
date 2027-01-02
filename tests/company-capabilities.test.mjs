@@ -5,6 +5,7 @@ import { load } from './load.mjs'
 import { enabled } from '../backend/dist/modules/employees/domain/turns.js'
 const { validateAccess, validAgent } = await load('shared/domain/employees/agent.ts')
 const { install, parseSkill, connectorItem } = await load('shared/domain/tools/skills.ts')
+const { stageTool } = await load('frontend/modules/employees/application/companyTools.ts')
 const { backup, restore } = await load('shared/domain/office/model.ts')
 
 test('M103 独立设置模型、工作说明、聊天、自主接单和写稿', () => {
@@ -41,6 +42,17 @@ test('M103 按实际目录授权技能、内置项及 MCP，观察不泄露正�
   set(target, ['skill:' + skill.id, 'mcp:demo/check', 'local:mask'])
   const info = tool('capability_inspect', { name: '甲' })
   assert.doesNotMatch(JSON.stringify(info), /内部指引|e{64}/)
+  assert.ok(info.extensions.some(x => x.id === 'mcp:demo/check'))
+  const draft = {company:read(),changes:[],shelf:null}
+  const assign = name => stageTool(draft,{name:'work_assign',args:{
+    name:'甲',goal:'核对工单',extensions:['甲='+name],extensionsMode:'only',
+  }},['test'])
+  assert.equal(assign('mcp:demo/check').draft.assignment.extensions[0].id,'mcp:'+connector.id)
+  assert.throws(()=>assign('mcp:demo/other'),/唯一可用/)
+  const installed = draft.company.m14.installed.find(g => g.item.id === connector.id)
+  installed.owners = []
+  assert.throws(()=>assign('mcp:demo/check'),/唯一可用/)
+  installed.owners = [draft.company.staff.find(s=>s.name==='甲').id]
   assert.equal(info.extensions.filter(x => x.automatic).length, 3)
   assert.throws(() => set(target, ['fake']), /没有/)
   assert.throws(() => tool('capability_install', { id: 'local:html' }), /本地/)

@@ -110,7 +110,7 @@ async function trusted(signal: AbortSignal) {
 
 const dynamicBrowser: BusinessModule = {
   id: 49, name:'动态浏览器',
-  scope:'匿名引擎与站点用 status，打开匿名页面用 open，无参数 controls 查控件，搜索用 step 带 mode=search、控件序号 rank 和原词 query，一次只提交一个动作，export 传 title 存匿名摘录。专用登录站点用 sites，window 开启专用窗口，receive 获取本人下载，save 存档。close 按 kind 区分 anonymous 和 personal',
+  scope:'匿名引擎与站点用 status，打开匿名页面用 open，无参数 controls 查控件，搜索用 step 带 mode=search、控件序号 rank 和原词 query，一次只提交一个动作，export 传 title 存匿名摘录。专用登录站点用 sites，window 按 origin 开启专用窗口，receive 无参数接收本人下载的 CSV。将刚接收的 CSV 存为办公文档用本模块 save，仅传 title，原文由本机复制，模型不可见。close 按 kind 区分 anonymous 和 personal',
   actions: {
     status: action('检查本机动态引擎及允许的匿名站点，不读会话正文。','', async ctx => {
       const state = browser(ctx)

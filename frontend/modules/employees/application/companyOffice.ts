@@ -79,6 +79,7 @@ function sources(c: Company) {
     ...(c.m18?.files ?? []).flatMap(file => {
       const last = file.versions.at(-1)
       return last ? [{
+        id: file.id, version: String(file.versions.length),
         source: 'file/' + file.id + '/' + file.versions.length,
         title: last.title, body: () => asText(last.content, true),
       }] : []
@@ -208,7 +209,8 @@ export async function officeTool(c: Company, name: string, args: Args, signal: A
     return { observation: { ...status, local, count: rows.length,
       workId: '仅限本公司已验收的工单交付版本。未经本人明确要求，不得代为验收。',
       nextOffset: offset + 32 < rows.length ? String(offset + 32) : undefined,
-      sources: rows.slice(offset, offset + 32).map(({ source, title }) => ({ source, title: title.slice(0, 100) })) } }
+      sources: rows.slice(offset, offset + 32).map(row => ({ source: row.source, title: row.title.slice(0, 100),
+        ...('id' in row ? { id: row.id, version: row.version } : {}) })) } }
   }
   if (name === 'office_receipts') {
     const res = await appsRequest({ action: 'receipts', client: identity(), company: c.id }, signal)

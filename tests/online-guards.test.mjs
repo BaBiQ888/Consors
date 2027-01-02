@@ -175,6 +175,11 @@ test('M110 选择单组需求并保留组内前置描述，拒绝不存在的范
 test('M110 仅允许明确未提交的隔离操作重新描述，已确认或状态不明时停下', () => {
   const row={module:'41',reason:'validation',confirmations:0,http:[200],pending:[]}
   assert.equal(canDescribeAgain(row),true)
+  const order={...row,module:'prerequisite',action:'work_assign'}
+  assert.ok(canDescribeAgain(order))
+  assert.equal(canDescribeAgain({...order,confirmations:1}),false)
+  assert.equal(canDescribeAgain({...order,records:1}),false)
+  assert.equal(canDescribeAgain({...order,issue:'connection'}),false)
   assert.equal(canDescribeAgain({...row,reason:'not-executed'}),true)
   for (const blocked of [{module:'61'},{reason:'alert'},{issue:'daily'},{confirmations:1},{incomplete:true},
     {records:1},{cancelled:1},{downloads:1},{http:[200,429]},{reason:'not-executed',pending:['department_create']}])

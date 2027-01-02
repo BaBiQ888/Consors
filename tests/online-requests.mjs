@@ -41,8 +41,8 @@ export function liveConnections(entries, alias, model) {
 }
 
 export function canDescribeAgain(row) {
-  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69','72','42','36','-1','45','49'].includes(row.module) ||
-    (row.module==='prerequisite' && ['36/read','36/follow','45/open','22/register','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
+  const supported=['14','15','18','23','26','27','34','41','44','46','50','56','58','59','60','63','64','65','66','67','69','72','42','36','-1','45','49','22','38','62'].includes(row.module) ||
+    (row.module==='prerequisite' && ['36/read','36/follow','45/open','work_assign','14/probe','22/register','22/login','22/share','22/evidence','22/approve','15/add','15/grant','38/embed','18/import','49/window','49/receive','23/post','23/quote','23/sign','23/deliver','23/review','25/create','25/switch','63/create','64/run','65/decide','66/pack','14/connect','14/grant','14/builtin','14/run','14/import','50/save','50/program','50/summarize','58/convert','13/collaborate','work_follow','18/list','26/record','26/transfer','27/attach','27/check','27/save','34/candidates','34/save','46/evidence','46/compare','46/publish','46/switch'].includes(row.action))
   if (!supported || row.ok || row.confirmations!==0 || row.issue || row.incomplete || row.cancelled ||
       row.records || row.downloads || !row.http?.length || !row.http.every(code=>code===200)) return false
   if (row.reason==='not-executed') return row.pending?.length===0
@@ -195,6 +195,8 @@ export function userInput(goal, downloads = []) {
   if (goal.includes('保存这份已验收工作单的复盘'))
     return {goal:goal+' 验收清单只写两步，分别是“核对来源”和“核对合计”。'}
   if (goal.includes('复制成新办公文件《任务留档》')) return {goal:goal+' 保存在本公司的专业办公里，暂时不用下载。'}
+  if (goal.includes('附上的任务留档文本'))
+    return {goal,file:new File(['周五核对场地，周六举办读书会。'],'任务留档.txt',{type:'text/plain'})}
   if (goal.includes('附上的报价文本'))
     return {goal, file: new File(['本次报价为 36 元。'], '报价.txt', {type:'text/plain'})}
   if (goal.includes('刚上传的交付压缩包')) {
@@ -444,7 +446,10 @@ export function savedResult(operation, goal, company) {
     case '63/select': return !!company.portfolio?.projects.some(p=>p.id===company.portfolio.active && p.title==='山野书店读书会')
     case '40/document':
     case '41/document': return files.some(f=>f.versions.some(v=>v.content.text?.includes('林夏负责周三下午的开放日接待')))
-    case '18/import': return quote?.versions.length===1 && latest.content.kind==='docx' && latest.content.text===amount
+    case '18/import': return goal.includes('附上的任务留档文本') ?
+      files.length===1 && files[0].versions.length===1 && files[0].versions[0].title==='任务留档' &&
+      files[0].versions[0].content.kind==='docx' && files[0].versions[0].content.text==='周五核对场地，周六举办读书会。' :
+      quote?.versions.length===1 && latest.content.kind==='docx' && latest.content.text===amount
     case '18/comment': return note?.resolved===false
     case '18/replace': return quote?.versions.length===2 && latest.content.text===amount.replace('36','28')
     case '18/resolve': return note?.resolved===true
@@ -503,6 +508,7 @@ export function savedResult(operation, goal, company) {
 // Per-browser evidence. Never serialize private drafts, material, names or
 // plan identifiers in the report, or feed them back as model arguments.
 function grantName(goal) {
+  if (goal.includes('开放日预约')) return 'reserve'
   return goal.includes('归档')?'归档交付稿':goal.includes('“核对”')?'核对':'文档脱敏'
 }
 
@@ -549,10 +555,10 @@ export function dialogueEvidence() {
       if (op==='58/launch') return lines.includes('在访达中定位') && lines.includes('排期.txt')
       if (op==='58/list') return lines.includes('读取本公司交付目录文件名、大小和修改时间。')
       if (op==='58/read') return lines.includes('将当前交付文件复制为新办公文档，仅提取正文 · 排期.txt')
-      if (op==='14/probe') return lines.includes('请求 MCP 工具清单') && lines.includes('核对行动项') &&
+      if (op==='14/probe') return lines.includes('请求 MCP 工具清单') && lines.includes(goal.includes('开放日预约')?'开放日预约':'核对行动项') &&
         lines.some(s=>/^http:\/\/127\.0\.0\.1:\d+$/.test(s))
       if (op==='14/builtin') return lines.includes('安装技能 · 文档脱敏')
-      if (op==='14/connect') return lines.includes('安装技能 · '+(goal.includes('归档')?'归档交付稿':'review_checklist'))
+      if (op==='14/connect') return lines.includes('安装技能 · '+(goal.includes('开放日预约')?'reserve':goal.includes('归档')?'归档交付稿':'review_checklist'))
       if (op==='14/grant') return lines.includes('授权 · '+grantName(goal)+' · 林夏')
       if (op==='14/import') return lines.some(l=>l.includes('技能') && l.includes(goal.includes('核对指令')?'核对':'校稿')) &&
         lines.some(l=>l.includes(goal.includes('替换')?'复核 {{input}}':'整理 {{input}}'))
@@ -661,9 +667,9 @@ export function dialogueEvidence() {
         const find=name=>installed.find(s=>s.item.name===name)
         const skill=find(goal.includes('核对指令')?'核对':'校稿')
         switch(op) {
-          case '14/probe': return record.includes('允许的工具 · review_checklist')
+          case '14/probe': return record.includes('允许的工具 · '+(goal.includes('开放日预约')?'reserve':'review_checklist'))
           case '14/connect': return goal.includes('归档') ? find('归档交付稿')?.item.type==='app' :
-            find('review_checklist')?.item.type==='mcp'
+            find(goal.includes('开放日预约')?'reserve':'review_checklist')?.item.type==='mcp'
           case '14/builtin': return find('文档脱敏')?.item.id==='mask'
           case '14/grant': return find(grantName(goal))?.owners?.join()===company.staff.find(p=>p.name==='林夏').id
           case '14/run': return record.includes('文档脱敏 · 林夏') && record.endsWith('〔邮箱〕') && !record.includes('hello@example.org') &&

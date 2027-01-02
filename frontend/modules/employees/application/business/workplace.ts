@@ -10,14 +10,16 @@ import { chains, measure, tracePhases, safeReport, select, windows } from '../..
 import { activeStaff, workEnded, importedGrants, phaseLabels, receiptFor, type WorkBoard, type WorkJob } from '../../hooks/harnessClient'
 import { completedSources, proposals, validMethod } from '../../hooks/useExperience'
 import { invalidateWork } from '../../hooks/useWorkStatus'
-import { byName } from '../companyTools'
+import { byName, capabilityId } from '../companyTools'
 import { action, type BusinessContext, type BusinessModule } from './contracts'
 import { saveText } from './projectSupport'
 import { page, split } from './resourceSupport'
 import type { Prepared } from '../companyOrders'
 import type { Effect } from '../../../../../shared/application/autonomy'
 
-const inbox: BusinessModule = { id:42, name:'消息中心', actions:{
+const inbox: BusinessModule = { id:42, name:'消息中心',
+  scope:'本页面的浏览器系统提醒用 notify，填 state=on 开启或 off 关闭。Mac 原生提醒另由 Mac 客户端处理。',
+  actions:{
   list: action('查询当前公司及已登录账号的消息标识、来源、级别与已读状态。filter 可选 read 或 unread。', 'filter? offset?', ({ ports },a) => {
     const data = ports.inbox?.()
     if (!data || a.filter && !['read','unread'].includes(a.filter)) throw Error('消息源未就绪或筛选无效。')
@@ -217,7 +219,10 @@ const tools: BusinessModule = { id:69, name:'工具授权', related:[71],
   actions:{
   available: action('查本单可以单独选用的工具。将返回编号按 姓名=编号 填入 work_assign 的 extensions。','name', ({ c },a) => {
     const s = byName(c,a.name)
-    return { observation:importedGrants(c).filter(g=>g.owners.includes(s.id)).map(g=>({ id:g.id, name:g.item.name, automatic:g.automatic.includes(s.id) })) }
+    return { observation:importedGrants(c).filter(g=>g.owners.includes(s.id)).map(g=>({
+      id:'type' in g.item && g.item.type==='mcp' ? capabilityId(g.item) : g.id,
+      name:g.item.name, automatic:g.automatic.includes(s.id),
+    })) }
   }),
   revoke: action('按根单 id 和自主派工 inspect 返回的 grants 中对应的完整 id（填 grant）撤销本单工具并停止工作。','id grant', async (ctx,a) => {
     const job = getTask(await board(ctx),a.id)
